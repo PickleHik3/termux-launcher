@@ -22,6 +22,9 @@ import java.util.function.Predicate;
  */
 public final class DockShelf {
 
+    /** The group of an item that is a tile of the shelf's own top level; the rest are the doors' pages. */
+    public static final String GROUP = "SHELF";
+
     private DockShelf() {}
 
     /**
@@ -31,9 +34,59 @@ public final class DockShelf {
     @NonNull
     public static List<DockTable.Cell> cells(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
                                              @Nullable String page, @NonNull String back) {
+        boolean top = false;
+        for (AddItem item : items) if (GROUP.equals(item.group)) top = true;
         List<AddItem> offered = new ArrayList<>(items.size());
-        for (AddItem item : items) if (placeable.test(item)) offered.add(item);
+        for (AddItem item : items) {
+            if (top && (page == null) != GROUP.equals(item.group)) continue;
+            if (placeable.test(item)) offered.add(item);
+        }
+        if (top && page == null) {
+            List<DockTable.Cell> out = new ArrayList<>(offered.size());
+            for (AddItem item : offered) out.add(DockTable.cellOf(item));
+            return out;
+        }
         return DockTable.quickCells(offered, "", page, back);
+    }
+
+    /**
+     * The size line under a tile ({@code sizes}: columns, rows, most columns, most rows): "1 × 1 to
+     * 4 × 2", or the size alone when the kind cannot grow. {@code size} formats columns and rows,
+     * {@code range} the two sizes.
+     */
+    @NonNull
+    public static String sizeWords(@NonNull int[] sizes, @NonNull String size, @NonNull String range) {
+        String least = String.format(java.util.Locale.ROOT, size, sizes[4], sizes[5]);
+        if (sizes[2] <= sizes[4] && sizes[3] <= sizes[5]) return least;
+        return String.format(java.util.Locale.ROOT, range, least,
+            String.format(java.util.Locale.ROOT, size, sizes[2], sizes[3]));
+    }
+
+    /**
+     * The shelf's flow: tiles left to right in rows that wrap at {@code maxWidth}, {@code hGap}
+     * between tiles and {@code vGap} between rows; a tile of width {@code -1} (a heading) takes a
+     * row of its own, the whole width. Each tile's left and top go into {@code out}, two per tile;
+     * returns the height of all rows.
+     */
+    public static int flow(@NonNull int[] widths, @NonNull int[] heights, int count, int maxWidth, int hGap,
+                           int vGap, @NonNull int[] out) {
+        int x = 0;
+        int y = 0;
+        int rowHeight = 0;
+        for (int i = 0; i < count; i++) {
+            boolean whole = widths[i] < 0;
+            int width = whole ? maxWidth : widths[i];
+            if (x > 0 && (whole || x + width > maxWidth)) {
+                y += rowHeight + vGap;
+                x = 0;
+                rowHeight = 0;
+            }
+            out[2 * i] = x;
+            out[2 * i + 1] = y;
+            rowHeight = Math.max(rowHeight, heights[i]);
+            x = whole ? maxWidth : x + width + hGap;
+        }
+        return count == 0 ? 0 : y + rowHeight;
     }
 
     /**

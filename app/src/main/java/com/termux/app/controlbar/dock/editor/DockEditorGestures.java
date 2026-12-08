@@ -211,6 +211,8 @@ public final class DockEditorGestures {
     private final float mCornerHitPx;
     /** Whether the corner stands bottom-left (right-to-left layouts). */
     private final boolean mRtl;
+    /** Whether the selected item has bar handles at its sides; Arrange's board has only the corner. */
+    private final boolean mEdges;
 
     /**
      * @param handleHitPx how wide a bar handle's touch target is (centred on the item's edge)
@@ -226,6 +228,11 @@ public final class DockEditorGestures {
      * @param rtl         the corner is the bottom-left one
      */
     public DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl) {
+        this(handleHitPx, rowHandlePx, cornerHitPx, rtl, true);
+    }
+
+    private DockEditorGestures(float handleHitPx, float rowHandlePx, float cornerHitPx, boolean rtl, boolean edges) {
+        mEdges = edges;
         mHandleHitPx = handleHitPx;
         mRowHandlePx = rowHandlePx;
         mCornerHitPx = cornerHitPx;
@@ -233,12 +240,21 @@ public final class DockEditorGestures {
     }
 
     /**
-     * The same policy with no row grip inside the card: Arrange's board, whose row numbers stand in
-     * their own gutter left of the cells ({@link DockBoardMeter#numberBox}), so cell 0 is all the item's.
+     * The same policy with no row grip inside the card: Arrange's board, where a row is reached
+     * through a tap on one of its free cells, so cell 0 is all the item's.
      */
     @NonNull
     public DockEditorGestures withoutRowGrips() {
-        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl);
+        return new DockEditorGestures(mHandleHitPx, 0f, mCornerHitPx, mRtl, mEdges);
+    }
+
+    /**
+     * The same policy with no bar handles at the selected item's sides: Arrange's board resizes by
+     * the corner alone, so the item's whole width is its body.
+     */
+    @NonNull
+    public DockEditorGestures withoutEdgeHandles() {
+        return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, false);
     }
 
     /** Whether the corner handle stands at the bottom-left. */
@@ -270,7 +286,7 @@ public final class DockEditorGestures {
                     return new Target(Kind.HANDLE_CORNER, single.row, single.first, selected);
                 }
             }
-            if (y >= b.top && y < b.bottom) {
+            if (mEdges && y >= b.top && y < b.bottom) {
                 // A box reaches its full size outside the item but only a third of the item's width in:
                 // a narrow item keeps a body between its edges, which a hold carries.
                 float inside = Math.min(half, b.width() / 3f);

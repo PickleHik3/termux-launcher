@@ -395,16 +395,26 @@ public final class DockEditorController {
     }
 
     /**
-     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there. The selection
-     * clears (the shelf stands for nothing selected) and the next tile placed lands at that cell, or
-     * is refused with the usual words; no sheet opens. Selecting anything, or Arrange ending, drops it.
+     * Arrange's board: a tap on the empty cell {@code target} aims the shelf there and selects the
+     * cell's row, so the sheet's strip shows that row's settings; the next tile placed lands at that
+     * cell, or is refused with the usual words; no sheet opens. Selecting anything else, or Arrange
+     * ending, drops it.
      */
     public void aimAt(@NonNull DockEditorGestures.Target target) {
         if (!isOpen() || railed() || target.kind != DockEditorGestures.Kind.EMPTY_CELL || target.row < 0) return;
         DockEdit.Spot at = DockEdit.Spot.of(target.row, pageOf(target.row), target.cell, target.line);
-        select(Selection.NONE);
+        // The row first: selecting lets an older aim go, then this one is taken.
+        select(Selection.row(target.row));
         mAdd = new AddVisit(at);
         refresh();
+    }
+
+    /** Arrange's board stands: with no aim, the shelf adds at the first free cell, not in the selection's row. */
+    private boolean mBoard;
+
+    /** Arrange begins or ends: whether the shelf, with no aimed cell, takes the first free place. */
+    public void setBoard(boolean board) {
+        mBoard = board;
     }
 
     /** Drops the shelf's aim (Arrange ended); a form that took the Add on keeps it. */
@@ -555,7 +565,11 @@ public final class DockEditorController {
             return;
         }
         int pages = selected.pageCount();
-        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) turnTo(pages);
+        if (step(DockEdit.addPage(layouts(), mKind, mSelection.row), null)) {
+            turnTo(pages);
+            // The row now shows its new page: an aim on the page left behind is no longer in front.
+            dropStaleAim(row -> row);
+        }
     }
 
     /** The row a new page goes to, or -1 when every row in front stays on every page. */
@@ -1293,7 +1307,7 @@ public final class DockEditorController {
      */
     private boolean place(@NonNull Adding adding) {
         List<DockRow> all = layout().rows();
-        int preferred = mSelection.row >= 0 ? mSelection.row
+        int preferred = mBoard ? -1 : mSelection.row >= 0 ? mSelection.row
             : mSelection.items.isEmpty() ? -1 : mSelection.items.get(0).row;
         List<Integer> rows = new ArrayList<>();
         if (preferred >= 0 && preferred < all.size() && all.get(preferred).shows(mTyping)) rows.add(preferred);
@@ -1485,6 +1499,11 @@ public final class DockEditorController {
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
     }
 
+    /** Whether the "Cells" stepper can step by {@code delta}: the cells across stay in range and every item still fits. */
+    public boolean canStepCells(int delta) {
+        return isOpen() && DockEdit.setCells(layouts(), mKind, layout().cells() + delta).isOk();
+    }
+
     /** The Grid card's "Cells across" stepper. */
     public void stepCells(int delta) {
         step(DockEdit.setCells(layouts(), mKind, layout().cells() + delta), null);
@@ -1640,8 +1659,27 @@ public final class DockEditorController {
         if (select != null) mSelection = Selection.item(select);
         else mSelection = stillStanding(followRows(mSelection, rowMap));
         clampPage();
+        dropStaleAim(rowMap);
         refresh();
         return true;
+    }
+
+    /**
+     * Arrange's aim goes when the step took its cell away (a column or the row gone), moved its row
+     * (the index then names another band) or stopped its row showing on the board in front (hidden,
+     * or showing another page now), so the
+     * next tile falls back to the first free place; an aim that still stands is kept.
+     */
+    private void dropStaleAim(@NonNull IntUnaryOperator rowMap) {
+        AddVisit add = mAdd;
+        if (add == null || add.inForm || add.at == null) return;
+        DockEdit.Spot at = add.at;
+        List<DockRow> rows = layout().rows();
+        if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
+            && at.line < rows.get(at.row).lines() && rows.get(at.row).shows(mTyping) && pageOf(at.row) == at.page) {
+            return;
+        }
+        mAdd = null;
     }
 
     /** Row {@code removed} went: later rows moved up one. */

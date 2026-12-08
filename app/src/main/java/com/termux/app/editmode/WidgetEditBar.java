@@ -106,6 +106,18 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
 
+    /** Shows or hides the Add chip (Arrange has its own shelf); compares first. */
+    public void setAddShown(boolean shown) {
+        int wanted = shown ? VISIBLE : GONE;
+        if (mAddChip.getVisibility() != wanted) mAddChip.setVisibility(wanted);
+    }
+
+    /** Whether the Add chip shows, for a test. */
+    @androidx.annotation.VisibleForTesting
+    public boolean addShown() {
+        return mAddChip.getVisibility() == VISIBLE;
+    }
+
     /**
      * Shows the selection's path ({@code Home › Clock}); each name is a button. Set only when it
      * changed, so a refresh never lays the bar out again for nothing.

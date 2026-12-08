@@ -2,6 +2,7 @@ package com.termux.app.editmode;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -10,6 +11,7 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.termux.app.surfaces.EditSurfaceLook;
 
@@ -25,6 +27,14 @@ final class MiniatureStage extends View {
     @NonNull private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Path mPath = new Path();
     @NonNull private final RectF mHole = new RectF();
+    @NonNull private final Path mBackingPath = new Path();
+    @NonNull private final Path mShellPath = new Path();
+    @NonNull private final RectF mShell = new RectF();
+    @NonNull private final android.graphics.Rect mFrom = new android.graphics.Rect();
+    @NonNull private final RectF mTo = new RectF();
+    @NonNull private final Paint mBackingPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    @Nullable private Bitmap mBacking;
+    private boolean mHasShell;
     private float mRadius;
     private boolean mHasHole;
 
@@ -47,6 +57,39 @@ final class MiniatureStage extends View {
         invalidate();
     }
 
+    /**
+     * The wallpaper that fills the hole where the scaled shell does not reach (a Dock as wide as the
+     * screen, scaled down, leaves the panel's sides bare), cover-fitted to this view; {@code frame}
+     * null fills them with the stage's ground; a shell that fills the hole, or {@code board} false,
+     * draws nothing. The shell's rect is in this view's px.
+     * Compares first. The Dock's own drawing and touch transform are not involved.
+     */
+    void setBacking(@Nullable Bitmap frame, float shellLeft, float shellTop, float shellRight, float shellBottom,
+                    boolean board) {
+        boolean has = frame != null && !frame.isRecycled();
+        // With no frame cached yet the edges are the stage's own ground, never the window showing.
+        if (frame == mBacking && board == mHasShell && mShell.left == shellLeft && mShell.top == shellTop
+            && mShell.right == shellRight && mShell.bottom == shellBottom) return;
+        mBacking = has ? frame : null;
+        mHasShell = board;
+        mShell.set(shellLeft, shellTop, shellRight, shellBottom);
+        rebuild();
+        invalidate();
+    }
+
+    /** Whether the wallpaper backing is a frame (not the cold-cache fill of the stage's ground). */
+    boolean backedByWallpaper() {
+        return mBacking != null;
+    }
+
+    /** Whether the backing (the wallpaper, or the stage's ground while none is cached) paints at the point. */
+    boolean backingAt(float x, float y) {
+        if (mBackingPath.isEmpty()) return false;
+        RectF bounds = new RectF();
+        mBackingPath.computeBounds(bounds, true);
+        return bounds.contains(x, y) && !mShell.contains(x, y) && inHole(x, y);
+    }
+
     /** Whether the point stands in the hole. */
     boolean inHole(float x, float y) {
         return mHasHole && mHole.contains(x, y);
@@ -62,10 +105,32 @@ final class MiniatureStage extends View {
         mPath.reset();
         mPath.addRect(0f, 0f, getWidth(), getHeight(), Path.Direction.CW);
         if (mHasHole) mPath.addRoundRect(mHole, mRadius, mRadius, Path.Direction.CW);
+        mBackingPath.reset();
+        if (mHasHole && mHasShell) {
+            mBackingPath.addRoundRect(mHole, mRadius, mRadius, Path.Direction.CW);
+            mShellPath.reset();
+            mShellPath.addRect(mShell, Path.Direction.CW);
+            mBackingPath.op(mShellPath, Path.Op.DIFFERENCE);
+        }
     }
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        Bitmap frame = mBacking;
+        if (frame == null && !mBackingPath.isEmpty()) canvas.drawPath(mBackingPath, mPaint);
+        if (frame != null && !mBackingPath.isEmpty() && getWidth() > 0 && getHeight() > 0) {
+            // Cover-fit the frame to the view, then show it only where the shell leaves the hole bare.
+            float scale = Math.max(getWidth() / (float) frame.getWidth(), getHeight() / (float) frame.getHeight());
+            float cropW = getWidth() / scale;
+            float cropH = getHeight() / scale;
+            mFrom.set(Math.round((frame.getWidth() - cropW) / 2f), Math.round((frame.getHeight() - cropH) / 2f),
+                Math.round((frame.getWidth() + cropW) / 2f), Math.round((frame.getHeight() + cropH) / 2f));
+            mTo.set(0f, 0f, getWidth(), getHeight());
+            canvas.save();
+            canvas.clipPath(mBackingPath);
+            canvas.drawBitmap(frame, mFrom, mTo, mBackingPaint);
+            canvas.restore();
+        }
         canvas.drawPath(mPath, mPaint);
     }
 

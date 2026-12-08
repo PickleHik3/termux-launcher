@@ -269,7 +269,8 @@ public final class DockPickerCatalogue {
         return out;
     }
 
-    private static boolean placed(@NonNull DockLayout layout, @NonNull DockBlock block) {
+    /** Whether {@code layout} holds {@code block} on any row: a block stands once in a Dock. */
+    public static boolean placed(@NonNull DockLayout layout, @NonNull DockBlock block) {
         for (DockRow row : layout.rows()) if (row.holds(block)) return true;
         return false;
     }

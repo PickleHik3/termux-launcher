@@ -182,33 +182,16 @@ public class EditModeLooksRenderTest {
         assertTrue(global.getWidth() > 0);
     }
 
-    @Test public void onlyVisibleSurfacesHoldGlass() {
+    @Test public void editModesSheetsAreSolidAndHoldNoGlass() {
         render(false, Card.GLOBAL);
-        // The Global card and (hidden) nobody else: a hidden card or the meter holds none; the bar is bare.
-        for (View view : worn.keySet()) {
-            org.junit.Assert.assertEquals("a worn view is visible", View.VISIBLE, view.getVisibility());
-        }
-        org.junit.Assert.assertEquals("the open card: the bar stands bare on the stage", 1, worn.size());
+        org.junit.Assert.assertEquals("the open card and the bar wear the solid fill", 0, worn.size());
         controller.openCard(Card.HOME);
-        org.junit.Assert.assertEquals("the Global card let go, Homes took it", 1, worn.size());
-        for (View view : worn.keySet()) {
-            org.junit.Assert.assertEquals(View.VISIBLE, view.getVisibility());
-        }
+        org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
+        int asked = asks.size();
+        looksStore.wear(TerlLookStore.CUSTOM);
+        looksStore.setCustomValue(com.termux.app.look.TerlProperty.OPACITY, 37);
+        org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
         controller.leave();
         org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
-    }
-
-    @Test public void anOpenSurfaceAsksAgainWhenTheLookChanges() {
-        render(false, Card.GLOBAL);
-        looksStore.wear(TerlLookStore.CUSTOM);
-        int asked = asks.size();
-        looksStore.setCustomValue(com.termux.app.look.TerlProperty.OPACITY, 37);
-        org.junit.Assert.assertEquals("the card asks again", asked + 1, asks.size());
-        org.junit.Assert.assertEquals(1, worn.size());
-        for (float[] values : worn.values()) {
-            org.junit.Assert.assertEquals("at the new value", looksStore.value(
-                com.termux.app.look.TerlSurface.SHEETS, com.termux.app.look.TerlProperty.OPACITY),
-                (int) values[1]);
-        }
     }
 }

@@ -424,20 +424,28 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void arrangeKeepsItsPreviewButtonFaces() {
+    /**
+     * Arrange has its own head (prototype 4): the preview column goes, a round keyboard button in
+     * the theme's colours stands beside the Home | Terminal switch; back on the stage the column returns.
+     */
+    @Test public void arrangeTradesThePreviewColumnForItsHeadsKeyboardButton() {
         openAndLayOut();
         EditGlyphButton keyboardButton = (EditGlyphButton) controller.previewKeyboardButton();
         assertNotNull(keyboardButton);
         assertTrue("on the stage the faces are rounded squares", keyboardButton.isSquare());
         int stageInk = keyboardButton.faceColor();
         controller.leave();
-        FakeBoard board = arrange();
-        EditGlyphButton inArrange = (EditGlyphButton) controller.previewKeyboardButton();
-        assertFalse("Arrange's row keeps the round faces it had", inArrange.isSquare());
-        assertTrue("and the theme's colours, not the stage's", inArrange.faceColor() != stageInk);
+        arrange();
+        assertFalse("no preview column in Arrange", controller.previewColumn().isShown());
+        EditGlyphButton typing = (EditGlyphButton) controller.arrangeTypingButton();
+        assertNotNull(typing);
+        assertTrue("the head's keyboard button shows", typing.isShown());
+        assertFalse("round", typing.isSquare());
+        assertTrue("in the theme's colours, not the stage's", typing.faceColor() != stageInk);
         assertTrue(controller.onBack());
-        assertTrue("back on the stage they are squares again", ((EditGlyphButton) controller.previewKeyboardButton()).isSquare());
-        assertEquals(stageInk, ((EditGlyphButton) controller.previewKeyboardButton()).faceColor());
+        ShadowLooper.idleMainLooper();
+        assertTrue("back on the stage the column returns", controller.previewColumn().isShown());
+        assertFalse(typing.isShown());
     }
 
     // ---- round 3: the selection is never empty, Back's order, the previews, the rings
@@ -610,6 +618,7 @@ public class MiniatureShellTest {
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
         @Override public int freeCells() { return 7; }
+        @Override public int totalCells() { return 30; }
         @Override public int statusWidth() { return -1; }
         @Override public void setStatusWidth(int cells) { }
         @Override public int statusPieces() { return -1; }
@@ -657,7 +666,7 @@ public class MiniatureShellTest {
     @Test public void backOutOfArrangeReturnsToTheDockCardAndThenLeaves() {
         FakeBoard board = arrange();
         assertEquals("the shelf: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
-        assertEquals("7 cells free", String.valueOf(controller.boardMeter().getText()));
+        assertEquals("23 of 30 cells used", String.valueOf(controller.boardMeter().getText()));
         assertTrue(controller.onBack());
         assertFalse("Back leaves Arrange", controller.isArranging());
         assertFalse(board.arranging);
@@ -693,6 +702,37 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         assertFalse("Back returns to the shelf", says(layer, "FORM"));
         assertTrue(controller.isArranging());
+    }
+
+    /** A free-cell tap selects a row: Macro or App then open the full form over the shelf, and Back restores the row. */
+    @Test public void arrangeOpensTheFullFormFromASelectedItemAndBackRestoresIt() {
+        FakeBoard board = arrange();
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
+        assertFalse(says(layer, "FORM"));
+        board.form = true;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertTrue("the form replaces the strip and the shelf", says(layer, "FORM"));
+        board.form = false;
+        board.formChanged.run();
+        ShadowLooper.idleMainLooper();
+        assertFalse("Back takes the form away", says(layer, "FORM"));
+        assertEquals("the selected item stays selected", board.key.id, controller.selectedThing());
+        assertTrue(controller.isArranging());
+    }
+
+    /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
+    @Test public void arrangeKeepsItsPathWhenSelectionChanges() {
+        FakeBoard board = arrange();
+        assertTrue("the Dock", says(layer, "Arrange"));
+        controller.select(board.key.id);
+        ShadowLooper.idleMainLooper();
+        assertTrue("an item selected", says(layer, "Arrange"));
+        controller.select(ThingIds.DOCK);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the Dock again", says(layer, "Arrange"));
     }
 
     @Test public void theBarsBackArrowTakesTheFormBeforeArrange() {

@@ -58,7 +58,6 @@ final class DockEditorOverlay extends View {
     /** The room between a carried item's bottom edge and the finger, dp: the drop outline shows in it. */
     static final float CARRY_GAP_DP = 16f;
     /** The board's row numbers, made once (a Dock shows at most four rows). */
-    private static final String[] ROW_NUMBERS = {"1", "2", "3", "4", "5", "6"};
     /** The corner handle's touch box, and the dot drawn at the corner, dp. */
     static final float CORNER_HIT_DP = 44f;
     private static final float CORNER_DOT_DP = 14f;
@@ -70,6 +69,16 @@ final class DockEditorOverlay extends View {
     /** The size tag's height and its room either side of the words, dp. */
     private static final float TAG_HEIGHT_DP = 22f;
     private static final float TAG_PAD_DP = 8f;
+    /** Arrange's selected key: the corner bracket's arm and stroke, the size words' type and their room on the key, dp (sp for type). */
+    private static final float BRACKET_ARM_DP = 9f;
+    private static final float BRACKET_STROKE_DP = 3f;
+    private static final float BRACKET_INSET_DP = 5f;
+    private static final float SIZE_SP = 9f;
+    /** The least size the words shrink to inside a narrow key before they are left out, sp. */
+    private static final float SIZE_MIN_SP = 6f;
+    private static final float SIZE_PAD_DP = 4f;
+    /** How much of a ring's corner radius the bracket and the size words stand in from the ring's edge. */
+    private static final float CORNER_SHARE = 0.3f;
 
     /**
      * Who shows the bin while something is carried, when it is not this view: the editor's bar
@@ -127,6 +136,16 @@ final class DockEditorOverlay extends View {
     private final Paint mTagRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mTagText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mCornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mSizeText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The bracket's two strokes, as {@link Canvas#drawLines} takes them. */
+    private final float[] mBracket = new float[8];
+    private final float[] mVertex = new float[2];
+    private final RectF mSizeBox = new RectF();
+    private float mSizeWidth;
+    private float mSizeTextPx;
+    private float mSizeTextFloorPx;
+    private float mSingleRadius;
     private final int mInk;
     private final int mOnError;
 
@@ -148,8 +167,6 @@ final class DockEditorOverlay extends View {
     /** The page line: shown, its words, the add-page word's rectangle, the dots' centres. */
     private boolean mPageLine;
     @NonNull private String mPageText = "";
-    @NonNull private String mAddRowText = "";
-    private final RectF mAddRow = new RectF();
     @NonNull private float[] mPageDotX = new float[0];
     private float mPageLineY;
     private int mPageInFront;
@@ -220,7 +237,6 @@ final class DockEditorOverlay extends View {
     @Nullable private DockEditorGestures.Span mSpan;
     private int mRowTarget = -1;
     private int mDownPageDot = -1;
-    private boolean mDownAddRow;
     /** An unselected item pressed while others are selected: a hold that long adds it. */
     @Nullable private Target mLongPressTarget;
     private boolean mLongPressed;
@@ -270,36 +286,18 @@ final class DockEditorOverlay extends View {
         mCarryHost = host;
     }
 
-    /** Whether this draws Arrange's board: no dashed rows or cells, row numbers for the grips. */
+    /** Whether this draws Arrange's board: no dashed rows or cells, no row grips. */
     private boolean mBoard;
-    /** The board's policy: no row grip inside the card, the numbers have their own gutter. */
+    /** The board's policy: no row grip inside the card. */
     @NonNull private DockEditorGestures mBoardGestures;
-    /** Where the row numbers' boxes may start (the window's left) and their width, undrawn px. */
-    private float mNumberLeft;
-    private float mNumberTarget;
-    private final float[] mNumberBox = new float[4];
-    private float mBoardScale = 1f;
-    private float mBoardDx;
-
-    /**
-     * The numbers' gutter starts where the board shows (the shell's hole, else the window's left),
-     * undrawn px, and a box is a target wide on screen: worked out when the transform or the hole moves.
-     */
-    private void placeNumbers() {
-        float shownLeft = mHasVisible ? Math.max(0f, mVisible.left) : 0f;
-        mNumberLeft = (shownLeft - mBoardDx) / mBoardScale;
-        mNumberTarget = com.termux.app.editmode.MiniatureGeometry.MIN_TARGET_DP * mDensity / mBoardScale;
-    }
     /** The free cell a board tap aimed the shelf at, and its mark (the drop target's outline). */
     @Nullable private DockEdit.Spot mAim;
     private final RectF mAimRect = new RectF();
     private boolean mHasAim;
     /** Overlay px to where the shell draws the Dock now (Arrange's pose), applied to the whole drawing. */
     private final android.graphics.Matrix mBoardMatrix = new android.graphics.Matrix();
-    private final Paint mNumberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mNumberLit = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    /** Arrange's board ({@code board}) or nothing of the kind: the rows' grips become their numbers. */
+    /** Arrange's board ({@code board}) or nothing of the kind: the rows' grips go. */
     void setBoard(boolean board) {
         if (mBoard == board) return;
         mBoard = board;
@@ -321,10 +319,6 @@ final class DockEditorOverlay extends View {
         mBoardMatrix.setScale(scale, scale);
         mBoardMatrix.postTranslate(dx, dy);
         if (!mBoardMatrix.invert(mBoardInverse)) mBoardInverse.reset();
-        // The row numbers' gutter in this view's undrawn px: a target wide on screen, from the window's left.
-        mBoardScale = scale > 0f ? scale : 1f;
-        mBoardDx = dx;
-        placeNumbers();
         invalidate();
     }
 
@@ -346,7 +340,6 @@ final class DockEditorOverlay extends View {
             && mVisible.bottom == bottom) return;
         mVisible.set(left, top, right, bottom);
         mHasVisible = true;
-        placeNumbers();
         invalidate();
         if (mTagLabel != null) {
             placeTag();
@@ -366,6 +359,12 @@ final class DockEditorOverlay extends View {
 
     /** The board's drawing transform, for a test. */
     @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
+
+    /** Where the size words were last drawn (empty when left out), for a test. */
+    @VisibleForTesting @NonNull RectF sizeBox() { return mSizeBox; }
+
+    /** The selected item's ring, for a test. */
+    @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
 
     /** Whether the board is drawn, for a test. */
     @VisibleForTesting boolean board() { return mBoard; }
@@ -387,7 +386,6 @@ final class DockEditorOverlay extends View {
         mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mGestures = gesturesFor(context);
         mBoardGestures = mGestures.withoutRowGrips();
-        mNumberTarget = com.termux.app.editmode.MiniatureGeometry.MIN_TARGET_DP * mDensity;
         int primary = M3.primary(context);
         int onSurface = dockInk;
         mInk = onSurface;
@@ -407,6 +405,15 @@ final class DockEditorOverlay extends View {
         mTagText.setColor(onSurface);
         mTagText.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
         mTagText.setTextAlign(Paint.Align.CENTER);
+        mBracketPaint.setStyle(Paint.Style.STROKE);
+        mBracketPaint.setStrokeCap(Paint.Cap.ROUND);
+        mBracketPaint.setStrokeWidth(BRACKET_STROKE_DP * mDensity);
+        mBracketPaint.setColor(primary);
+        // The scrim is the sheet's raised fill, so the words wear the sheet's ink, not the Dock's.
+        mSizeText.setColor(EditSurfaceLook.ink(context));
+        mSizeTextPx = SIZE_SP * context.getResources().getDisplayMetrics().scaledDensity;
+        mSizeTextFloorPx = SIZE_MIN_SP * context.getResources().getDisplayMetrics().scaledDensity;
+        mSizeText.setTextSize(mSizeTextPx);
         mCornerPaint.setStyle(Paint.Style.FILL);
         mCornerPaint.setColor(primary);
         mCornerPaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
@@ -429,12 +436,6 @@ final class DockEditorOverlay extends View {
         mHandlePaint.setColor(primary);
         mHandlePaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
         mRowHandlePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
-        mNumberPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
-        mNumberPaint.setTextAlign(Paint.Align.CENTER);
-        mNumberPaint.setTextSize(12f * context.getResources().getDisplayMetrics().scaledDensity);
-        mNumberLit.set(mNumberPaint);
-        mNumberLit.setColor(primary);
-        mNumberLit.setFakeBoldText(true);
         mGhostStroke.setStyle(Paint.Style.STROKE);
         mGhostStroke.setStrokeWidth(1.5f * mDensity);
         mGhostStroke.setColor(primary);
@@ -450,7 +451,6 @@ final class DockEditorOverlay extends View {
         mAccentText.setTextSize(textSize);
         mAccentText.setTextAlign(Paint.Align.RIGHT);
         mPageDotPaint.setColor(onSurface);
-        mAddRowText = context.getString(R.string.dock_editor_add_row);
         mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
         mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
@@ -770,6 +770,7 @@ final class DockEditorOverlay extends View {
                     mRingRadii.add(corner);
                     if (item.spot.equals(selection.single())) {
                         mSingle.set(selected);
+                        mSingleRadius = corner;
                         mHasSingle = true;
                         setTagLabel(item.width, item.height);
                     }
@@ -791,11 +792,8 @@ final class DockEditorOverlay extends View {
             float top = last == null ? geometry.card.top : last.bounds.bottom;
             float line = PAGE_LINE_DP * mDensity;
             mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
-            // One page has nothing to count or turn to: only "+ Add row" shows.
+            // One page has nothing to count or turn to.
             mPageText = pages < 2 ? "" : getContext().getString(R.string.dock_editor_page, page + 1, pages);
-            float right = geometry.card.right - ROW_HANDLE_DP * mDensity;
-            float width = mAccentText.measureText(mAddRowText);
-            mAddRow.set(right - width - 8 * mDensity, mPageLineY - line / 2f, right + 8 * mDensity, mPageLineY + line / 2f);
             int dotCount = pages < 2 ? 0 : pages;
             mPageDotX = new float[dotCount];
             float gap = PAGE_DOT_GAP_DP * mDensity;
@@ -812,6 +810,8 @@ final class DockEditorOverlay extends View {
     private void setTagLabel(int columns, int rows) {
         mTagLabel = getContext().getString(R.string.dock_editor_size_tag, columns, rows);
         mTagTextWidth = mTagText.measureText(mTagLabel);
+        if (mSizeText.getTextSize() != mSizeTextPx) mSizeText.setTextSize(mSizeTextPx);
+        mSizeWidth = mSizeText.measureText(mTagLabel);
     }
 
     /** Where the tag stands for the selected item's frame: above it, below when there is no room. */
@@ -978,22 +978,6 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> rings() { return mRings; }
 
-    /**
-     * The row whose number on the board stands at ({@code x}, {@code y}), this view's undrawn px
-     * (as the Dock's things read a press); -1 off the board or off every number.
-     */
-    int rowNumberAt(float x, float y) {
-        if (!mBoard) return -1;
-        return DockBoardMeter.numberAt(mGeometry, mNumberLeft, mNumberTarget, x, y, mNumberBox);
-    }
-
-    /** The row number's box of row {@code i} on the board, for a test. */
-    @VisibleForTesting
-    @NonNull float[] numberBoxForTest(int i) {
-        float[] out = new float[4];
-        DockBoardMeter.numberBox(mGeometry.rows.get(i), mNumberLeft, mNumberTarget, out);
-        return out;
-    }
 
     /** The mark on the free cell the shelf aims at, or null with none (a test). */
     @androidx.annotation.VisibleForTesting
@@ -1033,16 +1017,8 @@ final class DockEditorOverlay extends View {
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);
-            if (mBoard) {
-                // Row numbers stand in their own gutter left of the cells: a tap there selects the row.
-                if (i >= mGeometry.rows.size()) continue;
-                DockBoardMeter.numberBox(mGeometry.rows.get(i), mNumberLeft, mNumberTarget, mNumberBox);
-                Paint paint = i == mSelectedRowHandle ? mNumberLit : mNumberPaint;
-                String number = i < ROW_NUMBERS.length ? ROW_NUMBERS[i] : String.valueOf(i + 1);
-                canvas.drawText(number, (mNumberBox[0] + mNumberBox[2]) / 2f,
-                    handle.centerY() - (paint.descent() + paint.ascent()) / 2f, paint);
-                continue;
-            }
+            // The board has no row grips: a row's settings come with a tap on one of its free cells.
+            if (mBoard) continue;
             float r = handle.width() / 2f;
             canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
         }
@@ -1057,7 +1033,10 @@ final class DockEditorOverlay extends View {
         if (mCarrying) drawCarried(canvas, radius);
         if (!mDragging) {
             for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), mRingRadii.get(i), mRingRadii.get(i), mRingPaint);
-            if (mHasSingle) {
+            if (mHasSingle && mBoard) {
+                // The board: the ring and one corner to pull, no bars at the sides.
+                drawBracket(canvas);
+            } else if (mHasSingle) {
                 float length = Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.height() * 0.7f);
                 float thickness = WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity;
                 drawHandle(canvas, WidgetEditPolicy.Handle.LEFT, length, thickness);
@@ -1066,7 +1045,10 @@ final class DockEditorOverlay extends View {
                     CORNER_DOT_DP * mDensity / 2f, mCornerPaint);
             }
         }
-        if (mHasSingle && !mCarrying && mTagLabel != null) {
+        if (mBoard && mHasSingle && !mCarrying && mTagLabel != null) {
+            // While a corner is pulled the words ride the proposed cells, else the ring.
+            drawSize(canvas, mDragging && mGhost != null ? mGhost : mSingle);
+        } else if (mHasSingle && !mCarrying && mTagLabel != null) {
             float chip = mTagRect.height() / 2f;
             canvas.drawRoundRect(mTagRect, chip, chip, mTagFill);
             canvas.drawRoundRect(mTagRect, chip, chip, mTagRim);
@@ -1083,7 +1065,6 @@ final class DockEditorOverlay extends View {
                 mPageDotPaint.setAlpha(i == mPageInFront ? 0xFF : 0x66);
                 canvas.drawCircle(mPageDotX[i], mPageLineY, dot, mPageDotPaint);
             }
-            canvas.drawText(mAddRowText, mAddRow.right - 8 * mDensity, baseline, mAccentText);
         }
         if (mSaid != null) drawSaid(canvas);
     }
@@ -1135,6 +1116,63 @@ final class DockEditorOverlay extends View {
         mTextPaint.setTextAlign(Paint.Align.LEFT);
     }
 
+    /**
+     * Whether a press at ({@code x}, {@code y}), this view's own px (the space the touch owner hands
+     * the Dock's things, before the board's transform), is on the drawn resize bracket. The box is
+     * 44 dp on the screen at any board scale, so it grows in this space as the board is drawn smaller.
+     */
+    boolean bracketHit(float x, float y) {
+        if (!mBoard || !mHasSingle) return false;
+        boolean rtl = mGestures.rtl();
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
+        float scale = mBoardMatrix.mapRadius(1f);
+        float hit = CORNER_HIT_DP * mDensity / (scale > 0f ? scale : 1f);
+        return ArrangeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
+    }
+
+    /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
+    private void drawBracket(@NonNull Canvas canvas) {
+        boolean rtl = mGestures.rtl();
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
+        float arm = BRACKET_ARM_DP * mDensity;
+        float x = mVertex[0];
+        float y = mVertex[1];
+        float inward = rtl ? arm : -arm;
+        mBracket[0] = x;
+        mBracket[1] = y;
+        mBracket[2] = x + inward;
+        mBracket[3] = y;
+        mBracket[4] = x;
+        mBracket[5] = y;
+        mBracket[6] = x;
+        mBracket[7] = y - arm;
+        canvas.drawLines(mBracket, mBracketPaint);
+    }
+
+    /** The size ("1 × 1") inside {@code frame} at its leading top corner, small, on a faint scrim; left out where it would not fit. */
+    private void drawSize(@NonNull Canvas canvas, @NonNull RectF frame) {
+        mSizeBox.setEmpty();
+        float pad = SIZE_PAD_DP * mDensity;
+        float want = Math.max(pad, CORNER_SHARE * mSingleRadius);
+        // The words shrink to what the key's width leaves, down to a floor; then they are left out.
+        float room = frame.width() - 4f * pad;
+        float px = mSizeTextPx;
+        if (mSizeWidth > room && mSizeWidth > 0f) px = Math.max(mSizeTextPx * room / mSizeWidth, mSizeTextFloorPx);
+        if (px != mSizeText.getTextSize()) mSizeText.setTextSize(px);
+        float height = mSizeText.descent() - mSizeText.ascent() + pad;
+        float width = mSizeText.measureText(mTagLabel) + 2f * pad;
+        // Stands in from the ring's corner, as far as the key's own width leaves room.
+        float inset = Math.min(want, (frame.width() - width) / 2f);
+        if (inset < 0f || height + 2f * inset > frame.height()) return;
+        float left = mGestures.rtl() ? frame.right - inset - width : frame.left + inset;
+        mSizeBox.set(left, frame.top + inset, left + width, frame.top + inset + height);
+        float round = Math.min(pad * 1.5f, height / 2f);
+        canvas.drawRoundRect(mSizeBox, round, round, mTagFill);
+        mSizeText.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(mTagLabel, mSizeBox.centerX(), mSizeBox.centerY() - (mSizeText.descent() + mSizeText.ascent()) / 2f,
+            mSizeText);
+    }
+
     private void drawHandle(@NonNull Canvas canvas, @NonNull WidgetEditPolicy.Handle handle, float length,
                             float thickness) {
         WidgetEditChrome.handleBar(handle, mSingle, length, thickness, mScratch);
@@ -1162,10 +1200,6 @@ final class DockEditorOverlay extends View {
                 mLastY = y;
                 if (mPageLine && Math.abs(y - mPageLineY) <= PAGE_LINE_DP * mDensity / 2f
                     && mGeometry.card.contains(x, y)) {
-                    if (mAddRow.contains(x, y)) {
-                        mDownAddRow = true;
-                        return true;
-                    }
                     int dot = pageDotAt(x);
                     if (dot >= 0) {
                         mDownPageDot = dot;
@@ -1257,11 +1291,6 @@ final class DockEditorOverlay extends View {
                     resetTouch();
                     return true;
                 }
-                if (mDownAddRow && mAddRow.contains(x, y)) {
-                    resetTouch();
-                    mController.addRow();
-                    return true;
-                }
                 if (mDownPageDot >= 0) {
                     int dot = mDownPageDot;
                     resetTouch();
@@ -1315,10 +1344,6 @@ final class DockEditorOverlay extends View {
     }
 
     @VisibleForTesting boolean pageLineShown() { return mPageLine; }
-
-    @VisibleForTesting @NonNull RectF addRowRect() { return mAddRow; }
-
-    @VisibleForTesting @NonNull String addRowText() { return mAddRowText; }
 
     private int pageDotAt(float x) {
         float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
@@ -1492,7 +1517,6 @@ final class DockEditorOverlay extends View {
         mSpan = null;
         mRowTarget = -1;
         mDownPageDot = -1;
-        mDownAddRow = false;
         removeCallbacks(mLongPress);
         mLongPressTarget = null;
         mLongPressed = false;

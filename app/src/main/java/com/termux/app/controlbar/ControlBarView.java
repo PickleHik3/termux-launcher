@@ -1711,13 +1711,15 @@ public final class ControlBarView extends View {
 
     /**
      * Draws this Dock as it stands now into {@code canvas} with the editor's point ({@code left},
-     * {@code top}) at the canvas's origin: the carried item's picture, drawn once per carry.
+     * {@code top}) at the canvas's origin: the carried item's picture, drawn once per carry. Only the
+     * parts the Dock stands on its ground are drawn, not the ground (its glass and tint): the picture
+     * carries nothing behind it.
      */
     boolean drawStagedPart(int left, int top, @NonNull android.graphics.Canvas canvas) {
-        if (!mStaged || getWidth() <= 0) return false;
+        if (!mStaged || getWidth() <= 0 || mRows == null) return false;
         int saved = canvas.save();
-        canvas.translate(mStageViewX - left, mStageViewY - top);
-        draw(canvas);
+        canvas.translate(mStageViewX - left, mStageViewY - top + contentTopPx());
+        drawContent(canvas);
         canvas.restoreToCount(saved);
         return true;
     }

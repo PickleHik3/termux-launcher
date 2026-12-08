@@ -41,7 +41,8 @@ final class DockThingCards {
     /** The card of what is selected in the Dock: one item, one row, or several items. */
     static void selection(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
                           @NonNull DockEditorApps apps, @NonNull Runnable replace,
-                          @NonNull DockThings.EditMode editMode) {
+                          @NonNull DockThings.EditMode editMode, boolean arranging, boolean open,
+                          @NonNull Runnable toggle) {
         Context context = holder.getContext();
         Selection selection = controller.selection();
         if (selection.row >= 0) {
@@ -54,10 +55,26 @@ final class DockThingCards {
         if (single != null) {
             DockItem item = controller.itemAt(single);
             if (item == null) return;
+            ImageButton replaceGlyph = glyph(context, R.drawable.ic_ms_find_replace, R.string.dock_things_replace, replace);
+            ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
+                controller::removeSelected);
+            if (arranging && !open) {
+                strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
+                return;
+            }
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
             else DockEditorCards.build(Card.BUTTON, holder, controller, apps);
-            head(holder, glyph(context, R.drawable.ic_ms_find_replace, R.string.dock_things_replace, replace),
-                glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
+            if (arranging) {
+                // The form's title line is the strip again: a tap on it closes the form.
+                ImageButton chevron = chevron(context, true, toggle);
+                head(holder, chevron, replaceGlyph, removeGlyph);
+                LinearLayout column = firstColumn(holder);
+                if (column != null && column.getChildAt(0) instanceof LinearLayout) {
+                    column.getChildAt(0).setOnClickListener(v -> toggle.run());
+                }
+            } else {
+                head(holder, replaceGlyph, removeGlyph);
+            }
             return;
         }
         if (selection.items.isEmpty()) return;
@@ -73,6 +90,69 @@ final class DockThingCards {
         }
         head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
     }
+
+    /**
+     * Whether an item's form holds more than its size (which the board's corner sets): a button's
+     * Tap, Swipe up and Label, a block's own options. Without it the strip has no chevron.
+     */
+    static boolean hasForm(@NonNull DockItem item) {
+        if (!item.isBlock()) return true;
+        DockBlock block = item.block();
+        return block == DockBlock.PINNED_APPS || block == DockBlock.STATUS || block == DockBlock.READINGS;
+    }
+
+    /** The chevron that says the strip opens its form (down), or closes it (up). */
+    @NonNull
+    private static ImageButton chevron(@NonNull Context context, boolean up, @NonNull Runnable toggle) {
+        ImageButton button = DockEditorLook.glyphButton(context, R.drawable.ic_editor_expand_more,
+            context.getString(up ? R.string.dock_board_form_close : R.string.dock_board_form_open),
+            DockEditorLook.ink(context));
+        button.setRotation(up ? 180f : 0f);
+        button.setOnClickListener(v -> toggle.run());
+        return button;
+    }
+
+    /**
+     * Arrange's strip for one selected item, one line: its name, its size in muted type, a chevron
+     * where a form lies beyond the size, then the Replace and Remove glyphs. A tap on the line opens the form.
+     */
+    private static void strip(@NonNull Context context, @NonNull ViewGroup holder, @NonNull DockItem item,
+                              boolean form, @NonNull Runnable toggle, @NonNull View... glyphs) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = DockEditorLook.dp(context, 16);
+        line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
+        String name = DockThings.nameOf(context, item);
+        String size = context.getString(R.string.dock_editor_size_tag, item.width(), item.height());
+        int muted = com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF);
+        // The name gives way to a long label; the size has a view of its own and keeps its words.
+        TextView title = DockEditorLook.text(context, name, STRIP_NAME_SP);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView dims = DockEditorLook.text(context, size, Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
+        dims.setTextColor(muted);
+        dims.setEllipsize(null);
+        LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
+        line.addView(dims, dimsParams);
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        if (form) line.addView(chevron(context, false, toggle), new LinearLayout.LayoutParams(touch, touch));
+        for (View glyph : glyphs) line.addView(glyph, new LinearLayout.LayoutParams(touch, touch));
+        if (form) {
+            line.setOnClickListener(v -> toggle.run());
+            line.setContentDescription(name + ", " + size);
+        }
+        holder.addView(line, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** The strip's name, sp, and its size's scale of that. */
+    private static final int STRIP_NAME_SP = 16;
+    private static final float STRIP_SIZE_SCALE = 0.85f;
 
     /** A block's card: its width in cells (it has no tap to change); the Readings block also which readings show. */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
