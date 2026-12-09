@@ -1084,6 +1084,7 @@ public final class EditModeController {
         mArrangeHead = null;
         mLayoutSwitch = null;
         mLinkGlyph = null;
+        mResetButton = null;
         mTypingButton = null;
         mToolButtons[0] = null;
         mToolButtons[1] = null;
@@ -3569,6 +3570,18 @@ public final class EditModeController {
         int[] names = {R.string.dock_board_group, R.string.dock_board_divider};
         View space = new View(context);
         head.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
+        // Reset stands in the head, always in view: the layout in front goes back to how the Dock came.
+        EditGlyphButton reset = new EditGlyphButton(context, R.drawable.ic_rl_reset, stage.ink, stage.accent,
+            stage.onAccent);
+        reset.dim(true);
+        reset.say(context.getString(R.string.dock_editor_reset));
+        reset.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.askReset();
+        });
+        head.addView(reset, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mResetButton = reset;
         for (int i = 0; i < tools.length; i++) {
             int tool = tools[i];
             EditGlyphButton button = new EditGlyphButton(context, glyphs[i], stage.ink, stage.accent, stage.onAccent);
@@ -5075,6 +5088,14 @@ public final class EditModeController {
     @Nullable
     View previewKeyboardButton() {
         return mShowKeyboard;
+    }
+
+    @Nullable private EditGlyphButton mResetButton;
+
+    /** The head's Reset button, for a test. */
+    @Nullable
+    View resetButton() {
+        return mResetButton;
     }
 
     /** The head's typing rows button, for a test. */

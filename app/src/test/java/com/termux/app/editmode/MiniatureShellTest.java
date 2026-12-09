@@ -618,6 +618,8 @@ public class MiniatureShellTest {
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
+        int resets;
+        @Override public void askReset() { resets++; }
         @Override public int freeCells() { return 7; }
         @Override public int totalCells() { return 30; }
     }
@@ -667,6 +669,16 @@ public class MiniatureShellTest {
         typing.performClick();
         assertTrue(board.typing);
         assertFalse("no keyboard rises", keyboard);
+        controller.leave();
+    }
+
+    @Test public void theHeadsResetAsksTheBoard() {
+        FakeBoard board = arrange();
+        View reset = controller.resetButton();
+        assertNotNull(reset);
+        assertTrue("Reset is in view at the head, not under the table", reset.isShown());
+        reset.performClick();
+        assertEquals(1, board.resets);
         controller.leave();
     }
 

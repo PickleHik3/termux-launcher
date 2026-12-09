@@ -83,9 +83,13 @@ public interface DockBoard {
     /** One step of the Row height stepper. */
     default void stepRowHeight(int by) { }
 
+    /** The head's Reset: asks, then puts the layout in front back to how the Dock came. */
+    default void askReset() {
+    }
+
     /**
      * Fills {@code holder} with the rows that end the Layout tab (the extra keys card while it is
-     * offered, then Reset this layout and Copy as terl.conf). Called on every refresh: it builds
+     * offered, then Copy as terl.conf). Called on every refresh: it builds
      * again only when what it shows changed.
      */
     default void layoutFooter(@NonNull android.view.ViewGroup holder) {

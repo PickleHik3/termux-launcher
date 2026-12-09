@@ -25,7 +25,8 @@ one Add sheet, one Undo and one Done.
 5. **Pinch in** shows the pages: the stack over its one wallpaper. Drag to reorder, + to add, tap to
    go in, hold for kind, name and delete.
 6. **One bar**, always the same: Add, the selection, Undo, Revert, Done. Every change applies at
-   once and goes into one history. Done and Back leave.
+   once and goes into one history. Done leaves. Back leaves too, and with changes it first asks
+   "Keep your changes?" (changed 2026-12-09, `dock-items-by-size-2026-12-09.md`).
 7. When something cannot go where it is dropped, the reason shows at the drop point.
 
 ## Decided (developer, 2026-12-04)

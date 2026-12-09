@@ -309,8 +309,8 @@ final class DockThingCards {
 
     /** A quiet word-action: plain muted text at the touch height, no pill. */
     /**
-     * The rows that end the Layout tab: the extra keys card while it is offered, then Reset this
-     * layout and Copy as terl.conf as quiet words. Built again only when the card comes or goes.
+     * The rows that end the Layout tab: the extra keys card while it is offered, then Copy as
+     * terl.conf as a quiet word (Reset stands in the tab's head). Built again only when the card comes or goes.
      */
     static void layoutFooter(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
         Boolean keys = controller.extraKeysCardShown();
@@ -327,7 +327,6 @@ final class DockThingCards {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
         column.addView(actions);
-        quiet(context, actions, R.string.dock_editor_reset, controller::askReset, 0xB3);
         quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf, 0xB3);
     }
 

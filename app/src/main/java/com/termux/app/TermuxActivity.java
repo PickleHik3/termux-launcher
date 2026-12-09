@@ -25161,7 +25161,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: EDIT_MODE
-        // Edit mode: Back closes its card, then leaves; nothing asks, the changes stay. The
+        // Edit mode: Back closes its card, then leaves; with changes it asks to keep or discard. The
         // wallpaper picker a door opened alone (no edit mode under it) is held here too.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
