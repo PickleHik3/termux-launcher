@@ -201,7 +201,7 @@ public final class CommandPaletteView extends View {
     private static final float FILTER_ROW_H = 48f;
     private static final float ARG_ROW_H = 30f;
     /**
-     * The Glance line under the filter row: the date and the weather now at its start, the one
+     * The Glance line on the card's top edge: the date and the weather now at its start, the one
      * item at its end, on one line.
      */
     private static final float GLANCE_H = 36f;
@@ -354,7 +354,7 @@ public final class CommandPaletteView extends View {
     private float mProgress;
 
     private List<Row> mRows = new ArrayList<>();
-    /** The Glance line under the filter row, or null for none. */
+    /** The Glance line on the card's top edge, or null for none. */
     @Nullable private GlanceReading.Line mGlance;
     /** Whether the Glance line shows its offer to hide it in place of its item. */
     private boolean mGlanceOffer;
@@ -639,13 +639,13 @@ public final class CommandPaletteView extends View {
      * The filter row: what the palette is with no rows under it, and so the floor the height
      * spring collapses to when the query is empty.
      */
-    /** The palette's own rows over the list: the filter row, and the Glance line while shown. */
+    /** The palette's own rows around the list: the filter row under it, and the Glance line over it while shown. */
     public float chromeHeight() {
         return dp(FILTER_ROW_H) + (mGlance != null ? dp(GLANCE_H) : 0f);
     }
 
     /**
-     * Shows {@code line} under the filter row, or takes the line away with null. {@code offer}
+     * Shows {@code line} on the card's top edge, or takes the line away with null. {@code offer}
      * swaps its item for {@code hideLabel}, the offer a long press on the line asks for.
      */
     public void setGlance(@Nullable GlanceReading.Line line, boolean offer,
@@ -692,8 +692,15 @@ public final class CommandPaletteView extends View {
     RectF glanceBand() {
         RectF band = new RectF();
         if (mGlance != null)
-            band.set(mFrame.left, mFrame.top + dp(FILTER_ROW_H), mFrame.right, listTop());
+            band.set(mFrame.left, mFrame.top, mFrame.right, listTop());
         return band;
+    }
+
+    /** The filter row's band in view coordinates: the card's bottom edge, over the argument row. */
+    @NonNull
+    RectF filterBand() {
+        float top = filterTop();
+        return new RectF(mFrame.left, top, mFrame.right, top + dp(FILTER_ROW_H));
     }
 
     private float listContentHeight() {
@@ -886,14 +893,15 @@ public final class CommandPaletteView extends View {
         // The query line is the system sans.
         TextPaint t = mSans;
 
-        // One surface, no title bar: the filter row is the top edge, with the crumb and result
-        // meta right-aligned inside it instead of on a row of their own.
-        float filterBottom = mFrame.top + dp(FILTER_ROW_H);
-        drawHairline(canvas, filterBottom, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
+        // One surface, no title bar: the filter row is the bottom edge, beside the keyboard, with
+        // the crumb and result meta right-aligned inside it instead of on a row of their own. The
+        // best match stands on it and the rest stack upward.
+        float filterTop = filterTop();
+        drawHairline(canvas, filterTop, ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26), alpha);
         t.setTextSize(sp(SIZE_FILTER));
         t.setLetterSpacing(0f);
         t.setColor(withBodyAlpha(mPrimary, alpha));
-        float promptBaseline = baseline(mFrame.top, dp(FILTER_ROW_H), t);
+        float promptBaseline = baseline(filterTop, dp(FILTER_ROW_H), t);
         canvas.drawText("❯", mFrame.left + dp(ROW_PAD_LEFT), promptBaseline, t);
         float queryStart = mFrame.left + dp(ROW_PAD_LEFT) + t.measureText("❯ ");
 
@@ -905,7 +913,7 @@ public final class CommandPaletteView extends View {
             float chipPad = dp(8f);
             float chipH = lineHeightOf(t) + dp(6f);
             float chipRight = mFrame.right - dp(ROW_PAD_RIGHT);
-            float chipMid = mFrame.top + dp(FILTER_ROW_H) / 2f;
+            float chipMid = filterTop + dp(FILTER_ROW_H) / 2f;
             mRect.set(chipRight - metaWidth - 2f * chipPad, chipMid - chipH / 2f, chipRight,
                 chipMid + chipH / 2f);
             mFill.setShader(null);
@@ -951,10 +959,9 @@ public final class CommandPaletteView extends View {
             : queryStart + Math.min(measureToCursor(t, mQuery), queryEnd - queryStart),
             promptBaseline, t, alpha);
 
-        if (mGlance != null) drawGlance(canvas, mGlance, filterBottom, alpha);
-        float listBottom = listBottom();
-        drawList(canvas, listTop(), listBottom, alpha);
-        if (mArgumentMode) drawArgumentRow(canvas, listBottom, alpha);
+        if (mGlance != null) drawGlance(canvas, mGlance, mFrame.top, alpha);
+        drawList(canvas, listTop(), listBottom(), alpha);
+        if (mArgumentMode) drawArgumentRow(canvas, argumentTop(), alpha);
         canvas.restoreToCount(save);
     }
 
@@ -983,8 +990,19 @@ public final class CommandPaletteView extends View {
         return mPlaceholderSize;
     }
 
+    /** The list starts under the Glance line, or on the card's top edge without one. */
     private float listTop() {
-        return mFrame.top + chromeHeight();
+        return mFrame.top + (mGlance != null ? dp(GLANCE_H) : 0f);
+    }
+
+    /** The argument row stands on the card's bottom edge while an action asks for one. */
+    private float argumentTop() {
+        return mFrame.bottom - dp(ARG_ROW_H);
+    }
+
+    /** The filter row stands on the card's bottom edge, over the argument row when there is one. */
+    private float filterTop() {
+        return (mArgumentMode ? argumentTop() : mFrame.bottom) - dp(FILTER_ROW_H);
     }
 
     /**
@@ -1061,8 +1079,9 @@ public final class CommandPaletteView extends View {
         return side + dp(GLANCE_ICON_GAP);
     }
 
+    /** The list ends on the filter row. */
     private float listBottom() {
-        return mArgumentMode ? mFrame.bottom - dp(ARG_ROW_H) : mFrame.bottom;
+        return filterTop();
     }
 
     private float maxScroll() {
@@ -1093,7 +1112,7 @@ public final class CommandPaletteView extends View {
         mActionRects.clear();
         float viewportHeight = bottom - top;
         updateScrollOffset(viewportHeight);
-        // The top fade is the glass deepening under the query line while more rows wait above,
+        // The top fade is the glass deepening at the list's top while more rows wait above,
         // drawn behind the rows: painted over them it greyed a row that was on screen, so it read
         // as disabled. Scrolled to the top there is nothing above to hint at. Over the control
         // bar's glass there is no palette glass to deepen: a band of the glass base there reads
@@ -1429,8 +1448,7 @@ public final class CommandPaletteView extends View {
     }
 
     private boolean inGlance(float x, float y) {
-        return mGlance != null && mFrame.contains(x, y) && y >= mFrame.top + dp(FILTER_ROW_H)
-            && y < listTop();
+        return mGlance != null && mFrame.contains(x, y) && y < listTop();
     }
 
     private void handleTap(float x, float y) {
@@ -1696,8 +1714,8 @@ public final class CommandPaletteView extends View {
             if (!a11yOpen()) return HOST_ID;
             if (!mFrame.contains(x, y)) return HOST_ID;
             if (inGlance(x, y)) return A11Y_GLANCE;
-            if (y < listTop()) return A11Y_FIELD;
-            if (mArgumentMode && y > listBottom()) return A11Y_ARGUMENT;
+            if (mArgumentMode && y >= argumentTop()) return A11Y_ARGUMENT;
+            if (y >= filterTop()) return A11Y_FIELD;
             int row = rowIndexAt(x, y);
             if (row < 0) return HOST_ID;
             if (hasChip(row)) {
@@ -1734,7 +1752,7 @@ public final class CommandPaletteView extends View {
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
                 if (!mGlanceOffer) node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
             } else if (id == A11Y_FIELD) {
-                mTemp.set(mFrame.left, mFrame.top, mFrame.right, mFrame.top + dp(FILTER_ROW_H));
+                mTemp.set(filterBand());
                 roundOut(mTemp, bounds);
                 node.setClassName("android.widget.EditText");
                 node.setEditable(false);
@@ -1743,7 +1761,7 @@ public final class CommandPaletteView extends View {
                 node.setContentDescription(getContext().getString(R.string.palette_a11y_search));
                 node.setFocusable(true);
             } else if (id == A11Y_ARGUMENT) {
-                mTemp.set(mFrame.left, listBottom(), mFrame.right, mFrame.bottom);
+                mTemp.set(mFrame.left, argumentTop(), mFrame.right, mFrame.bottom);
                 roundOut(mTemp, bounds);
                 node.setClassName("android.widget.EditText");
                 node.setEditable(false);
