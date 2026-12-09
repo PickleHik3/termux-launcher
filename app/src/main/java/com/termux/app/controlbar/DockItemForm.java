@@ -7,7 +7,8 @@ import com.termux.app.controlbar.dock.DockBlock;
 /**
  * Which drawing a sized Dock item wears at its size (spec dock-items-by-size-2026-12-09, "Items by
  * size"): the richest form its cells and lines hold. Pure; the drawer only draws the answer.
- * Now playing and the notifications keep {@link Form#PLAIN} until their own forms land.
+ * Now playing and the notifications keep {@link Form#PLAIN} until their own forms land. Under the
+ * Minimal status look a reading keeps its one-line drawing at every size.
  */
 final class DockItemForm {
 
@@ -47,19 +48,22 @@ final class DockItemForm {
     private DockItemForm() {}
 
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
-    static boolean readsHistory(@NonNull DockBlock block, int cells, int lines) {
-        Form form = of(block, cells, lines);
+    static boolean readsHistory(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
+        Form form = of(block, cells, lines, minimal);
         return form == Form.BARS_LINE || form == Form.READING_DETAIL;
     }
 
     /** Whether a {@code block} at this size shows a heat that only the hardware nodes give (the processor's). */
-    static boolean readsHardware(@NonNull DockBlock block, int cells, int lines) {
-        return block == DockBlock.CPU && of(block, cells, lines) == Form.READING_DETAIL;
+    static boolean readsHardware(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
+        return block == DockBlock.CPU && of(block, cells, lines, minimal) == Form.READING_DETAIL;
     }
 
-    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
+    /**
+     * The form {@code block} wears {@code cells} wide and {@code lines} tall; {@code minimal} is the
+     * Minimal status look, whose readings look the same at every size.
+     */
     @NonNull
-    static Form of(@NonNull DockBlock block, int cells, int lines) {
+    static Form of(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
         cells = Math.max(1, cells);
         lines = Math.max(1, lines);
         switch (block) {
@@ -72,6 +76,7 @@ final class DockItemForm {
             case MEMORY:
             case GPU:
             case BATTERY:
+                if (minimal) return Form.GLYPH_LINE;
                 if (lines == 1) return cells >= 4 ? Form.BARS_LINE : cells >= 2 ? Form.METER_LINE : Form.GLYPH_LINE;
                 if (cells == 1) return Form.STACK;
                 return cells >= 5 ? Form.READING_DETAIL : Form.RING;

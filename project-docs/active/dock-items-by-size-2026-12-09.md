@@ -35,7 +35,8 @@ lines of height, and shows the richest form that fits. Numbers before a colon ar
 - GPU stays. In the Layout tab's list it is grey when the phone gives no reading and neither Shizuku
   nor root is up; a tap says "GPU needs Shizuku or root on this phone".
 - Home's top row stays one line, so items there keep their one-line forms. Classic or Minimal still
-  picks the one-line drawing; taller forms are the same in both.
+  picks the one-line drawing. Under Minimal a reading (CPU, Memory, GPU, Battery) keeps that
+  drawing at every size (the developer, 12-09); the weather and the clock grow in both.
 
 ## Edit cards
 

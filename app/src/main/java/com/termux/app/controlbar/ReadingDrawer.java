@@ -762,9 +762,9 @@ final class ReadingDrawer {
 
     /**
      * One status item in {@code cell}, {@code cells} wide and {@code lines} tall in the Dock's grid,
-     * in the form that size holds ({@link DockItemForm}). At one line Classic draws the glyph with
-     * its number beside it and Minimal the processor, memory and graphics as a caption over a
-     * meter and the battery as a fill; the taller forms are the same in both. {@code clock} is the
+     * in the form that size holds ({@link DockItemForm}). Classic draws a reading at one line and one
+     * cell as the glyph with its number beside it; Minimal draws the processor, memory and graphics
+     * as a caption over a meter and the battery as a fill at every size. {@code clock} is the
      * time as written, {@code waiting} the notifications that wait.
      */
     void drawItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
@@ -774,7 +774,7 @@ final class ReadingDrawer {
         if (glyphs != null) resolveFills(glyphs);
         int saved = canvas.save();
         canvas.clipRect(cell);
-        DockItemForm.Form form = DockItemForm.of(block, cells, lines);
+        DockItemForm.Form form = DockItemForm.of(block, cells, lines, mCalm);
         switch (form) {
             case PLAIN:
                 drawPlainItem(canvas, block, cell, glyphs, clock, waiting);

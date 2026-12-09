@@ -1383,8 +1383,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     for (DockItem item : page) {
                         if (!item.isBlock()) continue;
                         dock.add(item.block());
-                        richHistory |= DockItemForm.readsHistory(item.block(), item.width(), item.height());
-                        richHardware |= DockItemForm.readsHardware(item.block(), item.width(), item.height());
+                        richHistory |= DockItemForm.readsHistory(item.block(), item.width(), item.height(), mCalm);
+                        richHardware |= DockItemForm.readsHardware(item.block(), item.width(), item.height(), mCalm);
                     }
                 }
             }
@@ -1404,7 +1404,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 placed.add(item.block());
                 topReadings |= item.block().isReading();
                 // The top row is one line: a wide reading there still draws its bars.
-                richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1);
+                richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
             }
         }
         boolean dockReadings = false;
@@ -2565,9 +2565,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * Expressive, the glyphs with their coloured fills.
      */
     public void setStatusStyle(boolean calm) {
+        boolean changed = calm != mCalm;
         mCalm = calm;
         mView.setStatusStyle(calm);
         if (mTopBar != null) mTopBar.setStatusStyle(calm);
+        // Minimal's readings draw no history at any size: the sampler follows the look.
+        if (changed) syncStatusItems();
     }
 
     @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);
