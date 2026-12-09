@@ -129,7 +129,8 @@ public class TerlEditModeSearchTest {
 
     @Test
     public void noStoredValueIsFoundTwice() {
-        for (String query : new String[] {"margin", "opacity", "transparent", "look", "size", "text"}) {
+        for (String query : new String[] {"margin", "opacity", "transparent", "look", "size", "text", "workspaces",
+            "labels"}) {
             java.util.Set<String> ids = new java.util.HashSet<>();
             for (TerlSettingsSearch.Entry hit : TerlSettingsIndex.build(context).search(query, 80)) {
                 if (hit.id == null) continue;

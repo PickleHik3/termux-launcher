@@ -109,6 +109,7 @@ final class CardExpectations {
         ws.put("Corner radius", keyed("window_corners"));
         ws.put("Padding", keyed("tile_gap"));
         ws.put("Title bar position", keyed("title_bar"));
+        ws.put("Workspaces", keyed("workspaces_place"));
         ws.put("Unfocused dim", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
         // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.

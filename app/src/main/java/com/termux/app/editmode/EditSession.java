@@ -330,6 +330,8 @@ public final class EditSession {
         String WINDOW_CORNERS = "window_corners";
         /** The side of its window the titlebar sits on: "top" or "bottom" (choice). */
         String TITLE_BAR = "title_bar";
+        /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
+        String WORKSPACES_PLACE = "workspaces_place";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused window is dimmed, in percent (number). */

@@ -40,7 +40,7 @@ public final class EditCardTabs {
     private static final int TRACK_RADIUS_DP = 14;
     private static final int SEGMENT_RADIUS_DP = 11;
     /** A panel's corner radius, its side padding, and the air above and below it, dp. */
-    private static final int PANEL_RADIUS_DP = 15;
+    static final int PANEL_RADIUS_DP = 15;
     private static final int PANEL_SIDE_DP = 12;
     private static final int PANEL_AIR_DP = 6;
 
