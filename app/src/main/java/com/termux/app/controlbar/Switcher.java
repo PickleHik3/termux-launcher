@@ -59,6 +59,14 @@ public final class Switcher {
         /** Opens a terminal in a new Workspace and goes there (the New Workspace pill). */
         default void openNewWorkspace() {}
 
+        /**
+         * Home is in front already and the wall turns to page {@code page} at once, with no slide of
+         * its own: the step that brought Home in is the one motion the user sees.
+         */
+        default boolean settleHomePage(int page) {
+            return goTo(Place.home(page));
+        }
+
         /** Focuses window {@code windowId}, going to its place. */
         boolean focusWindow(long windowId);
 
@@ -452,7 +460,7 @@ public final class Switcher {
             // Workspace 1 lands there, not on the page Home was left on.
             Place last = Place.home(Math.max(0, now.homePageCount() - 1));
             if (!last.equals(now.current())) {
-                mHost.goTo(last);
+                mHost.settleHomePage(last.homePage());
                 now = mHost.stack();
             }
         }
