@@ -1374,10 +1374,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         java.util.Set<com.termux.app.controlbar.dock.DockBlock> dock =
             java.util.EnumSet.noneOf(com.termux.app.controlbar.dock.DockBlock.class);
         boolean homeStatus = false;
+        boolean richHistory = false;
+        boolean richHardware = false;
         if (front != null) {
             for (com.termux.app.controlbar.dock.DockRow row : front.rows()) {
                 if (row.isTop()) continue;
-                for (List<DockItem> page : row.pages()) for (DockItem item : page) if (item.isBlock()) dock.add(item.block());
+                for (List<DockItem> page : row.pages()) {
+                    for (DockItem item : page) {
+                        if (!item.isBlock()) continue;
+                        dock.add(item.block());
+                        richHistory |= DockItemForm.readsHistory(item.block(), item.width(), item.height());
+                        richHardware |= DockItemForm.readsHardware(item.block(), item.width(), item.height());
+                    }
+                }
             }
         }
         if (home != null) {
@@ -1394,6 +1403,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (!item.isBlock()) continue;
                 placed.add(item.block());
                 topReadings |= item.block().isReading();
+                // The top row is one line: a wide reading there still draws its bars.
+                richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1);
             }
         }
         boolean dockReadings = false;
@@ -1410,6 +1421,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings != null) {
             mReadings.setOff(mReadingsOff);
             mReadings.setGpu(placed.contains(com.termux.app.controlbar.dock.DockBlock.GPU));
+            mReadings.setRich(richHistory, richHardware);
             mReadings.setItems(dockReadings || topReadings);
         }
         // With no layout read, Home's Dock is the shipped one, which holds its status row.
@@ -2415,9 +2427,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 // Last: the bar showing the glyphs decides whether they carry values.
                 if (mTopBar != null) mTopBar.setReadingGlyphs(glyphs);
             }
+
+            @Override public void onDetails() {
+                mView.invalidate();
+                if (mTopBar != null) mTopBar.invalidate();
+            }
         });
         // The Dock's larger reading forms read the same history and facts the popover does.
         mView.setReadingDetails(mReadings.details());
+        if (mTopBar != null) mTopBar.setReadingDetails(mReadings.details());
         syncStatusOnScreen();
         mReadings.setOff(mReadingsOff);
         mReadings.refresh();
@@ -2482,6 +2500,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        if (mReadings != null) bar.setReadingDetails(mReadings.details());
+        bar.setDockWeather(mDockWeather);
         // The top bar wears the dock's glass through the same service, one entry while it stands.
         bar.setGlassSource(new TopStatusBarView.GlassSource() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
@@ -2600,17 +2620,38 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings != null) mReadings.onStats(stats, nowMs);
     }
 
+    /** The weather's larger forms as last answered, for a top bar that comes later. */
+    @NonNull private DockWeather mDockWeather = DockWeather.NONE;
+    /** The last answer and the hour its next hours were read at: a later hour reads them again. */
+    @Nullable private com.termux.app.statusbar.WeatherController.Weather mWeather;
+    private int mWeatherHour = -1;
+
+    /** The next hours read from the last answer again when the hour has turned since. */
+    private void readDockWeather(boolean always) {
+        com.termux.app.statusbar.WeatherController.Weather weather = mWeather;
+        if (weather == null) return;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int hour = now.get(java.util.Calendar.DAY_OF_YEAR) * 24 + now.get(java.util.Calendar.HOUR_OF_DAY);
+        if (!always && hour == mWeatherHour) return;
+        mWeatherHour = hour;
+        mDockWeather = DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(), now);
+        mView.setDockWeather(mDockWeather);
+        if (mTopBar != null) mTopBar.setDockWeather(mDockWeather);
+    }
+
     /** The weather controller answered. */
     public void onWeather(@NonNull com.termux.app.statusbar.WeatherController.Weather weather) {
         if (mReadings != null) mReadings.onWeather(weather);
         // The Dock's larger weather forms: the condition, the day's high and low, the next hours.
-        mView.setDockWeather(DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(),
-            java.util.Calendar.getInstance()));
+        mWeather = weather;
+        readDockWeather(true);
     }
 
     /** The launcher is in front, or is not. */
     public void setInFront(boolean front) {
         if (mReadings != null) mReadings.setInFront(front);
+        // Back in front an hour or more after the answer: the first hour listed is not a past one.
+        if (front) readDockWeather(false);
     }
 
     /** Whether the slot wants the system sampler now. */

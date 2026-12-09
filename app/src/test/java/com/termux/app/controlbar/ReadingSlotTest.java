@@ -33,6 +33,7 @@ public class ReadingSlotTest {
     private boolean faster;
     @Nullable private ReadingGlyphs glyphs;
     private int glyphsTold;
+    private int detailsTold;
     private int weatherAsks;
     private boolean slotShown;
     @Nullable private ReadingValue slotValue;
@@ -60,6 +61,7 @@ public class ReadingSlotTest {
                 glyphs = told;
                 glyphsTold++;
             }
+            @Override public void onDetails() { detailsTold++; }
         });
     }
 
@@ -140,6 +142,27 @@ public class ReadingSlotTest {
         remembered = ReadingKind.BATTERY;
         slot.refresh();
         assertFalse(hardware);
+    }
+
+    /** A battery placed alone at a size that draws its bars runs the sampler, and every sample redraws them. */
+    @Test public void aLargeReadingRunsTheSamplerAndEachSampleRedrawsIt() {
+        java.util.Set<ReadingKind> off = java.util.EnumSet.allOf(ReadingKind.class);
+        off.remove(ReadingKind.BATTERY);
+        remembered = ReadingKind.BATTERY;
+        slot.setOff(off);
+        slot.refresh();
+        assertFalse("the battery alone needs no sampler", samplerWanted);
+        slot.setRich(true, false);
+        assertTrue("its bars need the samples", samplerWanted);
+        assertFalse(hardware);
+        slot.onStats(stats(10, 1, 2), 1000L);
+        slot.onStats(stats(10, 1, 2), 2500L);
+        assertEquals("each sample redraws the bars, though the number held", 2, detailsTold);
+        assertEquals("the samples went onto the lines", 2, slot.details().cpu.size());
+        slot.setRich(true, true);
+        assertTrue("a large processor item reads its heat", hardware);
+        slot.setRich(false, false);
+        assertFalse(samplerWanted);
     }
 
     @Test public void turnedOffNothingRunsAndNothingIsShown() {

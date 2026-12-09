@@ -34,18 +34,25 @@ final class DockWeather {
         }
     }
 
-    static final DockWeather NONE = new DockWeather("", "", Collections.<Hour>emptyList());
+    static final DockWeather NONE = new DockWeather("", "", Collections.<Hour>emptyList(), false);
 
     /** "Clear"; empty before an answer. */
     @NonNull final String condition;
     /** "27° / 18°"; empty when the answer has no day. */
     @NonNull final String highLow;
     @NonNull final List<Hour> hours;
+    /** The condition and the day's high and low as one line ("Clear · 27° / 18°"), made once per answer. */
+    @NonNull final String line;
+    /** Whether temperatures read in Fahrenheit: the readings' heats follow it. */
+    final boolean fahrenheit;
 
-    private DockWeather(@NonNull String condition, @NonNull String highLow, @NonNull List<Hour> hours) {
+    private DockWeather(@NonNull String condition, @NonNull String highLow, @NonNull List<Hour> hours,
+                        boolean fahrenheit) {
         this.condition = condition;
         this.highLow = highLow;
         this.hours = hours;
+        this.fahrenheit = fahrenheit;
+        this.line = condition.isEmpty() ? "" : highLow.isEmpty() ? condition : condition + " \u00b7 " + highLow;
     }
 
     /** {@code weather} read at {@code now}; {@link #NONE} for no answer or a failed one. */
@@ -68,6 +75,6 @@ final class DockWeather {
             hours.add(new Hour(WeatherWidgetModel.hourLabel(hour.iso), WeatherIcons.forCode(hour.code, hour.isDay),
                 WeatherController.formatTemp(hour.tempC, fahrenheit)));
         }
-        return new DockWeather(condition, highLow, Collections.unmodifiableList(hours));
+        return new DockWeather(condition, highLow, Collections.unmodifiableList(hours), fahrenheit);
     }
 }

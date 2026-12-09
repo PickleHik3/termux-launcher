@@ -365,7 +365,8 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         DockItem item = pageOf(layout, spot.row, spot.page).get(at);
         if (height < 1) return Result.refused(ONE_ROW_LEAST);
-        int most = DockLimits.mostLines(item.block());
+        // A button has no block: it grows until no row is under it, as the loop below finds.
+        int most = item.isBlock() ? DockLimits.mostLines(item.block()) : Integer.MAX_VALUE;
         if (height > most) {
             return Result.refused(most <= 1 ? "The " + blockName(item.block()) + " is one row tall."
                 : "The " + blockName(item.block()) + " is at most " + most + " rows tall.");

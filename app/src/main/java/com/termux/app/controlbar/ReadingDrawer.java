@@ -1049,8 +1049,7 @@ final class ReadingDrawer {
     /** One line, four cells: the glyph and temperature, then the condition and the day's high and low. */
     private void drawWeatherLine(@NonNull Canvas canvas, @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         String temperature = glyphs == null ? "" : glyphs.weather();
-        String more = mDockWeather.condition.isEmpty() ? "" : mDockWeather.highLow.isEmpty()
-            ? mDockWeather.condition : mDockWeather.condition + " \u00b7 " + mDockWeather.highLow;
+        String more = mDockWeather.line;
         if (temperature.isEmpty() || more.isEmpty()) {
             drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, cell, 2, glyphs, 0);
             return;
@@ -1202,16 +1201,45 @@ final class ReadingDrawer {
     private String secondFact(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
         ReadingDetails details = mDetails;
         if (details == null) return "";
+        // Made once per sample, battery answer and unit: the Dock redraws far more often than they change.
+        boolean fahrenheit = mDockWeather.fahrenheit;
+        if (details.stats != mFactsStats || details.batteryTenths != mFactsTenths || fahrenheit != mFactsFahrenheit) {
+            mFactsStats = details.stats;
+            mFactsTenths = details.batteryTenths;
+            mFactsFahrenheit = fahrenheit;
+            java.util.Arrays.fill(mFacts, null);
+        }
+        String kept = mFacts[block.ordinal()];
+        if (kept == null) {
+            kept = makeSecondFact(block, details, fahrenheit);
+            mFacts[block.ordinal()] = kept;
+        }
+        return kept;
+    }
+
+    /** {@link #secondFact}'s words, cached per block until the sample, battery answer or unit changes. */
+    @NonNull private final String[] mFacts = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
+    @Nullable private com.termux.app.statusbar.SystemStatsController.Stats mFactsStats;
+    private int mFactsTenths = Integer.MIN_VALUE;
+    private boolean mFactsFahrenheit;
+
+    @NonNull
+    private static String makeSecondFact(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+                                         @NonNull ReadingDetails details, boolean fahrenheit) {
         com.termux.app.statusbar.SystemStatsController.Stats stats = details.stats;
         switch (block) {
             case CPU:
                 if (stats != null && stats.hardware != null && stats.hardware.cpuTempC > 0f) {
-                    return StatusPopoverPage.degrees(stats.hardware.cpuTempC, false, true);
+                    return StatusPopoverPage.degrees(stats.hardware.cpuTempC, fahrenheit, true);
+                }
+                // As the popover: the chip's heat where the cores give none.
+                if (stats != null && stats.hardware != null && stats.hardware.socTempC > 0f) {
+                    return StatusPopoverPage.degrees(stats.hardware.socTempC, fahrenheit, true);
                 }
                 return "";
             case GPU:
                 if (stats != null && stats.hardware != null && stats.hardware.gpuTempC > 0f) {
-                    return StatusPopoverPage.degrees(stats.hardware.gpuTempC, false, true);
+                    return StatusPopoverPage.degrees(stats.hardware.gpuTempC, fahrenheit, true);
                 }
                 if (stats != null && stats.hardware != null && stats.hardware.gpuCurMhz > 0) {
                     return stats.hardware.gpuCurMhz + " MHz";
@@ -1221,7 +1249,7 @@ final class ReadingDrawer {
                 return stats == null || stats.memTotalKb <= 0 ? ""
                     : StatusPopoverPage.gigabytes(stats.memUsedKb) + " of " + StatusPopoverPage.gigabytes(stats.memTotalKb);
             case BATTERY:
-                return details.batteryTenths > 0 ? StatusPopoverPage.degrees(details.batteryTenths / 10f, false, true) : "";
+                return details.batteryTenths > 0 ? StatusPopoverPage.degrees(details.batteryTenths / 10f, fahrenheit, true) : "";
             default:
                 return "";
         }
@@ -1286,7 +1314,10 @@ final class ReadingDrawer {
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
         float top = cy - (textHeight + dp(ITEM_GAP_DP) + thick) / 2f;
         float meterLeft = left + glyph + gap;
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP), mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+        mText.setFontFeatureSettings(was);
         drawTrack(canvas, meterLeft, top + textHeight + dp(ITEM_GAP_DP), meter, thick, percentOf(block, glyphs), fillOf(block));
     }
 
@@ -1340,8 +1371,7 @@ final class ReadingDrawer {
         mFill.setStyle(style);
         mFill.setStrokeWidth(width);
         mFill.setStrokeCap(cap);
-        String text = itemText(block, glyphs, 0);
-        if (text.endsWith("%")) text = text.substring(0, text.length() - 1);
+        String text = ringText(block, itemText(block, glyphs, 0));
         if (text.isEmpty()) {
             drawItemGlyph(canvas, block, cx, cy, Math.min(dp(ReadingGlyphLayout.GLYPH_DP), r), glyphs);
             return;
@@ -1353,6 +1383,20 @@ final class ReadingDrawer {
             Paint.Align.CENTER);
         mText.setFontFeatureSettings(was);
     }
+
+    /** The ring's number without its "%" (the ring says it is a share), cut once per new reading text. */
+    @NonNull
+    private String ringText(@NonNull com.termux.app.controlbar.dock.DockBlock block, @NonNull String text) {
+        int at = block.ordinal();
+        if (text != mRingFrom[at]) {
+            mRingFrom[at] = text;
+            mRingText[at] = text.endsWith("%") ? text.substring(0, text.length() - 1) : text;
+        }
+        return mRingText[at];
+    }
+
+    @NonNull private final String[] mRingFrom = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
+    @NonNull private final String[] mRingText = new String[com.termux.app.controlbar.dock.DockBlock.values().length];
 
     /** Five cells and taller: the number large, a second fact under it, the last minute as bars beside them. */
     private void drawReadingDetail(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,

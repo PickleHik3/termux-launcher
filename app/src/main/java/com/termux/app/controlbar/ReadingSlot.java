@@ -62,6 +62,9 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
          * is the one shown, and only when a fill step, the charging mark or the temperature changed.
          */
         default void onGlyphs(@NonNull ReadingGlyphs glyphs) { }
+
+        /** A sample went onto the history lines while a placed item draws them: the bars move. */
+        default void onDetails() { }
     }
 
     @NonNull private final Host mHost;
@@ -95,6 +98,10 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private boolean mDrawnOnce;
     private boolean mSamplerWanted;
     private boolean mHardwareWanted;
+    /** A placed item draws the last minute's bars or a second fact ({@link #setRich}). */
+    private boolean mRichHistory;
+    /** A placed item shows the processor's heat. */
+    private boolean mRichHardware;
     private boolean mCardWanted;
 
     public ReadingSlot(@NonNull Context context, @NonNull Host host, @NonNull Sink sink) {
@@ -169,6 +176,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         if (mSamplerWanted) mDetails.onStats(stats, nowMs);
         sync();
         changed();
+        if (mSamplerWanted && mRichHistory && mFront) mSink.onDetails();
     }
 
     /** The weather controller answered. */
@@ -205,6 +213,18 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** Whether the graphics item is placed: its number comes with the hardware nodes ({@link #setGpu}). */
     private boolean mGpu;
     private int mGpuPercent = ReadingGlyphs.UNKNOWN;
+
+    /**
+     * Whether a placed item draws history bars or a second fact ({@code history}), and whether one
+     * shows the processor's heat ({@code hardware}): the sampler runs for them while on screen, and
+     * each sample redraws them.
+     */
+    public void setRich(boolean history, boolean hardware) {
+        if (mRichHistory == history && mRichHardware == hardware) return;
+        mRichHistory = history;
+        mRichHardware = hardware;
+        sync();
+    }
 
     /** The graphics item is placed or not: while it is, the sampler reads the hardware nodes too. */
     public void setGpu(boolean placed) {
@@ -309,11 +329,13 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** Starts the sources the shown reading and the card need, and stops the rest. */
     private void sync() {
         for (ReadingKind kind : ReadingKind.values()) transition(kind, wants(kind));
-        boolean gpu = mGpu && mOn && mFront && mOnScreen;
-        boolean stats = wants(ReadingKind.CPU) || wants(ReadingKind.RAM) || gpu;
-        // The hardware nodes feed the open card's processor page (its temperature and speed) and
-        // the graphics item while it is placed.
-        boolean hardware = (stats && mCard) || gpu;
+        boolean live = mOn && mFront && mOnScreen;
+        boolean gpu = mGpu && live;
+        boolean rich = mRichHistory && live;
+        boolean stats = wants(ReadingKind.CPU) || wants(ReadingKind.RAM) || gpu || rich;
+        // The hardware nodes feed the open card's processor page (its temperature and speed), the
+        // graphics item while it is placed, and a large processor item's heat.
+        boolean hardware = (stats && mCard) || gpu || (mRichHardware && live);
         boolean battery = wants(ReadingKind.BATTERY);
         boolean weather = wants(ReadingKind.WEATHER);
         // The cluster also watches what is playing (Calm shows it in the weather's place) without

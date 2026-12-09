@@ -40,6 +40,17 @@ final class DockItemForm {
 
     /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
     @NonNull
+    /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
+    static boolean readsHistory(@NonNull DockBlock block, int cells, int lines) {
+        Form form = of(block, cells, lines);
+        return form == Form.BARS_LINE || form == Form.READING_DETAIL;
+    }
+
+    /** Whether a {@code block} at this size shows a heat that only the hardware nodes give (the processor's). */
+    static boolean readsHardware(@NonNull DockBlock block, int cells, int lines) {
+        return block == DockBlock.CPU && of(block, cells, lines) == Form.READING_DETAIL;
+    }
+
     static Form of(@NonNull DockBlock block, int cells, int lines) {
         cells = Math.max(1, cells);
         lines = Math.max(1, lines);

@@ -1655,9 +1655,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public String unavailable(@NonNull Context context, @NonNull AddItem item) {
         LauncherDockEditorHost host = mHost;
-        if (!(item.payload instanceof DockPickerCatalogue.Entry) || host == null) return null;
-        DockPickerCatalogue.Entry entry = (DockPickerCatalogue.Entry) item.payload;
-        if (entry.block != com.termux.app.controlbar.dock.DockBlock.GPU || !host.gpuNeedsBackend()) return null;
+        if (host == null || blockOf(item) != DockBlock.GPU || !host.gpuNeedsBackend()) return null;
         return context.getString(R.string.dock_item_gpu_needs_backend);
     }
 

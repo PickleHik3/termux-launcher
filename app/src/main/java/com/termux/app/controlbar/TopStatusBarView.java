@@ -218,6 +218,21 @@ final class TopStatusBarView extends View {
     }
 
     /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
+    /** The history and facts a wide reading's one-line form reads, as the Dock's. */
+    void setReadingDetails(@Nullable ReadingDetails details) {
+        mReadingDrawer.setReadingDetails(details);
+        invalidate();
+    }
+
+    /** The weather's condition and the day's high and low for a wide weather item; one line holds no hours. */
+    void setDockWeather(@NonNull DockWeather weather) {
+        mReadingDrawer.setDockWeather(weather, NO_HOURS);
+        invalidate();
+    }
+
+    private static final com.termux.app.statusbar.WeatherIconDrawable[] NO_HOURS =
+        new com.termux.app.statusbar.WeatherIconDrawable[0];
+
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
@@ -462,6 +477,8 @@ final class TopStatusBarView extends View {
                 default:
                     if (StatusItemCells.holds(item.block())) {
                         mStatusItems.add(item.block(), span.from, 0f, span.to, height);
+                        // One line here, but as wide as placed: a wide reading draws its wide form.
+                        mStatusItems.sizeLast(item.block(), item.width(), 1);
                         drawn = span.to;
                     }
                     break;
@@ -609,7 +626,7 @@ final class TopStatusBarView extends View {
         String time = clock ? mClock.text() : "";
         for (int i = 0; i < items; i++) {
             StatusItemCells.Cell cell = mStatusItems.get(i);
-            mReadingDrawer.drawItem(canvas, cell.block, cell.rect, mGlyphs, time, mWaiting);
+            mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time, mWaiting);
         }
         mClock.setRunning(clock && isAttachedToWindow() && getVisibility() == VISIBLE);
     }

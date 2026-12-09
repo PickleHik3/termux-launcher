@@ -808,8 +808,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public boolean gpuNeedsBackend() {
         com.termux.app.statusbar.SystemStatsController.Stats latest =
             mStatsController == null ? null : mStatsController.latest();
-        return com.termux.app.statusbar.StatusStatNeedsPolicy.gpuNeedsBackend(
-            latest == null ? com.termux.app.statusbar.StatusStatNeedsPolicy.Access.UNKNOWN : latest.gpuAccess,
+        com.termux.app.statusbar.StatusStatNeedsPolicy.Access access = latest == null
+            ? com.termux.app.statusbar.StatusStatNeedsPolicy.Access.UNKNOWN : latest.gpuAccess;
+        // Never sampled (GPU not placed yet): the nodes are found now, so the tile greys before a first add.
+        if (access == com.termux.app.statusbar.StatusStatNeedsPolicy.Access.UNKNOWN) {
+            access = com.termux.app.statusbar.SystemStatsController.gpuAccessNow();
+        }
+        return com.termux.app.statusbar.StatusStatNeedsPolicy.gpuNeedsBackend(access,
             com.termux.privileged.PrivilegedBackendManager.getInstance().currentStatus());
     }
     @Nullable private com.termux.app.statusbar.AiIndicatorController mAiIndicatorController;

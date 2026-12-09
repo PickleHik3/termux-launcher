@@ -1110,10 +1110,6 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /**
-     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
-     * is placed again only when its length moved (the temperature, a reading switched off or on).
-     */
     /** What the readings' larger forms read: their history and second facts. */
     void setReadingDetails(@Nullable ReadingDetails details) {
         mReadingDrawer.setReadingDetails(details);
@@ -1135,6 +1131,10 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
+    /**
+     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
+     * is placed again only when its length moved (the temperature, a reading switched off or on).
+     */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;

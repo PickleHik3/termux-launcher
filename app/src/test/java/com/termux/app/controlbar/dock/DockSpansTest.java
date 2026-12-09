@@ -157,6 +157,14 @@ public class DockSpansTest {
         org.junit.Assert.assertNotNull("four lines is too tall for the clock", tooTall);
         assertEquals("The clock is at most 3 rows tall.", tooTall.message());
         assertFalse("the A-Z strip stays one line", DockLimits.mayBeTall(DockBlock.AZ));
+        // The card's Height: three is fine, four is refused in the same words.
+        DockRow tall = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.WEATHER, 0, 5).withHeight(3))), DockRow.Show.ALWAYS, false, 4);
+        DockLayouts layouts = terminal(tall);
+        com.termux.app.controlbar.dock.edit.DockEdit.Result fourHigh = com.termux.app.controlbar.dock.edit.DockEdit.setHeight(
+            layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), 4);
+        assertFalse(fourHigh.isOk());
+        assertEquals("The weather is at most 3 rows tall.", fourHigh.message());
         assertFalse(DockLimits.mayBeTall(DockBlock.TEXT_SIZE));
     }
 
@@ -274,6 +282,17 @@ public class DockSpansTest {
             added.layouts(), DockLayoutKind.HOME, 0, 2);
         assertTrue(removed.message(), removed.isOk());
         assertEquals(layouts.of(DockLayoutKind.HOME), removed.layouts().of(DockLayoutKind.HOME));
+    }
+
+    /** A button has no block and so no "at most" wording: past its rows it is refused, never thrown on. */
+    @Test
+    public void aButtonTallerThanItsRowsIsRefusedNotThrown() {
+        DockLayouts layouts = crossedOnce();
+        for (int height = 4; height <= 6; height++) {
+            com.termux.app.controlbar.dock.edit.DockEdit.Result taller = com.termux.app.controlbar.dock.edit.DockEdit.setHeight(
+                layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 1), height);
+            assertFalse("height " + height, taller.isOk());
+        }
     }
 
     /** Terminal: {@code rows} as its layout; Home as shipped. */
