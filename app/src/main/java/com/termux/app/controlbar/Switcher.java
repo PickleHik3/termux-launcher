@@ -63,6 +63,15 @@ public final class Switcher {
         /** Focuses window {@code windowId}, going to its place. */
         boolean focusWindow(long windowId);
 
+        /**
+         * Moves the focus one pane {@code dir}, as the keys' pane focus does: to the pane beside it,
+         * on to the next window, and past the Workspace's edge to the next place along the
+         * Workspaces' line. It never opens a Workspace. False when the host has no such move.
+         */
+        default boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+            return false;
+        }
+
         /** Window {@code windowId}'s shell title now; null for none. */
         @Nullable default String titleOf(long windowId) {
             return null;
@@ -440,8 +449,9 @@ public final class Switcher {
 
     /**
      * A quick flick on the four-arrow button of {@code bar}, whose centre is at ({@code centerRawX},
-     * {@code centerRawY}): one step {@code dir} at once, with a tick and a hint that fades on its
-     * own. At an edge nothing happens.
+     * {@code centerRawY}): the focus moves one pane {@code dir} at once ({@link Host#stepFocus}),
+     * with a tick and a hint that fades on its own. On Home, sideways turns its pages. At an edge
+     * nothing happens, and a flick never opens a Workspace.
      */
     public void flick(@NonNull View bar, boolean rail, @NonNull JoystickSteps.Dir dir,
                       float centerRawX, float centerRawY) {
@@ -481,38 +491,29 @@ public final class Switcher {
             showHint(bar, rail, pageLabel, centerRawX, centerRawY);
             return;
         }
-        // The places are the rows: the AI page is a page of Home, never a place above it (#495).
-        ThumbSteps.Target target = ThumbSteps.of(dir, frontRow, rows.size(),
-            focusedIndex(stack, row), row.cards.size(), i -> focusedIndex(stack, rows.get(i)),
-            mHost.stackAxis());
-        if (!target.moved) return;
+        // One pane that way, by the shape of the windows, as the keys move the focus: the flick and
+        // the keys share one rule. Home's up and down are the places' too.
+        Place was = stack.current();
+        long focusedWas = stack.focusedWindowId();
+        if (!mHost.stepFocus(dir)) return;
+        TilingStack now = mHost.stack();
+        boolean placeChanged = !now.current().equals(was);
+        long focusedNow = now.focusedWindowId();
+        if (!placeChanged && focusedNow == focusedWas) return;
         tick(bar);
-        String label;
-        if (target.placeChanged) {
-            StackOverviewModel.Row placed = rows.get(target.place);
-            mHost.goTo(landingPlace(placed, row.isHome(), mHost.stackAxis(), stack.homePageCount()));
-            label = SwitcherView.label(mActivity, placed);
-        } else {
-            StackOverviewModel.Row landed = rows.get(frontRow);
-            StackOverviewModel.Card card = landed.cards.get(target.window);
-            mHost.focusWindow(card.windowId);
-            label = SwitcherView.windowLabel(mActivity, card);
+        StackOverviewModel.Row landed = null;
+        for (StackOverviewModel.Row candidate : StackOverviewModel.of(now, mHost::titleOf).rows()) {
+            if (candidate.front) landed = candidate;
         }
+        if (landed == null) return;
+        String label = null;
+        if (!placeChanged) {
+            for (StackOverviewModel.Card card : landed.cards) {
+                if (card.windowId == focusedNow) label = SwitcherView.windowLabel(mActivity, card);
+            }
+        }
+        if (label == null) label = SwitcherView.label(mActivity, landed);
         showHint(bar, rail, label, centerRawX, centerRawY);
-    }
-
-    /**
-     * Where a flick onto {@code placed} goes: that row's place, except that Beside, coming back
-     * onto Home from a Workspace lands on Home's last page, the one bordering the Workspaces on the
-     * strip, whichever page Home remembers.
-     */
-    @NonNull
-    static Place landingPlace(@NonNull StackOverviewModel.Row placed, boolean fromHome,
-                              @NonNull com.termux.app.tiling.StackAxis axis, int homePages) {
-        if (placed.isHome() && !fromHome && axis.sideways() && homePages > 0) {
-            return Place.home(homePages - 1);
-        }
-        return placed.place;
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */

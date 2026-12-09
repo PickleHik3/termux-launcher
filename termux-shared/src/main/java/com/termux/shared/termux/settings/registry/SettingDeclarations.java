@@ -708,7 +708,7 @@ public final class SettingDeclarations {
         "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES,
         SettingRefresh.LISTENER).described("Swipe on the Dock to move",
-            "Swipe anywhere on the Dock, apart from your apps, to move between Home, Workspaces and windows.")
+            "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
     @NonNull

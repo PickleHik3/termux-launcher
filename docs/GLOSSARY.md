@@ -760,14 +760,16 @@ tick, lifting goes, Back cancels. A tap on the place badge opens the same map fo
 dragged up carries its window to a place. It replaced the Workspace list. Spec:
 `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
 (`SwitcherMap` lays the map out).
+_Workspace navigation (decided 2026-12-09; the flick is built, the rest is not): the joystick and its map retire. A hold raises **Overview** in the command palette's frame, one row per Workspace with every window drawn small across it; a slide picks a Workspace, lifting goes, and the + row is the only way to make a Workspace._
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
-**Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, off by default, under Settings › Gestures):
+**Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
 With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or window
 that way, as a flick on the **Switcher**'s four-arrow button does; the joystick keeps working. A key
 with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
 from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
+_Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
 **Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
 One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the

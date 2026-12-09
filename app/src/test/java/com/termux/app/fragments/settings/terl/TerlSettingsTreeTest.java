@@ -81,7 +81,7 @@ public class TerlSettingsTreeTest {
         assertEquals("terl_heading_" + com.termux.R.string.terl_settings_heading_gestures_dock, keys.get(0));
         assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, keys.get(1));
         assertEquals(TerlSettingsTree.Group.GESTURES, groupLinking(PAGES + "HomeGesturesPreferencesFragment"));
-        assertEquals("false", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
+        assertEquals("true", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
     }
 
     /** The group a setting row stands in. */

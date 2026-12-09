@@ -75,6 +75,16 @@ public class ControlBarSwitcherTest {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
             @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                // The stack's own order stands in for the desktop's pane focus.
+                switch (dir) {
+                    case LEFT: return stack.focusLeft();
+                    case RIGHT: return stack.focusRight();
+                    case UP: return stack.focusUp();
+                    case DOWN: return stack.focusDown();
+                    default: return false;
+                }
+            }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
@@ -259,7 +269,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_UP, at[0], at[1] + 40f);
 
         assertFalse(bar.isSwitcherOpen());
-        assertEquals(Collections.singletonList(Place.workspace(1)), went);
+        assertEquals(Place.workspace(1), stack.current());
     }
 
     /** A flick up from Home, the top place, stops at the edge: nothing changes. */
