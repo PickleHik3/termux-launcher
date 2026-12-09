@@ -114,6 +114,55 @@ public class DockEditorControllerTest {
         });
     }
 
+    /** The Group tool: one drag makes the group, selects it and ends the tool; Ungroup takes it apart. */
+    @Test
+    public void theGroupToolMakesAGroupSelectsItAndEnds() {
+        controller.open();
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
+        controller.setTool(DockEditorController.Tool.GROUP);
+        assertTrue("a tool leaves nothing selected", controller.selection().isEmpty());
+        controller.groupCells(DockEdit.Spot.of(0, 0, 2), DockEdit.Spot.of(0, 0, 0));
+        assertEquals(DockEditorController.Tool.NONE, controller.tool());
+        assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 0)), controller.selection());
+        assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 3),
+            stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups().get(0));
+        // The plate carries Esc with it and stays selected where it lands.
+        assertTrue(controller.canMoveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5));
+        controller.moveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5);
+        assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 5)), controller.selection());
+        assertEquals("esc", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 5).button().tap().value());
+        // An item on a plate offers Ungroup too.
+        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 5)));
+        assertEquals(DockEdit.Spot.of(0, 0, 5), controller.groupSpot());
+        controller.ungroup();
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).isEmpty());
+        assertEquals("the item stays selected", Selection.item(DockEdit.Spot.of(0, 0, 5)), controller.selection());
+    }
+
+    /** A refused drag keeps the tool on for another, and says why. */
+    @Test
+    public void aRefusedGroupKeepsTheToolOn() {
+        controller.open();
+        controller.setTool(DockEditorController.Tool.GROUP);
+        controller.groupCells(DockEdit.Spot.of(0, 0, 4), DockEdit.Spot.of(0, 0, 4));
+        assertEquals(DockEditorController.Tool.GROUP, controller.tool());
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).isEmpty());
+    }
+
+    /** The Divider tool stays on: each tap puts one on a line or takes it away. */
+    @Test
+    public void theDividerToolStaysOn() {
+        controller.open();
+        controller.setTool(DockEditorController.Tool.DIVIDER);
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, 3));
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, 6));
+        assertEquals(DockEditorController.Tool.DIVIDER, controller.tool());
+        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers().size());
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, 3));
+        assertEquals(java.util.Collections.singletonList(new com.termux.app.controlbar.dock.DockDivider(0, 6)),
+            stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers());
+    }
+
     @Test
     public void opensOnTheLayoutAndKeyboardStateInFront() {
         typing = true;
@@ -416,59 +465,6 @@ public class DockEditorControllerTest {
         controller.removeCarried(DockEdit.Spot.of(0, 0, 1));
         assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
         assertEquals(before + 1, controller.changes());
-    }
-
-    @Test
-    public void groupsThenUngroups() {
-        controller.open();
-        controller.picked(entry("key:tab"));
-        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, 1))));
-        assertFalse(controller.selectionIsOnePill());
-        controller.groupOrUngroup();
-        assertTrue(stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).pill() > 0);
-        assertTrue(controller.selectionIsOnePill());
-        controller.groupOrUngroup();
-        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).pill());
-    }
-
-    @Test
-    public void aSelectionBuiltByATapAndALongPressGroups() {
-        controller.open();
-        controller.picked(entry("key:tab"));
-        DockEditorStage.Item tab = new DockEditorStage.Item(DockEdit.Spot.of(0, 0, 1),
-            new DockEditorStage.Box(60, 0, 100, 40), 1);
-        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
-        controller.longPress(new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 1, tab));
-        assertEquals(2, controller.selection().items.size());
-        controller.groupOrUngroup();
-        assertTrue(controller.selectionIsOnePill());
-        // A tap on one of them then moves the selection to it alone.
-        controller.tap(new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 1, tab));
-        assertEquals(Selection.item(DockEdit.Spot.of(0, 0, 1)), controller.selection());
-    }
-
-    @Test
-    public void groupIsOfferedOnlyWhereItWorksAndAfterwardsTheSelectionIsThePill() {
-        controller.open();
-        controller.picked(entry("key:tab"));
-        controller.picked(entry("key:left"));
-        assertTrue(controller.layout().itemsOf(0, 0).size() >= 3);
-        DockEdit.Spot first = DockEdit.Spot.of(0, 0, 0);
-        DockEdit.Spot second = DockEdit.Spot.of(0, 0, 1);
-        DockEdit.Spot third = DockEdit.Spot.of(0, 0, 2);
-        controller.select(Selection.items(java.util.Arrays.asList(first, third)));
-        assertFalse("not next to each other", controller.canGroupSelection());
-        controller.select(Selection.items(java.util.Arrays.asList(first, second)));
-        assertTrue(controller.canGroupSelection());
-        controller.groupOrUngroup();
-        assertTrue(controller.selectionIsOnePill());
-        assertFalse(controller.canGroupSelection());
-        // Joining a pill whole: the selection grows to the whole new pill.
-        controller.select(Selection.items(java.util.Arrays.asList(second, third)));
-        assertTrue(controller.canGroupSelection());
-        controller.groupOrUngroup();
-        assertEquals(3, controller.selection().items.size());
-        assertTrue(controller.selectionIsOnePill());
     }
 
     @Test
@@ -1414,21 +1410,6 @@ public class DockEditorControllerTest {
             if (!item.isBlock() && item.button().tap().equals(DockAct.key(key))) return item;
         }
         return null;
-    }
-
-    @Test
-    public void groupingTwoSecondLineButtonsKeepsThemSelectedUnderTheNewPill() {
-        storeTerminalBand(key("esc", 5), key("up", 0).withLine(1), key("down", 1).withLine(1));
-        controller.open();
-        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0, 1), DockEdit.Spot.of(0, 0, 1, 1))));
-        controller.groupOrUngroup();
-        DockItem up = terminalItem(0, 0, "up");
-        DockItem down = terminalItem(0, 0, "down");
-        assertTrue(up.pill() > 0);
-        assertEquals(up.pill(), down.pill());
-        assertEquals(Arrays.asList(DockEdit.Spot.of(0, 0, 0, 1), DockEdit.Spot.of(0, 0, 1, 1)),
-            controller.selection().items);
-        assertTrue(controller.selectionIsOnePill());
     }
 
     @Test

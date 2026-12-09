@@ -106,4 +106,20 @@ public class DockShippedLayoutsTest {
         assertEquals(DockLayoutDefaults.shipped(true, false, false), off);
         assertNull(off.ownLinuxApps());
     }
+
+    /** A stored Home order that moves the Pinned apps keeps the row's groups: the plate is not lost. */
+    @Test
+    public void aStoredHomeOrderKeepsTheRowsGroups() {
+        DockLayout shipped = DockShippedLayouts.derive(true, false, null, null, null).of(DockLayoutKind.HOME);
+        int groups = 0;
+        for (DockRow row : shipped.rows()) groups += row.trim(0).groups().size();
+        for (String order : new String[] {"pinned_apps,drawer", "drawer"}) {
+            DockLayout home = DockShippedLayouts.derive(true, false, order, null, null).of(DockLayoutKind.HOME);
+            int kept = 0;
+            for (DockRow row : home.rows()) kept += row.trim(0).groups().size();
+            assertEquals(order, groups, kept);
+            assertTrue(order + ": " + DockLimits.all(DockLayouts.linked(home, DockLayoutDefaults.terminal())),
+                DockLimits.all(DockLayouts.linked(home, DockLayoutDefaults.terminal())).isEmpty());
+        }
+    }
 }

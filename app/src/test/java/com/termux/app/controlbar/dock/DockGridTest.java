@@ -69,37 +69,6 @@ public class DockGridTest {
     }
 
     @Test
-    public void oneRunPerPillFromItsFirstItemToItsLast() {
-        DockGrid grid = new DockGrid(0f, 1000f, 10f, 10);
-        List<DockItem> page = items(
-            block(DockBlock.PLACE, 0, 2),
-            key("a", 2, 1, 1), key("b", 3, 1, 1),
-            key("c", 5),
-            key("d", 8, 1, 2), key("e", 9, 1, 2));
-        // Items are sorted and pills numbered as DockRow keeps them.
-        List<DockItem> kept = DockTestKit.row(DockRow.Show.ALWAYS, false, page.toArray(new DockItem[0])).itemsOf(0);
-        List<DockGrid.Span> pills = grid.pills(kept);
-        assertEquals(2, pills.size());
-        assertSpan(grid.from(2), grid.to(3, 1), pills.get(0));
-        assertSpan(grid.from(8), grid.to(9, 1), pills.get(1));
-    }
-
-    @Test
-    public void aPillCoversTheGapsBetweenItsWideItems() {
-        DockGrid grid = new DockGrid(0f, 100f, 0f, 10);
-        List<DockGrid.Span> pills = grid.pills(items(key("a", 1, 2, 1), key("b", 3, 3, 1)));
-        assertEquals(1, pills.size());
-        assertSpan(10f, 60f, pills.get(0));
-    }
-
-    @Test
-    public void noPillsGiveNoRuns() {
-        DockGrid grid = new DockGrid(0f, 100f, 0f, 10);
-        assertTrue(grid.pills(items(key("a", 0), key("b", 1))).isEmpty());
-        assertTrue(grid.pills(items()).isEmpty());
-    }
-
-    @Test
     public void noCellsAreSizeless() {
         DockGrid grid = new DockGrid(0f, 100f, 4f, 0);
         assertEquals(0f, grid.cellSize(), DELTA);

@@ -119,11 +119,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.ICON_PACK, home, null, R.string.edit_mode_icon_pack));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, "home.az_edge", R.string.edit_mode_az));
         // Dock (the control bar's card).
-        list.add(new Control(EditSession.Setting.BAR_STATUS, bar, "bar.status_place", R.string.edit_mode_status));
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
-        list.add(new Control(EditSession.Setting.BAR_STYLE, bar, "bar.status_style", R.string.edit_mode_status_style));
-        list.add(new Control(EditSession.Setting.BAR_READINGS, bar, null, R.string.edit_mode_readings));
-        list.add(new Control(EditSession.Setting.BAR_DETAIL, bar, "bar.reading_detail", R.string.edit_mode_indicators));
+        list.add(new Control(EditSession.Setting.BAR_STYLE, bar, "bar.status_style", R.string.dock_board_status_look));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));

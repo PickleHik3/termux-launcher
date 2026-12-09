@@ -29,7 +29,7 @@
         <item quantity="other">%d selected</item>
     </plurals>
     <string name="dock_editor_row">Row</string>
-    <string name="dock_editor_group">Group in pill</string>
+    <string name="dock_editor_group">Group</string>
     <string name="dock_editor_ungroup">Ungroup</string>
     <string name="dock_editor_settings">Settings</string>
     <string name="dock_editor_remove">Remove</string>
@@ -193,9 +193,15 @@
     <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
     <string name="dock_refusal_button_width">A button needs at least one cell.</string>
     <string name="dock_refusal_row_width">The row has %1$d cells. It cannot be wider.</string>
-    <string name="dock_refusal_group_two">Pick at least two things to group.</string>
-    <string name="dock_refusal_group_together">Pick things side by side in one row.</string>
-    <string name="dock_refusal_not_grouped">That is not in a pill.</string>
+    <string name="dock_refusal_group_two">Drag across two cells or more to make a group.</string>
+    <string name="dock_refusal_group_rows">A group\'s rows must show together.</string>
+    <string name="dock_refusal_groups_overlap">Groups cannot overlap.</string>
+    <string name="dock_refusal_group_not_there">That row takes no group.</string>
+    <string name="dock_refusal_not_grouped">That is not in a group.</string>
+    <string name="dock_refusal_divider">A divider goes on the line between two cells.</string>
+    <string name="dock_refusal_group_shape">A group is a rectangle of cells that holds each thing whole.</string>
+    <string name="dock_board_group">Group</string>
+    <string name="dock_board_divider">Divider</string>
     <string name="dock_refusal_block_tap">A block has no tap to change.</string>
     <string name="dock_refusal_one_page">A row keeps at least one page.</string>
     <string name="dock_refusal_already_linked">Linux apps already follows Terminal.</string>
@@ -206,7 +212,6 @@
     <string name="dock_refusal_rows_typing">At most %1$d rows show while typing.</string>
     <string name="dock_refusal_outside">It does not fit in the row.</string>
     <string name="dock_refusal_overlap">Two things would share a cell.</string>
-    <string name="dock_refusal_pill_apart">Things in one pill sit side by side in one row.</string>
     <string name="dock_refusal_bad_act">That cannot be stored. Keys are one word; text and labels are one line.</string>
     <string name="dock_refusal_az_needs_apps">The A-Z strip needs the Pinned apps row wherever it shows.</string>
     <string name="dock_refusal_az_alone">The A-Z strip is a row of its own, on one page.</string>

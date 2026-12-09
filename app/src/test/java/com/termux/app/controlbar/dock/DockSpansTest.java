@@ -143,14 +143,6 @@ public class DockSpansTest {
     }
 
     @Test
-    public void aPillStaysInOneLine() {
-        DockRow row = new DockRow(Collections.singletonList(Arrays.asList(
-            key("esc", 0, 1, 1), key("tab", 0, 1, 1).withLine(1))), DockRow.Show.ALWAYS, false, 2);
-        assertEquals(DockLimits.Reason.PILL_NOT_NEIGHBOURS,
-            DockLimits.check(DockLayout.of(Collections.singletonList(row))).reason());
-    }
-
-    @Test
     public void twoRowsJoinIntoABandAndSplitBackWhereNothingCrosses() {
         DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1)));
         DockRow lower = new DockRow(Arrays.asList(Arrays.asList(key("up", 0, 1, 1)),
@@ -161,7 +153,6 @@ public class DockSpansTest {
         assertEquals(2, band.lines());
         assertEquals(2, band.pages().size());
         assertEquals(1, band.pages().get(0).get(2).line());
-        assertEquals(2, band.pages().get(0).get(2).pill());
         assertFalse(band.crosses(1));
         List<DockRow> parts = band.splitAtOpenLines();
         assertEquals(2, parts.size());
@@ -272,25 +263,6 @@ public class DockSpansTest {
         return DockLayouts.linked(DockLayoutDefaults.home(false, false, false), DockLayout.of(Arrays.asList(rows)));
     }
 
-    @Test
-    public void growingOnePillMemberUngroupsIt() {
-        DockLayouts layouts = terminal(
-            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1))),
-            DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList()));
-        com.termux.app.controlbar.dock.edit.DockEdit.Result grown = com.termux.app.controlbar.dock.edit.DockEdit.setHeight(
-            layouts, DockLayoutKind.TERMINAL, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), 2);
-        assertTrue(grown.message(), grown.isOk());
-        assertFalse(DockLimits.check(grown.layouts()).isProblem());
-        DockRow band = grown.layouts().of(DockLayoutKind.TERMINAL).rows().get(0);
-        assertEquals(2, band.lines());
-        DockItem esc = band.itemAt(0, 0, 0);
-        DockItem tab = band.itemAt(0, 0, 1);
-        assertEquals(2, esc.height());
-        assertEquals("its neighbour stays one line tall", 1, tab.height());
-        assertEquals(DockItem.NO_PILL, esc.pill());
-        assertEquals(DockItem.NO_PILL, tab.pill());
-    }
-
     /** Terminal, keyboard down: a two-line band, tab on line 1 beside a tall esc; then a one-line row. */
     private static DockLayouts crossedOnce() {
         DockRow band = new DockRow(Arrays.asList(
@@ -380,17 +352,6 @@ public class DockSpansTest {
         DockItem put = result.layouts().of(DockLayoutKind.HOME).rows().get(0).itemAt(0, 0, 0);
         assertEquals("a six-cell block gives a two-cell button, not a stretched one", 2, put.width());
         assertFalse(put.isBlock());
-    }
-
-    @Test
-    public void replacingAPillMemberLeavesNoLonePill() {
-        DockLayouts layouts = terminal(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(key("esc", 0, 2, 1), key("tab", 2, 1, 1), key("up", 3))));
-        com.termux.app.controlbar.dock.edit.DockEdit.Result result = com.termux.app.controlbar.dock.edit.DockEdit.replace(layouts, DockLayoutKind.TERMINAL,
-            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(0, 0, 0), null, DockBlock.PLACE);
-        assertTrue(result.message(), result.isOk());
-        DockRow row = result.layouts().of(DockLayoutKind.TERMINAL).rows().get(0);
-        assertEquals(DockItem.NO_PILL, row.itemAt(0, 0, 2).pill());
     }
 
     @Test

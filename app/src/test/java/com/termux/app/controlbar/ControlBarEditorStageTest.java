@@ -149,6 +149,75 @@ public class ControlBarEditorStageTest {
         }
     }
 
+    /** A tall group is one plate from its first line's cap to its last line's, and a divider a rule between two cells. */
+    @Test public void aTallGroupIsOnePlateAndADividerARule() {
+        DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
+            keys("esc", "tab"), keys("up", "down"))));
+        DockLayouts grouped = DockEdit.group(base, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0),
+            DockEdit.Spot.of(1, 0, 2)).layouts();
+        assertNotNull(grouped);
+        DockLayouts trimmed = DockEdit.toggleDivider(grouped, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 5, 1)).layouts();
+        assertNotNull(trimmed);
+        front(Place.workspace(1), trimmed);
+        assertEquals(1, view.mButtonPills.size());
+        RectF pill = view.mButtonPills.get(0);
+        RectF plate = new RectF();
+        float density = activity.getResources().getDisplayMetrics().density;
+        float half = DockButtonDrawer.pillShape(pill, DockButtonLook.PLATE_DP * density, plate);
+        assertEquals("a cap's corner", DockButtonLook.PLATE_DP * density / 2f, half, 0.01f);
+        RectF first = null;
+        RectF last = null;
+        for (int i = 0; i < view.mButtonItems.size(); i++) {
+            String key = view.mButtonItems.get(i).button().tap().value();
+            if ("esc".equals(key)) first = view.mButtonCells.get(i);
+            if ("down".equals(key)) last = view.mButtonCells.get(i);
+        }
+        assertNotNull(first);
+        assertNotNull(last);
+        assertTrue("two lines tall", last.top > first.bottom - 1f);
+        assertEquals(first.centerY() - half, plate.top, 0.5f);
+        assertEquals(last.centerY() + half, plate.bottom, 0.5f);
+        assertEquals(first.left, plate.left, 0.5f);
+        assertEquals(1, view.mButtonDividers.size());
+        RectF rule = view.mButtonDividers.get(0);
+        assertTrue("on the second line", rule.top > first.bottom - 1f);
+        assertTrue("thin", rule.width() <= 2f * density);
+        assertTrue("past the plate", rule.left > plate.right);
+    }
+
+    /** A picture of groups and dividers for a look (build/reports/status-items/groups.png). */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void pictureOfGroupsAndDividers() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
+        rows.add(1, keys("esc", "tab", "f1", "f2", "left", "right"));
+        rows.add(2, keys("up", "down", "home", "end"));
+        DockLayouts next = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+        DockLayoutKind home = DockLayoutKind.HOME;
+        DockEdit.Result[] steps = new DockEdit.Result[5];
+        steps[0] = DockEdit.group(next, home, DockEdit.Spot.of(1, 0, 0), DockEdit.Spot.of(2, 0, 1));
+        assertTrue(steps[0].message(), steps[0].isOk());
+        steps[1] = DockEdit.group(steps[0].layouts(), home, DockEdit.Spot.of(1, 0, 4), DockEdit.Spot.of(1, 0, 6));
+        assertTrue(steps[1].message(), steps[1].isOk());
+        steps[2] = DockEdit.toggleDivider(steps[1].layouts(), home, DockEdit.Spot.of(1, 0, 3));
+        assertTrue(steps[2].message(), steps[2].isOk());
+        steps[3] = DockEdit.toggleDivider(steps[2].layouts(), home, DockEdit.Spot.of(1, 0, 3, 1));
+        assertTrue(steps[3].message(), steps[3].isOk());
+        steps[4] = DockEdit.toggleDivider(steps[3].layouts(), home, DockEdit.Spot.of(1, 0, 8));
+        assertTrue(steps[4].message(), steps[4].isOk());
+        front(Place.home(0), steps[4].layouts());
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, view.getWidth()),
+            Math.max(1, view.getHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        canvas.drawColor(0xFF20242C);
+        view.draw(canvas);
+        java.io.File dir = new java.io.File("build/reports/status-items");
+        dir.mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "groups.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
     /** Home's shipped rows with a key row between them: a changed Home layout, on its grid. */
     private DockLayouts homeWithKeys() {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
@@ -436,7 +505,7 @@ public class ControlBarEditorStageTest {
             for (RectF p : view.mButtonPills) if (p.contains(cell.centerX(), cell.centerY())) pill = p;
             RectF want;
             float corner;
-            if (item.pill() != DockItem.NO_PILL) {
+            if (home.rows().get(1).trim(0).groupAt(item.line(), item.first()) != null) {
                 assertNotNull(what + " stands in its pill", pill);
                 float half = Math.min(plate, pill.height()) / 2f;
                 want = new RectF(Math.max(pill.left, cell.left), pill.centerY() - half,
@@ -611,7 +680,7 @@ public class ControlBarEditorStageTest {
             for (RectF p : view.mButtonPills) if (p.contains(cell.centerX(), cell.centerY())) pill = p;
             RectF want;
             float corner;
-            if (key.pill() > 0) {
+            if (pill != null) {
                 assertNotNull("a pilled key stands in its pill", pill);
                 float half = Math.min(plate, pill.height()) / 2f;
                 want = new RectF(cell.left, pill.centerY() - half, cell.right, pill.centerY() + half);

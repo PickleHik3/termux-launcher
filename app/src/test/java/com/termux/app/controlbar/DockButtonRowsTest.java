@@ -179,7 +179,8 @@ public class DockButtonRowsTest {
         cells.clear();
         rows.place(wide, 0, 0f, 400f, 0f, 44f, 0f, items, cells, pills);
         assertEquals(new RectF(0f, 0f, 80f, 44f), cells.get(0));
-        assertEquals(Collections.singletonList(new RectF(0f, 0f, 120f, 44f)), pills);
+        assertEquals(1, pills.size());
+        assertEquals(new RectF(0f, 0f, 120f, 44f), new RectF(pills.get(0)));
     }
 
     @Test
