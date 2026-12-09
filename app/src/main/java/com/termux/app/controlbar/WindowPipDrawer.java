@@ -74,7 +74,13 @@ final class WindowPipDrawer {
     void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
               float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
               float litInk) {
-        int first = rows.pipFirst;
+        draw(canvas, rows, strip, rows.pipFirst, stripStart, bandFrom, bandTo, rail, carried, chrome, litInk);
+    }
+
+    /** As above, the strip's first cell holding window {@code first}'s pip (a Dock item's own fold, {@link WindowPips#fold}). */
+    void draw(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip, int first,
+              float stripStart, float bandFrom, float bandTo, boolean rail, long carried, boolean chrome,
+              float litInk) {
         int n = Math.min(strip.count(), rows.marks.size() - first);
         if (n <= 0) return;
         float density = mKit.density;

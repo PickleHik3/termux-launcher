@@ -840,6 +840,9 @@ final class ReadingDrawer {
 
     @NonNull private DockNotes mNotes = DockNotes.EMPTY;
     @NonNull private final DockNotesLayout mNotesLayout = new DockNotesLayout();
+    /** The "+n" as last written, kept so a draw builds no string. */
+    private int mNotesMoreCount = -1;
+    @NonNull private String mNotesMoreLabel = "";
 
     /** What the Notifications item lists beyond the bell. Set when it was read again. */
     void setDockNotes(@NonNull DockNotes notes) {
@@ -881,7 +884,11 @@ final class ReadingDrawer {
         for (int i = 0; i < layout.icons.size(); i++) drawAppIcon(canvas, notes, notes.apps.get(i), layout.icons.get(i));
         if (!layout.more.isEmpty()) {
             float size = mKit.sp(BarType.READING_SP) * 0.9f;
-            drawWords(canvas, "+" + layout.moreCount, layout.more.centerX(),
+            if (layout.moreCount != mNotesMoreCount) {
+                mNotesMoreCount = layout.moreCount;
+                mNotesMoreLabel = "+" + layout.moreCount;
+            }
+            drawWords(canvas, mNotesMoreLabel, layout.more.centerX(),
                 layout.more.centerY() - wordsHeight(size, mKit.readingFace) / 2f, size, mKit.readingFace, quietInk(),
                 Paint.Align.CENTER);
         }
@@ -926,13 +933,14 @@ final class ReadingDrawer {
      */
     @Nullable private android.graphics.BitmapShader mCoverShader;
     @Nullable private android.graphics.Bitmap mCoverCopy;
-    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource =
+    /** No cover: one empty reference, so letting go allocates nothing. */
+    private static final java.lang.ref.WeakReference<android.graphics.Bitmap> NO_COVER =
         new java.lang.ref.WeakReference<>(null);
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource = NO_COVER;
     /** The largest cover copy kept, px a side: a 6×3 cover on a dense phone. */
     private static final int MOST_COVER_PX = 512;
     /** A cover that could not be copied (a hardware picture), not tried again. */
-    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverFailed =
-        new java.lang.ref.WeakReference<>(null);
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverFailed = NO_COVER;
     /** Whether a cover was drawn since {@link #beginItems}. */
     private boolean mCoverDrawn;
 
@@ -1107,10 +1115,11 @@ final class ReadingDrawer {
 
     /** Lets the cover's copy go: nothing plays, the cover changed, or the bar left the window. */
     void releaseCover() {
+        if (mCoverCopy == null && mCoverShader == null) return;
         mCoverPaint.setShader(null);
         mCoverShader = null;
         mCoverCopy = null;
-        mCoverSource = new java.lang.ref.WeakReference<>(null);
+        mCoverSource = NO_COVER;
     }
 
     /** Whether the cover's copy is held: for tests. */

@@ -43905,12 +43905,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it the notification history opens, or without access the setting that grants it.
      */
     private void openDockNotifications(@Nullable String key) {
-        if (key != null && com.termux.launcherctl.LauncherCtlNotificationListener.openNotification(key)) return;
+        if (key != null) {
+            // The notification's own intent, looked up and sent off the main thread as Home's
+            // widget does; the shade when it is gone.
+            new Thread(() -> {
+                if (!com.termux.launcherctl.LauncherCtlNotificationListener.openNotification(key)) {
+                    runOnUiThread(() -> openDockNotifications(null));
+                }
+            }, "dock-notification-open").start();
+            return;
+        }
         if (!com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(this)) {
             try {
                 startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(this));
             } catch (RuntimeException e) {
-                startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent());
+                try {
+                    startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent());
+                } catch (RuntimeException ignored) {
+                    // No settings screen grants it on this phone: the tap does nothing.
+                }
             }
             return;
         }
@@ -43927,8 +43940,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             });
         if (pulled) return;
-        startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
-            com.termux.app.fragments.settings.termux.NotificationHistoryFragment.class, R.string.notif_history_title));
+        try {
+            startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
+                com.termux.app.fragments.settings.termux.NotificationHistoryFragment.class, R.string.notif_history_title));
+        } catch (RuntimeException ignored) {
+            // The history could not open: the tap does nothing.
+        }
     }
 
     /**

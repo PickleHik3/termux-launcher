@@ -10,6 +10,37 @@ package com.termux.app.controlbar;
  */
 public final class WindowPips {
 
+    /**
+     * Which of a Workspace's window marks show in a Dock item {@code roomPx} long (spec
+     * dock-items-by-size-2026-12-09, "Window marks"): as many as fit at their own width; past that
+     * the rest fold into a "+n" that takes the last slot, the window in front always among those
+     * shown. A wider item shows more before they fold.
+     */
+    public static final class Fold {
+        /** The first window shown. */
+        public final int first;
+        /** How many show, from {@link #first}. */
+        public final int shown;
+        /** How many the "+n" stands for; 0 for none. */
+        public final int hidden;
+
+        Fold(int first, int shown, int hidden) {
+            this.first = first;
+            this.shown = shown;
+            this.hidden = hidden;
+        }
+    }
+
+    /** The marks of {@code windows} windows, {@code lit} in front (-1 for none), in {@code roomPx} at {@code cellPx} each, {@code gapPx} apart. */
+    public static Fold fold(int windows, int lit, float roomPx, float cellPx, float gapPx) {
+        if (windows <= 0) return new Fold(0, 0, 0);
+        int fit = cellPx <= 0f ? windows : Math.max(1, (int) Math.floor((roomPx + gapPx) / (cellPx + gapPx)));
+        if (windows <= fit) return new Fold(0, windows, 0);
+        int shown = Math.max(1, fit - 1);
+        int first = lit < shown ? 0 : Math.min(windows - shown, lit - shown + 1);
+        return new Fold(first, shown, windows - shown);
+    }
+
     private WindowPips() {}
 
     /** The miniature's box inside a full-size pip, in dp: a little wider than tall (the board's). */

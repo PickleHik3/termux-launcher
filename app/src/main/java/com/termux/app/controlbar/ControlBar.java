@@ -2541,6 +2541,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setStatusStyle(mCalm);
         bar.setClockFace(mClockFace);
         if (mRows != null && mRows.home) bar.setRows(mRows);
+        bar.setDockNotes(mNotes);
         pushReading();
         syncStatusOnScreen();
     }
@@ -2893,6 +2894,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Reads what the Notifications item lists; null while no item shows more than the bell. */
     @Nullable private DockNotesFeed mNotesFeed;
+    /** What it last read: a top bar attached later starts from it. */
+    @NonNull private DockNotes mNotes = DockNotes.EMPTY;
 
     /**
      * Whether a Notifications item in the Dock in front or in Home's top row shows more than the
@@ -2911,6 +2914,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mDockKind == DockLayoutKind.HOME) for (DockItem item : top) wanted |= listsNotes(item, 1);
         if (wanted && mNotesFeed == null) {
             mNotesFeed = new DockNotesFeed(mView.getContext(), notes -> {
+                if (notes.sameAs(mNotes)) return;
+                mNotes = notes;
                 mView.setDockNotes(notes);
                 if (mTopBar != null) mTopBar.setDockNotes(notes);
             });
@@ -2918,6 +2923,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } else if (!wanted && mNotesFeed != null) {
             mNotesFeed.release();
             mNotesFeed = null;
+            mNotes = DockNotes.EMPTY;
             mView.setDockNotes(DockNotes.EMPTY);
             if (mTopBar != null) mTopBar.setDockNotes(DockNotes.EMPTY);
         }

@@ -59,10 +59,33 @@ final class DockNotesFeed {
     private int mIconPx;
     private int mTicket;
     private boolean mQueued;
+    /** A refresh came while a read was running. */
+    private boolean mDirty;
+
+    /** Reads the notes off the main thread; the feed's own {@link #read} outside tests. */
+    interface Reader {
+        @WorkerThread
+        @NonNull
+        DockNotes read(int iconPx);
+    }
+
+    @NonNull private final Reader mReader;
+    @NonNull private final java.util.function.BooleanSupplier mAccess;
 
     DockNotesFeed(@NonNull Context context, @NonNull Sink sink) {
         mContext = context.getApplicationContext();
         mSink = sink;
+        mReader = this::read;
+        mAccess = () -> LauncherNotificationAccess.isEnabled(mContext);
+    }
+
+    /** A feed reading through {@code reader}, with notification access as {@code access} says. */
+    DockNotesFeed(@NonNull Context context, @NonNull Sink sink, @NonNull Reader reader,
+                  @NonNull java.util.function.BooleanSupplier access) {
+        mContext = context.getApplicationContext();
+        mSink = sink;
+        mReader = reader;
+        mAccess = access;
     }
 
     /** Reads again, icons drawn {@code iconPx} square; a read already waiting covers this one. */
@@ -72,31 +95,50 @@ final class DockNotesFeed {
             mIcons.evictAll();
             mIconPx = iconPx;
         }
-        if (!LauncherNotificationAccess.isEnabled(mContext)) {
+        if (!mAccess.getAsBoolean()) {
             mSink.onNotes(DockNotes.EMPTY);
             return;
         }
-        if (mQueued) return;
+        if (mQueued) {
+            // A read is running: it may have missed this change, so one more follows it.
+            mDirty = true;
+            return;
+        }
         mQueued = true;
+        mDirty = false;
         final int ticket = ++mTicket;
         final int px = iconPx;
         try {
             mWorker.execute(() -> {
-                DockNotes notes = read(px);
-                mMain.post(() -> {
-                    mQueued = false;
-                    if (ticket == mTicket) mSink.onNotes(notes);
-                });
+                DockNotes notes = DockNotes.EMPTY;
+                try {
+                    notes = mReader.read(px);
+                } catch (Throwable ignored) {
+                    // Out of memory drawing an icon, say: the bell stands, and the next change reads again.
+                } finally {
+                    DockNotes read = notes;
+                    mMain.post(() -> landed(ticket, read));
+                }
             });
         } catch (RuntimeException e) {
             mQueued = false;
         }
     }
 
+    /** A read came back: told when it is still wanted, and read again when a change came meanwhile. */
+    @MainThread
+    private void landed(int ticket, @NonNull DockNotes notes) {
+        mQueued = false;
+        if (ticket != mTicket) return;
+        mSink.onNotes(notes);
+        if (mDirty) refresh(mIconPx);
+    }
+
     /** Lets what was read go: the item is gone. */
     @MainThread
     void release() {
         mTicket++;
+        mDirty = false;
         mIcons.evictAll();
     }
 

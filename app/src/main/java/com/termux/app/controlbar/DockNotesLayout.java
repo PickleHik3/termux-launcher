@@ -24,8 +24,10 @@ final class DockNotesLayout {
     /** A line's icon is never larger than this, dp. */
     static final float MOST_LINE_ICON_DP = 20f;
 
-    /** The apps' icons shown, in order, each a square. */
+    /** The apps' icons shown, in order, each a square; the rectangles are kept and reused. */
     @NonNull final List<RectF> icons = new ArrayList<>();
+    @NonNull private final List<RectF> mIconPool = new ArrayList<>();
+    @NonNull private final List<RectF> mLinePool = new ArrayList<>();
     /** The "+n" slot after them; empty when every app is shown. */
     @NonNull final RectF more = new RectF();
     /** How many apps the "+n" stands for. */
@@ -61,7 +63,7 @@ final class DockNotesLayout {
                 float top = cell.centerY() - side / 2f;
                 for (int i = 0; i < shown; i++) {
                     float x = left + i * (side + gap);
-                    icons.add(new RectF(x, top, x + side, top + side));
+                    icons.add(rect(mIconPool, i).set4(x, top, x + side, top + side));
                 }
                 if (shown < apps) {
                     float x = left + shown * (side + gap);
@@ -80,15 +82,32 @@ final class DockNotesLayout {
                 float top = cell.centerY() - count * height / 2f;
                 for (int i = 0; i < count; i++) {
                     float y = top + i * height;
-                    lines.add(new RectF(cell.left, y, cell.right, y + height));
+                    lines.add(rect(mLinePool, 3 * i).set4(cell.left, y, cell.right, y + height));
                     float iconLeft = cell.left + pad;
-                    lineIcons.add(new RectF(iconLeft, y + (height - side) / 2f, iconLeft + side, y + (height + side) / 2f));
-                    lineWords.add(new RectF(iconLeft + side + gap, y, cell.right - pad, y + height));
+                    lineIcons.add(rect(mLinePool, 3 * i + 1).set4(iconLeft, y + (height - side) / 2f, iconLeft + side,
+                        y + (height + side) / 2f));
+                    lineWords.add(rect(mLinePool, 3 * i + 2).set4(iconLeft + side + gap, y, cell.right - pad, y + height));
                 }
                 break;
             }
             default:
                 break;
+        }
+    }
+
+    /** Rectangle {@code index} of {@code pool}, made the first time it is needed. */
+    @NonNull
+    private static Box rect(@NonNull List<RectF> pool, int index) {
+        while (pool.size() <= index) pool.add(new Box());
+        return (Box) pool.get(index);
+    }
+
+    /** A pooled rectangle whose set hands itself back. */
+    static final class Box extends RectF {
+        @NonNull
+        Box set4(float left, float top, float right, float bottom) {
+            set(left, top, right, bottom);
+            return this;
         }
     }
 

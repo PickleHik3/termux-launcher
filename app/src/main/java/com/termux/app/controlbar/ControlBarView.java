@@ -577,6 +577,9 @@ public final class ControlBarView extends View {
     private int mFoldRowPx;
     /** The first window whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
     private int mPipFirst;
+    /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
+    @NonNull private final RectF mMarksMore = new RectF();
+    private int mMarksHidden;
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
@@ -770,6 +773,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_RUN_MORE = 8;
     /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
     private static final int TOUCH_WORKSPACE = 9;
+    /** The "+n" after a Dock item's window marks. */
+    private static final int TOUCH_MARKS_MORE = 10;
     /** The Workspace {@link #TOUCH_WORKSPACE} went down on. */
     private long mTouchTarget = -1L;
     private int mTouch = TOUCH_NONE;
@@ -1994,7 +1999,20 @@ public final class ControlBarView extends View {
                 // Home's numbered segments show only with more than one Home page.
                 int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                 float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                float markGap = dp(MARK_GAP_DP);
+                if (!rows.home) {
+                    // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
+                    WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
+                    mPipFirst = fold.first;
+                    shown = fold.shown;
+                    mMarksHidden = fold.hidden;
+                    if (fold.hidden > 0) {
+                        float at = from + fold.shown * (cell + markGap);
+                        mMarksMore.set(at, top, Math.min(to, at + cell), bottom);
+                        mStripRoom = Math.max(0f, at - markGap - from);
+                    }
+                }
+                mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                 break;
             }
             case PINNED_APPS:
@@ -2154,9 +2172,16 @@ public final class ControlBarView extends View {
 
     /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
     private void reelMove(float x, float y) {
-        // Every place in a row or column is there to tap: nothing turns.
-        if (mReelDrawer.flat()) return;
         float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
+        if (mReelDrawer.flat()) {
+            // Every place in a row or column is there to tap: nothing turns, and a finger that
+            // slid is no tap and no hold.
+            if (!mReelDragged && Math.abs(along) >= Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) {
+                mReelDragged = true;
+                removeCallbacks(mHold);
+            }
+            return;
+        }
         if (!mReelDragged) {
             if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
             mReelDragged = true;
@@ -2176,6 +2201,7 @@ public final class ControlBarView extends View {
         int station = mReelDownStation;
         mReelTouch = false;
         mReelDragged = false;
+        if (dragged && mReelDrawer.flat()) return true;
         if (dragged) {
             int landed = mReel.release();
             goToStation(landed);
@@ -2195,7 +2221,7 @@ public final class ControlBarView extends View {
         boolean dragged = mReelDragged;
         mReelTouch = false;
         mReelDragged = false;
-        if (!dragged) return;
+        if (!dragged || mReelDrawer.flat()) return;
         mReel.cancel(reelFrontStation());
         invalidateReel();
     }
@@ -3647,6 +3673,8 @@ public final class ControlBarView extends View {
         mWorkspaceRight.setEmpty();
         mCapsule.clear();
         mPipFirst = 0;
+        mMarksMore.setEmpty();
+        mMarksHidden = 0;
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
@@ -4548,8 +4576,9 @@ public final class ControlBarView extends View {
             // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
             if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
         } else {
-            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
-                mPillChrome, mPillLitInk);
+            mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
+                mCarried, mPillChrome, mPillLitInk);
+            if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
@@ -4806,6 +4835,9 @@ public final class ControlBarView extends View {
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (topRow && !mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
+                    // The "+n" after a Dock item's window marks: the Switcher lists them all.
+                    mTouch = TOUCH_MARKS_MORE;
                 } else if (topRow && onMarkRow(x, y)) {
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
@@ -5055,6 +5087,9 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(mToolOrder.get(index));
+                } else if (touch == TOUCH_MARKS_MORE) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onListHeldOpen();
                 } else if (touch == TOUCH_RUN_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     nextRunPage();
@@ -6196,6 +6231,26 @@ public final class ControlBarView extends View {
     /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
     private float pipCell() {
         return WindowPips.cellPx(mStripBandTo - mStripBandFrom, mKit.density);
+    }
+
+    @NonNull private final Paint.FontMetrics mMarksMoreMetrics = new Paint.FontMetrics();
+
+    /** The "+n" after a Dock item's window marks, in the pips' idle ink. */
+    private void drawMarksMore(@NonNull Canvas canvas) {
+        Paint text = mKit.text;
+        Paint.Align align = text.getTextAlign();
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.9f);
+        text.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * PageSegments.IDLE_INK)));
+        text.getFontMetrics(mMarksMoreMetrics);
+        canvas.drawText(WorkspaceCapsuleDrawer.moreLabel(mMarksHidden), mMarksMore.centerX(),
+            mMarksMore.centerY() - (mMarksMoreMetrics.ascent + mMarksMoreMetrics.descent) / 2f, text);
+        text.setTextAlign(align);
+        text.setTextSize(size);
+        text.setColor(colour);
     }
 
     /** Mark {@code strip}'s index in the rows: a strip index plus the first pip shown; NONE stays. */
