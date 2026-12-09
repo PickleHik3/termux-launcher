@@ -254,6 +254,12 @@ final class TopStatusBarView extends View {
         new com.termux.app.statusbar.WeatherIconDrawable[0];
 
     /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
+    /** What the Notifications item lists beyond the bell, as last read. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mReadingDrawer.setDockNotes(notes);
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
+    }
+
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;

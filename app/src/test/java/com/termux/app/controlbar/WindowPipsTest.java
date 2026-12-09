@@ -74,4 +74,26 @@ public class WindowPipsTest {
         assertEquals(WindowPips.ON_DARK_ACCENT, WindowPips.onAccent(0xFF0D47A1));
         assertEquals(WindowPips.ON_LIGHT_ACCENT, WindowPips.onAccent(0xFFFFFFFF));
     }
+
+    /** A Dock item shows as many window marks as it holds, then "+n"; a wider one shows more; the front one always shows. */
+    @org.junit.Test public void aDockItemsMarksFoldByItsWidth() {
+        WindowPips.Fold all = WindowPips.fold(3, 0, 100f, 20f, 4f);
+        org.junit.Assert.assertEquals(0, all.first);
+        org.junit.Assert.assertEquals(3, all.shown);
+        org.junit.Assert.assertEquals(0, all.hidden);
+        // Room for four cells: three pips and "+n".
+        WindowPips.Fold some = WindowPips.fold(9, 1, 92f, 20f, 4f);
+        org.junit.Assert.assertEquals(3, some.shown);
+        org.junit.Assert.assertEquals(6, some.hidden);
+        org.junit.Assert.assertEquals(0, some.first);
+        WindowPips.Fold wider = WindowPips.fold(9, 1, 188f, 20f, 4f);
+        org.junit.Assert.assertTrue("wider shows more", wider.shown > some.shown);
+        WindowPips.Fold late = WindowPips.fold(9, 7, 92f, 20f, 4f);
+        org.junit.Assert.assertTrue("the window in front shows", late.first <= 7 && 7 < late.first + late.shown);
+        WindowPips.Fold none = WindowPips.fold(0, -1, 92f, 20f, 4f);
+        org.junit.Assert.assertEquals(0, none.shown);
+        WindowPips.Fold tight = WindowPips.fold(5, 4, 10f, 20f, 4f);
+        org.junit.Assert.assertEquals("one pip at least", 1, tight.shown);
+        org.junit.Assert.assertEquals(4, tight.first);
+    }
 }

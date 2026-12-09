@@ -7,7 +7,7 @@ import com.termux.app.controlbar.dock.DockBlock;
 /**
  * Which drawing a sized Dock item wears at its size (spec dock-items-by-size-2026-12-09, "Items by
  * size"): the richest form its cells and lines hold. Pure; the drawer only draws the answer.
- * The notifications keep {@link Form#PLAIN} until their own forms land. Under the
+ * Under the
  * Minimal status look a reading keeps its one-line drawing at every size.
  */
 final class DockItemForm {
@@ -54,7 +54,13 @@ final class DockItemForm {
         /** Now playing, taller than a line and five cells: the cover beside the title, the artist and the three buttons. */
         MEDIA_CARD,
         /** Now playing, three lines and six cells: a larger cover beside the card's words, the progress line and the buttons. */
-        MEDIA_FULL
+        MEDIA_FULL,
+        /** The notifications, two cells and wider: the waiting apps' icons, newest first, then "+n" for the rest. */
+        NOTE_APPS,
+        /** The notifications, two lines and four cells: the two newest, one line each. */
+        NOTE_TWO,
+        /** The notifications, three lines and five cells: the three newest with sender and text. */
+        NOTE_THREE
     }
 
     private DockItemForm() {}
@@ -96,6 +102,11 @@ final class DockItemForm {
                 if (lines == 1) return cells >= 4 ? Form.CLOCK_DATE_LINE : Form.PLAIN;
                 if (lines >= 3 && cells >= 5) return Form.CLOCK_FULL;
                 return cells >= 4 ? Form.CLOCK_FACE_DATE : Form.CLOCK_FACE;
+            case NOTIFICATIONS:
+                if (lines == 1) return cells >= 2 ? Form.NOTE_APPS : Form.PLAIN;
+                if (cells == 1) return Form.STACK;
+                if (cells < 4) return Form.NOTE_APPS;
+                return lines >= 3 && cells >= 5 ? Form.NOTE_THREE : Form.NOTE_TWO;
             case MEDIA:
                 if (lines == 1) return cells >= 5 ? Form.MEDIA_LINE_BUTTONS : cells >= 3 ? Form.MEDIA_LINE : Form.PLAIN;
                 if (cells < 3) return Form.MEDIA_COVER;

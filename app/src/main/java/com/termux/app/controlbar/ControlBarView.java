@@ -153,6 +153,10 @@ public final class ControlBarView extends View {
          * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
          * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
          */
+        /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
+        default void onNotifications(@Nullable String key) {
+        }
+
         default void onReading(@Nullable ReadingKind glyph) {
         }
 
@@ -573,6 +577,9 @@ public final class ControlBarView extends View {
     private int mFoldRowPx;
     /** The first window whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
     private int mPipFirst;
+    /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
+    @NonNull private final RectF mMarksMore = new RectF();
+    private int mMarksHidden;
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
@@ -766,6 +773,8 @@ public final class ControlBarView extends View {
     private static final int TOUCH_RUN_MORE = 8;
     /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
     private static final int TOUCH_WORKSPACE = 9;
+    /** The "+n" after a Dock item's window marks. */
+    private static final int TOUCH_MARKS_MORE = 10;
     /** The Workspace {@link #TOUCH_WORKSPACE} went down on. */
     private long mTouchTarget = -1L;
     private int mTouch = TOUCH_NONE;
@@ -1114,6 +1123,12 @@ public final class ControlBarView extends View {
 
     /** The clock's face and words for its larger forms, made with the first face told. */
     @Nullable private DockClockArt mClockArt;
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    RectF reelRectForTest() {
+        return new RectF(mReelDrawer.rect());
+    }
 
     @androidx.annotation.VisibleForTesting
     @NonNull
@@ -1984,7 +1999,20 @@ public final class ControlBarView extends View {
                 // Home's numbered segments show only with more than one Home page.
                 int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
                 float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
-                mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                float markGap = dp(MARK_GAP_DP);
+                if (!rows.home) {
+                    // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
+                    WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
+                    mPipFirst = fold.first;
+                    shown = fold.shown;
+                    mMarksHidden = fold.hidden;
+                    if (fold.hidden > 0) {
+                        float at = from + fold.shown * (cell + markGap);
+                        mMarksMore.set(at, top, Math.min(to, at + cell), bottom);
+                        mStripRoom = Math.max(0f, at - markGap - from);
+                    }
+                }
+                mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                 break;
             }
             case PINNED_APPS:
@@ -2068,8 +2096,10 @@ public final class ControlBarView extends View {
     private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
                            float from, float to, float top, float bottom) {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
-        mReelDrawer.place(mReelBlock, item.width(), item.height(), mKit.form.isRail(),
-            getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        // The square reel turns the way the places stand: up and down under Below Home, sideways
+        // under Beside Home (and down the landscape rail).
+        mReelDrawer.place(mReelBlock, item.width(), item.height(),
+            mKit.form.isRail() || mListener.placesSideways(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
         mBadge.set(mReelDrawer.rect());
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
@@ -2143,6 +2173,15 @@ public final class ControlBarView extends View {
     /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
     private void reelMove(float x, float y) {
         float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
+        if (mReelDrawer.flat()) {
+            // Every place in a row or column is there to tap: nothing turns, and a finger that
+            // slid is no tap and no hold.
+            if (!mReelDragged && Math.abs(along) >= Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) {
+                mReelDragged = true;
+                removeCallbacks(mHold);
+            }
+            return;
+        }
         if (!mReelDragged) {
             if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
             mReelDragged = true;
@@ -2162,6 +2201,7 @@ public final class ControlBarView extends View {
         int station = mReelDownStation;
         mReelTouch = false;
         mReelDragged = false;
+        if (dragged && mReelDrawer.flat()) return true;
         if (dragged) {
             int landed = mReel.release();
             goToStation(landed);
@@ -2181,7 +2221,7 @@ public final class ControlBarView extends View {
         boolean dragged = mReelDragged;
         mReelTouch = false;
         mReelDragged = false;
-        if (!dragged) return;
+        if (!dragged || mReelDrawer.flat()) return;
         mReel.cancel(reelFrontStation());
         invalidateReel();
     }
@@ -3633,6 +3673,8 @@ public final class ControlBarView extends View {
         mWorkspaceRight.setEmpty();
         mCapsule.clear();
         mPipFirst = 0;
+        mMarksMore.setEmpty();
+        mMarksHidden = 0;
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
@@ -4534,8 +4576,9 @@ public final class ControlBarView extends View {
             // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
             if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
         } else {
-            mPips.draw(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, mStripRail, mCarried,
-                mPillChrome, mPillLitInk);
+            mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
+                mCarried, mPillChrome, mPillLitInk);
+            if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
         mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
             readingRestT());
@@ -4543,15 +4586,30 @@ public final class ControlBarView extends View {
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
+            mReadingDrawer.beginItems();
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
                 mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
                     mDotPackages.size());
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
+            mReadingDrawer.endItems();
+        } else {
+            mReadingDrawer.releaseCover();
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+    }
+
+    /** What the Notifications item lists beyond the bell, as last read. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mReadingDrawer.setDockNotes(notes);
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
+    }
+
+    /** The size the Notifications item draws an app's icon at, px. */
+    int notesIconPx() {
+        return mReadingDrawer.notesIconPx();
     }
 
     /** Redraws a Now playing item when its progress line would move a pixel; nothing while it stands still. */
@@ -4777,6 +4835,9 @@ public final class ControlBarView extends View {
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (topRow && !mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
+                    // The "+n" after a Dock item's window marks: the Switcher lists them all.
+                    mTouch = TOUCH_MARKS_MORE;
                 } else if (topRow && onMarkRow(x, y)) {
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
@@ -5026,6 +5087,9 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onTool(mToolOrder.get(index));
+                } else if (touch == TOUCH_MARKS_MORE) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onListHeldOpen();
                 } else if (touch == TOUCH_RUN_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     nextRunPage();
@@ -5043,6 +5107,9 @@ public final class ControlBarView extends View {
                     if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
                         // Now playing: each button acts, anywhere else plays or pauses.
                         DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+                    } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+                        // A line opens its notification; anywhere else opens the notifications.
+                        mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
                     } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
                         mListener.onDockAct(com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
                     } else if (item == null || mReadingGlyph != null) {
@@ -6164,6 +6231,26 @@ public final class ControlBarView extends View {
     /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
     private float pipCell() {
         return WindowPips.cellPx(mStripBandTo - mStripBandFrom, mKit.density);
+    }
+
+    @NonNull private final Paint.FontMetrics mMarksMoreMetrics = new Paint.FontMetrics();
+
+    /** The "+n" after a Dock item's window marks, in the pips' idle ink. */
+    private void drawMarksMore(@NonNull Canvas canvas) {
+        Paint text = mKit.text;
+        Paint.Align align = text.getTextAlign();
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.9f);
+        text.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * PageSegments.IDLE_INK)));
+        text.getFontMetrics(mMarksMoreMetrics);
+        canvas.drawText(WorkspaceCapsuleDrawer.moreLabel(mMarksHidden), mMarksMore.centerX(),
+            mMarksMore.centerY() - (mMarksMoreMetrics.ascent + mMarksMoreMetrics.descent) / 2f, text);
+        text.setTextAlign(align);
+        text.setTextSize(size);
+        text.setColor(colour);
     }
 
     /** Mark {@code strip}'s index in the rows: a strip index plus the first pip shown; NONE stays. */

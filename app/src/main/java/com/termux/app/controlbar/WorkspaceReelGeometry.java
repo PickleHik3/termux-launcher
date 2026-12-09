@@ -23,7 +23,11 @@ public final class WorkspaceReelGeometry {
         /** Two cells or more wide, one line tall: 76 x 40, horizontal. */
         WIDE(76f, 40f, 34f),
         /** Two lines tall: 40 x 76, vertical. */
-        TALL(40f, 76f, 34f);
+        TALL(40f, 76f, 34f),
+        /** Four cells and wider: every place in a row, flat, as long as the block. */
+        ROW(40f, 40f, 0f),
+        /** Three lines tall and narrower than four cells: every place in a column, flat, as tall as the block. */
+        COLUMN(40f, 40f, 0f);
 
         /** The reel's size in design px. */
         public final float width;
@@ -35,6 +39,11 @@ public final class WorkspaceReelGeometry {
             this.width = width;
             this.height = height;
             this.radius = radius;
+        }
+
+        /** Whether every place stands in it side by side rather than on a turning reel. */
+        public boolean flat() {
+            return this == ROW || this == COLUMN;
         }
     }
 
@@ -71,12 +80,25 @@ public final class WorkspaceReelGeometry {
     public static final float TAP_SLOP = 4f;
 
     /**
-     * The reel a block of {@code cells} wide and {@code lines} tall holds: two lines is the tall
-     * reel, else one cell the square one and more the wide one.
+     * The places a block {@code cells} wide and {@code lines} tall holds (spec
+     * dock-items-by-size-2026-12-09, "Place chip"): four cells and wider every place in a row;
+     * else three lines every place in a column, two lines the tall reel, and one line the wide
+     * reel from two cells, the square one in one.
      */
     public static Shape shapeOf(int cells, int lines) {
+        if (cells >= 4) return Shape.ROW;
+        if (lines >= 3) return Shape.COLUMN;
         if (lines >= 2) return Shape.TALL;
         return cells >= 2 ? Shape.WIDE : Shape.SQUARE;
+    }
+
+    /**
+     * The place a tap {@code along} px from the start of a flat row or column {@code length} px
+     * long lands on, with {@code count} places sharing it alike; -1 outside it.
+     */
+    public static int flatStationAt(float along, float length, int count) {
+        if (count <= 0 || length <= 0f || along < 0f || along > length) return -1;
+        return Math.max(0, Math.min(count - 1, (int) (along / (length / count))));
     }
 
     /**
@@ -91,8 +113,10 @@ public final class WorkspaceReelGeometry {
     /** Whether the reel travels along y: the tall reel always, the wide one never, the square one unless {@code squareSideways}. */
     public static boolean vertical(Shape shape, boolean squareSideways) {
         switch (shape) {
-            case TALL: return true;
-            case WIDE: return false;
+            case TALL:
+            case COLUMN: return true;
+            case WIDE:
+            case ROW: return false;
             default: return !squareSideways;
         }
     }

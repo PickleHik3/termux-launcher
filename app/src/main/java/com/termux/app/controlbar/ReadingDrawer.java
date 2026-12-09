@@ -825,10 +825,99 @@ final class ReadingDrawer {
             case MEDIA_FULL:
                 drawMedia(canvas, cell, form, glyphs, clock, waiting);
                 break;
+            case NOTE_APPS:
+            case NOTE_TWO:
+            case NOTE_THREE:
+                drawNotes(canvas, cell, form, glyphs, waiting);
+                break;
             default:
                 break;
         }
         canvas.restoreToCount(saved);
+    }
+
+    // ---- Notifications ---------------------------------------------------------------------------
+
+    @NonNull private DockNotes mNotes = DockNotes.EMPTY;
+    @NonNull private final DockNotesLayout mNotesLayout = new DockNotesLayout();
+    /** The "+n" as last written, kept so a draw builds no string. */
+    private int mNotesMoreCount = -1;
+    @NonNull private String mNotesMoreLabel = "";
+
+    /** What the Notifications item lists beyond the bell. Set when it was read again. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mNotes = notes;
+    }
+
+    /** The size the Notifications item draws an app's icon at, px: what {@link DockNotesFeed} rasterises them to. */
+    int notesIconPx() {
+        return Math.round(dp(Math.max(DockNotesLayout.MOST_ICON_DP, DockNotesLayout.MOST_LINE_ICON_DP)));
+    }
+
+    /**
+     * What a tap at {@code (x, y)} on a Notifications item {@code cells} wide and {@code lines} tall
+     * reaches: the key of the notification on that line, or null for the item as a whole.
+     */
+    @Nullable
+    String notesKeyAt(@NonNull RectF cell, int cells, int lines, float x, float y) {
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cells, lines, mCalm);
+        DockNotes notes = mNotes;
+        mNotesLayout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
+        int line = mNotesLayout.lineAt(x, y);
+        return line < 0 || line >= notes.items.size() ? null : notes.items.get(line).key;
+    }
+
+    /**
+     * The waiting apps' icons, newest first, with "+n" for those past the room; or the newest
+     * notifications, one per line: the app's icon, the sender in the ink and the text in the second
+     * ink. With nothing waiting the bell stands dim in the item's place.
+     */
+    private void drawNotes(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
+                           @Nullable ReadingGlyphs glyphs, int waiting) {
+        DockNotes notes = mNotes;
+        if (notes.items.isEmpty()) {
+            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cell, 1, glyphs, waiting);
+            return;
+        }
+        DockNotesLayout layout = mNotesLayout;
+        layout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
+        for (int i = 0; i < layout.icons.size(); i++) drawAppIcon(canvas, notes, notes.apps.get(i), layout.icons.get(i));
+        if (!layout.more.isEmpty()) {
+            float size = mKit.sp(BarType.READING_SP) * 0.9f;
+            if (layout.moreCount != mNotesMoreCount) {
+                mNotesMoreCount = layout.moreCount;
+                mNotesMoreLabel = "+" + layout.moreCount;
+            }
+            drawWords(canvas, mNotesMoreLabel, layout.more.centerX(),
+                layout.more.centerY() - wordsHeight(size, mKit.readingFace) / 2f, size, mKit.readingFace, quietInk(),
+                Paint.Align.CENTER);
+        }
+        float size = mKit.sp(BarType.READING_SP) * 0.85f;
+        float lineHeight = wordsHeight(size, mKit.labelFace);
+        for (int i = 0; i < layout.lines.size(); i++) {
+            com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item item = notes.items.get(i);
+            drawAppIcon(canvas, notes, item.packageName, layout.lineIcons.get(i));
+            RectF words = layout.lineWords.get(i);
+            float top = words.centerY() - lineHeight / 2f;
+            String who = item.who.isEmpty() ? item.app : item.who;
+            String sender = fittedWords(who, words.width(), size, mKit.readingFace);
+            drawWords(canvas, sender, words.left, top, size, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+            float used = sender.isEmpty() ? 0f : wordsWidth(sender, size, mKit.readingFace) + dp(DockNotesLayout.GAP_DP);
+            String text = fittedWords(item.text, words.width() - used, size, mKit.labelFace);
+            drawWords(canvas, text, words.left + used, top, size, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+        }
+    }
+
+    /** {@code packageName}'s icon in {@code box}, or the bell when it could not be drawn. */
+    private void drawAppIcon(@NonNull Canvas canvas, @NonNull DockNotes notes, @NonNull String packageName,
+                             @NonNull RectF box) {
+        Drawable icon = notes.icon(packageName);
+        if (icon == null) {
+            mTools.drawIcon(canvas, mItemBell, box, box.width() * 0.8f, mKit.ink);
+            return;
+        }
+        icon.setBounds(Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom));
+        icon.draw(canvas);
     }
 
     // ---- Now playing ----------------------------------------------------------------------------
@@ -844,10 +933,26 @@ final class ReadingDrawer {
      */
     @Nullable private android.graphics.BitmapShader mCoverShader;
     @Nullable private android.graphics.Bitmap mCoverCopy;
-    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource =
+    /** No cover: one empty reference, so letting go allocates nothing. */
+    private static final java.lang.ref.WeakReference<android.graphics.Bitmap> NO_COVER =
         new java.lang.ref.WeakReference<>(null);
-    /** The largest cover copy kept, px a side. */
-    private static final int MOST_COVER_PX = 320;
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource = NO_COVER;
+    /** The largest cover copy kept, px a side: a 6×3 cover on a dense phone. */
+    private static final int MOST_COVER_PX = 512;
+    /** A cover that could not be copied (a hardware picture), not tried again. */
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverFailed = NO_COVER;
+    /** Whether a cover was drawn since {@link #beginItems}. */
+    private boolean mCoverDrawn;
+
+    /** The items are about to be drawn: a cover not drawn by {@link #endItems} is let go. */
+    void beginItems() {
+        mCoverDrawn = false;
+    }
+
+    /** The items were drawn: no item wears a cover now, so its copy goes. */
+    void endItems() {
+        if (!mCoverDrawn && mCoverCopy != null) releaseCover();
+    }
     @NonNull private final android.graphics.Matrix mCoverMatrix = new android.graphics.Matrix();
     @NonNull private final Paint mCoverPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -977,10 +1082,12 @@ final class ReadingDrawer {
         com.termux.app.statusbar.TopPaneMediaState live = com.termux.app.statusbar.TopPaneFeed.getMedia();
         android.graphics.Bitmap art = live == null || !java.util.Objects.equals(live.title, state.title)
             || live.sessionKey != state.sessionKey ? null : live.art;
-        if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0) {
+        if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0
+                || art == mCoverFailed.get()) {
             releaseCover();
             return null;
         }
+        mCoverDrawn = true;
         android.graphics.Bitmap copy = mCoverCopy;
         if (copy != null && mCoverSource.get() == art && copy.getWidth() == px && mCoverShader != null) return copy;
         try {
@@ -992,7 +1099,9 @@ final class ReadingDrawer {
             out.drawBitmap(art, new Rect(left, top, left + side, top + side), new Rect(0, 0, px, px),
                 new Paint(Paint.FILTER_BITMAP_FLAG));
         } catch (RuntimeException e) {
-            // A hardware picture cannot be copied this way: the quiet tile stands in.
+            // A hardware picture cannot be copied this way: the quiet tile stands in, and this
+            // picture is not tried again.
+            mCoverFailed = new java.lang.ref.WeakReference<>(art);
             releaseCover();
             return null;
         }
@@ -1006,10 +1115,11 @@ final class ReadingDrawer {
 
     /** Lets the cover's copy go: nothing plays, the cover changed, or the bar left the window. */
     void releaseCover() {
+        if (mCoverCopy == null && mCoverShader == null) return;
         mCoverPaint.setShader(null);
         mCoverShader = null;
         mCoverCopy = null;
-        mCoverSource = new java.lang.ref.WeakReference<>(null);
+        mCoverSource = NO_COVER;
     }
 
     /** Whether the cover's copy is held: for tests. */

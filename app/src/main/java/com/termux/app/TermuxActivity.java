@@ -42282,6 +42282,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
+        mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
@@ -43895,6 +43896,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void openOverview() {
             overview().open();
+        }
+    }
+
+    /**
+     * The Dock's Notifications item was tapped: notification {@code key} opens as the shade would
+     * open it; without one (or when it is gone) the shade comes down, and where no helper can pull
+     * it the notification history opens, or without access the setting that grants it.
+     */
+    private void openDockNotifications(@Nullable String key) {
+        if (key != null) {
+            // The notification's own intent, looked up and sent off the main thread as Home's
+            // widget does; the shade when it is gone.
+            new Thread(() -> {
+                if (!com.termux.launcherctl.LauncherCtlNotificationListener.openNotification(key)) {
+                    runOnUiThread(() -> openDockNotifications(null));
+                }
+            }, "dock-notification-open").start();
+            return;
+        }
+        if (!com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(this)) {
+            try {
+                startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(this));
+            } catch (RuntimeException e) {
+                try {
+                    startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent());
+                } catch (RuntimeException ignored) {
+                    // No settings screen grants it on this phone: the tap does nothing.
+                }
+            }
+            return;
+        }
+        boolean pulled = com.termux.app.launcher.home.HomeGestureActions.expandShade(this, false,
+            new com.termux.app.launcher.home.HomeGestureActions.Host() {
+                @Override public void openPalette() {}
+                @Override public void openDrawer() {}
+                @Override public void goToTerminal() {}
+                @Override public void lockScreen() {}
+                @Override public void explainHelperNeeded() {}
+                @Override public void explainNoApp() {}
+                @Override public void explainShadeFailed() {
+                    AppNotice.show(TermuxActivity.this, R.string.home_gesture_shade_failed, false);
+                }
+            });
+        if (pulled) return;
+        try {
+            startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
+                com.termux.app.fragments.settings.termux.NotificationHistoryFragment.class, R.string.notif_history_title));
+        } catch (RuntimeException ignored) {
+            // The history could not open: the tap does nothing.
         }
     }
 
