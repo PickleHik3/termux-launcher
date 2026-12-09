@@ -841,12 +841,15 @@ final class ReadingDrawer {
         float value = mKit.sp(BarType.READING_SP);
         float caption = value * 0.8f;
         float gap = dp(ReadingGlyphLayout.GAP_DP) * 2f;
+        String was = mText.getFontFeatureSettings();
+        // Measured as drawn, in tabular figures, so the pair stays centred.
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         float timeWidth = wordsWidth(clock, value, mKit.readingFace);
+        mText.setFontFeatureSettings(was);
         float room = cell.width() - 2f * dp(ITEM_PAD_DP) - timeWidth - gap;
-        String date = room <= 0f ? "" : fittedWords(art.date(), room, caption, mKit.labelFace);
+        String date = room <= 0f ? "" : mClockDate.fit(art.date(), room, caption);
         float dateWidth = date.isEmpty() ? 0f : gap + wordsWidth(date, caption, mKit.labelFace);
         float left = cell.centerX() - (timeWidth + dateWidth) / 2f;
-        String was = mText.getFontFeatureSettings();
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         drawWords(canvas, clock, left, cell.centerY() - wordsHeight(value, mKit.readingFace) / 2f, value,
             mKit.readingFace, mKit.ink, Paint.Align.LEFT);
@@ -870,12 +873,34 @@ final class ReadingDrawer {
         float wordsLine = words.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
         float gap = words.isEmpty() ? 0f : dp(ReadingGlyphLayout.GAP_DP);
         mClockBox.set(cell.left + pad, cell.top + pad, cell.right - pad, cell.bottom - pad - wordsLine - gap);
-        art.drawFace(canvas, mClockBox, mKit.ink);
+        art.drawFace(canvas, mClockBox);
         if (words.isEmpty()) return;
-        String shown = fittedWords(words, cell.width() - 2f * pad, caption, mKit.labelFace);
+        String shown = mClockWords.fit(words, cell.width() - 2f * pad, caption);
         drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, caption, mKit.labelFace,
             quietInk(), Paint.Align.CENTER);
     }
+
+    /** The clock's words cut to their room once per change of words, room or size: a draw makes none. */
+    private final class FittedLabel {
+        @Nullable private String from;
+        private float room = -1f;
+        private float size = -1f;
+        @NonNull private String shown = "";
+
+        @NonNull
+        String fit(@NonNull String text, float room, float size) {
+            if (!text.equals(from) || room != this.room || size != this.size) {
+                from = text;
+                this.room = room;
+                this.size = size;
+                shown = fittedWords(text, room, size, mKit.labelFace);
+            }
+            return shown;
+        }
+    }
+
+    @NonNull private final FittedLabel mClockWords = new FittedLabel();
+    @NonNull private final FittedLabel mClockDate = new FittedLabel();
 
     /** The face's box inside a clock's cell, kept so a draw makes none. */
     @NonNull private final RectF mClockBox = new RectF();

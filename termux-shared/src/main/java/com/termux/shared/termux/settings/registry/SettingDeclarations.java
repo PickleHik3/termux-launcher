@@ -914,7 +914,7 @@ public final class SettingDeclarations {
         TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE, false, SettingRefresh.LISTENER)
         .described("Dock clock face",
             "The face the clock in the dock wears when it is two or three rows tall.")
-        .saidAs("change the dock clock", "analog clock in the dock").notOffered();
+        .saidAs("change the dock clock", "analog clock in the dock");
 
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull

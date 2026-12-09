@@ -41,6 +41,8 @@ final class DockClockArt {
     @NonNull private final Context mContext;
     @Nullable private ClockFaceDrawer mDrawer;
     @NonNull private ClockFace mFace = ClockWidgetSettings.FALLBACK_FACE;
+    /** The bar's ink at rest ({@link #setInk}); a crossing's blended frames never reach it. */
+    @ColorInt private int mInk = 0xFFFFFFFF;
     @Nullable private ClockFace mDrawnFace;
     @ColorInt private int mDrawnInk;
     private boolean mDrawnIs24;
@@ -58,6 +60,17 @@ final class DockClockArt {
 
     DockClockArt(@NonNull Context context) {
         mContext = context;
+    }
+
+    /**
+     * The bar's ink at rest, which the face is drawn in. Told by the bar's resting ink only, never a
+     * page crossing's blend, so the drawer is remade once per landing, not on every frame. True
+     * when it changed.
+     */
+    boolean setInk(@ColorInt int ink) {
+        if (ink == mInk) return false;
+        mInk = ink;
+        return true;
     }
 
     /** The face's key as {@code dock.clock_face} stores it; an unknown key keeps the default. */
@@ -107,8 +120,16 @@ final class DockClockArt {
         if (drawer != null) drawer.setTime(timeAt(minute * MINUTE_MS), 0L);
     }
 
-    /** Paints the face into {@code box} in {@code ink}. */
-    void drawFace(@NonNull Canvas canvas, @NonNull RectF box, @ColorInt int ink) {
+    /** The drawer the last face was painted with, for a test; null before the first. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    ClockFaceDrawer drawerForTest() {
+        return mDrawer;
+    }
+
+    /** Paints the face into {@code box} in the ink at rest. */
+    void drawFace(@NonNull Canvas canvas, @NonNull RectF box) {
+        int ink = mInk;
         int width = Math.round(box.width());
         int height = Math.round(box.height());
         if (width <= 0 || height <= 0) return;

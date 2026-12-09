@@ -181,6 +181,27 @@ public class DockSizedItemsRenderTest {
         }
     }
 
+    /** A page crossing blends the bar's ink every frame: the clock's face keeps its drawer, and one landing remakes it once. */
+    @Test public void aCrossingKeepsTheClockFacesDrawer() {
+        view.setInks(0xFFFFFFFF, 0xFF4488FF);
+        view.setClockFace("slab");
+        show(DockBlock.CLOCK, 4, 2);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        DockClockArt art = view.clockArtForTest();
+        org.junit.Assert.assertNotNull(art);
+        Object drawer = art.drawerForTest();
+        org.junit.Assert.assertNotNull("the face was drawn", drawer);
+        for (int i = 1; i <= 20; i++) {
+            view.setInk(androidx.core.graphics.ColorUtils.blendARGB(0xFFFFFFFF, 0xFF101010, i / 20f));
+            view.draw(canvas);
+            org.junit.Assert.assertSame("frame " + i + " kept the drawer", drawer, art.drawerForTest());
+        }
+        view.setInks(0xFF101010, 0xFF4488FF);
+        view.draw(canvas);
+        org.junit.Assert.assertNotSame("the landing's ink remakes it", drawer, art.drawerForTest());
+    }
+
     private static final int[][] CLOCK_SIZES = {{2, 1}, {4, 1}, {2, 2}, {4, 2}, {5, 3}};
 
     /** The clock at each of its sizes in every face, Classic: a sheet for a look. */

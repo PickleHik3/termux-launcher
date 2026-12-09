@@ -867,7 +867,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             : TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
     }
 
-    /** Writes where the Workspaces stand: {@code beside}, else {@code below}. */
     /** The Dock clock's face key, one of {@code TERL_DOCK_CLOCK_FACES}; the default for anything else. */
     @NonNull
     public String getTerlDockClockFace() {
@@ -884,6 +883,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE, false);
     }
 
+    /** Writes where the Workspaces stand: {@code beside}, else {@code below}. */
     public void setTerlWorkspacesPlace(@NonNull String place) {
         SharedPreferenceUtils.setString(mSharedPreferences,
             TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE,

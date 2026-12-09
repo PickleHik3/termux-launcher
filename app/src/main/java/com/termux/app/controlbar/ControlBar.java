@@ -2550,10 +2550,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Calm or Expressive, handed to the top bar when it comes; Calm until told. */
     private boolean mCalm = true;
 
-    /**
-     * How the status pill looks ({@code bar.status_style}): Calm, thin meters in the bar's ink, or
-     * Expressive, the glyphs with their coloured fills.
-     */
     /** The face the clock wears from two lines tall; the date beside it at one line uses the same words. */
     @NonNull private String mClockFace =
         com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE;
@@ -2564,6 +2560,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mTopBar != null) mTopBar.setClockFace(face);
     }
 
+    /**
+     * How the status pill looks ({@code bar.status_style}): Calm, thin meters in the bar's ink, or
+     * Expressive, the glyphs with their coloured fills.
+     */
     public void setStatusStyle(boolean calm) {
         mCalm = calm;
         mView.setStatusStyle(calm);
