@@ -86,6 +86,27 @@ public class AddSheetControllerTest {
         assertTrue("the shelf has tiles", flow.getChildCount() > 0);
     }
 
+    /** An item this phone cannot use stands greyed on the shelf, and a tap tells why instead of placing it. */
+    @Test public void anUnavailableTileIsGreyAndATapPlacesNothing() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.unavailableKey = ESC.key;
+        f.providers.add(dock);
+        f.sheet.shelf(f.activity);
+        ViewGroup flow = f.sheet.shelfFlowForTest();
+        View grey = null;
+        for (int i = 0; i < flow.getChildCount(); i++) {
+            CharSequence said = flow.getChildAt(i).getContentDescription();
+            if (said != null && said.toString().startsWith(ESC.label)) grey = flow.getChildAt(i);
+        }
+        assertNotNull(grey);
+        assertEquals(com.termux.app.editmode.add.DockShelfFlow.STANDS_ALPHA, grey.getAlpha(), 0.001f);
+        assertTrue(grey.getContentDescription().toString().contains("Needs something"));
+        grey.performClick();
+        assertEquals("a tap places nothing", 0, dock.placed.size());
+        assertEquals(Collections.singletonList("Needs something this phone lacks"), f.notices);
+    }
+
     /** A finger that moves past touch slop before the hold fires neither adds nor carries; a tap still adds. */
     @Test public void shelfSwipeBeforeHoldDoesNotAddOrCarry() {
         Fixture f = new Fixture();
@@ -331,6 +352,13 @@ public class AddSheetControllerTest {
             return prefix + item.key;
         }
 
+        /** The key of an item this phone cannot use now, greyed with a hint on the shelf. */
+        @Nullable String unavailableKey;
+
+        @Nullable @Override public String unavailable(@NonNull Context context, @NonNull AddItem item) {
+            return item.key.equals(unavailableKey) ? "Needs something this phone lacks" : null;
+        }
+
         float lastX = -1f;
         float lastY = -1f;
 
@@ -415,6 +443,7 @@ public class AddSheetControllerTest {
         /** How many times the sheet asked for the providers. */
         int providerCalls;
         final List<String> selected = new ArrayList<>();
+        final List<String> notices = new ArrayList<>();
         @Nullable WidgetAddSource widgets;
         final AddSheetController sheet;
         /** Edit mode's miniature as the host maps it: a scale about the origin, and its bottom on screen. */
@@ -450,6 +479,7 @@ public class AddSheetControllerTest {
                     return null;
                 }
                 @Override public void select(@NonNull String thingId) { selected.add(thingId); }
+                @Override public void notice(@NonNull String message) { notices.add(message); }
                 @Override public void searchFocus(@Nullable View editor) { }
                 @Override public void listenLook(@Nullable Runnable changed) { }
                 @Override public boolean toDesktop(float rawX, float rawY, @NonNull float[] out) {

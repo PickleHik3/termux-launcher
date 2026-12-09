@@ -40,6 +40,15 @@ public interface AddTarget {
     default void tablePlaced(@NonNull String thingId) {
     }
 
+    /**
+     * Why {@code item} cannot work on this phone now, in the words a tap on its greyed tile shows;
+     * null when it can. The GPU reading, where only Shizuku or root could read it and neither is up.
+     */
+    @androidx.annotation.Nullable
+    default String unavailable(@NonNull android.content.Context context, @NonNull AddItem item) {
+        return null;
+    }
+
     /** Whether {@code item} is a kind that stands once here and already stands: the shelf dims it. */
     default boolean stands(@NonNull AddItem item) {
         return false;

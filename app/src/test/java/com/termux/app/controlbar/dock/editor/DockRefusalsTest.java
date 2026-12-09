@@ -77,6 +77,7 @@ public class DockRefusalsTest {
             DockRefusals.of("There is no room to make it that tall.").res);
         assertEquals(R.string.dock_refusal_one_row_least, DockRefusals.of("It must be at least one row tall.").res);
         assertEquals(R.string.dock_refusal_one_row_tall, DockRefusals.of("The Status is one row tall.").res);
+        assertEquals(R.string.dock_refusal_most_rows_tall, DockRefusals.of("The clock is at most 3 rows tall.").res);
     }
 
     @Test

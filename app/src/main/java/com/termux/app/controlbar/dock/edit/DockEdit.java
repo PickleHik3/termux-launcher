@@ -352,7 +352,8 @@ public final class DockEdit {
      * Makes the item at {@code spot} {@code height} lines tall (spec "Rows × columns and tall
      * items"). Reaching past its row's last line joins the rows under it into one band, only rows
      * that show and turn as its own; shrinking splits the band wherever no item crosses any more.
-     * Only buttons and the Pinned apps grow.
+     * Buttons, the Pinned apps, the place chip and the sized items grow, each to its
+     * {@link DockLimits#mostLines}.
      */
     @NonNull
     public static Result setHeight(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
@@ -364,8 +365,11 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         DockItem item = pageOf(layout, spot.row, spot.page).get(at);
         if (height < 1) return Result.refused(ONE_ROW_LEAST);
-        if (height > 1 && item.isBlock() && !DockLimits.mayBeTall(item.block())) {
-            return Result.refused("The " + blockName(item.block()) + " is one row tall.");
+        // A button has no block: it grows until no row is under it, as the loop below finds.
+        int most = item.isBlock() ? DockLimits.mostLines(item.block()) : Integer.MAX_VALUE;
+        if (height > most) {
+            return Result.refused(most <= 1 ? "The " + blockName(item.block()) + " is one row tall."
+                : "The " + blockName(item.block()) + " is at most " + most + " rows tall.");
         }
         List<DockRow> rows = new ArrayList<>(layout.rows());
         DockRow band = rows.get(spot.row);

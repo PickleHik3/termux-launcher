@@ -57,6 +57,15 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     /** The fingerprint of the extra keys the "Your extra keys" card was answered for. */
     private static final String EXTRA_KEYS_ANSWERED = "dock_editor_extra_keys_answered";
 
+    /**
+     * Whether this phone keeps the GPU's load from the app and neither Shizuku nor root is up to
+     * read it: the Layout tab's GPU tile stands greyed. Unknown before the first sample, so not greyed.
+     */
+    public boolean gpuNeedsBackend() {
+        return mActivity instanceof com.termux.app.statusbar.GpuAccessSource
+            && ((com.termux.app.statusbar.GpuAccessSource) mActivity).gpuNeedsBackend();
+    }
+
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,
                                   @NonNull Supplier<DockLayoutKind> frontKind, @NonNull BooleanSupplier typing,
                                   @NonNull Runnable systemIme, @NonNull BooleanSupplier systemImeOwned,

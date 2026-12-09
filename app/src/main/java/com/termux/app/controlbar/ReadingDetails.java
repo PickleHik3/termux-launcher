@@ -9,7 +9,7 @@ import com.termux.app.statusbar.WeatherController;
 /**
  * Everything the status popover reads (#494), kept by {@link ReadingSlot} from the same sources the
  * status group reads: the last system sample, the battery's broadcast, the weather, and a short
- * {@link ReadingHistory} each for CPU, RAM and the battery. No source of its own and nothing
+ * {@link ReadingHistory} each for CPU, RAM, the battery and the graphics. No source of its own and nothing
  * persisted. Pure.
  */
 public final class ReadingDetails {
@@ -30,6 +30,8 @@ public final class ReadingDetails {
     @NonNull public final ReadingHistory cpu = new ReadingHistory();
     @NonNull public final ReadingHistory ram = new ReadingHistory();
     @NonNull public final ReadingHistory battery = new ReadingHistory();
+    /** The graphics' busy share, while the hardware nodes run (the GPU item placed, or the card open). */
+    @NonNull public final ReadingHistory gpu = new ReadingHistory();
 
     /** A system sample: its numbers, and CPU and RAM onto their lines. */
     public void onStats(@NonNull SystemStatsController.Stats sample, long nowMs) {
@@ -38,6 +40,7 @@ public final class ReadingDetails {
         ram.add(sample.memTotalKb > 0
             ? (int) Math.round(100.0 * sample.memUsedKb / sample.memTotalKb) : -1, nowMs);
         battery.add(batteryPercent, nowMs);
+        if (sample.hardware != null && sample.hardware.gpuBusyPercent >= 0) gpu.add(sample.hardware.gpuBusyPercent, nowMs);
     }
 
     /** The battery's broadcast answered. */
@@ -55,5 +58,6 @@ public final class ReadingDetails {
         cpu.clear();
         ram.clear();
         battery.clear();
+        gpu.clear();
     }
 }

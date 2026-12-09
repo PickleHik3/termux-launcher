@@ -17,7 +17,7 @@ import java.util.Set;
  * most {@link #MAX_ROWS_KEYBOARD_DOWN} counted rows with the keyboard down and
  * {@link #MAX_ROWS_TYPING} while typing (rows are lines: a band of two lines counts as two, a row
  * marked always counts in both, and the A-Z strip is not counted), every item inside the cells and
- * lines of its row, only buttons and the Pinned apps more than one line tall, no two items on one cell, a pill's items touching in one
+ * lines of its row, no item taller than {@link #mostLines}, no two items on one cell, a pill's items touching in one
  * row, and every button something a line can say. The editor calls {@link #check} to refuse a
  * change; {@link #all} lists every problem. Neither throws.
  */
@@ -49,7 +49,10 @@ public final class DockLimits {
         BAD_WIDTH,
         /** A row is less than one line tall. */
         BAD_LINES,
-        /** A block that is one line tall (the place chip, the marks, the readings, the A-Z strip) spans more. */
+        /**
+         * A block spans more lines than it may ({@link #mostLines}): one for the marks, the old
+         * readings cluster and the A-Z strip, three for a sized item.
+         */
         ONE_LINE,
         /** An item reaches before the first cell or past the last. */
         ITEM_OUTSIDE_CELLS,
@@ -180,8 +183,12 @@ public final class DockLimits {
                     return "It does not fit inside the cells of the row.";
                 case BAD_LINES:
                     return "A row is at least one line tall.";
-                case ONE_LINE:
-                    return "The " + blockTitle(mName) + " is one row tall.";
+                case ONE_LINE: {
+                    DockBlock block = DockBlock.ofId(mName);
+                    int most = block == null ? 1 : mostLines(block);
+                    return most <= 1 ? "The " + blockTitle(mName) + " is one row tall."
+                        : "The " + blockTitle(mName) + " is at most " + most + " rows tall.";
+                }
                 case ITEMS_OVERLAP:
                     return "Two things share a cell.";
                 case BAD_GROUP:
@@ -478,7 +485,7 @@ public final class DockLimits {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
-            } else if (narrow != null && item.height() > 1 && !mayBeTall(narrow)) {
+            } else if (narrow != null && item.height() > mostLines(narrow)) {
                 out.add(new Problem(kind, Reason.ONE_LINE, row, page, i, narrow.id()));
             }
             DockButton button = item.button();
@@ -527,16 +534,41 @@ public final class DockLimits {
         return false;
     }
 
+    /** The most lines a sized item stands: its forms are drawn for one, two and three. */
+    public static final int SIZED_ITEM_LINES = 3;
+
     /**
-     * The most lines an item may stand tall: a button ({@code block} null) or a block that
-     * {@link #mayBeTall} as many as the rows that can show with the keyboard down, any other block one.
+     * The most lines an item may stand tall: a button ({@code block} null), the Pinned apps and the
+     * place chip as many as the rows that can show with the keyboard down, a {@link #sized} item
+     * {@link #SIZED_ITEM_LINES}, any other block one.
      */
     public static int mostLines(@Nullable DockBlock block) {
-        return block == null || mayBeTall(block) ? MAX_ROWS_KEYBOARD_DOWN : 1;
+        if (block == null || block == DockBlock.PINNED_APPS || block == DockBlock.PLACE) return MAX_ROWS_KEYBOARD_DOWN;
+        return sized(block) ? SIZED_ITEM_LINES : 1;
     }
 
-    /** Whether {@code block} may be more than one line tall: the Pinned apps grow with their band, the place chip's Workspaces reel stands two lines tall. */
+    /** Whether {@code block} may be more than one line tall. */
     public static boolean mayBeTall(@NonNull DockBlock block) {
-        return block == DockBlock.PINNED_APPS || block == DockBlock.PLACE;
+        return mostLines(block) > 1;
+    }
+
+    /**
+     * Whether {@code block} is a sized item (spec dock-items-by-size-2026-12-09): it takes one to
+     * {@link #SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
+     */
+    public static boolean sized(@NonNull DockBlock block) {
+        switch (block) {
+            case CLOCK:
+            case WEATHER:
+            case MEDIA:
+            case NOTIFICATIONS:
+            case CPU:
+            case MEMORY:
+            case GPU:
+            case BATTERY:
+                return true;
+            default:
+                return false;
+        }
     }
 }

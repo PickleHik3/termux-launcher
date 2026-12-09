@@ -1,0 +1,183 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Build;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.statusbar.SystemStatsController;
+import com.termux.app.statusbar.WeatherController;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The sized Dock items at each step of the size table (spec dock-items-by-size-2026-12-09): each
+ * stands in its own cells and lines, and a contact sheet of them is written for a look
+ * (build/reports/dock-sized-items, with -Dreports.renders=true).
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp-xhdpi")
+public class DockSizedItemsRenderTest {
+
+    private static final int WIDTH = 822;
+    private static final int[][] SIZES = {{1, 1}, {2, 1}, {4, 1}, {1, 2}, {2, 2}, {4, 2}, {5, 2}, {5, 3}};
+    private static final DockBlock[] BLOCKS = {DockBlock.WEATHER, DockBlock.CPU, DockBlock.MEMORY, DockBlock.BATTERY};
+
+    private Activity activity;
+    private ControlBarView view;
+
+    @Before public void setUp() {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) {}
+            @Override public void onTool(@NonNull ControlBarTool tool) {}
+            @Override public void onPinnedApp(int index) {}
+            @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {}
+            @Override public void onBarHeld() {}
+            @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {}
+            @Override public boolean onAzRaise(float downRawX) { return true; }
+            @Override public void onAzTrack(float rawX, float rawY) {}
+            @Override public void onAzRelease(float rawX, float rawY) {}
+            @Override public int placeFirst() { return 0; }
+            @Override public int placeLast() { return 4; }
+            @Override public boolean onPlaceLevel(int level) { return true; }
+            @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return false; }
+            @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) { return false; }
+        });
+    }
+
+    /** {@code block} alone in a row {@code lines} tall, {@code cells} wide from the first cell, laid out. */
+    private StatusItemCells.Cell show(@NonNull DockBlock block, int cells, int lines) {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(block, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
+        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
+        ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), DockLayoutDefaults.home(true, false, false),
+            ControlBarPlacement.Place.of(bar.home)));
+        view.setRows(bar);
+        float dp = view.layoutDp(false);
+        int height = Float.isNaN(dp) ? Math.round(ControlBarPlacement.HOME_HEIGHT_DP * 2) : Math.round(dp * 2);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, height);
+        for (int i = 0; i < view.mStatusItems.count(); i++) {
+            if (view.mStatusItems.get(i).block == block) return view.mStatusItems.get(i);
+        }
+        return null;
+    }
+
+    /** Each item knows the cells and lines it stands in, which pick its form. */
+    @Test public void anItemCarriesItsGridSize() {
+        StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
+        assertEquals(4, cell.cells);
+        assertEquals(2, cell.lines);
+        assertTrue("two lines stand taller than one", cell.rect.height() > show(DockBlock.CPU, 1, 1).rect.height() * 1.5f);
+    }
+
+    private void feed() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(38, 61, 87, false, "24°");
+        glyphs.updateExtras(33, "A song");
+        glyphs.setSky(com.termux.app.statusbar.WeatherIcons.forCode(0, true));
+        view.setReadingGlyphs(glyphs);
+        ReadingDetails details = new ReadingDetails();
+        SystemStatsController.Stats stats = new SystemStatsController.Stats();
+        stats.memTotalKb = 8L * 1024 * 1024;
+        stats.memUsedKb = 5L * 1024 * 1024;
+        long now = 0;
+        int[] load = {20, 35, 30, 52, 44, 38, 60, 41, 33, 38, 47, 55, 39, 28, 38};
+        for (int value : load) {
+            stats.cpuPercent = value;
+            details.onStats(stats, now += 1500);
+        }
+        details.onBattery(87, 312, false, false);
+        view.setReadingDetails(details);
+        WeatherController.Weather weather = new WeatherController.Weather();
+        weather.valid = true;
+        weather.currentC = 24;
+        weather.currentCode = 0;
+        weather.daily.add(new WeatherController.Daily("2026-12-09", 27, 18, 0));
+        int[] codes = {0, 1, 2, 3, 61, 0};
+        for (int h = 14; h < 20; h++) {
+            weather.hourly.add(new WeatherController.Hourly(String.format("2026-12-09T%02d:00", h), 24 - (h - 14),
+                codes[h - 14], true, 0));
+        }
+        Calendar at = Calendar.getInstance();
+        at.clear();
+        at.set(2026, Calendar.DECEMBER, 9, 13, 40);
+        view.setDockWeather(DockWeather.of(weather, false, at));
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfTheSizes() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        for (boolean minimal : new boolean[] {false, true}) {
+            view.setStatusStyle(minimal);
+            feed();
+            int pad = 16;
+            int columnWidth = WIDTH / 2 + pad;
+            int rowHeight = 3 * 2 * 48 + 40;
+            Bitmap sheet = Bitmap.createBitmap(columnWidth * SIZES.length / 2 + pad, rowHeight * BLOCKS.length * 2 + pad,
+                Bitmap.Config.ARGB_8888);
+            Canvas out = new Canvas(sheet);
+            out.drawColor(0xFF101418);
+            Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+            label.setColor(0xFFB0B8C0);
+            label.setTextSize(22);
+            for (int b = 0; b < BLOCKS.length; b++) {
+                for (int s = 0; s < SIZES.length; s++) {
+                    StatusItemCells.Cell cell = show(BLOCKS[b], SIZES[s][0], SIZES[s][1]);
+                    if (cell == null) continue;
+                    Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(shot);
+                    canvas.drawColor(0xFF20242C);
+                    view.draw(canvas);
+                    RectF r = cell.rect;
+                    int x = pad + (s % (SIZES.length / 2)) * columnWidth;
+                    int y = pad + (b * 2 + s / (SIZES.length / 2)) * rowHeight;
+                    out.drawText(BLOCKS[b].id() + " " + SIZES[s][0] + "×" + SIZES[s][1], x, y + 22, label);
+                    android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                        Math.round(r.right), Math.round(r.bottom));
+                    out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+                    Paint frame = new Paint();
+                    frame.setStyle(Paint.Style.STROKE);
+                    frame.setColor(0x40FFFFFF);
+                    out.drawRect(x, y + 32, x + from.width(), y + 32 + from.height(), frame);
+                }
+            }
+            File dir = new File("build/reports/dock-sized-items");
+            assertTrue(dir.isDirectory() || dir.mkdirs());
+            try (FileOutputStream stream = new FileOutputStream(new File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
+                sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
+            }
+        }
+    }
+}

@@ -561,6 +561,15 @@ public final class SystemStatsController {
         return HardwareNodes.parsePrivilegedLines(lines);
     }
 
+    /**
+     * Whether this phone lets the app read the GPU's load, before any sample: finds the hardware
+     * nodes once per process if no sample has (a few directory listings).
+     */
+    @NonNull
+    public static StatusStatNeedsPolicy.Access gpuAccessNow() {
+        return hardwareNodes().gpuAccess();
+    }
+
     @NonNull
     private static HardwareNodes hardwareNodes() {
         HardwareNodes nodes = sHardwareNodes;

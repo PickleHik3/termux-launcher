@@ -67,7 +67,7 @@ public final class WeatherController {
         public final boolean isDay;
         /** Precipitation probability in percent, -1 when the provider omitted it. */
         public final int precipProb;
-        Hourly(@NonNull String iso, double tempC, int code, boolean isDay, int precipProb) {
+        public Hourly(@NonNull String iso, double tempC, int code, boolean isDay, int precipProb) {
             this.iso = iso;
             this.tempC = tempC;
             this.code = code;
@@ -82,7 +82,7 @@ public final class WeatherController {
         public final double maxC;
         public final double minC;
         public final int code;
-        Daily(@NonNull String date, double maxC, double minC, int code) {
+        public Daily(@NonNull String date, double maxC, double minC, int code) {
             this.date = date;
             this.maxC = maxC;
             this.minC = minC;
