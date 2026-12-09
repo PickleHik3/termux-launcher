@@ -20,9 +20,9 @@ public class SwitcherMapTest {
     private static final float GUTTER = 16f;
     private static final float TOP = 40f;
     private static final float FLOOR = 760f;
-    /** The joystick's centre: the navigator button's, at the bar's right. */
-    private static final float JOY_X = 330f;
-    private static final float JOY_Y = 820f;
+    /** The anchor: a point on the bar, toward its right. */
+    private static final float ANCHOR_X = 330f;
+    private static final float ANCHOR_Y = 820f;
     private static final float EPS = 0.01f;
 
     private static SwitcherMap.Row home(boolean ai, int pages) {
@@ -34,7 +34,7 @@ public class SwitcherMapTest {
     }
 
     private static SwitcherMap.Layout map(SwitcherMap.Row[] rows, int picked, int pickedStop) {
-        return SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, JOY_X, JOY_Y, true, rows, picked, pickedStop, D);
+        return SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, ANCHOR_X, ANCHOR_Y, rows, picked, pickedStop, D);
     }
 
     /** The board's launcher: Home with the Assistant and two pages, Workspaces 1 and 2, New. */
@@ -150,19 +150,17 @@ public class SwitcherMapTest {
     }
 
     @Test
-    public void nearAnEdgeTheMapShiftsAsOneAndTheJoystickStays() {
+    public void nearAnEdgeTheMapShiftsAsOne() {
         SwitcherMap.Layout layout = map(board(), 1, 1);
-        assertEquals(JOY_X, layout.joyX, 0f);
-        assertEquals(JOY_Y, layout.joyY, 0f);
         assertTrue(layout.bounds.right <= W - GUTTER + EPS);
         assertEquals(layout.pill(0).centerX(), layout.pill(1).centerX(), EPS);
     }
 
     @Test
-    public void everyPillAndTileStaysInsideTheRoomAndClearOfTheJoystick() {
+    public void everyPillAndTileStaysInsideTheRoomAndAboveTheAnchor() {
         for (int picked = 0; picked < 4; picked++) {
             for (float x : new float[] {40f, 206f, 380f}) {
-                SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, x, JOY_Y, true,
+                SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, x, ANCHOR_Y,
                     board(), picked, 1, D);
                 for (SwitcherMap.Box box : layout.places) inside(box, layout);
                 for (SwitcherMap.Tile tile : layout.tiles) inside(tile.box, layout);
@@ -173,13 +171,13 @@ public class SwitcherMapTest {
     private static void inside(SwitcherMap.Box box, SwitcherMap.Layout layout) {
         assertTrue(box.left >= GUTTER - EPS && box.right <= W - GUTTER + EPS);
         assertTrue(box.top >= TOP - EPS && box.bottom <= FLOOR + EPS);
-        assertTrue("above the joystick", box.bottom <= layout.joyY - layout.joyR + EPS);
+        assertTrue("above the anchor", box.bottom <= ANCHOR_Y + EPS);
     }
 
     @Test
     public void aShortRoomShowsFewerPlacesKeepingThePickedOne() {
         SwitcherMap.Row[] rows = {home(false, 1), workspace(1), workspace(1), workspace(1), workspace(1), workspace(0)};
-        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, 650f, W - GUTTER, FLOOR, JOY_X, JOY_Y, true,
+        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, 650f, W - GUTTER, FLOOR, ANCHOR_X, ANCHOR_Y,
             rows, 5, 0, D);
         assertTrue(layout.places.length < rows.length);
         assertTrue(layout.firstPlace + layout.places.length - 1 >= 5);
@@ -192,7 +190,7 @@ public class SwitcherMapTest {
         SwitcherMap.Row[] rows = new SwitcherMap.Row[9];
         rows[0] = home(false, 1);
         for (int i = 1; i < rows.length; i++) rows[i] = workspace(1);
-        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, 0f, W - GUTTER, FLOOR, JOY_X, JOY_Y, true, rows, 4, 0, D);
+        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, 0f, W - GUTTER, FLOOR, ANCHOR_X, ANCHOR_Y, rows, 4, 0, D);
         assertEquals(SwitcherMap.MAX_PLACES, layout.places.length);
     }
 
@@ -210,32 +208,17 @@ public class SwitcherMapTest {
     }
 
     @Test
-    public void withoutAJoystickTheColumnStandsJustAboveTheAnchor() {
-        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, 206f, 700f, false,
+    public void theColumnStandsJustAboveTheAnchor() {
+        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, FLOOR, 206f, 700f,
             board(), 3, -1, D);
-        assertEquals(0f, layout.joyR, 0f);
         assertEquals(700f - SwitcherMap.ANCHOR_GAP_DP, layout.places[layout.places.length - 1].bottom, EPS);
     }
 
     @Test
     public void aFloorBelowTheAnchorKeepsTheMapAboveTheFloor() {
-        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, 500f, 206f, 860f, false,
+        SwitcherMap.Layout layout = SwitcherMap.place(GUTTER, TOP, W - GUTTER, 500f, 206f, 860f,
             board(), 1, 0, D);
         assertTrue(layout.bounds.bottom <= 500f + EPS);
-    }
-
-    @Test
-    public void theKnobFollowsAFingerInsideTheRingAndIsHeldOnIt() {
-        float[] out = new float[2];
-        SwitcherMap.knobOffset(10f, -20f, 100f, out);
-        assertEquals(10f, out[0], 0f);
-        assertEquals(-20f, out[1], 0f);
-        SwitcherMap.knobOffset(300f, 400f, 100f, out);
-        assertEquals(60f, out[0], 0.001f);
-        assertEquals(80f, out[1], 0.001f);
-        SwitcherMap.knobOffset(0f, 0f, 100f, out);
-        assertEquals(0f, out[0], 0f);
-        assertEquals(0f, out[1], 0f);
     }
 
     @Test

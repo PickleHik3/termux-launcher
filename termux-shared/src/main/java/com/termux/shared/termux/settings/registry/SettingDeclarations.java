@@ -702,13 +702,13 @@ public final class SettingDeclarations {
         "Shows what is playing in the dock's status, in the weather's place.",
         "hide the music in the dock");
 
-    /** Swiping on the Dock moves between places, as the joystick does; off by default. */
+    /** Swiping on the Dock moves between places, as a flick on the four-arrow button does; on by default. */
     @NonNull
     public static final SettingDeclaration DOCK_SWIPE_NAVIGATES = SettingDeclaration.bool(
         "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES,
         SettingRefresh.LISTENER).described("Swipe on the Dock to move",
-            "Swipe anywhere on the Dock, apart from your apps, to move between Home, Workspaces and windows.")
+            "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
     @NonNull

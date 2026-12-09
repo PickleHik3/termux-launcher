@@ -75,6 +75,16 @@ public class ControlBarSwitcherTest {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
             @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                // The stack's own order stands in for the desktop's pane focus.
+                switch (dir) {
+                    case LEFT: return stack.focusLeft();
+                    case RIGHT: return stack.focusRight();
+                    case UP: return stack.focusUp();
+                    case DOWN: return stack.focusDown();
+                    default: return false;
+                }
+            }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
@@ -201,53 +211,16 @@ public class ControlBarSwitcherTest {
         return new float[] {cell.centerX(), BAR_TOP + cell.centerY()};
     }
 
-    private void holdNav(float[] at) {
-        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ThumbGesture.HOLD_MS + 20));
-    }
-
-    @Test public void holdingTheFourArrowButtonBringsUpThePillsAndLiftingWithoutAStepGoesNowhere() {
+    /** The four-arrow button's hold is the bar's: Overview comes up, and no pills. */
+    @Test public void holdingTheFourArrowButtonOpensOverviewAndNoPills() {
         float[] at = nav();
-        holdNav(at);
-        assertTrue(bar.isSwitcherOpen());
-        assertTrue("the pills are on screen", switcherView() != null && switcherView().isShown());
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50));
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
         assertFalse(bar.isSwitcherOpen());
-        assertTrue(went.isEmpty());
-        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    /** Home is picked (the stack starts there); a nudge down picks Workspace 1, and lifting goes to its window. */
-    @Test public void aNudgeDownThenLiftGoesToThePlaceBelow() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
-        assertEquals("place 1 picked", 1, switcherView().pick()[0]);
-        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
-
-        assertFalse(bar.isSwitcherOpen());
-        assertTrue(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    @Test public void backCancelsWithNoChange() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
-        assertTrue(bar.closeSwitcher());
-        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
-
-        assertFalse(bar.isSwitcherOpen());
-        assertTrue(went.isEmpty());
-        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    @Test public void aCancelledFingerClosesIt() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_CANCEL, at[0], at[1]);
-
-        assertFalse(bar.isSwitcherOpen());
+        assertTrue(calls.toString(), calls.contains("overview"));
         assertTrue(went.isEmpty());
     }
 
@@ -259,7 +232,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_UP, at[0], at[1] + 40f);
 
         assertFalse(bar.isSwitcherOpen());
-        assertEquals(Collections.singletonList(Place.workspace(1)), went);
+        assertEquals(Place.workspace(1), stack.current());
     }
 
     /** A flick up from Home, the top place, stops at the edge: nothing changes. */

@@ -25,19 +25,19 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher's sideways steps take the bay as their unit (ADR 0048): a flick goes to the next
- * bay, landing on the window focused last there.
+ * A flick moves the focus one pane through the host's own rule, the one the keys use, and never
+ * opens a Workspace; the held map's sideways steps take the bay as their unit (ADR 0048).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class SwitcherBaysTest {
 
     private final List<String> focused = new ArrayList<>();
+    private final List<String> stepped = new ArrayList<>();
     private final TilingStack stack = TilingStack.empty(0);
     private long a, b, c, d;
     private Switcher switcher;
@@ -70,6 +70,17 @@ public class SwitcherBaysTest {
                 stack.focusWindow(windowId);
                 return true;
             }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                stepped.add("step " + dir);
+                // The stack's own order stands in for the desktop's shape here.
+                switch (dir) {
+                    case LEFT: return stack.focusLeft();
+                    case RIGHT: return stack.focusRight();
+                    case UP: return stack.focusUp();
+                    case DOWN: return stack.focusDown();
+                    default: return false;
+                }
+            }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
@@ -85,31 +96,46 @@ public class SwitcherBaysTest {
         assertEquals(Switcher.Pick.GO, Switcher.pickOf(other, -1));
     }
 
-    @Test public void aSidewaysFlickStepsOneBayAndLandsOnItsWindowFocusedLast() {
+    @Test public void aFlickMovesTheFocusOnePaneByTheHostsRule() {
         stack.focusWindow(d);
         switcher.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
-        assertEquals(Collections.singletonList("focus " + b), focused);
+        assertEquals(Collections.singletonList("step LEFT"), stepped);
+        assertEquals(c, stack.focusedWindowId());
+        assertEquals("the host moved it, not the Switcher", Collections.emptyList(), focused);
     }
 
-    @Test public void fromAnyWindowOfABayTheNextBayIsOneStep() {
-        stack.focusWindow(a);
-        switcher.flick(bar, false, JoystickSteps.Dir.RIGHT, 10f, 10f);
-        assertEquals(Collections.singletonList("focus " + d), focused);
+    @Test public void aFlickPastTheLastWorkspaceOpensNoWorkspace() {
+        int reachable = stack.reachableCount();
+        switcher.flick(bar, false, JoystickSteps.Dir.DOWN, 10f, 10f);
+        assertEquals(Collections.singletonList("step DOWN"), stepped);
+        assertEquals(Place.workspace(1), stack.current());
+        assertEquals(reachable, stack.reachableCount());
     }
 
-    @Test public void besideThumbReverseEntersLastHomePage() {
+    /** Beside, Home's last page borders Workspace 1: a flick back off it lands there, wherever Home was left. */
+    @Test public void besideAFlickBackOffWorkspace1EntersHomesLastPage() {
         TilingStack home = TilingStack.empty(3);
         long window = home.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
         home.goTo(Place.workspace(1));
         home.focusWindow(window);
         List<Place> went = new ArrayList<>();
+        List<Integer> settled = new ArrayList<>();
         Switcher beside = new Switcher((Activity) bar.getContext(), new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return home; }
             @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() {
                 return com.termux.app.tiling.StackAxis.BESIDE;
             }
-            @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
+            @Override public boolean goTo(@NonNull Place place) { went.add(place); return home.goTo(place); }
+            @Override public boolean settleHomePage(int page) {
+                went.add(Place.home(page));
+                settled.add(page);
+                return home.goTo(Place.home(page));
+            }
             @Override public boolean focusWindow(long windowId) { return true; }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                // The desktop's step off Workspace 1 lands on the page Home was left on.
+                return dir == JoystickSteps.Dir.LEFT && home.goTo(Place.home(0));
+            }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
@@ -117,5 +143,6 @@ public class SwitcherBaysTest {
         beside.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
 
         assertEquals(Collections.singletonList(Place.home(2)), went);
+        assertEquals("the page turns at once, not with a second slide", Collections.singletonList(2), settled);
     }
 }

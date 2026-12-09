@@ -177,19 +177,11 @@ public final class ControlBarView extends View {
         }
 
         /**
-         * A hold anywhere else on the bar (its free room, a tool, Home's badge): Overview (#430).
+         * A hold anywhere else on the bar (its free room, a tool, the four-arrow button among them,
+         * Home's badge): Overview (#430).
          * Marks, pinned apps, the reading slot and a Workspace's badge keep holds of their own.
          */
         default void onBarHeld() {
-        }
-
-        /**
-         * The four-arrow button was held ({@link ThumbGesture#HOLD_MS}, Terl spec B): the joystick
-         * and its pills come up at the button's centre ({@code centerRawX}, {@code centerRawY}).
-         * False when they cannot, and the press is spent.
-         */
-        default boolean onJoystickOpen(float centerRawX, float centerRawY) {
-            return false;
         }
 
         /**
@@ -197,22 +189,6 @@ public final class ControlBarView extends View {
          * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint.
          */
         default void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
-        }
-
-        /** The joystick took a step {@code dir} (a deflection or a repeat). */
-        default void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
-        }
-
-        /** The joystick's finger is at ({@code rawX}, {@code rawY}) on screen (every move). */
-        default void onJoystickMove(float rawX, float rawY) {
-        }
-
-        /** The joystick's finger lifted: go to the pick. */
-        default void onJoystickRelease() {
-        }
-
-        /** The joystick's finger was cancelled. */
-        default void onJoystickCancel() {
         }
 
         /**
@@ -298,8 +274,7 @@ public final class ControlBarView extends View {
         }
 
         /**
-         * Whether the place badge can step {@code step} (-1 up, 1 down) through the places, as the
-         * Switcher's joystick steps them.
+         * Whether the place badge can step {@code step} (-1 up, 1 down) through the places.
          */
         default boolean canStepPlace(int step) {
             return false;
@@ -460,27 +435,15 @@ public final class ControlBarView extends View {
     @NonNull private final BarGesture mGesture;
     /** Whether the bar has a Switcher: the badge's tap and the bar's action open it. */
     private boolean mListEnabled;
-    /** The press began on the four-arrow button: tap, flick or hold ({@link ThumbGesture}); whether the joystick is up. */
+    /** The press began on the four-arrow button: a tap or a flick ({@link ThumbGesture}); its hold is the bar's. */
     private boolean mDownOnNav;
     private float mNavDownRawX;
     private float mNavDownRawY;
     private float mNavRawX;
     private float mNavRawY;
-    /** The four-arrow button held long enough: the joystick and its pills come up. */
-    @NonNull private final Runnable mThumbHold = this::thumbHold;
-    private boolean mJoyUp;
-    private float mJoyCenterRawX;
-    private float mJoyCenterRawY;
-    @NonNull private final JoystickSteps mJoystick;
-    /** A held joystick's repeat: one step per beat, posted only while a way is held. */
-    @NonNull private final Runnable mJoyRepeat = new Runnable() {
-        @Override public void run() {
-            if (!mJoyUp) return;
-            JoystickSteps.Dir dir = mJoystick.repeat(android.os.SystemClock.uptimeMillis());
-            if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
-            scheduleJoyRepeat();
-        }
-    };
+    /** The four-arrow button's centre on screen, where a flick's hint stands. */
+    private float mNavCenterRawX;
+    private float mNavCenterRawY;
     /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
     private boolean mAzEnabled;
     /** Swipe on the Dock to move is on. */
@@ -830,8 +793,6 @@ public final class ControlBarView extends View {
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
         mGesture = new BarGesture(mTouchSlop);
-        float joyDensity = context.getResources().getDisplayMetrics().density;
-        mJoystick = new JoystickSteps(JoystickSteps.DEFLECT_DP * joyDensity, JoystickSteps.REARM_DP * joyDensity);
         mKit.text.setTextAlign(Paint.Align.LEFT);
         mKit.fontScale = getResources().getConfiguration().fontScale;
         mKit.text.setTypeface(mKit.labelFace);
@@ -4704,7 +4665,6 @@ public final class ControlBarView extends View {
                 mDownOnBadge = false;
                 mReelTouch = false;
                 mDownOnNav = false;
-                stopJoystick();
                 mSearchHeld = false;
                 mPaging = false;
                 mDownTime = event.getEventTime();
@@ -4732,16 +4692,14 @@ public final class ControlBarView extends View {
                     mDownOnNav = mTouchIndex < mToolOrder.size()
                         && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
                     if (mDownOnNav) {
-                        // The four-arrow button: its hold is the joystick's, not Overview's.
                         RectF cell = mToolCells.get(mTouchIndex);
-                        mJoyCenterRawX = event.getRawX() - x + cell.centerX();
-                        mJoyCenterRawY = event.getRawY() - y + cell.centerY();
+                        mNavCenterRawX = event.getRawX() - x + cell.centerX();
+                        mNavCenterRawY = event.getRawY() - y + cell.centerY();
                         mNavDownRawX = mNavRawX = event.getRawX();
                         mNavDownRawY = mNavRawY = event.getRawY();
-                        postDelayed(mThumbHold, ThumbGesture.HOLD_MS);
-                    } else {
-                        postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     }
+                    // The four-arrow button's hold is the bar's too: Overview.
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
                     mTouch = TOUCH_RUN_MORE;
                 } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
@@ -4783,10 +4741,6 @@ public final class ControlBarView extends View {
                 // The bar keeps every touch that lands on it, so nothing under it moves.
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (mJoyUp) {
-                    joystickMove(event);
-                    return true;
-                }
                 // A held pinned app's finger lifts it past the lift distance, then carries it.
                 if (mPinCarry.held() || mPinCarry.lifted()) {
                     pinHeldMove(event, x, y);
@@ -4798,17 +4752,16 @@ public final class ControlBarView extends View {
                     mNavRawY = event.getRawY();
                     // A finger that has travelled a flick's length before the hold is a flick, now:
                     // its way is where the finger went, whatever it crosses, and a slow flick
-                    // never becomes a hold that steps with no hint.
+                    // never becomes a hold.
                     float flickDx = mNavRawX - mNavDownRawX;
                     float flickDy = mNavRawY - mNavDownRawY;
                     if (ThumbGesture.flicks(flickDx, flickDy,
                             ThumbGesture.FLICK_DP * getResources().getDisplayMetrics().density)) {
                         removeCallbacks(mHold);
-                        removeCallbacks(mThumbHold);
                         mTouch = TOUCH_NONE;
                         pressOut();
                         mListener.onThumbFlick(ThumbGesture.direction(flickDx, flickDy),
-                            mJoyCenterRawX, mJoyCenterRawY);
+                            mNavCenterRawX, mNavCenterRawY);
                     }
                     return true;
                 }
@@ -4912,7 +4865,6 @@ public final class ControlBarView extends View {
                 return true;
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(mHold);
-                removeCallbacks(mThumbHold);
                 pressOut();
                 mReplyArmed = false;
                 if (mPinCarry.held() || mPinCarry.lifted()) {
@@ -4925,12 +4877,6 @@ public final class ControlBarView extends View {
                     return true;
                 }
                 mPinCarry.ended();
-                if (mJoyUp) {
-                    stopJoystick();
-                    mTouch = TOUCH_NONE;
-                    mListener.onJoystickRelease();
-                    return true;
-                }
                 if (mPaging) {
                     mPaging = false;
                     mTouch = TOUCH_NONE;
@@ -4950,7 +4896,7 @@ public final class ControlBarView extends View {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         mListener.onTool(ControlBarTool.NAVIGATION);
                     } else if (press == ThumbGesture.Kind.FLICK) {
-                        mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mJoyCenterRawX, mJoyCenterRawY);
+                        mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
                     }
                     return true;
                 }
@@ -5040,7 +4986,7 @@ public final class ControlBarView extends View {
      * does, and the rest of the finger's stream is spent. False leaves the move to today's code.
      */
     private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
-        if (!mSwipeNavigates || mDownHeld || mJoyUp) return false;
+        if (!mSwipeNavigates || mDownHeld) return false;
         JoystickSteps.Dir way = DockSwipePolicy.wayOf(x - mDownX, y - mDownY, dp(DockSwipePolicy.FIRE_DP));
         if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, mDownOnTurning, way)
                 != DockSwipePolicy.Answer.NAVIGATE) {
@@ -5065,7 +5011,7 @@ public final class ControlBarView extends View {
      */
     private void cancelGestures() {
         cancelButton();
-        boolean live = mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp || mJoyUp
+        boolean live = mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp
             || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
         mDownOnButtons = false;
         endGestures();
@@ -5075,16 +5021,11 @@ public final class ControlBarView extends View {
     /** Ends every gesture of the bar's own touch: a cancelled stream, or a placement that changed. */
     private void endGestures() {
         removeCallbacks(mHold);
-        removeCallbacks(mThumbHold);
         mReplyArmed = false;
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
             mListener.onPinnedAppCarryEnd(mLastRawX, mLastRawY, true);
         }
         mPinCarry.ended();
-        if (mJoyUp) {
-            stopJoystick();
-            mListener.onJoystickCancel();
-        }
         mSlide.cancel();
         mTouch = TOUCH_NONE;
         reelCancel();
@@ -5101,43 +5042,6 @@ public final class ControlBarView extends View {
             mAzUp = false;
             mListener.onAzCancel();
         }
-    }
-
-    /**
-     * The four-arrow button held {@link ThumbGesture#HOLD_MS}: the joystick and its pills come up at
-     * the button, and a finger already pushed past the deflection steps at once.
-     */
-    private void thumbHold() {
-        if (!mDownOnNav || mTouch != TOUCH_TOOL || mJoyUp) return;
-        removeCallbacks(mHold);
-        mTouch = TOUCH_NONE;
-        pressOut();
-        if (!mListener.onJoystickOpen(mJoyCenterRawX, mJoyCenterRawY)) return;
-        mJoyUp = true;
-        mJoystick.down(mJoyCenterRawX, mJoyCenterRawY);
-        JoystickSteps.Dir dir = mJoystick.move(mNavRawX, mNavRawY, android.os.SystemClock.uptimeMillis());
-        if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
-        mListener.onJoystickMove(mNavRawX, mNavRawY);
-        scheduleJoyRepeat();
-    }
-
-    /** The joystick's finger moved: a step when it deflected far enough, then the repeat's beat. */
-    private void joystickMove(@NonNull MotionEvent event) {
-        JoystickSteps.Dir dir = mJoystick.move(event.getRawX(), event.getRawY(), event.getEventTime());
-        if (dir != JoystickSteps.Dir.NONE) mListener.onJoystickStep(dir);
-        mListener.onJoystickMove(event.getRawX(), event.getRawY());
-        scheduleJoyRepeat();
-    }
-
-    private void scheduleJoyRepeat() {
-        removeCallbacks(mJoyRepeat);
-        long at = mJoystick.nextRepeatAt();
-        if (mJoyUp && at >= 0L) postDelayed(mJoyRepeat, Math.max(0L, at - android.os.SystemClock.uptimeMillis()));
-    }
-
-    private void stopJoystick() {
-        mJoyUp = false;
-        removeCallbacks(mJoyRepeat);
     }
 
     /**
@@ -6546,7 +6450,7 @@ public final class ControlBarView extends View {
                         AccessibilityNodeInfoCompat.ACTION_CLICK,
                         getContext().getString(R.string.control_bar_workspace_list)));
                 }
-                // The Switcher's steps through the places, without the joystick: the place above
+                // The steps through the places: the place above
                 // (back) and below (forward), each only where there is one.
                 if (mEditTap == null) {
                     boolean up = mListener.canStepPlace(-1);

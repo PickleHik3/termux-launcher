@@ -34,13 +34,12 @@ import java.util.List;
  * The Switcher (Terl spec B; it replaces the Workspace list), worked from the bar's four-arrow
  * button as a thumb switcher. A quick flick on the button steps at once ({@link #flick}: up and
  * down a place, left and right a window or, on Home, a page), with a tick and a short hint that
- * fades on its own. A hold brings up the joystick at the thumb with the navigator's map above it
- * (#495, {@link SwitcherView} placed by {@link SwitcherMap}): the places up and down, Home's pages
- * (the Assistant left of Home 1, ADR 0043) and the picked Workspace's windows left and right. Each
- * joystick step moves the pick one place or one stop with a tick, and lifting goes there. A mark dragged up off
- * the bar opens the same pills in carry mode, stepped by the finger's travel
- * ({@link SwitcherGesture}); a tap on the place badge opens them for a tap. Lifting without a step,
- * lifting back on the bar (carry), Back, Esc and a tap outside all close it without going.
+ * fades on its own; the button's hold is the bar's, Overview. A mark dragged up off the bar opens
+ * the navigator's map (#495, {@link SwitcherView} placed by {@link SwitcherMap}) in carry mode: the
+ * places up and down, Home's pages (the Assistant left of Home 1, ADR 0043) and the picked
+ * Workspace's windows left and right, stepped by the finger's travel ({@link SwitcherGesture}). A
+ * tap on the place badge opens the same pills for a tap. Lifting without a step, lifting back on
+ * the bar (carry), Back, Esc and a tap outside all close it without going.
  */
 public final class Switcher {
 
@@ -49,7 +48,7 @@ public final class Switcher {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
 
-        /** Where the Workspaces stand against Home; the joystick's left and right are the places when beside. */
+        /** Where the Workspaces stand against Home; a flick's left and right are the places when beside. */
         @NonNull default com.termux.app.tiling.StackAxis stackAxis() {
             return com.termux.app.tiling.StackAxis.BELOW;
         }
@@ -60,8 +59,25 @@ public final class Switcher {
         /** Opens a terminal in a new Workspace and goes there (the New Workspace pill). */
         default void openNewWorkspace() {}
 
+        /**
+         * Home is in front already and the wall turns to page {@code page} at once, with no slide of
+         * its own: the step that brought Home in is the one motion the user sees.
+         */
+        default boolean settleHomePage(int page) {
+            return goTo(Place.home(page));
+        }
+
         /** Focuses window {@code windowId}, going to its place. */
         boolean focusWindow(long windowId);
+
+        /**
+         * Moves the focus one pane {@code dir}, as the keys' pane focus does: to the pane beside it,
+         * on to the next window, and past the Workspace's edge to the next place along the
+         * Workspaces' line. It never opens a Workspace. False when the host has no such move.
+         */
+        default boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+            return false;
+        }
 
         /** Window {@code windowId}'s shell title now; null for none. */
         @Nullable default String titleOf(long windowId) {
@@ -93,7 +109,7 @@ public final class Switcher {
     }
 
     /** How the Switcher was opened. */
-    private enum Mode { CARRY, JOYSTICK, HELD }
+    private enum Mode { CARRY, HELD }
 
     /** Where a carried window was let go. */
     public static final class Drop {
@@ -126,8 +142,7 @@ public final class Switcher {
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
     /** The places as the map reads them, one per row: Home's pages, a Workspace's windows. */
     @NonNull private SwitcherMap.Row[] mMapRows = new SwitcherMap.Row[0];
-    @NonNull private Mode mMode = Mode.JOYSTICK;
-    @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
+    @NonNull private Mode mMode = Mode.HELD;
     /** The bar's box on screen at the opening, for the cancel band. */
     private final int[] mBarAt = new int[2];
     private int mBarW;
@@ -139,7 +154,6 @@ public final class Switcher {
     private final float[] mRoom = new float[4];
     private float mAnchorX;
     private float mAnchorY;
-    private final float[] mKnobAt = new float[2];
     @Nullable private View mHint;
 
     public Switcher(@NonNull Activity activity, @NonNull Host host) {
@@ -163,14 +177,6 @@ public final class Switcher {
         if (!open(bar, rail, rawX, rawY, Mode.CARRY) || mGesture == null) return;
         mGesture.begin(rawX, rawY, false);
         show();
-    }
-
-    /** The four-arrow button was held: the joystick comes up on it with the pills above. */
-    public void raiseJoystick(@NonNull View bar, boolean rail, float centerRawX, float centerRawY) {
-        if (open(bar, rail, centerRawX, centerRawY, Mode.JOYSTICK) && mGesture != null) {
-            mGesture.begin(centerRawX, centerRawY, true);
-            show();
-        }
     }
 
     /** Opens with no finger (a tap on the place badge, the bar's accessibility action): it stays until dismissed. */
@@ -227,7 +233,6 @@ public final class Switcher {
         float density = mActivity.getResources().getDisplayMetrics().density;
         mGesture = new SwitcherGesture(SwitcherGesture.STEP_DP * density, stops, focused, frontRow);
         mMode = mode;
-        mKnob = JoystickSteps.Dir.NONE;
         SwitcherView view = new SwitcherView(mActivity, new SwitcherView.Style() {
             @Override public int accent() { return mHost.accent(); }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return mHost.appIcon(appId); }
@@ -380,8 +385,8 @@ public final class Switcher {
         int place = gesture.place();
         float density = mActivity.getResources().getDisplayMetrics().density;
         SwitcherMap.Layout layout = SwitcherMap.place(mRoom[0], mRoom[1], mRoom[2], mRoom[3],
-            mAnchorX, mAnchorY, mMode == Mode.JOYSTICK, mMapRows, place, gesture.window(), density);
-        view.bind(layout, place, gesture.window(), mKnob);
+            mAnchorX, mAnchorY, mMapRows, place, gesture.window(), density);
+        view.bind(layout, place, gesture.window());
         mHost.expectLanding(landing(place, gesture.window()));
     }
 
@@ -399,49 +404,11 @@ public final class Switcher {
         }
     }
 
-    /** The joystick's finger is at ({@code rawX}, {@code rawY}) on screen: the knob follows it, held on the ring. */
-    public void knob(float rawX, float rawY) {
-        SwitcherView view = mView;
-        if (view == null || mMode != Mode.JOYSTICK) return;
-        float density = mActivity.getResources().getDisplayMetrics().density;
-        SwitcherMap.knobOffset(rawX - (mAnchorX + mViewAt[0]), rawY - (mAnchorY + mViewAt[1]),
-            SwitcherMap.JOY_R_DP * density, mKnobAt);
-        view.setKnobOffset(mKnobAt[0], mKnobAt[1]);
-    }
-
-    /** The joystick took a step {@code dir}. */
-    public void joystick(@NonNull JoystickSteps.Dir dir) {
-        SwitcherGesture gesture = mGesture;
-        if (mView == null || gesture == null) return;
-        boolean changed;
-        if (mHost.stackAxis().sideways()) {
-            // Beside, the places lie along the sideways axis: left and right walk the windows and
-            // go on to the next place at the row's end; up and down have nothing to do.
-            switch (dir) {
-                case LEFT: changed = gesture.stepAlong(-1); break;
-                case RIGHT: changed = gesture.stepAlong(1); break;
-                default: changed = false; break;
-            }
-        } else {
-            switch (dir) {
-                case UP: changed = gesture.stepPlace(-1); break;
-                case DOWN: changed = gesture.stepPlace(1); break;
-                case LEFT: changed = gesture.stepWindow(-1); break;
-                case RIGHT: changed = gesture.stepWindow(1); break;
-                default: changed = false; break;
-            }
-        }
-        // A tick for every step taken, as the decision has it, even at the end of a row.
-        tick(mView);
-        boolean knob = mKnob != dir;
-        mKnob = dir;
-        if (changed || knob) show();
-    }
-
     /**
      * A quick flick on the four-arrow button of {@code bar}, whose centre is at ({@code centerRawX},
-     * {@code centerRawY}): one step {@code dir} at once, with a tick and a hint that fades on its
-     * own. At an edge nothing happens.
+     * {@code centerRawY}): the focus moves one pane {@code dir} at once ({@link Host#stepFocus}),
+     * with a tick and a hint that fades on its own. On Home, sideways turns its pages. At an edge
+     * nothing happens, and a flick never opens a Workspace.
      */
     public void flick(@NonNull View bar, boolean rail, @NonNull JoystickSteps.Dir dir,
                       float centerRawX, float centerRawY) {
@@ -481,38 +448,38 @@ public final class Switcher {
             showHint(bar, rail, pageLabel, centerRawX, centerRawY);
             return;
         }
-        // The places are the rows: the AI page is a page of Home, never a place above it (#495).
-        ThumbSteps.Target target = ThumbSteps.of(dir, frontRow, rows.size(),
-            focusedIndex(stack, row), row.cards.size(), i -> focusedIndex(stack, rows.get(i)),
-            mHost.stackAxis());
-        if (!target.moved) return;
+        // One pane that way, by the shape of the windows, as the keys move the focus: the flick and
+        // the keys share one rule. Home's up and down are the places' too.
+        Place was = stack.current();
+        long focusedWas = stack.focusedWindowId();
+        if (!mHost.stepFocus(dir)) return;
+        TilingStack now = mHost.stack();
+        boolean placeChanged = !now.current().equals(was);
+        if (placeChanged && !was.isHome() && now.current().isHome() && mHost.stackAxis().sideways()) {
+            // Beside, the Workspaces follow Home's last page on the strip: stepping back off
+            // Workspace 1 lands there, not on the page Home was left on.
+            Place last = Place.home(Math.max(0, now.homePageCount() - 1));
+            if (!last.equals(now.current())) {
+                mHost.settleHomePage(last.homePage());
+                now = mHost.stack();
+            }
+        }
+        long focusedNow = now.focusedWindowId();
+        if (!placeChanged && focusedNow == focusedWas) return;
         tick(bar);
-        String label;
-        if (target.placeChanged) {
-            StackOverviewModel.Row placed = rows.get(target.place);
-            mHost.goTo(landingPlace(placed, row.isHome(), mHost.stackAxis(), stack.homePageCount()));
-            label = SwitcherView.label(mActivity, placed);
-        } else {
-            StackOverviewModel.Row landed = rows.get(frontRow);
-            StackOverviewModel.Card card = landed.cards.get(target.window);
-            mHost.focusWindow(card.windowId);
-            label = SwitcherView.windowLabel(mActivity, card);
+        StackOverviewModel.Row landed = null;
+        for (StackOverviewModel.Row candidate : StackOverviewModel.of(now, mHost::titleOf).rows()) {
+            if (candidate.front) landed = candidate;
         }
+        if (landed == null) return;
+        String label = null;
+        if (!placeChanged) {
+            for (StackOverviewModel.Card card : landed.cards) {
+                if (card.windowId == focusedNow) label = SwitcherView.windowLabel(mActivity, card);
+            }
+        }
+        if (label == null) label = SwitcherView.label(mActivity, landed);
         showHint(bar, rail, label, centerRawX, centerRawY);
-    }
-
-    /**
-     * Where a flick onto {@code placed} goes: that row's place, except that Beside, coming back
-     * onto Home from a Workspace lands on Home's last page, the one bordering the Workspaces on the
-     * strip, whichever page Home remembers.
-     */
-    @NonNull
-    static Place landingPlace(@NonNull StackOverviewModel.Row placed, boolean fromHome,
-                              @NonNull com.termux.app.tiling.StackAxis axis, int homePages) {
-        if (placed.isHome() && !fromHome && axis.sideways() && homePages > 0) {
-            return Place.home(homePages - 1);
-        }
-        return placed.place;
     }
 
     /** A short pill above the button naming where a flick landed; it fades and goes on its own. */
@@ -550,7 +517,7 @@ public final class Switcher {
         int w = Math.max(h, hint.getMeasuredWidth() - outW);
         float cx = centerRawX - mViewAt[0];
         float left = Math.max(mRoom[0], Math.min(cx - w / 2f, mRoom[2] - w));
-        float bottom = Math.min(mRoom[3], centerRawY - mViewAt[1] - SwitcherMap.JOY_GAP_DP * density - h / 2f);
+        float bottom = Math.min(mRoom[3], centerRawY - mViewAt[1] - SwitcherMap.HINT_GAP_DP * density - h / 2f);
         float top = Math.max(mRoom[1], bottom - h);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w + outW, h + outH, Gravity.TOP | Gravity.LEFT);
         params.leftMargin = Math.round(left) - insets[0];
@@ -587,17 +554,6 @@ public final class Switcher {
         // Opened inside the bar, the band starts half a step below where it opened.
         float step = SwitcherGesture.STEP_DP * mActivity.getResources().getDisplayMetrics().density;
         return SwitcherGesture.cancels(rawY, Math.max(mBarAt[1], mOriginRawY + step / 2f));
-    }
-
-    /** The joystick's finger lifted: goes to the pick, unless no step was taken. */
-    public void release() {
-        SwitcherGesture gesture = mGesture;
-        if (mView == null || gesture == null || mMode != Mode.JOYSTICK) return;
-        boolean go = gesture.moved();
-        int place = gesture.place();
-        int window = gesture.window();
-        close();
-        if (go) goTo(place, window);
     }
 
     /**

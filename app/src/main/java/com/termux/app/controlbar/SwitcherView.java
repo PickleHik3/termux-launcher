@@ -5,7 +5,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -34,21 +33,19 @@ import java.util.List;
 
 /**
  * The navigator's screen (#495, board "Navigator map"): a small map of the launcher floating over
- * the place in front, and the joystick at the thumb when it was held open. Places run up and down
+ * the place in front. Places run up and down
  * as pills, each with its glyph and name (Home, a Workspace's number and its window's glyph, New),
  * the picked one larger with an accent outline. Home's row holds its pages beside its pill (the
  * Assistant left of Home 1, Home 2 onward right); the picked Workspace's row holds its windows,
  * each drawn as the bar's pips draw them ({@link TileMiniature}: its bay's tiling with its own tile
  * filled, or its app glyph when it fills its bay alone). The page or window showing now is filled
- * with the accent; the pick wears an accent outline. Every pill, tile and the joystick stand on the
+ * with the accent; the pick wears an accent outline. Every pill and tile stands on the
  * shared {@link PhysicalSurface}, so the screen registers no glass. The view only applies what
  * {@link Switcher} decides ({@link SwitcherMap}); it draws when a step changes it and never at rest.
  */
 @SuppressLint("ViewConstructor")
 final class SwitcherView extends FrameLayout {
 
-    /** The joystick's knob radius, in dp; it follows the finger, held on the ring. */
-    static final float KNOB_R_DP = 18f;
     /** A pill's or tile's glyph, and the gap between a pill's glyph and its name, in dp. */
     static final float GLYPH_DP = 18f;
     static final float GLYPH_GAP_DP = 7f;
@@ -103,7 +100,6 @@ final class SwitcherView extends FrameLayout {
     @NonNull private final Paint mDashed = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final TextPaint mText = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final RectF mRect = new RectF();
-    @NonNull private final Path mPath = new Path();
     @NonNull private final float[] mBox = new float[4];
     @NonNull private final float[] mTile = new float[4];
     @Nullable private final Drawable mHome;
@@ -118,8 +114,7 @@ final class SwitcherView extends FrameLayout {
     @Nullable private SwitcherMap.Layout mLayout;
     private int mPlace = -1;
     private int mStop = -1;
-    @NonNull private JoystickSteps.Dir mKnob = JoystickSteps.Dir.NONE;
-    /** The surfaces under the pills, the tiles and the joystick, reused step to step. */
+    /** The surfaces under the pills and the tiles, reused step to step. */
     @NonNull private final List<PhysicalSurfaceDrawable> mSurfaces = new ArrayList<>();
     private int mSurfaceCount;
     /** The window tiles' glyphs and miniatures, by window, built once per opening. */
@@ -128,9 +123,6 @@ final class SwitcherView extends FrameLayout {
     /** The windows whose glyph is their app's own icon, drawn in its own colours. */
     @NonNull private final java.util.Set<Long> mOwnIcons = new java.util.HashSet<>();
     private boolean mHeld;
-    /** The knob's offset from the joystick's centre, px: the finger's, held on the ring. */
-    private float mKnobDx;
-    private float mKnobDy;
 
     SwitcherView(@NonNull Context context, @NonNull Style style, @NonNull Listener listener) {
         super(context);
@@ -206,19 +198,14 @@ final class SwitcherView extends FrameLayout {
         return place >= 0 && place < mFaces.length ? mFaces[place].contentPx : 0f;
     }
 
-    /** Shows {@code layout} with place {@code place} and stop {@code stop} of it picked, the knob pushed {@code knob}. */
-    void bind(@NonNull SwitcherMap.Layout layout, int place, int stop, @NonNull JoystickSteps.Dir knob) {
+    /** Shows {@code layout} with place {@code place} and stop {@code stop} of it picked. */
+    void bind(@NonNull SwitcherMap.Layout layout, int place, int stop) {
         mLayout = layout;
         mPlace = place;
         mStop = stop;
-        mKnob = knob;
         mSurfaceCount = 0;
         for (SwitcherMap.Box box : layout.places) surface(box.left, box.top, box.right, box.bottom);
         for (SwitcherMap.Tile tile : layout.tiles) surface(tile.box.left, tile.box.top, tile.box.right, tile.box.bottom);
-        if (layout.joyR > 0f) {
-            surface(layout.joyX - layout.joyR, layout.joyY - layout.joyR,
-                layout.joyX + layout.joyR, layout.joyY + layout.joyR);
-        }
         invalidate();
     }
 
@@ -232,14 +219,6 @@ final class SwitcherView extends FrameLayout {
         int[] insets = PhysicalSurfaceViews.insetsPx(mSpec, mDensity);
         surface.setBounds(Math.round(l) - insets[0], Math.round(t) - insets[1],
             Math.round(r) + insets[2], Math.round(b) + insets[3]);
-    }
-
-    /** The knob follows the finger to ({@code dx}, {@code dy}) from the centre, already on the ring; draws only. */
-    void setKnobOffset(float dx, float dy) {
-        if (dx == mKnobDx && dy == mKnobDy) return;
-        mKnobDx = dx;
-        mKnobDy = dy;
-        invalidate();
     }
 
     @Override
@@ -259,10 +238,6 @@ final class SwitcherView extends FrameLayout {
         for (SwitcherMap.Tile tile : layout.tiles) {
             if (k < mSurfaceCount) mSurfaces.get(k++).draw(canvas);
             drawTile(canvas, tile, ink, accent);
-        }
-        if (layout.joyR > 0f) {
-            if (k < mSurfaceCount) mSurfaces.get(k).draw(canvas);
-            drawJoystick(canvas, layout, ink, accent);
         }
     }
 
@@ -414,37 +389,6 @@ final class SwitcherView extends FrameLayout {
         mRect.inset(half, half);
         canvas.drawRoundRect(mRect, r - half, r - half, mDashed);
         mRect.inset(-half, -half);
-    }
-
-    /** The ring, its four ways and the knob, pushed the way of the last step. */
-    private void drawJoystick(@NonNull Canvas canvas, @NonNull SwitcherMap.Layout layout, int ink, int accent) {
-        float cx = layout.joyX;
-        float cy = layout.joyY;
-        float tip = layout.joyR - 8f * mDensity;
-        float half = 4f * mDensity;
-        mFill.setColor(withAlpha(ink, 0x80));
-        triangle(canvas, cx, cy - tip, 0f, -1f, half);
-        triangle(canvas, cx, cy + tip, 0f, 1f, half);
-        triangle(canvas, cx - tip, cy, -1f, 0f, half);
-        triangle(canvas, cx + tip, cy, 1f, 0f, half);
-        float kx = cx + mKnobDx;
-        float ky = cy + mKnobDy;
-        float kr = KNOB_R_DP * mDensity;
-        mFill.setColor(withAlpha(accent, 0x4D));
-        canvas.drawCircle(kx, ky, kr, mFill);
-        mStroke.setColor(mKnob == JoystickSteps.Dir.NONE ? withAlpha(ink, 0xD9) : accent);
-        mStroke.setStrokeWidth(2f * mDensity);
-        canvas.drawCircle(kx, ky, kr, mStroke);
-    }
-
-    /** A small arrowhead at ({@code x}, {@code y}) pointing ({@code dx}, {@code dy}). */
-    private void triangle(@NonNull Canvas canvas, float x, float y, float dx, float dy, float half) {
-        mPath.reset();
-        mPath.moveTo(x + dx * half, y + dy * half);
-        mPath.lineTo(x - dx * half - dy * half, y - dy * half - dx * half);
-        mPath.lineTo(x - dx * half + dy * half, y - dy * half + dx * half);
-        mPath.close();
-        canvas.drawPath(mPath, mFill);
     }
 
     /** A place's name, as the Overview reads it. */
