@@ -1,0 +1,371 @@
+Stop the frame tick while the display has nothing new to show.
+
+lorieChoreographerFrameCallback re-posts itself on every vsync for the life of the server and
+queues lorieRedraw each time, so a Single screen desktop that shows nothing new still wakes the
+termux-x11 main thread, the X server thread and SurfaceFlinger's vsync dispatch at the refresh rate.
+On a 90 Hz phone that was about 0.15 of a core and 320 mW at rest, with or without a desktop
+running (30 s idle traces, 2026-12-09). Nothing on the Java side can change it: the callback is
+posted by nativeInit and re-posted by the DDX.
+
+The tick carries four jobs, so it stops only when none has work: it advances the Present MSC and
+runs due vblanks, finds X drawing by polling the damage region (DamageReportNone), hands the
+renderer cursor and draw requests, and clears the renderer's waitForNextFrame, which holds a frame
+the renderer has ready until the next vsync. lorieRedraw counts ticks in a row with no queued
+vblank and, while a surface is attached, no damage, draw request, cursor change or pending GPU copy;
+after LORIE_TICK_IDLE_FRAMES (6) the frame callback is not posted again. The last tick still runs
+lorieRedraw, which clears waitForNextFrame so the renderer can show the next change at once.
+
+lorieTickNeeded() starts it again from any thread. It writes an eventfd that the Choreographer's
+looper watches (ALooper_addFd), so the callback is always posted on the thread that owns it. It is
+called by a block handler, which sees whatever the X server did since it woke (drawing, a queued
+vblank, a cursor change), by the cursor functions, which can run on the input thread, by
+lorieActivityConnected, and on EVENT_TICK_REQUEST. The renderer sends that event for frames it
+holds that the server did not cause (viewport, zoom, a new surface, which also picks up drawing
+done while there was none), reading the new shared tickStopped flag. Stopping and restarting are
+ordered so the tick cannot stop under work it was just given (see the comment above
+LORIE_TICK_IDLE_FRAMES). If the eventfd cannot be set up the tick runs on every vsync, as upstream's.
+
+A frame held by waitForNextFrame waits at most LORIE_TICK_FAILSAFE_MS (200 ms) on the renderer's
+condition before it looks again, so a wakeup lost while the tick stops cannot leave the display
+stale. A running tick wakes it long before that.
+
+One change is visible to X clients: the Present MSC does not advance while nothing is drawn, as on
+a display that is off. A client that waits for the next MSC queues a vblank, which starts the tick.
+
+No Java changes. See x11-server/UPSTREAM.md.
+
+diff --git a/lorie/src/main/cpp/lorie/InitOutput.c b/lorie/src/main/cpp/lorie/InitOutput.c
+index 97b6a05..7dd975e 100644
+--- a/lorie/src/main/cpp/lorie/InitOutput.c
++++ b/lorie/src/main/cpp/lorie/InitOutput.c
+@@ -13,6 +13,8 @@
+ #endif
+ 
+ #include <sys/eventfd.h>
++#include <stdatomic.h>
++#include <android/looper.h>
+ #include <sys/errno.h>
+ #include <libxcvt/libxcvt.h>
+ #include <X11/X.h>
+@@ -316,6 +318,7 @@ static void lorieNameGlyphCursors(void) {
+ 
+ void lorieActivityConnected(void) {
+     pvfb->state->drawRequested = pvfb->state->cursor.updated = true;
++    lorieTickNeeded();
+     lorieSendSharedServerState(pvfb->stateFd);
+     // The cursor does not change just because an activity attached, so tell it what it is showing.
+     lorieSendCursorName(lorieCursorName);
+@@ -537,10 +540,67 @@ static Bool lorieCursorFromMouse(DeviceIntPtr pDev) {
+     return !pDev || GetMaster(pDev, MASTER_POINTER) == inputInfo.pointer;
+ }
+ 
++/*
++ * The frame tick: the Choreographer callback below, which queues lorieRedraw once a vsync. It
++ * advances the Present MSC and runs due vblanks, finds X drawing by polling the damage region,
++ * and clears the renderer's waitForNextFrame. Upstream re-posts it on every vsync for the life of
++ * the server, so a display showing nothing new still wakes this process's main thread, the X
++ * server thread and SurfaceFlinger's vsync dispatch at the refresh rate.
++ *
++ * Here it stops after LORIE_TICK_IDLE_FRAMES ticks in a row with nothing to do (lorieTickBusy),
++ * and lorieTickNeeded() starts it again from any thread: the server's block handler for X drawing,
++ * queued vblanks and cursor changes, the cursor functions themselves, and the renderer's
++ * EVENT_TICK_REQUEST for changes it makes on its own side (viewport, zoom, a new surface).
++ *
++ * tickRunning is written only on the looper thread that owns the Choreographer. Stopping stores
++ * tickRunning, then reads tickIdleFrames; lorieTickNeeded stores tickIdleFrames, then reads
++ * tickRunning. Both are sequentially consistent, so at least one side sees the other and the tick
++ * cannot stop under work it was just given.
++ */
++#define LORIE_TICK_IDLE_FRAMES 6
++
++static atomic_bool tickRunning = true; // nativeInit posts the first callback
++static atomic_int tickIdleFrames = 0;
++static int tickFd = -1; // set once on the looper thread before tickRunning can first go false
++static Bool tickUnavailable = FALSE;
++static AChoreographer* tickChoreographer = NULL;
++
++void lorieTickNeeded(void) {
++    atomic_store(&tickIdleFrames, 0);
++    if (!atomic_load(&tickRunning) && tickFd != -1)
++        eventfd_write(tickFd, 1);
++}
++
++// Whether a tick has work: a vblank still queued, or, while the renderer has a surface, X drawing
++// not yet shown or anything the renderer has yet to draw. Runs on the X server thread.
++static Bool lorieTickBusy(Bool connected) {
++    struct lorie_shared_server_state* s = pvfb->state;
++
++    if (!xorg_list_is_empty(&pvfb->vblank_queue))
++        return TRUE;
++
++    // Without a surface nothing can be shown; damage waits in its region, and the renderer asks
++    // for a tick when a surface comes back.
++    if (!connected || !s || !s->surfaceAvailable)
++        return FALSE;
++
++    return (pvfb->damage && RegionNotEmpty(DamageRegion(pvfb->damage)))
++           || s->drawRequested || s->cursor.moved || s->cursor.updated
++           || s->gpuCopyQueue.readIndex != s->gpuCopyQueue.writeIndex;
++}
++
++// Runs on the X server thread right before it sleeps, so anything it did since it woke reaches a
++// stopped tick. It runs on every wakeup, so it reads the connection without polling it.
++static void lorieTickBlockHandler(__unused void* data, __unused void* timeout) {
++    if (lorieTickBusy(lorieConnectionOpen()))
++        lorieTickNeeded();
++}
++
+ void lorieSetCursorVisible(Bool visible) {
+     pvfb->state->cursor.visible = visible;
+     pvfb->state->cursor.moved = TRUE;
+     pthread_cond_signal(rendererCond);
++    lorieTickNeeded();
+ }
+ 
+ static void lorieMoveCursor(DeviceIntPtr pDev, unused ScreenPtr pScr, int x, int y) {
+@@ -553,6 +613,8 @@ static void lorieMoveCursor(DeviceIntPtr pDev, unused ScreenPtr pScr, int x, int
+     // No need to explicitly lock the mutex, it will cause waiting for rendering to be finished.
+     // We are simply signaling the renderer in the case if it sleeps.
+     pthread_cond_signal(rendererCond);
++    // The renderer draws the cursor only once the tick clears waitForNextFrame.
++    lorieTickNeeded();
+ }
+ 
+ static void lorieConvertCursor(CursorPtr pCurs, uint32_t *data) {
+@@ -638,6 +700,12 @@ static Bool lorieRedraw(__unused ClientPtr pClient, __unused void *closure) {
+ 
+     pvfb->state->waitForNextFrame = false;
+ 
++    // Counted before the damage below is emptied, so a tick that shows drawing is a busy one.
++    if (lorieTickBusy(lorieConnectionAlive()))
++        lorieTickNeeded();
++    else
++        atomic_fetch_add(&tickIdleFrames, 1);
++
+     if (!lorieConnectionAlive() || !pvfb->state->surfaceAvailable)
+         return TRUE;
+ 
+@@ -857,8 +925,59 @@ static void lorieWorkingQueueCallback(int fd, int __unused ready, void __unused
+     eventfd_read(fd, &dummy);
+ }
+ 
++// Looper callback for tickFd: lorieTickNeeded() found the tick stopped.
++static int lorieTickKicked(int fd, __unused int events, __unused void* data) {
++    eventfd_t dummy;
++    eventfd_read(fd, &dummy);
++    if (!atomic_load(&tickRunning)) {
++        if (pvfb->state)
++            pvfb->state->tickStopped = false;
++        atomic_store(&tickRunning, true);
++        AChoreographer_postFrameCallback(tickChoreographer, (AChoreographer_frameCallback) lorieChoreographerFrameCallback, tickChoreographer);
++    }
++    return 1;
++}
++
++// Runs in the frame callback, on the looper thread. TRUE stops the tick: the callback is not
++// posted again until lorieTickKicked posts it.
++static Bool lorieTickStops(AChoreographer* d) {
++    if (tickFd == -1) {
++        // The way back has to exist before the tick may stop; without it the tick runs as upstream's.
++        int fd;
++        if (tickUnavailable)
++            return FALSE;
++        fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++        if (fd == -1 || ALooper_addFd(ALooper_forThread(), fd, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, lorieTickKicked, NULL) != 1) {
++            log(ERROR, "Frame tick cannot be woken (%s), it will run on every vsync", strerror(errno));
++            if (fd != -1)
++                close(fd);
++            tickUnavailable = TRUE;
++            return FALSE;
++        }
++        tickChoreographer = d;
++        tickFd = fd;
++    }
++
++    if (!pScreenPtr || !pvfb->state || atomic_load(&tickIdleFrames) < LORIE_TICK_IDLE_FRAMES)
++        return FALSE;
++
++    // Set first: the renderer reads it to know a frame it is holding needs a tick asked for.
++    pvfb->state->tickStopped = true;
++    atomic_store(&tickRunning, false);
++    if (atomic_load(&tickIdleFrames) >= LORIE_TICK_IDLE_FRAMES)
++        return TRUE;
++
++    // Work came in while stopping; a kick it may have sent finds the tick running and does nothing.
++    atomic_store(&tickRunning, true);
++    pvfb->state->tickStopped = false;
++    return FALSE;
++}
++
+ void lorieChoreographerFrameCallback(__unused long t, AChoreographer* d) {
+-    AChoreographer_postFrameCallback(d, (AChoreographer_frameCallback) lorieChoreographerFrameCallback, d);
++    if (!lorieTickStops(d))
++        AChoreographer_postFrameCallback(d, (AChoreographer_frameCallback) lorieChoreographerFrameCallback, d);
++    // The last tick still runs lorieRedraw: it clears waitForNextFrame, so the renderer can show
++    // the next change straight away, and it restarts the tick if it finds work after all.
+     if (pScreenPtr) {
+         QueueWorkProc(lorieRedraw, NULL, NULL);
+         lorieWakeServer();
+@@ -874,6 +993,8 @@ static Bool lorieScreenInit(ScreenPtr pScreen, unused int argc, unused char **ar
+ 
+     pvfb->eventFd = eventFd;
+     SetNotifyFd(eventFd, lorieWorkingQueueCallback, X_NOTIFY_READ, NULL);
++    // Block handlers are dropped at every server reset, and this runs again for the new generation.
++    RegisterBlockAndWakeupHandlers(lorieTickBlockHandler, (ServerWakeupHandlerProcPtr) NoopDDA, NULL);
+ 
+     miSetZeroLineBias(pScreen, 0);
+     pScreen->blackPixel = 0;
+diff --git a/lorie/src/main/cpp/lorie/cmdentrypoint.cpp b/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
+index c1b34f2..fd98d25 100644
+--- a/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
++++ b/lorie/src/main/cpp/lorie/cmdentrypoint.cpp
+@@ -535,6 +535,9 @@ void handleLorieEvents(int fd, __unused int ready, __unused void *ignored) {
+                 }, nullptr, nullptr);
+                 lorieWakeServer();
+                 break;
++            case EVENT_TICK_REQUEST:
++                lorieTickNeeded();
++                break;
+             case EVENT_SYNC: {
+                 auto serial = (uintptr_t) e.sync.serial;
+                 QueueWorkProc(+[](__unused ClientPtr pClient, void *closure) -> Bool {
+@@ -613,6 +616,12 @@ void lorieRequestClipboard(void) {
+     }
+ }
+ 
++// Whether a host is attached, without asking the socket. lorieConnectionAlive also catches a
++// connection that has failed but whose error the input thread has not handled yet.
++bool lorieConnectionOpen(void) {
++    return conn_fd != -1;
++}
++
+ bool lorieConnectionAlive(void) {
+     if (conn_fd == -1)
+         return false;
+diff --git a/lorie/src/main/cpp/lorie/lorie.h b/lorie/src/main/cpp/lorie/lorie.h
+index 92dffb9..fcb7408 100644
+--- a/lorie/src/main/cpp/lorie/lorie.h
++++ b/lorie/src/main/cpp/lorie/lorie.h
+@@ -55,11 +55,13 @@ void lorieSyncLockKeysState(uint8_t state);
+ void lorieWakeServer(void);
+ void lorieRecheckGpuCopies(void);
+ void lorieChoreographerFrameCallback(__unused long t, AChoreographer* d);
++void lorieTickNeeded(void);
+ void lorieActivityConnected(void);
+ void lorieSendSharedServerState(int memfd);
+ void lorieRegisterBuffer(LorieBuffer* buffer);
+ void lorieUnregisterBuffer(LorieBuffer* buffer);
+ bool lorieConnectionAlive(void);
++bool lorieConnectionOpen(void);
+ extern bool lorieDebugEnabled; // Set in activity.cpp's startLogcat, only called when TERMUX_X11_DEBUG=1.
+ void lorieSetRendererWakeupCond(int fd);
+ void lorieSetCursorVisible(Bool visible);
+@@ -137,6 +139,7 @@ typedef enum {
+     EVENT_CLIPBOARD_ANNOUNCE_TARGETS,
+     EVENT_CLIPBOARD_IMAGE_REQUEST,
+     EVENT_CLIPBOARD_IMAGE_CHUNK,
++    EVENT_TICK_REQUEST,
+ } eventType;
+ 
+ typedef union {
+@@ -276,6 +279,13 @@ struct lorie_shared_server_state {
+      */
+     volatile uint8_t waitForNextFrame;
+ 
++    /*
++     * Set by the X server while its frame tick is stopped because nothing changed. waitForNextFrame
++     * is then cleared only after a tick is asked for, so a renderer holding a frame sends
++     * EVENT_TICK_REQUEST.
++     */
++    volatile uint8_t tickStopped;
++
+     /* Needed to show FPS counter in logcat */
+     volatile int renderedFrames;
+ 
+@@ -392,6 +402,8 @@ struct Renderer {
+     void threadLoop();
+     void bindTexture(GLuint id) const;
+     void notifyGpuCopyDone() const;
++    void requestTick() const;
++    bool holdsFrameForTick() const;
+     void reportViewport(int dstX, int dstY, int dstW, int dstH, float left, float top, float width, float height);
+     void drawRegion(GLuint id, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint8_t flip);
+     void drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY);
+diff --git a/lorie/src/main/cpp/lorie/renderer.cpp b/lorie/src/main/cpp/lorie/renderer.cpp
+index 1170a16..08cb933 100644
+--- a/lorie/src/main/cpp/lorie/renderer.cpp
++++ b/lorie/src/main/cpp/lorie/renderer.cpp
+@@ -119,6 +119,8 @@ static const char vertexShaderSrc[] =
+     "}\n"
+ 
+ static const char fragmentShaderSrc[] = FRAGMENT_SHADER();
++// How long a frame held for a stopped tick waits before the renderer asks for the tick again.
++#define LORIE_TICK_FAILSAFE_MS 200
+ static const char fragmentShaderBgraSrc[] = FRAGMENT_SHADER(".bgra");
+ 
+ // Notifies activity.cpp's end of the GUI<->X server socket immediately when a GPU copy batch
+@@ -130,6 +132,20 @@ void Renderer::notifyGpuCopyDone() const {
+     }
+ }
+ 
++// Asks a server whose frame tick has stopped for one, so waitForNextFrame gets cleared.
++void Renderer::requestTick() const {
++    if (connFdPtr && *connFdPtr != -1) {
++        lorieEvent e = { .type = EVENT_TICK_REQUEST };
++        write(*connFdPtr, &e, sizeof(e));
++    }
++}
++
++// A frame is ready to draw and only waitForNextFrame, which the server's frame tick clears, holds it.
++bool Renderer::holdsFrameForTick() const {
++    return state && state->surfaceAvailable && state->waitForNextFrame &&
++           (state->drawRequested || state->cursor.moved || state->cursor.updated);
++}
++
+ void Renderer::bindTexture(GLuint id) const {
+     glBindTexture(GL_TEXTURE_2D, id);
+     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filtering);
+@@ -719,6 +735,10 @@ void Renderer::refreshContext() {
+     // We should redraw image at least once right after surface change
+     if (state)
+         state->surfaceAvailable = state->drawRequested = state->cursor.updated = win != defaultWin;
++    // X drawing done while there was no surface is still in the server's damage region, and only a
++    // tick picks it up.
++    if (state && state->tickStopped && win != defaultWin)
++        requestTick();
+ 
+     glViewport(0, 0, ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
+     log("Xlorie: new surface applied: %p\n", sfc);
+@@ -1081,6 +1101,9 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
+         lastRequestedBufferId = state->rootWindowTextureID;
+     }
+ 
++    if (holdsFrameForTick() && state->tickStopped && !*waitingForBuffers)
++        requestTick();
++
+     if (!state || !state->surfaceAvailable || state->waitForNextFrame || *waitingForBuffers)
+         // Even in the case if there are pending changes, we can not draw it without rendering surface
+         return true;
+@@ -1097,8 +1120,20 @@ void Renderer::threadLoop() {
+     LorieBuffer* buf;
+     bool waitingForBuffers = false;
+     while (!stopping) {
+-        while (!stopping && shouldWait(&waitingForBuffers))
+-            pthread_cond_wait(stateCond, &stateLock);
++        while (!stopping && shouldWait(&waitingForBuffers)) {
++            if (holdsFrameForTick()) {
++                // Fail-safe: the server stops its tick when it sees nothing to do, and may stop it
++                // between this check and the wait, its wakeup lost. A running tick wakes this long
++                // before the timeout; a stopped one is asked for again by shouldWait.
++                struct timespec ts{};
++                clock_gettime(CLOCK_REALTIME, &ts);
++                ts.tv_nsec += LORIE_TICK_FAILSAFE_MS * 1000000L;
++                ts.tv_sec += ts.tv_nsec / 1000000000L;
++                ts.tv_nsec %= 1000000000L;
++                pthread_cond_timedwait(stateCond, &stateLock, &ts);
++            } else
++                pthread_cond_wait(stateCond, &stateLock);
++        }
+         if (stopping)
+             break;
+ 
