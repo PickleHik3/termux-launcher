@@ -1114,6 +1114,27 @@ public final class ControlBarView extends View {
      * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
      * is placed again only when its length moved (the temperature, a reading switched off or on).
      */
+    /** What the readings' larger forms read: their history and second facts. */
+    void setReadingDetails(@Nullable ReadingDetails details) {
+        mReadingDrawer.setReadingDetails(details);
+        invalidate();
+    }
+
+    /** One drawable per coming hour for the three-line weather, made once. */
+    @Nullable private com.termux.app.statusbar.WeatherIconDrawable[] mHourSkies;
+
+    /** The weather's extra lines for its larger forms, from each answer. */
+    void setDockWeather(@NonNull DockWeather weather) {
+        if (mHourSkies == null) {
+            mHourSkies = new com.termux.app.statusbar.WeatherIconDrawable[DockWeather.MOST_HOURS];
+            for (int i = 0; i < mHourSkies.length; i++) {
+                mHourSkies[i] = new com.termux.app.statusbar.WeatherIconDrawable(getContext());
+            }
+        }
+        mReadingDrawer.setDockWeather(weather, mHourSkies);
+        invalidate();
+    }
+
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
@@ -1834,6 +1855,7 @@ public final class ControlBarView extends View {
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), item.width(), item.height());
                 }
                 if (item.block().isStatus()) {
                     // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
@@ -4468,7 +4490,8 @@ public final class ControlBarView extends View {
             String time = clock ? mClock.text() : "";
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
-                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, mGlyphs, time, mDotPackages.size());
+                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
+                    mDotPackages.size());
             }
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE

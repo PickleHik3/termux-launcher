@@ -21,7 +21,7 @@ import java.util.Locale;
  * which hours are "next", where a day's range sits on the week's scale, which glyph and tone a
  * sky gets — and are tested on their own.
  */
-final class WeatherWidgetModel {
+public final class WeatherWidgetModel {
     /** How a sky glyph is tinted: the sun warm, the moon primary, everything else muted. */
     enum Tone { SUN, MOON, CLOUD }
 
@@ -229,7 +229,7 @@ final class WeatherWidgetModel {
     // ----- pure helpers ---------------------------------------------------------------------
 
     /** {@code 2026-10-06T13:00} for 13:40 on that day: the provider's key for the current hour. */
-    @NonNull static String currentHourIso(@NonNull Calendar now) {
+    @NonNull public static String currentHourIso(@NonNull Calendar now) {
         return new SimpleDateFormat("yyyy-MM-dd'T'HH':00'", Locale.ROOT).format(now.getTime());
     }
 
@@ -238,7 +238,7 @@ final class WeatherWidgetModel {
      * shows 14, 15, 16...). A stale list wholly in the past answers 0, so the strip still shows
      * its head rather than nothing; an empty list answers -1. ISO local times sort as strings.
      */
-    static int firstUpcoming(@NonNull List<String> isos, @NonNull String currentHourIso) {
+    public static int firstUpcoming(@NonNull List<String> isos, @NonNull String currentHourIso) {
         if (isos.isEmpty()) return -1;
         for (int i = 0; i < isos.size(); i++) {
             if (isos.get(i).compareTo(currentHourIso) > 0) return i;
@@ -247,7 +247,7 @@ final class WeatherWidgetModel {
     }
 
     /** "14" out of {@code 2026-10-06T14:00}; the input itself when it has no time part. */
-    @NonNull static String hourLabel(@NonNull String iso) {
+    @NonNull public static String hourLabel(@NonNull String iso) {
         int t = iso.indexOf('T');
         return t >= 0 && iso.length() >= t + 3 ? iso.substring(t + 1, t + 3) : iso;
     }

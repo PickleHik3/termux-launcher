@@ -801,6 +801,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final long WINDOW_LABEL_POLL_MS = 2000L;
     /** Trailing CPU/RAM/weather widgets, their data controllers, and the shared detail card host. */
     @Nullable private com.termux.app.statusbar.SystemStatsController mStatsController;
+
+    /** See {@link com.termux.app.controlbar.dock.editor.LauncherDockEditorHost#gpuNeedsBackend}. */
+    public boolean gpuNeedsBackend() {
+        com.termux.app.statusbar.SystemStatsController.Stats latest =
+            mStatsController == null ? null : mStatsController.latest();
+        return com.termux.app.statusbar.StatusStatNeedsPolicy.gpuNeedsBackend(
+            latest == null ? com.termux.app.statusbar.StatusStatNeedsPolicy.Access.UNKNOWN : latest.gpuAccess,
+            com.termux.privileged.PrivilegedBackendManager.getInstance().currentStatus());
+    }
     @Nullable private com.termux.app.statusbar.AiIndicatorController mAiIndicatorController;
     /**
      * The CPU reading needs privileged access, so it shows or hides as access comes and goes.

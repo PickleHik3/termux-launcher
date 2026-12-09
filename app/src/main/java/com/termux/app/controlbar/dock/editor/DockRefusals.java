@@ -76,6 +76,7 @@ public final class DockRefusals {
     private static final Pattern HEIGHT_RANGE = Pattern.compile("^The row height must be from (\\d+) to (\\d+) dp\\.$");
     private static final Pattern ROWS_DOWN = Pattern.compile("^At most (\\d+) rows can show with the keyboard down\\.$");
     private static final Pattern ROWS_TYPING = Pattern.compile("^At most (\\d+) rows can show while typing\\.$");
+    private static final Pattern MOST_ROWS_TALL = Pattern.compile("^The .+ is at most (\\d+) rows tall\\.$");
 
     /** The words for {@code message}, or null when it is not one of the model's known sentences. */
     @Nullable
@@ -99,6 +100,8 @@ public final class DockRefusals {
         if (message.startsWith("What it does cannot be stored")) return new Words(R.string.dock_refusal_bad_act);
         if (message.startsWith("The A-Z strip needs")) return new Words(R.string.dock_refusal_az_needs_apps);
         if (message.startsWith("The ") && message.endsWith(" is one row tall.")) return new Words(R.string.dock_refusal_one_row_tall);
+        java.util.regex.Matcher tall = MOST_ROWS_TALL.matcher(message);
+        if (tall.matches()) return new Words(R.string.dock_refusal_most_rows_tall, Integer.parseInt(tall.group(1)));
         if (message.contains(" would show ") && message.contains("the Dock has one")) {
             return new Words(R.string.dock_refusal_block_twice);
         }

@@ -142,6 +142,24 @@ public class DockSpansTest {
         assertEquals(DockLimits.Reason.ONE_LINE, DockLimits.check(DockLayout.of(Collections.singletonList(chip))).reason());
     }
 
+    /** A sized item (the clock, weather, readings, Now playing, notifications) stands one to three lines. */
+    @Test
+    public void aSizedItemStandsUpToThreeLines() {
+        DockRow three = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.WEATHER, 0, 5).withHeight(3))), DockRow.Show.ALWAYS, false, 3);
+        assertFalse(DockLimits.check(DockLayout.of(Collections.singletonList(three))).isProblem());
+        DockRow four = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.CLOCK, 0, 5).withHeight(4))), DockRow.Show.ALWAYS, false, 4);
+        DockLimits.Problem tooTall = null;
+        for (DockLimits.Problem problem : DockLimits.all(DockLayout.of(Collections.singletonList(four)))) {
+            if (problem.reason() == DockLimits.Reason.ONE_LINE) tooTall = problem;
+        }
+        org.junit.Assert.assertNotNull("four lines is too tall for the clock", tooTall);
+        assertEquals("The clock is at most 3 rows tall.", tooTall.message());
+        assertFalse("the A-Z strip stays one line", DockLimits.mayBeTall(DockBlock.AZ));
+        assertFalse(DockLimits.mayBeTall(DockBlock.TEXT_SIZE));
+    }
+
     @Test
     public void twoRowsJoinIntoABandAndSplitBackWhereNothingCrosses() {
         DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1)));

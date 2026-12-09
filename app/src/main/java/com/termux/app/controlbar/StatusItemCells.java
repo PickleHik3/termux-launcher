@@ -21,6 +21,9 @@ final class StatusItemCells {
     static final class Cell {
         @NonNull DockBlock block = DockBlock.CPU;
         @NonNull final RectF rect = new RectF();
+        /** The item's size in the Dock's grid, which picks its form ({@link DockItemForm}). */
+        int cells = 1;
+        int lines = 1;
     }
 
     @NonNull private final List<Cell> mCells = new ArrayList<>();
@@ -55,6 +58,17 @@ final class StatusItemCells {
         Cell cell = mCells.get(mCount++);
         cell.block = block;
         cell.rect.set(left, top, right, bottom);
+        cell.cells = 1;
+        cell.lines = 1;
+    }
+
+    /** The last cell added stands {@code cells} wide and {@code lines} tall in the grid, when it holds {@code block}. */
+    void sizeLast(@NonNull DockBlock block, int cells, int lines) {
+        if (mCount == 0) return;
+        Cell cell = mCells.get(mCount - 1);
+        if (cell.block != block) return;
+        cell.cells = Math.max(1, cells);
+        cell.lines = Math.max(1, lines);
     }
 
     int count() {

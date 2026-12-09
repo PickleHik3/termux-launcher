@@ -819,7 +819,13 @@ public final class AddSheetController implements EditModeController.AddSheet {
             }
             View tile = DockShelfFlow.tile(context, glyph, item.label);
             boolean stands = !picks && target != null && target.stands(item);
-            if (picks) {
+            String unavailable = picks || target == null ? null : target.unavailable(context, item);
+            if (unavailable != null) {
+                // Greyed, as a tile that stands is; a tap says what is missing instead of placing it.
+                tile.setAlpha(DockShelfFlow.STANDS_ALPHA);
+                tile.setContentDescription(item.label + ". " + unavailable);
+                tile.setOnClickListener(view -> mNotices.accept(unavailable));
+            } else if (picks) {
                 tile.setContentDescription(item.label);
                 tile.setOnClickListener(view -> {
                     target.tablePick(item);

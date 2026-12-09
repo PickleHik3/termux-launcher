@@ -1,0 +1,63 @@
+package com.termux.app.controlbar;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.controlbar.dock.DockBlock;
+
+/**
+ * Which drawing a sized Dock item wears at its size (spec dock-items-by-size-2026-12-09, "Items by
+ * size"): the richest form its cells and lines hold. Pure; the drawer only draws the answer.
+ * The clock, Now playing and the notifications keep {@link Form#PLAIN} until their own forms land.
+ */
+final class DockItemForm {
+
+    enum Form {
+        /** The item's one-line drawing as it was: the clock's time, the note and title, the bell and count. */
+        PLAIN,
+        /** One line: the glyph and the value side by side (Minimal's readings keep their meter). */
+        GLYPH_LINE,
+        /** One line: the glyph, then the number over a thin meter. */
+        METER_LINE,
+        /** One line: the glyph and number, then the last minute as bars. */
+        BARS_LINE,
+        /** One cell, taller than a line: the glyph over its value. */
+        STACK,
+        /** Weather, two or three cells and taller: a large glyph over the temperature. */
+        BIG_STACK,
+        /** Weather, one line and four cells: glyph and temperature, then the condition and the day's high and low. */
+        WEATHER_LINE,
+        /** Weather, four cells and taller: a large glyph beside the temperature, condition, high and low. */
+        WEATHER_DETAIL,
+        /** Weather, five cells and three lines: the detail over the next hours. */
+        WEATHER_HOURS,
+        /** A reading, two to four cells and taller: a ring with the number in it. */
+        RING,
+        /** A reading, five cells and taller: the number, a second fact and its history. */
+        READING_DETAIL
+    }
+
+    private DockItemForm() {}
+
+    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
+    @NonNull
+    static Form of(@NonNull DockBlock block, int cells, int lines) {
+        cells = Math.max(1, cells);
+        lines = Math.max(1, lines);
+        switch (block) {
+            case WEATHER:
+                if (lines == 1) return cells >= 4 ? Form.WEATHER_LINE : Form.GLYPH_LINE;
+                if (cells == 1) return Form.STACK;
+                if (cells < 4) return Form.BIG_STACK;
+                return lines >= 3 && cells >= 5 ? Form.WEATHER_HOURS : Form.WEATHER_DETAIL;
+            case CPU:
+            case MEMORY:
+            case GPU:
+            case BATTERY:
+                if (lines == 1) return cells >= 4 ? Form.BARS_LINE : cells >= 2 ? Form.METER_LINE : Form.GLYPH_LINE;
+                if (cells == 1) return Form.STACK;
+                return cells >= 5 ? Form.READING_DETAIL : Form.RING;
+            default:
+                return Form.PLAIN;
+        }
+    }
+}

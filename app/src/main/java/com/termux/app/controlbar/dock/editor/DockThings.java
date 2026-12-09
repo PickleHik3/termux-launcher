@@ -1651,6 +1651,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
+    @Nullable
+    @Override
+    public String unavailable(@NonNull Context context, @NonNull AddItem item) {
+        LauncherDockEditorHost host = mHost;
+        if (!(item.payload instanceof DockPickerCatalogue.Entry) || host == null) return null;
+        DockPickerCatalogue.Entry entry = (DockPickerCatalogue.Entry) item.payload;
+        if (entry.block != com.termux.app.controlbar.dock.DockBlock.GPU || !host.gpuNeedsBackend()) return null;
+        return context.getString(R.string.dock_item_gpu_needs_backend);
+    }
+
     /** The item the table placed with a tap, until the Dock has laid out its place and it has flashed. */
     @Nullable private DockEdit.Spot mFlashSpot;
     /** The geometry the flash first waited on: a later one that still lacks the place ends the wait. */

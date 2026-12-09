@@ -2403,6 +2403,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 if (mTopBar != null) mTopBar.setReadingGlyphs(glyphs);
             }
         });
+        // The Dock's larger reading forms read the same history and facts the popover does.
+        mView.setReadingDetails(mReadings.details());
         syncStatusOnScreen();
         mReadings.setOff(mReadingsOff);
         mReadings.refresh();
@@ -2588,6 +2590,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The weather controller answered. */
     public void onWeather(@NonNull com.termux.app.statusbar.WeatherController.Weather weather) {
         if (mReadings != null) mReadings.onWeather(weather);
+        // The Dock's larger weather forms: the condition, the day's high and low, the next hours.
+        mView.setDockWeather(DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(),
+            java.util.Calendar.getInstance()));
     }
 
     /** The launcher is in front, or is not. */

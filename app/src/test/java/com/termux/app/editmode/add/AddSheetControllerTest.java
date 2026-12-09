@@ -86,6 +86,26 @@ public class AddSheetControllerTest {
         assertTrue("the shelf has tiles", flow.getChildCount() > 0);
     }
 
+    /** An item this phone cannot use stands greyed on the shelf, and a tap tells why instead of placing it. */
+    @Test public void anUnavailableTileIsGreyAndATapPlacesNothing() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.unavailableKey = ESC.key;
+        f.providers.add(dock);
+        f.sheet.shelf(f.activity);
+        ViewGroup flow = f.sheet.shelfFlowForTest();
+        View grey = null;
+        for (int i = 0; i < flow.getChildCount(); i++) {
+            CharSequence said = flow.getChildAt(i).getContentDescription();
+            if (said != null && said.toString().startsWith(ESC.label)) grey = flow.getChildAt(i);
+        }
+        assertNotNull(grey);
+        assertEquals(com.termux.app.editmode.add.DockShelfFlow.STANDS_ALPHA, grey.getAlpha(), 0.001f);
+        assertTrue(grey.getContentDescription().toString().contains("Needs something"));
+        grey.performClick();
+        assertEquals("a tap places nothing", 0, dock.placed.size());
+    }
+
     /** A finger that moves past touch slop before the hold fires neither adds nor carries; a tap still adds. */
     @Test public void shelfSwipeBeforeHoldDoesNotAddOrCarry() {
         Fixture f = new Fixture();
@@ -329,6 +349,13 @@ public class AddSheetControllerTest {
             placed.add(item);
             this.replacing.add(replacing);
             return prefix + item.key;
+        }
+
+        /** The key of an item this phone cannot use now, greyed with a hint on the shelf. */
+        @Nullable String unavailableKey;
+
+        @Nullable @Override public String unavailable(@NonNull Context context, @NonNull AddItem item) {
+            return item.key.equals(unavailableKey) ? "Needs something this phone lacks" : null;
         }
 
         float lastX = -1f;
