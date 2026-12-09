@@ -3431,8 +3431,9 @@ public final class EditModeController {
         column.addView(stripScroll);
         mStripScroll = stripScroll;
         EditCardTabs.dressPanel(stripScroll, density);
-        mGridPanel = buildGridRow(context);
-        column.addView(gridLineWithReset(context, mGridPanel));
+        // The Grid row and Reset go together: an item's form or a sub-page hides the whole line.
+        mGridPanel = gridLineWithReset(context, buildGridRow(context));
+        column.addView(mGridPanel);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);

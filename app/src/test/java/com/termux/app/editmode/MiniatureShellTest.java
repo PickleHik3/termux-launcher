@@ -684,6 +684,13 @@ public class MiniatureShellTest {
         assertTrue("Reset is in view at the top of the sheet, not under the table", reset.isShown());
         reset.performClick();
         assertEquals(1, board.resets);
+        // The Grid row and Reset are one line: whatever hides the row hides Reset with it.
+        View grid = controller.gridSummary();
+        assertNotNull(grid);
+        View line = (View) reset.getParent();
+        android.view.ViewParent up = grid.getParent();
+        while (up != null && up != line) up = up.getParent();
+        assertEquals("the Grid row stands in Reset's line", line, up);
         controller.leave();
     }
 
