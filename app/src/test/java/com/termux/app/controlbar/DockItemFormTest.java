@@ -96,8 +96,20 @@ public class DockItemFormTest {
         org.junit.Assert.assertFalse(DockItemForm.isMedia(Form.PLAIN));
     }
 
-    @Test public void theRestKeepTheirDrawingForNow() {
+    /** The notifications' row: 1: bell and count, 2: the apps; two lines from 4 the two newest, three lines from 5 the three. */
+    @Test public void notificationsByCellsAndLines() {
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 1, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 2, 1, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 1, false));
+        assertEquals(Form.STACK, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 2, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 3, 2, false));
+        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 2, false));
+        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 3, false));
+        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 6, 2, false));
+        assertEquals(Form.NOTE_THREE, DockItemForm.of(DockBlock.NOTIFICATIONS, 5, 3, false));
+    }
+
+    @Test public void theRestKeepTheirDrawingForNow() {
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 1, 1, false));
     }
 }

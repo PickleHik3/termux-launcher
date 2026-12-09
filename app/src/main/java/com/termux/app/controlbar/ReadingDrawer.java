@@ -848,7 +848,7 @@ final class ReadingDrawer {
 
     /** The size the Notifications item draws an app's icon at, px: what {@link DockNotesFeed} rasterises them to. */
     int notesIconPx() {
-        return Math.round(dp(DockNotesLayout.MOST_ICON_DP));
+        return Math.round(dp(Math.max(DockNotesLayout.MOST_ICON_DP, DockNotesLayout.MOST_LINE_ICON_DP)));
     }
 
     /**
@@ -928,8 +928,23 @@ final class ReadingDrawer {
     @Nullable private android.graphics.Bitmap mCoverCopy;
     @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource =
         new java.lang.ref.WeakReference<>(null);
-    /** The largest cover copy kept, px a side. */
-    private static final int MOST_COVER_PX = 320;
+    /** The largest cover copy kept, px a side: a 6×3 cover on a dense phone. */
+    private static final int MOST_COVER_PX = 512;
+    /** A cover that could not be copied (a hardware picture), not tried again. */
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverFailed =
+        new java.lang.ref.WeakReference<>(null);
+    /** Whether a cover was drawn since {@link #beginItems}. */
+    private boolean mCoverDrawn;
+
+    /** The items are about to be drawn: a cover not drawn by {@link #endItems} is let go. */
+    void beginItems() {
+        mCoverDrawn = false;
+    }
+
+    /** The items were drawn: no item wears a cover now, so its copy goes. */
+    void endItems() {
+        if (!mCoverDrawn && mCoverCopy != null) releaseCover();
+    }
     @NonNull private final android.graphics.Matrix mCoverMatrix = new android.graphics.Matrix();
     @NonNull private final Paint mCoverPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -1059,10 +1074,12 @@ final class ReadingDrawer {
         com.termux.app.statusbar.TopPaneMediaState live = com.termux.app.statusbar.TopPaneFeed.getMedia();
         android.graphics.Bitmap art = live == null || !java.util.Objects.equals(live.title, state.title)
             || live.sessionKey != state.sessionKey ? null : live.art;
-        if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0) {
+        if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0
+                || art == mCoverFailed.get()) {
             releaseCover();
             return null;
         }
+        mCoverDrawn = true;
         android.graphics.Bitmap copy = mCoverCopy;
         if (copy != null && mCoverSource.get() == art && copy.getWidth() == px && mCoverShader != null) return copy;
         try {
@@ -1074,7 +1091,9 @@ final class ReadingDrawer {
             out.drawBitmap(art, new Rect(left, top, left + side, top + side), new Rect(0, 0, px, px),
                 new Paint(Paint.FILTER_BITMAP_FLAG));
         } catch (RuntimeException e) {
-            // A hardware picture cannot be copied this way: the quiet tile stands in.
+            // A hardware picture cannot be copied this way: the quiet tile stands in, and this
+            // picture is not tried again.
+            mCoverFailed = new java.lang.ref.WeakReference<>(art);
             releaseCover();
             return null;
         }

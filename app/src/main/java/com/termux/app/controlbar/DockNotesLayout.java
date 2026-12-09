@@ -18,9 +18,9 @@ final class DockNotesLayout {
     /** Room at the item's edges, dp. */
     static final float PAD_DP = 3f;
     /** Between two icons, and between a line's icon and its words, dp. */
-    static final float GAP_DP = 4f;
-    /** An app icon in the row is never larger than this, dp. */
-    static final float MOST_ICON_DP = 24f;
+    static final float GAP_DP = 3f;
+    /** An app icon in the row is never larger than this, dp: three to two cells. */
+    static final float MOST_ICON_DP = 18f;
     /** A line's icon is never larger than this, dp. */
     static final float MOST_LINE_ICON_DP = 20f;
 

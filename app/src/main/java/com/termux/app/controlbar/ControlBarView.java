@@ -1121,6 +1121,12 @@ public final class ControlBarView extends View {
 
     @androidx.annotation.VisibleForTesting
     @NonNull
+    RectF reelRectForTest() {
+        return new RectF(mReelDrawer.rect());
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull
     ReadingDrawer readingDrawerForTest() {
         return mReadingDrawer;
     }
@@ -4551,12 +4557,16 @@ public final class ControlBarView extends View {
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
+            mReadingDrawer.beginItems();
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
                 mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
                     mDotPackages.size());
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
+            mReadingDrawer.endItems();
+        } else {
+            mReadingDrawer.releaseCover();
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));

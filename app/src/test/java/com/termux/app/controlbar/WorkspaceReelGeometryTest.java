@@ -18,7 +18,13 @@ public class WorkspaceReelGeometryTest {
     public void shapeFollowsTheBlocksCellsAndLines() {
         assertEquals(WorkspaceReelGeometry.Shape.SQUARE, WorkspaceReelGeometry.shapeOf(1, 1));
         assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(2, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(5, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(3, 1));
+        assertEquals("four cells: every place in a row", WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(4, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(5, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(4, 2));
+        assertEquals("three lines: every place in a column", WorkspaceReelGeometry.Shape.COLUMN,
+            WorkspaceReelGeometry.shapeOf(1, 3));
+        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(3, 4));
         assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(1, 2));
         assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(3, 2));
     }
@@ -191,5 +197,21 @@ public class WorkspaceReelGeometryTest {
         assertTrue(motion.moving());
         motion.snap();
         assertEquals(2f, motion.position(), 0f);
+    }
+
+    @org.junit.Test public void aFlatRowOrColumnSharesItsLengthAlike() {
+        assertEquals(0, WorkspaceReelGeometry.flatStationAt(0f, 300f, 3));
+        assertEquals(0, WorkspaceReelGeometry.flatStationAt(99f, 300f, 3));
+        assertEquals(1, WorkspaceReelGeometry.flatStationAt(100f, 300f, 3));
+        assertEquals(2, WorkspaceReelGeometry.flatStationAt(300f, 300f, 3));
+        assertEquals(-1, WorkspaceReelGeometry.flatStationAt(-1f, 300f, 3));
+        assertEquals(-1, WorkspaceReelGeometry.flatStationAt(301f, 300f, 3));
+        assertEquals(-1, WorkspaceReelGeometry.flatStationAt(10f, 300f, 0));
+        org.junit.Assert.assertTrue(WorkspaceReelGeometry.Shape.ROW.flat());
+        org.junit.Assert.assertFalse(WorkspaceReelGeometry.Shape.TALL.flat());
+        org.junit.Assert.assertFalse(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.ROW, false));
+        org.junit.Assert.assertTrue(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.COLUMN, true));
+        org.junit.Assert.assertFalse("the square reel turns sideways under Beside",
+            WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.SQUARE, true));
     }
 }

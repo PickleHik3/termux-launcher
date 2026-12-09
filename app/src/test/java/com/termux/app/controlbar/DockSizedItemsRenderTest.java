@@ -327,6 +327,109 @@ public class DockSizedItemsRenderTest {
         }
     }
 
+    /** Five notifications from three apps, newest first, each app's icon a coloured square. */
+    private DockNotes notes() {
+        java.util.List<com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item> items = new java.util.ArrayList<>();
+        String[][] rows = {{"k1", "chat", "Chat", "Sara", "on my way"}, {"k2", "mail", "Mail", "Billing", "Invoice 4471"},
+            {"k3", "team", "Team", "#general", "build passed"}, {"k4", "chat", "Chat", "Omar", "see you at 6"},
+            {"k5", "news", "News", "", "Morning brief"}};
+        for (int i = 0; i < rows.length; i++) {
+            items.add(new com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item(rows[i][0], rows[i][1],
+                rows[i][2], rows[i][3], rows[i][4], 1000L - i, null, 0));
+        }
+        java.util.Map<String, android.graphics.drawable.Drawable> icons = new java.util.HashMap<>();
+        int[] colours = {0xFF25D366, 0xFFEA4335, 0xFF5865F2, 0xFFF4B400};
+        String[] apps = {"chat", "mail", "team", "news"};
+        for (int i = 0; i < apps.length; i++) {
+            android.graphics.drawable.GradientDrawable icon = new android.graphics.drawable.GradientDrawable();
+            icon.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            icon.setColor(colours[i]);
+            icons.put(apps[i], icon);
+        }
+        return new DockNotes(items, icons);
+    }
+
+    /** A line of a sized Notifications item opens its notification; anywhere else opens the notifications. */
+    @Test public void aNotificationsLineOpensItsNotification() {
+        java.util.List<String> opened = new java.util.ArrayList<>();
+        view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) {}
+            @Override public void onTool(@NonNull ControlBarTool tool) {}
+            @Override public void onPinnedApp(int index) {}
+            @Override public void onNotifications(String key) { opened.add(String.valueOf(key)); }
+        });
+        feed();
+        view.setDockNotes(notes());
+        StatusItemCells.Cell cell = show(DockBlock.NOTIFICATIONS, 5, 3);
+        org.junit.Assert.assertNotNull(cell);
+        float third = cell.rect.height() / 3f;
+        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
+        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 2.5f);
+        view.setDockNotes(DockNotes.EMPTY);
+        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
+        assertEquals(java.util.Arrays.asList("k1", "k3", "null"), opened);
+    }
+
+    /** The Notifications item at its sizes, and the place chip as a row and a column: a sheet for a look. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfNotificationsAndPlaces() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        int pad = 16;
+        int columnWidth = WIDTH * 6 / 8 + pad;
+        int rowHeight = 4 * 48 * 2 + 40;
+        Object[][] shots = {{DockBlock.NOTIFICATIONS, 1, 1}, {DockBlock.NOTIFICATIONS, 2, 1}, {DockBlock.NOTIFICATIONS, 4, 1},
+            {DockBlock.NOTIFICATIONS, 4, 2}, {DockBlock.NOTIFICATIONS, 5, 3}, {DockBlock.PLACE, 1, 1},
+            {DockBlock.PLACE, 2, 1}, {DockBlock.PLACE, 5, 1}, {DockBlock.PLACE, 1, 2}, {DockBlock.PLACE, 1, 3}};
+        Bitmap sheet = Bitmap.createBitmap(columnWidth * 4 + pad, rowHeight * 3 + pad, Bitmap.Config.ARGB_8888);
+        Canvas out = new Canvas(sheet);
+        out.drawColor(0xFF101418);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xFFB0B8C0);
+        label.setTextSize(22);
+        for (int n = 0; n < shots.length; n++) {
+            DockBlock block = (DockBlock) shots[n][0];
+            int cells = (Integer) shots[n][1];
+            int lines = (Integer) shots[n][2];
+            feed();
+            view.setDockNotes(notes());
+            android.graphics.RectF r = block == DockBlock.PLACE ? placeRect(cells, lines) : show(block, cells, lines).rect;
+            if (r == null) continue;
+            Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(shot);
+            canvas.drawColor(0xFF20242C);
+            view.draw(canvas);
+            int x = pad + (n % 4) * columnWidth;
+            int y = pad + (n / 4) * rowHeight;
+            out.drawText((block == DockBlock.PLACE ? "places " : "notifications ") + cells + "×" + lines, x, y + 22, label);
+            android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                Math.round(r.right), Math.round(r.bottom));
+            out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+        }
+        File dir = new File("build/reports/dock-sized-items");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "notifications-places.png"))) {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
+        }
+    }
+
+    /** The place chip alone in a row {@code lines} tall and {@code cells} wide, laid out: the rectangle it is drawn in. */
+    private RectF placeRect(int cells, int lines) {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.PLACE, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
+        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
+        ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), DockLayoutDefaults.home(true, false, false),
+            ControlBarPlacement.Place.of(bar.home)));
+        view.setRows(bar);
+        float dp = view.layoutDp(false);
+        int height = Float.isNaN(dp) ? Math.round(ControlBarPlacement.HOME_HEIGHT_DP * 2) : Math.round(dp * 2);
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, height);
+        return view.reelRectForTest();
+    }
+
     /** A page crossing blends the bar's ink every frame: the clock's face keeps its drawer, and one landing remakes it once. */
     @Test public void aCrossingKeepsTheClockFacesDrawer() {
         view.setInks(0xFFFFFFFF, 0xFF4488FF);
