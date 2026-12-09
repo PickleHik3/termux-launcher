@@ -392,8 +392,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
                 !mOff.contains(ReadingKind.MEDIA) && TopPaneFeed.getMedia() != null);
             com.termux.app.statusbar.TopPaneMediaState media =
                 mOff.contains(ReadingKind.MEDIA) ? null : TopPaneFeed.getMedia();
-            drawn |= mGlyphs.updateExtras(mGpu ? mGpuPercent : ReadingGlyphs.UNKNOWN,
-                media == null ? null : media.title);
+            drawn |= mGlyphs.updateExtras(mGpu ? mGpuPercent : ReadingGlyphs.UNKNOWN, media);
             if (drawn || !mGlyphsTold) {
                 mGlyphsTold = true;
                 mSink.onGlyphs(mGlyphs);

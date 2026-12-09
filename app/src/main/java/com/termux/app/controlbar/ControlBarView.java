@@ -841,6 +841,8 @@ public final class ControlBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
+            icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         mDeckDrawer = new DeckDrawer(mKit);
         mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
             mDeckDrawer.invalidateContent();
@@ -4539,10 +4541,31 @@ public final class ControlBarView extends View {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
                 mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
                     mDotPackages.size());
+                if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
         }
         mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+    }
+
+    /** Redraws a Now playing item when its progress line would move a pixel; nothing while it stands still. */
+    @NonNull private final Rect mMediaTickRect = new Rect();
+    @NonNull private final Runnable mMediaTick = () -> invalidate(mMediaTickRect);
+
+    /**
+     * After Now playing drew {@code cell}: where it shows a progress line that moves, the next draw
+     * is asked for when the line moves a pixel (DockMediaProgress), and only then.
+     */
+    private void tickMedia(@NonNull StatusItemCells.Cell cell) {
+        removeCallbacks(mMediaTick);
+        com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
+        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.cells, cell.lines) || !isAttachedToWindow()) return;
+        long delay = DockMediaProgress.nextTickMs(state, cell.rect.width() / 2f);
+        if (delay <= 0L) return;
+        int top = Math.round(contentTopPx());
+        mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),
+            (int) Math.ceil(cell.rect.bottom) + top);
+        postDelayed(mMediaTick, delay);
     }
 
     /**
@@ -5009,7 +5032,11 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     StatusItemCells.Cell item = mItemTouched;
-                    if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+                    com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+                    if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+                        // Now playing: each button acts, anywhere else plays or pauses.
+                        DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+                    } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
                         mListener.onDockAct(com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
                     } else if (item == null || mReadingGlyph != null) {
                         mListener.onReading(mReadingGlyph);
@@ -5305,6 +5332,7 @@ public final class ControlBarView extends View {
     protected void onDetachedFromWindow() {
         landMorph();
         removeCallbacks(mHold);
+        removeCallbacks(mMediaTick);
         mReel.snap();
         cancelButton();
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {

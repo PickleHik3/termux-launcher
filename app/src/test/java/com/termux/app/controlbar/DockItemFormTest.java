@@ -76,8 +76,27 @@ public class DockItemFormTest {
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
     }
 
+    /** Now playing's row: 3: title and play/pause, 5: the three buttons; taller the cover, from 3 its words, at 6×3 the progress. */
+    @Test public void nowPlayingByCellsAndLines() {
+        for (boolean minimal : new boolean[] {false, true}) {
+            assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.MEDIA, 2, 1, minimal));
+            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 3, 1, minimal));
+            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 4, 1, minimal));
+            assertEquals(Form.MEDIA_LINE_BUTTONS, DockItemForm.of(DockBlock.MEDIA, 5, 1, minimal));
+            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 2, 2, minimal));
+            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 2, 3, minimal));
+            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 3, 2, minimal));
+            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 4, 3, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 5, 2, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 5, 3, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 8, 2, minimal));
+            assertEquals(Form.MEDIA_FULL, DockItemForm.of(DockBlock.MEDIA, 6, 3, minimal));
+        }
+        org.junit.Assert.assertTrue(DockItemForm.isMedia(Form.MEDIA_FULL));
+        org.junit.Assert.assertFalse(DockItemForm.isMedia(Form.PLAIN));
+    }
+
     @Test public void theRestKeepTheirDrawingForNow() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.MEDIA, 5, 1, false));
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 1, false));
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 1, 1, false));
     }

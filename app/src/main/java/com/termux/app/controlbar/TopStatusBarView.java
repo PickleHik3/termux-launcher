@@ -159,6 +159,8 @@ final class TopStatusBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
+            icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         setContentDescription(context.getString(R.string.control_bar_top_status));
     }
 
@@ -676,8 +678,14 @@ final class TopStatusBarView extends View {
                     mListener.onTopPage(page);
                 } else if (mStatusItems.at(x, y) != null) {
                     StatusItemCells.Cell cell = mStatusItems.at(x, y);
-                    cell.rect.roundOut(mReadingCell);
-                    mListener.onTopItem(cell.block, mReadingCell);
+                    com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+                    if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+                        // Now playing: each button acts, anywhere else plays or pauses.
+                        DockMediaActs.run(mReadingDrawer.mediaTargetAt(cell.rect, cell.cells, cell.lines, x, y), playing);
+                    } else {
+                        cell.rect.roundOut(mReadingCell);
+                        mListener.onTopItem(cell.block, mReadingCell);
+                    }
                 } else if (mBadge.contains(x, y)) {
                     mListener.onTopPlace();
                 }

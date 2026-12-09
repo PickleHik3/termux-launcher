@@ -116,22 +116,27 @@ public final class ReadingGlyphs {
     private int mGpuStep = UNKNOWN;
     @NonNull private String mGpuText = ReadingDetail.text(UNKNOWN);
     @NonNull private String mMediaTitle = "";
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mMediaState;
 
     /**
-     * Takes the graphics processor's load (a percent or {@link #UNKNOWN}) and the title of what
-     * plays (empty when nothing does).
+     * Takes the graphics processor's load (a percent or {@link #UNKNOWN}) and what plays (null when
+     * nothing does): its title, artist, cover, position and whether it plays.
      *
      * @return whether anything drawn changed
      */
-    public boolean updateExtras(int gpu, @Nullable String mediaTitle) {
-        String title = mediaTitle == null ? "" : mediaTitle;
-        boolean changed = gpu != mGpu || !title.equals(mMediaTitle);
+    public boolean updateExtras(int gpu, @Nullable com.termux.app.statusbar.TopPaneMediaState media) {
+        String title = media == null || media.title == null ? "" : media.title;
+        boolean changed = gpu != mGpu || !java.util.Objects.equals(media, mMediaState);
         if (gpu != mGpu) mGpuText = ReadingDetail.text(gpu);
         mGpu = gpu;
         mGpuStep = stepOf(gpu);
         mMediaTitle = title;
+        mMediaState = media;
         return changed;
     }
+
+    /** What plays, as the session last told it; null when nothing does. */
+    @Nullable public com.termux.app.statusbar.TopPaneMediaState mediaState() { return mMediaState; }
 
     public int gpu() { return mGpu; }
     public int gpuStep() { return mGpuStep; }
