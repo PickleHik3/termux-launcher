@@ -1191,7 +1191,7 @@ Look › Custom's colour split along the glass edge, shown with Depth where the 
 (Android 13+): 0 no fringe, 40 Glint (Clear's corner glint), 100 a bold coloured edge about
 3.5 dp wide all round. It is the stored dispersion (`fancier_glass_dispersion`). Clear ships 40,
 the other Looks 0. It replaced the Off/Glint/Prism pill (2026-10-17).
-_Avoid_: Prism (the retired third step), edge light (the gathered light itself, which is fixed)
+_Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism is one of Terl's **Looks**), edge light (the gathered light itself, which is fixed)
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
 

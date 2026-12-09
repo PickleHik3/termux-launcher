@@ -30,8 +30,8 @@ public final class StoredTerlLookStore implements TerlLookStore {
     static final String KEY_EDGE_WIDTH = PREFIX + "edge_width";
     /** The Grain stop, absent while Grain follows Blur. */
     static final String KEY_GRAIN = PREFIX + "grain";
-    /** Written once the Looks of 2026-12-09 are in ({@link #adoptLooks}). */
-    static final String KEY_LOOKS_ADOPTED = PREFIX + "looks_adopted";
+    /** Written once the Looks of 2026-12-09 are in ({@link #adoptLooks}); outside {@link #PREFIX}, so nothing that clears the look clears it. */
+    static final String KEY_LOOKS_ADOPTED = "terl_looks_adopted_2026_12_09";
     /** Clear's slab and light before it took Liquid's values. */
     static final int OLD_CLEAR_BEND_DP = GlassMaterial.REALISTIC_BEND_DP;
     static final int OLD_CLEAR_SHINE = GlassMaterial.SHINE_DEFAULT;
@@ -46,8 +46,16 @@ public final class StoredTerlLookStore implements TerlLookStore {
     private final boolean physicalOutside;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final LookStore.Listener storeListener = key -> {
-        if (key == null || key.startsWith(PREFIX)) notifyChanged();
+        if (key == null || key.startsWith(PREFIX)) {
+            // Grain written from anywhere (an import, another store over the same file) reaches the glass.
+            if (key == null || KEY_GRAIN.equals(key)) syncGrain();
+            notifyChanged();
+        }
     };
+
+    private void syncGrain() {
+        if (physicalOutside) TerlBlurStops.setGrainStop(store.getInt(KEY_GRAIN, TerlBlurStops.GRAIN_FOLLOWS_BLUR));
+    }
 
     public StoredTerlLookStore(@NonNull LookStore store) {
         this(store, Collections.singletonList(TerlLooks.shipped()));
@@ -89,8 +97,17 @@ public final class StoredTerlLookStore implements TerlLookStore {
      * new Clear, taking its slab and light where it still had the old Clear's or Liquid's own (a
      * Depth or Edge brightness the user set stays). Nothing else is touched.
      */
-    public static void adoptLooks(@NonNull LookStore store, @NonNull Physical physical, boolean freshInstall) {
+    public static void adoptLooks(@NonNull LookStore store, @NonNull Physical physical, boolean freshInstall,
+                                  boolean terlOn) {
         if (store.getBoolean(KEY_LOOKS_ADOPTED, false)) return;
+        // Only an install that has run Terl wore one of its Looks: without that the slab and light
+        // are v1's own (whose shipped pair is the old Clear's) and are not to be moved.
+        boolean ranTerl = terlOn;
+        for (String key : store.keys()) if (key.startsWith(PREFIX)) ranTerl = true;
+        if (!ranTerl) {
+            store.putBoolean(KEY_LOOKS_ADOPTED, true);
+            return;
+        }
         String id = store.getString(KEY_LOOK, "");
         if (id.isEmpty()) {
             if (!freshInstall) store.putString(KEY_LOOK, TerlLooks.CLEAR);

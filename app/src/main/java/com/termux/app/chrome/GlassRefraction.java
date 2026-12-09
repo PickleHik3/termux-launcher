@@ -385,7 +385,8 @@ public final class GlassRefraction {
             if (colour.is(vibrancyPercent, frameTint)) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave, shine, vibrancyPercent, frameTint);
+                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
         }
 
         /** True when the look changes the backdrop's colour at all. */

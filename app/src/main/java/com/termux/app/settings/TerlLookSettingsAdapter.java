@@ -198,6 +198,8 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
             }
             return null;
         }
+        // Liquid's id from an older file reads as Clear, which wears what Liquid wore.
+        if (TerlLookIds.LOOK.equals(declaration.id) && TerlLooks.RETIRED_LIQUID.equals(text)) return null;
         if (!declaration.choices.contains(text)) {
             return new SettingsRegistry.Refusal(declaration.id + " is " + declaration.allowed(),
                 declaration.allowed());
@@ -216,7 +218,7 @@ public final class TerlLookSettingsAdapter implements SettingAdapter {
         String id = declaration.id;
         if (TerlLookIds.LOOK.equals(id)) {
             // Writing the Look is wearing it: the own values it clears go, as a pick in edit mode does.
-            mStore.pick(text, true);
+            mStore.pick(TerlLooks.RETIRED_LIQUID.equals(text) ? TerlLooks.CLEAR : text, true);
         } else if (TerlLookIds.CORNERS.equals(id)) {
             mStore.setCornerRadiusDp(Integer.parseInt(text));
         } else if (TerlLookIds.TINT.equals(id)) {

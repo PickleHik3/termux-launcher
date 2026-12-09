@@ -4434,6 +4434,10 @@ public final class EditModeController {
                     && !says.contentEquals(String.valueOf(row.slider.getStateDescription()))) {
                     row.slider.setStateDescription(says);
                 }
+            } else if (row.valueText == R.string.edit_mode_grain_stop) {
+                // Grain reads as Blur does: the stop counted from 1.
+                setText(row.value, context.getString(R.string.edit_mode_stop_of, value + 1,
+                    com.termux.app.look.TerlBlurStops.COUNT));
             } else {
                 setText(row.value, context.getString(row.valueText, value));
             }
