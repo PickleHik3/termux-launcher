@@ -142,12 +142,16 @@ public final class X11LinuxAppRunner {
      * The watcher skips itself by its own pid ({@code $PPID} of a shell it execs). {@code 2>/dev/null}
      * comes before the {@code environ} redirection, so another user's unreadable entry does not
      * write a line to the session log. Shell, {@code tr} and {@code grep} only, so it runs the same
-     * in a container.
+     * in a container. The wait is one {@code tail --pid} where tail has it (GNU's: the prefix and
+     * most containers), which costs nothing while the desktop runs; a tail without it (busybox)
+     * fails at once and the loop behind it waits instead, starting a {@code sleep} every second,
+     * which was the busiest process of an idle desktop on pong (about 20 ms of CPU a second).
      */
     @VisibleForTesting
     static final String SESSION_END_BLOCK =
         "export " + SESSION_MARKER_VAR + "=$$\n"
         + "(tl_me=$(exec sh -c 'echo \"$PPID\"')\n"
+        + "tail --pid=$$ -f /dev/null 2>/dev/null\n"
         + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n"
         + "for tl_sig in TERM KILL; do\n"
         + "for d in /proc/[0-9]*; do\n"

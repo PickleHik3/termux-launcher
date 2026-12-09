@@ -486,7 +486,9 @@ public class X11LinuxAppRunnerTest {
         String marker = X11LinuxAppRunner.SESSION_MARKER_VAR;
         assertTrue("the desktop's world carries the marker (a container's too)",
             block.startsWith("export " + marker + "=$$\n"));
-        assertTrue(block.contains("while kill -0 $$ 2>/dev/null; do sleep 1; done\n"));
+        assertTrue("one waiting tail where tail can, the polling loop behind it where it cannot",
+            block.contains("tail --pid=$$ -f /dev/null 2>/dev/null\n"
+                + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n"));
         assertTrue(block.contains("tl_me=$(exec sh -c 'echo \"$PPID\"')\n"));
         assertTrue("the sweep spares itself",
             block.contains("[ \"${d#/proc/}\" = \"$tl_me\" ] && continue\n"));
