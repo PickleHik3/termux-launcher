@@ -29,6 +29,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
+import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.tiling.WindowMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ConcentricCorner;
@@ -580,6 +582,11 @@ public final class ControlBarView extends View {
     /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
     @NonNull private final RectF mMarksMore = new RectF();
     private int mMarksHidden;
+    /** The "+n" as written for {@link #mMarksHidden}, kept so a draw builds no string. */
+    @NonNull private String mMarksMoreLabel = "";
+    /** The folded windows' state, shown on the "+n". */
+    @NonNull private WindowStateMark mMarksMoreState = WindowStateMark.NONE;
+    @NonNull private final RectF mMarksMoreDisc = new RectF();
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
     /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
@@ -1930,7 +1937,9 @@ public final class ControlBarView extends View {
                 return mBadge.isEmpty() ? Float.NaN : mBadge.right;
             case MARKS:
                 // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
-                return capsule || mStrip.count() <= 0 ? Float.NaN : mStripStart + mStrip.packedLength();
+                if (capsule || mStrip.count() <= 0) return Float.NaN;
+                // A folded item ends at its "+n".
+                return mMarksMore.isEmpty() ? mStripStart + mStrip.packedLength() : mMarksMore.right;
             case READINGS:
                 return mReading.isEmpty() ? Float.NaN : mReading.right;
             default:
@@ -2005,7 +2014,17 @@ public final class ControlBarView extends View {
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
                     shown = fold.shown;
+                    if (fold.hidden != mMarksHidden || mMarksMoreLabel.isEmpty()) {
+                        mMarksMoreLabel = fold.hidden > 0 ? WorkspaceCapsuleDrawer.moreLabel(fold.hidden) : "";
+                    }
                     mMarksHidden = fold.hidden;
+                    // The folded windows' state shows on the "+n", as on the capsule's.
+                    WindowStateMark hiddenState = WindowStateMark.NONE;
+                    for (int i = 0; i < rows.marks.size(); i++) {
+                        if (i >= fold.first && i < fold.first + fold.shown) continue;
+                        hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
+                    }
+                    mMarksMoreState = hiddenState;
                     if (fold.hidden > 0) {
                         float at = from + fold.shown * (cell + markGap);
                         mMarksMore.set(at, top, Math.min(to, at + cell), bottom);
@@ -3675,6 +3694,7 @@ public final class ControlBarView extends View {
         mPipFirst = 0;
         mMarksMore.setEmpty();
         mMarksHidden = 0;
+        mMarksMoreState = WindowStateMark.NONE;
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
@@ -6246,11 +6266,19 @@ public final class ControlBarView extends View {
         text.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink,
             Math.round(255f * PageSegments.IDLE_INK)));
         text.getFontMetrics(mMarksMoreMetrics);
-        canvas.drawText(WorkspaceCapsuleDrawer.moreLabel(mMarksHidden), mMarksMore.centerX(),
+        canvas.drawText(mMarksMoreLabel, mMarksMore.centerX(),
             mMarksMore.centerY() - (mMarksMoreMetrics.ascent + mMarksMoreMetrics.descent) / 2f, text);
         text.setTextAlign(align);
         text.setTextSize(size);
         text.setColor(colour);
+        if (WindowMarkLook.draws(mMarksMoreState)) {
+            float side = Math.min(mMarksMore.width(), mMarksMore.height());
+            float half = Math.max(0f, side / 2f - dp(PageSegments.TRACK_PAD_DP));
+            mMarksMoreDisc.set(mMarksMore.centerX() - half, mMarksMore.centerY() - half,
+                mMarksMore.centerX() + half, mMarksMore.centerY() + half);
+            mPips.drawStateMark(canvas, mMarksMoreState, mMarksMoreDisc,
+                WindowPips.scale(side, side, mKit.density));
+        }
     }
 
     /** Mark {@code strip}'s index in the rows: a strip index plus the first pip shown; NONE stays. */
