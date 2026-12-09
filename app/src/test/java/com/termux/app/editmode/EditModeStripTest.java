@@ -48,12 +48,15 @@ public class EditModeStripTest {
     private EditModeController controller;
     private FrameLayout layer;
 
+    private TerlLookStore lookStore;
+
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
         TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        lookStore = looks;
         controller = new EditModeController(new TestHost() {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
             @Override public void openExtraKeys() { opened.add("keys"); }
@@ -689,6 +692,65 @@ public class EditModeStripTest {
         assertEquals(com.termux.app.things.ThingIds.HOME, controller.selectedThing());
         assertTrue(controller.onBack());
         assertFalse(controller.isOpen());
+    }
+
+    /** One change to the keyboard's opacity, and the question's three answers held for the test to give. */
+    private Runnable[] changeThenBack(int value) {
+        controller.open(Card.HOME);
+        idle();
+        Runnable[] answers = new Runnable[3];
+        controller.setLeaveQuestion((keep, discard, stay) -> {
+            answers[0] = keep;
+            answers[1] = discard;
+            answers[2] = stay;
+            return () -> { };
+        });
+        EditSession session = controller.session();
+        assertNotNull(session);
+        com.termux.app.look.TerlSurface keyboard = com.termux.app.look.TerlSurface.KEYBOARD;
+        com.termux.app.look.TerlProperty opacity = com.termux.app.look.TerlProperty.OPACITY;
+        session.dragStarted(keyboard, opacity);
+        session.set(keyboard, opacity, value);
+        session.dragEnded(keyboard, opacity);
+        assertTrue(controller.hasChanges());
+        assertTrue(controller.onBack());
+        assertTrue("Back with changes asks and does not leave", controller.isOpen());
+        assertNotNull("the question is up", answers[0]);
+        return answers;
+    }
+
+    private int keyboardOpacity() {
+        return lookStore.value(com.termux.app.look.TerlSurface.KEYBOARD, com.termux.app.look.TerlProperty.OPACITY);
+    }
+
+    @Test public void backWithChangesAsksAndKeepLeavesWithThem() {
+        int before = keyboardOpacity();
+        int value = before == 40 ? 45 : 40;
+        Runnable[] answers = changeThenBack(value);
+        answers[0].run();
+        assertFalse(controller.isOpen());
+        assertEquals(value, keyboardOpacity());
+    }
+
+    @Test public void backWithChangesAsksAndDiscardPutsTheVisitBack() {
+        int before = keyboardOpacity();
+        Runnable[] answers = changeThenBack(before == 40 ? 45 : 40);
+        answers[1].run();
+        assertFalse(controller.isOpen());
+        assertEquals("as it was when edit mode opened", before, keyboardOpacity());
+    }
+
+    @Test public void backWithChangesAsksAndADismissalStays() {
+        int before = keyboardOpacity();
+        int value = before == 40 ? 45 : 40;
+        Runnable[] answers = changeThenBack(value);
+        answers[2].run();
+        assertTrue(controller.isOpen());
+        assertEquals(value, keyboardOpacity());
+        // A late button after the dismissal does nothing; Back asks again.
+        answers[1].run();
+        assertTrue(controller.isOpen());
+        assertEquals(value, keyboardOpacity());
     }
 
     /** The list put down without a choice brings the selection's card back up. */

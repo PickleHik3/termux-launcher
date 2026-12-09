@@ -168,10 +168,16 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
         }
         mLeaving = true;
         animate().alpha(0f).translationY(-dp(SLIDE_DP) / 2f).setDuration(EXIT_MS)
-            .withEndAction(() -> {
-                mLeaving = false;
-                if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
-            }).start();
+            .withEndAction(this::finishLeaving).start();
+    }
+
+    /** The end of the way out: the card leaves its host. Nothing when it came back or is already gone. */
+    private void finishLeaving() {
+        if (!mLeaving) return;
+        mLeaving = false;
+        if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
+        setAlpha(1f);
+        setTranslationY(0f);
     }
 
     @Override
@@ -201,7 +207,13 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         animate().cancel();
-        mLeaving = false;
+        if (mLeaving) {
+            // Its way out was cut short (a new pane re-attaches the layers): it stays unseen and
+            // still leaving, and goes for good when it is attached again. Standing it back up
+            // here left a card on screen that no hold owned.
+            setAlpha(0f);
+            return;
+        }
         setAlpha(1f);
         setTranslationY(0f);
     }
@@ -474,6 +486,7 @@ public final class TerlHintCardView extends FrameLayout implements TerlHintCardP
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (mLeaving) post(this::finishLeaving);
         mScroll.post(this::dress);
     }
 

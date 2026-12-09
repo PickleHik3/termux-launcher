@@ -618,13 +618,20 @@ public class MiniatureShellTest {
         @Override public void drawBoard(float scale, float pivotX, float pivotY, float tx, float ty) { }
         @Override public boolean typingShown() { return typing; }
         @Override public void showTyping(boolean shown) { typing = shown; }
+        int resets;
+        @Override public void askReset() { resets++; }
+        int link = DockBoard.LINK_NONE;
+        @Override public int linkState() { return link; }
         @Override public int freeCells() { return 7; }
         @Override public int totalCells() { return 30; }
     }
 
     @NonNull
     private FakeBoard arrange() {
-        FakeBoard board = new FakeBoard();
+        return arrange(new FakeBoard());
+    }
+
+    private FakeBoard arrange(FakeBoard board) {
         controller.registerProvider(board);
         openAndLayOut();
         controller.openDockLayout();
@@ -667,6 +674,45 @@ public class MiniatureShellTest {
         typing.performClick();
         assertTrue(board.typing);
         assertFalse("no keyboard rises", keyboard);
+        controller.leave();
+    }
+
+    @Test public void resetAtTheGridRowAsksTheBoard() {
+        FakeBoard board = arrange();
+        View reset = controller.resetButton();
+        assertNotNull(reset);
+        assertTrue("Reset is in view at the top of the sheet, not under the table", reset.isShown());
+        reset.performClick();
+        assertEquals(1, board.resets);
+        // The Grid row and Reset are one line: whatever hides the row hides Reset with it.
+        View grid = controller.gridSummary();
+        assertNotNull(grid);
+        View line = (View) reset.getParent();
+        android.view.ViewParent up = grid.getParent();
+        while (up != null && up != line) up = up.getParent();
+        assertEquals("the Grid row stands in Reset's line", line, up);
+        controller.leave();
+    }
+
+    /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
+    @Test public void theHeadFitsWithTheLinkShowing() {
+        FakeBoard linked = new FakeBoard();
+        linked.link = DockBoard.LINK_ON;
+        arrange(linked);
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
+        layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
+        ViewGroup head = (ViewGroup) typing.getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        for (int i = 0; i < head.getChildCount(); i++) {
+            View child = head.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
+        }
+        assertTrue("the typing rows button keeps its touch width: " + typing.getWidth(),
+            typing.getWidth() >= Math.round(40 * density));
         controller.leave();
     }
 

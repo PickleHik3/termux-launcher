@@ -1302,6 +1302,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public void askReset() {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.askReset();
+    }
+
+    @Override
     public void layoutFooter(@NonNull ViewGroup holder) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;

@@ -56,7 +56,8 @@ door and fails when one opens anything but the Dock card.
   to two lines. A tap or a drag places a tile; the new item flashes and is not selected.
 - **Item form**: name, Replace, Remove, the value row when the button has one, Tap, Swipe up, Label.
 - **Moved controls**: Apps per page and Frequent apps to the Pinned apps item's form; Rail side to
-  Appearance under Form; Reset this layout and Copy as terl.conf to the end of the tab; the three
+  Appearance under Form; Copy as terl.conf to the end of the tab (Reset this layout moved to the end of the Grid row on
+  2026-12-09, `dock-items-by-size-2026-12-09.md`); the three
   Tools rows go.
 - Every Dock popup, chooser and form wears the solid edit sheet.
 

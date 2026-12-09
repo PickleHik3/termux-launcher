@@ -49,8 +49,8 @@ import java.util.List;
  * Edit mode on the live desktop (ADR 0040): a faint outline on every surface that has a card, a
  * tap raising that surface's card low on the screen, and the strip at the very bottom with the
  * change count, Undo, Revert and Done. Every change applies to the look store at once and stays;
- * the {@link EditSession} keeps the visit's history. Back closes the card, then leaves; nothing
- * asks.
+ * the {@link EditSession} keeps the visit's history. Back closes the card, then leaves; with
+ * changes made in the visit it first asks whether to keep or discard them ({@link #askBeforeLeaving}).
  *
  * <p>Its views are made on {@link #open} and let go on {@link #leave}: nothing is held at rest.
  * They join the editor layer through the host, and the overlay itself takes no touch, so the desktop
@@ -888,13 +888,107 @@ public final class EditModeController {
             place();
             return true;
         }
-        leave();
+        if (hasChanges()) askBeforeLeaving();
+        else leave();
         return true;
+    }
+
+    /** The visit's session, for a test. */
+    @Nullable
+    EditSession session() {
+        return mSession;
+    }
+
+    /** Whether the visit changed anything that leaving would keep: what lights the bar's Done. */
+    public boolean hasChanges() {
+        EditSession session = mSession;
+        EditJournal journal = mJournal;
+        return (session != null && session.changeCount() > 0) || (journal != null && journal.size() > 0);
+    }
+
+    /** How Back's question is put: {@code keep}, {@code discard} or {@code stay}, one of them once. */
+    public interface LeaveQuestion {
+        /** Shows the question; the returned run takes it down unanswered (edit mode closed under it). */
+        @NonNull Runnable ask(@NonNull Runnable keep, @NonNull Runnable discard, @NonNull Runnable stay);
+    }
+
+    @Nullable private LeaveQuestion mLeaveQuestion;
+    /** Takes down the question that is up; null when none is. */
+    @Nullable private Runnable mLeaveQuestionUp;
+
+    /** Replaces the dialog Back's question is put in (a test answers it directly). Null puts the dialog back. */
+    public void setLeaveQuestion(@Nullable LeaveQuestion question) {
+        mLeaveQuestion = question;
+    }
+
+    /**
+     * Back with changes: Keep leaves as Done does, Discard puts the visit back to how it opened
+     * (the bar's Revert) and leaves, and a dismissal stays. A change that cannot be put back
+     * keeps edit mode open and says so.
+     */
+    private void askBeforeLeaving() {
+        if (mLeaveQuestionUp != null) return;
+        LeaveQuestion question = mLeaveQuestion != null ? mLeaveQuestion : this::askInDialog;
+        boolean[] answered = {false};
+        Runnable keep = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+            leaveDone();
+        };
+        Runnable discard = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+            if (!isOpen()) return;
+            EditJournal journal = mJournal;
+            if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
+                android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
+                    android.widget.Toast.LENGTH_SHORT).show();
+                if (mPagesChanged != null) mPagesChanged.run();
+                refresh();
+                return;
+            }
+            leave();
+        };
+        Runnable stay = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+        };
+        mLeaveQuestionUp = question.ask(keep, discard, stay);
+        // Answered while it was being put: nothing is up.
+        if (answered[0]) mLeaveQuestionUp = null;
+    }
+
+    @NonNull
+    private Runnable askInDialog(@NonNull Runnable keep, @NonNull Runnable discard, @NonNull Runnable stay) {
+        android.app.Dialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(mHost.context())
+            .setTitle(R.string.edit_mode_leave_title)
+            .setMessage(R.string.edit_mode_leave_message)
+            .setOnDismissListener(d -> stay.run())
+            .setNegativeButton(R.string.edit_mode_leave_discard, (d, which) -> discard.run())
+            .setPositiveButton(R.string.edit_mode_leave_keep, (d, which) -> keep.run())
+            .show();
+        return dialog::dismiss;
+    }
+
+    /** Leaves as the bar's Done does: providers hear the visit was confirmed. */
+    private void leaveDone() {
+        mLeavingDone = true;
+        try {
+            leave();
+        } finally {
+            mLeavingDone = false;
+        }
     }
 
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        Runnable question = mLeaveQuestionUp;
+        mLeaveQuestionUp = null;
+        if (question != null) question.run();
         // The shell first: whatever follows, the home screen stands whole again, and nothing on the
         // way out places the screen (a card closing would stand the miniature up again).
         mTearingDown = true;
@@ -991,6 +1085,7 @@ public final class EditModeController {
         mArrangeHead = null;
         mLayoutSwitch = null;
         mLinkGlyph = null;
+        mResetButton = null;
         mTypingButton = null;
         mToolButtons[0] = null;
         mToolButtons[1] = null;
@@ -2660,12 +2755,7 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onDone() {
-                mLeavingDone = true;
-                try {
-                    leave();
-                } finally {
-                    mLeavingDone = false;
-                }
+                leaveDone();
             }
             @Override public void onBack() {
                 EditModeController.this.onBack();
@@ -3341,7 +3431,8 @@ public final class EditModeController {
         column.addView(stripScroll);
         mStripScroll = stripScroll;
         EditCardTabs.dressPanel(stripScroll, density);
-        mGridPanel = buildGridRow(context);
+        // The Grid row and Reset go together: an item's form or a sub-page hides the whole line.
+        mGridPanel = gridLineWithReset(context, buildGridRow(context));
         column.addView(mGridPanel);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
@@ -3448,6 +3539,46 @@ public final class EditModeController {
         board.stepRowHeight(by);
         refresh();
         place();
+    }
+
+    /**
+     * The sheet's first line: the Grid row and, at its end, Reset, always in view above the table.
+     * The board's head has no room for it beside the switch and the tools on a 411 dp phone.
+     */
+    @NonNull
+    private View gridLineWithReset(@NonNull Context context, @NonNull View grid) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.TOP);
+        ViewGroup.LayoutParams own = grid.getLayoutParams();
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (own instanceof ViewGroup.MarginLayoutParams) {
+            // The panel's air above and below goes to the line, so the reset glyph lines up with the row.
+            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) own;
+            LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lineParams.topMargin = margins.topMargin;
+            lineParams.bottomMargin = margins.bottomMargin;
+            line.setLayoutParams(lineParams);
+        }
+        line.addView(grid, gridParams);
+        EditGlyphButton reset = new EditGlyphButton(context, R.drawable.ic_rl_reset,
+            com.termux.app.surfaces.EditSurfaceLook.ink(context),
+            com.termux.app.surfaces.EditSurfaceLook.accent(context),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
+        reset.dim(true);
+        reset.say(context.getString(R.string.dock_editor_reset));
+        reset.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.askReset();
+        });
+        LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        resetParams.leftMargin = dp(GAP_DP) / 2;
+        line.addView(reset, resetParams);
+        mResetButton = reset;
+        return line;
     }
 
     /**
@@ -4987,6 +5118,14 @@ public final class EditModeController {
     @Nullable
     View previewKeyboardButton() {
         return mShowKeyboard;
+    }
+
+    @Nullable private EditGlyphButton mResetButton;
+
+    /** The head's Reset button, for a test. */
+    @Nullable
+    View resetButton() {
+        return mResetButton;
     }
 
     /** The head's typing rows button, for a test. */

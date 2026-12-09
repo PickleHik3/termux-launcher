@@ -510,6 +510,46 @@ public class TerlHintCardTest {
         assertTrue("columns side by side in landscape", view.columnCount() >= 3);
     }
 
+    @Test
+    public void aCardCutOffOnItsWayOutDoesNotComeBack() {
+        Application app = ApplicationProvider.getApplicationContext();
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        FrameLayout sheets = new FrameLayout(activity);
+        activity.setContentView(sheets, new ViewGroup.LayoutParams(1080, 2412));
+        sheets.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2412, View.MeasureSpec.EXACTLY));
+        sheets.layout(0, 0, 1080, 2412);
+        TerlHintCardView view = new TerlHintCardView(app, new TerlHintCardView.Host() {
+            @Override public ViewGroup sheetsHost() { return sheets; }
+            @Override public int floorPx(@NonNull ViewGroup host) { return 2000; }
+            @Override public int topPx(@NonNull ViewGroup host) { return 110; }
+            @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+            @Override public float cornerRadiusPx() { return 20f; }
+            @Override public int ink() { return 0xFFFFFFFF; }
+            @Override public boolean isReducedMotionEnabled() { return false; }
+            @Override public void fire(@NonNull String chord) { }
+        });
+        TerlHintCardPresenter presenter = new TerlHintCardPresenter(view, new FakeClock(), terl(null), LABELS);
+        presenter.setTerlKeyHeld(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(view.isShowing());
+        // The chord runs and the card starts out; the action re-attaches the layer it stands in
+        // before it is gone (a new pane does).
+        presenter.onConsumed();
+        ViewGroup content = (ViewGroup) sheets.getParent();
+        content.removeView(sheets);
+        content.addView(sheets);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse("no hold owns a card: it is not on screen", view.isShowing());
+        assertEquals(null, view.getParent());
+        // The next hold shows it as new.
+        presenter.setTerlKeyHeld(false);
+        presenter.setTerlKeyHeld(true);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(view.isShowing());
+        assertEquals(1f, view.getAlpha(), 0f);
+    }
+
     @NonNull
     private static TerlHintCardView cardOn(@NonNull Application app, int width, int height, int top, int floor) {
         FrameLayout sheets = new FrameLayout(app);
