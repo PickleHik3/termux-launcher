@@ -43,6 +43,8 @@ slide and bubble stay as they are. What changes is the look, the place, and the 
     built 11-26, not yet seen on pong).
 - **The thin row.** As thin as it can be at rest; it enlarges on touch.
   - Rest: 16dp, marks at 12dp, readings at 9sp, no divider.
+    (Changed 2026-12-09, `dock-editor-polish-2026-12-08.md`: in the Dock a divider is an element
+    the user places between two cells; none is drawn unasked.)
   - Pressed: 32dp, marks at 18dp, readings spelled out. It grows over the pane on a solid ground;
     the terminal does not resize or reflow.
   - A tap that does not move keeps it enlarged for two seconds.

@@ -119,16 +119,6 @@ public class DockLayoutTest {
     }
 
     @Test
-    public void aRowSortsItsItemsAndNumbersItsPillsByAppearance() {
-        DockRow row = always(key("b", 4, 1, 7), key("a", 0, 1, 9), key("c", 1, 1, 9), key("d", 5, 1, 7));
-        assertEquals("a", row.itemsOf(0).get(0).button().tap().value());
-        assertEquals(Arrays.asList(1, 1, 2, 2), Arrays.asList(row.itemsOf(0).get(0).pill(),
-            row.itemsOf(0).get(1).pill(), row.itemsOf(0).get(2).pill(), row.itemsOf(0).get(3).pill()));
-        // The same arrangement under other pill numbers is equal.
-        assertEquals(row, always(key("a", 0, 1, 1), key("c", 1, 1, 1), key("b", 4, 1, 2), key("d", 5, 1, 2)));
-    }
-
-    @Test
     public void aRowIsImmutable() {
         DockRow row = always(key("a", 0));
         DockRow changed = row.withShow(DockRow.Show.TYPING).withEveryPage(true);

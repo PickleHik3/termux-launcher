@@ -221,7 +221,8 @@ public final class DockShippedLayouts {
             return home;
         }
         List<DockRow> rows = new ArrayList<>(home.rows());
-        rows.set(rowIndex, DockRow.of(row.show(), row.everyPage(), items));
+        // The row keeps its groups: the Navigation and Search plate stands where it stood.
+        rows.set(rowIndex, com.termux.app.controlbar.dock.edit.DockEdit.healed(row.withPage(0, items), 0, home.cells()));
         // The A-Z strip needs Pinned apps to show with it (DockLimits): it goes when they do.
         if (dropAz) {
             for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).isAzStrip()) rows.remove(i);

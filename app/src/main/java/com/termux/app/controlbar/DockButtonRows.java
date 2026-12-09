@@ -5,7 +5,9 @@ import android.graphics.RectF;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.controlbar.dock.DockDivider;
 import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -422,22 +424,30 @@ public final class DockButtonRows {
             outItems.add(item);
             outCells.add(new RectF(span.from, lines.from(item.line()), span.to, lines.to(item.line(), item.height())));
         }
-        // Pills stay in one line, their items as tall as each other (DockLimits): a run along it,
-        // the head's lines across.
-        int i = 0;
-        while (i < items.size()) {
-            DockItem head = items.get(i);
-            int last = i;
-            while (last + 1 < items.size() && head.pill() != DockItem.NO_PILL
-                && items.get(last + 1).pill() == head.pill()) {
-                last++;
-            }
-            if (head.pill() != DockItem.NO_PILL) {
-                DockItem tail = items.get(last);
-                outPills.add(new RectF(grid.from(head.first()), lines.from(head.line()),
-                    grid.to(tail.first(), tail.width()), lines.to(head.line(), head.height())));
-            }
-            i = last + 1;
+        // A group's plate: its rectangle of cells, across the lines it covers.
+        for (DockGroup group : row.trimOf(page).groups()) {
+            if (group.first() < 0 || group.end() > mCells || group.line() < 0 || group.bottom() > row.lines()) continue;
+            outPills.add(new DockPlate(grid.from(group.first()), lines.from(group.line()),
+                grid.to(group.first(), group.width()), lines.to(group.line(), group.lines()), group.lines(), cellGapPx));
+        }
+    }
+
+    /**
+     * The dividers of page {@code page} of {@code row}, placed as {@link #place} places its items:
+     * each a rule {@code widthPx} wide, centred in the gap before its cell, {@code insetPx} short
+     * of its line's top and bottom. Appends; allocates, so it runs on a change.
+     */
+    public void placeDividers(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
+                              float cellGapPx, float widthPx, float insetPx, @NonNull List<RectF> out) {
+        List<DockDivider> dividers = row.trimOf(page).dividers();
+        if (dividers.isEmpty()) return;
+        DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        DockGrid lines = lines(row, top, bottom, cellGapPx);
+        for (DockDivider divider : dividers) {
+            if (divider.cell() < 1 || divider.cell() >= mCells || divider.line() < 0 || divider.line() >= row.lines()) continue;
+            float x = (grid.to(divider.cell() - 1, 1) + grid.from(divider.cell())) / 2f;
+            out.add(new RectF(x - widthPx / 2f, lines.from(divider.line()) + insetPx, x + widthPx / 2f,
+                lines.to(divider.line(), 1) - insetPx));
         }
     }
 

@@ -12,6 +12,19 @@ import androidx.annotation.Nullable;
  */
 public interface DockBoard {
 
+    int TOOL_NONE = 0;
+    /** A drag across the board's cells makes a group; the tool ends with the drag. */
+    int TOOL_GROUP = 1;
+    /** A tap on a line between two cells puts a divider there or takes it away; it stays on. */
+    int TOOL_DIVIDER = 2;
+
+    /** The tool that is on: {@link #TOOL_NONE}, {@link #TOOL_GROUP} or {@link #TOOL_DIVIDER}. */
+    default int tool() {
+        return TOOL_NONE;
+    }
+
+    default void setTool(int tool) { }
+
     /** The bin that stands in the bar's place while an item is carried. */
     interface Bin {
         /** An item is picked up ({@code carrying}) or let go. */

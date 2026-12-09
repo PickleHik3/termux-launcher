@@ -2,7 +2,7 @@
 status: accepted
 date: 2026-12-05
 amends: 0051 (the one door to the Dock editor), 0044 (the name and the place a Layered photo is made)
-; 2026-12-09 (rule 8: each status item stands in one place)
+amended-by: 0053 (the miniature, the strip of surfaces, the Dock arranged on a board); 2026-12-09 (rule 8: each status item stands in one place)
 ---
 
 # One edit mode

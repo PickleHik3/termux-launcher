@@ -31,7 +31,7 @@ import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
  * The cards of the Dock's things in edit mode, built into a holder from the Dock editor's model: an
- * item's (the Button card, or a block's width), a row's, several items' (Group in pill / Ungroup)
+ * item's (the Button card, or a block's width), a row's, a group's (Ungroup), several items'
  * and the Dock card's grid section. Glyphs in the head: replace and bin, as on a widget's card.
  */
 final class DockThingCards {
@@ -51,6 +51,12 @@ final class DockThingCards {
                 controller::removeSelected));
             return;
         }
+        if (selection.group != null) {
+            com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(selection.group);
+            if (group == null) return;
+            groupStrip(context, holder, group, controller::ungroup);
+            return;
+        }
         DockEdit.Spot single = selection.single();
         if (single != null) {
             DockItem item = controller.itemAt(single);
@@ -59,7 +65,13 @@ final class DockThingCards {
             ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
                 controller::removeSelected);
             if (arranging && !open) {
-                strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
+                // A group packed full has no free cell to take it by: its items offer Ungroup.
+                if (controller.groupAt(single) != null) {
+                    strip(context, holder, item, hasForm(item), toggle, glyph(context, R.drawable.ic_dk_ungroup,
+                        R.string.dock_editor_ungroup, controller::ungroup), replaceGlyph, removeGlyph);
+                } else {
+                    strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
+                }
                 return;
             }
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
@@ -81,14 +93,33 @@ final class DockThingCards {
         int count = selection.items.size();
         LinearLayout column = DockEditorLook.card(context, holder,
             context.getResources().getQuantityString(R.plurals.dock_editor_selected, count, count));
-        boolean pill = controller.selectionIsOnePill();
-        if (pill || controller.canGroupSelection()) {
-            LinearLayout actions = new LinearLayout(context);
-            column.addView(actions);
-            DockEditorLook.chip(context, actions, context.getString(pill ? R.string.dock_editor_ungroup
-                : R.string.dock_editor_group), false, v -> controller.groupOrUngroup());
-        }
         head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
+    }
+
+    /** A selected group's line: its name, its size in cells, and Ungroup. */
+    private static void groupStrip(@NonNull Context context, @NonNull ViewGroup holder,
+                                   @NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull Runnable ungroup) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = DockEditorLook.dp(context, 16);
+        line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
+        TextView title = DockEditorLook.text(context, context.getString(R.string.dock_editor_group), STRIP_NAME_SP);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView dims = DockEditorLook.text(context, context.getString(R.string.dock_editor_size_tag, group.width(),
+            group.lines()), Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
+        dims.setTextColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
+        LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT);
+        dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
+        dimsParams.setMarginEnd(DockEditorLook.dp(context, 12));
+        line.addView(dims, dimsParams);
+        DockEditorLook.chip(context, line, context.getString(R.string.dock_editor_ungroup), false, v -> ungroup.run());
+        holder.addView(line, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /**

@@ -283,8 +283,8 @@ public class DockLayoutTextTest {
         assertEquals(Arrays.asList(1, 3, 4, 6), Arrays.asList(items.get(0).first(), items.get(1).first(),
             items.get(2).first(), items.get(3).first()));
         assertEquals(2, items.get(0).width());
-        assertEquals(Arrays.asList(0, 1, 1, 2), Arrays.asList(items.get(0).pill(), items.get(1).pill(),
-            items.get(2).pill(), items.get(3).pill()));
+        assertEquals(Arrays.asList(new DockGroup(0, 3, 1, 2), new DockGroup(0, 6, 1, 1)),
+            parsed(lines("bar.terminal.row.1", ". a*2 (b c) . (d)")).of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups());
     }
 
     @Test
@@ -292,8 +292,8 @@ public class DockLayoutTextTest {
         List<DockItem> items = parsed(lines("bar.terminal.row.1", "(a b)(c)d"))
             .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
         assertEquals(4, items.size());
-        assertEquals(Arrays.asList(1, 1, 2, 0), Arrays.asList(items.get(0).pill(), items.get(1).pill(),
-            items.get(2).pill(), items.get(3).pill()));
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2), new DockGroup(0, 2, 1, 1)),
+            parsed(lines("bar.terminal.row.1", "(a b)(c)d")).of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups());
     }
 
     @Test
@@ -430,7 +430,7 @@ public class DockLayoutTextTest {
 
     @Test
     public void badRowTokensAreProblemsNamingTheLine() {
-        String[] bad = {"((a))", "(a", "a)", "()", "(a . b)", "a*", "*2", "a*0", "a*b", "a*2*3", "a*99999999999",
+        String[] bad = {"((a))", "(a", "a)", "()", "(a)x0", "a*", "*2", "a*0", "a*b", "a*2*3", "a*99999999999",
             "bad,key", "key*2x"};
         for (String row : bad) {
             DockLayoutText.Result result = parse(lines("bar.terminal.row.1", row));
@@ -672,5 +672,75 @@ public class DockLayoutTextTest {
         DockLayoutText.Result result = DockLayoutText.parse(lines, null, DockNames.INSTANCE);
         assertTrue(result.problems().toString(), result.ok());
         return result.layouts();
+    }
+
+    /** A group is written around the cells it holds, empty ones too, with its height when it is taller than a line. */
+    @Test
+    public void groupsAndDividersReadAndWriteBack() {
+        Map<String, String> lines = lines("bar.terminal.row.1", "(a . b)x2 c divider d",
+            "bar.terminal.row.1.line.2", ". e . divider (f g)");
+        DockLayouts layouts = parsed(lines);
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(2, row.lines());
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 2, 3), new DockGroup(1, 3, 1, 2)), row.trim(0).groups());
+        assertEquals(Arrays.asList(new DockDivider(0, 4), new DockDivider(1, 3)), row.trim(0).dividers());
+        assertEquals(1, row.itemAt(0, 1, 1).line());
+        assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
+        Map<String, String> written = DockLayoutText.format(layouts, null);
+        assertEquals("(a . b)x2 c divider d", written.get("bar.terminal.row.1"));
+        assertEquals(". e . divider (f g)", written.get("bar.terminal.row.1.line.2"));
+        assertEquals(layouts, parsed(written));
+    }
+
+    /** A group of empty cells past the last item is still written, and a page has its own. */
+    @Test
+    public void aGroupOfFreeCellsAndAPagesOwnGroupsAreKept() {
+        DockLayouts layouts = parsed(lines("bar.terminal.row.1", "a . (. .)", "bar.terminal.row.1.page.2", "(b c)"));
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(Arrays.asList(new DockGroup(0, 2, 1, 2)), row.trim(0).groups());
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2)), row.trim(1).groups());
+        Map<String, String> written = DockLayoutText.format(layouts, null);
+        assertEquals("a . (. .)", written.get("bar.terminal.row.1"));
+        assertEquals("(b c)", written.get("bar.terminal.row.1.page.2"));
+    }
+
+    /** A group that cuts an item, or a divider at a row's end, is a problem and nothing is kept. */
+    @Test
+    public void aGroupThatCutsAnItemIsRefused() {
+        assertFalse(parse(lines("bar.terminal.row.1", "(a b)x2", "bar.terminal.row.1.line.2", "c*3")).ok());
+        assertFalse(parse(lines("bar.terminal.row.1", "divider a")).ok());
+        assertFalse(parse(lines("bar.terminal.row.1", "(a b)x2")).ok());
+        assertTrue(parse(lines("bar.terminal.row.1", "(a b)x2", "bar.terminal.row.1.line.2", "c d")).ok());
+    }
+
+    /** What is wrong in the top row is said at its own line, which has no number. */
+    @Test
+    public void aProblemInTheTopRowNamesItsLine() {
+        DockLayoutText.Result result = parse(lines("bar.home.row.1", "apps*8", "bar.home.top", "clock*2 . cpu*0"));
+        assertFalse(result.ok());
+        assertEquals("bar.home.top", result.problems().get(0).id());
+        result = parse(lines("bar.home.row.1", "apps*8", "bar.home.top", "clock*2 clock*2"));
+        assertFalse(result.ok());
+        for (DockLayoutText.Problem problem : result.problems()) assertEquals("bar.home.top", problem.id());
+    }
+
+    /** A divider after the last item is written with the cell it stands before, and comes back. */
+    @Test
+    public void aDividerAfterTheLastItemIsKept() {
+        DockLayouts layouts = parsed(lines("bar.terminal.row.1", "esc divider ."));
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(Collections.singletonList(new DockDivider(0, 1)), row.trim(0).dividers());
+        assertEquals("esc divider .", DockLayoutText.format(layouts).get("bar.terminal.row.1"));
+    }
+
+    /** A button a user named divider keeps the word: the row still holds the button. */
+    @Test
+    public void aButtonNamedDividerIsStillAButton() {
+        DockLayouts layouts = parsed(lines("bar.terminal.row.1", "esc divider tab",
+            "bar.button.divider", "type \"---\", label \"Divider\""));
+        DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertEquals(3, row.itemsOf(0).size());
+        assertTrue(row.trim(0).dividers().isEmpty());
+        assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
     }
 }

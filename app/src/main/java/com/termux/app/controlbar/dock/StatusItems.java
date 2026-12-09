@@ -193,31 +193,45 @@ public final class StatusItems {
 
     /**
      * Home's layout after the one place status stood in ({@code bar.status_place}) went: on top,
-     * the status items of the first row holding any move to the top row, in their cells; hidden,
-     * those items are let go (the table offers them again); in the Dock, nothing moves. A row left
-     * empty goes with them. The same layout when nothing moves.
+     * the status items of every row move to the top row, in their cells (a second row's items
+     * take the cells the first left free, and a part already up there stays in its first place);
+     * hidden, they are let go (the table offers them again); in the Dock, nothing moves. A row
+     * left empty goes with them. The same layout when nothing moves.
      */
     @NonNull
     public static DockLayout placed(@NonNull DockLayout home, boolean top, boolean hidden) {
         if ((!top && !hidden) || !top(home).isEmpty()) return home;
-        List<DockRow> rows = home.rows();
-        for (int r = 0; r < rows.size(); r++) {
-            DockRow row = rows.get(r);
-            List<DockItem> page = row.itemsOf(0);
-            List<DockItem> status = new ArrayList<>();
-            List<DockItem> rest = new ArrayList<>();
-            for (DockItem item : page) {
-                if (item.isBlock() && item.block().isStatus()) status.add(item.withLine(0).withHeight(1).withPill(DockItem.NO_PILL));
-                else rest.add(item);
+        List<DockRow> next = new ArrayList<>();
+        List<DockItem> status = new ArrayList<>();
+        boolean moved = false;
+        for (DockRow row : home.rows()) {
+            if (row.isTop()) {
+                next.add(row);
+                continue;
             }
-            if (status.isEmpty()) continue;
-            List<DockRow> next = new ArrayList<>(rows);
+            List<DockItem> rest = new ArrayList<>();
+            boolean had = false;
+            for (DockItem item : row.itemsOf(0)) {
+                if (!item.isBlock() || !item.block().isStatus()) {
+                    rest.add(item);
+                    continue;
+                }
+                had = true;
+                DockItem up = item.withLine(0).withHeight(1);
+                boolean fits = true;
+                for (DockItem taken : status) fits &= taken.block() != up.block() && !taken.overlaps(up);
+                if (fits) status.add(up);
+            }
+            if (!had) {
+                next.add(row);
+                continue;
+            }
+            moved = true;
             DockRow kept = row.withPage(0, rest);
-            if (kept.isEmpty()) next.remove(r);
-            else next.set(r, kept);
-            DockLayout out = home.withRows(next);
-            return top ? withTop(out, status) : out;
+            if (!kept.isEmpty()) next.add(kept);
         }
-        return home;
+        if (!moved) return home;
+        DockLayout out = home.withRows(next);
+        return top ? withTop(out, status) : out;
     }
 }

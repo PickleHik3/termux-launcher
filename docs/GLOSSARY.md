@@ -451,8 +451,8 @@ mode, key set, target
 One cell or more of a **Dock layout** that does one thing on a tap: sends a key or a combination,
 arms a modifier, types text (a command is text plus Enter into the window in front), runs a launcher
 action, opens an app, or opens the text field (one line typed with the phone's own keyboard). A key
-keeps Termux's gestures: a swipe up for its second key, hold to repeat or to lock. Buttons can be
-grouped under a pill, which is drawn and nothing more. Under Terl this is what an extra key is.
+keeps Termux's gestures: a swipe up for its second key, hold to repeat or to lock. Buttons can
+stand on a **group**'s plate. Under Terl this is what an extra key is.
 _Avoid_: extra key (v1's strip), Dock item (v1's launcher actions in the apps row), tool (the
 action kind only), tile, macro (say a Text button)
 
@@ -462,6 +462,19 @@ Dock, the way widgets are. The layout edited is the one of the page in front; th
 apps link stands in the head of the Dock card's **Layout tab**. Settings > Dock layout opens the
 Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor, Layout editor (a different thing)
+
+**Group** (ADR 0051 as amended 2026-12-09):
+A rectangle of cells of a **Dock layout**, in one row or across rows that show together, drawn as
+one plate. It holds nothing itself: what stands in its cells belongs to it, so an item moved off
+the plate leaves the group and the plate moved carries all that stands on it. Made with the Layout
+tab's Group tool by one drag across cells; taken apart with Ungroup. Groups do not overlap. A
+layout saved with a pill reads as a one-row group. Code: `DockGroup`, `DockTrim`.
+_Avoid_: pill (the old one-row drawing; also the dictation pill and the Home pill), cluster
+
+**Divider** (ADR 0051 as amended 2026-12-09):
+A short rule on the line between two cells of a **Dock layout**'s row, placed with the Layout
+tab's Divider tool and taken away by a tap with the tool on. It takes no cell. Code: `DockDivider`.
+_Avoid_: separator, pane divider (the border between two panes is another thing)
 
 **Status item** (ADR 0051 and 0052 as amended 2026-12-09):
 One part of status the Dock editor places like a button: the Place chip, the Window marks, CPU,

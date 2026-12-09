@@ -122,21 +122,6 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void aPillsItemsMustBeNeighboursInOneRow() {
-        assertFalse(check(layout(always(key("a", 0, 1, 1), key("b", 1, 1, 1), key("c", 2, 1, 2)))).isProblem());
-        // An empty cell inside the pill.
-        assertEquals(DockLimits.Reason.PILL_NOT_NEIGHBOURS,
-            check(layout(always(key("a", 0, 1, 1), key("b", 2, 1, 1)))).reason());
-        // Another item between the pill's items.
-        assertEquals(DockLimits.Reason.PILL_NOT_NEIGHBOURS,
-            check(layout(always(key("a", 0, 1, 1), key("b", 1), key("c", 2, 1, 1)))).reason());
-        // One pill number on two pages is two pills: each page is checked alone.
-        DockRow pages = row(DockRow.Show.ALWAYS, false, key("a", 0, 1, 1), key("b", 1, 1, 1))
-            .withPage(1, DockTestKit.items(key("c", 4, 1, 1), key("d", 5, 1, 1)));
-        assertFalse(check(layout(pages)).isProblem());
-    }
-
-    @Test
     public void anActThatCannotBeStoredIsRefused() {
         assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(key("two words", 0)))).reason());
         assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(key("", 0)))).reason());

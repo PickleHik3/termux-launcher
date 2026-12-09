@@ -19,6 +19,11 @@ import java.util.Locale;
  */
 public final class DockButtonLook {
 
+    /** A divider: how wide its rule is, how far short of its line's top and bottom it stops, and its ink's alpha. */
+    static final float DIVIDER_WIDTH_DP = 1.5f;
+    static final float DIVIDER_INSET_DP = 12f;
+    static final float DIVIDER_ALPHA = 0.35f;
+
     /** The plate's height inside a row, dp, and its corners. */
     public static final float PLATE_DP = 38f;
     public static final float PLATE_CORNER_DP = 12f;

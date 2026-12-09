@@ -61,6 +61,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The corner handle's name in a {@link Handle}: width and, where the kind may be tall, height. */
     static final String HANDLE_CORNER = "corner";
     private static final String ROW_PREFIX = ThingIds.DOCK_ITEM_PREFIX + "row:";
+    /** A group: the rectangle's plate, taken by a cell of it that holds nothing. */
+    public static final String KIND_GROUP = "dock-group";
+    private static final String GROUP_PREFIX = ThingIds.DOCK_ITEM_PREFIX + "group:";
 
     /** What the Dock's things need from edit mode. */
     public interface EditMode {
@@ -180,8 +183,28 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The spot an item id names, or null for any other id. */
     @Nullable
     public static DockEdit.Spot spotOf(@Nullable String id) {
-        if (id == null || !id.startsWith(ThingIds.DOCK_ITEM_PREFIX) || id.startsWith(ROW_PREFIX)) return null;
-        String[] parts = id.substring(ThingIds.DOCK_ITEM_PREFIX.length()).split("\\.");
+        if (id == null || !id.startsWith(ThingIds.DOCK_ITEM_PREFIX) || id.startsWith(ROW_PREFIX)
+            || id.startsWith(GROUP_PREFIX)) {
+            return null;
+        }
+        return parse(id.substring(ThingIds.DOCK_ITEM_PREFIX.length()));
+    }
+
+    /** The id of the group whose first cell is {@code first}. */
+    @NonNull
+    public static String groupId(@NonNull DockEdit.Spot first) {
+        return GROUP_PREFIX + first.row + "." + first.page + "." + first.first + "." + first.line;
+    }
+
+    /** The first cell of the group a group id names, or null for any other id. */
+    @Nullable
+    public static DockEdit.Spot groupOf(@Nullable String id) {
+        return id == null || !id.startsWith(GROUP_PREFIX) ? null : parse(id.substring(GROUP_PREFIX.length()));
+    }
+
+    @Nullable
+    private static DockEdit.Spot parse(@NonNull String numbers) {
+        String[] parts = numbers.split("\\.");
         if (parts.length != 3 && parts.length != 4) return null;
         try {
             return DockEdit.Spot.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
@@ -205,6 +228,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @NonNull
     static List<String> idsOf(@NonNull Selection selection) {
         if (selection.row >= 0) return Collections.singletonList(rowId(selection.row));
+        if (selection.group != null) return Collections.singletonList(groupId(selection.group));
         List<String> ids = new ArrayList<>(selection.items.size());
         for (DockEdit.Spot spot : selection.items) ids.add(itemId(spot));
         return ids;
@@ -217,6 +241,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         for (String id : selection.ids()) {
             int row = rowOf(id);
             if (row >= 0) return Selection.row(row);
+            DockEdit.Spot group = groupOf(id);
+            if (group != null) return Selection.group(group);
             DockEdit.Spot spot = spotOf(id);
             if (spot != null) items.add(spot);
         }
@@ -451,6 +477,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
         if (controller == null || gestures == null || !controller.isOpen()) return null;
+        // With a tool on, every touch on the board is the tool's: the overlay takes it.
+        if (controller.tool() != DockEditorController.Tool.NONE) return null;
         mPressAt = android.os.SystemClock.uptimeMillis();
         origin();
         DockEditorOverlay overlay = mOverlay;
@@ -460,8 +488,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
         Target target = gestures.hit(geometry(), Selection.NONE, x - mAt[0], y - mAt[1]);
         if (target.kind == Kind.ROW_HANDLE) return rowThing(target.row);
+        if (target.kind == Kind.EMPTY_CELL && mArranging) {
+            // A free cell of a group is its plate: a tap selects the group, a hold carries it.
+            DockEdit.Spot first = groupFirst(controller, target.row, target.line, target.cell);
+            return first == null ? null : groupThing(first);
+        }
         if (target.kind != Kind.ITEM || target.item == null) return null;
-        // The status bar's reserved cells are neither selected nor moved.
         return itemThing(target.item.spot);
     }
 
@@ -471,6 +503,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         DockEditorGestures gestures = mGestures;
         if (controller == null || gestures == null || !controller.isOpen()) return null;
+        if (controller.tool() != DockEditorController.Tool.NONE) return null;
         DockEdit.Spot single = controller.selection().single();
         if (single == null || !selection.contains(itemId(single))) return null;
         origin();
@@ -490,13 +523,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The Dock's things are carried only after a hold: a swipe or a slip over a key moves nothing. */
     @Override
     public boolean carriesOnHold(@NonNull Thing thing) {
-        return spotOf(thing.id) != null;
+        return spotOf(thing.id) != null || groupOf(thing.id) != null;
     }
 
     /** The hold fired on a key: a tick, so the finger knows it is picked up. */
     @Override
     public void held(@NonNull Thing thing) {
-        if (mOverlay != null && spotOf(thing.id) != null) mOverlay.tick();
+        if (mOverlay != null && (spotOf(thing.id) != null || groupOf(thing.id) != null)) mOverlay.tick();
     }
 
     @Override
@@ -509,7 +542,34 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             for (Item item : row.items) {
                 out.add(itemThing(item.spot));
             }
+            if (!mArranging || row.index >= controller.layout().rows().size()) continue;
+            for (com.termux.app.controlbar.dock.DockGroup group
+                : controller.layout().rows().get(row.index).trim(row.page).groups()) {
+                out.add(groupThing(DockEdit.Spot.of(row.index, row.page, group.first(), group.line())));
+            }
         }
+    }
+
+    /** The first cell of the group covering {@code cell} on {@code line} of row {@code row}'s page in front, or null. */
+    @Nullable
+    private DockEdit.Spot groupFirst(@NonNull DockEditorController controller, int row, int line, int cell) {
+        DockEditorStage.Row shown = geometry().row(row);
+        if (shown == null) return null;
+        com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(DockEdit.Spot.of(row, shown.page, cell, line));
+        return group == null ? null : DockEdit.Spot.of(row, shown.page, group.first(), group.line());
+    }
+
+    @NonNull
+    private Thing groupThing(@NonNull DockEdit.Spot first) {
+        Context context = context();
+        String label = context == null ? "Group" : context.getString(R.string.dock_editor_group);
+        return new Thing(groupId(first), KIND_GROUP, ThingIds.DOCK, label, () -> {
+            DockEditorController controller = mController;
+            com.termux.app.controlbar.dock.DockGroup group = controller == null ? null : controller.groupAt(first);
+            DockEditorStage.Box box = group == null ? null : DockEditorGestures.cellsBox(geometry(), first.row,
+                group.line(), group.first(), group.lines(), group.width());
+            return box == null ? null : box(box);
+        });
     }
 
     @NonNull
@@ -573,6 +633,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         origin();
         float lx = x - mAt[0];
         float ly = y - mAt[1];
+        DockEdit.Spot group = groupOf(thing.id);
+        if (group != null) return beginGroupCarry(group, lx, ly);
         int row = rowOf(thing.id);
         if (row >= 0) {
             return overlay.beginDriven(new Target(Kind.ROW_HANDLE, row, -1, null), Drag.MOVE_ROW, lx, ly);
@@ -590,7 +652,75 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void move(float x, float y) {
         if (mOverlay == null) return;
         origin();
+        if (mGroupCarried != null) {
+            carryGroup(x - mAt[0], y - mAt[1]);
+            return;
+        }
         mOverlay.dragDriven(x - mAt[0], y - mAt[1]);
+    }
+
+    // A group carried by its plate: where it was taken, and where it would land now.
+    @Nullable private DockEdit.Spot mGroupCarried;
+    private int mGroupGrabLines;
+    private int mGroupGrabCells;
+    private int mGroupToRow = -1;
+    private int mGroupToLine;
+    private int mGroupToFirst;
+    private boolean mGroupFits;
+    private final int[] mGroupLine = new int[1];
+
+    private boolean beginGroupCarry(@NonNull DockEdit.Spot first, float lx, float ly) {
+        DockEditorController controller = mController;
+        DockEditorOverlay overlay = mOverlay;
+        if (controller == null || overlay == null || controller.groupAt(first) == null) return false;
+        Geometry geometry = geometry();
+        Target under = DockEditorGestures.cellTarget(geometry, overlay.boardX(lx, ly), overlay.boardY(lx, ly));
+        int origin = DockEditorGestures.lineIndex(geometry, first.row, first.line);
+        if (origin < 0) return false;
+        mGroupCarried = first;
+        mGroupGrabLines = under == null ? 0 : DockEditorGestures.lineIndex(geometry, under.row, under.line) - origin;
+        mGroupGrabCells = under == null ? 0 : under.cell - first.first;
+        mGroupToRow = -1;
+        mGroupFits = false;
+        carryGroup(lx, ly);
+        return true;
+    }
+
+    private void carryGroup(float lx, float ly) {
+        DockEditorController controller = mController;
+        DockEditorOverlay overlay = mOverlay;
+        DockEdit.Spot first = mGroupCarried;
+        com.termux.app.controlbar.dock.DockGroup group = controller == null || first == null ? null : controller.groupAt(first);
+        if (overlay == null || group == null) return;
+        Geometry geometry = geometry();
+        Target under = DockEditorGestures.cellTarget(geometry, overlay.boardX(lx, ly), overlay.boardY(lx, ly));
+        DockEditorStage.Row row = under == null ? null : DockEditorGestures.rowOfLine(geometry,
+            DockEditorGestures.lineIndex(geometry, under.row, under.line) - mGroupGrabLines, mGroupLine);
+        if (row == null) {
+            mGroupToRow = -1;
+            mGroupFits = false;
+            overlay.setGroupAim(null, false);
+            return;
+        }
+        int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, controller.layout().cells() - group.width()));
+        if (row.index == mGroupToRow && mGroupLine[0] == mGroupToLine && toFirst == mGroupToFirst) return;
+        mGroupToRow = row.index;
+        mGroupToLine = mGroupLine[0];
+        mGroupToFirst = toFirst;
+        mGroupFits = controller.canMoveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
+        overlay.setGroupAim(DockEditorGestures.cellsBox(geometry, mGroupToRow, mGroupToLine, mGroupToFirst,
+            group.lines(), group.width()), mGroupFits);
+    }
+
+    /** Lets the carried group go: it lands where it fits, and stays where it was when it does not. */
+    private void endGroupCarry(boolean canceled) {
+        DockEdit.Spot first = mGroupCarried;
+        mGroupCarried = null;
+        if (mOverlay != null) mOverlay.setGroupAim(null, false);
+        DockEditorController controller = mController;
+        if (canceled || first == null || controller == null || mGroupToRow < 0) return;
+        // A refusal is said in the Dock's own words by the step itself.
+        controller.moveGroup(first, mGroupToRow, mGroupToLine, mGroupToFirst);
     }
 
     @Override
@@ -600,6 +730,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void endMove(boolean canceled) {
+        if (mGroupCarried != null) {
+            endGroupCarry(canceled);
+            return;
+        }
         endDrag(canceled);
     }
 
@@ -1181,6 +1315,21 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public int tool() {
+        DockEditorController controller = mController;
+        return controller == null ? TOOL_NONE : controller.tool() == DockEditorController.Tool.GROUP ? TOOL_GROUP
+            : controller.tool() == DockEditorController.Tool.DIVIDER ? TOOL_DIVIDER : TOOL_NONE;
+    }
+
+    @Override
+    public void setTool(int tool) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        controller.setTool(tool == TOOL_GROUP ? DockEditorController.Tool.GROUP
+            : tool == TOOL_DIVIDER ? DockEditorController.Tool.DIVIDER : DockEditorController.Tool.NONE);
+    }
+
+    @Override
     public int freeCells() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return 0;
@@ -1219,6 +1368,12 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** A row's card: Shows, On every page; bin. */
     @NonNull
     public ThingCard rowCard() {
+        return new HolderCard();
+    }
+
+    /** A selected group's card: its line with Ungroup. */
+    @NonNull
+    public ThingCard groupCard() {
         return new HolderCard();
     }
 

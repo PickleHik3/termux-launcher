@@ -19,8 +19,8 @@ import java.util.Objects;
  * each line as a row of the grid, and an item may be several lines tall. Show, every page and the
  * pages belong to the band, so a tall item never straddles lines that show or turn differently.
  *
- * <p>Each page is kept sorted by line, then first cell, and its pills are numbered 1, 2, ... in order of
- * appearance, so two arrangements that look alike are equal and a row reads back from its line.
+ * <p>Each page is kept sorted by line, then first cell, and wears its own groups and dividers
+ * ({@link DockTrim}), so two arrangements that look alike are equal and a row reads back from its line.
  * Pages are 0-based here ({@code .page.2} in a line is index 1).
  */
 public final class DockRow {
@@ -49,6 +49,8 @@ public final class DockRow {
     };
 
     private final List<List<DockItem>> mPages;
+    /** One per page: the page's groups and dividers. */
+    private final List<DockTrim> mTrims;
     private final Show mShow;
     private final boolean mEveryPage;
     private final int mLines;
@@ -62,10 +64,31 @@ public final class DockRow {
     }
 
     public DockRow(@NonNull List<List<DockItem>> pages, @NonNull Show show, boolean everyPage, int lines) {
+        this(pages, Collections.<DockTrim>emptyList(), show, everyPage, lines);
+    }
+
+    /**
+     * {@code trims} holds each page's groups and dividers, page by page; a page past its end has
+     * none. An item that still carries a pill number (the saved format before groups) gives its
+     * pill to the page as a one-line group and stands under no number after.
+     */
+    public DockRow(@NonNull List<List<DockItem>> pages, @NonNull List<DockTrim> trims, @NonNull Show show,
+                   boolean everyPage, int lines) {
         List<List<DockItem>> own = new ArrayList<>(Math.max(1, pages.size()));
-        for (List<DockItem> page : pages) own.add(tidy(page));
-        if (own.isEmpty()) own.add(Collections.<DockItem>emptyList());
+        List<DockTrim> ownTrims = new ArrayList<>(Math.max(1, pages.size()));
+        for (int p = 0; p < pages.size(); p++) {
+            List<DockItem> sorted = new ArrayList<>(pages.get(p));
+            Collections.sort(sorted, BY_FIRST_CELL);
+            DockTrim trim = p < trims.size() && trims.get(p) != null ? trims.get(p) : DockTrim.NONE;
+            ownTrims.add(trim.plus(pillsAsGroups(sorted)));
+            own.add(Collections.unmodifiableList(sorted));
+        }
+        if (own.isEmpty()) {
+            own.add(Collections.<DockItem>emptyList());
+            ownTrims.add(DockTrim.NONE);
+        }
         mPages = Collections.unmodifiableList(own);
+        mTrims = Collections.unmodifiableList(ownTrims);
         mShow = show;
         mEveryPage = everyPage;
         mLines = lines;
@@ -77,22 +100,24 @@ public final class DockRow {
         return new DockRow(Collections.singletonList(items), show, everyPage);
     }
 
+    /**
+     * The groups the pill numbers in {@code sorted} stand for, one per number over the cells its
+     * items cover; the numbers are taken off the items in place.
+     */
     @NonNull
-    private static List<DockItem> tidy(@NonNull List<DockItem> page) {
-        List<DockItem> sorted = new ArrayList<>(page);
-        Collections.sort(sorted, BY_FIRST_CELL);
-        Map<Integer, Integer> renumbered = new HashMap<>();
+    private static DockTrim pillsAsGroups(@NonNull List<DockItem> sorted) {
+        Map<Integer, DockGroup> byPill = null;
         for (int i = 0; i < sorted.size(); i++) {
             DockItem item = sorted.get(i);
             if (item.pill() == DockItem.NO_PILL) continue;
-            Integer number = renumbered.get(item.pill());
-            if (number == null) {
-                number = renumbered.size() + 1;
-                renumbered.put(item.pill(), number);
-            }
-            if (number != item.pill()) sorted.set(i, item.withPill(number));
+            if (byPill == null) byPill = new HashMap<>();
+            DockGroup group = byPill.get(item.pill());
+            byPill.put(item.pill(), group == null
+                ? new DockGroup(item.line(), item.first(), item.height(), item.width()) : group.grownOver(item));
+            sorted.set(i, item.withPill(DockItem.NO_PILL));
         }
-        return Collections.unmodifiableList(sorted);
+        if (byPill == null) return DockTrim.NONE;
+        return DockTrim.of(new ArrayList<>(byPill.values()), Collections.<DockDivider>emptyList());
     }
 
     /** Every page, at least one; the row's own pages even when {@link #everyPage()} ignores them. */
@@ -116,15 +141,43 @@ public final class DockRow {
         return mLines;
     }
 
+    /** The groups and dividers of the row's own {@code page} (0-based); none past its last. */
+    @NonNull
+    public DockTrim trim(int page) {
+        return page < 0 || page >= mTrims.size() ? DockTrim.NONE : mTrims.get(page);
+    }
+
+    /** What the Dock's {@code page} wears: as {@link #itemsOf}, a row that stays gives its page 1's. */
+    @NonNull
+    public DockTrim trimOf(int page) {
+        return trim(mEveryPage ? 0 : page);
+    }
+
+    /** Whether any page wears a group or a divider. */
+    public boolean hasTrim() {
+        for (DockTrim trim : mTrims) if (!trim.isEmpty()) return true;
+        return false;
+    }
+
+    /** This row with {@code trim} as what its own {@code page} wears; the page must be there. */
+    @NonNull
+    public DockRow withTrim(int page, @NonNull DockTrim trim) {
+        if (page < 0 || page >= mPages.size()) return this;
+        List<DockTrim> trims = new ArrayList<>(mTrims);
+        trims.set(page, trim);
+        return new DockRow(mPages, trims, mShow, mEveryPage, mLines);
+    }
+
     /** Whether no page holds an item. */
     public boolean isEmpty() {
         for (List<DockItem> page : mPages) if (!page.isEmpty()) return false;
         return true;
     }
 
-    /** Whether an item on any page covers both line {@code line - 1} and line {@code line} ({@link DockCells#crosses}). */
+    /** Whether an item or a group on any page covers both line {@code line - 1} and line {@code line} ({@link DockCells#crosses}). */
     public boolean crosses(int line) {
         for (List<DockItem> page : mPages) if (DockCells.crosses(page, line)) return true;
+        for (DockTrim trim : mTrims) if (trim.crosses(line)) return true;
         return false;
     }
 
@@ -152,23 +205,17 @@ public final class DockRow {
     public DockRow joinedWith(@NonNull DockRow below) {
         int pages = Math.max(mPages.size(), below.mPages.size());
         List<List<DockItem>> joined = new ArrayList<>(pages);
+        List<DockTrim> trims = new ArrayList<>(pages);
         for (int p = 0; p < pages; p++) {
             List<DockItem> items = new ArrayList<>();
-            int shift = 0;
-            if (p < mPages.size()) {
-                items.addAll(mPages.get(p));
-                for (DockItem item : mPages.get(p)) shift = Math.max(shift, item.pill());
-            }
+            if (p < mPages.size()) items.addAll(mPages.get(p));
             if (p < below.mPages.size()) {
-                // Pill numbers stay apart: the lower row's follow the upper row's.
-                for (DockItem item : below.mPages.get(p)) {
-                    DockItem moved = item.withLine(item.line() + mLines);
-                    items.add(item.pill() == DockItem.NO_PILL ? moved : moved.withPill(item.pill() + shift));
-                }
+                for (DockItem item : below.mPages.get(p)) items.add(item.withLine(item.line() + mLines));
             }
             joined.add(items);
+            trims.add(trim(p).plus(below.trim(p).shifted(mLines)));
         }
-        return new DockRow(joined, mShow, mEveryPage, mLines + below.mLines);
+        return new DockRow(joined, trims, mShow, mEveryPage, mLines + below.mLines);
     }
 
     /** Whether {@code other} shows and turns as this row does, so the two may be one band. */
@@ -215,7 +262,9 @@ public final class DockRow {
             }
             pages.add(items);
         }
-        return new DockRow(pages, mShow, mEveryPage, to - from);
+        List<DockTrim> trims = new ArrayList<>(mTrims.size());
+        for (DockTrim trim : mTrims) trims.add(trim.slice(from, to));
+        return new DockRow(pages, trims, mShow, mEveryPage, to - from);
     }
 
     /** How many pages the row turns through: 1 when it stays on every page. */
@@ -272,12 +321,12 @@ public final class DockRow {
 
     @NonNull
     public DockRow withShow(@NonNull Show show) {
-        return new DockRow(mPages, show, mEveryPage, mLines);
+        return new DockRow(mPages, mTrims, show, mEveryPage, mLines);
     }
 
     @NonNull
     public DockRow withEveryPage(boolean everyPage) {
-        return new DockRow(mPages, mShow, everyPage, mLines);
+        return new DockRow(mPages, mTrims, mShow, everyPage, mLines);
     }
 
     /** This row with {@code items} as page {@code page}; a page past the last adds pages. */
@@ -286,19 +335,30 @@ public final class DockRow {
         List<List<DockItem>> pages = new ArrayList<>(mPages);
         while (pages.size() <= page) pages.add(Collections.<DockItem>emptyList());
         pages.set(page, items);
-        return new DockRow(pages, mShow, mEveryPage, mLines);
+        return new DockRow(pages, mTrims, mShow, mEveryPage, mLines);
     }
 
     /** This row with {@code pages} as its pages, keeping its marks and its height in lines. */
     @NonNull
     public DockRow withPages(@NonNull List<List<DockItem>> pages) {
-        return new DockRow(pages, mShow, mEveryPage, mLines);
+        return new DockRow(pages, mTrims.subList(0, Math.min(mTrims.size(), pages.size())), mShow, mEveryPage, mLines);
+    }
+
+    /** This row without page {@code page}, each page left keeping its own groups and dividers. */
+    @NonNull
+    public DockRow withoutPage(int page) {
+        if (page < 0 || page >= mPages.size()) return this;
+        List<List<DockItem>> pages = new ArrayList<>(mPages);
+        pages.remove(page);
+        List<DockTrim> trims = new ArrayList<>(mTrims);
+        if (page < trims.size()) trims.remove(page);
+        return new DockRow(pages, trims, mShow, mEveryPage, mLines);
     }
 
     /** This row {@code lines} lines tall. */
     @NonNull
     public DockRow withLines(int lines) {
-        return new DockRow(mPages, mShow, mEveryPage, lines);
+        return new DockRow(mPages, mTrims, mShow, mEveryPage, lines);
     }
 
     @Override
@@ -306,17 +366,17 @@ public final class DockRow {
         if (!(other instanceof DockRow)) return false;
         DockRow that = (DockRow) other;
         return mShow == that.mShow && mEveryPage == that.mEveryPage && mLines == that.mLines
-            && mPages.equals(that.mPages);
+            && mPages.equals(that.mPages) && mTrims.equals(that.mTrims);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mPages, mShow, mEveryPage, mLines);
+        return Objects.hash(mPages, mTrims, mShow, mEveryPage, mLines);
     }
 
     @Override
     public String toString() {
         return "DockRow{" + mShow + (mEveryPage ? ", every page" : "") + (mLines == 1 ? "" : ", " + mLines + " lines")
-            + " " + mPages + "}";
+            + " " + mPages + (hasTrim() ? " " + mTrims : "") + "}";
     }
 }
