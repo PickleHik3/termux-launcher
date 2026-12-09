@@ -218,6 +218,20 @@ final class TopStatusBarView extends View {
     }
 
     /** The history and facts a wide reading's one-line form reads, as the Dock's. */
+    /** The clock's face and words for its larger forms, made with the first face told. */
+    @Nullable private DockClockArt mClockArt;
+
+    /** The face the clock wears from two lines tall ({@code dock.clock_face}). */
+    void setClockFace(@NonNull String face) {
+        if (mClockArt == null) {
+            mClockArt = new DockClockArt(getContext());
+            mReadingDrawer.setClockArt(mClockArt);
+        }
+        if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
+        mClockArt.setFace(face);
+        invalidate();
+    }
+
     void setFahrenheit(boolean fahrenheit) {
         mReadingDrawer.setFahrenheit(fahrenheit);
     }

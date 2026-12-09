@@ -129,7 +129,9 @@ final class DockThingCards {
     static boolean hasForm(@NonNull DockItem item) {
         if (!item.isBlock()) return true;
         DockBlock block = item.block();
-        return block == DockBlock.PINNED_APPS || block == DockBlock.STATUS || block == DockBlock.READINGS;
+        return block == DockBlock.PINNED_APPS || block == DockBlock.STATUS || block == DockBlock.READINGS
+            // A clock two rows tall wears a face, picked in its form.
+            || (block == DockBlock.CLOCK && item.height() > 1);
     }
 
     /** The chevron that says the strip opens its form (down), or closes it (up). */
@@ -197,10 +199,46 @@ final class DockThingCards {
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
+        if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, column, editMode);
         if (item.block() == DockBlock.PINNED_APPS) {
             azOption(context, column, controller, spot);
             moveInto(column, editMode.appsRows());
         }
+    }
+
+    /**
+     * The clock's Face row, once it stands two rows tall and so wears one: the Clock widget's eight
+     * faces on one line that scrolls sideways under the label. A pick is one step of the visit.
+     */
+    private static void clockFace(@NonNull Context context, @NonNull LinearLayout column,
+                                  @NonNull DockThings.EditMode editMode) {
+        String chosen = editMode.clockFace();
+        if (chosen == null) return;
+        TextView name = DockEditorLook.text(context, context.getString(R.string.dock_clock_face), 15);
+        name.setPadding(0, DockEditorLook.dp(context, EditSurfaceLook.ROW_GAP_DP), 0, DockEditorLook.dp(context, 4));
+        column.addView(name);
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        scroll.addView(chips);
+        column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        View picked = null;
+        for (String key : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .TERL_DOCK_CLOCK_FACES) {
+            com.termux.app.launcher.widget.builtin.ClockFace face =
+                com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key);
+            if (face == null) continue;
+            View chip = DockEditorLook.chip(context, chips, context.getString(face.label), key.equals(chosen),
+                v -> editMode.setClockFace(key));
+            if (key.equals(chosen)) picked = chip;
+        }
+        // The chosen face is in view when the card opens, however far along the line it is.
+        View show = picked;
+        if (show != null) scroll.post(() -> scroll.requestChildRectangleOnScreen(chips,
+            new android.graphics.Rect(show.getLeft(), 0, show.getRight(), show.getHeight()), true));
     }
 
     /** The Apps row's A–Z option: on while the A–Z strip sits right under its row. */

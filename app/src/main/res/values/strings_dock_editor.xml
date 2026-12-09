@@ -189,6 +189,8 @@
     <string name="dock_refusal_no_room_height">Something below is in the way. Move it to make room.</string>
     <string name="dock_refusal_one_row_least">It must be at least one row tall.</string>
     <string name="dock_refusal_one_row_tall">This stays one row tall.</string>
+    <string name="dock_clock_face">Face</string>
+    <string name="dock_clock_next_alarm">Alarm %1$s</string>
     <string name="dock_item_gpu_needs_backend">GPU needs Shizuku or root on this phone</string>
     <string name="dock_refusal_most_rows_tall">This stands at most %1$d rows tall.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>

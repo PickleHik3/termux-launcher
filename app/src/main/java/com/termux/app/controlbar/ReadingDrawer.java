@@ -809,11 +809,76 @@ final class ReadingDrawer {
             case READING_DETAIL:
                 drawReadingDetail(canvas, block, cell, glyphs);
                 break;
+            case CLOCK_DATE_LINE:
+                drawClockDateLine(canvas, cell, clock);
+                break;
+            case CLOCK_FACE:
+            case CLOCK_FACE_DATE:
+            case CLOCK_FULL:
+                drawClockFace(canvas, cell, form);
+                break;
             default:
                 break;
         }
         canvas.restoreToCount(saved);
     }
+
+    /** The clock's face, date and alarm; null in a bar that has none, which then draws the time alone. */
+    @Nullable private DockClockArt mClockArt;
+
+    void setClockArt(@Nullable DockClockArt art) {
+        mClockArt = art;
+    }
+
+    /** One line, four cells: the time, then the date in the caption's size, centred as a pair. */
+    private void drawClockDateLine(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull String clock) {
+        DockClockArt art = mClockArt;
+        if (art == null) {
+            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            return;
+        }
+        art.setTime(System.currentTimeMillis(), false);
+        float value = mKit.sp(BarType.READING_SP);
+        float caption = value * 0.8f;
+        float gap = dp(ReadingGlyphLayout.GAP_DP) * 2f;
+        float timeWidth = wordsWidth(clock, value, mKit.readingFace);
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP) - timeWidth - gap;
+        String date = room <= 0f ? "" : fittedWords(art.date(), room, caption, mKit.labelFace);
+        float dateWidth = date.isEmpty() ? 0f : gap + wordsWidth(date, caption, mKit.labelFace);
+        float left = cell.centerX() - (timeWidth + dateWidth) / 2f;
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
+        drawWords(canvas, clock, left, cell.centerY() - wordsHeight(value, mKit.readingFace) / 2f, value,
+            mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+        mText.setFontFeatureSettings(was);
+        drawWords(canvas, date, left + timeWidth + gap, cell.centerY() - wordsHeight(caption, mKit.labelFace) / 2f,
+            caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+    }
+
+    /**
+     * Two lines and taller: the face picked, filling the box; from four cells the date under it,
+     * and at five cells and three lines the date with the next alarm.
+     */
+    private void drawClockFace(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form) {
+        DockClockArt art = mClockArt;
+        if (art == null) return;
+        boolean full = form == DockItemForm.Form.CLOCK_FULL;
+        art.setTime(System.currentTimeMillis(), full);
+        float pad = dp(ITEM_PAD_DP) * 2f;
+        float caption = mKit.sp(BarType.READING_SP) * 0.8f;
+        String words = form == DockItemForm.Form.CLOCK_FACE ? "" : full ? art.dateAndAlarm() : art.date();
+        float wordsLine = words.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
+        float gap = words.isEmpty() ? 0f : dp(ReadingGlyphLayout.GAP_DP);
+        mClockBox.set(cell.left + pad, cell.top + pad, cell.right - pad, cell.bottom - pad - wordsLine - gap);
+        art.drawFace(canvas, mClockBox, mKit.ink);
+        if (words.isEmpty()) return;
+        String shown = fittedWords(words, cell.width() - 2f * pad, caption, mKit.labelFace);
+        drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, caption, mKit.labelFace,
+            quietInk(), Paint.Align.CENTER);
+    }
+
+    /** The face's box inside a clock's cell, kept so a draw makes none. */
+    @NonNull private final RectF mClockBox = new RectF();
 
     /** How much larger a tall item's glyph and text stand: by its cell's height over one line's, at most twice. */
     private float bigScale(@NonNull RectF cell) {

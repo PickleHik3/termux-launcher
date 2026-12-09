@@ -1725,6 +1725,20 @@ public final class TermuxPreferenceConstants {
          * Workspace's windows on one sideways strip.
          */
         public static final String KEY_TERL_WORKSPACES_PLACE = "terl_workspaces_place";
+
+        /**
+         * The face the Dock's clock wears from two lines tall ({@code dock.clock_face}): a Clock
+         * widget face's key ({@code analog}, {@code numerals} or a bar style). Slab by default, as
+         * the Home widget's.
+         */
+        public static final String KEY_TERL_DOCK_CLOCK_FACE = "terl_dock_clock_face";
+        public static final String DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE = "slab";
+        /**
+         * Every face the Dock's clock can wear, in the clock card's order: the Clock widget's two,
+         * then the bar styles' values ({@code TOP_PANE_CLOCK_STYLE_*}, declared further down).
+         */
+        public static final java.util.List<String> TERL_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
+            java.util.Arrays.asList("analog", "numerals", "slab", "flip", "lcd", "led", "tape", "minimal"));
         public static final String TERL_WORKSPACES_PLACE_BELOW = "below";
         public static final String TERL_WORKSPACES_PLACE_BESIDE = "beside";
         public static final String DEFAULT_VALUE_TERL_WORKSPACES_PLACE = TERL_WORKSPACES_PLACE_BELOW;

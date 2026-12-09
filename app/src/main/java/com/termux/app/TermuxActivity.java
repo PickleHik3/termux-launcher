@@ -17350,6 +17350,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void setForm(@NonNull String form) {
                         mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM, form);
                     }
+                    @Nullable @Override public String clockFace() {
+                        return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_CLOCK_FACE);
+                    }
+                    @Override public void setClockFace(@NonNull String face) {
+                        mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_CLOCK_FACE, face);
+                    }
                     @Nullable @Override public View lookRows() {
                         return mEditMode.dockLookRows();
                     }
@@ -18067,6 +18073,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case WINDOW_CORNERS: return mPreferences.getTerlWindowsCornersDp();
                     case TITLE_BAR: return mPreferences.isTerlWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case WORKSPACES_PLACE: return mPreferences.getTerlWorkspacesPlace();
+                    case DOCK_CLOCK_FACE: return mPreferences.getTerlDockClockFace();
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -18137,6 +18144,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case WINDOW_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTerlWindowsTitleBar((String) value); break;
                     case WORKSPACES_PLACE: mPreferences.setTerlWorkspacesPlace((String) value); break;
+                    case DOCK_CLOCK_FACE:
+                        mPreferences.setTerlDockClockFace((String) value);
+                        applyBarReadingDetail();
+                        break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:
@@ -42385,6 +42396,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_CLOCK_FACE.equals(key)
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
             }
@@ -42720,6 +42732,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
             .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
+        mControlBar.setClockFace(mPreferences.getTerlDockClockFace());
         // Classic is a glyph and its number: the shipped status line shows the numbers where they fit.
         mControlBar.setReadingDetail(true);
     }

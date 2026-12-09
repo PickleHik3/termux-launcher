@@ -180,4 +180,47 @@ public class DockSizedItemsRenderTest {
             }
         }
     }
+
+    private static final int[][] CLOCK_SIZES = {{2, 1}, {4, 1}, {2, 2}, {4, 2}, {5, 3}};
+
+    /** The clock at each of its sizes in every face, Classic: a sheet for a look. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfTheClock() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        java.util.List<String> faces = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
+        int pad = 16;
+        int columnWidth = WIDTH * 5 / 8 + pad;
+        int rowHeight = 3 * 48 * 2 + 40;
+        Bitmap sheet = Bitmap.createBitmap(columnWidth * CLOCK_SIZES.length + pad, rowHeight * faces.size() + pad,
+            Bitmap.Config.ARGB_8888);
+        Canvas out = new Canvas(sheet);
+        out.drawColor(0xFF101418);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xFFB0B8C0);
+        label.setTextSize(22);
+        for (int f = 0; f < faces.size(); f++) {
+            view.setClockFace(faces.get(f));
+            for (int s = 0; s < CLOCK_SIZES.length; s++) {
+                StatusItemCells.Cell cell = show(DockBlock.CLOCK, CLOCK_SIZES[s][0], CLOCK_SIZES[s][1]);
+                if (cell == null) continue;
+                Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(shot);
+                canvas.drawColor(0xFF20242C);
+                view.draw(canvas);
+                RectF r = cell.rect;
+                int x = pad + s * columnWidth;
+                int y = pad + f * rowHeight;
+                out.drawText(faces.get(f) + " " + CLOCK_SIZES[s][0] + "×" + CLOCK_SIZES[s][1], x, y + 22, label);
+                android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                    Math.round(r.right), Math.round(r.bottom));
+                out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+            }
+        }
+        File dir = new File("build/reports/dock-sized-items");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "clock.png"))) {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
+        }
+    }
 }

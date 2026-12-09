@@ -1123,6 +1123,77 @@ public class DockThingsIntegrationTest {
         assertTrue(String.valueOf(overlay.getContentDescription()).contains("2"));
     }
 
+    /** A clock two rows tall offers its faces in its card; a pick is one step of the visit. One row tall offers none. */
+    @Test
+    public void aTallClockPicksItsFaceInItsCard() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow tall = new DockRow(Collections.singletonList(Collections.singletonList(
+            DockItem.block(DockBlock.CLOCK, 0, 2).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(tall))));
+        openAsStored();
+        String clock = id(0, 0, 0);
+        editMode.select(clock);
+        ThingCard card = things.itemCard();
+        View view = card.build(activity, thing(clock));
+        editorLayer.addView(view);
+        card.shown(thing(clock));
+        layout();
+        TextView analog = textNamed(view, activity.getString(com.termux.R.string.bw_clock_face_analog));
+        assertNotNull("the Face row offers Analog: " + texts(view), analog);
+        TextView slab = textNamed(view, activity.getString(com.termux.R.string.termux_top_pane_clock_style_slab));
+        assertNotNull(slab);
+        assertTrue("the stored face is the chosen chip", slab.isSelected());
+        analog.performClick();
+        assertEquals("analog", editMode.keyed.clockFace);
+        editorLayer.removeView(view);
+        editMode.session.undo();
+        assertEquals("slab", editMode.keyed.clockFace);
+    }
+
+    /** A clock one row tall shows the time, so its card has no Face row. */
+    @Test
+    public void aOneRowClockOffersNoFace() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        String clock = id(0, 0, 0);
+        DockRow one = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(one))));
+        openAsStored();
+        editMode.select(clock);
+        ThingCard flatCard = things.itemCard();
+        View flat = flatCard.build(activity, thing(clock));
+        editorLayer.addView(flat);
+        flatCard.shown(thing(clock));
+        layout();
+        assertNotNull("the card is built: " + texts(flat),
+            textNamed(flat, activity.getString(com.termux.R.string.dock_things_height)));
+        assertNull("one row tall wears no face", textNamed(flat, activity.getString(com.termux.R.string.bw_clock_face_analog)));
+    }
+
+    @NonNull
+    private static String texts(@NonNull View view) {
+        if (view instanceof TextView) return ((TextView) view).getText() + "|";
+        StringBuilder out = new StringBuilder();
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) out.append(texts(group.getChildAt(i)));
+        }
+        return out.toString();
+    }
+
+    @Nullable
+    private static TextView textNamed(@NonNull View view, @NonNull String text) {
+        if (view instanceof TextView && text.contentEquals(((TextView) view).getText())) return (TextView) view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView found = textNamed(group.getChildAt(i), text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test
     public void aLabelShowsOnTheDockAsItIsTypedAndIsOneStepForUndo() {
         open();
@@ -1213,11 +1284,13 @@ public class DockThingsIntegrationTest {
     /** The Dock's form, as the chrome's style keeps it. */
     private static final class Keyed implements EditSession.Keyed {
         String form = EditSession.Keyed.DOCK_DOCKED;
+        String clockFace = "slab";
         @Nullable @Override public Object get(@NonNull String key) {
-            return DOCK_FORM.equals(key) ? form : null;
+            return DOCK_FORM.equals(key) ? form : DOCK_CLOCK_FACE.equals(key) ? clockFace : null;
         }
         @Override public void set(@NonNull String key, @NonNull Object value) {
             if (DOCK_FORM.equals(key)) form = (String) value;
+            if (DOCK_CLOCK_FACE.equals(key)) clockFace = (String) value;
         }
     }
 
@@ -1232,6 +1305,10 @@ public class DockThingsIntegrationTest {
 
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
         @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
+        @Nullable @Override public String clockFace() { return (String) keyed.get(EditSession.Keyed.DOCK_CLOCK_FACE); }
+        @Override public void setClockFace(@NonNull String face) {
+            session.setKeyedChoice(EditSession.Keyed.DOCK_CLOCK_FACE, face);
+        }
         int tab;
         @Override public int dockTab() { return tab; }
         @Override public void setDockTab(int to) { tab = to; }
