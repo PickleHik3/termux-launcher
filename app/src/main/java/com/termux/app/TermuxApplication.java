@@ -152,6 +152,10 @@ public class TermuxApplication extends Application {
             com.termux.app.look.HalfLookUpgrade.run(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
                 terminalId, -1);
+            // Terl's Looks of 2026-12-09: Clear takes Liquid's values and a new install wears Frosted.
+            com.termux.app.look.StoredTerlLookStore.adoptLooks(
+                new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
+                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), freshInstall);
             // The Display page the wall upgrade created starts with the Terminal page's look.
             com.termux.app.look.WallPagesMigration.copyLookToUpgradedDisplay(
                 surfacePreferences.getSharedPreferences(),

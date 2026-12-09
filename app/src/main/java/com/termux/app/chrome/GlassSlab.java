@@ -221,7 +221,7 @@ public final class GlassSlab {
      * {@link #lensDp} on a large surface, {@link #share} of the short side on a small piece.
      */
     public float lensWidthPx(float shortSidePx, float density) {
-        return share * Math.max(0f, shortSidePx);
+        return lensPx(density) * sizeShare(shortSidePx, density);
     }
 
     /**
@@ -433,6 +433,7 @@ public final class GlassSlab {
         half(h);
         float floor = specFloor();
         return "const float kLensDp = " + GlassRefraction.agslFloat(lensDp) + ";\n"
+            + "const float kLensShare = " + GlassRefraction.agslFloat(share) + ";\n"
             + "const float kIor = " + GlassRefraction.agslFloat(ior) + ";\n"
             + "const float kSlabHold = " + GlassRefraction.agslFloat(holdShare()) + ";\n"
             + "const float kSlabP = " + GlassRefraction.agslFloat(profile) + ";\n"

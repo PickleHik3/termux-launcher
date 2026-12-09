@@ -27,6 +27,14 @@ public final class StoredTerlLookStore implements TerlLookStore {
     static final String KEY_DEPTH_SET = PREFIX + "depth_set";
     static final String KEY_BEND = PREFIX + "bend";
     static final String KEY_SHINE = PREFIX + "shine";
+    static final String KEY_EDGE_WIDTH = PREFIX + "edge_width";
+    /** The Grain stop, absent while Grain follows Blur. */
+    static final String KEY_GRAIN = PREFIX + "grain";
+    /** Written once the Looks of 2026-12-09 are in ({@link #adoptLooks}). */
+    static final String KEY_LOOKS_ADOPTED = PREFIX + "looks_adopted";
+    /** Clear's slab and light before it took Liquid's values. */
+    static final int OLD_CLEAR_BEND_DP = GlassMaterial.REALISTIC_BEND_DP;
+    static final int OLD_CLEAR_SHINE = GlassMaterial.SHINE_DEFAULT;
 
     public static final int DEFAULT_CORNER_DP = 26;
     public static final int MAX_CORNER_DP = 48;
@@ -66,7 +74,39 @@ public final class StoredTerlLookStore implements TerlLookStore {
             @Override public void setBendDp(int dp) { store.putInt(KEY_BEND, dp); }
             @Override public int shine() { return store.getInt(KEY_SHINE, GlassMaterial.SHINE_DEFAULT); }
             @Override public void setShine(int shine) { store.putInt(KEY_SHINE, shine); }
+            @Override public int edgeWidth() {
+                return store.getInt(KEY_EDGE_WIDTH, GlassMaterial.EDGE_WIDTH_DEFAULT);
+            }
+            @Override public void setEdgeWidth(int percent) { store.putInt(KEY_EDGE_WIDTH, percent); }
         };
+        // The app's store is the one every glass reads its grain through.
+        if (physicalOutside) TerlBlurStops.setGrainStop(store.getInt(KEY_GRAIN, TerlBlurStops.GRAIN_FOLLOWS_BLUR));
+    }
+
+    /**
+     * Brings an install to the Looks of 2026-12-09, once: a new install wears Frosted; an install
+     * that wore Clear without ever storing it keeps Clear; one wearing Clear or Liquid wears the
+     * new Clear, taking its slab and light where it still had the old Clear's or Liquid's own (a
+     * Depth or Edge brightness the user set stays). Nothing else is touched.
+     */
+    public static void adoptLooks(@NonNull LookStore store, @NonNull Physical physical, boolean freshInstall) {
+        if (store.getBoolean(KEY_LOOKS_ADOPTED, false)) return;
+        String id = store.getString(KEY_LOOK, "");
+        if (id.isEmpty()) {
+            if (!freshInstall) store.putString(KEY_LOOK, TerlLooks.CLEAR);
+        } else if (TerlLooks.RETIRED_LIQUID.equals(id)) {
+            store.putString(KEY_LOOK, TerlLooks.CLEAR);
+        }
+        if (!freshInstall && TerlLooks.CLEAR.equals(store.getString(KEY_LOOK, ""))
+                && physical.bendDp() == OLD_CLEAR_BEND_DP && physical.shine() == OLD_CLEAR_SHINE) {
+            TerlLookSource.Look clear = TerlLooks.shipped().find(TerlLooks.CLEAR);
+            if (clear != null) {
+                physical.setBendDp(clear.bendDp);
+                physical.setShine(clear.shine);
+                store.remove(KEY_DEPTH_SET);
+            }
+        }
+        store.putBoolean(KEY_LOOKS_ADOPTED, true);
     }
 
     /**
@@ -81,6 +121,8 @@ public final class StoredTerlLookStore implements TerlLookStore {
             @Override public void setBendDp(int dp) { preferences.setFancierGlassBendDp(dp); }
             @Override public int shine() { return preferences.getGlassShine(); }
             @Override public void setShine(int shine) { preferences.setGlassShine(shine); }
+            @Override public int edgeWidth() { return preferences.getGlassEdgeWidth(); }
+            @Override public void setEdgeWidth(int percent) { preferences.setGlassEdgeWidth(percent); }
         };
     }
 
@@ -163,13 +205,50 @@ public final class StoredTerlLookStore implements TerlLookStore {
         if (physicalOutside) notifyChanged();
     }
 
+    @Override
+    public int edgeWidth() {
+        return GlassMaterial.clampEdgeWidth(physical.edgeWidth());
+    }
+
+    @Override
+    public void setEdgeWidth(int percent) {
+        physical.setEdgeWidth(GlassMaterial.clampEdgeWidth(percent));
+        if (physicalOutside) notifyChanged();
+    }
+
+    @Override
+    public boolean grainSet() {
+        int stop = store.getInt(KEY_GRAIN, TerlBlurStops.GRAIN_FOLLOWS_BLUR);
+        return stop >= 0 && stop < TerlBlurStops.COUNT;
+    }
+
+    @Override
+    public int grainStop() {
+        return grainSet() ? store.getInt(KEY_GRAIN, 0) : TerlBlurStops.stopOf(global(TerlProperty.BLUR));
+    }
+
+    @Override
+    public void setGrainStop(int stop) {
+        int kept = Math.max(0, Math.min(TerlBlurStops.COUNT - 1, stop));
+        if (physicalOutside) TerlBlurStops.setGrainStop(kept);
+        store.putInt(KEY_GRAIN, kept);
+    }
+
+    @Override
+    public void clearGrain() {
+        if (physicalOutside) TerlBlurStops.setGrainStop(TerlBlurStops.GRAIN_FOLLOWS_BLUR);
+        store.remove(KEY_GRAIN);
+    }
+
     @NonNull
     @Override
     public String look() {
         String id = store.getString(KEY_LOOK, "");
         if (CUSTOM.equals(id) || find(id) != null) return id;
-        // A Look that is gone (one of the retired wallpaper Looks) or never stored: the first one.
         List<String> ids = lookIds();
+        // Never stored: a new install's Look, Frosted (an older install was given its Clear by adoptLooks).
+        if (id.isEmpty() && ids.contains(TerlLooks.FROSTED)) return TerlLooks.FROSTED;
+        // A Look that is gone (Liquid, one of the retired wallpaper Looks): the first one, Clear.
         return ids.get(0);
     }
 
@@ -186,6 +265,8 @@ public final class StoredTerlLookStore implements TerlLookStore {
             physical.setBendDp(preset.bendDp);
             physical.setShine(preset.shine);
             store.remove(KEY_DEPTH_SET);
+            // A shipped Look's grain is its Blur's.
+            if (grainSet()) clearGrain();
         }
         for (OwnValue value : own) store.remove(ownKey(value.surface, value.property));
         store.putString(KEY_LOOK, lookId);

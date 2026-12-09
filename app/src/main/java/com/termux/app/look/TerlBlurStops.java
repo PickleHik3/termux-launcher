@@ -38,9 +38,29 @@ public final class TerlBlurStops {
         return blurDpOf(stopOf(blurDp));
     }
 
-    /** The grain the glass wears at {@code blurDp}, in percent: its stop's (none at no blur). */
+    /** {@link #grainStop()} while Grain follows Blur. */
+    public static final int GRAIN_FOLLOWS_BLUR = -1;
+
+    /** The app's Grain stop, or {@link #GRAIN_FOLLOWS_BLUR}: one for every glass, set by the app's look store. */
+    private static volatile int sGrainStop = GRAIN_FOLLOWS_BLUR;
+
+    /** The Grain stop every glass wears, or {@link #GRAIN_FOLLOWS_BLUR}. */
+    public static int grainStop() {
+        return sGrainStop;
+    }
+
+    /** Sets the Grain stop every glass wears; anything out of range follows Blur again. */
+    public static void setGrainStop(int stop) {
+        sGrainStop = stop >= 0 && stop < COUNT ? stop : GRAIN_FOLLOWS_BLUR;
+    }
+
+    /**
+     * The grain the glass wears at {@code blurDp}, in percent: the Grain stop's when one is set,
+     * else the Blur stop's (none at no blur).
+     */
     public static int grainPercent(int blurDp) {
-        return FrostStops.grainPercentFor(stopOf(blurDp));
+        int set = sGrainStop;
+        return FrostStops.grainPercentFor(set >= 0 ? set : stopOf(blurDp));
     }
 
     /** The "n" of "n of 8": the stop counted from 1. */

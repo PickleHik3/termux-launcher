@@ -595,8 +595,7 @@ public final class TerlGlassWear {
             new android.graphics.RenderNode("terl-bar-glass");
         private final float mRadiusPx;
         private final int mSeams;
-        @NonNull private final GlassRefraction.Look mLook;
-        private final float mDensity;
+        private final float mReachPx;
         @NonNull private final float[] mRim = new float[4];
         private int mNodeWidth;
         private int mNodeHeight;
@@ -609,8 +608,7 @@ public final class TerlGlassWear {
             mProgram = program;
             mRadiusPx = radiusPx / REFRACTION_SCALE;
             mSeams = seams;
-            mLook = look;
-            mDensity = density / REFRACTION_SCALE;
+            mReachPx = GlassRefraction.seamReachPx(look, density / REFRACTION_SCALE, mRadiusPx);
             program.setLook(look);
             picture.setCallback(this);
         }
@@ -622,9 +620,7 @@ public final class TerlGlassWear {
             mNodeHeight = (bounds.height() + REFRACTION_SCALE - 1) / REFRACTION_SCALE;
             mNode.setPosition(0, 0, mNodeWidth, mNodeHeight);
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
-            GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight,
-                GlassRefraction.seamReachPx(mLook, mDensity, mRadiusPx, 0f, mNodeWidth, mNodeHeight,
-                    mSeams), mSeams);
+            GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
             mNode.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(

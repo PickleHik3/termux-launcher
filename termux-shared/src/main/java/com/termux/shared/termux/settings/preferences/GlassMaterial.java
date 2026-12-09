@@ -43,8 +43,9 @@ public final class GlassMaterial {
     static final float SHINE_TOP = 2.5f;
 
     /**
-     * Edge width: the lens zone's share of a surface's short side, percent. 25 is what the glass
-     * shipped with on small pieces; a large surface was held at 32 dp before and is not now.
+     * Edge width: how wide the lens zone is, as the share of a small piece's short side it takes,
+     * percent. 25 is the glass as it shipped (25%, held at 32 dp on a large surface); the ceiling
+     * moves with the share, so 50 is twice as wide on every size.
      */
     public static final int EDGE_WIDTH_MIN = 10;
     public static final int EDGE_WIDTH_MAX = 50;

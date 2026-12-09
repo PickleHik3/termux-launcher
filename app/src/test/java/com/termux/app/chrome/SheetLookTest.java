@@ -59,7 +59,7 @@ public class SheetLookTest {
     @Test
     public void theDrawerUnderTerlWearsTheFloorAndTheFrostInEveryLook() {
         for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.FROSTED, TerlLooks.TINTED,
-                TerlLooks.SOLID, TerlLooks.LIQUID}) {
+                TerlLooks.SOLID, TerlLooks.PRISM}) {
             terl.pick(id, true);
             SheetLook.Look sheets = SheetLook.sheets(terl, v1);
             SheetLook.Look drawer = SheetLook.drawer(terl, v1);

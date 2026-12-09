@@ -11,8 +11,9 @@ import java.util.List;
 
 /**
  * The shipped Looks as Terl wears them (ADR 0033's presets): Opacity and Blur, and the slab's
- * thickness, Shine and tint mix, from the same numbers v1's presets ship ({@code SurfacePresets};
- * ids are theirs, and a test holds the two together).
+ * thickness, Edge brightness and tint mix. Frosted, Tinted and Solid are v1's presets number for
+ * number ({@code SurfacePresets}; a test holds them together); Clear and Prism are Terl's own
+ * since 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile).
  */
 public final class TerlLooks {
 
@@ -22,18 +23,23 @@ public final class TerlLooks {
     public static final String FROSTED = "frost";
     public static final String TINTED = "stock";
     public static final String SOLID = "solid";
-    public static final String LIQUID = "liquid";
+    /** Prism: the dramatic one, in the tile Liquid had. A first guess, to be tuned on a device. */
+    public static final String PRISM = "prism";
+    /**
+     * Liquid's id, retired 2026-12-09: Clear took its values, so a store still holding it reads
+     * as Clear (the first Look, {@link StoredTerlLookStore#look()}).
+     */
+    public static final String RETIRED_LIQUID = "liquid";
 
     private static final TerlLookSource SHIPPED = () -> Collections.unmodifiableList(Arrays.asList(
-        new TerlLookSource.Look(CLEAR, 10, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
-            GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0),
+        new TerlLookSource.Look(CLEAR, 8, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
+            GlassMaterial.bendForDepth(90), 85, 0),
         new TerlLookSource.Look(FROSTED, 60, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.MIST)),
             GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0),
         new TerlLookSource.Look(TINTED, 46, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.TINT)),
             21, GlassMaterial.SHINE_DEFAULT, GlassMaterial.TINT_LOOK_PERCENT),
         new TerlLookSource.Look(SOLID, 92, 0, 0, 30, 0),
-        new TerlLookSource.Look(LIQUID, 8, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
-            GlassMaterial.bendForDepth(90), 85, 0)));
+        new TerlLookSource.Look(PRISM, 4, 0, GlassMaterial.bendForDepth(100), 100, 0)));
 
     @NonNull
     public static TerlLookSource shipped() {

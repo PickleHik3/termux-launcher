@@ -327,7 +327,7 @@ public class EditModeLooksCardsTest {
                     up instanceof HorizontalScrollView || up.getClass().getName().contains("RecyclerView"));
             }
         }
-        for (String name : new String[] {"Clear", "Frosted", "Tinted", "Solid", "Liquid", "Custom"}) {
+        for (String name : new String[] {"Clear", "Frosted", "Tinted", "Solid", "Prism", "Custom"}) {
             assertNotNull(name + " is on the filmstrip", find(layer, name));
         }
     }
@@ -350,7 +350,7 @@ public class EditModeLooksCardsTest {
             variance(tiles.get(ids.indexOf(TerlLooks.FROSTED)).frame())
                 < variance(tiles.get(ids.indexOf(TerlLooks.CLEAR)).frame()));
         assertTrue("Liquid's thick lens draws a heavier rim than Clear's",
-            tiles.get(ids.indexOf(TerlLooks.LIQUID)).rimWidth()
+            tiles.get(ids.indexOf(TerlLooks.PRISM)).rimWidth()
                 > tiles.get(ids.indexOf(TerlLooks.CLEAR)).rimWidth());
         assertNotEquals("Tinted's pane mixes in the accent", tiles.get(ids.indexOf(TerlLooks.CLEAR)).paneColour(),
             tiles.get(ids.indexOf(TerlLooks.TINTED)).paneColour());
@@ -373,17 +373,17 @@ public class EditModeLooksCardsTest {
         return LookTileFrames.variance(pixels);
     }
 
-    /** A Look pick sets its whole ADR 0033 preset: Liquid's thick lens and strong light. */
-    @Test public void pickingLiquidSetsItsDepthAndShine() {
+    /** A Look pick sets its whole ADR 0033 preset: Prism's thickest lens and strongest light. */
+    @Test public void pickingPrismSetsItsDepthAndEdgeBrightness() {
         controller.open(Card.GLOBAL);
         idle();
-        find(layer, "Liquid").performClick();
+        find(layer, "Prism").performClick();
         idle();
-        assertEquals(TerlLooks.LIQUID, looks.look());
-        assertEquals(90, looks.depth());
-        assertEquals(85, looks.shine());
+        assertEquals(TerlLooks.PRISM, looks.look());
+        assertEquals(99, looks.depth());
+        assertEquals(100, looks.shine());
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
-        assertEquals("the Depth row shows it", 90, depth.getProgress());
+        assertEquals("the Depth row shows it", 99, depth.getProgress());
     }
 
     @Test public void aTapOnATileWearsItsLook() {
@@ -399,32 +399,33 @@ public class EditModeLooksCardsTest {
         assertFalse(tiles(layer).get(ids.indexOf(TerlLooks.CLEAR)).worn());
     }
 
-    /** #497: Opacity, Blur and Tint stand under Custom look only while Custom is worn. */
-    @Test public void customLookRowsShowOnlyWhileCustomIsWorn() {
+    /** Opacity, Blur and Tint stand under every Look with what it wears; moving one makes Custom of it. */
+    @Test public void opacityBlurAndTintShowUnderEveryLookAndMovingOneWearsCustom() {
         looks.pick(TerlLooks.FROSTED, true);
         controller.open(Card.GLOBAL);
         idle();
-        int[] rows = {R.string.edit_mode_opacity, R.string.edit_mode_blur, R.string.edit_mode_tint_amount};
+        int[] rows = {R.string.edit_mode_opacity, R.string.edit_mode_blur, R.string.edit_mode_tint_amount,
+            R.string.edit_mode_grain};
         for (int row : rows) {
-            assertNull(label(row) + " is not there on a named Look",
-                findByDescription(layer, SeekBar.class, label(row)));
+            assertNotNull(label(row) + " stands under a named Look", findByDescription(layer, SeekBar.class, label(row)));
         }
-        find(layer, "Custom").performClick();
-        idle();
-        for (int row : rows) {
-            assertNotNull(label(row) + " stands while Custom is worn",
-                findByDescription(layer, SeekBar.class, label(row)));
-        }
+        SeekBar opacity = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_opacity));
+        assertEquals("the row shows Frosted's Opacity", looks.global(TerlProperty.OPACITY), opacity.getProgress());
+        int frostedOpacity = looks.global(TerlProperty.OPACITY);
+        int frostedBlur = looks.global(TerlProperty.BLUR);
         SeekBar tint = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_tint_amount));
         SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(tint).getOnSeekBarChangeListener();
         listener.onStartTrackingTouch(tint);
         listener.onProgressChanged(tint, 35, true);
         listener.onStopTrackingTouch(tint);
+        assertEquals(TerlLookStore.CUSTOM, looks.look());
         assertEquals(35, looks.customTint());
+        assertEquals("Custom starts from the worn Look", frostedOpacity, looks.customValue(TerlProperty.OPACITY));
+        assertEquals(frostedBlur, looks.customValue(TerlProperty.BLUR));
         find(layer, "Solid").performClick();
         idle();
         for (int row : rows) {
-            assertNull(label(row) + " goes with Custom", findByDescription(layer, SeekBar.class, label(row)));
+            assertNotNull(label(row) + " stays", findByDescription(layer, SeekBar.class, label(row)));
         }
         assertEquals("the pick left Custom's Tint alone", 35, looks.customTint());
     }
@@ -466,7 +467,7 @@ public class EditModeLooksCardsTest {
             case TerlLooks.FROSTED: return "Frosted";
             case TerlLooks.TINTED: return "Tinted";
             case TerlLooks.SOLID: return "Solid";
-            case TerlLooks.LIQUID: return "Liquid";
+            case TerlLooks.PRISM: return "Prism";
             default: return "Custom";
         }
     }

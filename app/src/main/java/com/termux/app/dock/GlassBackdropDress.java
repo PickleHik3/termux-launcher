@@ -194,7 +194,7 @@ final class GlassBackdropDress {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             float radius = mOwner.glassRadiusPx(height);
             float reach = GlassRefraction.seamReachPx(GlassStack.lookFor(mSource.fancierLook()),
-                mHost.density(), radius, 0f, width, height + seamOver, mOwner.seams());
+                mHost.density(), radius);
             if (!mOwner.cutRect(mCap, hOver, reach))
                 CapsuleGlass.capRect(mCap, hOver, width, height, seamOver, reach, mOwner.seams());
             RenderEffect glass = mEffects.buildDockAndRemember(0f, mCap[0], mCap[1], mCap[2],

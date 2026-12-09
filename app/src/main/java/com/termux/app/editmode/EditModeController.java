@@ -562,7 +562,6 @@ public final class EditModeController {
     @Nullable private android.graphics.Bitmap mTileSource;
     @Nullable private View mAsk;
     @Nullable private TextView mAskText;
-    @Nullable private View mCustomRows;
     /** The Global card's Refraction section (Depth and Shine), there only while refraction is on (#500). */
     @Nullable private View mRefractionRows;
     @NonNull private final List<Chip> mTintChips = new ArrayList<>();
@@ -1083,7 +1082,6 @@ public final class EditModeController {
         mTileSource = null;
         mAsk = null;
         mAskText = null;
-        mCustomRows = null;
         mRefractionRows = null;
         mTintChips.clear();
         mIconPackChips.clear();
@@ -1689,22 +1687,23 @@ public final class EditModeController {
         lookTab.addView(mAsk);
         setVisible(mAsk, false);
 
-        // Custom look (#497): the three rows that define Custom, there only while it is worn.
+        // Opacity, Blur and Tint show under every Look with what is worn; moving one makes Custom
+        // of the worn Look and wears it (EditSession.set). Grain is app-wide, in Blur's stops.
         LinearLayout custom = new LinearLayout(context);
         custom.setOrientation(LinearLayout.VERTICAL);
-        custom.addView(sectionLabel(context, R.string.edit_mode_section_custom));
         for (TerlProperty property : TerlProperty.values()) {
             mRows.add(addSliderRow(context, custom, EditSession.Setting.custom(property), null, null,
                 property.min, property.max, 1, valueTextOf(property),
                 property == TerlProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
-                () -> mHost.looks().customValue(property)));
+                () -> mHost.looks().global(property)));
         }
         mRows.add(addSliderRow(context, custom, EditSession.Setting.CUSTOM_TINT, null, null, 0,
             TerlLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
-            () -> mHost.looks().customTint()));
-        mCustomRows = custom;
+            () -> mHost.looks().tintAmountPercent()));
+        mRows.add(addSliderRow(context, custom, EditSession.Setting.GRAIN, null, null, 0,
+            com.termux.app.look.TerlBlurStops.COUNT - 1, 1, R.string.edit_mode_grain_stop, R.string.edit_mode_grain,
+            () -> mHost.looks().grainStop()));
         lookTab.addView(custom);
-        setVisible(custom, false);
 
         // Refraction (#500): Depth and Shine are app-wide (ADR 0033), written where the Appearance
         // editor writes them, and there only while Glass refraction is on (absent, not disabled).
@@ -1715,6 +1714,10 @@ public final class EditModeController {
             R.string.edit_mode_percent, R.string.edit_mode_depth, () -> mHost.looks().depth()));
         mRows.add(addSliderRow(context, refraction, EditSession.Setting.SHINE, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_shine, () -> mHost.looks().shine()));
+        mRows.add(addSliderRow(context, refraction, EditSession.Setting.EDGE_WIDTH, null, null,
+            com.termux.shared.termux.settings.preferences.GlassMaterial.EDGE_WIDTH_MIN,
+            com.termux.shared.termux.settings.preferences.GlassMaterial.EDGE_WIDTH_MAX, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_edge_width, () -> mHost.looks().edgeWidth()));
         lookTab.addView(refraction);
         mRefractionRows = refraction;
         setVisible(refraction, refractionTunable());
@@ -5943,7 +5946,6 @@ public final class EditModeController {
     private void refreshGlobal(@NonNull Context context, @NonNull TerlLookStore looks) {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
-        if (mCustomRows != null) setVisible(mCustomRows, TerlLookStore.CUSTOM.equals(worn));
         if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
@@ -6057,7 +6059,7 @@ public final class EditModeController {
             case TerlLooks.FROSTED: return context.getString(R.string.termux_surface_preset_frost);
             case TerlLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
             case TerlLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
-            case TerlLooks.LIQUID: return context.getString(R.string.termux_surface_preset_liquid);
+            case TerlLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
             case TerlLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
             default: return lookId;
         }

@@ -61,11 +61,14 @@
     <string name="edit_mode_tint_primary">Wallpaper colour 1</string>
     <string name="edit_mode_tint_secondary">Wallpaper colour 2</string>
     <string name="edit_mode_tint_tertiary">Wallpaper colour 3</string>
-    <string name="edit_mode_section_custom">Custom look</string>
     <string name="edit_mode_section_refraction">Refraction</string>
     <string name="edit_mode_tint_amount">Tint</string>
     <string name="edit_mode_depth">Depth</string>
-    <string name="edit_mode_shine">Shine</string>
+    <string name="edit_mode_shine">Edge brightness</string>
+    <string name="edit_mode_edge_width">Edge width</string>
+    <string name="edit_mode_grain">Grain</string>
+    <string name="edit_mode_grain_stop">%1$d</string>
+    <string name="edit_mode_look_prism">Prism</string>
     <string name="edit_mode_all_settings">All settings</string>
     <string name="edit_mode_text_size">Display scaling</string>
     <string name="edit_mode_pick_ask">Use %1$s everywhere? The own Opacity and Blur of %2$s go back to the Look.</string>

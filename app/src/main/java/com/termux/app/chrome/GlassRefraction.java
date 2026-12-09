@@ -327,9 +327,18 @@ public final class GlassRefraction {
             return GlassMaterial.clampEdgeWidth(percent) == edgeSharePercent ? this : new Look(this, percent);
         }
 
-        /** {@code uLensShare}: the lens zone's share of the short side, 0.1 to 0.5. */
+        /** {@code uLensShare}: the lens zone's share of a small piece's short side, 0.1 to 0.5. */
         public float edgeShare() {
             return edgeSharePercent / 100f;
+        }
+
+        /**
+         * How much wider than shipped the lens zone is at this Edge width, on every size: 1 at the
+         * default, so the zone's ceiling on a large surface ({@link GlassSlab#lensPx}) moves with
+         * the share and pieces that meet at a seam keep bending alike.
+         */
+        public float lensScale() {
+            return edgeSharePercent / (float) GlassMaterial.EDGE_WIDTH_DEFAULT;
         }
 
         /** This look sunk into the page ({@link #concave}), or standing out of it as every other glass. */
@@ -596,45 +605,14 @@ public final class GlassRefraction {
     }
 
     /**
-     * How far the seam edges {@code seams} of a surface {@code widthPx} by {@code heightPx} are
-     * pushed out, wearing the dock's soft rim band {@code softRimPx} wide (0 for none): past its
-     * lens zone, which is Edge width's share of the pushed rect's own short side, so the push is
-     * grown until the zone it makes fits inside it; never under the push a small surface takes,
-     * and never past the surface's longer side.
-     */
-    public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx,
-                                    float softRimPx, float widthPx, float heightPx, int seams) {
-        float base = seamReachPx(look, density, cornerRadiusPx, softRimPx);
-        if (seams == 0) return base;
-        float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
-        float k = look.edgeShare() * size * (1f + SHELF_THICKEN);
-        float tail = Math.max(0f, cornerRadiusPx) + 2f * density;
-        int across = ((seams & SEAM_LEFT) != 0 ? 1 : 0) + ((seams & SEAM_RIGHT) != 0 ? 1 : 0);
-        int along = ((seams & SEAM_TOP) != 0 ? 1 : 0) + ((seams & SEAM_BOTTOM) != 0 ? 1 : 0);
-        float most = Math.max(base, Math.max(widthPx, heightPx));
-        float reach = base;
-        for (int i = 0; i < SEAM_REACH_PASSES; i++) {
-            float shortSide = Math.min(widthPx + across * reach, heightPx + along * reach);
-            // The zone is held at half the short side, as the program holds it.
-            float next = Math.max(base, Math.min(k * shortSide, shortSide / 2f) + tail);
-            if (next <= reach + 0.5f) break;
-            reach = Math.min(next, most);
-        }
-        return reach;
-    }
-
-    /** The most times {@link #seamReachPx(Look, float, float, float, float, float, int)} grows the push before it stops. */
-    private static final int SEAM_REACH_PASSES = 8;
-
-    /**
-     * The push for a surface whose size is not known: the zone a small surface takes. A surface
-     * that has its bounds asks {@link #seamReachPx(Look, float, float, float, float, float, int)},
-     * whose zone follows its short side.
+     * {@link #seamReachPx(Look, float, float)} for a surface wearing the dock's soft rim band
+     * {@code softRimPx} wide ({@link Program#setDockSurface}): the zone a seam edge must clear is
+     * the wider of the slab's (at the look's Edge width) and the soft one.
      */
     public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx,
                                     float softRimPx) {
         float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
-        float zone = Math.max(GlassSlab.active().lensPx(density), Math.max(0f, softRimPx)) * size
+        float zone = Math.max(GlassSlab.active().lensPx(density) * look.lensScale(), Math.max(0f, softRimPx)) * size
             * (1f + SHELF_THICKEN);
         return Math.max(zone, Look.rimReachPx(density)) + Math.max(0f, cornerRadiusPx)
             + 2f * density;
@@ -1006,15 +984,15 @@ public final class GlassRefraction {
         "    float dimK = uDim * faceFade;\n" +
         "    float sSoft = uSoftRim * sizeK;\n" +
         // The slab (GlassSlab): flat in the middle, curving down to the outline across a lens
-        // zone w wide. w is uLensShare (Edge width) of the short side, whatever the size; a piece
-        // whose zone is under kLensDp (sizeShare < 1) is thinner by as much, so a chip is the same
-        // slab scaled down. The dock's soft rim widens the zone, gentler (a bead's held under kBeadBandShare
+        // zone w wide. w is kLensDp on a large surface and kLensShare of the short side on a small
+        // piece (sizeShare < 1), whose thickness shrinks with it, so a chip is the same slab scaled
+        // down; Edge width (uLensShare) widens or narrows both by the same factor, so sizeShare
+        // and the thickness are what they were at any width. The dock's soft rim widens the zone, gentler (a bead's held under kBeadBandShare
         // of its radius), and its shelf makes the lower edge's zone wider and thicker together
         // (below). GlassSlab.lensWidthPx in Java.
-        "    float lensMax = max(kLensDp * uDensity, 0.001);\n" +
-        "    float wFree = uLensShare * 2.0 * hs;\n" +
-        "    float sizeShare = min(wFree / lensMax, 1.0);\n" +
-        "    float w = wFree * sizeK;\n" +
+        "    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n" +
+        "    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n" +
+        "    float w = lensMax * sizeShare * sizeK;\n" +
         "    if (uSoftRim > 0.0) {\n" +
         "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n" +
         "    }\n" +
@@ -1496,7 +1474,9 @@ public final class GlassRefraction {
     static float lensZonePx(@NonNull GlassSlab slab, float halfShortPx, float density, float sizeK,
                             float softRimPx, float beadRadiusPx, float lower) {
         float hs = Math.max(0f, halfShortPx);
-        float w = slab.share * 2f * hs * sizeK;
+        float lensMax = Math.max(slab.lensPx(density), 0.001f);
+        float small = Math.min(slab.share * 2f * hs / lensMax, 1f);
+        float w = lensMax * small * sizeK;
         float soft = softRimPx * sizeK;
         if (softRimPx > 0f) {
             w = beadRadiusPx > 0f ? Math.min(Math.max(soft, w), BEAD_BAND_SHARE * beadRadiusPx)
@@ -1593,7 +1573,7 @@ public final class GlassRefraction {
         out[0] = 0f;
         out[1] = 0f;
         float lensMax = Math.max(slab.lensPx(density), 0.001f);
-        float w0 = slab.share * 2f * hs;
+        float w0 = lensMax * Math.min(slab.share * 2f * hs / lensMax, 1f);
         if (softRimPx > 0f) w0 = Math.max(w0, softRimPx);
         float reach = bendReachPx(w0, shelf);
         if (!(inside < reach) || !(depthPx > 0f)) return;

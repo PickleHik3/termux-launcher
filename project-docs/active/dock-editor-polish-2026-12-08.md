@@ -126,6 +126,8 @@ A Workspace keeps its own number, up to 15: "Go to Workspace 4" with only Worksp
 - A new slider, **Edge width**, sets where the glass starts bending: the bend zone is a share of
   the surface's short side, 10% to 50%, default 25%, with no dp ceiling. Before it was 25% capped
   at 32 dp, so at the default a large surface bends wider than before: judged on pong.
+  (Built 2026-12-09 with the ceiling kept and scaled by the share, because without one pieces
+  that meet at a seam part: ADR 0033's amendment of that day. The developer decides.)
 - Looks: Clear keeps its name and takes Liquid's values (8 / 7 dp / Depth 90 / 85). Prism takes
   Liquid's tile (first guess 4 / 0 / Depth 100 / 100, tuned on a device). A new install wears
   Frosted. A phone wearing Clear or Liquid wears the new Clear; no appearance reset is raised.

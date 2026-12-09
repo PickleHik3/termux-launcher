@@ -407,7 +407,7 @@ public final class EditSession {
 
     /** One setting a card row changes. */
     public static final class Setting {
-        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
+        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL,
@@ -424,6 +424,10 @@ public final class EditSession {
         public static final Setting DEPTH = new Setting(Kind.DEPTH, null, null);
         /** The glass's Shine, 0 to 100, app-wide (ADR 0033). */
         public static final Setting SHINE = new Setting(Kind.SHINE, null, null);
+        /** The glass's Edge width, percent of a surface's short side, app-wide. */
+        public static final Setting EDGE_WIDTH = new Setting(Kind.EDGE_WIDTH, null, null);
+        /** The glass's Grain, one of Blur's stops, app-wide; null while it follows Blur. */
+        public static final Setting GRAIN = new Setting(Kind.GRAIN, null, null);
         static final Setting LOOK = new Setting(Kind.LOOK, null, null);
         static final Setting ICON_PACK = new Setting(Kind.ICON_PACK, null, null);
         /** The app's theme (light, dark or the system's). */
@@ -534,13 +538,15 @@ public final class EditSession {
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
-                || kind == Kind.CORNERS || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE || kind == Kind.LOOK;
+                || kind == Kind.CORNERS || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE
+                || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN || kind == Kind.LOOK;
         }
 
         /** Whether a slider writes it, a number at a time. */
         private boolean isNumber() {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
+                || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
                 || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
                 || kind == Kind.BAR_APPS || kind == Kind.BAR_REFLECTION;
@@ -574,6 +580,8 @@ public final class EditSession {
                     case TINT: return TINT;
                     case DEPTH: return DEPTH;
                     case SHINE: return SHINE;
+                    case EDGE_WIDTH: return EDGE_WIDTH;
+                    case GRAIN: return GRAIN;
                     case LOOK: return LOOK;
                     case TEXT_SIZE: return TEXT_SIZE;
                     case ICON_PACK: return ICON_PACK;
@@ -721,11 +729,63 @@ public final class EditSession {
      */
     public void set(@NonNull Setting setting, int value) {
         if (!editable(setting) || !setting.isNumber()) return;
+        if (makesCustom(setting)) {
+            // Opacity, Blur and Tint show under every Look: the first move from a shipped Look
+            // makes Custom of what is worn, then moves it. A touch that changes nothing switches nothing.
+            if (Integer.valueOf(value).equals(worn(setting))) return;
+            adoptCustom();
+            if (mDragStart.containsKey(setting)) mDragStart.put(setting, read(setting));
+        }
         boolean alone = !mDragStart.containsKey(setting);
         if (alone) dragStarted(setting);
         else reconcile();
         write(setting, value);
         if (alone) dragEnded(setting);
+    }
+
+    /** Whether {@code setting} is one of Custom's (Opacity, Blur, Tint) while a shipped Look is worn. */
+    private boolean makesCustom(@NonNull Setting setting) {
+        return (setting.kind == Setting.Kind.CUSTOM || setting.kind == Setting.Kind.CUSTOM_TINT)
+            && !TerlLookStore.CUSTOM.equals(mStore.look());
+    }
+
+    /** What every glass wears now for one of Custom's settings: the worn Look's number. */
+    @NonNull
+    private Integer worn(@NonNull Setting setting) {
+        return setting.kind == Setting.Kind.CUSTOM_TINT ? mStore.tintAmountPercent()
+            : mStore.global(setting.property);
+    }
+
+    /**
+     * Custom takes the worn Look's Opacity, Blur and Tint and is worn, as one step; own values,
+     * Depth and Edge brightness stay as they are, so nothing on screen moves.
+     */
+    private void adoptCustom() {
+        reconcile();
+        Map<Setting, Object[]> moves = new LinkedHashMap<>();
+        List<Setting> customs = new ArrayList<>();
+        for (TerlProperty property : TerlProperty.values()) customs.add(Setting.custom(property));
+        customs.add(Setting.CUSTOM_TINT);
+        for (Setting custom : customs) {
+            Object now = read(custom);
+            Object to = worn(custom);
+            if (!to.equals(now)) moves.put(custom, new Object[] {now, to});
+        }
+        moves.put(Setting.LOOK, new Object[] {read(Setting.LOOK), TerlLookStore.CUSTOM});
+        for (Map.Entry<Setting, Object[]> move : moves.entrySet()) claim(move.getKey(), move.getValue()[1]);
+        mWriting = true;
+        try {
+            for (Map.Entry<Setting, Object[]> move : moves.entrySet()) apply(move.getKey(), move.getValue()[1]);
+        } finally {
+            mWriting = false;
+        }
+        Step step = new Step();
+        for (Map.Entry<Setting, Object[]> move : moves.entrySet()) {
+            Object to = read(move.getKey());
+            mLastWritten.put(move.getKey(), to);
+            step.rows.put(move.getKey(), new Object[] {move.getValue()[0], to});
+        }
+        pushStep(step);
     }
 
     /** The finger lifted: the drag becomes one Undo step, unless it ended where it started. */
@@ -936,6 +996,9 @@ public final class EditSession {
             if (!Integer.valueOf(preset.shine).equals(shineNow)) {
                 moves.put(Setting.SHINE, new Object[] {shineNow, preset.shine});
             }
+            // And its grain is its Blur's again.
+            Object grainNow = read(Setting.GRAIN);
+            if (grainNow != null) moves.put(Setting.GRAIN, new Object[] {grainNow, null});
         }
         if (moves.isEmpty()) return mStore.pick(lookId, true);
         for (Map.Entry<Setting, Object[]> move : moves.entrySet()) {
@@ -1316,6 +1379,8 @@ public final class EditSession {
             case TINT: return mStore.tint();
             case DEPTH: return mStore.depth();
             case SHINE: return mStore.shine();
+            case EDGE_WIDTH: return mStore.edgeWidth();
+            case GRAIN: return mStore.grainSet() ? Integer.valueOf(mStore.grainStop()) : null;
             case LOOK: return mStore.look();
             case TEXT_SIZE: return mLauncher == null ? null : mLauncher.textSizePercent();
             case ICON_PACK: return mLauncher == null ? null : mLauncher.iconPack();
@@ -1362,6 +1427,11 @@ public final class EditSession {
             case TINT: mStore.setTint((String) value); break;
             case DEPTH: mStore.setDepth((Integer) value); break;
             case SHINE: mStore.setShine((Integer) value); break;
+            case EDGE_WIDTH: mStore.setEdgeWidth((Integer) value); break;
+            case GRAIN:
+                if (value == null) mStore.clearGrain();
+                else mStore.setGrainStop((Integer) value);
+                break;
             case LOOK: mStore.wear((String) value); break;
             case TEXT_SIZE: if (mLauncher != null) mLauncher.setTextSizePercent((Integer) value); break;
             case ICON_PACK: if (mLauncher != null) mLauncher.setIconPack((String) value); break;
@@ -1404,6 +1474,12 @@ public final class EditSession {
         if (value instanceof Integer && (setting.kind == Setting.Kind.DEPTH
                 || setting.kind == Setting.Kind.SHINE)) {
             return Math.max(0, Math.min(100, (Integer) value));
+        }
+        if (value instanceof Integer && setting.kind == Setting.Kind.EDGE_WIDTH) {
+            return com.termux.shared.termux.settings.preferences.GlassMaterial.clampEdgeWidth((Integer) value);
+        }
+        if (value instanceof Integer && setting.kind == Setting.Kind.GRAIN) {
+            return Math.max(0, Math.min(com.termux.app.look.TerlBlurStops.COUNT - 1, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.CUSTOM_TINT) {
             return Math.max(0, Math.min(TerlLookStore.MAX_CUSTOM_TINT, (Integer) value));
