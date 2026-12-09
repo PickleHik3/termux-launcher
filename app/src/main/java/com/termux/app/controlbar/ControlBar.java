@@ -2429,8 +2429,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
 
             @Override public void onDetails() {
+                // The unit with each sample: a change in Settings shows at the next one.
+                boolean fahrenheit = mReadings != null && mReadings.fahrenheit();
+                mView.setFahrenheit(fahrenheit);
                 mView.invalidate();
-                if (mTopBar != null) mTopBar.invalidate();
+                if (mTopBar != null) {
+                    mTopBar.setFahrenheit(fahrenheit);
+                    mTopBar.invalidate();
+                }
             }
         });
         // The Dock's larger reading forms read the same history and facts the popover does.

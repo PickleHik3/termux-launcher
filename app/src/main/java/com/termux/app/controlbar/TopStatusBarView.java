@@ -217,8 +217,11 @@ final class TopStatusBarView extends View {
         invalidate();
     }
 
-    /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
     /** The history and facts a wide reading's one-line form reads, as the Dock's. */
+    void setFahrenheit(boolean fahrenheit) {
+        mReadingDrawer.setFahrenheit(fahrenheit);
+    }
+
     void setReadingDetails(@Nullable ReadingDetails details) {
         mReadingDrawer.setReadingDetails(details);
         invalidate();
@@ -233,6 +236,7 @@ final class TopStatusBarView extends View {
     private static final com.termux.app.statusbar.WeatherIconDrawable[] NO_HOURS =
         new com.termux.app.statusbar.WeatherIconDrawable[0];
 
+    /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;

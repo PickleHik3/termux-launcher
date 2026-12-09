@@ -1111,6 +1111,10 @@ public final class ControlBarView extends View {
     }
 
     /** What the readings' larger forms read: their history and second facts. */
+    void setFahrenheit(boolean fahrenheit) {
+        mReadingDrawer.setFahrenheit(fahrenheit);
+    }
+
     void setReadingDetails(@Nullable ReadingDetails details) {
         mReadingDrawer.setReadingDetails(details);
         invalidate();

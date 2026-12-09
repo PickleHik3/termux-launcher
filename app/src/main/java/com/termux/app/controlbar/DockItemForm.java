@@ -38,8 +38,6 @@ final class DockItemForm {
 
     private DockItemForm() {}
 
-    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
-    @NonNull
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
     static boolean readsHistory(@NonNull DockBlock block, int cells, int lines) {
         Form form = of(block, cells, lines);
@@ -51,6 +49,8 @@ final class DockItemForm {
         return block == DockBlock.CPU && of(block, cells, lines) == Form.READING_DETAIL;
     }
 
+    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
+    @NonNull
     static Form of(@NonNull DockBlock block, int cells, int lines) {
         cells = Math.max(1, cells);
         lines = Math.max(1, lines);

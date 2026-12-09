@@ -1161,6 +1161,13 @@ final class ReadingDrawer {
         mDetails = details;
     }
 
+    /** Whether heats read in Fahrenheit, from the setting, told with every sample. */
+    private boolean mFahrenheit;
+
+    void setFahrenheit(boolean fahrenheit) {
+        mFahrenheit = fahrenheit;
+    }
+
     /** The percent {@code block} reads now, or {@link ReadingGlyphs#UNKNOWN}. */
     private static int percentOf(@NonNull com.termux.app.controlbar.dock.DockBlock block, @Nullable ReadingGlyphs glyphs) {
         if (glyphs == null) return ReadingGlyphs.UNKNOWN;
@@ -1202,7 +1209,7 @@ final class ReadingDrawer {
         ReadingDetails details = mDetails;
         if (details == null) return "";
         // Made once per sample, battery answer and unit: the Dock redraws far more often than they change.
-        boolean fahrenheit = mDockWeather.fahrenheit;
+        boolean fahrenheit = mFahrenheit;
         if (details.stats != mFactsStats || details.batteryTenths != mFactsTenths || fahrenheit != mFactsFahrenheit) {
             mFactsStats = details.stats;
             mFactsTenths = details.batteryTenths;
