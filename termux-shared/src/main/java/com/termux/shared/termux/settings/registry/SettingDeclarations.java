@@ -906,6 +906,16 @@ public final class SettingDeclarations {
         .saidAs("put the workspaces next to home", "swipe sideways between workspaces",
             "workspaces should be below home");
 
+    /** The face the Dock's clock wears from two lines tall; chosen in the clock's card. */
+    @NonNull
+    public static final SettingDeclaration DOCK_CLOCK_FACE = SettingDeclaration.choice(
+        "dock.clock_face", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TERL_DOCK_CLOCK_FACE, TERMUX_APP.TERL_DOCK_CLOCK_FACES, TERMUX_APP.TERL_DOCK_CLOCK_FACES,
+        TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE, false, SettingRefresh.LISTENER)
+        .described("Dock clock face",
+            "The face the clock in the dock wears when it is two or three rows tall.")
+        .saidAs("change the dock clock", "analog clock in the dock");
+
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
@@ -924,6 +934,7 @@ public final class SettingDeclarations {
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
+            DOCK_CLOCK_FACE,
             LINUX_OPACITY,
             KEYS_LEADER,
             KEYBOARD_LAYOUT));

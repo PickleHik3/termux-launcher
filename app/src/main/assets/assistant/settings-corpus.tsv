@@ -72,6 +72,7 @@ windows.rim_colour	Rim colour. The colour of the focused window's rim: one of th
 windows.unfocused_dim	Unfocused dim. How much the windows without the keys are darkened, in percent. People say: dim the windows I'm not typing in
 windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home
+dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through
 keys.leader	Leader. What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
 keyboard.layout	Keyboard layout. The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. People say: I use a different keyboard layout; switch to dvorak; use azerty; the keys are in the wrong place

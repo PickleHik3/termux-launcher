@@ -7,7 +7,7 @@ import com.termux.app.controlbar.dock.DockBlock;
 /**
  * Which drawing a sized Dock item wears at its size (spec dock-items-by-size-2026-12-09, "Items by
  * size"): the richest form its cells and lines hold. Pure; the drawer only draws the answer.
- * The clock, Now playing and the notifications keep {@link Form#PLAIN} until their own forms land.
+ * Now playing and the notifications keep {@link Form#PLAIN} until their own forms land.
  */
 final class DockItemForm {
 
@@ -33,13 +33,19 @@ final class DockItemForm {
         /** A reading, two to four cells and taller: a ring with the number in it. */
         RING,
         /** A reading, five cells and taller: the number, a second fact and its history. */
-        READING_DETAIL
+        READING_DETAIL,
+        /** The clock, one line and four cells: the time, then the date. */
+        CLOCK_DATE_LINE,
+        /** The clock, taller than a line: the face picked in its card. */
+        CLOCK_FACE,
+        /** The clock, four cells and taller: the face over the date. */
+        CLOCK_FACE_DATE,
+        /** The clock, five cells and three lines: the face over the date and the next alarm. */
+        CLOCK_FULL
     }
 
     private DockItemForm() {}
 
-    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
-    @NonNull
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
     static boolean readsHistory(@NonNull DockBlock block, int cells, int lines) {
         Form form = of(block, cells, lines);
@@ -51,6 +57,8 @@ final class DockItemForm {
         return block == DockBlock.CPU && of(block, cells, lines) == Form.READING_DETAIL;
     }
 
+    /** The form {@code block} wears {@code cells} wide and {@code lines} tall. */
+    @NonNull
     static Form of(@NonNull DockBlock block, int cells, int lines) {
         cells = Math.max(1, cells);
         lines = Math.max(1, lines);
@@ -67,6 +75,10 @@ final class DockItemForm {
                 if (lines == 1) return cells >= 4 ? Form.BARS_LINE : cells >= 2 ? Form.METER_LINE : Form.GLYPH_LINE;
                 if (cells == 1) return Form.STACK;
                 return cells >= 5 ? Form.READING_DETAIL : Form.RING;
+            case CLOCK:
+                if (lines == 1) return cells >= 4 ? Form.CLOCK_DATE_LINE : Form.PLAIN;
+                if (lines >= 3 && cells >= 5) return Form.CLOCK_FULL;
+                return cells >= 4 ? Form.CLOCK_FACE_DATE : Form.CLOCK_FACE;
             default:
                 return Form.PLAIN;
         }

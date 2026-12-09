@@ -1110,6 +1110,31 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
+    /** The clock's face and words for its larger forms, made with the first face told. */
+    @Nullable private DockClockArt mClockArt;
+
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    DockClockArt clockArtForTest() {
+        return mClockArt;
+    }
+
+    /** The face the clock wears from two lines tall ({@code dock.clock_face}). */
+    void setClockFace(@NonNull String face) {
+        if (mClockArt == null) {
+            mClockArt = new DockClockArt(getContext());
+            mClockArt.setInk(mKit.ink);
+            mReadingDrawer.setClockArt(mClockArt);
+        }
+        if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
+        mClockArt.setFace(face);
+        invalidate();
+    }
+
+    void setFahrenheit(boolean fahrenheit) {
+        mReadingDrawer.setFahrenheit(fahrenheit);
+    }
+
     /** What the readings' larger forms read: their history and second facts. */
     void setReadingDetails(@Nullable ReadingDetails details) {
         mReadingDrawer.setReadingDetails(details);
@@ -2920,6 +2945,8 @@ public final class ControlBarView extends View {
 
     public void setInks(int ink, int accent) {
         refreshSchemeRoles();
+        // The clock's face takes the ink at rest only: a crossing's blended inks would remake it each frame.
+        if (mClockArt != null && mClockArt.setInk(ink)) invalidate();
         if (mKit.ink == ink && mKit.accent == accent) return;
         boolean accentChanged = mKit.accent != accent;
         mKit.ink = ink;

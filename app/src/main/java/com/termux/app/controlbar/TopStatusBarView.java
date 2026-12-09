@@ -217,7 +217,25 @@ final class TopStatusBarView extends View {
         invalidate();
     }
 
-    /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
+    /** The clock's face and words for its larger forms, made with the first face told. */
+    @Nullable private DockClockArt mClockArt;
+
+    /** The face the clock wears from two lines tall ({@code dock.clock_face}). */
+    void setClockFace(@NonNull String face) {
+        if (mClockArt == null) {
+            mClockArt = new DockClockArt(getContext());
+            mClockArt.setInk(mKit.ink);
+            mReadingDrawer.setClockArt(mClockArt);
+        }
+        if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
+        mClockArt.setFace(face);
+        invalidate();
+    }
+
+    void setFahrenheit(boolean fahrenheit) {
+        mReadingDrawer.setFahrenheit(fahrenheit);
+    }
+
     /** The history and facts a wide reading's one-line form reads, as the Dock's. */
     void setReadingDetails(@Nullable ReadingDetails details) {
         mReadingDrawer.setReadingDetails(details);
@@ -233,6 +251,7 @@ final class TopStatusBarView extends View {
     private static final com.termux.app.statusbar.WeatherIconDrawable[] NO_HOURS =
         new com.termux.app.statusbar.WeatherIconDrawable[0];
 
+    /** The glyphs changed ({@link ReadingSlot.Sink#onGlyphs}); placed again when the weather's text moved. */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         boolean first = mGlyphs == null;
         mGlyphs = glyphs;
@@ -283,6 +302,8 @@ final class TopStatusBarView extends View {
     /** The dock's inks: {@code ink} for marks and glyphs, {@code accent} for what is lit. */
     void setInks(int ink, int accent) {
         refreshSchemeRoles();
+        // The clock's face takes the ink at rest only: a crossing's blended inks would remake it each frame.
+        if (mClockArt != null && mClockArt.setInk(ink)) invalidate();
         if (mKit.ink == ink && mKit.accent == accent) return;
         mKit.ink = ink;
         mKit.accent = accent;

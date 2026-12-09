@@ -80,6 +80,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         default void setForm(@NonNull String form) {
         }
 
+        /** The face the clock wears from two lines tall, a Clock widget face's key, or null. */
+        @Nullable
+        default String clockFace() {
+            return null;
+        }
+
+        /** Gives the clock {@code face}, as one step of the visit (the clock card's Face row). */
+        default void setClockFace(@NonNull String face) {
+        }
+
         /**
          * The Dock's own look rows (Opacity, Blur) edit mode keeps, or null: the Dock card stands
          * them under its title line. They are one view, moved into each rebuild of the card.

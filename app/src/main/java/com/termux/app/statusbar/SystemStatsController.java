@@ -423,8 +423,11 @@ public final class SystemStatsController {
                     if (generation != mSampleGeneration) return;
                     mInFlight = false;
                     if (error == null && output != null) {
-                        sHardwareNodes = HardwareNodes.discover(HARDWARE_FS,
+                        HardwareNodes found = HardwareNodes.discover(HARDWARE_FS,
                             HardwareNodes.parseDiscoveryOutput(output));
+                        synchronized (HARDWARE_LOCK) {
+                            sHardwareNodes = found;
+                        }
                     }
                     publish();
                 }));
@@ -570,15 +573,22 @@ public final class SystemStatsController {
         return hardwareNodes().gpuAccess();
     }
 
+    /**
+     * The nodes, found once: the main thread (the Dock editor's GPU question) and the worker may both
+     * ask first, and only one discovery is kept, so a later privileged one is never overwritten.
+     */
     @NonNull
     private static HardwareNodes hardwareNodes() {
         HardwareNodes nodes = sHardwareNodes;
-        if (nodes == null) {
-            nodes = HardwareNodes.discover(HARDWARE_FS);
-            sHardwareNodes = nodes;
+        if (nodes != null) return nodes;
+        synchronized (HARDWARE_LOCK) {
+            if (sHardwareNodes == null) sHardwareNodes = HardwareNodes.discover(HARDWARE_FS);
+            return sHardwareNodes;
         }
-        return nodes;
     }
+
+    /** Guards writes to {@link #sHardwareNodes}. */
+    private static final Object HARDWARE_LOCK = new Object();
 
     /** The app's own view of sysfs for {@link HardwareNodes}. */
     private static final HardwareNodes.Fs HARDWARE_FS = new HardwareNodes.Fs() {

@@ -332,6 +332,8 @@ public final class EditSession {
         String TITLE_BAR = "title_bar";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
+        /** The Dock clock's face key (choice, {@code dock.clock_face}); its card's Face row. */
+        String DOCK_CLOCK_FACE = "dock_clock_face";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
         /** How much an unfocused window is dimmed, in percent (number). */

@@ -37,8 +37,31 @@ public class DockItemFormTest {
         }
     }
 
+    /** The clock's table row: 2: time, 4: and date; taller the face, from 4 cells the date, at 5×3 the alarm. */
+    @Test public void clockByCellsAndLines() {
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 2, 1));
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 3, 1));
+        assertEquals(Form.CLOCK_DATE_LINE, DockItemForm.of(DockBlock.CLOCK, 4, 1));
+        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 2, 2));
+        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 3, 3));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 4, 2));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 5, 2));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 4, 3));
+        assertEquals(Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 5, 3));
+    }
+
+    /** The clock card offers every Clock widget face, each under the key the widget stores. */
+    @Test public void theDockClockOffersEveryWidgetFace() {
+        java.util.List<String> keys = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
+        com.termux.app.launcher.widget.builtin.ClockFace[] faces = com.termux.app.launcher.widget.builtin.ClockFace.values();
+        assertEquals(faces.length, keys.size());
+        for (int i = 0; i < faces.length; i++) assertEquals(faces[i].key, keys.get(i));
+        assertEquals(com.termux.app.launcher.widget.builtin.ClockWidgetSettings.FALLBACK_FACE.key,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
+    }
+
     @Test public void theRestKeepTheirDrawingForNow() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 4, 2));
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.MEDIA, 5, 1));
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 1));
         assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 1, 1));
