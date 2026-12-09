@@ -952,6 +952,7 @@ public final class EditModeController {
             leave();
         };
         Runnable stay = () -> {
+            if (answered[0]) return;
             answered[0] = true;
             mLeaveQuestionUp = null;
         };
@@ -3431,7 +3432,7 @@ public final class EditModeController {
         mStripScroll = stripScroll;
         EditCardTabs.dressPanel(stripScroll, density);
         mGridPanel = buildGridRow(context);
-        column.addView(mGridPanel);
+        column.addView(gridLineWithReset(context, mGridPanel));
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -3540,6 +3541,46 @@ public final class EditModeController {
     }
 
     /**
+     * The sheet's first line: the Grid row and, at its end, Reset, always in view above the table.
+     * The board's head has no room for it beside the switch and the tools on a 411 dp phone.
+     */
+    @NonNull
+    private View gridLineWithReset(@NonNull Context context, @NonNull View grid) {
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.TOP);
+        ViewGroup.LayoutParams own = grid.getLayoutParams();
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (own instanceof ViewGroup.MarginLayoutParams) {
+            // The panel's air above and below goes to the line, so the reset glyph lines up with the row.
+            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) own;
+            LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lineParams.topMargin = margins.topMargin;
+            lineParams.bottomMargin = margins.bottomMargin;
+            line.setLayoutParams(lineParams);
+        }
+        line.addView(grid, gridParams);
+        EditGlyphButton reset = new EditGlyphButton(context, R.drawable.ic_rl_reset,
+            com.termux.app.surfaces.EditSurfaceLook.ink(context),
+            com.termux.app.surfaces.EditSurfaceLook.accent(context),
+            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
+        reset.dim(true);
+        reset.say(context.getString(R.string.dock_editor_reset));
+        reset.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.askReset();
+        });
+        LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        resetParams.leftMargin = dp(GAP_DP) / 2;
+        line.addView(reset, resetParams);
+        mResetButton = reset;
+        return line;
+    }
+
+    /**
      * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal switch
      * and, on Terminal's and Linux apps' layouts, the link between the two.
      */
@@ -3570,18 +3611,6 @@ public final class EditModeController {
         int[] names = {R.string.dock_board_group, R.string.dock_board_divider};
         View space = new View(context);
         head.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
-        // Reset stands in the head, always in view: the layout in front goes back to how the Dock came.
-        EditGlyphButton reset = new EditGlyphButton(context, R.drawable.ic_rl_reset, stage.ink, stage.accent,
-            stage.onAccent);
-        reset.dim(true);
-        reset.say(context.getString(R.string.dock_editor_reset));
-        reset.setOnClickListener(view -> {
-            DockBoard board = mArranging ? board() : null;
-            if (board != null) board.askReset();
-        });
-        head.addView(reset, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        mResetButton = reset;
         for (int i = 0; i < tools.length; i++) {
             int tool = tools[i];
             EditGlyphButton button = new EditGlyphButton(context, glyphs[i], stage.ink, stage.accent, stage.onAccent);

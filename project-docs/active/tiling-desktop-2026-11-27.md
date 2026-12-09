@@ -168,8 +168,9 @@ Research behind it: `docs/research/terl-surfaces-2026-11-27.md` (what today's 49
 - Doors: holding empty space on Home, the Edit button in Overview, a window menu's Edit look,
   search ("appearance", "edit"), leader+comma. Each opens on the card of the thing it came from.
 - Every change applies at once and stays. A slim strip at the very bottom holds Undo, Revert (drops
-  everything since edit mode opened) and Done, with a count of this session's changes. Done and
-  Back leave; nothing asks.
+  everything since edit mode opened) and Done, with a count of this session's changes. Done
+  leaves; Back leaves too, and with changes it asks first (changed 2026-12-09,
+  `dock-items-by-size-2026-12-09.md`).
 - **History** (decided 2026-11-27, third round, from the review of #413): one slider drag is one
   Undo step, from where the finger landed to where it lifted. Revert and a Look pick are one step
   each, so Undo right after Revert brings the whole session back, and Undo after a Look pick
