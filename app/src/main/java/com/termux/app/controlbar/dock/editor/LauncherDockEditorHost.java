@@ -62,8 +62,8 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
      * read it: the Layout tab's GPU tile stands greyed. Unknown before the first sample, so not greyed.
      */
     public boolean gpuNeedsBackend() {
-        return mActivity instanceof com.termux.app.TermuxActivity
-            && ((com.termux.app.TermuxActivity) mActivity).gpuNeedsBackend();
+        return mActivity instanceof com.termux.app.statusbar.GpuAccessSource
+            && ((com.termux.app.statusbar.GpuAccessSource) mActivity).gpuNeedsBackend();
     }
 
     public LauncherDockEditorHost(@NonNull Activity activity, @NonNull DockEditorStage stage,

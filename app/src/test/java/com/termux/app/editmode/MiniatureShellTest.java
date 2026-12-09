@@ -707,6 +707,9 @@ public class MiniatureShellTest {
         header.performClick();
         assertEquals(!open, body.getVisibility() == View.VISIBLE);
         assertEquals(open ? 0f : 180f, chevron.getRotation(), 0.01f);
+        String said = String.valueOf(androidx.core.view.ViewCompat.getStateDescription(header));
+        assertEquals(header.getContext().getString(open ? com.termux.R.string.dock_board_grid_folded
+            : com.termux.R.string.dock_board_grid_open), said);
         header.performClick();
         assertEquals(open, body.getVisibility() == View.VISIBLE);
         assertEquals(open ? 180f : 0f, chevron.getRotation(), 0.01f);

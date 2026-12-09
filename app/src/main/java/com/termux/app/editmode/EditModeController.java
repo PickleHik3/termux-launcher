@@ -6289,13 +6289,14 @@ public final class EditModeController {
         return row;
     }
 
+    /** Measures a segment's chip words for {@link #segmentNaturalPx}, kept so a measure makes none. */
+    @NonNull private final android.graphics.Paint mSegmentPaint = new android.graphics.Paint();
+
     /**
      * The width a segment wants beside its label: every chip as wide as the widest chip's text at
      * full size with a plain chip's padding, so the chips stay equal and none shrinks its words.
      * Wider than the room beside the label, the segment goes under it and shares the full width.
      */
-    @NonNull private final android.graphics.Paint mSegmentPaint = new android.graphics.Paint();
-
     private int segmentNaturalPx(@NonNull ViewGroup segment) {
         float widest = 0f;
         int chips = 0;

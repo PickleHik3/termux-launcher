@@ -115,7 +115,7 @@ final class TerlSettingsIndex {
         // hides under Use Terl as Terminal, and its hits say so.
         for (SettingsSearchIndex.Entry control : EditModeSearch.all(context)) {
             // A setting Settings has a row for is found there once, not again as edit mode's control.
-            if (control.key != null && TerlSettingsTree.setting(control.key) != null) continue;
+            if (control.key != null && TerlSettings.shows(context, control.key)) continue;
             String card = EditModeDoor.extraOf(control.screenClass);
             boolean door = control.key == null && EditModeDoor.AT_REST.equals(card);
             String trail = homeOff && EditModeController.Card.HOME.name().equals(card)

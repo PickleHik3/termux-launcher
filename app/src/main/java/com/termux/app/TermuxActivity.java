@@ -244,7 +244,8 @@ import juloo.keyboard2.Keyboard2View;
  * </ul>
  * about memory leaks.
  */
-public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, SuggestionBarCallback {
+public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, SuggestionBarCallback,
+    com.termux.app.statusbar.GpuAccessSource {
 
     public static final String EXTRA_IN_APP_KEYBOARD_HEIGHT_ADJUST =
         "com.termux.app.extra.IN_APP_KEYBOARD_HEIGHT_ADJUST";
@@ -803,6 +804,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.statusbar.SystemStatsController mStatsController;
 
     /** See {@link com.termux.app.controlbar.dock.editor.LauncherDockEditorHost#gpuNeedsBackend}. */
+    @Override
     public boolean gpuNeedsBackend() {
         com.termux.app.statusbar.SystemStatsController.Stats latest =
             mStatsController == null ? null : mStatsController.latest();
