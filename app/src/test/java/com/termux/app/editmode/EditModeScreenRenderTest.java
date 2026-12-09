@@ -507,6 +507,24 @@ public class EditModeScreenRenderTest extends SweepBase {
                 if (tabs != null) tabs.select(tab);
                 write(name + "-tab" + (tab + 1), rig.shot());
             }
+            // Each tab's whole content, past the sheet's fold: every row of the card in one picture.
+            for (int tab = 0; tab < count; tab++) {
+                if (tabs != null) tabs.select(tab);
+                View cardView = rig.controller.openCardForTest();
+                View content = cardView instanceof ViewGroup && ((ViewGroup) cardView).getChildCount() > 0
+                    && cardView instanceof android.widget.ScrollView ? ((ViewGroup) cardView).getChildAt(0) : cardView;
+                if (content != null && content.getWidth() > 0) {
+                    content.measure(View.MeasureSpec.makeMeasureSpec(content.getWidth(), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                    content.layout(0, 0, content.getMeasuredWidth(), content.getMeasuredHeight());
+                    Bitmap full = Bitmap.createBitmap(content.getMeasuredWidth(),
+                        Math.max(1, content.getMeasuredHeight()), Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas canvas = new android.graphics.Canvas(full);
+                    canvas.drawColor(com.termux.app.surfaces.EditSurfaceLook.sheetColour(rig.activity));
+                    content.draw(canvas);
+                    write(name + "-full" + (tab + 1), full);
+                }
+            }
             if (tabs != null) tabs.select(0);
             rig.controller.setSheetRaised(true);
             write(name + "-raised", rig.shot());

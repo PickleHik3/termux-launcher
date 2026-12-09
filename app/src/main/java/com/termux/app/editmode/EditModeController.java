@@ -1990,6 +1990,8 @@ public final class EditModeController {
      * shrinking to fit, so four chips fit at 360 dp and a large font scale.
      */
     private static final Object SEGMENT_CONTROLS = new Object();
+    /** A segment chip's side padding beside its label: a plain chip's, so its words have air. */
+    private static final int SEGMENT_CHIP_SIDE_DP = 12;
 
     /**
      * An inline row whose chips are a segment ({@link #SEGMENT_CONTROLS}): the label at the start
@@ -4107,6 +4109,13 @@ public final class EditModeController {
         params.leftMargin = dp(GAP_DP);
         params.rightMargin = dp(GAP_DP);
         return params;
+    }
+
+    /** The card up now, for a test that draws all of it. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    View openCardForTest() {
+        return openCardView();
     }
 
     /** The card up now (edit mode's own, a thing's, or the list), or null. */
@@ -6275,9 +6284,38 @@ public final class EditModeController {
         copyable(label, EditModeControls.idOfTitle(labelRes));
         LabelRow row = new LabelRow(context, label, controls, dp(GAP_DP), dp(TOUCH_DP + 8),
             dp(CARD_FIRST_CONTROL_GAP_DP), dp(4));
+        if (controls.getTag() == SEGMENT_CONTROLS) row.setNatural(() -> segmentNaturalPx((ViewGroup) controls));
         card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
+    }
+
+    /**
+     * The width a segment wants beside its label: every chip as wide as the widest chip's text at
+     * full size with a plain chip's padding, so the chips stay equal and none shrinks its words.
+     * Wider than the room beside the label, the segment goes under it and shares the full width.
+     */
+    private int segmentNaturalPx(@NonNull ViewGroup segment) {
+        float widest = 0f;
+        int chips = 0;
+        int margins = 0;
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
+            segment.getResources().getDisplayMetrics()));
+        for (int i = 0; i < segment.getChildCount(); i++) {
+            View child = segment.getChildAt(i);
+            if (!(child instanceof TextView) || child.getVisibility() == View.GONE) continue;
+            TextView chip = (TextView) child;
+            paint.setTypeface(chip.getTypeface());
+            widest = Math.max(widest, paint.measureText(String.valueOf(chip.getText())));
+            chips++;
+            if (chip.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) chip.getLayoutParams();
+                margins += params.leftMargin + params.rightMargin;
+            }
+        }
+        int each = Math.max(dp(TOUCH_DP), (int) Math.ceil(widest) + 2 * dp(SEGMENT_CHIP_SIDE_DP));
+        return chips * each + margins;
     }
 
     @NonNull

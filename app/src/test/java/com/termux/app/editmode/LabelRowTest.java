@@ -67,6 +67,22 @@ public class LabelRowTest {
         assertEquals(12 + 20 + 4 + 40, row.getMeasuredHeight());
     }
 
+    @Test public void aNaturalWidthDecidesTheFitAndIsGivenExactly() {
+        View label = box(100, 20);
+        View controls = box(40, 40);
+        LabelRow row = new LabelRow(ApplicationProvider.getApplicationContext(), label, controls, 8, 52, 12, 4);
+        row.setNatural(() -> 180);
+        row.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        assertTrue(row.oneRow());
+        assertEquals("the controls get the natural width", 180, controls.getMeasuredWidth());
+        row.setNatural(() -> 200);
+        row.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        assertFalse("the natural width, not the free one, decides", row.oneRow());
+        assertEquals(300, controls.getMeasuredWidth());
+    }
+
     @Test public void inRtlTheControlsStandAtTheLeft() {
         View label = box(100, 20);
         View controls = box(150, 40);

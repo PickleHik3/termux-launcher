@@ -22,6 +22,16 @@ public final class LabelRow extends ViewGroup {
     private final int mStackedTopPx;
     private final int mStackedGapPx;
     private boolean mOneRow;
+    @androidx.annotation.Nullable private Natural mNatural;
+
+    /**
+     * The width controls want on the label's row, for controls that have none of their own: a
+     * segment's chips share whatever width they are given, so measured freely they shrink to their
+     * text. Given one, the controls get exactly that width on one row.
+     */
+    public interface Natural {
+        int widthPx();
+    }
 
     /**
      * @param gapPx        the least air between the label and the controls on one row
@@ -40,6 +50,12 @@ public final class LabelRow extends ViewGroup {
         mStackedGapPx = stackedGapPx;
         addView(label, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         addView(controls, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /** Gives the controls the width {@code natural} names on one row (see {@link Natural}). */
+    public void setNatural(@androidx.annotation.Nullable Natural natural) {
+        mNatural = natural;
+        requestLayout();
     }
 
     /** Whether a label {@code labelPx} wide and controls {@code controlsPx} wide share a row of {@code widthPx}. */
@@ -67,13 +83,17 @@ public final class LabelRow extends ViewGroup {
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         mLabel.measure(free, free);
         mControls.measure(free, free);
+        int controlsWidth = mNatural != null ? mNatural.widthPx() : mControls.getMeasuredWidth();
         boolean bounded = MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED;
         int inner = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
-        mOneRow = !bounded || fitsOneRow(mLabel.getMeasuredWidth(), mControls.getMeasuredWidth(), mGapPx, inner);
+        mOneRow = !bounded || fitsOneRow(mLabel.getMeasuredWidth(), controlsWidth, mGapPx, inner);
         int width;
         int height;
         if (mOneRow) {
-            width = bounded ? inner : mLabel.getMeasuredWidth() + mGapPx + mControls.getMeasuredWidth();
+            if (mNatural != null) {
+                mControls.measure(MeasureSpec.makeMeasureSpec(controlsWidth, MeasureSpec.EXACTLY), free);
+            }
+            width = bounded ? inner : mLabel.getMeasuredWidth() + mGapPx + controlsWidth;
             height = Math.max(mRowHeightPx, Math.max(mLabel.getMeasuredHeight(), mControls.getMeasuredHeight()));
         } else {
             int exact = MeasureSpec.makeMeasureSpec(Math.max(0, inner), MeasureSpec.EXACTLY);
