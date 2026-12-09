@@ -68,16 +68,6 @@ public final class LabelRow extends ViewGroup {
         return mOneRow;
     }
 
-    @NonNull
-    public View label() {
-        return mLabel;
-    }
-
-    @NonNull
-    public View controls() {
-        return mControls;
-    }
-
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);

@@ -2310,13 +2310,12 @@ public final class EditModeController {
         }
         if (mHost.launcher() != null) {
             // The app icon pack: the chips come once the packs are listed off the main thread.
-            iconsTab.addView(rowLabel(context, R.string.edit_mode_icon_pack));
             HorizontalScrollView packs = new HorizontalScrollView(context);
             packs.setHorizontalScrollBarEnabled(false);
             mIconPackRow = new LinearLayout(context);
             mIconPackRow.setOrientation(LinearLayout.HORIZONTAL);
             packs.addView(mIconPackRow);
-            iconsTab.addView(packs);
+            labelled(context, iconsTab, R.string.edit_mode_icon_pack, packs);
         }
         if (keyed != null && keyed.get(EditSession.Keyed.MONOCHROME) != null) {
             mMonochromeSwitch = addSwitchRow(context, iconsTab, R.string.edit_mode_monochrome, on -> {
@@ -3128,8 +3127,6 @@ public final class EditModeController {
     @Nullable private EditCardTabs mLayoutTabs;
     /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
     @Nullable private TextView mGridSummary;
-    /** The Grid row itself: the summary and its chevron, the tap that unfolds. */
-    @Nullable private View mGridHeader;
     /** The Grid row's Status look: Classic and Minimal. */
     @NonNull private final List<Chip> mStatusLookChips = new ArrayList<>();
     @Nullable private LinearLayout mGridBody;
@@ -3672,7 +3669,10 @@ public final class EditModeController {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setMinimumHeight(dp(TOUCH_DP + 8));
-        header.setBackgroundResource(selectableBorderless(context));
+        // A bounded press: it stays inside the raised box's rim and corners.
+        android.util.TypedValue press = new android.util.TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, press, true);
+        header.setBackgroundResource(press.resourceId);
         TextView summary = blank(context);
         summary.setGravity(Gravity.CENTER_VERTICAL);
         header.addView(summary, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -3733,7 +3733,6 @@ public final class EditModeController {
         panel.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
             EditCardTabs.PANEL_RADIUS_DP * density));
         mGridSummary = summary;
-        mGridHeader = header;
         mGridBody = body;
         return panel;
     }
@@ -6295,11 +6294,13 @@ public final class EditModeController {
      * full size with a plain chip's padding, so the chips stay equal and none shrinks its words.
      * Wider than the room beside the label, the segment goes under it and shares the full width.
      */
+    @NonNull private final android.graphics.Paint mSegmentPaint = new android.graphics.Paint();
+
     private int segmentNaturalPx(@NonNull ViewGroup segment) {
         float widest = 0f;
         int chips = 0;
         int margins = 0;
-        android.graphics.Paint paint = new android.graphics.Paint();
+        android.graphics.Paint paint = mSegmentPaint;
         paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
             segment.getResources().getDisplayMetrics()));
         for (int i = 0; i < segment.getChildCount(); i++) {
