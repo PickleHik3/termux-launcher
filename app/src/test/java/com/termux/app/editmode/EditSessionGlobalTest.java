@@ -157,7 +157,7 @@ public class EditSessionGlobalTest {
         String before = store.look();
         store.setOwn(KEYBOARD, OPACITY, 40);
         EditSession session = begin();
-        session.pick(TerlLooks.LIQUID, true);
+        session.pick(TerlLooks.PRISM, true);
 
         session.revert();
 
@@ -165,7 +165,7 @@ public class EditSessionGlobalTest {
         assertEquals(40, store.value(KEYBOARD, OPACITY));
         assertEquals(0, session.changeCount());
         session.undo();
-        assertEquals(TerlLooks.LIQUID, store.look());
+        assertEquals(TerlLooks.PRISM, store.look());
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
     }
 
@@ -274,9 +274,9 @@ public class EditSessionGlobalTest {
         EditSession session = begin();
         int depth = store.depth();
         int shine = store.shine();
-        session.pick(com.termux.app.look.TerlLooks.LIQUID, true);
-        assertEquals(90, store.depth());
-        assertEquals(85, store.shine());
+        session.pick(com.termux.app.look.TerlLooks.PRISM, true);
+        assertEquals(99, store.depth());
+        assertEquals(100, store.shine());
         session.undo();
         assertEquals(depth, store.depth());
         assertEquals(shine, store.shine());
@@ -365,5 +365,30 @@ public class EditSessionGlobalTest {
         drag(session, EditSession.Setting.TEXT_SIZE, 130);
         session.setIconPack("org.example.pack");
         assertFalse(session.canUndo());
+    }
+
+    /** Moving Opacity under a shipped Look makes Custom of that Look and wears it; Undo twice puts the Look back. */
+    @Test
+    public void movingOpacityUnderAShippedLookWearsCustomFromItsValues() {
+        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
+        int blur = store.global(com.termux.app.look.TerlProperty.BLUR);
+        int opacity = store.global(com.termux.app.look.TerlProperty.OPACITY);
+        EditSession session = begin();
+        EditSession.Setting row = EditSession.Setting.custom(com.termux.app.look.TerlProperty.OPACITY);
+        // A touch that leaves the number where it is switches nothing.
+        session.set(row, opacity);
+        assertEquals(com.termux.app.look.TerlLooks.FROSTED, store.look());
+        session.dragStarted(row);
+        session.set(row, 30);
+        session.set(row, 20);
+        session.dragEnded(row);
+        assertEquals(TerlLookStore.CUSTOM, store.look());
+        assertEquals(20, store.global(com.termux.app.look.TerlProperty.OPACITY));
+        assertEquals("Blur is the Look's", blur, store.global(com.termux.app.look.TerlProperty.BLUR));
+        session.undo();
+        assertEquals("the drag is undone, Custom still as Frosted", opacity,
+            store.global(com.termux.app.look.TerlProperty.OPACITY));
+        session.undo();
+        assertEquals(com.termux.app.look.TerlLooks.FROSTED, store.look());
     }
 }

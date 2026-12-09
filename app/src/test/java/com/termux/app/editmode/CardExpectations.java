@@ -36,7 +36,7 @@ final class CardExpectations {
 
     static {
         Map<String, String[]> global = card("Global");
-        global.put("Global", new String[] {"look.look", "look.global.", "look.depth", "look.shine"});
+        global.put("Global", new String[] {"look.look", "look.global.", "look.depth", "look.shine", "look.grain"});
         global.put("Corner radius", new String[] {"look.corners"});
         global.put("Padding", keyed("margin"));
         global.put("Depth", new String[] {"look.depth"});
@@ -50,9 +50,12 @@ final class CardExpectations {
         global.put("Terminal colours", new String[] {"colours.", "keyedView.scheme"});
         // Reading: Adaptive legibility moved here from the Workspace card.
         global.put("Adaptive legibility", keyed("adaptive_legibility"));
-        global.put("Opacity", new String[] {"look.custom.OPACITY", "look.global.OPACITY"});
-        global.put("Blur", new String[] {"look.custom.BLUR", "look.global.BLUR"});
-        global.put("Tint", new String[] {"look.customTint"});
+        // Moving one under a shipped Look makes Custom of the worn Look first, then moves it.
+        global.put("Opacity", new String[] {"look.custom.", "look.global.", "look.look"});
+        global.put("Blur", new String[] {"look.custom.", "look.global.", "look.look"});
+        global.put("Tint", new String[] {"look.customTint", "look.custom.", "look.global.", "look.look"});
+        global.put("Grain", new String[] {"look.grain"});
+        global.put("Edge width", new String[] {"look.edgeWidth"});
         global.put("All settings", NONE);
 
         Map<String, String[]> keyboard = card("Keyboard");

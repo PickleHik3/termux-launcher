@@ -127,3 +127,27 @@ place it under the glass instead of above it, so it has real physics".
   windows, where the outline cannot clip it and a neighbour's glass stays over it; it shows where
   the cue does, Opacity 100 included, never on a Float. It is drawn when the strip records, which a
   lit window asks for when it moves, so nothing repaints at rest.
+
+## Amended 2026-12-09: Grain and Edge width under Terl, and the Looks
+
+"No new sliders: a normal user gets three glass controls" no longer holds for edit mode's Global
+card (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Global card and Looks"):
+
+- Opacity, Blur and Tint show under every Look with what it wears. Moving one makes Custom of
+  the worn Look (its three numbers) and wears it; own values, Depth and Edge brightness stay.
+- Grain returns as an app-wide control in Blur's eight stops. Until it is set the grain is each
+  surface's Blur stop's, as before; a pick of a shipped Look puts it back to that.
+- Shine is named Edge brightness. Vibrancy, Rim and Dispersion stay out.
+- Edge width is new and app-wide: the lens zone's share of a small piece's short side, 10% to
+  50%, 25% by default. **Not as specified:** the spec asks for no dp ceiling. The ceiling (32 dp at
+  25%) is kept and moves with the share, so 50% is twice as wide on every size and the default
+  is the glass as shipped. Without a ceiling two pieces that meet at a seam (the Peek card and
+  its foot, the dock and the keyboard) each bend by their own short side and their pictures part
+  along the seam (`PeekCardFootGlassTest`). Dropping the ceiling needs the zone taken from the
+  joined surface, not from each piece; left for the developer to decide.
+- Terl's Looks: Clear wears what Liquid wore (Opacity 8, Blur 7 dp, Depth 90, Edge brightness
+  85). Prism stands in Liquid's tile (4, no blur, Depth 100, Edge brightness 100: a first guess,
+  tuned on a device). A new install wears Frosted. An install wearing Clear or Liquid wears the
+  new Clear, taking its slab and light only where it still had the old Clear's
+  (`StoredTerlLookStore.adoptLooks`, once); no appearance reset is raised. v1's presets in the
+  Appearance editor keep their numbers, Liquid included.

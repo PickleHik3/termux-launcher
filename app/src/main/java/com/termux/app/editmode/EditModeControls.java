@@ -92,6 +92,8 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
+        list.add(new Control(EditSession.Setting.EDGE_WIDTH, global, "look.edge_width", R.string.edit_mode_edge_width));
+        list.add(new Control(EditSession.Setting.GRAIN, global, "look.grain", R.string.edit_mode_grain));
         // Reading (#500): Contrast, the one reading control for every surface.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
             "terminal.contrast", R.string.edit_mode_contrast));

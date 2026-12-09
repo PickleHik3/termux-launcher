@@ -1804,6 +1804,12 @@ public final class TermuxPreferenceConstants {
          * and face-term keys, which an older saved look still carries and the app now ignores.
          */
         public static final String KEY_SURFACE_GLASS_SHINE = "surface_glass_shine";
+        /**
+         * Edge width, app-wide: the lens zone's share of a surface's short side, percent
+         * ({@code GlassMaterial.EDGE_WIDTH_*}). Not the retired {@link #KEY_FANCIER_GLASS_EDGE_WIDTH},
+         * which was a width in dp and is ignored.
+         */
+        public static final String KEY_SURFACE_GLASS_EDGE_SHARE = "surface_glass_edge_share";
         public static final String KEY_FANCIER_GLASS_BEND = "fancier_glass_bend";
         public static final int DEFAULT_VALUE_FANCIER_GLASS_BEND = 9;
         public static final int MIN_FANCIER_GLASS_BEND = 0;

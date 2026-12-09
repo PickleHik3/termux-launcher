@@ -10,7 +10,7 @@ import org.junit.Test;
 public class TerlGlassTest {
 
     private static final String[] SHIPPED = {TerlLooks.CLEAR, TerlLooks.FROSTED, TerlLooks.TINTED,
-        TerlLooks.SOLID, TerlLooks.LIQUID};
+        TerlLooks.SOLID, TerlLooks.PRISM};
 
     private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
 
@@ -66,9 +66,9 @@ public class TerlGlassTest {
     @Test
     public void homeWidgetsIgnoreAnOwnValueAndHaveNoFloor() {
         store.pick(TerlLooks.CLEAR, true);
-        assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+        assertEquals(8, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
         store.setOwn(TerlSurface.HOME_WIDGETS, TerlProperty.OPACITY, 90);
-        assertEquals(10, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+        assertEquals(8, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
     }
 
     @Test
@@ -159,7 +159,7 @@ public class TerlGlassTest {
 
     @Test
     public void liquidFlooredSheetsWearTheFloorAndTheFrost() {
-        store.pick(TerlLooks.LIQUID, true);
+        store.pick(TerlLooks.PRISM, true);
         TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
         assertEquals(60, edit.opacityPercent);
         assertEquals(TerlGlass.FLOOR_BLUR_DP, edit.blurDp);

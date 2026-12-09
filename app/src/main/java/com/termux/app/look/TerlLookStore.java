@@ -58,6 +58,11 @@ public interface TerlLookStore {
         int shine();
 
         void setShine(int shine);
+
+        /** Edge width: the lens zone's share of a surface's short side, percent. */
+        int edgeWidth();
+
+        void setEdgeWidth(int percent);
     }
 
     /**
@@ -206,6 +211,29 @@ public interface TerlLookStore {
     int shine();
 
     void setShine(int shine);
+
+    /**
+     * Edge width, app-wide: how much of a surface's short side bends at its edge, percent
+     * ({@code GlassMaterial.EDGE_WIDTH_MIN} to {@code EDGE_WIDTH_MAX}). No Look pick moves it.
+     */
+    int edgeWidth();
+
+    void setEdgeWidth(int percent);
+
+    /**
+     * Grain, app-wide, as one of Blur's stops (0 to {@code TerlBlurStops.COUNT - 1}): the one set,
+     * or while none is set the stop of Global's Blur, which the grain then follows surface by
+     * surface. A pick of a shipped Look puts it back to following.
+     */
+    int grainStop();
+
+    /** Whether a Grain stop is set (it no longer follows Blur). */
+    boolean grainSet();
+
+    void setGrainStop(int stop);
+
+    /** Grain follows Blur again. */
+    void clearGrain();
 
     void addListener(@NonNull Listener listener);
 

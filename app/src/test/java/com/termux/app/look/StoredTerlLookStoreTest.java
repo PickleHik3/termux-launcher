@@ -49,7 +49,7 @@ public class StoredTerlLookStoreTest {
         store.pick(TerlLooks.FROSTED, true);
         assertEquals(60, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
         store.pick(TerlLooks.CLEAR, true);
-        assertEquals(10, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
+        assertEquals(8, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
     }
 
     @Test
@@ -172,10 +172,10 @@ public class StoredTerlLookStoreTest {
 
     @Test
     public void aPickWithNoOwnValuesAppliesWithoutAsking() {
-        TerlLookStore.Pick pick = store.pick(TerlLooks.LIQUID, false);
+        TerlLookStore.Pick pick = store.pick(TerlLooks.PRISM, false);
         assertTrue(pick.applied);
         assertTrue(pick.clears.isEmpty());
-        assertEquals(TerlLooks.LIQUID, store.look());
+        assertEquals(TerlLooks.PRISM, store.look());
     }
 
     @Test
@@ -261,7 +261,8 @@ public class StoredTerlLookStoreTest {
         int lookOpacity = 0;
         for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
             TerlLookSource.Look look = TerlLooks.shipped().find(preset.id);
-            if (look == null) continue;
+            // Clear is Terl's own since 2026-12-09 (it wears what Liquid wore); v1's keeps its numbers.
+            if (look == null || TerlLooks.CLEAR.equals(preset.id)) continue;
             lookOpacity++;
             assertEquals(preset.id, preset.values.get(
                 LookGrid.key(LookGrid.Property.OPACITY, null, LookGrid.NO_PAGE)), look.opacity);
@@ -277,7 +278,7 @@ public class StoredTerlLookStoreTest {
             assertEquals(preset.id, preset.values.get(
                 LookGrid.key(LookGrid.Property.TINT, null, LookGrid.NO_PAGE)), look.tintPercent);
         }
-        assertEquals(5, lookOpacity);
+        assertEquals("Frosted, Tinted and Solid", 3, lookOpacity);
     }
 
     @Test
@@ -306,6 +307,9 @@ public class StoredTerlLookStoreTest {
 
     /** A Physical that counts its writes, as the app's look grid keeps Depth and Shine. */
     private static final class CountingPhysical implements TerlLookStore.Physical {
+        int edge = 25;
+        @Override public int edgeWidth() { return edge; }
+        @Override public void setEdgeWidth(int percent) { edge = percent; }
         int bend = com.termux.shared.termux.settings.preferences.GlassMaterial.REALISTIC_BEND_DP;
         int shine = 50;
         @Override public int bendDp() { return bend; }
@@ -320,11 +324,11 @@ public class StoredTerlLookStoreTest {
         CountingPhysical physical = new CountingPhysical();
         TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore(),
             Collections.singletonList(TerlLooks.shipped()), physical);
-        looks.pick(TerlLooks.LIQUID, true);
-        assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(90), physical.bend);
-        assertEquals(85, physical.shine);
-        assertEquals(90, looks.depth());
-        assertEquals(85, looks.shine());
+        looks.pick(TerlLooks.PRISM, true);
+        assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(100), physical.bend);
+        assertEquals(100, physical.shine);
+        assertEquals("the thickest slab's position", 99, looks.depth());
+        assertEquals(100, looks.shine());
         looks.pick(TerlLooks.SOLID, true);
         assertEquals(0, physical.bend);
         assertEquals(30, physical.shine);
@@ -333,7 +337,7 @@ public class StoredTerlLookStoreTest {
         looks.pick(TerlLookStore.CUSTOM, true);
         assertEquals("Custom keeps the Depth in force", 37, looks.depth());
         assertEquals(60, looks.shine());
-        looks.wear(TerlLooks.LIQUID);
+        looks.wear(TerlLooks.PRISM);
         assertEquals("wearing (Undo's way) leaves them to the step", 37, looks.depth());
     }
 
@@ -369,7 +373,7 @@ public class StoredTerlLookStoreTest {
     @Test
     public void theFilmstripIsTheShippedLooksAndCustom() {
         assertEquals(Arrays.asList(TerlLooks.CLEAR, TerlLooks.FROSTED, TerlLooks.TINTED, TerlLooks.SOLID,
-            TerlLooks.LIQUID, TerlLookStore.CUSTOM), store.lookIds());
+            TerlLooks.PRISM, TerlLookStore.CUSTOM), store.lookIds());
         backing.putString(StoredTerlLookStore.PREFIX + "id", "wallpaper.calm");
         assertEquals("a stored wallpaper Look reads as the first", TerlLooks.CLEAR, store.look());
     }
@@ -448,5 +452,94 @@ public class StoredTerlLookStoreTest {
             assertEquals(id, TerlBlurStops.blurDpOf(4), store.customValue(TerlProperty.BLUR));
             assertEquals(id, 35, store.customTint());
         }
+    }
+
+    /** A store that never held a Look wears Frosted; Liquid's id reads as Clear. */
+    @Test
+    public void aNewStoreWearsFrostedAndLiquidReadsAsClear() {
+        MemoryLookStore backing = new MemoryLookStore();
+        TerlLookStore looks = new StoredTerlLookStore(backing);
+        assertEquals(TerlLooks.FROSTED, looks.look());
+        backing.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.RETIRED_LIQUID);
+        assertEquals(TerlLooks.CLEAR, looks.look());
+        assertEquals(8, looks.global(TerlProperty.OPACITY));
+    }
+
+    /** The one-time step: an older install keeps Clear and takes its new slab and light; a new one is left to Frosted. */
+    @Test
+    public void olderInstallsAreBroughtToTheNewClearOnce() {
+        MemoryLookStore backing = new MemoryLookStore();
+        CountingPhysical physical = new CountingPhysical();
+        physical.bend = StoredTerlLookStore.OLD_CLEAR_BEND_DP;
+        physical.shine = StoredTerlLookStore.OLD_CLEAR_SHINE;
+        StoredTerlLookStore.adoptLooks(backing, physical, false, true);
+        TerlLookStore looks = new StoredTerlLookStore(backing, Collections.singletonList(TerlLooks.shipped()), physical);
+        assertEquals("it wore Clear without storing it", TerlLooks.CLEAR, looks.look());
+        assertEquals(90, looks.depth());
+        assertEquals(85, looks.shine());
+        // Once: a Depth set afterwards is not taken back.
+        looks.setDepth(30);
+        StoredTerlLookStore.adoptLooks(backing, physical, false, true);
+        assertEquals(30, looks.depth());
+
+        MemoryLookStore liquid = new MemoryLookStore();
+        liquid.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.RETIRED_LIQUID);
+        StoredTerlLookStore.adoptLooks(liquid, new CountingPhysical(), false, false);
+        assertEquals(TerlLooks.CLEAR, new StoredTerlLookStore(liquid).look());
+
+        MemoryLookStore tuned = new MemoryLookStore();
+        tuned.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.CLEAR);
+        CountingPhysical own = new CountingPhysical();
+        own.bend = 12;
+        own.shine = 70;
+        StoredTerlLookStore.adoptLooks(tuned, own, false, false);
+        assertEquals("a Depth the user set stays", 12, own.bend);
+        assertEquals(70, own.shine);
+
+        MemoryLookStore fresh = new MemoryLookStore();
+        StoredTerlLookStore.adoptLooks(fresh, new CountingPhysical(), true, true);
+        assertEquals(TerlLooks.FROSTED, new StoredTerlLookStore(fresh).look());
+        MemoryLookStore frosted = new MemoryLookStore();
+        frosted.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.FROSTED);
+        StoredTerlLookStore.adoptLooks(frosted, new CountingPhysical(), false, false);
+        assertEquals(TerlLooks.FROSTED, new StoredTerlLookStore(frosted).look());
+    }
+
+    /** Grain follows Blur until a stop is set; a shipped Look's pick puts it back. Edge width is clamped. */
+    @Test
+    public void grainFollowsBlurUntilSetAndEdgeWidthIsClamped() {
+        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        looks.pick(TerlLooks.FROSTED, true);
+        assertFalse(looks.grainSet());
+        assertEquals(TerlBlurStops.stopOf(looks.global(TerlProperty.BLUR)), looks.grainStop());
+        looks.setGrainStop(2);
+        assertTrue(looks.grainSet());
+        assertEquals(2, looks.grainStop());
+        looks.pick(TerlLookStore.CUSTOM, true);
+        assertEquals("Custom keeps it", 2, looks.grainStop());
+        looks.pick(TerlLooks.SOLID, true);
+        assertFalse(looks.grainSet());
+        assertEquals(25, looks.edgeWidth());
+        looks.setEdgeWidth(80);
+        assertEquals(50, looks.edgeWidth());
+        looks.setEdgeWidth(1);
+        assertEquals(10, looks.edgeWidth());
+    }
+
+    /** An install that never ran Terl keeps its glass: nothing is stored and its slab and light stay. */
+    @Test
+    public void anInstallThatNeverRanTerlIsLeftAlone() {
+        MemoryLookStore backing = new MemoryLookStore();
+        CountingPhysical v1 = new CountingPhysical();
+        v1.bend = StoredTerlLookStore.OLD_CLEAR_BEND_DP;
+        v1.shine = StoredTerlLookStore.OLD_CLEAR_SHINE;
+        StoredTerlLookStore.adoptLooks(backing, v1, false, false);
+        assertEquals(StoredTerlLookStore.OLD_CLEAR_BEND_DP, v1.bend);
+        assertEquals(StoredTerlLookStore.OLD_CLEAR_SHINE, v1.shine);
+        assertFalse(backing.has(StoredTerlLookStore.KEY_LOOK));
+        assertEquals("its first Terl start wears Frosted", TerlLooks.FROSTED, new StoredTerlLookStore(backing).look());
+        // And the step does not come back once Terl is on.
+        StoredTerlLookStore.adoptLooks(backing, v1, false, true);
+        assertEquals(StoredTerlLookStore.OLD_CLEAR_BEND_DP, v1.bend);
     }
 }

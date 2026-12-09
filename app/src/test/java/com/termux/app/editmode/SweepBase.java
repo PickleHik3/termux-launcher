@@ -405,6 +405,8 @@ public abstract class SweepBase {
             m.put("look.corners", String.valueOf(looks.cornerRadiusDp()));
             m.put("look.depth", String.valueOf(looks.depth()));
             m.put("look.shine", String.valueOf(looks.shine()));
+            m.put("look.edgeWidth", String.valueOf(looks.edgeWidth()));
+            m.put("look.grain", looks.grainSet() ? String.valueOf(looks.grainStop()) : "follows");
             for (TerlProperty property : TerlProperty.values()) {
                 m.put("look.custom." + property, String.valueOf(looks.customValue(property)));
                 m.put("look.global." + property, String.valueOf(looks.global(property)));

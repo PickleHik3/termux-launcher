@@ -170,6 +170,12 @@ public class TermuxApplication extends Application {
             for (com.termux.app.wall.WallPages.Page page : wallStore.current().allPages())
                 lookPageIds.add(page.id);
             surfacePreferences.migrateLookGrid(lookPageIds, lookFresh);
+            // Terl's Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
+            // grid hold the glass's numbers; an install that never ran Terl is left as it is.
+            com.termux.app.look.StoredTerlLookStore.adoptLooks(
+                new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
+                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh,
+                surfacePreferences.isTerlDesktopEnabled());
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,

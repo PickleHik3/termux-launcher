@@ -21,6 +21,12 @@ public class EditSessionTest {
 
     private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
 
+    @org.junit.Before
+    public void wearClear() {
+        // The drags below are written against Clear's numbers; a store that never held a Look wears Frosted.
+        store.wear(com.termux.app.look.TerlLooks.CLEAR);
+    }
+
     private void drag(EditSession session, TerlProperty property, int... values) {
         session.dragStarted(KEYBOARD, property);
         for (int value : values) session.set(KEYBOARD, property, value);

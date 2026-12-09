@@ -473,7 +473,7 @@ public class GlassRefractionTest {
     public void aZoneNeverCollapsesToNothing() {
         // The shader divides by the zone; a zero would push every pixel to the outline.
         assertTrue(GlassRefraction.AGSL.contains("        e = clamp(inside / max(wr, 0.001), 0.0, 1.0);\n"));
-        assertTrue(GlassRefraction.AGSL.contains("    float lensMax = max(kLensDp * uDensity, 0.001);\n"));
+        assertTrue(GlassRefraction.AGSL.contains("    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n"));
         assertEquals(0f, GlassSlab.parse("lens=0").shiftPx(0f, 0f, 9f), 0f);
     }
 
@@ -1037,5 +1037,26 @@ public class GlassRefractionTest {
         assertTrue(zeroed > 0);
         assertTrue("after Clear's face", zeroed > agsl.indexOf("clarityK = mix(clarityK, 1.0, faceMix);"));
         assertTrue("before any sharp sample", zeroed < agsl.indexOf("sharp.eval("));
+    }
+
+    /** Edge width scales the lens zone's share and its ceiling together; the default is the glass as shipped. */
+    @Test
+    public void edgeWidthWidensTheZoneOnEverySizeAlike() {
+        GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
+        assertEquals(25, look.edgeSharePercent);
+        assertEquals(1f, look.lensScale(), 0f);
+        GlassRefraction.Look wide = look.withEdgeShare(50);
+        assertEquals(0.5f, wide.edgeShare(), 0f);
+        assertEquals(2f, wide.lensScale(), 0f);
+        assertNotEquals(look, wide);
+        assertEquals("kept through the other knobs", 50, wide.withShine(80).withConcave(true).edgeSharePercent);
+        assertEquals(10, look.withEdgeShare(1).edgeSharePercent);
+        assertEquals("kept through the colour", 50,
+            wide.withColour(60, 30).edgeSharePercent);
+        assertTrue(GlassRefraction.seamReachPx(wide, DENSITY, 0f) > GlassRefraction.seamReachPx(look, DENSITY, 0f));
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("uniform float uLensShare;\n"));
+        assertTrue(agsl.contains("    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n"));
+        assertTrue(agsl.contains("    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n"));
     }
 }

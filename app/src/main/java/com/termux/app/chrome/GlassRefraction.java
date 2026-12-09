@@ -229,6 +229,11 @@ public final class GlassRefraction {
         /** Shine, 0..100 ({@link GlassMaterial}); the default is the glass as it ships. */
         public final int shine;
         /**
+         * Edge width, app-wide: the lens zone's share of the surface's short side, percent
+         * ({@link GlassMaterial#EDGE_WIDTH_MIN} to {@link GlassMaterial#EDGE_WIDTH_MAX}).
+         */
+        public final int edgeSharePercent;
+        /**
          * The glass's colour, Vibrancy (percent) and the frame tint ({@link GlassFrameTint}): not
          * stored with the look, set by {@link #withColour} where Fancier Glass draws the backdrop,
          * and applied by the program, not baked into the frames.
@@ -285,6 +290,7 @@ public final class GlassRefraction {
             this.vibrancyPercent = colour.vibrancyPercent;
             this.frameTint = colour.frameTint;
             this.shine = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
+            this.edgeSharePercent = GlassMaterial.EDGE_WIDTH_DEFAULT;
             this.concave = concave;
             this.faceClarityPercent = Math.max(0, Math.min(100, faceClarityPercent));
             this.dimPercent = Math.max(0, Math.min(100, dimPercent));
@@ -297,13 +303,52 @@ public final class GlassRefraction {
             this.clarityPercent = clarityPercent;
         }
 
+        private Look(@NonNull Look base, int edgeSharePercent) {
+            this.colour = base.colour;
+            this.vibrancyPercent = base.vibrancyPercent;
+            this.frameTint = base.frameTint;
+            this.shine = base.shine;
+            this.edgeSharePercent = GlassMaterial.clampEdgeWidth(edgeSharePercent);
+            this.concave = base.concave;
+            this.faceClarityPercent = base.faceClarityPercent;
+            this.dimPercent = base.dimPercent;
+            this.sizeLensPercent = base.sizeLensPercent;
+            this.bendDp = base.bendDp;
+            this.edgeWidthDp = base.edgeWidthDp;
+            this.edgeLightPercent = base.edgeLightPercent;
+            this.specularPercent = base.specularPercent;
+            this.dispersionPercent = base.dispersionPercent;
+            this.clarityPercent = base.clarityPercent;
+        }
+
+        /** This look with the lens zone {@code percent} of the surface's short side wide. */
+        @NonNull
+        public Look withEdgeShare(int percent) {
+            return GlassMaterial.clampEdgeWidth(percent) == edgeSharePercent ? this : new Look(this, percent);
+        }
+
+        /** {@code uLensShare}: the lens zone's share of a small piece's short side, 0.1 to 0.5. */
+        public float edgeShare() {
+            return edgeSharePercent / 100f;
+        }
+
+        /**
+         * How much wider than shipped the lens zone is at this Edge width, on every size: 1 at the
+         * default, so the zone's ceiling on a large surface ({@link GlassSlab#lensPx}) moves with
+         * the share and pieces that meet at a seam keep bending alike.
+         */
+        public float lensScale() {
+            return edgeSharePercent / (float) GlassMaterial.EDGE_WIDTH_DEFAULT;
+        }
+
         /** This look sunk into the page ({@link #concave}), or standing out of it as every other glass. */
         @NonNull
         public Look withConcave(boolean concave) {
             if (concave == this.concave) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave, shine, vibrancyPercent, frameTint);
+                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
         }
 
         /** This look with Clear's face terms set (percentages, 0 for none). */
@@ -311,7 +356,7 @@ public final class GlassRefraction {
         public Look withFaceTerms(int faceClarity, int dim, int sizeLens) {
             Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarity, dim, sizeLens, concave, shine,
-                vibrancyPercent, frameTint);
+                vibrancyPercent, frameTint).withEdgeShare(edgeSharePercent);
             return next.equals(this) ? this : next;
         }
 
@@ -324,7 +369,8 @@ public final class GlassRefraction {
             int s = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
             Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 GlassMaterial.dispersionPercent(s), clarityPercent, faceClarityPercent,
-                dimPercent, sizeLensPercent, concave, s, vibrancyPercent, frameTint);
+                dimPercent, sizeLensPercent, concave, s, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
             return next.equals(this) ? this : next;
         }
 
@@ -339,7 +385,8 @@ public final class GlassRefraction {
             if (colour.is(vibrancyPercent, frameTint)) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
                 dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave, shine, vibrancyPercent, frameTint);
+                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
         }
 
         /** True when the look changes the backdrop's colour at all. */
@@ -372,7 +419,8 @@ public final class GlassRefraction {
             return new Look(preferences.getFancierGlassBendDp(),
                 TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_EDGE_WIDTH,
                 TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_EDGE_LIGHT)
-                .withShine(preferences.getGlassShine());
+                .withShine(preferences.getGlassShine())
+                .withEdgeShare(preferences.getGlassEdgeWidth());
         }
 
         /** A percentage as 0..1, clamped. */
@@ -447,15 +495,17 @@ public final class GlassRefraction {
                 && dimPercent == that.dimPercent
                 && sizeLensPercent == that.sizeLensPercent
                 && concave == that.concave && shine == that.shine
+                && edgeSharePercent == that.edgeSharePercent
                 && vibrancyPercent == that.vibrancyPercent && frameTint == that.frameTint;
         }
 
         @Override
         public int hashCode() {
-            return (((((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
+            return ((((((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
                 + dispersionPercent) * 31 + clarityPercent) * 31
                 + faceClarityPercent) * 31 + dimPercent) * 31 + sizeLensPercent) * 31
-                + (concave ? 1 : 0)) * 31 + shine) * 31 + vibrancyPercent) * 31 + frameTint;
+                + (concave ? 1 : 0)) * 31 + shine) * 31 + vibrancyPercent) * 31 + frameTint)
+                * 31 + edgeSharePercent;
         }
 
         @NonNull
@@ -558,12 +608,12 @@ public final class GlassRefraction {
     /**
      * {@link #seamReachPx(Look, float, float)} for a surface wearing the dock's soft rim band
      * {@code softRimPx} wide ({@link Program#setDockSurface}): the zone a seam edge must clear is
-     * the wider of the slab's and the soft one.
+     * the wider of the slab's (at the look's Edge width) and the soft one.
      */
     public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx,
                                     float softRimPx) {
         float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
-        float zone = Math.max(GlassSlab.active().lensPx(density), Math.max(0f, softRimPx)) * size
+        float zone = Math.max(GlassSlab.active().lensPx(density) * look.lensScale(), Math.max(0f, softRimPx)) * size
             * (1f + SHELF_THICKEN);
         return Math.max(zone, Look.rimReachPx(density)) + Math.max(0f, cornerRadiusPx)
             + 2f * density;
@@ -610,6 +660,7 @@ public final class GlassRefraction {
         // How much of the light shows, 0..2.5: the rim's white and the wallpaper the lens zone
         // reflects. Look.shine (GlassMaterial.shineScale); 1 is the glass as it ships.
         "uniform float uShine;\n" +
+        "uniform float uLensShare;\n" +
         // 1 where content is the surface's own picture (a RenderEffect: the dock, the live
         // route), which holds nothing past the surface: the reflected tap is held inside the
         // rect. 0 where content is a frame (stored or scene), whose clamp tile mode holds it.
@@ -936,11 +987,12 @@ public final class GlassRefraction {
         // The slab (GlassSlab): flat in the middle, curving down to the outline across a lens
         // zone w wide. w is kLensDp on a large surface and kLensShare of the short side on a small
         // piece (sizeShare < 1), whose thickness shrinks with it, so a chip is the same slab scaled
-        // down. The dock's soft rim widens the zone, gentler (a bead's held under kBeadBandShare
+        // down; Edge width (uLensShare) widens or narrows both by the same factor, so sizeShare
+        // and the thickness are what they were at any width. The dock's soft rim widens the zone, gentler (a bead's held under kBeadBandShare
         // of its radius), and its shelf makes the lower edge's zone wider and thicker together
         // (below). GlassSlab.lensWidthPx in Java.
-        "    float lensMax = max(kLensDp * uDensity, 0.001);\n" +
-        "    float sizeShare = min(kLensShare * 2.0 * hs / lensMax, 1.0);\n" +
+        "    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n" +
+        "    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n" +
         "    float w = lensMax * sizeShare * sizeK;\n" +
         "    if (uSoftRim > 0.0) {\n" +
         "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n" +
@@ -1836,6 +1888,7 @@ public final class GlassRefraction {
             mDensity = density;
             mShader.setFloatUniform("uDensity", density);
             mShader.setFloatUniform("uShine", 1f);
+            mShader.setFloatUniform("uLensShare", GlassMaterial.EDGE_WIDTH_DEFAULT / 100f);
             // Until a frame is bound (setInput) content is the surface's own picture.
             mShader.setFloatUniform("uEnvHold", 1f);
             mShader.setFloatUniform("uLensStrength", LENS_STRENGTH);
@@ -2251,6 +2304,7 @@ public final class GlassRefraction {
             mShader.setFloatUniform("uDepth", look.thicknessPx(mDensity));
             mShader.setFloatUniform("uDisp", look.dispersion());
             mShader.setFloatUniform("uShine", look.shineScale());
+            mShader.setFloatUniform("uLensShare", look.edgeShare());
             mShader.setFloatUniform("uSizeLens", look.sizeLens());
             mShader.setFloatUniform("uConcave", look.concave ? 1f : 0f,
                 CONCAVE_BAND_DP * mDensity);
