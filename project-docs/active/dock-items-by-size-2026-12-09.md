@@ -9,7 +9,8 @@ five rounds). Pictures of the forms: `~/reports/dock-item-sizes-2026-12-09/index
 - Back closes a sheet, a form and a selection first, as before. Then, with no change in the visit, it
   leaves; with changes it asks "Keep your changes?": Keep leaves as Done does, Discard puts the visit
   back to how it opened (the bar's Revert) and leaves, a dismissal stays.
-- "Reset this layout" stands in the Layout tab's head, not at the end of the tab.
+- "Reset this layout" stands at the top of the Layout tab's sheet, at the end of the Grid row, not at
+  the end of the tab (the board's head has no room beside the switch and the tools at 411 dp).
 
 ## Items by size
 
@@ -48,7 +49,7 @@ lines of height, and shows the richest form that fits. Numbers before a colon ar
 
 ## Order
 
-1. Back asks, Reset at the head, the hint card fix.
+1. Back asks, Reset at the top of the Layout tab, the hint card fix.
 2. Edit cards: Grid row, chips on the label's row, the Workspaces toggle.
 3. Beside Home's A-Z strip.
 4. Items may be tall; Weather, the readings, GPU greying.
