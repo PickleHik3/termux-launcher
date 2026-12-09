@@ -1116,6 +1116,12 @@ public final class ControlBarView extends View {
     @Nullable private DockClockArt mClockArt;
 
     @androidx.annotation.VisibleForTesting
+    @NonNull
+    ReadingDrawer readingDrawerForTest() {
+        return mReadingDrawer;
+    }
+
+    @androidx.annotation.VisibleForTesting
     @Nullable
     DockClockArt clockArtForTest() {
         return mClockArt;
@@ -4560,7 +4566,8 @@ public final class ControlBarView extends View {
         removeCallbacks(mMediaTick);
         com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
         if (state == null || !ReadingDrawer.mediaShowsProgress(cell.cells, cell.lines) || !isAttachedToWindow()) return;
-        long delay = DockMediaProgress.nextTickMs(state, cell.rect.width() / 2f);
+        long delay = DockMediaProgress.nextTickMs(state,
+            mReadingDrawer.mediaProgressPx(cell.rect, cell.cells, cell.lines), android.os.SystemClock.elapsedRealtime());
         if (delay <= 0L) return;
         int top = Math.round(contentTopPx());
         mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),
@@ -5333,6 +5340,7 @@ public final class ControlBarView extends View {
         landMorph();
         removeCallbacks(mHold);
         removeCallbacks(mMediaTick);
+        mReadingDrawer.releaseCover();
         mReel.snap();
         cancelButton();
         if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {

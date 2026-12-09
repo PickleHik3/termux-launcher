@@ -195,10 +195,55 @@ public class DockSizedItemsRenderTest {
 
     private void feedMedia(boolean playing) {
         feed();
+        com.termux.app.statusbar.TopPaneMediaState state = playing(playing);
+        // The cover comes from the feed, as it does on a phone.
+        com.termux.app.statusbar.TopPaneFeed.setListenerConnected(true);
+        com.termux.app.statusbar.TopPaneFeed.setMedia(state);
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(38, 61, 87, false, "24°");
-        glyphs.updateExtras(33, playing(playing));
+        glyphs.updateExtras(33, state);
         view.setReadingGlyphs(glyphs);
+    }
+
+    @org.junit.After public void dropTheFeed() {
+        com.termux.app.statusbar.TopPaneFeed.setMedia(null);
+        com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
+    }
+
+    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the window. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void theCoverIsLetGo() {
+        feedMedia(true);
+        show(DockBlock.MEDIA, 2, 2);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        assertTrue("drawn from a copy", view.readingDrawerForTest().holdsCover());
+        ReadingGlyphs none = new ReadingGlyphs();
+        none.update(38, 61, 87, false, "24°");
+        view.setReadingGlyphs(none);
+        view.draw(canvas);
+        org.junit.Assert.assertFalse("nothing plays", view.readingDrawerForTest().holdsCover());
+        feedMedia(true);
+        show(DockBlock.MEDIA, 2, 2);
+        view.draw(canvas);
+        assertTrue(view.readingDrawerForTest().holdsCover());
+        view.readingDrawerForTest().releaseCover();
+        org.junit.Assert.assertFalse(view.readingDrawerForTest().holdsCover());
+    }
+
+    /** The glyphs keep what plays without its cover: the feed holds the picture. */
+    @Test public void theGlyphsHoldNoCover() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        com.termux.app.statusbar.TopPaneMediaState a = playing(true);
+        glyphs.updateExtras(33, a);
+        org.junit.Assert.assertNotNull(glyphs.mediaState());
+        org.junit.Assert.assertNull(glyphs.mediaState().art);
+        com.termux.app.statusbar.TopPaneMediaState restamped = new com.termux.app.statusbar.TopPaneMediaState(
+            a.packageName, a.title, a.artist, a.appLabel, a.art, a.positionMs, a.durationMs, a.playing,
+            a.positionUpdatedAtElapsedMs + 5L, a.sessionKey, a.mediaId, a.canSeek);
+        org.junit.Assert.assertFalse("a report that only restamps its time draws nothing new",
+            glyphs.updateExtras(33, restamped));
+        org.junit.Assert.assertTrue("a pause draws anew", glyphs.updateExtras(33, a.withPlaying(false)));
     }
 
     /** A tap on a Now playing button runs it; anywhere else in the item plays or pauses. */

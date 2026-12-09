@@ -33,11 +33,14 @@ final class DockMediaProgress {
     }
 
     /**
-     * How long until a line {@code widthPx} long moves by a pixel; -1 when it does not move. Kept
+     * How long until a line {@code widthPx} long moves by a pixel at {@code nowElapsedMs}; -1 when
+     * it does not move. Kept
      * between {@link #LEAST_TICK_MS} and {@link #MOST_TICK_MS}.
      */
-    static long nextTickMs(@NonNull TopPaneMediaState state, float widthPx) {
-        if (!moving(state) || widthPx <= 0f) return -1L;
+    static long nextTickMs(@NonNull TopPaneMediaState state, float widthPx, long nowElapsedMs) {
+        // Without the report's time the line cannot count on; at the end it has nowhere to go.
+        if (!moving(state) || widthPx <= 0f || state.positionUpdatedAtElapsedMs <= 0L
+            || fraction(state, nowElapsedMs) >= 1f) return -1L;
         long perPixel = (long) (state.durationMs / (widthPx * state.speed));
         return Math.max(LEAST_TICK_MS, Math.min(MOST_TICK_MS, perPixel));
     }

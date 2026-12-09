@@ -23,20 +23,25 @@ public class DockMediaProgressTest {
     @Test public void pausedStandsStill() {
         TopPaneMediaState s = state(false, 60_000L, 240_000L, 1_000L);
         assertEquals(0.25f, DockMediaProgress.fraction(s, 100_000L), 0.001f);
-        assertEquals(-1L, DockMediaProgress.nextTickMs(s, 200f));
+        assertEquals(-1L, DockMediaProgress.nextTickMs(s, 200f, 1_000L));
     }
 
     @Test public void anUnknownLengthShowsNothing() {
         assertEquals(0f, DockMediaProgress.fraction(state(true, 5_000L, 0L, 1L), 9_000L), 0f);
-        assertEquals(-1L, DockMediaProgress.nextTickMs(state(true, 5_000L, 0L, 1L), 200f));
+        assertEquals(-1L, DockMediaProgress.nextTickMs(state(true, 5_000L, 0L, 1L), 200f, 1L));
     }
 
     @Test public void theLineIsRedrawnWhenItMovesAPixel() {
         // 240 s over 200 px: a pixel every 1.2 s.
-        assertEquals(1_200L, DockMediaProgress.nextTickMs(state(true, 0L, 240_000L, 1L), 200f));
+        assertEquals(1_200L, DockMediaProgress.nextTickMs(state(true, 0L, 240_000L, 1L), 200f, 1L));
         assertEquals("a short track over a long line is held to the least", DockMediaProgress.LEAST_TICK_MS,
-            DockMediaProgress.nextTickMs(state(true, 0L, 10_000L, 1L), 400f));
+            DockMediaProgress.nextTickMs(state(true, 0L, 10_000L, 1L), 400f, 1L));
         assertEquals("an hour over a short line is held to the most", DockMediaProgress.MOST_TICK_MS,
-            DockMediaProgress.nextTickMs(state(true, 0L, 3_600_000L, 1L), 100f));
+            DockMediaProgress.nextTickMs(state(true, 0L, 3_600_000L, 1L), 100f, 1L));
+    }
+
+    @Test public void aLineThatCannotMoveIsNotRedrawn() {
+        assertEquals("no report time", -1L, DockMediaProgress.nextTickMs(state(true, 0L, 240_000L, 0L), 200f, 50_000L));
+        assertEquals("past the end", -1L, DockMediaProgress.nextTickMs(state(true, 230_000L, 240_000L, 1L), 200f, 60_000L));
     }
 }

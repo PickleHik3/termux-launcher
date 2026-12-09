@@ -126,16 +126,36 @@ public final class ReadingGlyphs {
      */
     public boolean updateExtras(int gpu, @Nullable com.termux.app.statusbar.TopPaneMediaState media) {
         String title = media == null || media.title == null ? "" : media.title;
-        boolean changed = gpu != mGpu || !java.util.Objects.equals(media, mMediaState);
+        boolean changed = gpu != mGpu || !drawnAlike(media, mMediaState, mMediaArt);
         if (gpu != mGpu) mGpuText = ReadingDetail.text(gpu);
         mGpu = gpu;
         mGpuStep = stepOf(gpu);
         mMediaTitle = title;
-        mMediaState = media;
+        // The cover stays with the feed, which lets it go when the session ends: held here only
+        // weakly, to know when it changed.
+        mMediaArt = media == null || media.art == null ? null : new java.lang.ref.WeakReference<>(media.art);
+        mMediaState = media == null ? null : media.withoutArt();
         return changed;
     }
 
-    /** What plays, as the session last told it; null when nothing does. */
+    @Nullable private java.lang.ref.WeakReference<android.graphics.Bitmap> mMediaArt;
+
+    /**
+     * Whether {@code next} draws as {@code was} did: what plays, whether it plays, where it stood
+     * and its cover. A report that only restamps the position's time draws nothing new.
+     */
+    private static boolean drawnAlike(@Nullable com.termux.app.statusbar.TopPaneMediaState next,
+                                      @Nullable com.termux.app.statusbar.TopPaneMediaState was,
+                                      @Nullable java.lang.ref.WeakReference<android.graphics.Bitmap> wasArt) {
+        if (next == null || was == null) return next == was;
+        android.graphics.Bitmap art = wasArt == null ? null : wasArt.get();
+        return next.playing == was.playing && next.waiting == was.waiting && next.durationMs == was.durationMs
+            && next.positionMs == was.positionMs && next.positionKnown == was.positionKnown
+            && next.art == art && java.util.Objects.equals(next.title, was.title)
+            && java.util.Objects.equals(next.artist, was.artist);
+    }
+
+    /** What plays, as the session last told it, without its cover ({@code TopPaneFeed} holds that); null when nothing does. */
     @Nullable public com.termux.app.statusbar.TopPaneMediaState mediaState() { return mMediaState; }
 
     public int gpu() { return mGpu; }
