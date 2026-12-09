@@ -156,7 +156,7 @@ final class DeckDrawer {
             mRect.set(g.pillLeft, g.deckTop, g.pillRight, g.deckBottom);
             mKit.capsule.draw(canvas, mRect, g.radiusPx, mKit.capsuleBacking, mKit.ink,
                 CapsuleLook.Role.TOOLS);
-            // The thin divider between the apps and the joystick.
+            // The thin divider between the apps and the four-arrow button.
             float density = mKit.density;
             float left = g.dividerLeft(density);
             mPlane.setStyle(Paint.Style.FILL);

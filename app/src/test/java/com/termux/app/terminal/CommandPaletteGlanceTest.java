@@ -103,7 +103,7 @@ public class CommandPaletteGlanceTest {
     }
 
     @Test
-    public void theLineTakesItsOwnHeightUnderTheSearchLine() {
+    public void theLineTakesItsOwnHeightOnTheCardsTopEdge() {
         CommandPaletteView view = view();
         float d = view.getResources().getDisplayMetrics().density;
         float bare = view.chromeHeight();
@@ -113,7 +113,11 @@ public class CommandPaletteGlanceTest {
         assertTrue(view.showsGlance());
         assertEquals(bare + 36f * d, view.chromeHeight(), 0.01f);
         RectF band = view.glanceBand();
-        assertEquals("right under the search line", 200f * d + bare, band.top, 0.01f);
+        assertEquals("on the card's top edge", 200f * d, band.top, 0.01f);
+        assertEquals(36f * d, band.height(), 0.01f);
+        RectF field = view.filterBand();
+        assertEquals("the search line keeps the bottom edge", bare, field.height(), 0.01f);
+        assertTrue("under the line and the rows", field.top >= band.bottom);
 
         view.setGlance(null, false, "Hide Glance");
         assertEquals(bare, view.chromeHeight(), 0.01f);
@@ -163,8 +167,8 @@ public class CommandPaletteGlanceTest {
         draw(view);
         float d = view.getResources().getDisplayMetrics().density;
 
-        // The second line of rows under the band, where the first entry stands.
-        tap(view, view.getWidth() / 2f, view.glanceBand().bottom + (10f + 49f + 4f + 25f) * d);
+        // The best match stands on the search line, the rows resting on it under the band.
+        tap(view, view.getWidth() / 2f, view.filterBand().top - 30f * d);
 
         assertEquals(Arrays.asList("row 0"), calls);
     }

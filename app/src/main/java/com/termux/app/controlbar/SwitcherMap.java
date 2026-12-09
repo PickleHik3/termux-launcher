@@ -12,7 +12,7 @@ import androidx.annotation.Nullable;
  * mark order. Home's row always shows its pages; a Workspace's row shows its windows only while it
  * is picked. The column shows at most {@link #MAX_PLACES} places and each side at most
  * {@link #MAX_TILES_SIDE} tiles (fewer when the room is small), the picked ones always among them.
- * The map shifts as one to stay inside the free room; the joystick never moves.
+ * The map shifts as one to stay inside the free room.
  */
 public final class SwitcherMap {
 
@@ -30,10 +30,9 @@ public final class SwitcherMap {
     public static final float TILE_H_DP = 40f;
     /** The gap between pills and tiles, in dp. */
     public static final float GAP_DP = 8f;
-    /** The joystick's ring radius, and the column's gap above it, in dp. */
-    public static final float JOY_R_DP = 40f;
-    public static final float JOY_GAP_DP = 12f;
-    /** The column's gap above the anchor when there is no joystick (a tap or a carried mark), in dp. */
+    /** A flick's hint's gap above the four-arrow button's centre line, in dp. */
+    public static final float HINT_GAP_DP = 12f;
+    /** The column's gap above the anchor (a tap or a carried mark), in dp. */
     public static final float ANCHOR_GAP_DP = 12f;
     /** The most places in the column, and tiles on each side of a pill. */
     public static final int MAX_PLACES = 5;
@@ -146,22 +145,14 @@ public final class SwitcherMap {
         public final int firstPlace;
         /** The shown tiles, row by row, left to right in each row. */
         @NonNull public final Tile[] tiles;
-        /** Every pill and tile together (not the joystick). */
+        /** Every pill and tile together. */
         @NonNull public final Box bounds;
-        /** The joystick's centre and ring radius; radius 0 for none. */
-        public final float joyX;
-        public final float joyY;
-        public final float joyR;
 
-        Layout(@NonNull Box[] places, int firstPlace, @NonNull Tile[] tiles, @NonNull Box bounds,
-               float joyX, float joyY, float joyR) {
+        Layout(@NonNull Box[] places, int firstPlace, @NonNull Tile[] tiles, @NonNull Box bounds) {
             this.places = places;
             this.firstPlace = firstPlace;
             this.tiles = tiles;
             this.bounds = bounds;
-            this.joyX = joyX;
-            this.joyY = joyY;
-            this.joyR = joyR;
         }
 
         /** Place {@code place}'s pill; null when it is not shown. */
@@ -207,25 +198,22 @@ public final class SwitcherMap {
 
     /**
      * The map for {@code rows} with place {@code picked} picked and stop {@code pickedStop} of its
-     * row picked (-1 for none), around the thumb at ({@code thumbX}, {@code thumbY}) inside the
-     * free room; {@code joystick} puts the joystick at the thumb.
+     * row picked (-1 for none), above the anchor at ({@code thumbX}, {@code thumbY}) inside the
+     * free room.
      */
     @NonNull
     public static Layout place(float freeLeft, float freeTop, float freeRight, float freeBottom,
-                               float thumbX, float thumbY, boolean joystick,
+                               float thumbX, float thumbY,
                                @NonNull Row[] rows, int picked, int pickedStop, float density) {
         float pillH = PILL_H_DP * density;
         float pickedH = PICKED_H_DP * density;
         float tileW = TILE_W_DP * density;
         float tileH = TILE_H_DP * density;
         float gap = GAP_DP * density;
-        float joyR = joystick ? JOY_R_DP * density : 0f;
-        float bottom = joystick ? thumbY - joyR - JOY_GAP_DP * density : thumbY - ANCHOR_GAP_DP * density;
-        bottom = Math.min(bottom, freeBottom);
+        float bottom = Math.min(thumbY - ANCHOR_GAP_DP * density, freeBottom);
         int places = rows.length;
         if (places <= 0) {
-            return new Layout(new Box[0], 0, new Tile[0], new Box(thumbX, bottom, thumbX, bottom),
-                thumbX, thumbY, joyR);
+            return new Layout(new Box[0], 0, new Tile[0], new Box(thumbX, bottom, thumbX, bottom));
         }
         int pick = clamp(picked, 0, places - 1);
         // The column: as many places as fit above the thumb, the picked one among them.
@@ -270,7 +258,7 @@ public final class SwitcherMap {
             for (Tile tile : tiles) tile.box.offset(dx, dy);
             bounds.offset(dx, dy);
         }
-        return new Layout(column, first, tiles.toArray(new Tile[0]), bounds, thumbX, thumbY, joyR);
+        return new Layout(column, first, tiles.toArray(new Tile[0]), bounds);
     }
 
     /** Row {@code place}'s tiles beside {@code pill}, the ones around stop {@code focus} when they do not all fit. */
@@ -323,24 +311,6 @@ public final class SwitcherMap {
         if (focus >= from && focus < to) start = clamp(focus - cap / 2, from, to - cap);
         else start = nearHigh ? to - cap : from;
         return new int[] {start, start + cap};
-    }
-
-    /**
-     * The joystick knob's offset from the ring's centre for a finger at ({@code dx}, {@code dy})
-     * from it: the finger's own offset, held on the ring when it is further out. Written into
-     * {@code out} ({@code out[0]} x, {@code out[1]} y) so a move allocates nothing.
-     */
-    public static void knobOffset(float dx, float dy, float ringR, @NonNull float[] out) {
-        float r = Math.max(0f, ringR);
-        double dist = Math.hypot(dx, dy);
-        if (dist <= r || dist == 0d) {
-            out[0] = dx;
-            out[1] = dy;
-            return;
-        }
-        float k = (float) (r / dist);
-        out[0] = dx * k;
-        out[1] = dy * k;
     }
 
     private static void grow(@NonNull Box into, @NonNull Box box) {

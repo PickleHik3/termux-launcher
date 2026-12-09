@@ -66,9 +66,6 @@ public class ControlBarViewTest {
             @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
                 heard.add("flick " + dir);
             }
-            @Override public boolean onJoystickOpen(float centerRawX, float centerRawY) { heard.add("joystick"); return true; }
-            @Override public void onJoystickStep(@NonNull JoystickSteps.Dir dir) { heard.add("step " + dir); }
-            @Override public void onJoystickRelease() { heard.add("joystick release"); }
             @Override public void onListHeldOpen() { heard.add("list open"); }
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("mark held " + index + (cell.width() > 0 ? " cell" : ""));
@@ -1419,7 +1416,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("list open"), heard);
     }
 
-    /** Grill 12-02: the Switcher's steps through the places, without the joystick, on the badge. */
+    /** Grill 12-02: the steps through the places, on the badge. */
     @Test public void theBadgeStepsThroughThePlacesForAScreenReader() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
         view.setListEnabled(true);
@@ -1475,7 +1472,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("tool NAVIGATION"), heard);
     }
 
-    /** A quick flick steps at once its way, and no joystick opens. */
+    /** A quick flick steps at once its way. */
     @Test public void aQuickFlickOnTheFourArrowButtonStepsItsWay() {
         android.graphics.PointF nav = nav();
         swipe(nav.x, nav.y, nav.x, nav.y - 40f);
@@ -1490,29 +1487,27 @@ public class ControlBarViewTest {
         assertEquals(Collections.emptyList(), heard);
     }
 
-    /** Held past the hold delay, the joystick opens; a finger already pushed steps at once; lifting goes. */
-    @Test public void holdingTheFourArrowButtonOpensTheJoystick() {
+    /** The four-arrow button's hold is the bar's: Overview, with its tap spent and no step taken. */
+    @Test public void holdingTheFourArrowButtonOpensOverview() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        view.layout(0, 0, 388, 96);
+        android.graphics.PointF nav = nav();
+        hold(nav.x, nav.y);
+        assertEquals(Arrays.asList("bar held"), heard);
+    }
+
+    /** A finger that rests on the button and then slides is still a flick, never a hold. */
+    @Test public void aFlickOnTheFourArrowButtonOpensNoOverview() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
         view.layout(0, 0, 388, 96);
         android.graphics.PointF nav = nav();
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, nav.x, nav.y, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_MOVE, nav.x, nav.y - 20f, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_MOVE, nav.x, nav.y - 40f, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
-            ThumbGesture.HOLD_MS + 10, java.util.concurrent.TimeUnit.MILLISECONDS);
-        assertEquals(Arrays.asList("joystick", "step UP"), heard);
-        view.onTouchEvent(MotionEvent.obtain(t, t + 400, MotionEvent.ACTION_MOVE, nav.x + 20f, nav.y, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 420, MotionEvent.ACTION_UP, nav.x + 20f, nav.y, 0));
-        assertEquals(Arrays.asList("joystick", "step UP", "step RIGHT", "joystick release"), heard);
-    }
-
-    /** The four-arrow button's hold is the joystick's: it never opens Overview. */
-    @Test public void holdingTheFourArrowButtonOpensNoOverview() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        android.graphics.PointF nav = nav();
-        hold(nav.x, nav.y);
-        assertEquals(Arrays.asList("joystick", "joystick release"), heard);
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, nav.x, nav.y - 40f, 0));
+        assertEquals(Arrays.asList("flick UP"), heard);
     }
 
     private void tap(float x, float y) {

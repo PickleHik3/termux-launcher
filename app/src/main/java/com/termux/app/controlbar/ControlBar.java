@@ -2525,7 +2525,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAppsPerPage(apps);
     }
 
-    /** Swipe on the Dock to move: a swipe on the Dock steps between places, as the joystick's flick. */
+    /** Swipe on the Dock to move: a swipe on the Dock steps between places, as the four-arrow button's flick. */
     public void setSwipeNavigates(boolean on) {
         mView.setSwipeNavigates(on);
     }
@@ -2658,9 +2658,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
 
     /**
-     * Gives the bar its Switcher ({@link Switcher}), on the four-arrow button: a flick steps at
-     * once, a hold brings up the joystick and its pills and lifting goes to the pick; a tap on the
-     * place badge opens the pills for a tap.
+     * Gives the bar its Switcher ({@link Switcher}): a flick on the four-arrow button steps at
+     * once, and a tap on the place badge opens the pills for a tap. The button's hold is the bar's
+     * (Overview).
      */
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
@@ -2725,36 +2725,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
-    public boolean onJoystickOpen(float centerRawX, float centerRawY) {
-        if (mSwitcher == null) return false;
-        mSwitcher.raiseJoystick(mView, mView.form().isRail(), centerRawX, centerRawY);
-        if (mSwitcher.isOpen()) sheetOpened();
-        return mSwitcher.isOpen();
-    }
-
-    @Override
     public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
         if (mSwitcher != null) mSwitcher.flick(mView, mView.form().isRail(), dir, centerRawX, centerRawY);
-    }
-
-    @Override
-    public void onJoystickStep(@NonNull JoystickSteps.Dir dir) {
-        if (mSwitcher != null) mSwitcher.joystick(dir);
-    }
-
-    @Override
-    public void onJoystickMove(float rawX, float rawY) {
-        if (mSwitcher != null) mSwitcher.knob(rawX, rawY);
-    }
-
-    @Override
-    public void onJoystickRelease() {
-        if (mSwitcher != null) mSwitcher.release();
-    }
-
-    @Override
-    public void onJoystickCancel() {
-        if (mSwitcher != null) mSwitcher.cancel();
     }
 
     // ---- the quick reply ------------------------------------------------------------------------

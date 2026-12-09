@@ -38345,6 +38345,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
+        @Override public boolean stepFocus(@NonNull com.termux.app.controlbar.JoystickSteps.Dir dir) {
+            switch (dir) {
+                case LEFT: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.LEFT);
+                case RIGHT: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.RIGHT);
+                case UP: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.UP);
+                case DOWN: return mDesktop.run(com.termux.app.tiling.TilingInput.Command.DOWN);
+                default: return false;
+            }
+        }
         @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
         /** The picked place: it is made ready ahead of the go (live window residency). */
         @Override public void expectLanding(@Nullable com.termux.app.tiling.Place place) {

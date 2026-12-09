@@ -118,7 +118,7 @@ public class DockSwipePolicyTest {
         assertEquals(Dir.DOWN, DockSwipePolicy.wayOf(-10f, 61f, fire));
         assertEquals(Dir.LEFT, DockSwipePolicy.wayOf(-60f, 20f, fire));
         assertEquals(Dir.RIGHT, DockSwipePolicy.wayOf(60f, -20f, fire));
-        // The longer axis names the way, as the joystick's does.
+        // The longer axis names the way, as a flick's does.
         assertEquals(JoystickSteps.dirOf(-61f, 62f), DockSwipePolicy.wayOf(-61f, 62f, fire));
     }
 }

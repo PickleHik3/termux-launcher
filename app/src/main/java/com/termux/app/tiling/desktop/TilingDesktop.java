@@ -1268,7 +1268,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return !mDestroyed && step != 0 && target >= (mHasHome ? 0 : 1) && target <= mStack.reachableCount();
     }
 
-    /** The place badge's screen-reader step (the Switcher's, without the joystick); false when there is no place there. */
+    /** The place badge's screen-reader step; false when there is no place there. */
     public boolean stepPlaceAsked(int step) {
         if (!canStepPlace(step)) return false;
         stepPlace(step);

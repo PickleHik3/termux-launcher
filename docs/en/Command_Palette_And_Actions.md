@@ -31,13 +31,13 @@ hold it. Without it, the palette stands on its own glass above the dock and the 
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
   the shell.
-- Results are one column of rows. The best match is the bottom row, beside the keyboard, and
-  the rest stack upward from it.
+- What you type shows on the palette's bottom line, beside the keyboard. Results are one column
+  of rows over it: the best match is the row right above that line, and the rest stack upward.
 - **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
   and **Down** the row below; **Left** and **Right** move the caret in what you typed. **Esc**
   closes.
-- With nothing typed, the palette shows the rows you use most, **All apps** among them. Over them
-  stands the Glance line: the date and the weather now, and the one thing that matters most, such
+- With nothing typed, the palette shows the rows you use most, **All apps** among them. Over them,
+  on the palette's top edge, stands the Glance line: the date and the weather now, and the one thing that matters most, such
   as your next event. Tap the event to open it, or the date to open the calendar. The line leaves
   when you start typing. To hide it, hold it and tap **Hide Glance**; **Settings › Search › Glance
   in search** brings it back.

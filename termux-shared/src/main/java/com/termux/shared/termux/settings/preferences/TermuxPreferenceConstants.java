@@ -1634,11 +1634,11 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERL_BAR_SHOW_READING = true;
 
         /**
-         * Swiping on the Dock itself, not only on the joystick, moves between places. Off by
-         * default: the Dock then behaves as it always has.
+         * Swiping on the Dock itself, not only on the four-arrow button, moves the focus one pane
+         * that way. On by default (2026-12-09); off, the Dock's swipes are its keys' alone.
          */
         public static final String KEY_TERL_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
-        public static final boolean DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES = false;
+        public static final boolean DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES = true;
 
         /**
          * How many apps a page of the dock's app row holds (#501): 0, the default and today's

@@ -48,7 +48,7 @@ final class DockSwipePolicy {
         TODAY,
         /** The key's (or Search's) own swipe-up: today's path runs it. */
         KEY_SWIPE,
-        /** One step that way, as the joystick's. */
+        /** One step that way, as the four-arrow button's flick. */
         NAVIGATE
     }
 
@@ -63,7 +63,7 @@ final class DockSwipePolicy {
 
     /**
      * The step a travel of ({@code dx}, {@code dy}) takes once it has gone {@code firePx} along its
-     * longer axis, else NONE; the longer axis names the way, as the joystick's does.
+     * longer axis, else NONE; the longer axis names the way, as a flick's does.
      */
     @NonNull
     static JoystickSteps.Dir wayOf(float dx, float dy, float firePx) {

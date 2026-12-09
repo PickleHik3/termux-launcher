@@ -143,8 +143,8 @@ public class ControlBarFoldViewTest {
         assertArrayEquals("folding", rest, appRow());
     }
 
-    /** The thin divider stands in the air between the apps and the joystick, inside the deck's height. */
-    @Test public void theDividerStandsBetweenTheAppsAndTheJoystick() {
+    /** The thin divider stands in the air between the apps and the four-arrow button, inside the deck's height. */
+    @Test public void theDividerStandsBetweenTheAppsAndTheFourArrowButton() {
         AppDeckLayout.Geometry g = view.deckGeometry();
         float left = g.dividerLeft(1f);
         float right = left + AppDeckLayout.DIVIDER_DP;
