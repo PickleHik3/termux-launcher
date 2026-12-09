@@ -18,7 +18,9 @@ import java.util.List;
  * <ul>
  *   <li>{@link Case#UNCHANGED}: the layout's fixed rows (those holding a block or equal to a row
  *   the settings derive) are exactly the derived rows, in order and next to each other, with the
- *   user's button rows only above or under them. The fixed rows keep their own placement.</li>
+ *   user's button rows only above or under them. The fixed rows keep their own placement. The A–Z
+ *   strip is no fixed row: the letters stand in their own band under the card whichever way the
+ *   rows are placed, so turning it on or off never changes how the rest is drawn.</li>
  *   <li>{@link Case#CHANGED}: anything else. Every row is placed on the layout's grid, top to
  *   bottom, each item at its cells.</li>
  *   <li>{@link Case#EMPTY}: no row shows in the keyboard state asked. No Dock: no room, nothing
@@ -56,13 +58,15 @@ final class DockPlacement {
         // row hidden in this state takes no place, so it neither changes the rows compared nor
         // parts them.
         List<DockRow> derived = new ArrayList<>();
-        for (DockRow row : shipped.rows()) if (row.shows(typing) && hasItems(row)) derived.add(row);
+        for (DockRow row : shipped.rows()) {
+            if (row.shows(typing) && hasItems(row) && !row.isAzStrip()) derived.add(row);
+        }
         List<DockRow> fixed = new ArrayList<>();
         int first = -1;
         int last = -1;
         int index = 0;
         for (DockRow row : layout.rows()) {
-            if (!row.shows(typing) || !hasItems(row)) continue;
+            if (!row.shows(typing) || !hasItems(row) || row.isAzStrip()) continue;
             if (!DockButtonRows.isButtonRow(row, shipped)) {
                 fixed.add(row);
                 if (first < 0) first = index;

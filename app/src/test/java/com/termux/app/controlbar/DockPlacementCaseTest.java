@@ -51,6 +51,22 @@ public class DockPlacementCaseTest {
         }
     }
 
+    /** The A–Z strip is the letters' own band: adding or removing it never takes the Dock off its fixed rows. */
+    @Test
+    public void theAzStripNeverChangesThePlacement() {
+        DockLayout bare = DockLayoutDefaults.home(true, false, false);
+        DockLayout strip = DockLayoutDefaults.home(true, false, true);
+        for (boolean typing : new boolean[] {false, true}) {
+            assertEquals("a strip the setting does not ask for", DockPlacement.Case.UNCHANGED,
+                DockPlacement.caseOf(strip, bare, typing));
+            assertEquals("no strip where the setting asks for one", DockPlacement.Case.UNCHANGED,
+                DockPlacement.caseOf(bare, strip, typing));
+        }
+        // Another change still takes the grid, strip or not.
+        DockLayout between = with(strip, 1, keys(DockRow.Show.ALWAYS, "esc"));
+        assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(between, bare, false));
+    }
+
     @Test
     public void aRowBetweenShippedRowsOrAMovedBlockIsChanged() {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
@@ -133,13 +149,16 @@ public class DockPlacementCaseTest {
     @Test
     public void hiddenInterleavedRowKeepsTheFixedPlacement() {
         DockLayout home = DockLayoutDefaults.home(true, false, true);
-        // A typing row between the apps row and the A–Z strip.
-        DockLayout between = with(home, 2, keys(DockRow.Show.TYPING, "f1"));
+        // A typing row between the apps row and the A–Z strip: the strip is the letters' own band,
+        // so the row is under the fixed rows while typing, and hidden with the keyboard down.
+        DockRow f1 = keys(DockRow.Show.TYPING, "f1");
+        DockLayout between = with(home, 2, f1);
         assertEquals(DockPlacement.Case.UNCHANGED, DockPlacement.caseOf(between, home, false));
-        assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(between, home, true));
+        assertEquals(DockPlacement.Case.UNCHANGED, DockPlacement.caseOf(between, home, true));
         DockButtonRows rows = DockButtonRows.of(between, home);
         assertTrue(rows.above(false).isEmpty());
         assertTrue(rows.below(false).isEmpty());
+        assertEquals(Collections.singletonList(f1), rows.below(true));
         assertTrue(Float.isNaN(rows.layoutDp(false)));
 
         // A typing row between the status row (keyboard down only) and the apps: above the apps

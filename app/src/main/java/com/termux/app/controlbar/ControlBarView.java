@@ -2170,6 +2170,16 @@ public final class ControlBarView extends View {
         return false;
     }
 
+    /** Whether the layout in front says where Home's letters stand ({@link DockButtonRows#azOwned}). */
+    boolean layoutOwnsAz() {
+        return !mButtonRows.staged() && mButtonRows.azOwned();
+    }
+
+    /** Whether the layout in front shows its A–Z strip in the keyboard state placed now. */
+    boolean layoutShowsAz() {
+        return mButtonRows.azStripShown(placedTyping());
+    }
+
     /** Whether the layout placed now stands on its grid and holds {@code block}. */
     boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
         return placement() == DockPlacement.Case.CHANGED

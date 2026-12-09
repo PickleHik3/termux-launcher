@@ -190,6 +190,34 @@ public class ControlBarGridPlacementTest {
         assertTrue(bar.azRowAsked());
     }
 
+    /**
+     * The developer's report (12-09): turning the A–Z row on and off in the Dock editor moved the
+     * status items. A strip on the derived layout keeps the fixed rows; the layout, not the setting,
+     * says whether the letters show.
+     */
+    @Test
+    public void anAzStripKeepsTheFixedRowsAndTheLayoutSaysWhetherTheLettersShow() {
+        View row = new View(activity);
+        bar.setAzRow(row);
+        bar.setAzRowWanted(false);
+        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        RectF before = new RectF(view.zoneBounds(ControlBarRows.Zone.PLACE));
+
+        show(new ArrayList<>(DockLayoutDefaults.home(true, false, true).rows()));
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertTrue(bar.azFollowsGrid());
+        assertTrue("the layout's strip shows the letters", bar.azRowAsked());
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertEquals("the status row stays where it stood", before.left,
+            view.zoneBounds(ControlBarRows.Zone.PLACE).left, 0.01f);
+
+        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertFalse(bar.azRowAsked());
+        assertEquals(View.GONE, row.getVisibility());
+        assertEquals(before, view.zoneBounds(ControlBarRows.Zone.PLACE));
+    }
+
     @Test
     public void anEmptyDockHasNoRoomTakesNoTouchAndComesBack() {
         show(Collections.<DockRow>emptyList());

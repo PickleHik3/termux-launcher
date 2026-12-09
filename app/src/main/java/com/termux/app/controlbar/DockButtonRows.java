@@ -73,6 +73,14 @@ public final class DockButtonRows {
     /** Each grid row's index in {@code DockLayout.rows()}, beside {@link #mGridDown} and {@link #mGridTyping}. */
     @NonNull private final List<Integer> mGridDownIndex = new ArrayList<>();
     @NonNull private final List<Integer> mGridTypingIndex = new ArrayList<>();
+    /**
+     * Whether the layout or the derived one holds an A–Z strip: the layout then says where Home's
+     * letters stand under the card, whatever the A–Z setting says ({@link #azStripShown}).
+     */
+    private final boolean mAzOwned;
+    /** Whether the layout's A–Z strip shows with the keyboard down, and while typing. */
+    private final boolean mAzDown;
+    private final boolean mAzTyping;
     /** Staged for the Dock editor ({@link #staged}): every shown row on the grid, empty ones too. */
     private final boolean mStaged;
     /**
@@ -102,6 +110,9 @@ public final class DockButtonRows {
         mPagesTyping = mPagesDown;
         mCaseDown = DockPlacement.Case.CHANGED;
         mCaseTyping = DockPlacement.Case.CHANGED;
+        mAzOwned = holdsAzStrip(layout);
+        mAzDown = azStripShows(layout, typing);
+        mAzTyping = mAzDown;
         if (layout == null) return;
         List<DockRow> rows = layout.rows();
         // The board shows the top row first, over the Dock's own rows (it is the layout's last row).
@@ -139,6 +150,9 @@ public final class DockButtonRows {
         mPagesTyping = DockPages.pageCount(layout, true);
         mCaseDown = DockPlacement.caseOf(layout, shipped, false);
         mCaseTyping = DockPlacement.caseOf(layout, shipped, true);
+        mAzOwned = holdsAzStrip(layout) || holdsAzStrip(shipped);
+        mAzDown = azStripShows(layout, false);
+        mAzTyping = azStripShows(layout, true);
         if (layout == null) return;
         if (mCaseDown == DockPlacement.Case.CHANGED) gridRows(layout, false, place, mGridDown, mGridDownDp, mGridDownIndex);
         if (mCaseTyping == DockPlacement.Case.CHANGED) gridRows(layout, true, place, mGridTyping, mGridTypingDp, mGridTypingIndex);
@@ -180,6 +194,33 @@ public final class DockButtonRows {
             heights.add(DockPlacement.rowDp(row, layout, place));
             indexes.add(i);
         }
+    }
+
+    /** Whether {@code layout} holds an A–Z strip on any row. */
+    private static boolean holdsAzStrip(@Nullable DockLayout layout) {
+        if (layout == null) return false;
+        for (DockRow row : layout.rows()) if (row.isAzStrip()) return true;
+        return false;
+    }
+
+    /** Whether {@code layout}'s A–Z strip shows while {@code typing}. */
+    private static boolean azStripShows(@Nullable DockLayout layout, boolean typing) {
+        if (layout == null) return false;
+        for (DockRow row : layout.rows()) if (row.isAzStrip() && row.shows(typing)) return true;
+        return false;
+    }
+
+    /**
+     * Whether the layout says where Home's letters stand: it or the derived layout holds an A–Z
+     * strip. Otherwise the A–Z setting does (a side, or none).
+     */
+    public boolean azOwned() {
+        return mAzOwned;
+    }
+
+    /** Whether the layout's A–Z strip shows while {@code typing}: the letters stand under the card. */
+    public boolean azStripShown(boolean typing) {
+        return typing ? mAzTyping : mAzDown;
     }
 
     /** How the layout in front is placed while {@code typing} or with the keyboard down. */
@@ -288,7 +329,7 @@ public final class DockButtonRows {
         DockButtonRows rows = new DockButtonRows(layout, shipped, place);
         if (rows.mAboveDown.isEmpty() && rows.mBelowDown.isEmpty() && rows.mAboveTyping.isEmpty()
             && rows.mBelowTyping.isEmpty() && rows.mCaseDown == DockPlacement.Case.UNCHANGED
-            && rows.mCaseTyping == DockPlacement.Case.UNCHANGED) {
+            && rows.mCaseTyping == DockPlacement.Case.UNCHANGED && !rows.mAzOwned) {
             return NONE;
         }
         return rows;
@@ -472,7 +513,8 @@ public final class DockButtonRows {
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
             && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)
             && mGridTypingDp.equals(that.mGridTypingDp) && mGridDownIndex.equals(that.mGridDownIndex)
-            && mGridTypingIndex.equals(that.mGridTypingIndex);
+            && mGridTypingIndex.equals(that.mGridTypingIndex) && mAzOwned == that.mAzOwned
+            && mAzDown == that.mAzDown && mAzTyping == that.mAzTyping;
     }
 
     @Override
