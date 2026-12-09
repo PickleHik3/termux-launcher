@@ -187,9 +187,12 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         if (changed) render();
     }
 
-    /** What is in the shade now; the history's still-posted rows when the listener is not bound. */
+    /**
+     * What is in the shade now; the history's still-posted rows when the listener is not bound.
+     * The Dock's Notifications item reads the same rows.
+     */
     @WorkerThread @NonNull
-    private static List<LauncherCtlNotificationEvent> readRows(@NonNull Context context) {
+    public static List<LauncherCtlNotificationEvent> readRows(@NonNull Context context) {
         boolean maskCodes = true;
         try {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);

@@ -153,6 +153,10 @@ public final class ControlBarView extends View {
          * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
          * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
          */
+        /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
+        default void onNotifications(@Nullable String key) {
+        }
+
         default void onReading(@Nullable ReadingKind glyph) {
         }
 
@@ -2062,8 +2066,10 @@ public final class ControlBarView extends View {
     private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
                            float from, float to, float top, float bottom) {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
-        mReelDrawer.place(mReelBlock, item.width(), item.height(), mKit.form.isRail(),
-            getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        // The square reel turns the way the places stand: up and down under Below Home, sideways
+        // under Beside Home (and down the landscape rail).
+        mReelDrawer.place(mReelBlock, item.width(), item.height(),
+            mKit.form.isRail() || mListener.placesSideways(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
         mBadge.set(mReelDrawer.rect());
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
@@ -2136,6 +2142,8 @@ public final class ControlBarView extends View {
 
     /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
     private void reelMove(float x, float y) {
+        // Every place in a row or column is there to tap: nothing turns.
+        if (mReelDrawer.flat()) return;
         float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
         if (!mReelDragged) {
             if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
@@ -4548,6 +4556,17 @@ public final class ControlBarView extends View {
             && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
     }
 
+    /** What the Notifications item lists beyond the bell, as last read. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mReadingDrawer.setDockNotes(notes);
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
+    }
+
+    /** The size the Notifications item draws an app's icon at, px. */
+    int notesIconPx() {
+        return mReadingDrawer.notesIconPx();
+    }
+
     /** Redraws a Now playing item when its progress line would move a pixel; nothing while it stands still. */
     @NonNull private final Rect mMediaTickRect = new Rect();
     @NonNull private final Runnable mMediaTick = () -> invalidate(mMediaTickRect);
@@ -5036,6 +5055,9 @@ public final class ControlBarView extends View {
                     if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
                         // Now playing: each button acts, anywhere else plays or pauses.
                         DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+                    } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+                        // A line opens its notification; anywhere else opens the notifications.
+                        mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
                     } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
                         mListener.onDockAct(com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
                     } else if (item == null || mReadingGlyph != null) {

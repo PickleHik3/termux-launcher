@@ -458,6 +458,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Opens Overview (#430): the bar was held away from its marks, apps, reading and badge. */
         void openOverview();
+
+        /**
+         * The Dock's Notifications item was tapped: opens the notification {@code key} as the shade
+         * would, or with null the notifications themselves.
+         */
+        default void openNotifications(@Nullable String key) {
+        }
     }
 
     /** What the bar tells the activity about full screen (#426), and asks of it. */
@@ -1407,6 +1414,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
             }
         }
+        syncNotes(front, top);
         boolean dockReadings = false;
         for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
         mDockReadings = dockReadings;
@@ -2493,6 +2501,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     if (mReadings != null) openStatusCard(mTopBar, cell, kind);
                 } else if (block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
                     onDockAct(com.termux.app.controlbar.dock.DockAct.action("terminal.font_size_toggle_compact"), false);
+                } else if (block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+                    mHost.openNotifications(null);
                 }
             }
         });
@@ -2870,6 +2880,52 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setDotPackages(@NonNull java.util.Set<String> packages) {
         mView.setDotPackages(packages);
         if (mTopBar != null) mTopBar.setWaiting(packages.size());
+        // The notifications changed: an item that lists them reads them again.
+        if (mNotesFeed != null) mNotesFeed.refresh(mView.notesIconPx());
+    }
+
+    /** Reads what the Notifications item lists; null while no item shows more than the bell. */
+    @Nullable private DockNotesFeed mNotesFeed;
+
+    /**
+     * Whether a Notifications item in the Dock in front or in Home's top row shows more than the
+     * bell: the feed then reads the shade, and stops when none does.
+     */
+    private void syncNotes(@Nullable DockLayout front, @NonNull List<DockItem> top) {
+        boolean wanted = false;
+        if (front != null) {
+            for (com.termux.app.controlbar.dock.DockRow row : front.rows()) {
+                if (row.isTop()) continue;
+                for (List<DockItem> page : row.pages()) {
+                    for (DockItem item : page) wanted |= listsNotes(item, item.height());
+                }
+            }
+        }
+        if (mDockKind == DockLayoutKind.HOME) for (DockItem item : top) wanted |= listsNotes(item, 1);
+        if (wanted && mNotesFeed == null) {
+            mNotesFeed = new DockNotesFeed(mView.getContext(), notes -> {
+                mView.setDockNotes(notes);
+                if (mTopBar != null) mTopBar.setDockNotes(notes);
+            });
+            mNotesFeed.refresh(mView.notesIconPx());
+        } else if (!wanted && mNotesFeed != null) {
+            mNotesFeed.release();
+            mNotesFeed = null;
+            mView.setDockNotes(DockNotes.EMPTY);
+            if (mTopBar != null) mTopBar.setDockNotes(DockNotes.EMPTY);
+        }
+    }
+
+    /** Whether {@code item}, {@code lines} tall, is a Notifications item that shows the apps or the notifications. */
+    private static boolean listsNotes(@NonNull DockItem item, int lines) {
+        if (!item.isBlock() || item.block() != com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) return false;
+        DockItemForm.Form form = DockItemForm.of(item.block(), item.width(), lines, false);
+        return form != DockItemForm.Form.PLAIN && form != DockItemForm.Form.STACK;
+    }
+
+    @Override
+    public void onNotifications(@Nullable String key) {
+        mHost.openNotifications(key);
     }
 
     // ---- the held mark's window menu and drag (#425) --------------------------------------------

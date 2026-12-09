@@ -43896,6 +43896,42 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void openOverview() {
             overview().open();
         }
+
+        @Override public void openNotifications(@Nullable String key) {
+            openDockNotifications(key);
+        }
+    }
+
+    /**
+     * The Dock's Notifications item was tapped: notification {@code key} opens as the shade would
+     * open it; without one (or when it is gone) the shade comes down, and where no helper can pull
+     * it the notification history opens, or without access the setting that grants it.
+     */
+    private void openDockNotifications(@Nullable String key) {
+        if (key != null && com.termux.launcherctl.LauncherCtlNotificationListener.openNotification(key)) return;
+        if (!com.termux.app.launcher.notifications.LauncherNotificationAccess.isEnabled(this)) {
+            try {
+                startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.detailSettingsIntent(this));
+            } catch (RuntimeException e) {
+                startActivity(com.termux.app.launcher.notifications.LauncherNotificationAccess.listSettingsIntent());
+            }
+            return;
+        }
+        boolean pulled = com.termux.app.launcher.home.HomeGestureActions.expandShade(this, false,
+            new com.termux.app.launcher.home.HomeGestureActions.Host() {
+                @Override public void openPalette() {}
+                @Override public void openDrawer() {}
+                @Override public void goToTerminal() {}
+                @Override public void lockScreen() {}
+                @Override public void explainHelperNeeded() {}
+                @Override public void explainNoApp() {}
+                @Override public void explainShadeFailed() {
+                    AppNotice.show(TermuxActivity.this, R.string.home_gesture_shade_failed, false);
+                }
+            });
+        if (pulled) return;
+        startActivity(com.termux.app.activities.SettingsActivity.createFragmentIntent(this,
+            com.termux.app.fragments.settings.termux.NotificationHistoryFragment.class, R.string.notif_history_title));
     }
 
     /**

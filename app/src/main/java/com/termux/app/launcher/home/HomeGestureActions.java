@@ -77,7 +77,7 @@ public final class HomeGestureActions {
     }
 
     /** The shade (or quick settings) down through whichever helper is there; false for none. */
-    static boolean expandShade(@NonNull Context context, boolean quickSettings, @NonNull Host host) {
+    public static boolean expandShade(@NonNull Context context, boolean quickSettings, @NonNull Host host) {
         if (LauncherLockAccessibilityAccess.isEnabled(context)
             && LockAccessibilityService.expandShade(quickSettings)) return true;
         PrivilegedBackendManager manager = PrivilegedBackendManager.getInstance();

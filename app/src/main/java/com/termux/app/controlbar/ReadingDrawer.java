@@ -825,10 +825,92 @@ final class ReadingDrawer {
             case MEDIA_FULL:
                 drawMedia(canvas, cell, form, glyphs, clock, waiting);
                 break;
+            case NOTE_APPS:
+            case NOTE_TWO:
+            case NOTE_THREE:
+                drawNotes(canvas, cell, form, glyphs, waiting);
+                break;
             default:
                 break;
         }
         canvas.restoreToCount(saved);
+    }
+
+    // ---- Notifications ---------------------------------------------------------------------------
+
+    @NonNull private DockNotes mNotes = DockNotes.EMPTY;
+    @NonNull private final DockNotesLayout mNotesLayout = new DockNotesLayout();
+
+    /** What the Notifications item lists beyond the bell. Set when it was read again. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mNotes = notes;
+    }
+
+    /** The size the Notifications item draws an app's icon at, px: what {@link DockNotesFeed} rasterises them to. */
+    int notesIconPx() {
+        return Math.round(dp(DockNotesLayout.MOST_ICON_DP));
+    }
+
+    /**
+     * What a tap at {@code (x, y)} on a Notifications item {@code cells} wide and {@code lines} tall
+     * reaches: the key of the notification on that line, or null for the item as a whole.
+     */
+    @Nullable
+    String notesKeyAt(@NonNull RectF cell, int cells, int lines, float x, float y) {
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cells, lines, mCalm);
+        DockNotes notes = mNotes;
+        mNotesLayout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
+        int line = mNotesLayout.lineAt(x, y);
+        return line < 0 || line >= notes.items.size() ? null : notes.items.get(line).key;
+    }
+
+    /**
+     * The waiting apps' icons, newest first, with "+n" for those past the room; or the newest
+     * notifications, one per line: the app's icon, the sender in the ink and the text in the second
+     * ink. With nothing waiting the bell stands dim in the item's place.
+     */
+    private void drawNotes(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
+                           @Nullable ReadingGlyphs glyphs, int waiting) {
+        DockNotes notes = mNotes;
+        if (notes.items.isEmpty()) {
+            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cell, 1, glyphs, waiting);
+            return;
+        }
+        DockNotesLayout layout = mNotesLayout;
+        layout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
+        for (int i = 0; i < layout.icons.size(); i++) drawAppIcon(canvas, notes, notes.apps.get(i), layout.icons.get(i));
+        if (!layout.more.isEmpty()) {
+            float size = mKit.sp(BarType.READING_SP) * 0.9f;
+            drawWords(canvas, "+" + layout.moreCount, layout.more.centerX(),
+                layout.more.centerY() - wordsHeight(size, mKit.readingFace) / 2f, size, mKit.readingFace, quietInk(),
+                Paint.Align.CENTER);
+        }
+        float size = mKit.sp(BarType.READING_SP) * 0.85f;
+        float lineHeight = wordsHeight(size, mKit.labelFace);
+        for (int i = 0; i < layout.lines.size(); i++) {
+            com.termux.app.launcher.widget.builtin.NotificationsWidgetData.Item item = notes.items.get(i);
+            drawAppIcon(canvas, notes, item.packageName, layout.lineIcons.get(i));
+            RectF words = layout.lineWords.get(i);
+            float top = words.centerY() - lineHeight / 2f;
+            String who = item.who.isEmpty() ? item.app : item.who;
+            String sender = fittedWords(who, words.width(), size, mKit.readingFace);
+            drawWords(canvas, sender, words.left, top, size, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+            float used = sender.isEmpty() ? 0f : wordsWidth(sender, size, mKit.readingFace) + dp(DockNotesLayout.GAP_DP);
+            String text = fittedWords(item.text, words.width() - used, size, mKit.labelFace);
+            drawWords(canvas, text, words.left + used, top, size, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+        }
+    }
+
+    /** {@code packageName}'s icon in {@code box}, or the bell when it could not be drawn. */
+    private void drawAppIcon(@NonNull Canvas canvas, @NonNull DockNotes notes, @NonNull String packageName,
+                             @NonNull RectF box) {
+        Drawable icon = notes.icon(packageName);
+        if (icon == null) {
+            mTools.drawIcon(canvas, mItemBell, box, box.width() * 0.8f, mKit.ink);
+            return;
+        }
+        icon.setBounds(Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom));
+        icon.draw(canvas);
     }
 
     // ---- Now playing ----------------------------------------------------------------------------

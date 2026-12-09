@@ -90,9 +90,21 @@ final class WorkspaceReelDrawer {
      */
     void place(@NonNull RectF block, int cells, int lines, boolean squareSideways, boolean rtl) {
         mShape = WorkspaceReelGeometry.shapeOf(cells, lines);
-        mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         mVertical = WorkspaceReelGeometry.vertical(mShape, squareSideways);
         mDir = !mVertical && rtl ? -1 : 1;
+        if (mShape.flat()) {
+            // Every place along the block, the row or column as thick as the square reel is tall.
+            float cross = Math.max(0f, Math.min(mVertical ? block.width() : block.height(),
+                mKit.dp(WorkspaceReelGeometry.SHORT_SIDE)));
+            mUnit = cross / WorkspaceReelGeometry.SHORT_SIDE;
+            if (mVertical) {
+                mReel.set(block.centerX() - cross / 2f, block.top, block.centerX() + cross / 2f, block.bottom);
+            } else {
+                mReel.set(block.left, block.centerY() - cross / 2f, block.right, block.centerY() + cross / 2f);
+            }
+            return;
+        }
+        mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         float w = mShape.width * mUnit;
         float h = mShape.height * mUnit;
         mReel.set(block.centerX() - w / 2f, block.centerY() - h / 2f, block.centerX() + w / 2f,
@@ -144,9 +156,19 @@ final class WorkspaceReelDrawer {
         return (mVertical ? y - mReel.centerY() : x - mReel.centerX()) / mUnit;
     }
 
+    /** Whether every place stands side by side (a row or a column), with no reel to turn. */
+    boolean flat() {
+        return mShape.flat();
+    }
+
     /** The station a touch at {@code (x, y)} lands on, or -1. */
     int stationAt(float x, float y, @NonNull WorkspaceReelMotion motion) {
         if (mReel.isEmpty() || !mReel.contains(x, y)) return -1;
+        if (mShape.flat()) {
+            float length = mVertical ? mReel.height() : mReel.width();
+            float along = mVertical ? y - mReel.top : mDir > 0 ? x - mReel.left : mReel.right - x;
+            return WorkspaceReelGeometry.flatStationAt(along, length, motion.count());
+        }
         float half = (mVertical ? WorkspaceReelGeometry.STATION_HEIGHT : WorkspaceReelGeometry.STATION_WIDTH) / 2f;
         return WorkspaceReelGeometry.stationAt(alongOf(x, y), motion.position(), motion.count(),
             mShape.radius, half, mDir);
@@ -160,6 +182,10 @@ final class WorkspaceReelDrawer {
         mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
         canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
         mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
+        if (mShape.flat()) {
+            drawFlat(canvas, motion);
+            return;
+        }
         if (mShader == null || mShaderInk != mKit.ink) {
             int opaque = mKit.ink | 0xFF000000;
             int clear = mKit.ink & 0x00FFFFFF;
@@ -223,6 +249,62 @@ final class WorkspaceReelDrawer {
         mStroke.setShader(null);
         mChevron.setShader(null);
         mNumber.setShader(null);
+    }
+
+    /** A place that is not in front, in a row or column: this share of the ink. */
+    private static final float FLAT_AWAY_ALPHA = 0.55f;
+    /** The mark behind the place in front, in a row or column. */
+    private static final int FLAT_FRONT_ALPHA = 44;
+
+    /**
+     * Every place side by side, each in an equal share of the row or column: the one in front on
+     * a quiet mark, which slides as the place changes; the others a little quieter.
+     */
+    private void drawFlat(@NonNull Canvas canvas, @NonNull WorkspaceReelMotion motion) {
+        int count = Math.max(1, motion.count());
+        float length = mVertical ? mReel.height() : mReel.width();
+        float slot = length / count;
+        float cross = mVertical ? mReel.width() : mReel.height();
+        float scale = Math.min(mUnit * GLYPH_FIT, slot * 0.9f / (mVertical ? VIEW_H : VIEW_W));
+        float position = motion.position();
+        float inset = mKit.dp(3f);
+        float front = slotCentre(position, slot);
+        if (mVertical) {
+            mTint.set(mReel.left + inset, front - slot / 2f + inset, mReel.right - inset, front + slot / 2f - inset);
+        } else {
+            mTint.set(front - slot / 2f + inset, mReel.top + inset, front + slot / 2f - inset, mReel.bottom - inset);
+        }
+        float tintCorner = Math.min(mTint.width(), mTint.height()) / 2f;
+        mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.ink, FLAT_FRONT_ALPHA));
+        canvas.drawRoundRect(mTint, tintCorner, tintCorner, mKit.fill);
+        int inkAlpha = android.graphics.Color.alpha(mKit.ink);
+        int lit = Math.round(position);
+        mStroke.setShader(null);
+        mChevron.setShader(null);
+        mNumber.setShader(null);
+        for (int i = 0; i < count; i++) {
+            int alpha = i == lit ? inkAlpha : Math.round(inkAlpha * FLAT_AWAY_ALPHA);
+            mStroke.setColor(mKit.ink);
+            mChevron.setColor(mKit.ink);
+            mNumber.setColor(mKit.ink);
+            mStroke.setAlpha(alpha);
+            mChevron.setAlpha(alpha);
+            mNumber.setAlpha(alpha);
+            float centre = slotCentre(i, slot);
+            canvas.save();
+            if (mVertical) canvas.translate(mReel.centerX(), centre);
+            else canvas.translate(centre, mReel.centerY());
+            canvas.scale(scale, scale);
+            canvas.translate(-VIEW_W / 2f, -VIEW_H / 2f);
+            drawGlyph(canvas, mFirstLevel + i, i);
+            canvas.restore();
+        }
+    }
+
+    /** The centre along the row or column of place {@code station} (it may be between two). */
+    private float slotCentre(float station, float slot) {
+        if (mVertical) return mReel.top + (station + 0.5f) * slot;
+        return mDir > 0 ? mReel.left + (station + 0.5f) * slot : mReel.right - (station + 0.5f) * slot;
     }
 
     private void drawGlyph(@NonNull Canvas canvas, int level, int index) {
