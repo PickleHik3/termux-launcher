@@ -931,24 +931,37 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
-        if (mAzRow == null || !homeInFront()) return false;
-        // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
-        if (mStageKind != null) return false;
-        // The A–Z setting asks for the fixed rows' letters only; a layout on its grid carries them
-        // exactly where it shows its A–Z row, whatever the setting says; an empty one none.
-        if (!azFollowsGrid()) return mAzRowWanted;
-        return mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ);
+        return azRowAsked(mView.placedTyping());
     }
 
     /**
-     * Whether Home's letters follow the Dock layout's grid rather than the A–Z setting: Home is in
-     * front and its layout is not placed on the fixed rows. The activity then joins the letters to
-     * the bar and stands the setting's own bars aside ({@link #setAzOwnerListener}).
+     * {@link #azRowAsked()} with a keyboard up or down ({@code typing}): the layout's strip may show
+     * in one state only, so a thickness predicted for the other state reads that state's answer.
+     */
+    public boolean azRowAsked(boolean typing) {
+        if (mAzRow == null || !homeInFront()) return false;
+        // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
+        if (mStageKind != null) return false;
+        // The A–Z setting decides only where no layout holds an A–Z strip; a layout that does, or
+        // one on its grid, carries the letters exactly where it shows its strip, whatever the
+        // setting says; an empty one none.
+        if (mView.placement(typing) == DockPlacement.Case.UNCHANGED && !mView.layoutOwnsAz()) {
+            return mAzRowWanted;
+        }
+        return mView.placement(typing) == DockPlacement.Case.CHANGED
+            ? mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ, typing) : mView.layoutShowsAz(typing);
+    }
+
+    /**
+     * Whether Home's letters follow the Dock layout rather than the A–Z setting: Home is in front
+     * and its layout is placed on its grid, or it or the derived layout holds an A–Z strip. The
+     * activity then joins the letters to the bar and stands the setting's own bars aside
+     * ({@link #setAzOwnerListener}).
      */
     public boolean azFollowsGrid() {
         // A preview for the Dock editor does not move the letters' owner: Home's arrangement stays.
         if (mStageKind != null) return mAzFollowsGridSeen;
-        return homeInFront() && mView.placement() != DockPlacement.Case.UNCHANGED;
+        return homeInFront() && (mView.placement() != DockPlacement.Case.UNCHANGED || mView.layoutOwnsAz());
     }
 
     /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */

@@ -1333,7 +1333,12 @@ public final class ControlBarView extends View {
     /** How the layout in front is placed in the keyboard state shown. */
     @NonNull
     DockPlacement.Case placement() {
-        return mKit.form.isRail() ? DockPlacement.Case.UNCHANGED : mButtonRows.placement(placedTyping());
+        return placement(placedTyping());
+    }
+
+    /** {@link #placement()} with a keyboard up or down ({@code typing}). */
+    DockPlacement.Case placement(boolean typing) {
+        return mKit.form.isRail() ? DockPlacement.Case.UNCHANGED : mButtonRows.placement(typing);
     }
 
     /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
@@ -1395,7 +1400,7 @@ public final class ControlBarView extends View {
      * fold ends) and its placement, drawing and hit bands all read. On Home too: the shipped cells
      * stay in Home's two rows (the fold animates them) while the rows marked typing swap in.
      */
-    private boolean placedTyping() {
+    boolean placedTyping() {
         return mTyping;
     }
 
@@ -2170,10 +2175,25 @@ public final class ControlBarView extends View {
         return false;
     }
 
+    /** Whether the layout in front says where Home's letters stand ({@link DockButtonRows#azOwned}). */
+    boolean layoutOwnsAz() {
+        return !mButtonRows.staged() && mButtonRows.azOwned();
+    }
+
+    /** Whether the layout in front shows its A–Z strip while {@code typing}. */
+    boolean layoutShowsAz(boolean typing) {
+        return mButtonRows.azStripShown(typing);
+    }
+
     /** Whether the layout placed now stands on its grid and holds {@code block}. */
     boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return placement() == DockPlacement.Case.CHANGED
-            && gridHolds(mButtonRows.gridRows(placedTyping()), block);
+        return gridShows(block, placedTyping());
+    }
+
+    /** {@link #gridShows(com.termux.app.controlbar.dock.DockBlock)} with a keyboard up or down. */
+    boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean typing) {
+        return placement(typing) == DockPlacement.Case.CHANGED
+            && gridHolds(mButtonRows.gridRows(typing), block);
     }
 
     /** Whether {@code y} (room coordinates) falls on a button row. */

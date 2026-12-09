@@ -126,8 +126,14 @@ public class DockButtonRowsTest {
     @Test
     public void theShippedLayoutsHaveNoButtonRows() {
         assertSame(DockButtonRows.NONE, DockButtonRows.of(DockLayoutDefaults.terminal()));
-        assertSame(DockButtonRows.NONE, DockButtonRows.of(DockLayoutDefaults.home(true, true, true)));
+        assertSame(DockButtonRows.NONE, DockButtonRows.of(DockLayoutDefaults.home(true, true, false)));
         assertSame(DockButtonRows.NONE, DockButtonRows.of(null));
+        // A strip draws no button row and keeps the fixed rows; it only says the letters show.
+        DockButtonRows strip = DockButtonRows.of(DockLayoutDefaults.home(true, true, true));
+        assertEquals(DockPlacement.Case.UNCHANGED, strip.placement(false));
+        assertEquals(0, strip.count(false));
+        assertTrue(strip.azOwned());
+        assertTrue(strip.azStripShown(false));
         assertEquals(0f, DockButtonRows.NONE.heightDp(false), 0f);
         assertEquals(0f, DockButtonRows.NONE.heightDp(true), 0f);
     }
