@@ -159,6 +159,8 @@ final class TopStatusBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
+            icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         setContentDescription(context.getString(R.string.control_bar_top_status));
     }
 
@@ -418,6 +420,8 @@ final class TopStatusBarView extends View {
     protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(mFollowLayout);
         mClock.setRunning(false);
+        removeCallbacks(mMediaHold);
+        mReadingDrawer.releaseCover();
         super.onDetachedFromWindow();
     }
 
@@ -664,11 +668,22 @@ final class TopStatusBarView extends View {
                 mDownX = x;
                 mDownY = y;
                 mDownOn = pageAt(x) != MarkStrip.NONE || mStatusItems.at(x, y) != null || mBadge.contains(x, y);
+                removeCallbacks(mMediaHold);
+                StatusItemCells.Cell held = mStatusItems.at(x, y);
+                // Now playing's tap plays or pauses: its hold opens the Media page.
+                if (held != null && held.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) {
+                    mMediaHeld = held;
+                    postDelayed(mMediaHold, android.view.ViewConfiguration.getLongPressTimeout());
+                }
                 return mDownOn;
             case MotionEvent.ACTION_MOVE:
-                if (Math.abs(x - mDownX) > mSlop || Math.abs(y - mDownY) > mSlop) mDownOn = false;
+                if (Math.abs(x - mDownX) > mSlop || Math.abs(y - mDownY) > mSlop) {
+                    mDownOn = false;
+                    removeCallbacks(mMediaHold);
+                }
                 return true;
             case MotionEvent.ACTION_UP:
+                removeCallbacks(mMediaHold);
                 if (!mDownOn) return true;
                 mDownOn = false;
                 int page = pageAt(x);
@@ -676,8 +691,15 @@ final class TopStatusBarView extends View {
                     mListener.onTopPage(page);
                 } else if (mStatusItems.at(x, y) != null) {
                     StatusItemCells.Cell cell = mStatusItems.at(x, y);
-                    cell.rect.roundOut(mReadingCell);
-                    mListener.onTopItem(cell.block, mReadingCell);
+                    com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+                    if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null
+                            && DockItemForm.of(cell.block, cell.cells, cell.lines, false) != DockItemForm.Form.PLAIN) {
+                        // Now playing: each button acts, anywhere else plays or pauses.
+                        DockMediaActs.run(mReadingDrawer.mediaTargetAt(cell.rect, cell.cells, cell.lines, x, y), playing);
+                    } else {
+                        cell.rect.roundOut(mReadingCell);
+                        mListener.onTopItem(cell.block, mReadingCell);
+                    }
                 } else if (mBadge.contains(x, y)) {
                     mListener.onTopPlace();
                 }
@@ -685,10 +707,24 @@ final class TopStatusBarView extends View {
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 mDownOn = false;
+                removeCallbacks(mMediaHold);
                 return true;
             default:
                 return true;
         }
+    }
+
+    /** The Now playing item a finger holds, and the hold that opens its Media page. */
+    @Nullable private StatusItemCells.Cell mMediaHeld;
+    @NonNull private final Runnable mMediaHold = this::mediaHeld;
+
+    private void mediaHeld() {
+        StatusItemCells.Cell cell = mMediaHeld;
+        if (cell == null || !mDownOn) return;
+        mDownOn = false;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        cell.rect.roundOut(mReadingCell);
+        mListener.onTopItem(cell.block, mReadingCell);
     }
 
     @Override

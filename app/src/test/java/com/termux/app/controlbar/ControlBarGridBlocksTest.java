@@ -398,7 +398,7 @@ public class ControlBarGridBlocksTest {
         com.termux.app.testing.ReportRenders.assumeRequested();
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(42, 61, 87, false, "21\u00b0");
-        glyphs.updateExtras(33, "A song");
+        glyphs.updateExtras(33, new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player", null, 0L, 0L, true));
         for (boolean minimal : new boolean[] {false, true}) {
             view.setStatusStyle(minimal);
             view.setReadingGlyphs(glyphs);

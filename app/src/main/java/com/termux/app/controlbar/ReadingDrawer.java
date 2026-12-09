@@ -817,10 +817,225 @@ final class ReadingDrawer {
             case CLOCK_FULL:
                 drawClockFace(canvas, cell, form);
                 break;
+            case MEDIA_LINE:
+            case MEDIA_LINE_BUTTONS:
+            case MEDIA_COVER:
+            case MEDIA_COVER_TITLE:
+            case MEDIA_CARD:
+            case MEDIA_FULL:
+                drawMedia(canvas, cell, form, glyphs, clock, waiting);
+                break;
             default:
                 break;
         }
         canvas.restoreToCount(saved);
+    }
+
+    // ---- Now playing ----------------------------------------------------------------------------
+
+    @Nullable private Drawable mMediaPlay;
+    @Nullable private Drawable mMediaPause;
+    @Nullable private Drawable mMediaPrevious;
+    @Nullable private Drawable mMediaNext;
+    @NonNull private final DockMediaLayout mMediaLayout = new DockMediaLayout();
+    /**
+     * The cover as drawn: a copy at the tile's size, made once per cover and size, with its source
+     * held only weakly. The session's own picture stays with the feed.
+     */
+    @Nullable private android.graphics.BitmapShader mCoverShader;
+    @Nullable private android.graphics.Bitmap mCoverCopy;
+    @NonNull private java.lang.ref.WeakReference<android.graphics.Bitmap> mCoverSource =
+        new java.lang.ref.WeakReference<>(null);
+    /** The largest cover copy kept, px a side. */
+    private static final int MOST_COVER_PX = 320;
+    @NonNull private final android.graphics.Matrix mCoverMatrix = new android.graphics.Matrix();
+    @NonNull private final Paint mCoverPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    /** Now playing's buttons. Set once. */
+    void setMediaArt(@Nullable Drawable play, @Nullable Drawable pause, @Nullable Drawable previous,
+                     @Nullable Drawable next) {
+        mMediaPlay = play;
+        mMediaPause = pause;
+        mMediaPrevious = previous;
+        mMediaNext = next;
+    }
+
+    /** The title's type size, px. */
+    private float mediaTitleSp() {
+        return mKit.sp(BarType.READING_SP);
+    }
+
+    /** The artist's type size, px. */
+    private float mediaCaptionSp() {
+        return mKit.sp(BarType.READING_SP) * 0.8f;
+    }
+
+    /**
+     * Where a Now playing item {@code cells} wide and {@code lines} tall in {@code cell} puts its
+     * parts, as it draws them: what a tap at {@code (x, y)} does.
+     */
+    @NonNull
+    DockMediaLayout.Target mediaTargetAt(@NonNull RectF cell, int cells, int lines, float x, float y) {
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, cells, lines, mCalm);
+        mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
+            wordsHeight(mediaCaptionSp(), mKit.labelFace));
+        return mMediaLayout.targetAt(x, y);
+    }
+
+    /** Whether a Now playing item at this size draws the progress line, which moves while it plays. */
+    static boolean mediaShowsProgress(int cells, int lines) {
+        return DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, cells, lines, false)
+            == DockItemForm.Form.MEDIA_FULL;
+    }
+
+    /**
+     * Now playing in a form of its own: the cover, the title and artist, the progress line and the
+     * buttons where {@link DockMediaLayout} puts them. With nothing playing the item keeps its
+     * place: the note stands dim in it.
+     */
+    private void drawMedia(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
+                           @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
+        com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
+        if (state == null) {
+            releaseCover();
+            drawPlainItem(canvas, com.termux.app.controlbar.dock.DockBlock.MEDIA, cell, glyphs, clock, waiting);
+            return;
+        }
+        float titleSize = mediaTitleSp();
+        float captionSize = mediaCaptionSp();
+        DockMediaLayout layout = mMediaLayout;
+        layout.place(form, cell, mKit.density, wordsHeight(titleSize, mKit.readingFace),
+            wordsHeight(captionSize, mKit.labelFace));
+        if (!layout.cover.isEmpty()) drawCover(canvas, layout.cover, state, form == DockItemForm.Form.MEDIA_COVER);
+        if (!layout.title.isEmpty()) {
+            float top = layout.title.centerY() - wordsHeight(titleSize, mKit.readingFace) / 2f;
+            String named = state.title == null || state.title.isEmpty() ? state.artist : state.title;
+            String title = fittedWords(named == null ? "" : named, layout.title.width(), titleSize,
+                mKit.readingFace);
+            drawWords(canvas, title, layout.title.left, top, titleSize, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+        }
+        if (!layout.artist.isEmpty()) {
+            String artist = fittedWords(state.artist == null ? "" : state.artist, layout.artist.width(), captionSize,
+                mKit.labelFace);
+            drawWords(canvas, artist, layout.artist.left, layout.artist.top, captionSize, mKit.labelFace, quietInk(),
+                Paint.Align.LEFT);
+        }
+        if (!layout.progress.isEmpty()) drawMediaProgress(canvas, layout.progress, state);
+        float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
+        if (!layout.previous.isEmpty()) {
+            mTools.drawIcon(canvas, mMediaPrevious, layout.previous, Math.min(glyph, layout.previous.height() * 0.6f), mKit.ink);
+        }
+        if (!layout.play.isEmpty()) {
+            float radius = Math.min(layout.play.width(), layout.play.height()) * 0.42f;
+            mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.ink, PLAY_DISC_ALPHA));
+            canvas.drawCircle(layout.play.centerX(), layout.play.centerY(), radius, mKit.fill);
+            mTools.drawIcon(canvas, state.playing ? mMediaPause : mMediaPlay, layout.play,
+                Math.min(glyph, layout.play.height() * 0.6f), mKit.ink);
+        }
+        if (!layout.next.isEmpty()) {
+            mTools.drawIcon(canvas, mMediaNext, layout.next, Math.min(glyph, layout.next.height() * 0.6f), mKit.ink);
+        }
+    }
+
+    /** The play button's disc, over the bar's ground. */
+    private static final int PLAY_DISC_ALPHA = 38;
+    /** How far a paused cover dims. */
+    private static final int PAUSED_COVER_ALPHA = 150;
+
+    /**
+     * The cover in {@code box}, cropped to a square, or the note on a quiet tile when the session
+     * gives none. {@code marked} (the cover alone) shows a paused track by dimming it under the play glyph.
+     */
+    private void drawCover(@NonNull Canvas canvas, @NonNull RectF box,
+                           @NonNull com.termux.app.statusbar.TopPaneMediaState state, boolean marked) {
+        float corner = Math.min(dp(8f), box.width() / 4f);
+        boolean dim = marked && !state.playing;
+        android.graphics.Bitmap copy = coverCopy(state, Math.round(Math.min(box.width(), MOST_COVER_PX)));
+        if (copy != null) {
+            float scale = box.width() / copy.getWidth();
+            mCoverMatrix.setScale(scale, scale);
+            mCoverMatrix.postTranslate(box.left, box.top);
+            mCoverShader.setLocalMatrix(mCoverMatrix);
+            mCoverPaint.setShader(mCoverShader);
+            mCoverPaint.setAlpha(dim ? PAUSED_COVER_ALPHA : 255);
+            canvas.drawRoundRect(box, corner, corner, mCoverPaint);
+        } else {
+            mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.ink, PLAY_DISC_ALPHA));
+            canvas.drawRoundRect(box, corner, corner, mKit.fill);
+            mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), box, Math.min(box.width() * 0.5f,
+                dp(ReadingGlyphLayout.GLYPH_DP) * 2f), dim ? quietInk() : mKit.ink);
+        }
+        if (dim) mTools.drawIcon(canvas, mMediaPlay, box, Math.min(box.width() * 0.4f, dp(24f)), mKit.ink);
+    }
+
+    /**
+     * The cover of what plays as a square copy {@code px} a side, made from the feed's picture when
+     * the cover or the size changed; null when the session gives none (what was kept then goes).
+     */
+    @Nullable
+    private android.graphics.Bitmap coverCopy(@NonNull com.termux.app.statusbar.TopPaneMediaState state, int px) {
+        com.termux.app.statusbar.TopPaneMediaState live = com.termux.app.statusbar.TopPaneFeed.getMedia();
+        android.graphics.Bitmap art = live == null || !java.util.Objects.equals(live.title, state.title)
+            || live.sessionKey != state.sessionKey ? null : live.art;
+        if (art == null || art.isRecycled() || art.getWidth() <= 0 || art.getHeight() <= 0 || px <= 0) {
+            releaseCover();
+            return null;
+        }
+        android.graphics.Bitmap copy = mCoverCopy;
+        if (copy != null && mCoverSource.get() == art && copy.getWidth() == px && mCoverShader != null) return copy;
+        try {
+            copy = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas out = new android.graphics.Canvas(copy);
+            int side = Math.min(art.getWidth(), art.getHeight());
+            int left = (art.getWidth() - side) / 2;
+            int top = (art.getHeight() - side) / 2;
+            out.drawBitmap(art, new Rect(left, top, left + side, top + side), new Rect(0, 0, px, px),
+                new Paint(Paint.FILTER_BITMAP_FLAG));
+        } catch (RuntimeException e) {
+            // A hardware picture cannot be copied this way: the quiet tile stands in.
+            releaseCover();
+            return null;
+        }
+        releaseCover();
+        mCoverCopy = copy;
+        mCoverSource = new java.lang.ref.WeakReference<>(art);
+        mCoverShader = new android.graphics.BitmapShader(copy, android.graphics.Shader.TileMode.CLAMP,
+            android.graphics.Shader.TileMode.CLAMP);
+        return copy;
+    }
+
+    /** Lets the cover's copy go: nothing plays, the cover changed, or the bar left the window. */
+    void releaseCover() {
+        mCoverPaint.setShader(null);
+        mCoverShader = null;
+        mCoverCopy = null;
+        mCoverSource = new java.lang.ref.WeakReference<>(null);
+    }
+
+    /** Whether the cover's copy is held: for tests. */
+    boolean holdsCover() {
+        return mCoverCopy != null;
+    }
+
+    /** The progress line's length in a Now playing item in {@code cell}, px; 0 when the item shows none. */
+    float mediaProgressPx(@NonNull RectF cell, int cells, int lines) {
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, cells, lines, mCalm);
+        mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
+            wordsHeight(mediaCaptionSp(), mKit.labelFace));
+        return mMediaLayout.progress.width();
+    }
+
+    /** The progress line: the track in the second ink, what has played in the ink. */
+    private void drawMediaProgress(@NonNull Canvas canvas, @NonNull RectF line,
+                                   @NonNull com.termux.app.statusbar.TopPaneMediaState state) {
+        float radius = line.height() / 2f;
+        mKit.fill.setColor(quietInk());
+        canvas.drawRoundRect(line, radius, radius, mKit.fill);
+        float played = DockMediaProgress.fraction(state, android.os.SystemClock.elapsedRealtime());
+        if (played <= 0f) return;
+        mScratch.set(line.left, line.top, line.left + line.width() * played, line.bottom);
+        mKit.fill.setColor(mKit.ink);
+        canvas.drawRoundRect(mScratch, radius, radius, mKit.fill);
     }
 
     /** The clock's face, date and alarm; null in a bar that has none, which then draws the time alone. */

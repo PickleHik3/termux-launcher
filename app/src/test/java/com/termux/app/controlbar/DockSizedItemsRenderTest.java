@@ -105,7 +105,7 @@ public class DockSizedItemsRenderTest {
     private void feed() {
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(38, 61, 87, false, "24°");
-        glyphs.updateExtras(33, "A song");
+        glyphs.updateExtras(33, new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player", null, 0L, 0L, true));
         glyphs.setSky(com.termux.app.statusbar.WeatherIcons.forCode(0, true));
         view.setReadingGlyphs(glyphs);
         ReadingDetails details = new ReadingDetails();
@@ -178,6 +178,152 @@ public class DockSizedItemsRenderTest {
             try (FileOutputStream stream = new FileOutputStream(new File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
                 sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
             }
+        }
+    }
+
+    /** What plays in the pictures and the taps: a cover, a title and an artist, a quarter through. */
+    private com.termux.app.statusbar.TopPaneMediaState playing(boolean playing) {
+        Bitmap cover = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(cover);
+        Paint p = new Paint();
+        p.setShader(new android.graphics.LinearGradient(0, 0, 64, 64, 0xFFE0703A, 0xFF5A2A8A,
+            android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, 64, 64, p);
+        return new com.termux.app.statusbar.TopPaneMediaState("pkg", "Teardrop", "Massive Attack", "Player", cover,
+            60_000L, 240_000L, playing, android.os.SystemClock.elapsedRealtime(), 1, "id", true);
+    }
+
+    private void feedMedia(boolean playing) {
+        feed();
+        com.termux.app.statusbar.TopPaneMediaState state = playing(playing);
+        // The cover comes from the feed, as it does on a phone.
+        com.termux.app.statusbar.TopPaneFeed.setListenerConnected(true);
+        com.termux.app.statusbar.TopPaneFeed.setMedia(state);
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(38, 61, 87, false, "24°");
+        glyphs.updateExtras(33, state);
+        view.setReadingGlyphs(glyphs);
+    }
+
+    @org.junit.After public void dropTheFeed() {
+        com.termux.app.statusbar.TopPaneFeed.setMedia(null);
+        com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
+    }
+
+    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the window. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void theCoverIsLetGo() {
+        feedMedia(true);
+        show(DockBlock.MEDIA, 2, 2);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        assertTrue("drawn from a copy", view.readingDrawerForTest().holdsCover());
+        ReadingGlyphs none = new ReadingGlyphs();
+        none.update(38, 61, 87, false, "24°");
+        view.setReadingGlyphs(none);
+        view.draw(canvas);
+        org.junit.Assert.assertFalse("nothing plays", view.readingDrawerForTest().holdsCover());
+        feedMedia(true);
+        show(DockBlock.MEDIA, 2, 2);
+        view.draw(canvas);
+        assertTrue(view.readingDrawerForTest().holdsCover());
+        view.readingDrawerForTest().releaseCover();
+        org.junit.Assert.assertFalse(view.readingDrawerForTest().holdsCover());
+    }
+
+    /** The glyphs keep what plays without its cover: the feed holds the picture. */
+    @Test public void theGlyphsHoldNoCover() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        com.termux.app.statusbar.TopPaneMediaState a = playing(true);
+        glyphs.updateExtras(33, a);
+        org.junit.Assert.assertNotNull(glyphs.mediaState());
+        org.junit.Assert.assertNull(glyphs.mediaState().art);
+        com.termux.app.statusbar.TopPaneMediaState restamped = new com.termux.app.statusbar.TopPaneMediaState(
+            a.packageName, a.title, a.artist, a.appLabel, a.art, a.positionMs, a.durationMs, a.playing,
+            a.positionUpdatedAtElapsedMs + 5L, a.sessionKey, a.mediaId, a.canSeek);
+        org.junit.Assert.assertFalse("a report that only restamps its time draws nothing new",
+            glyphs.updateExtras(33, restamped));
+        org.junit.Assert.assertTrue("a pause draws anew", glyphs.updateExtras(33, a.withPlaying(false)));
+    }
+
+    /** A tap on a Now playing button runs it; anywhere else in the item plays or pauses. */
+    @Test public void nowPlayingsButtonsAct() {
+        java.util.List<String> acts = new java.util.ArrayList<>();
+        com.termux.app.statusbar.TopPaneFeed.setControls(new com.termux.app.statusbar.TopPaneFeed.Controls() {
+            @Override public boolean skipPrevious() { acts.add("previous"); return true; }
+            @Override public boolean togglePlayPause(boolean play) { acts.add(play ? "play" : "pause"); return true; }
+            @Override public boolean skipNext() { acts.add("next"); return true; }
+            @Override public boolean dismissPinned(@NonNull String key, boolean clear) { return false; }
+            @Override public boolean openPinned(@NonNull String key) { return false; }
+            @Override public void refreshPinned() {}
+            @Override public void resyncMedia() {}
+        });
+        try {
+            feedMedia(true);
+            StatusItemCells.Cell cell = show(DockBlock.MEDIA, 5, 1);
+            org.junit.Assert.assertNotNull(cell);
+            float density = activity.getResources().getDisplayMetrics().density;
+            // Where the drawer puts the buttons: its own answer, read through the tap.
+            float y = cell.rect.centerY();
+            tap(cell.rect.right - 3f * density - 4f, y);
+            tap(cell.rect.left + 10f, y);
+            assertEquals(java.util.Arrays.asList("next", "pause"), acts);
+        } finally {
+            com.termux.app.statusbar.TopPaneFeed.setControls(null);
+        }
+    }
+
+    private void tap(float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        view.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        view.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
+    }
+
+    /** Now playing at each of its sizes, playing and paused: a sheet for a look. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfNowPlaying() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        int pad = 16;
+        int columnWidth = WIDTH * 6 / 8 + pad;
+        int rowHeight = 3 * 48 * 2 + 40;
+        Bitmap sheet = Bitmap.createBitmap(columnWidth * 4 + pad, rowHeight * 3 + pad, Bitmap.Config.ARGB_8888);
+        Canvas out = new Canvas(sheet);
+        out.drawColor(0xFF101418);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xFFB0B8C0);
+        label.setTextSize(22);
+        // Playing at every size, then paused and nothing playing where they look different.
+        int[][] shots = {{0, 2, 1}, {0, 3, 1}, {0, 5, 1}, {0, 2, 2}, {0, 3, 2}, {0, 5, 2}, {0, 6, 3},
+            {1, 5, 1}, {1, 2, 2}, {1, 6, 3}, {2, 5, 1}, {2, 5, 2}};
+        for (int n = 0; n < shots.length; n++) {
+            int state = shots[n][0];
+            if (state == 2) {
+                feed();
+                ReadingGlyphs none = new ReadingGlyphs();
+                none.update(38, 61, 87, false, "24°");
+                view.setReadingGlyphs(none);
+            } else {
+                feedMedia(state == 0);
+            }
+            StatusItemCells.Cell cell = show(DockBlock.MEDIA, shots[n][1], shots[n][2]);
+            if (cell == null) continue;
+            Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(shot);
+            canvas.drawColor(0xFF20242C);
+            view.draw(canvas);
+            RectF r = cell.rect;
+            int x = pad + (n % 4) * columnWidth;
+            int y = pad + (n / 4) * rowHeight;
+            out.drawText((state == 0 ? "playing " : state == 1 ? "paused " : "nothing ") + shots[n][1] + "×"
+                + shots[n][2], x, y + 22, label);
+            android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                Math.round(r.right), Math.round(r.bottom));
+            out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+        }
+        File dir = new File("build/reports/dock-sized-items");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "now-playing.png"))) {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
         }
     }
 

@@ -116,22 +116,47 @@ public final class ReadingGlyphs {
     private int mGpuStep = UNKNOWN;
     @NonNull private String mGpuText = ReadingDetail.text(UNKNOWN);
     @NonNull private String mMediaTitle = "";
+    @Nullable private com.termux.app.statusbar.TopPaneMediaState mMediaState;
 
     /**
-     * Takes the graphics processor's load (a percent or {@link #UNKNOWN}) and the title of what
-     * plays (empty when nothing does).
+     * Takes the graphics processor's load (a percent or {@link #UNKNOWN}) and what plays (null when
+     * nothing does): its title, artist, cover, position and whether it plays.
      *
      * @return whether anything drawn changed
      */
-    public boolean updateExtras(int gpu, @Nullable String mediaTitle) {
-        String title = mediaTitle == null ? "" : mediaTitle;
-        boolean changed = gpu != mGpu || !title.equals(mMediaTitle);
+    public boolean updateExtras(int gpu, @Nullable com.termux.app.statusbar.TopPaneMediaState media) {
+        String title = media == null || media.title == null ? "" : media.title;
+        boolean changed = gpu != mGpu || !drawnAlike(media, mMediaState, mMediaArt);
         if (gpu != mGpu) mGpuText = ReadingDetail.text(gpu);
         mGpu = gpu;
         mGpuStep = stepOf(gpu);
         mMediaTitle = title;
+        // The cover stays with the feed, which lets it go when the session ends: held here only
+        // weakly, to know when it changed.
+        mMediaArt = media == null || media.art == null ? null : new java.lang.ref.WeakReference<>(media.art);
+        mMediaState = media == null ? null : media.withoutArt();
         return changed;
     }
+
+    @Nullable private java.lang.ref.WeakReference<android.graphics.Bitmap> mMediaArt;
+
+    /**
+     * Whether {@code next} draws as {@code was} did: what plays, whether it plays, where it stood
+     * and its cover. A report that only restamps the position's time draws nothing new.
+     */
+    private static boolean drawnAlike(@Nullable com.termux.app.statusbar.TopPaneMediaState next,
+                                      @Nullable com.termux.app.statusbar.TopPaneMediaState was,
+                                      @Nullable java.lang.ref.WeakReference<android.graphics.Bitmap> wasArt) {
+        if (next == null || was == null) return next == was;
+        android.graphics.Bitmap art = wasArt == null ? null : wasArt.get();
+        return next.playing == was.playing && next.waiting == was.waiting && next.durationMs == was.durationMs
+            && next.positionMs == was.positionMs && next.positionKnown == was.positionKnown
+            && next.art == art && java.util.Objects.equals(next.title, was.title)
+            && java.util.Objects.equals(next.artist, was.artist);
+    }
+
+    /** What plays, as the session last told it, without its cover ({@code TopPaneFeed} holds that); null when nothing does. */
+    @Nullable public com.termux.app.statusbar.TopPaneMediaState mediaState() { return mMediaState; }
 
     public int gpu() { return mGpu; }
     public int gpuStep() { return mGpuStep; }
