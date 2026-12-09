@@ -18050,6 +18050,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TILE_GAP: return mPreferences.getTerlWindowsTileGapDp();
                     case WINDOW_CORNERS: return mPreferences.getTerlWindowsCornersDp();
                     case TITLE_BAR: return mPreferences.isTerlWindowsTitleBarAtBottom() ? "bottom" : "top";
+                    case WORKSPACES_PLACE: return mPreferences.getTerlWorkspacesPlace();
                     case UNFOCUSED_DIM: return mPreferences.getTerlWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTerlWindowsRimColour();
                     case CONTRAST: return mPreferences.getTerminalContrastLevel().value;
@@ -18119,6 +18120,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TILE_GAP: mPreferences.setTerlWindowsTileGapDp((Integer) value); break;
                     case WINDOW_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTerlWindowsTitleBar((String) value); break;
+                    case WORKSPACES_PLACE: mPreferences.setTerlWorkspacesPlace((String) value); break;
                     case UNFOCUSED_DIM: mPreferences.setTerlWindowsUnfocusedDim((Integer) value); break;
                     case RIM_COLOUR: mPreferences.setTerlWindowsRimColour((String) value); break;
                     case CONTRAST:

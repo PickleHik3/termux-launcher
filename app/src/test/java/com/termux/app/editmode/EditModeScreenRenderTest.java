@@ -313,6 +313,10 @@ public class EditModeScreenRenderTest extends SweepBase {
         assertNotNull(grid);
         assertNotNull(grid.getLayout());
         org.junit.Assert.assertEquals("the summary is not ellipsized", 0, grid.getLayout().getEllipsisCount(0));
+        // The row unfolds on a tap anywhere along it, the chevron included.
+        ((View) grid.getParent()).performClick();
+        rig.settle();
+        write(prefix + "-arrange-grid", rig.shot());
         rig.controller.leave();
     }
 
