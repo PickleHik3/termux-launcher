@@ -49,8 +49,8 @@ import java.util.List;
  * Edit mode on the live desktop (ADR 0040): a faint outline on every surface that has a card, a
  * tap raising that surface's card low on the screen, and the strip at the very bottom with the
  * change count, Undo, Revert and Done. Every change applies to the look store at once and stays;
- * the {@link EditSession} keeps the visit's history. Back closes the card, then leaves; nothing
- * asks.
+ * the {@link EditSession} keeps the visit's history. Back closes the card, then leaves; with
+ * changes made in the visit it first asks whether to keep or discard them ({@link #askBeforeLeaving}).
  *
  * <p>Its views are made on {@link #open} and let go on {@link #leave}: nothing is held at rest.
  * They join the editor layer through the host, and the overlay itself takes no touch, so the desktop
@@ -888,13 +888,106 @@ public final class EditModeController {
             place();
             return true;
         }
-        leave();
+        if (hasChanges()) askBeforeLeaving();
+        else leave();
         return true;
+    }
+
+    /** The visit's session, for a test. */
+    @Nullable
+    EditSession session() {
+        return mSession;
+    }
+
+    /** Whether the visit changed anything that leaving would keep: what lights the bar's Done. */
+    public boolean hasChanges() {
+        EditSession session = mSession;
+        EditJournal journal = mJournal;
+        return (session != null && session.changeCount() > 0) || (journal != null && journal.size() > 0);
+    }
+
+    /** How Back's question is put: {@code keep}, {@code discard} or {@code stay}, one of them once. */
+    public interface LeaveQuestion {
+        /** Shows the question; the returned run takes it down unanswered (edit mode closed under it). */
+        @NonNull Runnable ask(@NonNull Runnable keep, @NonNull Runnable discard, @NonNull Runnable stay);
+    }
+
+    @Nullable private LeaveQuestion mLeaveQuestion;
+    /** Takes down the question that is up; null when none is. */
+    @Nullable private Runnable mLeaveQuestionUp;
+
+    /** Replaces the dialog Back's question is put in (a test answers it directly). Null puts the dialog back. */
+    public void setLeaveQuestion(@Nullable LeaveQuestion question) {
+        mLeaveQuestion = question;
+    }
+
+    /**
+     * Back with changes: Keep leaves as Done does, Discard puts the visit back to how it opened
+     * (the bar's Revert) and leaves, and a dismissal stays. A change that cannot be put back
+     * keeps edit mode open and says so.
+     */
+    private void askBeforeLeaving() {
+        if (mLeaveQuestionUp != null) return;
+        LeaveQuestion question = mLeaveQuestion != null ? mLeaveQuestion : this::askInDialog;
+        boolean[] answered = {false};
+        Runnable keep = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+            leaveDone();
+        };
+        Runnable discard = () -> {
+            if (answered[0]) return;
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+            if (!isOpen()) return;
+            EditJournal journal = mJournal;
+            if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
+                android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
+                    android.widget.Toast.LENGTH_SHORT).show();
+                if (mPagesChanged != null) mPagesChanged.run();
+                refresh();
+                return;
+            }
+            leave();
+        };
+        Runnable stay = () -> {
+            answered[0] = true;
+            mLeaveQuestionUp = null;
+        };
+        mLeaveQuestionUp = question.ask(keep, discard, stay);
+        // Answered while it was being put: nothing is up.
+        if (answered[0]) mLeaveQuestionUp = null;
+    }
+
+    @NonNull
+    private Runnable askInDialog(@NonNull Runnable keep, @NonNull Runnable discard, @NonNull Runnable stay) {
+        android.app.Dialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(mHost.context())
+            .setTitle(R.string.edit_mode_leave_title)
+            .setMessage(R.string.edit_mode_leave_message)
+            .setOnDismissListener(d -> stay.run())
+            .setNegativeButton(R.string.edit_mode_leave_discard, (d, which) -> discard.run())
+            .setPositiveButton(R.string.edit_mode_leave_keep, (d, which) -> keep.run())
+            .show();
+        return dialog::dismiss;
+    }
+
+    /** Leaves as the bar's Done does: providers hear the visit was confirmed. */
+    private void leaveDone() {
+        mLeavingDone = true;
+        try {
+            leave();
+        } finally {
+            mLeavingDone = false;
+        }
     }
 
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        Runnable question = mLeaveQuestionUp;
+        mLeaveQuestionUp = null;
+        if (question != null) question.run();
         // The shell first: whatever follows, the home screen stands whole again, and nothing on the
         // way out places the screen (a card closing would stand the miniature up again).
         mTearingDown = true;
@@ -2660,12 +2753,7 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onDone() {
-                mLeavingDone = true;
-                try {
-                    leave();
-                } finally {
-                    mLeavingDone = false;
-                }
+                leaveDone();
             }
             @Override public void onBack() {
                 EditModeController.this.onBack();

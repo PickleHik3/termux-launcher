@@ -17,6 +17,11 @@
     <string name="edit_mode_path_parent_label">Select %1$s</string>
     <string name="edit_mode_several">%1$d selected</string>
     <string name="edit_mode_revert_refused">Some changes could not be put back</string>
+    <!-- Back with changes made in this visit. -->
+    <string name="edit_mode_leave_title">Keep your changes?</string>
+    <string name="edit_mode_leave_message">Discard puts everything back to how it was when you opened edit mode.</string>
+    <string name="edit_mode_leave_keep">Keep</string>
+    <string name="edit_mode_leave_discard">Discard</string>
     <string name="edit_mode_list_on_screen">On this screen</string>
     <string name="edit_mode_list_everywhere">Everywhere</string>
     <string name="edit_mode_list_search">Search</string>
