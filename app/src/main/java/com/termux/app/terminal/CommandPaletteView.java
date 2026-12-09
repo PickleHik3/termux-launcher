@@ -1079,6 +1079,16 @@ public final class CommandPaletteView extends View {
         return side + dp(GLANCE_ICON_GAP);
     }
 
+    /**
+     * Where the rows' own zero stands in view coordinates, scrolled. Rows shorter than their room
+     * (the card's height is still settling) stand on the filter row, so the best match never
+     * leaves the search line.
+     */
+    private float listOrigin() {
+        float slack = Math.max(0f, listBottom() - listTop() - scrollExtent());
+        return listTop() + slack - mScrollOffset;
+    }
+
     /** The list ends on the filter row. */
     private float listBottom() {
         return filterTop();
@@ -1129,7 +1139,7 @@ public final class CommandPaletteView extends View {
         }
         ensureTiles();
         for (int i = 0; i < mRows.size(); i++) {
-            float y = top - mScrollOffset + dp(mTileTopDp[i]);
+            float y = listOrigin() + dp(mTileTopDp[i]);
             float height = dp(mTileHeightDp[i]);
             if (y + height < top || y > bottom) continue;
             if (mTileEntry[i]) drawTile(canvas, mRows.get(i), i, y, alpha);
@@ -1508,7 +1518,7 @@ public final class CommandPaletteView extends View {
     private int rowIndexAt(float x, float y) {
         if (y < listTop() || y > listBottom()) return -1;
         ensureTiles();
-        float base = listTop() - mScrollOffset;
+        float base = listOrigin();
         for (int i = 0; i < mRows.size(); i++) {
             float top = base + dp(mTileTopDp[i]);
             if (y < top || y >= top + dp(mTileHeightDp[i])) continue;
@@ -1676,7 +1686,7 @@ public final class CommandPaletteView extends View {
 
     /** Top of row {@code index} in view coordinates, scrolled. */
     private float rowTop(int index) {
-        return listTop() - mScrollOffset + contentTop(index);
+        return listOrigin() + contentTop(index);
     }
 
     /** Whether row {@code index} draws a call chip. */

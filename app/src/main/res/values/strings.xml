@@ -1242,7 +1242,7 @@
         <item quantity="one">%d more window</item>
         <item quantity="other">%d more windows</item>
     </plurals>
-    <!-- The place badge's screen-reader actions: the Switcher's steps without the joystick. -->
+    <!-- The place badge's screen-reader actions: the steps through the places. -->
     <string name="control_bar_place_above">Go to the place above</string>
     <string name="control_bar_place_below">Go to the place below</string>
     <string name="control_bar_place_previous">Go to the previous place</string>

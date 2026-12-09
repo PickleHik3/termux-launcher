@@ -111,4 +111,31 @@ public class SwitcherBaysTest {
         assertEquals(Place.workspace(1), stack.current());
         assertEquals(reachable, stack.reachableCount());
     }
+
+    /** Beside, Home's last page borders Workspace 1: a flick back off it lands there, wherever Home was left. */
+    @Test public void besideAFlickBackOffWorkspace1EntersHomesLastPage() {
+        TilingStack home = TilingStack.empty(3);
+        long window = home.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        home.goTo(Place.workspace(1));
+        home.focusWindow(window);
+        List<Place> went = new ArrayList<>();
+        Switcher beside = new Switcher((Activity) bar.getContext(), new Switcher.Host() {
+            @NonNull @Override public TilingStack stack() { return home; }
+            @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() {
+                return com.termux.app.tiling.StackAxis.BESIDE;
+            }
+            @Override public boolean goTo(@NonNull Place place) { went.add(place); return home.goTo(place); }
+            @Override public boolean focusWindow(long windowId) { return true; }
+            @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
+                // The desktop's step off Workspace 1 lands on the page Home was left on.
+                return dir == JoystickSteps.Dir.LEFT && home.goTo(Place.home(0));
+            }
+            @Override public int accent() { return 0xFF00FF00; }
+            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
+        });
+
+        beside.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
+
+        assertEquals(Collections.singletonList(Place.home(2)), went);
+    }
 }

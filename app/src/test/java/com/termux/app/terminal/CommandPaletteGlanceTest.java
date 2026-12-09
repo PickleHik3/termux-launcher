@@ -167,8 +167,8 @@ public class CommandPaletteGlanceTest {
         draw(view);
         float d = view.getResources().getDisplayMetrics().density;
 
-        // The second line of rows under the band, where the first entry stands.
-        tap(view, view.getWidth() / 2f, view.glanceBand().bottom + (10f + 49f + 4f + 25f) * d);
+        // The best match stands on the search line, the rows resting on it under the band.
+        tap(view, view.getWidth() / 2f, view.filterBand().top - 30f * d);
 
         assertEquals(Arrays.asList("row 0"), calls);
     }

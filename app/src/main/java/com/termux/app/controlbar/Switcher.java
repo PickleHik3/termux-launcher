@@ -447,6 +447,15 @@ public final class Switcher {
         if (!mHost.stepFocus(dir)) return;
         TilingStack now = mHost.stack();
         boolean placeChanged = !now.current().equals(was);
+        if (placeChanged && !was.isHome() && now.current().isHome() && mHost.stackAxis().sideways()) {
+            // Beside, the Workspaces follow Home's last page on the strip: stepping back off
+            // Workspace 1 lands there, not on the page Home was left on.
+            Place last = Place.home(Math.max(0, now.homePageCount() - 1));
+            if (!last.equals(now.current())) {
+                mHost.goTo(last);
+                now = mHost.stack();
+            }
+        }
         long focusedNow = now.focusedWindowId();
         if (!placeChanged && focusedNow == focusedWas) return;
         tick(bar);

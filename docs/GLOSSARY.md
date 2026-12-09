@@ -749,7 +749,7 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
-mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
+mode; a quick flick moves the focus one pane its way (on Home, sideways turns its pages) with a tick and a
 hint that fades; a hold opens **Overview**, as a hold anywhere on the bar does. A tap on the place
 badge opens the navigator's map (#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
 name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
