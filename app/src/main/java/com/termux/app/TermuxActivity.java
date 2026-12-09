@@ -42282,6 +42282,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
+        mControlBar.setNotificationsOpener(this::openDockNotifications);
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
@@ -43895,10 +43896,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void openOverview() {
             overview().open();
-        }
-
-        @Override public void openNotifications(@Nullable String key) {
-            openDockNotifications(key);
         }
     }
 

@@ -458,13 +458,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Opens Overview (#430): the bar was held away from its marks, apps, reading and badge. */
         void openOverview();
+    }
 
-        /**
-         * The Dock's Notifications item was tapped: opens the notification {@code key} as the shade
-         * would, or with null the notifications themselves.
-         */
-        default void openNotifications(@Nullable String key) {
-        }
+    /**
+     * Who opens what the Dock's Notifications item was tapped on: the notification's key, or null
+     * for the notifications themselves. Null: a tap does nothing.
+     */
+    @Nullable private java.util.function.Consumer<String> mNotificationsOpener;
+
+    public void setNotificationsOpener(@Nullable java.util.function.Consumer<String> opener) {
+        mNotificationsOpener = opener;
+    }
+
+    private void openNotifications(@Nullable String key) {
+        if (mNotificationsOpener != null) mNotificationsOpener.accept(key);
     }
 
     /** What the bar tells the activity about full screen (#426), and asks of it. */
@@ -2502,7 +2509,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 } else if (block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
                     onDockAct(com.termux.app.controlbar.dock.DockAct.action("terminal.font_size_toggle_compact"), false);
                 } else if (block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
-                    mHost.openNotifications(null);
+                    openNotifications(null);
                 }
             }
         });
@@ -2925,7 +2932,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onNotifications(@Nullable String key) {
-        mHost.openNotifications(key);
+        openNotifications(key);
     }
 
     // ---- the held mark's window menu and drag (#425) --------------------------------------------
