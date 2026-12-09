@@ -139,6 +139,8 @@ public final class EditModeControls {
             "windows.corners", R.string.edit_mode_corners));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
             "windows.title_bar", R.string.edit_mode_title_bar));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
+            "workspaces.place", R.string.edit_mode_workspaces_place));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,

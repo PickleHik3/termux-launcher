@@ -694,6 +694,25 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /** A tap anywhere on the Grid row unfolds its steppers and turns its chevron up; a second folds them. */
+    @Test public void theGridRowUnfoldsAndFoldsOnATap() {
+        arrange();
+        View summary = controller.gridSummary();
+        assertNotNull(summary);
+        ViewGroup header = (ViewGroup) summary.getParent();
+        View chevron = header.getChildAt(1);
+        ViewGroup panel = (ViewGroup) header.getParent();
+        View body = panel.getChildAt(1);
+        boolean open = body.getVisibility() == View.VISIBLE;
+        header.performClick();
+        assertEquals(!open, body.getVisibility() == View.VISIBLE);
+        assertEquals(open ? 0f : 180f, chevron.getRotation(), 0.01f);
+        header.performClick();
+        assertEquals(open, body.getVisibility() == View.VISIBLE);
+        assertEquals(open ? 180f : 0f, chevron.getRotation(), 0.01f);
+        controller.leave();
+    }
+
     /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
     @Test public void theHeadFitsWithTheLinkShowing() {
         FakeBoard linked = new FakeBoard();

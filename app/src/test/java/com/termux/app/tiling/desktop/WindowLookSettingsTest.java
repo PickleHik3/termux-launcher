@@ -64,6 +64,14 @@ public class WindowLookSettingsTest {
         assertEquals(55, look.linuxOpacity(""));
     }
 
+    /** Edit mode's Workspaces toggle writes the one word Settings reads; anything else is Below. */
+    @Test public void theWorkspacesPlaceKeepsOnlyItsTwoWords() {
+        prefs.setTerlWorkspacesPlace("beside");
+        assertEquals("beside", prefs.getTerlWorkspacesPlace());
+        prefs.setTerlWorkspacesPlace("sideways");
+        assertEquals("below", prefs.getTerlWorkspacesPlace());
+    }
+
     @Test public void theNumbersAreClamped() {
         prefs.setTerlLinuxOpacity(1);
         assertEquals(20, prefs.getTerlLinuxOpacity());
