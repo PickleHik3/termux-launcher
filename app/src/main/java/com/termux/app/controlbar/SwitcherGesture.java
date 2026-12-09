@@ -10,9 +10,7 @@ import androidx.annotation.NonNull;
  * drift never picks a window. A vertical step resets the window to that place's focused one.
  * Lifting goes to the pick; lifting over the bar cancels ({@link #cancels}).
  *
- * <p>The joystick drives the same picks through {@link #stepPlace} and {@link #stepWindow}, with no
- * unlock (the button is a deliberate start). Carry mode uses the same picks: the picked window is
- * the one the carried window lands after.
+ * <p>Carry mode uses the same picks: the picked window is the one the carried window lands after.
  */
 public final class SwitcherGesture {
 
@@ -84,36 +82,6 @@ public final class SwitcherGesture {
         mWindow = window;
         mMoved = true;
         return true;
-    }
-
-    /** The joystick's up ({@code -1}) or down ({@code +1}): true when the pick changed. */
-    public boolean stepPlace(int delta) {
-        if (mWindows.length == 0) return false;
-        int place = ThumbSteps.place(mPlace, mWindows.length, delta);
-        if (place == mPlace) return false;
-        mPlace = place;
-        mWindow = focusedOf(place);
-        mMoved = true;
-        return true;
-    }
-
-    /** The joystick's left ({@code -1}) or right ({@code +1}): true when the pick changed. */
-    public boolean stepWindow(int delta) {
-        if (mWindows.length == 0 || mWindows[mPlace] <= 0) return false;
-        int window = ThumbSteps.window(mWindow, mWindows[mPlace], delta);
-        if (window == mWindow) return false;
-        mWindow = window;
-        mMoved = true;
-        return true;
-    }
-
-    /**
-     * The joystick's step along the sideways axis when the places lie on it (Workspaces beside
-     * Home): the next window in the place, and past its end the next place ({@code delta} -1 or 1).
-     * True when the pick changed.
-     */
-    public boolean stepAlong(int delta) {
-        return stepWindow(delta) || stepPlace(delta);
     }
 
     /** The picked place's index, top to bottom. */

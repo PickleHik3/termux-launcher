@@ -211,53 +211,16 @@ public class ControlBarSwitcherTest {
         return new float[] {cell.centerX(), BAR_TOP + cell.centerY()};
     }
 
-    private void holdNav(float[] at) {
-        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ThumbGesture.HOLD_MS + 20));
-    }
-
-    @Test public void holdingTheFourArrowButtonBringsUpThePillsAndLiftingWithoutAStepGoesNowhere() {
+    /** The four-arrow button's hold is the bar's: Overview comes up, and no pills. */
+    @Test public void holdingTheFourArrowButtonOpensOverviewAndNoPills() {
         float[] at = nav();
-        holdNav(at);
-        assertTrue(bar.isSwitcherOpen());
-        assertTrue("the pills are on screen", switcherView() != null && switcherView().isShown());
+        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50));
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
         assertFalse(bar.isSwitcherOpen());
-        assertTrue(went.isEmpty());
-        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    /** Home is picked (the stack starts there); a nudge down picks Workspace 1, and lifting goes to its window. */
-    @Test public void aNudgeDownThenLiftGoesToThePlaceBelow() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
-        assertEquals("place 1 picked", 1, switcherView().pick()[0]);
-        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
-
-        assertFalse(bar.isSwitcherOpen());
-        assertTrue(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    @Test public void backCancelsWithNoChange() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 30f);
-        assertTrue(bar.closeSwitcher());
-        touch(MotionEvent.ACTION_UP, at[0], at[1] + 30f);
-
-        assertFalse(bar.isSwitcherOpen());
-        assertTrue(went.isEmpty());
-        assertFalse(calls.toString(), calls.stream().anyMatch(c -> c.startsWith("focus ")));
-    }
-
-    @Test public void aCancelledFingerClosesIt() {
-        float[] at = nav();
-        holdNav(at);
-        touch(MotionEvent.ACTION_CANCEL, at[0], at[1]);
-
-        assertFalse(bar.isSwitcherOpen());
+        assertTrue(calls.toString(), calls.contains("overview"));
         assertTrue(went.isEmpty());
     }
 

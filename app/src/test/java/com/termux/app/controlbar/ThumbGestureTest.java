@@ -16,13 +16,6 @@ public class ThumbGestureTest {
     public void theDecidedNumbers() {
         assertEquals(8f, ThumbGesture.TAP_SLOP_DP, 0f);
         assertEquals(24f, ThumbGesture.FLICK_DP, 0f);
-        assertEquals(250L, ThumbGesture.HOLD_MS);
-    }
-
-    @Test
-    public void aPressStillDownAtTheHoldDelayIsAHold() {
-        assertFalse(ThumbGesture.holds(1000L, 1249L));
-        assertTrue(ThumbGesture.holds(1000L, 1250L));
     }
 
     @Test

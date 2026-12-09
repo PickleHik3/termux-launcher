@@ -39,7 +39,7 @@ import java.util.List;
 /**
  * The navigator as a map of the launcher (#495): Home's row reads Assistant, Home, 2; the
  * Assistant is a page of Home, not a place above it; the current Workspace's row shows its windows
- * with the showing one lit; taps, flicks and holds go where the map says; dismissing changes
+ * with the showing one lit; taps and flicks go where the map says; dismissing changes
  * nothing.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -174,30 +174,11 @@ public class SwitcherNavigatorTest {
         assertEquals(workspaces, stack.workspaceCount());
     }
 
-    @Test public void theJoystickStepsLeftFromHome1ToTheAssistant() {
-        switcher.raiseJoystick(bar, false, 300f, 730f);
-        switcher.joystick(JoystickSteps.Dir.LEFT);
-        assertEquals("the Assistant stop of Home's row", 0, view().pick()[1]);
-        switcher.release();
-        assertEquals(Collections.singletonList("ai"), calls);
-    }
-
-    @Test public void upFromHomeIsTheTopEdgeEvenWithTheAssistantOn() {
-        switcher.raiseJoystick(bar, false, 300f, 730f);
-        switcher.joystick(JoystickSteps.Dir.UP);
-        assertEquals(0, view().pick()[0]);
-        switcher.release();
-        assertTrue(calls.toString(), calls.isEmpty());
-    }
-
     @Test public void fromTheAiPageTheMapOpensOnHomeWithTheAssistantPicked() {
         aiFront = true;
-        switcher.raiseJoystick(bar, false, 300f, 730f);
+        openHeld();
         assertEquals(0, view().pick()[0]);
         assertEquals(0, view().pick()[1]);
-        switcher.joystick(JoystickSteps.Dir.RIGHT);
-        switcher.release();
-        assertEquals(Collections.singletonList("go " + Place.home(0)), calls);
     }
 
     @Test public void aFlickUpFromHomeChangesNothingAndLeftGoesToTheAssistant() {

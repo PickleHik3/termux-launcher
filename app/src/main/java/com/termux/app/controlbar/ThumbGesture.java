@@ -3,12 +3,11 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * What a press on the bar's four-arrow button is (the thumb switcher, Terl spec B), pure. A press
- * still down {@link #HOLD_MS} after it landed is a hold, whatever it travelled: the joystick and
- * its pills come up, and a finger already pushed past the joystick's deflection steps at once.
- * Lifted before that, a press that stayed within {@link #TAP_SLOP_DP} is a tap (navigation mode),
- * one that travelled at least {@link #FLICK_DP} is a flick (one step its way, no UI), and anything
- * between is nothing, so a half-made flick never toggles navigation mode.
+ * What a press on the bar's four-arrow button is (the thumb switcher, Terl spec B), pure. Lifted,
+ * a press that stayed within {@link #TAP_SLOP_DP} is a tap (navigation mode), one that travelled
+ * at least {@link #FLICK_DP} is a flick (one step its way, no UI), and anything between is nothing,
+ * so a half-made flick never toggles navigation mode. A press that stays down is the bar's hold
+ * (Overview), on the bar's own long-press delay.
  */
 public final class ThumbGesture {
 
@@ -16,22 +15,14 @@ public final class ThumbGesture {
     public static final float TAP_SLOP_DP = 8f;
     /** A flick's least travel, in dp. */
     public static final float FLICK_DP = 24f;
-    /** How long a press stays down before it is a hold, in ms; a flick lifts before it. */
-    public static final long HOLD_MS = 250L;
-
-    /** What a press lifted before the hold was. */
+    /** What a lifted press was. */
     public enum Kind { TAP, FLICK, NONE }
 
     private ThumbGesture() {
     }
 
-    /** Whether a press that landed at {@code downMs} is a hold at {@code nowMs}, still down. */
-    public static boolean holds(long downMs, long nowMs) {
-        return nowMs - downMs >= HOLD_MS;
-    }
-
     /**
-     * What a press lifted before the hold, having travelled ({@code dx}, {@code dy}) px, was;
+     * What a lifted press, having travelled ({@code dx}, {@code dy}) px, was;
      * {@code slopPx} and {@code flickPx} are {@link #TAP_SLOP_DP} and {@link #FLICK_DP} in px.
      */
     @NonNull

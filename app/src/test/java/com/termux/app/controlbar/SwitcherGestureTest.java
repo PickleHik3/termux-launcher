@@ -94,18 +94,6 @@ public class SwitcherGestureTest {
     }
 
     @Test
-    public void theJoystickStepsWithNoUnlock() {
-        SwitcherGesture g = opened(1);
-        assertTrue(g.stepWindow(1));
-        assertEquals(2, g.window());
-        assertFalse(g.stepWindow(1));
-        assertTrue(g.stepPlace(1));
-        assertEquals(2, g.place());
-        assertEquals(0, g.window());
-        assertFalse("no windows to step", new SwitcherGesture(STEP, new int[] {0}, new int[] {-1}, 0).stepWindow(1));
-    }
-
-    @Test
     public void liftingOverTheBarCancels() {
         assertTrue(SwitcherGesture.cancels(2000f, 2000f));
         assertTrue(SwitcherGesture.cancels(2100f, 2000f));
@@ -117,18 +105,5 @@ public class SwitcherGestureTest {
         SwitcherGesture g = new SwitcherGesture(STEP, new int[0], new int[0], 0);
         g.begin(0f, 0f, true);
         assertFalse(g.move(100f, -100f));
-        assertFalse(g.stepPlace(1));
-    }
-
-    @Test
-    public void stepAlongWalksWindowsThenGoesOnToThePlace() {
-        SwitcherGesture g = new SwitcherGesture(STEP, new int[] {0, 2, 1}, new int[] {-1, 0, 0}, 1);
-        assertTrue(g.stepAlong(1));
-        assertEquals(1, g.place());
-        assertEquals(1, g.window());
-        assertTrue("past the last window: the next place", g.stepAlong(1));
-        assertEquals(2, g.place());
-        assertTrue(g.stepAlong(-1));
-        assertEquals(1, g.place());
     }
 }

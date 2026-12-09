@@ -702,7 +702,7 @@ public final class SettingDeclarations {
         "Shows what is playing in the dock's status, in the weather's place.",
         "hide the music in the dock");
 
-    /** Swiping on the Dock moves between places, as the joystick does; off by default. */
+    /** Swiping on the Dock moves between places, as a flick on the four-arrow button does; off by default. */
     @NonNull
     public static final SettingDeclaration DOCK_SWIPE_NAVIGATES = SettingDeclaration.bool(
         "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,

@@ -750,22 +750,21 @@ _Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
 mode; a quick flick steps one place (up, down) or one window (left, right) at once with a tick and a
-hint that fades; a hold brings up a joystick under the thumb with the navigator's map above it
-(#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
+hint that fades; a hold opens **Overview**, as a hold anywhere on the bar does. A tap on the place
+badge opens the navigator's map (#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
 name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
 **AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
 Workspace's row holds its windows, drawn as the bar's window pips draw them, the showing one in the
-accent. Every pill stands on the physical surface. Each nudge steps one place or one stop with a
-tick, lifting goes, Back cancels. A tap on the place badge opens the same map for a tap; a mark
-dragged up carries its window to a place. It replaced the Workspace list. Spec:
+accent. Every pill stands on the physical surface. A tap on a pill or a stop goes, Back cancels; a mark
+dragged up carries its window to a place on the same map. It replaced the Workspace list. Spec:
 `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
 (`SwitcherMap` lays the map out).
-_Workspace navigation (decided 2026-12-09; the flick is built, the rest is not): the joystick and its map retire. A hold raises **Overview** in the command palette's frame, one row per Workspace with every window drawn small across it; a slide picks a Workspace, lifting goes, and the + row is the only way to make a Workspace._
+_Workspace navigation (decided 2026-12-09; the flick is built and the joystick is gone, its hold opening today's Overview; the rest is not): the map retires too. A hold raises **Overview** in the command palette's frame, one row per Workspace with every window drawn small across it; a slide picks a Workspace, lifting goes, and the + row is the only way to make a Workspace._
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
 With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or window
-that way, as a flick on the **Switcher**'s four-arrow button does; the joystick keeps working. A key
+that way, as a flick on the **Switcher**'s four-arrow button does. A key
 with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
 from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.

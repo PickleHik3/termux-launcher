@@ -73,4 +73,6 @@ The joystick and the navigator map (`SwitcherMap`, the joystick half of `Switche
    (the desktop's `moveFocus`), never opens a Workspace; `gestures.dock_swipe` on by default.
 2. Overview in the palette's frame: the strips, the hold-and-slide pick, the + row.
 3. The tap on the front number, the row menu with Close, drag to reorder.
-4. Remove the joystick, the map and the old sheet; a Workspace closes with its last pane.
+4. Remove the map and the old sheet; a Workspace closes with its last pane. The joystick is
+   already gone: a hold on the four-arrow button is the bar's hold and opens today's Overview,
+   so slice 2 has one door to replace.
