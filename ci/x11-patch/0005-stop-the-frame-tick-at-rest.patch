@@ -21,13 +21,14 @@ called by a block handler, which sees whatever the X server did since it woke (d
 vblank, a cursor change), by the cursor functions, which can run on the input thread, by
 lorieActivityConnected, and on EVENT_TICK_REQUEST. The renderer sends that event for frames it
 holds that the server did not cause (viewport, zoom, a new surface, which also picks up drawing
-done while there was none), reading the new shared tickStopped flag. Stopping and restarting are
+done while there was none, and a host attaching to a stopped server), reading the new shared
+tickStopped flag. Stopping and restarting are
 ordered so the tick cannot stop under work it was just given (see the comment above
 LORIE_TICK_IDLE_FRAMES). If the eventfd cannot be set up the tick runs on every vsync, as upstream's.
 
 A frame held by waitForNextFrame waits at most LORIE_TICK_FAILSAFE_MS (200 ms) on the renderer's
-condition before it looks again, so a wakeup lost while the tick stops cannot leave the display
-stale. A running tick wakes it long before that.
+condition (on CLOCK_MONOTONIC) before it looks again, so a wakeup lost while the tick stops cannot
+leave the display stale. A running tick wakes it long before that.
 
 One change is visible to X clients: the Present MSC does not advance while nothing is drawn, as on
 a display that is off. A client that waits for the next MSC queues a vblank, which starts the tick.
@@ -292,7 +293,7 @@ index 92dffb9..fcb7408 100644
      void drawRegion(GLuint id, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint8_t flip);
      void drawCursor(float displayWidth, float displayHeight, float sourceLeft, float sourceTop, float cursorX, float cursorY);
 diff --git a/lorie/src/main/cpp/lorie/renderer.cpp b/lorie/src/main/cpp/lorie/renderer.cpp
-index 1170a16..08cb933 100644
+index 1170a16..580775d 100644
 --- a/lorie/src/main/cpp/lorie/renderer.cpp
 +++ b/lorie/src/main/cpp/lorie/renderer.cpp
 @@ -119,6 +119,8 @@ static const char vertexShaderSrc[] =
@@ -325,7 +326,16 @@ index 1170a16..08cb933 100644
  void Renderer::bindTexture(GLuint id) const {
      glBindTexture(GL_TEXTURE_2D, id);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filtering);
-@@ -719,6 +735,10 @@ void Renderer::refreshContext() {
+@@ -304,6 +320,8 @@ void Renderer::init(JNIEnv* env, jobject view) {
+     pthread_condattr_t cond_attr;
+     pthread_condattr_init(&cond_attr);
+     pthread_condattr_setpshared(&cond_attr, PTHREAD_PROCESS_SHARED);
++    // threadLoop's fail-safe wait times out on this clock, which a wall-clock change cannot stretch.
++    pthread_condattr_setclock(&cond_attr, CLOCK_MONOTONIC);
+     stateCondFd = LorieBuffer_createRegion("renderer-cond", sizeof(pthread_cond_t));
+     stateCond = stateCondFd == -1 ? (pthread_cond_t*) MAP_FAILED : (pthread_cond_t*) mmap(nullptr, sizeof(pthread_cond_t), PROT_READ|PROT_WRITE, MAP_SHARED, stateCondFd, 0);
+     if (stateCond == MAP_FAILED) {
+@@ -719,6 +737,10 @@ void Renderer::refreshContext() {
      // We should redraw image at least once right after surface change
      if (state)
          state->surfaceAvailable = state->drawRequested = state->cursor.updated = win != defaultWin;
@@ -336,7 +346,7 @@ index 1170a16..08cb933 100644
  
      glViewport(0, 0, ANativeWindow_getWidth(win), ANativeWindow_getHeight(win));
      log("Xlorie: new surface applied: %p\n", sfc);
-@@ -1081,6 +1101,9 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
+@@ -1081,6 +1103,9 @@ bool Renderer::shouldWait(bool *waitingForBuffers) {
          lastRequestedBufferId = state->rootWindowTextureID;
      }
  
@@ -346,7 +356,7 @@ index 1170a16..08cb933 100644
      if (!state || !state->surfaceAvailable || state->waitForNextFrame || *waitingForBuffers)
          // Even in the case if there are pending changes, we can not draw it without rendering surface
          return true;
-@@ -1097,8 +1120,20 @@ void Renderer::threadLoop() {
+@@ -1097,8 +1122,20 @@ void Renderer::threadLoop() {
      LorieBuffer* buf;
      bool waitingForBuffers = false;
      while (!stopping) {
@@ -358,7 +368,7 @@ index 1170a16..08cb933 100644
 +                // between this check and the wait, its wakeup lost. A running tick wakes this long
 +                // before the timeout; a stopped one is asked for again by shouldWait.
 +                struct timespec ts{};
-+                clock_gettime(CLOCK_REALTIME, &ts);
++                clock_gettime(CLOCK_MONOTONIC, &ts);
 +                ts.tv_nsec += LORIE_TICK_FAILSAFE_MS * 1000000L;
 +                ts.tv_sec += ts.tv_nsec / 1000000000L;
 +                ts.tv_nsec %= 1000000000L;
@@ -369,3 +379,19 @@ index 1170a16..08cb933 100644
          if (stopping)
              break;
  
+@@ -1112,9 +1149,13 @@ void Renderer::threadLoop() {
+             stateChanged = false;
+             waitingForBuffers = false;
+ 
+-            if (state)
++            if (state) {
+                 state->surfaceAvailable = win != defaultWin;
+-            else if (win != defaultWin) {
++                // A host attaching to a server whose tick has stopped: the root it would draw may
++                // be stale or gone, and only a tick picks up the server's current one.
++                if (state->surfaceAvailable && state->tickStopped)
++                    requestTick();
++            } else if (win != defaultWin) {
+                 glClearColor(0, 0, 0, 0);
+                 glClear(GL_COLOR_BUFFER_BIT);
+                 eglSwapBuffers(egl_display, sfc);
