@@ -931,15 +931,25 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
+        return azRowAsked(mView.placedTyping());
+    }
+
+    /**
+     * {@link #azRowAsked()} with a keyboard up or down ({@code typing}): the layout's strip may show
+     * in one state only, so a thickness predicted for the other state reads that state's answer.
+     */
+    public boolean azRowAsked(boolean typing) {
         if (mAzRow == null || !homeInFront()) return false;
         // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
         if (mStageKind != null) return false;
         // The A–Z setting decides only where no layout holds an A–Z strip; a layout that does, or
         // one on its grid, carries the letters exactly where it shows its strip, whatever the
         // setting says; an empty one none.
-        if (!azFollowsGrid()) return mAzRowWanted;
-        return mView.placement() == DockPlacement.Case.CHANGED
-            ? mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ) : mView.layoutShowsAz();
+        if (mView.placement(typing) == DockPlacement.Case.UNCHANGED && !mView.layoutOwnsAz()) {
+            return mAzRowWanted;
+        }
+        return mView.placement(typing) == DockPlacement.Case.CHANGED
+            ? mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ, typing) : mView.layoutShowsAz(typing);
     }
 
     /**

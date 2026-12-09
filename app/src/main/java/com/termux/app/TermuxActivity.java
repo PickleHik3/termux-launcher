@@ -20377,8 +20377,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean terlAzJoinsBar() {
         // The joined row exists only with the bar (installAzJoinedRow). A Home Dock layout on its
-        // grid places the letters itself (ADR 0051), whatever home.az_edge says; the bar shows
-        // them exactly where the layout shows its A–Z row.
+        // grid, or one holding an A–Z strip, places the letters itself (ADR 0051), whatever
+        // home.az_edge says; the bar shows them exactly where the layout shows its A–Z row.
         return mPreferences != null && mAzJoinedRowView != null
             && ((mControlBar != null && mControlBar.azFollowsGrid())
                 || com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge())

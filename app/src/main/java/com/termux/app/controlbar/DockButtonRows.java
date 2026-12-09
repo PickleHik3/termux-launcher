@@ -178,7 +178,11 @@ public final class DockButtonRows {
     private static int firstShipped(@NonNull List<DockRow> rows, @Nullable DockLayout shipped, boolean typing) {
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (row.shows(typing) && DockPlacement.hasItems(row) && !isButtonRow(row, shipped)) return i;
+            // The A–Z strip is the letters' own band, no fixed row (DockPlacement.caseOf).
+            if (row.shows(typing) && DockPlacement.hasItems(row) && !row.isAzStrip()
+                && !isButtonRow(row, shipped)) {
+                return i;
+            }
         }
         return -1;
     }

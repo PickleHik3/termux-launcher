@@ -62,6 +62,16 @@ public class DockPlacementCaseTest {
             assertEquals("no strip where the setting asks for one", DockPlacement.Case.UNCHANGED,
                 DockPlacement.caseOf(bare, strip, typing));
         }
+        // A strip moved above the status row: a button row between them still stands above the fixed rows.
+        DockRow strip0 = strip.rows().get(strip.rows().size() - 1);
+        List<DockRow> moved = new ArrayList<>(bare.rows());
+        DockRow esc = keys(DockRow.Show.ALWAYS, "esc");
+        moved.add(0, strip0);
+        moved.add(1, esc);
+        DockButtonRows over = DockButtonRows.of(bare.withRows(moved), bare);
+        assertEquals(DockPlacement.Case.UNCHANGED, over.placement(false));
+        assertEquals(Collections.singletonList(esc), over.above(false));
+        assertTrue(over.below(false).isEmpty());
         // Another change still takes the grid, strip or not.
         DockLayout between = with(strip, 1, keys(DockRow.Show.ALWAYS, "esc"));
         assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(between, bare, false));

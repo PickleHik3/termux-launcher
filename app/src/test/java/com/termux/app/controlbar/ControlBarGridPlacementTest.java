@@ -216,6 +216,15 @@ public class ControlBarGridPlacementTest {
         assertFalse(bar.azRowAsked());
         assertEquals(View.GONE, row.getVisibility());
         assertEquals(before, view.zoneBounds(ControlBarRows.Zone.PLACE));
+
+        // A strip shown with the keyboard down only: the thickness predicted for typing has no letters.
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+        show(rows);
+        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertTrue(bar.azRowAsked(false));
+        assertFalse(bar.azRowAsked(true));
     }
 
     @Test
