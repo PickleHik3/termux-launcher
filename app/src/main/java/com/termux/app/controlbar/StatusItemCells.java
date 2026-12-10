@@ -24,6 +24,10 @@ final class StatusItemCells {
         /** The item's size in the Dock's grid, which picks its form ({@link DockItemForm}). */
         int cells = 1;
         int lines = 1;
+        /** The size the item's line shares, when it draws a glyph-and-number line ({@link ReadingDrawer#fitLines}). */
+        @NonNull final GlyphLineFit.Line line = new GlyphLineFit.Line();
+        boolean paired;
+        boolean fitted;
     }
 
     @NonNull private final List<Cell> mCells = new ArrayList<>();

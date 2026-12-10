@@ -19,25 +19,65 @@ final class GlyphLineFit {
      */
     static final float LEAST_SCALE = com.termux.app.statusbar.PaneRowPolicy.READING_SP / BarType.READING_SP;
 
-    /** The answer when the pair does not fit at its least size: the glyph stands alone. */
-    static final float GLYPH_ALONE = 0f;
-
     /** The unit a reading drops before its number: a cramped cell shows "100" beside the glyph. */
     static final String UNIT = "%";
 
-    /** The least air a pair keeps from each side of its cell, dp. */
-    static final float EDGE_DP = 1f;
+    /**
+     * One line's shared answer: the scale every pair on it is drawn at, and whether each drops its
+     * {@link #UNIT}. Neighbours on a line always stand at one size; a pair that holds no room even
+     * then stands as its glyph alone, at the same size.
+     */
+    static final class Line {
+        float scale = 1f;
+        boolean bare;
+
+        void reset() {
+            scale = 1f;
+            bare = false;
+        }
+    }
 
     /**
-     * The scale a glyph and number {@code pairPx} wide at full size are drawn at in a cell
-     * {@code cellPx} wide: 1 where they fit, less where they must shrink, or {@link #GLYPH_ALONE}.
+     * The answer for the {@code n} pairs standing on one line: pair {@code i} is {@code whole[i]}
+     * px wide at full size, {@code bare[i]} without its unit (equal to the whole when it has none),
+     * in a cell {@code cell[i]} wide that keeps {@code edgePx} free at each side.
+     * <ul>
+     * <li>Every whole pair fits at the least size: the line takes the smallest of their scales.</li>
+     * <li>Otherwise, when every pair fits bare: the line drops its units and takes the smallest bare scale.</li>
+     * <li>Otherwise the line drops its units (when any has one) and the pairs that fit bare share
+     * the smallest of their scales; the rest stand as glyphs alone ({@link #alone}).</li>
+     * </ul>
      */
-    static float scale(float pairPx, float cellPx, float density) {
-        float room = cellPx - 2f * EDGE_DP * density;
-        if (pairPx <= room) return 1f;
-        if (room <= 0f) return GLYPH_ALONE;
-        float scale = room / pairPx;
-        return scale >= LEAST_SCALE ? scale : GLYPH_ALONE;
+    static void line(float[] whole, float[] bare, float[] cell, int n, float edgePx, Line out) {
+        out.reset();
+        if (n <= 0) return;
+        float scale = 1f;
+        for (int i = 0; i < n; i++) scale = Math.min(scale, fitScale(whole[i], cell[i] - 2f * edgePx));
+        if (scale >= LEAST_SCALE) {
+            out.scale = scale;
+            return;
+        }
+        boolean units = false;
+        float bareScale = 1f;
+        for (int i = 0; i < n; i++) {
+            units |= bare[i] < whole[i];
+            bareScale = Math.min(bareScale, fitScale(bare[i], cell[i] - 2f * edgePx));
+        }
+        out.bare = units;
+        if (bareScale >= LEAST_SCALE) {
+            out.scale = bareScale;
+            return;
+        }
+        float rest = 1f;
+        boolean any = false;
+        for (int i = 0; i < n; i++) {
+            float fit = fitScale(units ? bare[i] : whole[i], cell[i] - 2f * edgePx);
+            if (fit < LEAST_SCALE) continue;
+            rest = Math.min(rest, fit);
+            any = true;
+        }
+        // No pair stands whole: every one is its glyph, at full size.
+        out.scale = any ? rest : 1f;
     }
 
     /** Where {@code text}'s number ends without its {@link #UNIT}: its length when it has none. */
@@ -45,13 +85,9 @@ final class GlyphLineFit {
         return text.length() > UNIT.length() && text.endsWith(UNIT) ? text.length() - UNIT.length() : text.length();
     }
 
-    /**
-     * Whether a reading stands without its unit: its whole pair ({@code wholePairPx} at full size)
-     * does not fit {@code cellPx} even at the least size, and the pair without the unit
-     * ({@code barePairPx}) does.
-     */
-    static boolean dropsUnit(float wholePairPx, float barePairPx, float cellPx, float density) {
-        return scale(wholePairPx, cellPx, density) == GLYPH_ALONE && scale(barePairPx, cellPx, density) != GLYPH_ALONE;
+    /** Whether a pair {@code pairPx} wide at full size stands as its glyph alone in a cell {@code cellPx} wide under {@code line}. */
+    static boolean alone(float pairPx, float cellPx, float edgePx, Line line) {
+        return pairPx * line.scale > cellPx - 2f * edgePx + 0.5f;
     }
 
     /**
@@ -60,8 +96,8 @@ final class GlyphLineFit {
      * cell was cut at the cell's edge and read as one word with its neighbour's ("CPUMEM" on pong
      * at font scale 2.0).
      */
-    static float captionScale(float captionPx, float cellPx, float density) {
-        return fitScale(captionPx, cellPx - 2f * EDGE_DP * density);
+    static float captionScale(float captionPx, float cellPx, float edgePx) {
+        return fitScale(captionPx, cellPx - 2f * edgePx);
     }
 
     /** The scale that brings {@code px} into {@code roomPx}: 1 where it fits, 0 where there is no room. */

@@ -151,11 +151,11 @@ final class ReadingDrawer {
     private int mFillAccent;
     private int mFillTertiary;
     private int mFillSecondary;
-    private boolean mFillCharging;
     private boolean mFillDark;
-    private int mFillCpuStep = -2;
-    private int mFillRamStep = -2;
-    private int mFillBatteryStep = -2;
+    /** The roles the fills were made for: from the exact percent, not its 5 % step (88 % is not yet 90). */
+    @Nullable private ReadingGlyphTone.Role mFillCpuRole;
+    @Nullable private ReadingGlyphTone.Role mFillRamRole;
+    @Nullable private ReadingGlyphTone.Role mFillBatteryRole;
 
     ReadingDrawer(@NonNull BarDrawKit kit, @NonNull RectF reading,
                   @NonNull Map<ReadingKind, Drawable> readingIcons, @NonNull Text readingText,
@@ -642,29 +642,22 @@ final class ReadingDrawer {
      */
     private void resolveFills(@NonNull ReadingGlyphs glyphs) {
         boolean dark = ReadingPill.paleShare(mKit.ink) >= 0.5f;
+        ReadingGlyphTone.Role cpu = ReadingGlyphTone.loadRole(glyphs.cpu());
+        ReadingGlyphTone.Role ram = ReadingGlyphTone.memoryRole(glyphs.ram());
+        ReadingGlyphTone.Role battery = ReadingGlyphTone.batteryRole(glyphs.battery(), glyphs.charging());
         if (dark == mFillDark && mKit.accent == mFillAccent && mKit.tertiary == mFillTertiary
-            && mKit.secondary == mFillSecondary && glyphs.cpuStep() == mFillCpuStep
-            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep
-            && glyphs.charging() == mFillCharging) return;
+            && mKit.secondary == mFillSecondary && cpu == mFillCpuRole && ram == mFillRamRole
+            && battery == mFillBatteryRole) return;
         mFillDark = dark;
         mFillAccent = mKit.accent;
         mFillTertiary = mKit.tertiary;
         mFillSecondary = mKit.secondary;
-        mFillCharging = glyphs.charging();
-        mFillCpuStep = glyphs.cpuStep();
-        mFillRamStep = glyphs.ramStep();
-        mFillBatteryStep = glyphs.batteryStep();
-        mCpuFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.loadRole(percentOfStep(mFillCpuStep)), mKit.accent, dark);
-        mRamFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.loadRole(percentOfStep(mFillRamStep)), mKit.tertiary, dark);
-        mBatteryFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.batteryRole(percentOfStep(mFillBatteryStep), mFillCharging), mKit.secondary, dark);
-    }
-
-    /** The percent a step stands for, or {@link ReadingGlyphs#UNKNOWN} (the roles read it as normal). */
-    private static int percentOfStep(int step) {
-        return ReadingGlyphTone.isUnknown(step) ? ReadingGlyphs.UNKNOWN : step * 100 / ReadingGlyphs.STEPS;
+        mFillCpuRole = cpu;
+        mFillRamRole = ram;
+        mFillBatteryRole = battery;
+        mCpuFill = ReadingGlyphColor.fill(cpu, mKit.accent, dark);
+        mRamFill = ReadingGlyphColor.fill(ram, mKit.tertiary, dark);
+        mBatteryFill = ReadingGlyphColor.fill(battery, mKit.secondary, dark);
     }
 
     /** A glyph's value: {@link #drawReadingText} in tabular figures, so the digits do not jostle. */
@@ -724,22 +717,17 @@ final class ReadingDrawer {
         mGpuCaption = gpuCaption;
     }
 
-    /** One status item at one line and one cell: the top status bar's items, which have no grid size. */
-    void drawItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
-                  @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
-        drawItem(canvas, block, cell, 1, 1, glyphs, clock, waiting);
-    }
-
     /**
      * One status item in {@code cell}, {@code cells} wide and {@code lines} tall in the Dock's grid,
      * in the form that size holds ({@link DockItemForm}). Classic draws a reading at one line and one
      * cell as the glyph with its number beside it; Minimal draws the processor, memory and graphics
      * as a caption over a meter and the battery as a fill at every size. {@code clock} is the
-     * time as written, {@code waiting} the notifications that wait.
+     * time as written, {@code waiting} the notifications that wait. {@code line} is the size the
+     * item's line shares ({@link #fitLines}); null fits the item on its own.
      */
     void drawItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                   @NonNull RectF cell, int cells, int lines, @Nullable ReadingGlyphs glyphs,
-                  @NonNull String clock, int waiting) {
+                  @NonNull String clock, int waiting, @Nullable GlyphLineFit.Line line) {
         if (cell.isEmpty()) return;
         if (glyphs != null) resolveFills(glyphs);
         int saved = canvas.save();
@@ -747,10 +735,10 @@ final class ReadingDrawer {
         DockItemForm.Form form = DockItemForm.of(block, cells, lines, mCalm);
         switch (form) {
             case PLAIN:
-                drawPlainItem(canvas, block, cell, glyphs, clock, waiting);
+                drawPlainItem(canvas, block, cell, glyphs, clock, waiting, line);
                 break;
             case GLYPH_LINE:
-                drawGlyphLine(canvas, block, cell, cells, glyphs, waiting);
+                drawGlyphLine(canvas, block, cell, glyphs, waiting, line);
                 break;
             case STACK:
                 drawStack(canvas, block, cell, glyphs, waiting, 1f);
@@ -846,7 +834,7 @@ final class ReadingDrawer {
                            @Nullable ReadingGlyphs glyphs, int waiting) {
         DockNotes notes = mNotes;
         if (notes.items.isEmpty()) {
-            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cell, 1, glyphs, waiting);
+            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, cell, glyphs, waiting, null);
             return;
         }
         DockNotesLayout layout = mNotesLayout;
@@ -973,7 +961,7 @@ final class ReadingDrawer {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
         if (state == null) {
             releaseCover();
-            drawPlainItem(canvas, com.termux.app.controlbar.dock.DockBlock.MEDIA, cell, glyphs, clock, waiting);
+            drawPlainItem(canvas, com.termux.app.controlbar.dock.DockBlock.MEDIA, cell, glyphs, clock, waiting, null);
             return;
         }
         float titleSize = mediaTitleSp();
@@ -1209,15 +1197,15 @@ final class ReadingDrawer {
     /** The drawing every item had at one line: what the clock, Now playing, the bell and the text size still wear. */
     private void drawPlainItem(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                                @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, @NonNull String clock,
-                               int waiting) {
+                               int waiting, @Nullable GlyphLineFit.Line line) {
         float cx = cell.centerX();
         float cy = cell.centerY();
-        float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
-        float gap = dp(ITEM_GAP_DP);
+        float glyph = itemGlyphPx();
+        float gap = itemGapPx();
         float textHeight = textHeight();
         switch (block) {
             case NOTIFICATIONS:
-                drawGlyphLine(canvas, block, cell, 1, glyphs, waiting);
+                drawGlyphLine(canvas, block, cell, glyphs, waiting, line);
                 break;
             case TEXT_SIZE:
                 drawItemGlyph(canvas, block, cx, cy, glyph, glyphs);
@@ -1254,70 +1242,182 @@ final class ReadingDrawer {
     }
 
     /**
-     * One line: the glyph and its value side by side, the pair a size larger from two cells (the
-     * weather), shrunk together where the cell is a little narrow, the number without its "%"
-     * where even that does not fit, and the glyph alone where nothing does ({@link GlyphLineFit});
-     * never the glyph over the value, which is the
-     * two-line form's. Minimal keeps its meter for the processor, memory and graphics and a
-     * filling battery without a number.
+     * One line: the glyph and its value side by side, at the size the line shares ({@code line},
+     * {@link GlyphLineFit#line}): shrunk with its neighbours where one of them is a little narrow,
+     * the numbers without their "%" where even that does not fit, and the glyph alone where
+     * nothing does. Never the glyph over the value, which is the two-line form's. Minimal keeps
+     * its meter for the processor, memory and graphics and a filling battery without a number.
+     * {@code line} null fits the pair on its own.
      */
     private void drawGlyphLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
-                               @NonNull RectF cell, int cells, @Nullable ReadingGlyphs glyphs, int waiting) {
+                               @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, int waiting,
+                               @Nullable GlyphLineFit.Line line) {
         if (mCalm && metered(block)) {
             drawItemMeter(canvas, block, cell, glyphs);
             return;
         }
         boolean calmBattery = mCalm && block == com.termux.app.controlbar.dock.DockBlock.BATTERY;
-        float scale = cells >= 2 && block == com.termux.app.controlbar.dock.DockBlock.WEATHER ? LARGER : 1f;
-        float glyph = dp(ReadingGlyphLayout.GLYPH_DP) * scale;
+        float glyph = itemGlyphPx(block);
         float size = calmBattery ? glyph * ITEM_BATTERY_SCALE : glyph;
-        float gap = dp(ITEM_GAP_DP) * scale;
         String text = calmBattery ? "" : itemText(block, glyphs, waiting);
         float cx = cell.centerX();
         float cy = cell.centerY();
         if (text.isEmpty()) {
-            drawItemGlyph(canvas, block, cx, cy, size, glyphs);
+            drawItemGlyph(canvas, block, cx, cy, Math.min(size, cell.height() - 2f * itemEdgePx()), glyphs);
             return;
         }
-        int end = text.length();
-        float textWidth = readingTextWidth(text) * scale;
-        float fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
-        int bare = GlyphLineFit.bareEnd(text);
-        if (fit == GlyphLineFit.GLYPH_ALONE && bare < end) {
-            float bareWidth = readingTextWidth(text, bare) * scale;
-            if (GlyphLineFit.dropsUnit(glyph + gap + textWidth, glyph + gap + bareWidth, cell.width(),
-                    mKit.density)) {
-                end = bare;
-                textWidth = bareWidth;
-                fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
+        GlyphLineFit.Line fit = line;
+        if (fit == null) {
+            fit = mOwnLine;
+            mOwnLine.reset();
+            if (pairNeed(block, glyphs, waiting, mNeedPair)) {
+                mNeedWhole[0] = mNeedPair[0];
+                mNeedBare[0] = mNeedPair[1];
+                mNeedCell[0] = cell.width();
+                GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, 1, itemEdgePx(), mOwnLine);
+                mOwnLine.scale = Math.min(mOwnLine.scale, heightScale(cell));
             }
         }
-        float textHeight = textHeight() * scale;
-        if (fit == GlyphLineFit.GLYPH_ALONE) {
-            drawItemGlyph(canvas, block, cx, cy, size, glyphs);
+        int end = fit.bare ? GlyphLineFit.bareEnd(text) : text.length();
+        float gap = itemGapPx();
+        float textWidth = readingTextWidth(text, end);
+        float scale = fit.scale;
+        if (GlyphLineFit.alone(glyph + gap + textWidth, cell.width(), itemEdgePx(), fit)) {
+            drawItemGlyph(canvas, block, cx, cy, size * scale, glyphs);
             return;
         }
-        float g = glyph * fit;
-        float t = textWidth * fit;
-        float left = cx - (g + gap * fit + t) / 2f;
-        drawItemGlyph(canvas, block, left + g / 2f, cy, size * fit, glyphs);
-        drawValueAt(canvas, text, end, left + g + gap * fit + t / 2f, cy - textHeight * fit / 2f, scale * fit);
+        float g = glyph * scale;
+        float between = gap * scale;
+        float t = textWidth * scale;
+        float left = cx - (g + between + t) / 2f;
+        drawItemGlyph(canvas, block, left + g / 2f, cy, size * scale, glyphs);
+        drawValueAt(canvas, text, end, left + g + between + t / 2f, cy - textHeight() * scale / 2f, scale);
     }
 
-    /** One step larger: the weather's pair from two cells, and a tall item's caption. */
+    /** A pair fitted on its own, for an item drawn without its line ({@link #drawGlyphLine}). */
+    @NonNull private final GlyphLineFit.Line mOwnLine = new GlyphLineFit.Line();
+    @NonNull private final float[] mNeedPair = new float[2];
+    @NonNull private float[] mNeedWhole = new float[8];
+    @NonNull private float[] mNeedBare = new float[8];
+    @NonNull private float[] mNeedCell = new float[8];
+
+    /** The reading's number size, px: the one size the status items' glyphs, gaps and air follow ({@link DockMetrics}). */
+    private float itemNumberPx() {
+        return mKit.sp(BarType.READING_SP);
+    }
+
+    private float itemGlyphPx() {
+        return DockMetrics.glyphPx(mKit.fontScale, mKit.density);
+    }
+
+    /** {@code block}'s glyph box on a line: the shared box at the glyph's own optical size ({@link DockMetrics#optical}). */
+    private float itemGlyphPx(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        return itemGlyphPx() * DockMetrics.optical(block);
+    }
+
+    private float itemGapPx() {
+        return DockMetrics.gapPx(itemNumberPx());
+    }
+
+    private float itemEdgePx() {
+        return DockMetrics.edgePx(itemNumberPx());
+    }
+
+    /** The scale at which a glyph and a number stand inside {@code cell}'s height, at most 1. */
+    private float heightScale(@NonNull RectF cell) {
+        float tallest = Math.max(itemGlyphPx(), textHeight());
+        return GlyphLineFit.fitScale(tallest, cell.height() - 2f * itemEdgePx());
+    }
+
+    /**
+     * Whether {@code block} draws its glyph and number side by side on one line, and if so its
+     * width at full size into {@code out[0]} and without its unit into {@code out[1]}, px.
+     */
+    private boolean pairNeed(@NonNull com.termux.app.controlbar.dock.DockBlock block,
+                             @Nullable ReadingGlyphs glyphs, int waiting, @NonNull float[] out) {
+        if (mCalm && (metered(block) || block == com.termux.app.controlbar.dock.DockBlock.BATTERY)) return false;
+        String text = itemText(block, glyphs, waiting);
+        if (text.isEmpty()) return false;
+        float lead = itemGlyphPx(block) + itemGapPx();
+        out[0] = lead + readingTextWidth(text);
+        out[1] = lead + readingTextWidth(text, GlyphLineFit.bareEnd(text));
+        return true;
+    }
+
+    /** Whether an item {@code cells} by {@code lines} draws as one glyph-and-number line. */
+    private boolean drawsPairLine(@NonNull com.termux.app.controlbar.dock.DockBlock block, int cells, int lines) {
+        DockItemForm.Form form = DockItemForm.of(block, cells, lines, mCalm);
+        return form == DockItemForm.Form.GLYPH_LINE
+            || (form == DockItemForm.Form.PLAIN && block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS);
+    }
+
+    /**
+     * Decides one size for each line of {@code items}: the pairs standing side by side on one line
+     * of the grid (the same top and bottom) share one scale and drop their units together
+     * ({@link GlyphLineFit#line}), so neighbours never stand at different sizes. Each cell's
+     * {@link StatusItemCells.Cell#line} holds its answer; a cell that draws no pair line keeps none.
+     */
+    void fitLines(@NonNull StatusItemCells items, @Nullable ReadingGlyphs glyphs, int waiting) {
+        int n = items.count();
+        for (int i = 0; i < n; i++) items.get(i).fitted = false;
+        float edge = itemEdgePx();
+        for (int i = 0; i < n; i++) {
+            StatusItemCells.Cell first = items.get(i);
+            if (first.fitted) continue;
+            int m = 0;
+            float height = 1f;
+            for (int j = i; j < n; j++) {
+                StatusItemCells.Cell cell = items.get(j);
+                if (cell.fitted || !sameLine(first.rect, cell.rect)) continue;
+                cell.fitted = true;
+                cell.paired = cell.lines == 1 && drawsPairLine(cell.block, cell.cells, cell.lines)
+                    && pairNeed(cell.block, glyphs, waiting, mNeedPair);
+                if (!cell.paired) continue;
+                if (m == mNeedWhole.length) growNeeds();
+                mNeedWhole[m] = mNeedPair[0];
+                mNeedBare[m] = mNeedPair[1];
+                mNeedCell[m] = cell.rect.width();
+                m++;
+                height = Math.min(height, heightScale(cell.rect));
+            }
+            GlyphLineFit.Line shared = first.line;
+            GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, shared);
+            shared.scale = Math.min(shared.scale, height);
+            for (int j = i + 1; j < n; j++) {
+                StatusItemCells.Cell cell = items.get(j);
+                if (cell.paired && sameLine(first.rect, cell.rect)) {
+                    cell.line.scale = shared.scale;
+                    cell.line.bare = shared.bare;
+                }
+            }
+        }
+    }
+
+    private static boolean sameLine(@NonNull RectF a, @NonNull RectF b) {
+        return Math.abs(a.top - b.top) < 0.5f && Math.abs(a.bottom - b.bottom) < 0.5f;
+    }
+
+    private void growNeeds() {
+        int size = mNeedWhole.length * 2;
+        mNeedWhole = java.util.Arrays.copyOf(mNeedWhole, size);
+        mNeedBare = java.util.Arrays.copyOf(mNeedBare, size);
+        mNeedCell = java.util.Arrays.copyOf(mNeedCell, size);
+    }
+
+    /** One step larger: a tall item's caption and its big number. Weather on one line stands at the line's size. */
     private static final float LARGER = 1.2f;
 
     /** The glyph over its value at {@code scale}, beside it where the cell is too low for both. */
     private void drawStack(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                            @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, int waiting, float scale) {
         String text = itemText(block, glyphs, waiting);
-        float glyph = Math.min(dp(ReadingGlyphLayout.GLYPH_DP) * scale, cell.width() - 2f * dp(ITEM_PAD_DP));
-        float gap = dp(ITEM_GAP_DP) * scale;
+        float glyph = Math.min(itemGlyphPx() * scale, cell.width() - 2f * dp(ITEM_PAD_DP));
+        float gap = itemGapPx() * scale;
         float textScale = Math.min(scale, LARGER * 1.25f);
         float textHeight = textHeight() * textScale;
         float cx = cell.centerX();
         if (text.isEmpty() || cell.height() < glyph + gap + textHeight) {
-            drawGlyphLine(canvas, block, cell, 1, glyphs, waiting);
+            drawGlyphLine(canvas, block, cell, glyphs, waiting, null);
             return;
         }
         float top = cell.centerY() - (glyph + gap + textHeight) / 2f;
@@ -1440,7 +1540,7 @@ final class ReadingDrawer {
         String temperature = glyphs == null ? "" : glyphs.weather();
         String more = mDockWeather.line;
         if (temperature.isEmpty() || more.isEmpty()) {
-            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, cell, 2, glyphs, 0);
+            drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, cell, glyphs, 0, null);
             return;
         }
         float scale = LARGER;
@@ -1703,7 +1803,7 @@ final class ReadingDrawer {
         float room = cell.width() - 2f * pad - glyph - gap;
         float meter = Math.min(dp(METER_LINE_DP), room);
         if (meter <= 0f || text.isEmpty()) {
-            drawGlyphLine(canvas, block, cell, 1, glyphs, 0);
+            drawGlyphLine(canvas, block, cell, glyphs, 0, null);
             return;
         }
         String was = mText.getFontFeatureSettings();
@@ -1922,7 +2022,7 @@ final class ReadingDrawer {
         float captionSize = mKit.sp(CalmStatusLayout.CAPTION_SP);
         mText.setTextSize(captionSize);
         // The caption shrinks to its cell rather than run into its neighbour's.
-        float scale = GlyphLineFit.captionScale(mText.measureText(caption), cell.width(), mKit.density);
+        float scale = GlyphLineFit.captionScale(mText.measureText(caption), cell.width(), itemEdgePx());
         if (scale <= 0f) {
             mText.setTypeface(face);
             mText.setTextSize(size);

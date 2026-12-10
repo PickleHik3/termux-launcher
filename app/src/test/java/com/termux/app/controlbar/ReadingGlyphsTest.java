@@ -146,4 +146,14 @@ public class ReadingGlyphsTest {
         org.junit.Assert.assertSame(com.termux.app.statusbar.WeatherIcons.CLEAR_DAY, glyphs.sky());
         org.junit.Assert.assertTrue(glyphs.setSky(null));
     }
+
+    /** Memory's tone turns at 90 inside the step that holds 88 to 92: that turn is drawn (review 12-11). */
+    @Test public void aToneThatTurnsInsideAStepIsDrawn() {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(10, 88, 50, false, null);
+        assertFalse("88 to 89 changes nothing drawn", glyphs.update(10, 89, 50, false, null));
+        assertTrue("89 to 90 turns Memory amber", glyphs.update(10, 90, 50, false, null));
+        glyphs.update(69, 90, 50, false, null);
+        assertTrue("69 to 70 turns the processor amber", glyphs.update(70, 90, 50, false, null));
+    }
 }

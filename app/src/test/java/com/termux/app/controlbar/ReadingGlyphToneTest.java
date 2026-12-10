@@ -32,6 +32,15 @@ public class ReadingGlyphToneTest {
         assertEquals(Role.CRITICAL, ReadingGlyphTone.loadRole(100));
     }
 
+    /** Memory sat at 70-78 % all day and stood amber at rest (pong 12-10, 39z.png). */
+    @Test public void memoryIsAmberFromNinetyAndRedFromNinetyFive() {
+        assertEquals(Role.NORMAL, ReadingGlyphTone.memoryRole(78));
+        assertEquals(Role.NORMAL, ReadingGlyphTone.memoryRole(89));
+        assertEquals(Role.WARNING, ReadingGlyphTone.memoryRole(90));
+        assertEquals(Role.CRITICAL, ReadingGlyphTone.memoryRole(95));
+        assertEquals(Role.NORMAL, ReadingGlyphTone.memoryRole(-1));
+    }
+
     @Test public void aBatteryIsAmberAtTwentyAndRedAtTen() {
         assertEquals(Role.NORMAL, ReadingGlyphTone.batteryRole(100, false));
         assertEquals(Role.NORMAL, ReadingGlyphTone.batteryRole(21, false));

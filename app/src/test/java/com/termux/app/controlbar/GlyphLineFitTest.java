@@ -6,31 +6,65 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** One line holds a glyph and its number whole, shrunk, or the glyph alone: never two lines. */
+/**
+ * The pairs on one line share one size: whole, shrunk together, bare of their units together, or
+ * some glyphs alone at the size the rest share. Never two lines, never neighbours of two sizes.
+ */
 public class GlyphLineFitTest {
 
-    private static final float DENSITY = 2.625f;
+    private static final float EDGE = 5f;
+    private static final float CELL = 100f;
+    private static final float ROOM = CELL - 2f * EDGE;
 
-    @Test public void aPairThatFitsStandsAtFullSize() {
-        assertEquals(1f, GlyphLineFit.scale(80f, 100f, DENSITY), 0f);
+    private static GlyphLineFit.Line line(float[] whole, float[] bare) {
+        float[] cells = new float[whole.length];
+        java.util.Arrays.fill(cells, CELL);
+        GlyphLineFit.Line out = new GlyphLineFit.Line();
+        GlyphLineFit.line(whole, bare, cells, whole.length, EDGE, out);
+        return out;
     }
 
-    @Test public void aPairALittleTooWideShrinksToTheRoom() {
-        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
-        float pair = room / 0.9f;
-        assertEquals(0.9f, GlyphLineFit.scale(pair, 100f, DENSITY), 1e-4f);
+    @Test public void pairsThatFitStandAtFullSize() {
+        GlyphLineFit.Line fit = line(new float[] {60f, 80f}, new float[] {50f, 70f});
+        assertEquals(1f, fit.scale, 0f);
+        assertFalse(fit.bare);
     }
 
-    @Test public void belowTheLeastSizeTheGlyphStandsAlone() {
-        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
-        float pair = room / (GlyphLineFit.LEAST_SCALE * 0.99f);
-        assertEquals(GlyphLineFit.GLYPH_ALONE, GlyphLineFit.scale(pair, 100f, DENSITY), 0f);
-        assertEquals("exactly the least size still holds the number", GlyphLineFit.LEAST_SCALE,
-            GlyphLineFit.scale(room / GlyphLineFit.LEAST_SCALE, 100f, DENSITY), 1e-4f);
+    /** "8%" and "70%" side by side in cramped cells stand at one size (pong 12-10, 22.png). */
+    @Test public void oneWidePairShrinksItsWholeLine() {
+        GlyphLineFit.Line fit = line(new float[] {80f, ROOM / 0.8f}, new float[] {70f, 85f});
+        assertEquals(0.8f, fit.scale, 1e-4f);
+        assertFalse("a shrink that holds keeps every unit", fit.bare);
     }
 
-    @Test public void aCellWithNoRoomHoldsTheGlyphAlone() {
-        assertEquals(GlyphLineFit.GLYPH_ALONE, GlyphLineFit.scale(10f, 1f, DENSITY), 0f);
+    /** Memory dropped its "%" beside a CPU that kept it (pong 12-10, 24.png): the line drops them together. */
+    @Test public void theUnitsGoTogether() {
+        float tooWide = ROOM / (GlyphLineFit.LEAST_SCALE * 0.9f);
+        GlyphLineFit.Line fit = line(new float[] {80f, tooWide}, new float[] {70f, ROOM / 0.9f});
+        assertTrue(fit.bare);
+        assertEquals(0.9f, fit.scale, 1e-4f);
+    }
+
+    @Test public void aPairThatHoldsNoRoomStandsAsItsGlyphAtTheLinesSize() {
+        float hopeless = ROOM / (GlyphLineFit.LEAST_SCALE * 0.5f);
+        GlyphLineFit.Line fit = line(new float[] {ROOM / 0.85f, hopeless}, new float[] {ROOM / 0.9f, hopeless});
+        assertTrue(fit.bare);
+        assertEquals("the pairs that fit set the size", 0.9f, fit.scale, 1e-4f);
+        assertTrue(GlyphLineFit.alone(hopeless, CELL, EDGE, fit));
+        assertFalse(GlyphLineFit.alone(ROOM / 0.9f, CELL, EDGE, fit));
+    }
+
+    @Test public void whenNothingFitsEveryGlyphStandsAtFullSize() {
+        float hopeless = ROOM / (GlyphLineFit.LEAST_SCALE * 0.5f);
+        GlyphLineFit.Line fit = line(new float[] {hopeless}, new float[] {hopeless});
+        assertEquals(1f, fit.scale, 0f);
+        assertTrue(GlyphLineFit.alone(hopeless, CELL, EDGE, fit));
+    }
+
+    @Test public void aNumberWithoutAUnitDropsNothing() {
+        float tooWide = ROOM / (GlyphLineFit.LEAST_SCALE * 0.9f);
+        GlyphLineFit.Line fit = line(new float[] {tooWide}, new float[] {tooWide});
+        assertFalse(fit.bare);
     }
 
     /** The least size is the smallest a reading's number is drawn anywhere: the pane row's. */
@@ -45,26 +79,12 @@ public class GlyphLineFitTest {
         assertEquals("the unit alone is not dropped to nothing", 1, GlyphLineFit.bareEnd("%"));
     }
 
-    /** The unit goes only where the whole does not fit at the least size, and the number then does. */
-    @Test public void theUnitGoesBeforeTheNumber() {
-        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
-        float least = room / GlyphLineFit.LEAST_SCALE;
-        assertFalse("a whole that shrinks to fit keeps its unit",
-            GlyphLineFit.dropsUnit(least, least * 0.8f, 100f, DENSITY));
-        assertTrue("a whole too wide even shrunk drops it",
-            GlyphLineFit.dropsUnit(least * 1.1f, least * 0.9f, 100f, DENSITY));
-        assertFalse("where the number does not fit either the glyph stands alone",
-            GlyphLineFit.dropsUnit(least * 1.3f, least * 1.1f, 100f, DENSITY));
-    }
-
     /** Minimal's caption shrinks to its cell rather than run into the next ("CPUMEM", pong 12-10 at font 2.0). */
     @Test public void aMinimalCaptionShrinksToItsCell() {
-        assertEquals(1f, GlyphLineFit.captionScale(40f, 100f, DENSITY), 0f);
-        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
-        float scale = GlyphLineFit.captionScale(room * 1.25f, 100f, DENSITY);
+        assertEquals(1f, GlyphLineFit.captionScale(40f, CELL, EDGE), 0f);
+        float scale = GlyphLineFit.captionScale(ROOM * 1.25f, CELL, EDGE);
         assertEquals(0.8f, scale, 1e-4f);
-        assertTrue("it fits after the shrink", room * 1.25f * scale <= room + 1e-3f);
-        assertEquals(0f, GlyphLineFit.captionScale(10f, 1f, DENSITY), 0f);
+        assertEquals(0f, GlyphLineFit.captionScale(10f, 1f, EDGE), 0f);
     }
 
     /** A number over its meter shrinks to the room beside the glyph ("76%" cut at its "%", pong 12-10 at 1.3). */

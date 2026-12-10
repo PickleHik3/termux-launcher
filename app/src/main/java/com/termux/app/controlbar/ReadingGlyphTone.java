@@ -12,9 +12,15 @@ public final class ReadingGlyphTone {
     /** The colour family of a fill: the scheme's tonal colour, then amber, then red. */
     public enum Role { NORMAL, WARNING, CRITICAL }
 
-    /** A load (processor, memory) is a warning from here, in percent of use, and critical from the next. */
+    /** A processor load is a warning from here, in percent of use, and critical from the next. */
     public static final int LOAD_WARNING_AT = 70;
     public static final int LOAD_CRITICAL_AT = 85;
+    /**
+     * Memory is a warning from here and critical from the next: a phone holds most of its memory in
+     * use all day, so the processor's 70 would keep it amber at rest.
+     */
+    public static final int MEMORY_WARNING_AT = 90;
+    public static final int MEMORY_CRITICAL_AT = 95;
     /** A battery is a warning at or below the first, critical at or below the second, in percent. */
     public static final int BATTERY_WARNING_AT = 20;
     public static final int BATTERY_CRITICAL_AT = 10;
@@ -30,7 +36,15 @@ public final class ReadingGlyphTone {
         return Math.min(1f, step / (float) ReadingGlyphs.STEPS);
     }
 
-    /** The role of a processor or memory load of {@code percent} in use; normal when unknown. */
+    /** The role of a memory load of {@code percent} in use; normal when unknown. */
+    public static Role memoryRole(int percent) {
+        if (percent < 0) return Role.NORMAL;
+        if (percent >= MEMORY_CRITICAL_AT) return Role.CRITICAL;
+        if (percent >= MEMORY_WARNING_AT) return Role.WARNING;
+        return Role.NORMAL;
+    }
+
+    /** The role of a processor load of {@code percent} in use; normal when unknown. */
     public static Role loadRole(int percent) {
         if (percent < 0) return Role.NORMAL;
         if (percent >= LOAD_CRITICAL_AT) return Role.CRITICAL;
