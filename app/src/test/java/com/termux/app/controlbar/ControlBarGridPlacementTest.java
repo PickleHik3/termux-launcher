@@ -170,6 +170,7 @@ public class ControlBarGridPlacementTest {
     @Test
     public void anAzItemSharingARowStandsInItsOwnCellsAsTallAsTheRow() {
         View row = new View(activity);
+        row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(1, 1));
         bar.setAzRow(row);
         float density = activity.getResources().getDisplayMetrics().density;
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
@@ -191,6 +192,10 @@ public class ControlBarGridPlacementTest {
         assertEquals(View.VISIBLE, row.getVisibility());
         // The press band still holds the row (the item is not a thin band apart from it).
         assertEquals(item.left, row.getTranslationX(), 1f);
+        // Sized in the same pass that placed it, with no posted layout waiting: its bounds are the cells.
+        assertEquals(Math.round(item.width()), row.getWidth());
+        assertEquals(Math.round(item.height()), row.getHeight());
+        assertEquals(Math.round(item.width()), row.getLayoutParams().width);
     }
 
     @Test

@@ -911,15 +911,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             : mUnderSheet && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
     }
 
-    /** The size the letters' view was last asked for, px; written (and laid out) only when it changed. */
-    private int mAzRowW = -1;
-    private int mAzRowH = -1;
-    private boolean mAzRowSizePosted;
-
     /**
      * The item was placed: the letters' view stands over its cells, shows or hides with the bar,
-     * and moves with it. Position is written only when it moved; the size, which needs a layout
-     * of its own, is posted once when it changes (never from inside the bar's own layout).
+     * and moves with it. The size is written into its LayoutParams without asking for a layout
+     * (this runs inside the bar's own layout pass) and the view is measured and laid out at that
+     * size at once, so the pass that placed the item also draws the letters at it. A later pass of
+     * its parent reads the same params and lands on the same size.
      */
     private void syncAzRowPosition() {
         final View row = mAzRow;
@@ -934,21 +931,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         int w = Math.round(item.width());
         int h = Math.round(item.height());
-        if ((w != mAzRowW || h != mAzRowH) && !mAzRowSizePosted) {
-            mAzRowSizePosted = true;
-            mView.post(() -> {
-                mAzRowSizePosted = false;
-                RectF at = mView.azItem();
-                ViewGroup.LayoutParams params = row.getLayoutParams();
-                if (at.isEmpty() || params == null) return;
-                mAzRowW = Math.round(at.width());
-                mAzRowH = Math.round(at.height());
-                if (params.width != mAzRowW || params.height != mAzRowH) {
-                    params.width = mAzRowW;
-                    params.height = mAzRowH;
-                    row.setLayoutParams(params);
-                }
-            });
+        ViewGroup.LayoutParams params = row.getLayoutParams();
+        if (params != null && (params.width != w || params.height != h || row.getWidth() != w
+            || row.getHeight() != h)) {
+            params.width = w;
+            params.height = h;
+            row.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            row.layout(row.getLeft(), row.getTop(), row.getLeft() + w, row.getTop() + h);
         }
         float density = mView.getResources().getDisplayMetrics().density;
         float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
