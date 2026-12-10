@@ -127,13 +127,13 @@ final class DeckArtFeed {
         return mBead;
     }
 
-    /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
     /** How many apps the feed renders art for, for tests. */
     @androidx.annotation.VisibleForTesting
     int appCount() {
         return mApps.size();
     }
 
+    /** The pinned apps now, in order: held art is taken at once, missing art is rendered off the main thread. */
     void setApps(@NonNull List<ControlBarView.PinnedApp> apps) {
         mApps = apps;
         final int generation = ++mGeneration;

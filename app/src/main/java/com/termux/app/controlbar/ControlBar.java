@@ -645,6 +645,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
+        mFolderBar = mView;
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
             () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
         mFeed.add(mView);
@@ -2375,6 +2376,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 PinnedCellAnchor anchor = new PinnedCellAnchor(bar.getContext(), bar, cell);
                 mFolderAnchor = anchor;
                 mFolderAnchorId = folder;
+                mFolderBar = bar;
                 mDeckHost.openFolder(folder, anchor, mDeckCarry);
             }
             return;
@@ -2445,6 +2447,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     @Nullable private PinnedCellAnchor mFolderAnchor;
     @Nullable private String mFolderAnchorId;
+    /** The view whose deck holds that tile: the Dock, or the top spot when the pins stand on top. */
+    @NonNull private ControlBarView mFolderBar;
     /** The tile's cell as {@link #followFolder} reads it, kept so a ride allocates nothing. */
     private final android.graphics.Rect mFolderCell = new android.graphics.Rect();
 
@@ -2462,20 +2466,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mFolderAnchorId = null;
             return;
         }
+        ControlBarView bar = mFolderBar;
         int index = -1;
-        for (int i = 0, n = mView.pinnedAppCount(); i < n; i++) {
-            if (id.equals(mView.pinnedFolderId(i))) {
+        for (int i = 0, n = bar.pinnedAppCount(); i < n; i++) {
+            if (id.equals(bar.pinnedFolderId(i))) {
                 index = i;
                 break;
             }
         }
-        if (index < 0 || !mView.pinnedCell(index, mFolderCell)) {
+        if (index < 0 || !bar.pinnedCell(index, mFolderCell)) {
             mFolderAnchor = null;
             mFolderAnchorId = null;
             mDeckHost.closeFolder();
             return;
         }
-        mFolderCell.top = Math.min(mFolderCell.top, mView.drawnTopPx());
+        mFolderCell.top = Math.min(mFolderCell.top, bar.drawnTopPx());
         anchor.setCell(mFolderCell);
         mDeckHost.folderMoved(anchor);
     }

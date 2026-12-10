@@ -1345,10 +1345,9 @@ public final class ControlBarView extends View {
         if (rows.equals(mButtonRows)) return;
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
-        boolean deckBefore = topHoldsDeck();
         mButtonRows = rows;
         // The top row's pin art is rendered only while that row holds the pins.
-        if (mTopSpot != null && topHoldsDeck() != deckBefore) feedPinArt();
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
         stopTurn();
         mDockPages = rows.pages(mTyping);
         // A layout that lost the page in front shows its first.
@@ -1359,12 +1358,29 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * Hands the pins to the art feed, which renders their icons: the top spot hands none while its
-     * row holds no pins, so a top row of status items keeps no icon renders.
+     * Hands the pins to the art feed, which renders their icons. The top spot hands only the pins
+     * its one line shows, and none while its row holds no pins, so a top row of status items keeps
+     * no icon renders.
      */
     private void feedPinArt() {
-        mArtFeed.setApps(mTopSpot == null || topHoldsDeck() ? mPinned : java.util.Collections.emptyList());
+        if (mTopSpot == null) {
+            mArtFeed.setApps(mPinned);
+            return;
+        }
+        int shown = topPinArtCount();
+        mTopArtFed = shown;
+        mArtFeed.setApps(shown > 0 ? new ArrayList<>(mPinned.subList(0, shown)) : java.util.Collections.emptyList());
     }
+
+    /** How many pins the top spot renders art for: those its one line shows, none off its row. */
+    private int topPinArtCount() {
+        if (!topHoldsDeck()) return 0;
+        // Before the deck is placed its line's capacity is unknown: every pin, trimmed once placed.
+        return mDeck.perPage > 0 ? Math.min(mPinCount, mDeck.perPage) : mPinCount;
+    }
+
+    /** The pins the top spot last rendered art for, so a new line capacity feeds them again. */
+    private int mTopArtFed = -1;
 
     /** Whether the top spot's row holds the pinned apps. */
     private boolean topHoldsDeck() {
@@ -3788,6 +3804,7 @@ public final class ControlBarView extends View {
         }
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
         // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
         mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();

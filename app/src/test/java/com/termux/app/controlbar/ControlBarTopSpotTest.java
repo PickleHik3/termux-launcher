@@ -345,7 +345,7 @@ public class ControlBarTopSpotTest {
         float density = activity.getResources().getDisplayMetrics().density;
         assertTrue("the icons stand in the middle of the line, no dots band under them",
             Math.abs(bar.mDeck.iconCentreY - (bar.mDeck.deckTop + bar.mDeck.deckBottom) / 2f) < density);
-        assertEquals("the top row renders its pins' art", 30, bar.mArtFeed.appCount());
+        assertEquals("the top row renders art for the pins its line shows", bar.mDeck.perPage, bar.mArtFeed.appCount());
         assertEquals("App 0", bar.labelOf(ControlBarView.APP_BASE).toString());
         assertTrue(bar.clickVirtualView(ControlBarView.APP_BASE));
         assertEquals(Collections.singletonList("app 0"), heard);

@@ -203,7 +203,7 @@ public final class AppDeckLayout {
         public float railCentreY;
         /**
          * A deck on one line (the top row): no band for page dots, one page, no Most-used page; the
-         * pins past what the line holds wait in the Dock's own deck. Set before {@link #place}.
+         * pins past what the line holds are not shown. Set before {@link #place}.
          */
         public boolean oneLine;
         public float radiusPx;
