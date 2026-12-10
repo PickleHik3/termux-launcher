@@ -1285,8 +1285,9 @@ final class ReadingDrawer {
 
     /**
      * One line: the glyph and its value side by side, the pair a size larger from two cells (the
-     * weather); the glyph over the value only where the pair cannot fit the width, the glyph alone
-     * where neither fits. Minimal keeps its meter for the processor, memory and graphics and a
+     * weather), shrunk together where the cell is a little narrow and the glyph alone where even
+     * that does not fit ({@link GlyphLineFit}); never the glyph over the value, which is the
+     * two-line form's. Minimal keeps its meter for the processor, memory and graphics and a
      * filling battery without a number.
      */
     private void drawGlyphLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
@@ -1300,7 +1301,6 @@ final class ReadingDrawer {
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP) * scale;
         float size = calmBattery ? glyph * ITEM_BATTERY_SCALE : glyph;
         float gap = dp(ITEM_GAP_DP) * scale;
-        float pad = dp(ITEM_PAD_DP);
         String text = calmBattery ? "" : itemText(block, glyphs, waiting);
         float cx = cell.centerX();
         float cy = cell.centerY();
@@ -1310,31 +1310,17 @@ final class ReadingDrawer {
         }
         float textWidth = readingTextWidth(text) * scale;
         float textHeight = textHeight() * scale;
-        // A pair a little too wide for one cell shrinks to fit rather than stacking: the weather's
-        // glyph and temperature stand on one line in one cell.
-        float room = cell.width() - 2f * dp(ITEM_PAD_DP) / 3f;
-        float shrink = Math.min(1f, room / (glyph + gap + textWidth));
-        if (glyph + gap + textWidth <= cell.width() - 2f * pad) {
-            float left = cx - (glyph + gap + textWidth) / 2f;
-            drawItemGlyph(canvas, block, left + glyph / 2f, cy, size, glyphs);
-            drawValueAt(canvas, text, left + glyph + gap + textWidth / 2f, cy - textHeight / 2f, scale);
-        } else if (shrink >= LEAST_FIT) {
-            float g = glyph * shrink;
-            float t = textWidth * shrink;
-            float left = cx - (g + gap * shrink + t) / 2f;
-            drawItemGlyph(canvas, block, left + g / 2f, cy, size * shrink, glyphs);
-            drawValueAt(canvas, text, left + g + gap * shrink + t / 2f, cy - textHeight * shrink / 2f, scale * shrink);
-        } else if (cell.height() >= glyph + gap + textHeight) {
-            float top = cy - (glyph + gap + textHeight) / 2f;
-            drawItemGlyph(canvas, block, cx, top + glyph / 2f, size, glyphs);
-            drawValueAt(canvas, text, cx, top + glyph + gap, scale);
-        } else {
+        float fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
+        if (fit == GlyphLineFit.GLYPH_ALONE) {
             drawItemGlyph(canvas, block, cx, cy, size, glyphs);
+            return;
         }
+        float g = glyph * fit;
+        float t = textWidth * fit;
+        float left = cx - (g + gap * fit + t) / 2f;
+        drawItemGlyph(canvas, block, left + g / 2f, cy, size * fit, glyphs);
+        drawValueAt(canvas, text, left + g + gap * fit + t / 2f, cy - textHeight * fit / 2f, scale * fit);
     }
-
-    /** The least share of its size a one-line pair shrinks to before the glyph goes over the value. */
-    private static final float LEAST_FIT = 0.78f;
 
     /** One step larger: the weather's pair from two cells, and a tall item's caption. */
     private static final float LARGER = 1.2f;
