@@ -4974,19 +4974,8 @@ public final class ControlBarView extends View {
                     else mListener.onPinnedApp(this, mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    StatusItemCells.Cell item = mItemTouched;
-                    com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
-                    if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
-                        // Now playing: each button acts, anywhere else plays or pauses.
-                        DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
-                    } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
-                        // A line opens its notification; anywhere else opens the notifications.
-                        mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
-                    } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
-                        mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
-                    } else if (item == null || mReadingGlyph != null) {
-                        mListener.onReading(this, mReadingGlyph);
-                    }
+                    if (mItemTouched != null) tapItem(mItemTouched, x, y);
+                    else mListener.onReading(this, mReadingGlyph);
                 } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
                     // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
@@ -5220,6 +5209,42 @@ public final class ControlBarView extends View {
         if (index < 0) return null;
         RectF cell = mToolCells.get(index);
         return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
+    }
+
+    /**
+     * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
+     * play or pause; a notification line opens its notification and elsewhere the notifications;
+     * Text size steps the text; a reading opens its page of the popover. The clock does nothing.
+     */
+    private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
+        com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+        ReadingKind kind = StatusItemCells.kindOf(item.block);
+        if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+            mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
+        } else if (kind != null) {
+            mListener.onReading(this, kind);
+        }
+    }
+
+    /** Status item node {@code id}'s cell, or null once the items moved on. */
+    @Nullable
+    private StatusItemCells.Cell itemOfNode(int id) {
+        int index = id - ITEM_BASE;
+        return index >= 0 && index < mStatusItems.count() && index < NODE_SPAN ? mStatusItems.get(index) : null;
+    }
+
+    private static boolean isItemNode(int id) {
+        return id >= ITEM_BASE && id < ITEM_BASE + NODE_SPAN;
+    }
+
+    /** Whether status item node {@code id} is a reading, whose hold opens the readings card. */
+    private boolean itemHolds(int id) {
+        StatusItemCells.Cell item = isItemNode(id) ? itemOfNode(id) : null;
+        return item != null && StatusItemCells.kindOf(item.block) != null;
     }
 
     /** The reading slot's pill in view coordinates, whole pixels. */
@@ -6072,6 +6097,8 @@ public final class ControlBarView extends View {
     static final int WORKSPACES_MORE_NODE = 6001;
     /** How many ids each of those bases spans. */
     static final int NODE_SPAN = 1000;
+    /** A status item (a reading, the clock, Now playing...), from this id on, in placed order. */
+    static final int ITEM_BASE = 8000;
     /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
     static final int BUTTON_BASE = 9000;
     /**
@@ -6175,6 +6202,11 @@ public final class ControlBarView extends View {
         }
         // The capsule's own node: what is left of it once its pips and numbers have answered.
         if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
+        if (!mStaged) {
+            for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) {
+                if (mStatusItems.get(i).rect.contains(x, y)) return ITEM_BASE + i;
+            }
+        }
         if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
         int button = hit(mButtonCells, x, y);
         if (button >= 0 && button < NODE_SPAN) return BUTTON_BASE + button;
@@ -6304,6 +6336,12 @@ public final class ControlBarView extends View {
                 state == com.termux.app.terminal.WindowStateMark.FINISHED
                     ? R.string.window_state_finished : R.string.window_state_attention));
         }
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            if (item == null) return null;
+            String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
+            return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
+        }
         if (id == READING_NODE) {
             if (mReading.isEmpty()) return null;
             ReadingValue value = mReadingValue;
@@ -6358,6 +6396,12 @@ public final class ControlBarView extends View {
             return true;
         }
         if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            if (item == null) return false;
+            tapItem(item, item.rect.centerX(), item.rect.centerY());
+            return true;
+        }
         if (id == RUN_MORE_NODE) nextRunPage();
         else if (id == READING_NODE) mListener.onReading(this, null);
         else if (id >= APP_BASE) {
@@ -6372,6 +6416,10 @@ public final class ControlBarView extends View {
     @Nullable
     private RectF boundsOf(int id) {
         if (isButtonNode(id)) return id - BUTTON_BASE < mButtonCells.size() ? mButtonCells.get(id - BUTTON_BASE) : null;
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            return item == null ? null : item.rect;
+        }
         if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? mBadge : null;
         if (id == DECK_NODE) {
             return deckNodeShown() ? new RectF(mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight,
@@ -6489,6 +6537,7 @@ public final class ControlBarView extends View {
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
             for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
+            for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) ids.add(ITEM_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
             if (!mReading.isEmpty()) ids.add(READING_NODE);
@@ -6552,8 +6601,8 @@ public final class ControlBarView extends View {
             }
             node.setClickable(true);
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
-            if (id == READING_NODE) {
-                // The tap is the next reading; the card of every reading is the long-press action.
+            if (id == READING_NODE || itemHolds(id)) {
+                // A reading's hold opens the card of every reading.
                 node.setLongClickable(true);
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
             }
@@ -6618,6 +6667,13 @@ public final class ControlBarView extends View {
             }
             if (id == BADGE_NODE && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && badgeHoldable()) {
                 mListener.onPlaceHeld(ControlBarView.this);
+                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return true;
+            }
+            if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && itemHolds(id)) {
+                StatusItemCells.Cell item = itemOfNode(id);
+                mItemTouched = item;
+                mListener.onReadingHeld(ControlBarView.this, readingCell(), StatusItemCells.kindOf(item.block));
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }

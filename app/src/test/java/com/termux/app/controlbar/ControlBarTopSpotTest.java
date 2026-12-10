@@ -290,6 +290,31 @@ public class ControlBarTopSpotTest {
         for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
     }
 
+    /**
+     * Each status item is its own node for a screen reader: found under the finger, spoken with the
+     * exact number its size may hide, tapped and held as a finger taps and holds it.
+     */
+    @Test public void eachStatusItemIsItsOwnNodeForAScreenReader() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        showTop(bar, Arrays.asList(
+            DockItem.block(DockBlock.CPU, cells - 2, 1),
+            DockItem.block(DockBlock.BATTERY, cells - 1, 1)));
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(18, 76, 100, true, null);
+        bar.setReadingGlyphs(glyphs);
+        assertEquals(2, bar.mStatusItems.count());
+        android.graphics.RectF battery = bar.mStatusItems.get(1).rect;
+        int node = bar.virtualViewAt(battery.centerX(), battery.centerY());
+        assertEquals(ControlBarView.ITEM_BASE + 1, node);
+        assertEquals("Battery 100%, Charging", bar.labelOf(node).toString());
+        assertEquals("CPU 18%", bar.labelOf(ControlBarView.ITEM_BASE).toString());
+        assertTrue(bar.clickVirtualView(ControlBarView.ITEM_BASE));
+        assertEquals(Collections.singletonList("reading CPU"), heard);
+        assertNull("no node past the items", bar.labelOf(ControlBarView.ITEM_BASE + 2));
+    }
+
     /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */
     @Test public void aKeyOnTheTopRowIsTappedAsInTheDock() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
