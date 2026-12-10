@@ -445,14 +445,6 @@ public final class ControlBarView extends View {
      * tool's glyph and a little air. Longer cells are spread evenly; see DockButtonRows#railGrid.
      */
     static final float RAIL_CELL_MIN_DP = 28f;
-    /** The reading slot's width in the two rows (an icon and a number with its unit). */
-    static final float READING_WIDTH_DP = 72f;
-    /** Its width in the one row (an icon and a number), and its length down the rail. */
-    static final float READING_COMPACT_DP = 60f;
-    static final float READING_RAIL_DP = 52f;
-    static final float READING_ICON_DP = 16f;
-    /** The least a rail shrinks the reading to fit its width. */
-    static final float READING_MIN_SCALE = 0.6f;
     static final float INNER_GAP_DP = 6f;
     public static final float SIDE_PAD_DP = 6f;
 
@@ -473,20 +465,6 @@ public final class ControlBarView extends View {
     @NonNull final PlaceDrawer mPlace;
     @androidx.annotation.VisibleForTesting
     @NonNull final ReadingDrawer mReadingDrawer;
-    /** The reading pill's text for the form and width, which the drawer draws and layout measures. */
-    @NonNull private final ReadingDrawer.Text mReadingText = new ReadingDrawer.Text() {
-        @NonNull @Override public String shown() {
-            return readingTextShown();
-        }
-
-        @Override public float scale(@NonNull String text) {
-            return readingTextScale(text);
-        }
-
-        @Override public float width(@NonNull String text) {
-            return readingTextWidth(text);
-        }
-    };
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
     @NonNull private final BarGesture mGesture;
@@ -562,24 +540,8 @@ public final class ControlBarView extends View {
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
     private boolean mReadingShown = true;
-    @Nullable private ReadingValue mReadingValue;
     /** The glyph cluster's numbers: the slot's one object, read at draw; null until it tells. */
     @Nullable private ReadingGlyphs mGlyphs;
-    /** Whether the indicators want their values beside them ({@code bar.reading_detail}, #493). */
-    private boolean mValuesWanted;
-    /** Whether the values stand now: wanted, and the pill holding them fits its line ({@link ReadingDetail}). */
-    private boolean mValuesShown;
-    /** The widest value's width in tabular figures at the reading's size; measured when placed. */
-    private float mValueTextPx;
-    /** The temperature's width at the reading's size, measured when its text changes. */
-    private float mWeatherTextPx;
-    @NonNull private String mWeatherMeasured = "";
-    /**
-     * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
-     * glyphs object changes in place (a reading switched off or on), so a glyph change compares
-     * against this rather than a length read before it arrived.
-     */
-    private float mReadingPlacedPx = Float.NaN;
     @Nullable private ControlBarRows mRows;
     @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
     /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
@@ -608,8 +570,6 @@ public final class ControlBarView extends View {
     // Placed by place(): the cells in view coordinates.
     @androidx.annotation.VisibleForTesting
     @NonNull final RectF mBadge = new RectF();
-    @androidx.annotation.VisibleForTesting
-    @NonNull final RectF mReading = new RectF();
     /** The status items the grid draws each in its own cell (a reading, the notifications mark, the text size, the clock). */
     @NonNull final StatusItemCells mStatusItems = new StatusItemCells();
     @NonNull private final StatusClock mClock = new StatusClock(this);
@@ -915,7 +875,7 @@ public final class ControlBarView extends View {
         });
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
         mReelDrawer = new WorkspaceReelDrawer(mKit);
-        mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mReadingText, mTools,
+        mReadingDrawer = new ReadingDrawer(mKit, mReadingIcons, mTools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
             icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
             icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
@@ -1187,23 +1147,13 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * The reading slot: {@code value} is what it shows, null while it has nothing yet; {@code shown}
-     * false takes the slot out of every form ({@code bar.reading} off). Nothing happens when both
-     * are the ones set.
+     * Whether the form holds the reading slot ({@code bar.reading}): false takes the status
+     * readings out of every form. Nothing happens when it is the one set.
      */
-    public void setReading(boolean shown, @Nullable ReadingValue value) {
-        boolean placeAgain = shown != mReadingShown;
-        if (!placeAgain && java.util.Objects.equals(value, mReadingValue)) return;
+    public void setReading(boolean shown) {
+        if (shown == mReadingShown) return;
         mReadingShown = shown;
-        ReadingValue before = mReadingValue;
-        mReadingValue = value;
-        // Between glyph readings the pill looks the same: the glyphs' own update draws what moved.
-        if (!placeAgain && before != null && value != null && before.kind.isGlyph()
-            && value.kind.isGlyph() && mGlyphs != null) return;
-        // A new number changes no cell unless the pill must grow to hold it (ReadingPill: "100%"
-        // after "87%"); a kind that has none, or the slot coming or going, places again too.
-        if (placeAgain || (before == null) != (value == null)
-            || readingRowLength(before) != readingRowLength(value)) place();
+        place();
         invalidate();
     }
 
@@ -1266,62 +1216,23 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}). Redraws; the pill
-     * is placed again only when its length moved (the temperature, a reading switched off or on).
+     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}): the status items
+     * read it as they draw. Redraws.
      */
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
-        boolean first = mGlyphs == null;
         mGlyphs = glyphs;
         mReadingDrawer.prepareSky(glyphs);
         // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
-        if (mReadingShown) glyphs.setValues(mValuesShown || mReadingDrawer.calm());
-        if (first && mValuesWanted) place();
-        String weather = glyphs.weather();
-        boolean weatherMoved = !weather.equals(mWeatherMeasured);
-        if (weatherMoved) {
-            mWeatherMeasured = weather;
-            mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
-        }
-        // Placed again once when the pill's length moved: the temperature's text, or a reading
-        // switched off or back on (Calm's line holds only the readings that are on).
-        // The set of readings on changing is room to decide again whatever the width says: the old fit
-        // mask or the pill's minimum can hide the change (RAM off lets the battery in).
-        int shape = (glyphs.cpuOn() ? 1 : 0) | (glyphs.ramOn() ? 2 : 0) | (glyphs.batteryOn() ? 4 : 0);
-        boolean shapeMoved = shape != mReadingShape;
-        mReadingShape = shape;
-        if (shapeMoved && !Float.isNaN(mReadingPlacedPx)) {
-            place();
-        } else if (!Float.isNaN(mReadingPlacedPx) && readingRowLength(mReadingValue) != mReadingPlacedPx) {
-            place();
-        }
+        if (mReadingShown) glyphs.setValues(mReadingDrawer.calm());
         invalidate();
     }
 
-    /** Which readings were on when the grid was last placed: bits of cpu, ram, battery; -1 before any. */
-    private int mReadingShape = -1;
-
-    /**
-     * Whether the indicators want their values beside them (#493). A wish: the bar places again and
-     * shows them only where the pill holding them fits its line; the bar's height never moves.
-     */
+    /** How the status items look: Calm (a caption over a meter) or Expressive (a glyph and its number). */
     void setStatusStyle(boolean calm) {
         if (calm == mReadingDrawer.calm()) return;
         mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
             getContext().getString(R.string.control_bar_calm_memory));
         mReadingDrawer.prepareSky(mGlyphs);
-        place();
-        invalidate();
-    }
-
-    /**
-     * Whether the indicators want their values beside them (#493). A wish: the bar places again and
-     * shows them only where the pill holding them fits its line; the bar's height never moves. Expressive
-     * draws them beside its glyphs; Calm reads them over its meters.
-     */
-    void setReadingDetail(boolean values) {
-        if (values == mValuesWanted) return;
-        mValuesWanted = values;
-        mReadingDrawer.setCalmValues(values);
         place();
         invalidate();
     }
@@ -1362,7 +1273,6 @@ public final class ControlBarView extends View {
         if (!mStatusInDock) return false;
         boolean any = false;
         if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
-        if (!mReading.isEmpty()) any = grow(out, mReading, any);
         // The marks (pips, page segments) are status too: a Marks-only status is only these.
         if (mStrip.count() > 0 && mStripBandTo > mStripBandFrom) {
             float end = mStripStart + mStrip.packedLength();
@@ -2829,17 +2739,6 @@ public final class ControlBarView extends View {
         return mDeck.capacity;
     }
 
-    /** Whether the values stand beside the glyphs now. */
-    boolean valuesShown() {
-        return mValuesShown;
-    }
-
-    /** How far each glyph's cell grows for its value now; 0 while the glyphs stand alone. */
-    private float valuePx() {
-        return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
-    }
-
-
     /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
     private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
         if (zone == ControlBarRows.Zone.MARKS) {
@@ -2852,18 +2751,8 @@ public final class ControlBarView extends View {
     }
 
 
-    /** Whether the pill shows the glyph cluster now. */
-    private boolean glyphsShown() {
-        return ReadingDrawer.glyphsShown(mReadingValue, mGlyphs);
-    }
-
     boolean readingShown() {
         return mReadingShown;
-    }
-
-    @Nullable
-    ReadingValue readingValue() {
-        return mReadingValue;
     }
 
     /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
@@ -3717,7 +3606,6 @@ public final class ControlBarView extends View {
         mReelSeen = mReelOn;
         mReelOn = false;
         mReelDrawer.rect().setEmpty();
-        mReading.setEmpty();
         mStatusItems.clear();
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripRoom = 0f;
@@ -3797,7 +3685,6 @@ public final class ControlBarView extends View {
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
-        mReadingDrawer.setCornerPx(pill);
         // The Workspaces capsule stands in the top corner, like the badge.
         changed |= mCapsule.followCorner(topCornerPx(), density);
         if (mDeckShown) {
@@ -3904,7 +3791,6 @@ public final class ControlBarView extends View {
     RectF zoneBounds(@NonNull ControlBarRows.Zone zone) {
         switch (zone) {
             case PLACE: return new RectF(mBadge);
-            case READING: return new RectF(mReading);
             case MARKS:
                 if (mStrip.count() == 0) return new RectF();
                 RectF first = new RectF();
@@ -3954,97 +3840,11 @@ public final class ControlBarView extends View {
             : dp(6f) + textHeight() + dp(4f) + dp(BADGE_ICON_DP) + dp(8f);
     }
 
-    /**
-     * The reading pill's length along a row: the form's design length, longer when the whole
-     * reading ({@code value}'s number and unit) needs it (ReadingPill, round 5).
-     */
-    private float readingRowLength(@Nullable ReadingValue value) {
-        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
-        if (value == null) return design;
-        if (mGlyphs != null && value.kind.isGlyph()) {
-            if (mReadingDrawer.calm() && !mKit.form.isRail()) {
-                // Calm keeps one length: its parts stand at their own gaps, never spread.
-                return Math.max(dp(READING_COMPACT_DP), mReadingDrawer.calmWidthPx(mGlyphs, mWeatherTextPx)
-                    + 2f * dp(ReadingPill.END_PAD_DP));
-            }
-            return readingPillWidthPx(design, readingRestT(design));
-        }
-        String text = value.full();
-        return ReadingPill.rowLengthPx(design, dp(READING_ICON_DP), dp(3f),
-            text.isEmpty() ? 0f : readingTextWidth(text), dp(ReadingPill.END_PAD_DP));
-    }
-
-    /** The glyph pill's length at spread {@code t} ({@link ReadingSpread}), px. */
-    private float readingPillWidthPx(float designPx, float t) {
-        float density = dp(1f);
-        return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
-            valuePx(), mGlyphs == null || mGlyphs.cpuOn(), mGlyphs == null || mGlyphs.ramOn(),
-            mGlyphs == null || mGlyphs.batteryOn());
-    }
-
-
-    /**
-     * Where the readings stand at rest: spread out (0) on Home when its pill takes no more than its
-     * share of the row, compact (1) on a Workspace and in every other form.
-     */
-    private float readingRestT(float designPx) {
-        ControlBarRows rows = mRows;
-        boolean home = rows != null && rows.home && mKit.form == ControlBarForm.TWO_ROWS;
-        if (!home) return 1f;
-        return ReadingSpread.restT(true, readingPillWidthPx(designPx, 0f),
-            getWidth() - 2f * dp(SIDE_PAD_DP));
-    }
-
-    private float readingRestT() {
-        return readingRestT(dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP));
-    }
-
-    /** The rail's room for the reading's text across it. */
-    private float railTextRoom() {
-        return mReading.width() - 2f * dp(2f);
-    }
-
-    /**
-     * The text the reading's pill draws now: the reading whole in every form; down a rail too
-     * narrow for it even at the least scale, the number alone, never clipped (review P3-6).
-     */
-    @NonNull
-    String readingTextShown() {
-        ReadingValue value = mReadingValue;
-        if (value == null) return "";
-        String full = value.full();
-        if (!mKit.form.isRail() || full.isEmpty()) return full;
-        return ReadingPill.wholeFits(readingTextWidth(full), railTextRoom(), READING_MIN_SCALE)
-            ? full : value.compact();
-    }
-
-    /** The scale {@code text} is drawn at in the pill: below 1 only down a rail too narrow for it. */
-    float readingTextScale(@NonNull String text) {
-        if (!mKit.form.isRail() || text.isEmpty()) return 1f;
-        return ReadingPill.fitScale(readingTextWidth(text), railTextRoom(), READING_MIN_SCALE);
-    }
-
-    /** {@code text}'s width at the reading's own type ({@link BarType#READING_SP}). */
-    float readingTextWidth(@NonNull String text) {
-        float size = mKit.text.getTextSize();
-        Typeface face = mKit.text.getTypeface();
-        mKit.text.setTypeface(mKit.readingFace);
-        mKit.text.setTextSize(mKit.sp(BarType.READING_SP));
-        float width = mKit.text.measureText(text);
-        mKit.text.setTypeface(face);
-        mKit.text.setTextSize(size);
-        return width;
-    }
-
     /** How long a fixed zone runs along its line. */
     private float zoneLength(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone,
                              boolean vertical, float tool) {
         switch (zone) {
             case PLACE: return vertical ? badgeRailLength(rows) : badgeRowWidth(rows);
-            case READING:
-                if (vertical) return dp(READING_RAIL_DP);
-                return readingRowLength(mReadingValue);
             case MARKS:
                 // A Workspace's pips before its tools: their own packed length, at most half the
                 // line (the row's width, the rail's height).
@@ -4096,9 +3896,6 @@ public final class ControlBarView extends View {
                     mBadge.set(cells[i]);
                     if (!vertical && rows.home) mPlace.fitBadge(rows);
                     else mPlace.unfitBadge();
-                    break;
-                case READING:
-                    mReading.set(cells[i]);
                     break;
                 case NAVIGATION:
                     mToolCells.add(cells[i]);
@@ -4245,10 +4042,9 @@ public final class ControlBarView extends View {
         }
     }
 
-    /** A zone's size across a row: the badge and the reading slot are pills, a tool a square cell. */
+    /** A zone's size across a row: the badge is a pill, a tool a square cell. */
     private float zoneAcrossPx(@NonNull ControlBarRows.Zone zone, float tool) {
-        return zone == ControlBarRows.Zone.PLACE || zone == ControlBarRows.Zone.READING
-            ? dp(BADGE_HEIGHT_DP) : tool;
+        return zone == ControlBarRows.Zone.PLACE ? dp(BADGE_HEIGHT_DP) : tool;
     }
 
     /** A zone's cell from {@code a} to {@code b} along its line, centred across it. */
@@ -4453,8 +4249,6 @@ public final class ControlBarView extends View {
                 mCarried, mPillChrome, mPillLitInk);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
-            readingRestT());
         int items = mStatusItems.count();
         if (items > 0) {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
@@ -4509,14 +4303,14 @@ public final class ControlBarView extends View {
 
     /**
      * For tests: the room's height in {@code out[0]}, then in the room's coordinates the reading
-     * pill's rect followed by every other part drawContent draws (tools, pinned apps, badge,
+     * every part drawContent draws (tools, pinned apps, badge,
      * Workspace capsules, Home's deck and tools pill), 4 floats each; the count of rects written.
      * Empty ones are skipped.
      */
     @androidx.annotation.VisibleForTesting
     int stateRects(@NonNull float[] out) {
         out[0] = contentHeightPx();
-        int n = putRect(out, 0, mReading);
+        int n = 0;
         for (int i = 0; i < mToolCells.size(); i++) n = putRect(out, n, mToolCells.get(i));
         for (int i = 0; i < mPinnedCells.size(); i++) n = putRect(out, n, mPinnedCells.get(i));
         n = putRect(out, n, mBadge);
@@ -4750,13 +4544,6 @@ public final class ControlBarView extends View {
                     mItemTouched = mStatusItems.at(x, y);
                     mTouch = TOUCH_READING;
                     mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
-                    mItemTouched = null;
-                    mTouch = TOUCH_READING;
-                    // The glyph under the finger is the popover's tab (#494).
-                    mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
-                        ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
                     // Home's badge too: its tap opens the Workspace list (review of round 3). The
@@ -5256,8 +5043,7 @@ public final class ControlBarView extends View {
             return new Rect(Math.round(item.rect.left), Math.round(item.rect.top) + top,
                 Math.round(item.rect.right), Math.round(item.rect.bottom) + top);
         }
-        return new Rect(Math.round(mReading.left), Math.round(mReading.top) + top,
-            Math.round(mReading.right), Math.round(mReading.bottom) + top);
+        return new Rect();
     }
 
     /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
@@ -6074,11 +5860,9 @@ public final class ControlBarView extends View {
         return mAccess.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
     }
 
-    /** Virtual ids: a mark's index, then the tools from {@link #TOOL_BASE}, the apps from {@link #APP_BASE}, the reading slot and the badge. */
+    /** Virtual ids: a mark's index, then the tools from {@link #TOOL_BASE}, the apps from {@link #APP_BASE} and the badge. */
     static final int TOOL_BASE = 1000;
     static final int APP_BASE = 2000;
-    /** The reading slot's node. */
-    static final int READING_NODE = 3000;
     /** The place badge on a Workspace, whose long click opens its menu. */
     static final int BADGE_NODE = 4000;
     /** Home's App deck with more than one app page: "App page 1 of 3", scrolled forward and back. */
@@ -6207,7 +5991,6 @@ public final class ControlBarView extends View {
                 if (mStatusItems.get(i).rect.contains(x, y)) return ITEM_BASE + i;
             }
         }
-        if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
         int button = hit(mButtonCells, x, y);
         if (button >= 0 && button < NODE_SPAN) return BUTTON_BASE + button;
         int tool = hit(mToolCells, x, y);
@@ -6342,15 +6125,6 @@ public final class ControlBarView extends View {
             String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
             return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
         }
-        if (id == READING_NODE) {
-            if (mReading.isEmpty()) return null;
-            ReadingValue value = mReadingValue;
-            if (value == null) return context.getString(R.string.control_bar_reading_none);
-            if (glyphsShown()) return glyphsSpoken(context, mGlyphs);
-            String name = context.getString(readingLabel(value.kind));
-            return value.number.isEmpty() ? name
-                : context.getString(R.string.control_bar_reading, name, value.full());
-        }
         if (id >= APP_BASE) {
             int index = id - APP_BASE;
             if (index >= mPinnedCells.size()) return null;
@@ -6413,7 +6187,6 @@ public final class ControlBarView extends View {
             return true;
         }
         if (id == RUN_MORE_NODE) nextRunPage();
-        else if (id == READING_NODE) mListener.onReading(this, null);
         else if (id >= APP_BASE) {
             if (mSearchShown) mListener.onSearchResult(mPinnedFirst + id - APP_BASE);
             else mListener.onPinnedApp(this, mPinnedFirst + id - APP_BASE);
@@ -6441,53 +6214,12 @@ public final class ControlBarView extends View {
             int index = id - WORKSPACE_BASE;
             return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
         }
-        if (id == READING_NODE) return mReading.isEmpty() ? null : mReading;
         if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
         if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
         if (!pipShown(id)) return null;
         RectF cell = new RectF();
         stripCell(id - mPipFirst, cell);
         return cell;
-    }
-
-    /**
-     * The glyphs, spoken with the exact numbers they do not draw: "Processor 42%, Memory 61%,
-     * Battery 87%, charging, Weather 21°". A reading with no number yet is left out.
-     */
-    @NonNull
-    private static String glyphsSpoken(@NonNull Context context, @NonNull ReadingGlyphs glyphs) {
-        StringBuilder out = new StringBuilder();
-        spokenPercent(context, out, ReadingKind.CPU, glyphs.cpu());
-        spokenPercent(context, out, ReadingKind.RAM, glyphs.ram());
-        spokenPercent(context, out, ReadingKind.BATTERY, glyphs.battery());
-        if (glyphs.charging() && glyphs.battery() >= 0) {
-            out.append(", ").append(context.getString(R.string.control_bar_reading_charging));
-        }
-        if (!glyphs.weather().isEmpty()) {
-            if (out.length() > 0) out.append(", ");
-            out.append(context.getString(R.string.control_bar_reading,
-                context.getString(readingLabel(ReadingKind.WEATHER)), glyphs.weather()));
-        }
-        return out.length() == 0 ? context.getString(R.string.control_bar_reading_none) : out.toString();
-    }
-
-    private static void spokenPercent(@NonNull Context context, @NonNull StringBuilder out,
-                                      @NonNull ReadingKind kind, int percent) {
-        if (percent < 0) return;
-        if (out.length() > 0) out.append(", ");
-        out.append(context.getString(R.string.control_bar_reading,
-            context.getString(readingLabel(kind)), percent + "%"));
-    }
-
-    private static int readingLabel(@NonNull ReadingKind kind) {
-        switch (kind) {
-            case CPU: return R.string.control_bar_reading_cpu;
-            case RAM: return R.string.control_bar_reading_ram;
-            case WEATHER: return R.string.control_bar_reading_weather;
-            case MEDIA: return R.string.control_bar_reading_media;
-            case BATTERY:
-            default: return R.string.control_bar_reading_battery;
-        }
     }
 
     static int toolLabel(@NonNull ControlBarTool tool) {
@@ -6550,7 +6282,6 @@ public final class ControlBarView extends View {
             for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) ids.add(ITEM_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
-            if (!mReading.isEmpty()) ids.add(READING_NODE);
             if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
         }
 
@@ -6611,7 +6342,7 @@ public final class ControlBarView extends View {
             }
             node.setClickable(true);
             node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
-            if (id == READING_NODE || itemHolds(id)) {
+            if (itemHolds(id)) {
                 // A reading's hold opens the card of every reading.
                 node.setLongClickable(true);
                 node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
@@ -6687,12 +6418,6 @@ public final class ControlBarView extends View {
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
-            if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && id == READING_NODE
-                    && !mReading.isEmpty()) {
-                mListener.onReadingHeld(ControlBarView.this, readingCell(), null);
-                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
-                return true;
-            }
             if (id == DECK_NODE && deckNodeShown()
                     && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
                     || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
@@ -6756,7 +6481,7 @@ public final class ControlBarView extends View {
 
     /** The pin node {@code id} stands for, or -1 for a node that is no pin. */
     private int pinOfNode(int id) {
-        if (id < APP_BASE || id >= READING_NODE) return -1;
+        if (id < APP_BASE || id >= BADGE_NODE) return -1;
         int local = id - APP_BASE;
         int pin = mPinnedFirst + local;
         return local < mPinnedCells.size() && pin < mPinned.size() ? pin : -1;

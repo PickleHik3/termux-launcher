@@ -97,7 +97,6 @@ public class DockFeedTest {
         values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
         values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
         values.put(feed.tint, 0x22000000);
-        values.put(feed.readingDetail, true);
         values.put(feed.statusStyle, false);
         values.put(feed.clockFace, "face");
         values.put(feed.rows, ControlBarRows.of(ControlBarFront.home(2, 0)));
@@ -111,7 +110,7 @@ public class DockFeedTest {
         values.put(feed.quickReplyEnabled, true);
         values.put(feed.modifierLooks, new DockButtonLook.State[] {null, null, null, null});
         values.put(feed.dotPackages, Collections.singleton("pkg"));
-        values.put(feed.reading, new DockFeed.Reading(true, true, true, null));
+        values.put(feed.reading, new DockFeed.Reading(true, true, true));
         values.put(feed.topShown, true);
         for (DockFeed.Slot<?> slot : feed.slots()) {
             assertTrue("a value for " + nameOf(feed, slot) + " in this test", values.containsKey(slot));
