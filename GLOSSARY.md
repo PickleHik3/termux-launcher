@@ -22,10 +22,9 @@ The row or column of letters along an edge that jumps the app list to the apps b
 letter: scrub across it and the matches show. One of the Layout editor's elements: on an edge, or
 put away in the tray. See `docs/en/Launcher_Usage.md`.
 _Avoid_: alphabet bar (the Layout editor's file names still say `alphabets`), fast scroller
-_Tiling desktop (decided 2026-11-27, not built): kept. On Home it may stand along the left, right or bottom edge, bare letters with no glass behind them. In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
-_The search slide-up rail is built (#437); the rest of this note is not._
+_Under Terl: kept. On Home it stands along the left, right or bottom edge (at the bottom it joins the bar's card). In every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's side; a letter fans its apps beside the thumb, and letting go on one opens it._
 
-**Auto** (tiling desktop, decided 2026-11-29, built in wave 1):
+**Auto** (tiling desktop):
 The one layout of every **Workspace** (ADR 0045): windows are columns in a row that scrolls sideways, a
 column full, half, a third or two thirds wide, two windows stackable in a column, plus **tab groups**
 that stand in the row like a column. A window dropped on another's centre joins it as a tab group; on
@@ -71,16 +70,16 @@ _Avoid_: edge swipe, status bar swipe, page swipe
 **Border hold**:
 A finger held still on a **window**'s left or right border for about 1.5 s pages the row once,
 with a vibration and a small `<` or `>` at that border as the hold fills. On every window kind and
-during a **carry**; a hold that moves first is a **border drag**. Decided 2026-11-24, not built.
+during a **carry**; a hold that moves first is a **border drag**.
 _Avoid_: edge hold, long-press paging
-_Tiling desktop (decided 2026-11-27, not built): the hold works on all four edges of a window, the gap between two tiles included, and moves the user one step that way (the neighbouring window, or the Workspace above or below); holding on steps again. A drag that starts on a gap at once still resizes. It is always on, with no delay, width or haptic settings; an on/off switch is added only if testing shows people need one._
+_Under Terl: the hold works on all four edges of a window, the gap between two tiles included, and moves the user one step that way (the neighbouring window, or the Workspace above or below); holding on steps again. A drag that starts on a gap at once still resizes. It is always on, with no delay, width or haptic settings; an on/off switch is added only if testing shows people need one._
 
 **Carry**:
 Moving a **Linux window** by sliding onto Move in its mark's controls (or holding Move on its pane's
 **corner tab**): the window lifts and follows the
 finger across pages (a **border hold** or a second finger's swipe pages under it), and the drop
 decides the result: over a pane or another Linux window, a split on that half; over a **Home page**,
-a **Float**; between two windows, its own window in that spot. Decided 2026-11-24, not built.
+a **Float**; between two windows, its own window in that spot.
 _Avoid_: drag and drop, move mode
 
 **Chrome**:
@@ -208,8 +207,8 @@ horizontal swipe or a tap on the **section switch**. Each page is a **section**;
 remembers the one it was left on, and Back never changes it. Upgrading installs keep their type.
 Code: `AppDrawerViewType.DEFAULT`, `AppDrawerSection`, `AppDrawerSectionPager` (the one position).
 _Avoid_: tab, page (Horizontal's pages), section index (the A–Z index, `AppDrawerSectionIndex`)
-_Tiling desktop (decided 2026-11-27, not built): the drawer and its categories stay, beside the **control bar**'s search. It opens by swiping up on Home's empty space or from an optional Drawer item in the bar's Home row; on a Workspace, the bar's search with nothing typed offers All apps first._
-_Control bar refinement (decided 2026-11-29, not built): superseded for the empty search: the **command palette** opened with nothing typed shows the user's most-used rows, All apps among them._
+_Under Terl: the drawer stays, beside the **control bar**'s search. It opens by swiping up on Home's empty space or from an optional Drawer item in the bar's Home row._
+_Under Terl: the **command palette** opened with nothing typed shows the user's most-used rows, All apps among them._
 
 **Section switch**:
 The centred capsule at the top of the **Default drawer** with the two section names; a smaller
@@ -243,7 +242,7 @@ The launcher half of the wall: the **Home pages**, left of the **Terminal**. It 
 and it is where the home press lands. Its chrome is the dock with the pinned-apps row and the A–Z
 index, the launcher status bar it shares with the Terminal, and the keyboard; it has no borders.
 _Avoid_: home screen (as a name for the whole launcher), the widgets place, Widgets page
-_Tiling desktop (decided 2026-11-27, not built): Home is the top of the **Workspace** stack, above Workspace 1; the home press goes up to it, and sideways on Home flips Home pages._
+_Under Terl: Home is the top of the **Workspace** stack, above Workspace 1; the home press goes up to it, and sideways on Home flips Home pages._
 _ADR 0015 (proposed): Home stops being a half; a **Home page** is one page kind among three, and the home press lands on the **home page**._
 
 **Home page**:
@@ -252,9 +251,8 @@ right of page 1, and the first window lies to the right of the last page. A long
 cell offers Add widget, Wallpaper and Terminal (a **Home float** here). A Home page's floats are
 pinned to it.
 _Avoid_: place, widgets page, desktop
-_Tiling desktop (decided 2026-11-27, not built): Home pages keep app icons, folders and widgets on one grid per page, rearranged in **edit mode**._
-_Tiling desktop (decided 2026-11-27, not built): on Home the **control bar**'s top row shows a dot per Home page in place of marks, the page in front lit; sliding along them flips pages._
-_Control bar refinement (decided 2026-11-29, not built): the dots become numbered segments beside the Home pill, the page in front filled; a tap on a number goes to that page._
+_Under Terl: Home pages keep app icons, folders and widgets on one grid per page, rearranged in **edit mode**._
+_Under Terl: on Home the **control bar** shows a numbered segment per Home page beside the Home pill, the page in front filled; a tap on a number goes to that page, and sliding along them flips pages._
 
 **Home exit**:
 What a home press does with a screen open over a page (ADR 0034). A screen holding unsaved changes
@@ -338,7 +336,7 @@ A whole Linux desktop the user installs and opens as one thing: XFCE, LXQt, MATE
 labwc. It is listed in the drawer with the **Linux apps**, and the apps opened inside it stay
 inside it. Under **X11 Display** it takes the **display** for as long as it runs; under **Wayland
 Display** it is one **Linux window**. A desktop made for X11 can open under either; one made for
-Wayland opens only under Wayland Display. Decided 2026-11-26.
+Wayland opens only under Wayland Display, and none is offered yet.
 _Avoid_: display (that is X11 Display or Wayland Display), session (a terminal's), desktop
 environment (too long for a row, and wrong for sway and labwc), DE, window manager (in copy)
 
@@ -347,8 +345,7 @@ One app window shown as its own **window** in the **Terminal**'s row under **Way
 beside terminal windows: the window dress, a window chip with the app's name and icon, and a **rim
 tab**. An app opens full screen in a new Linux window after the current one; the user **carries** it
 into a split or a **Float** on purpose. A dialog with a parent is drawn over its parent's window. The
-**border drag** stops at its edge, as on the display window. Decided 2026-11-24; until it is built,
-Wayland Display shows Linux windows as tabs on their own screen.
+**border drag** stops at its edge, as on the display window.
 _Avoid_: app window (confusable with Android apps), Wayland window, X11 window
 
 **Managed wallpaper**:
@@ -406,20 +403,20 @@ Home wears the normal shared layout (or its **Home layout**) whatever minimal sa
 is on edits the **minimal layout**. Full behaviour in
 `project-docs/reference/launcher/gestures-and-style.md`.
 _Avoid_: full screen, focus mode, zen mode, zen view
-_Tiling desktop (decided 2026-11-27, not built): retires; full screen hides the bar for one window, and Settings keeps only the choice of using Terl as a home screen or as a terminal._
+_Under Terl: full screen hides the bar for one window._
 
 **Notice**:
 The one transient message in the app, on a pill centred at the top of the screen, inside the
 terminal's rim while a terminal is on screen. Replaces stock toasts.
 _Avoid_: toast, pill (that is the dictation card), banner, chip
-_Tiling desktop (decided 2026-11-27, not built): Terl's own messages are a small glass pill that drops from the top for about two seconds, with Undo when the action can be undone; it never covers the **control bar**._
+_Under Terl: Terl's own messages are a small glass pill that drops from the top, held longer the more it says and longest when it offers Undo._
 
 **Orientation**:
 Portrait or landscape. The shared layout has one version per orientation (and per layout variant,
 see Minimal mode); appearance is never per orientation. Home's grid has its own columns and rows per
 orientation, while its widgets keep one layout (ADR 0020 §13).
 
-**Control bar** (tiling desktop, decided 2026-11-27, built; the code's name for the **Dock**):
+**Control bar** (tiling desktop; the code's name for the **Dock**):
 The launcher's one bar at the bottom of every place, Home included, riding on the keyboard when it
 is up. It holds where you are (the Workspace number and a **mark** per window; slide along them to
 change window, tap the place for the **Switcher**, hold for **Overview**), the tools for what is in
@@ -433,19 +430,19 @@ The word on screen and in the docs is **Dock** (ADR 0038's name was provisional 
 calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
 `TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
-_Tiling desktop (decided 2026-11-27, not built): one floating glass card in every place; its Margin can go to 0, which makes it flush with square bottom corners. Superseded 2026-12-05: the Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the windows._
+_Under Terl: the Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the windows._
 _Dock layouts (ADR 0051): what the bar holds is no longer fixed: it shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them, not a row beside it._
-_Tiling desktop (decided 2026-11-27, not built): app icons carry a notification dot (no count) here, on Home, in the drawer and in search; holding an icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
+_Under Terl: app icons carry a notification dot (no count) here, on Home and in the drawer; holding a pinned icon shows its notifications above it, with quick reply where the app offers one. On phones with three-button navigation the bar sits above Android's buttons._
 
 **Command palette**:
 The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and open windows in one ranked list, where a leading `>` keeps only the actions. There is one palette: under Terl it opens inside the **control bar**, whose glass grows upward to hold it; without Terl it stands on its own glass above the dock and the keyboard. Its results are one column of rows with the search line on the card's bottom edge, beside the keyboard, the best match on it and the rest stacked upward (decided 2026-12-08; the search line moved from the top edge 2026-12-09); with nothing typed the rows are the most-used ones, under the **Glance line**: **Glance**'s reading on one line (date and weather at the start, the one item at the end), which a hold offers to hide (`GlanceReading`, the one reading the widget and the line share). Its rows follow the place in front: terminal actions only with a terminal window in front, Home's rows (Add widget) only on Home. `bar.search` and `app.command_palette` are two ids for it. In code `TerminalCommandPaletteController` (one presentation; the older terminal and Home presentations and their keycap strip were removed 2026-12-02).
 _Avoid_: command dock, search sheet, launcher search, keycap strip
 
-**App deck** (control bar refinement, decided 2026-11-29, not built):
+**App deck** (tiling desktop):
 The inset glass plane in the **control bar** on Home that holds the pinned apps, with their reflections on it.
 _Avoid_: dock, apps row, tray
 
-**App page** (control bar refinement, decided 2026-11-29, not built):
+**App page** (tiling desktop):
 One screenful of the **app deck**'s pinned apps; a sideways swipe on the deck flips app pages, shown by a rail under it, apart from the **Home page** in front.
 _Avoid_: dock page, Home page (a different thing)
 
@@ -514,7 +511,7 @@ number) or **Minimal** (a caption over a meter for CPU, Memory and GPU, the weat
 temperature, a battery that fills). Replaces Calm | Expressive and Glyphs | Values.
 _Avoid_: status style, readings look, Calm, Expressive
 
-**Navigation mode** (tiling desktop, decided 2026-11-27, not built):
+**Navigation mode** (tiling desktop):
 A mode, entered from the **control bar**, in which windows take no input: one finger slides over the
 whole stack of Home and Workspaces as one picture, and a long press on a window picks it up to drop
 it in a new place.
@@ -533,8 +530,8 @@ strip, a row of session cards for each **Workspace** that holds several sessions
 for saved sessions. It replaced the sessions manager and Edit pages (#360). Spec: `project-docs/active/overview-2026-11-24.md`.
 Code: `com.termux.app.overview`.
 _Avoid_: page overview, Edit pages, sessions manager, sessions drawer, sessions panel, recents, switcher (the **Switcher** is the four-arrow button's thumb switcher)
-_Tiling desktop (decided 2026-11-27, not built): Overview shows the stack, one row each for Home and every **Workspace**, a small card per window; a card dragged to another row moves the window there, onto another card makes them tabs. Opened by holding the **control bar**._
-_Tiling desktop (decided 2026-11-27, not built): saved Workspaces are managed only here: a Workspace's menu has Save; the Saved row lists them, a tap loads one, a hold offers Rename, Delete and Open at start. Settings has nothing for them._
+_Under Terl: Overview shows the stack, one row each for Home and every **Workspace**, a small card per window; a card dragged to another row moves the window there, onto another card makes them tabs. Opened by holding the **control bar**._
+_Under Terl: saved Workspaces are managed only here: a Workspace's menu has Save; the Saved row lists them, a tap loads one, a hold offers Rename, Delete and Open at start. Settings has nothing for them._
 
 **Page**:
 One full-screen stop on the **wall**: a **Home page** or a **window**, each with a **page kind**, a **side**, a **rest** and its own **front** and **back** handling. Appearance is one look for
@@ -587,7 +584,6 @@ Their border is the shared rim; only the focused pane of a split wears the activ
 asking for the user (bell, blocked agent, progress error) glows in the attention colour until focused.
 Under the Floating **Style** each pane of a split is its own card with Margin's air between; under
 Docked each pane is its own rounded insert, with Margin's gutter of frame glass between them.
-_Tiling desktop (decided 2026-11-27, not built): the word retires; every shell is a **window** of its own, and a split is windows side by side in a **Workspace**._
 _Action set (ADR 0054, 2026-12-08): Pane is the word under Terl too: one shell or Linux app (the code's `TilingWindow`, the tile). Action ids say `pane.*`._
 
 **Parallax**:
@@ -599,7 +595,7 @@ _Avoid_: wallpaper scroll, wall motion, Drift
 **Home view**:
 The screen-sized part of a **managed wallpaper** that Home page 1 shows at rest, and that the lock
 screen shows. The user frames it in the wallpaper picker; every other page's view is measured
-from it, to its right and, for the AI page, to its left. Decided 2026-11-29 (ADR 0047), not built.
+from it, to its right and, for the AI page, to its left (ADR 0047).
 _Avoid_: crop, safe area, focus area
 
 **Quick reply** (tiling desktop, 2026-11-29):
@@ -610,18 +606,18 @@ lines and the reply field, typed with the launcher's own keyboard. Sideways move
 previous conversation, Send replies and closes; Back, a tap outside or a swipe down closes with no
 change. A sheet.
 _Avoid_: reply popup, notification card (the held icon's slab)
-_Dock layouts (decided 2026-12-03, ADR 0051, not built): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
+_Dock layouts (ADR 0051): a swipe up anywhere on the bar no longer opens it; it opens from a swipe up on an app icon that shows a notification._
 
 **Reach**:
 The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
 room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side
-with no reach does not move that way. Decided 2026-11-29 (ADR 0047), not built.
+with no reach does not move that way (ADR 0047).
 _Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
 
 **Framing**:
 Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
 and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,
-Video and a photo under a Shader. Decided 2026-11-29 (ADR 0047), not built.
+Video and a photo under a Shader (ADR 0047).
 _Avoid_: cropping (nothing the user sees is cut to the screen; the picture keeps its reach)
 
 **Pinned notification**:
@@ -661,7 +657,7 @@ A named set of sessions, windows, splits and working directories kept under `~/.
 and loaded back as new shells. Overview's Saved row lists them; a card's Save adds one.
 _Avoid_: workspace, saved workspace, durable workspace (the files and `launcherctl` keep the old
 name; prose and Overview do not)
-_Tiling desktop (decided 2026-11-27, not built): sessions retire; a saved set is a saved **Workspace** (its windows, layout and working directories; Linux apps open again)._
+_Under Terl: sessions retire; a saved set is a saved **Workspace** (its windows, layout and working directories; Linux apps open again)._
 
 **Session**, **window**:
 The terminal's own layers: a session holds windows, and a window holds a tree of **panes**. A window
@@ -670,8 +666,8 @@ window**. New windows (Ctrl+Alt+C, a Terminal=true Linux app, Terminal from Home
 the current one. Each pane runs its own shell, which is a `TerminalSession` in code; that is the
 code's word for a pane's shell, not for a session. See `project-docs/reference/terminal/split-panes.md`.
 _Avoid_: tab (for a window), terminal (for a pane), column (Niri's word; in prose say window)
-_Tiling desktop (decided 2026-11-27, not built): a **window** is one shell or one Linux app, the same kind of tile either way, and windows belong to a **Workspace**, not to a session. When a dwindle split would leave a window too small to use, the new window joins the window in focus as a tab._
-_Tiling desktop (decided 2026-11-27, not built): a window carries no title bar or handle, only its name in a very thin strip along its top edge that answers no touch; its actions (float, full screen, move to a Workspace, tab, stack, close) are on its **mark** in the bar, held. Dragging the mark moves the window. A window opens from the bar's search into the current Workspace, after the window in focus._
+_Under Terl: a **window** is one shell or one Linux app, the same kind of tile either way, and windows belong to a **Workspace**, not to a session. When a split would leave a window too small to use, the new window starts a **bay** of its own._
+_Under Terl: a window wears a thin **titlebar** along its top edge with its name or tabs, and the **window pill**'s buttons at its right._
 _Action set (ADR 0054, 2026-12-08): the multiplexer has three words, **Workspace**, **Window** and **Pane**. Session is no user word; a Terl window is a bay, and what the lines above call a Terl window is a pane._
 
 **Side**:
@@ -763,7 +759,7 @@ own; the terminal has its own background (ADR 0031). AGENTS.md's "Hit every surf
 more broadly, for every path a change has to cover.
 _Avoid_: panel, layer, widget (for the Widgets element say "the Widgets surface")
 _ADR 0031 (accepted, not yet built): as built every element holds every look property, per kind of page._
-_Tiling desktop (decided 2026-11-27, not built): the surfaces are the **control bar**, the keyboard, **windows** (every kind wears one card), the sheets (search, the drawer, the Workspace list, Overview, menus, notices) and the Home widgets; the status bar and the dock retire._
+_Under Terl: the surfaces are the **control bar**, the keyboard, **windows** (every kind wears one card), the sheets (search, the drawer, Overview, menus, notices) and the Home widgets._
 
 **Switcher** (tiling desktop, decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
@@ -777,7 +773,7 @@ accent. Every pill stands on the physical surface. A tap on a pill or a stop goe
 dragged up carries its window to a place on the same map. It replaced the Workspace list. Spec:
 `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
 (`SwitcherMap` lays the map out).
-_Workspace navigation (decided 2026-12-09; the flick is built and the joystick is gone, its hold opening today's Overview; the rest is not): the map retires too. A hold raises **Overview** in the command palette's frame, one row per Workspace with every window drawn small across it; a slide picks a Workspace, lifting goes, and the + row is the only way to make a Workspace._
+_Workspace navigation (2026-12-09): the joystick is gone, and its hold opens **Overview**. Planned, not built: the map retires and Overview opens in the command palette's frame (`project-docs/active/workspace-navigation-2026-12-09.md`)._
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
@@ -788,7 +784,7 @@ from a key navigates. The apps row keeps quick reply and page flips, and so do t
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
-**Bay** (tiling desktop, decided 2026-11-30, built on feat/tiling-wall):
+**Bay** (tiling desktop):
 One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the
 phone rests on exactly one. A new window from the keys splits the focused one along its longer side
 until the bay holds three (four in a bay wider than tall); the next opens a full-screen bay to the
@@ -909,7 +905,7 @@ row it is a tab shape; where nothing can land it sits on the window's own slot. 
 landing places. Spec: `project-docs/active/landing-frame-2026-12-07.md`.
 _Avoid_: drop zone, lit zone, ghost, drop preview
 
-**Tab group** (tiling desktop, decided 2026-11-29, built in wave 1):
+**Tab group** (tiling desktop):
 Several **windows** sharing one tile in **Auto**'s row, one shown at a time, its tabs on the left of the
 **titlebar** (icon and short name per tab, the shown one lit). Made by dropping a window on another's centre;
 a tab is reordered by dragging it along the row and leaves by being dragged out or by leader+G. Tabs
@@ -960,14 +956,14 @@ One of the six named layers of the launcher's window, back to front: ground (wal
 _Avoid_: layer (on its own), z-level, overlay
 _Built so far: every top-level view stands in a layer's host (ground, chrome, sheets inside the launcher's shell; editor and notices beside it), runtime views join their host through `WindowLayers`, and `bringToFront` is gone. The shell's body holds the pages and, until the stacks move, the chrome laid out against them; elevation orders nothing but the A-Z row and the edge stacks, which the row rebuild (#260) replaces; every other elevation draws a shadow (ADR 0028)._
 
-**Window picture** (tiling desktop, decided 2026-11-29, not built):
+**Window picture** (tiling desktop):
 A scaled-down still of a **window**, taken when the user leaves it (and for the windows on screen when
 the **Switcher** or **Overview** opens), kept in one store with a byte budget (`WindowPictureStore`) and
 shown on the window's card inside a border that glows for focus or under the finger. A window with no
 picture yet shows its schematic card. Not live. Spec: `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`.
 _Avoid_: thumbnail, screenshot, live preview, still (a page still is the wall's)
 
-**Workspace Trackpad mode** (tiling desktop, decided 2026-11-29, not built):
+**Workspace Trackpad mode** (tiling desktop):
 A mode of the whole **Workspace**, turned on from the **control bar** or `mouse.toggle` and left the same
 way or by Esc (ADR 0046): one cursor drawn over every window, moved by a finger anywhere in the
 Workspace; the window under it gets clicks, drags and scrolls (Linux windows as pointer events,
@@ -1015,7 +1011,7 @@ page, the others wait in that Workspace's row in **Overview**, and choosing one 
 "Workspace" in Overview's + card and menus.
 _Avoid_: Terminal page (the old kind), window (that is a pane tree inside a session), tab,
 saved workspace (that is **Saved sessions**)
-_Tiling desktop (decided 2026-11-27, not built): a Workspace is one numbered screen of **windows** (shells and Linux apps alike) arranged by its own layout. Workspaces are stacked one above another, with an empty one always waiting at the end: sideways moves among a Workspace's windows, up and down moves between Workspaces. Every Workspace is laid out by **Auto** (ADR 0045: each window a column the screen's width or half of it, windows stackable within a column, tab groups standing in the row like a column); there is no layout to switch to. A column's width is dragged freely; a double tap on the gap snaps it to the nearest preset._
+_Under Terl: a Workspace is one numbered screen of **windows** (shells and Linux apps alike) arranged by its own layout. Workspaces are stacked one above another, with an empty one always waiting at the end: sideways moves among a Workspace's windows, up and down moves between Workspaces. Every Workspace is laid out by **Auto** (ADR 0045: each window a column the screen's width or half of it, windows stackable within a column, tab groups standing in the row like a column); there is no layout to switch to. A column's width is dragged freely; a double tap on the gap snaps it to the nearest preset._
 
 **Workspace place** (ADR 0052; `workspaces.place`):
 Where the **Workspaces** sit against Home: Below Home (the default) or Beside Home. Below, up and
@@ -1029,12 +1025,12 @@ A page showing the one X display, either unbound (the screen as it is) or bound 
 which landing on it raises (and launches). Landing starts the display when it is not running. Any
 number; it takes no Floats and no drops.
 _Avoid_: display window (the retired row window), X11 page
-_Tiling desktop (decided 2026-11-27, not built): the page kind retires; the X11 Display is a **window** like any other (usually full screen in a Workspace of its own). The Assistant is no window: under Terl it is the **AI page** (ADR 0043, 2026-11-28)._
+_Under Terl: the page kind retires; the X11 Display is a **window**, held full size in the **Display place** (ADR 0055). The Assistant is no window: under Terl it is the **AI page** (ADR 0043)._
 
 **Float**:
 A session window floating over a Home page or a Terminal page window, with one titlebar and chip.
 A floating pane is lifted into a Float pinned to its window.
-_Tiling desktop (decided 2026-11-27, not built): a Float belongs to one **Workspace** or one **Home page** and sits above its tiles; Pin keeps it showing on every Workspace._
+_Under Terl: a Float belongs to one **Workspace** or one **Home page** and sits above its tiles; Pin keeps it showing on every Workspace._
 _Avoid_: Home float (the narrower old word), floating pane
 
 **Carry**:
@@ -1115,7 +1111,7 @@ _ADR 0031 (accepted, not yet built): goes; no look value is held for a page or a
 How pages move past each other on the wall: Slide, Depth, Fade or Stack, one setting for
 every page move (Home ⇄ Home, a **Crossing**, window ⇄ window). A live Display page always slides.
 _Avoid_: page effect, swipe animation
-_Tiling desktop (decided 2026-11-27, not built): there is no choice; the stack has one motion made for it, and Android's Remove animations turns it into a quick fade._
+_Under Terl: there is no choice; the stack has one motion made for it, and Android's Remove animations turns it into a quick fade._
 
 **Own value**:
 A look value a surface holds for itself in place of **Global**'s: the Opacity or the Blur of the
@@ -1124,7 +1120,7 @@ Global clears it; the **reset arrow** does.
 _Avoid_: cell (the look grid's earlier word; a **Cell** is a page's stretch of the wall), override,
 detached value
 _ADR 0031 (accepted, not yet built): as built a value is a cell of the look grid, keyed `look.<property>[.<element>][@kind:<kind>]`, read element on the kind, element everywhere, every element (the "all glass" scope, shown as Global since #482) on the kind, then Global; every element has a cell for every property._
-_Tiling desktop (decided 2026-11-27, not built): only the **control bar**, the keyboard and **windows** may hold one; the sheets and the Home widgets always wear the Look. It is cleared by Follow Global on its dot (the reset arrow retires), by picking any Look after Terl asks, or by `follow` in **terl.conf**._
+_Under Terl: only the **control bar**, the keyboard and **windows** may hold one; the sheets and the Home widgets always wear the Look. It is cleared by Follow Global on its dot, by picking any Look after Terl asks, or by `follow` in **terl.conf**._
 
 **Scope chip**:
 The two chips at the top of every Appearance card: **Where it applies** (Everywhere | Home pages,
@@ -1297,7 +1293,7 @@ stops: Clear, Mist, Tint, Solid and Custom. A surface's own slider moves the Loo
 itself; Custom is never a gate. One Look covers every page and both orientations (ADR 0031).
 _Avoid_: theme (the light, dark and black scheme is separate), preset, skin
 _ADR 0031 (accepted, not yet built): as built Home and the Terminal each hold a Look of their own (ADR 0013)._
-_Tiling desktop (decided 2026-11-27, not built): chosen from a filmstrip of named Looks swiped one at a time, full size on the live desktop: the shipped Looks, three made from the wallpaper, and Custom at the end, which sets Opacity and Blur for every surface and keeps its values while other Looks are tried. Picking any Look puts every surface on it, asking first if one holds an **own value**. There is no five-stop slider._
+_Under Terl: chosen from a filmstrip of named Looks swiped one at a time, full size on the live desktop: the shipped Looks, and Custom at the end, which sets Opacity and Blur for every surface and keeps its values while other Looks are tried. Picking any Look puts every surface on it, asking first if one holds an **own value**. There is no five-stop slider._
 
 **Material palette**:
 The colours the launcher takes from the system's Material roles, from the wallpaper or from a colour
@@ -1359,9 +1355,9 @@ Discard drop the draft, Done saves it once, and a look set from outside while th
 opens on that door's object.
 _Avoid_: Edit Home & looks, Edit look (the doors' old names), surface editor, look editor, Look page, Layout page (the 2026-10-24 merge removed the pages), style editor
 _ADR 0031 (accepted, not yet built): as built the editor edits the half the frame shows, marks an own value with a coloured dot and resets it from the card's menu._
-_Tiling desktop (decided 2026-11-27, not built): replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once and stays; Undo steps back and Revert drops everything since edit mode opened. There is no draft and no unsaved-changes dialog; the one exception is a new wallpaper picture, which is set on Done (ADR 0052)._
+_Under Terl: replaced by **edit mode** on the live desktop, with no scaled frame: every surface shows a faint outline, a tap raises its card low on the screen, and the stack still moves while editing. Every change applies at once; Undo steps back and Revert drops everything since edit mode opened. Leaving with changes asks whether to keep them (ADR 0052)._
 
-**Edit mode** (tiling desktop, decided 2026-11-27, built; one edit mode 2026-12-05, ADR 0052):
+**Edit mode** (tiling desktop, ADR 0052):
 The live desktop with every **thing** outlined, for changing how it looks and where it sits. One
 edit mode covers what were four: surface cards, widget editing, the **Dock editor** and the
 wallpaper picker. Its rule is **tap the thing**: a tap selects the smallest thing under the finger
@@ -1518,7 +1514,7 @@ in a surface card's header that surface, and in the Global card's header every s
 asking once.
 _Avoid_: source dot (the earlier coloured mark), Reset this row
 _ADR 0031 (accepted, not yet built)._
-_Tiling desktop (decided 2026-11-27, not built): replaced by the own-value dot: a row's value shows a hollow ring while it follows **Global** and a filled dot when it is the surface's own; a tap on the dot offers Follow Global. In **edit mode** a surface holding an own value carries the dot on its outline too._
+_Under Terl: replaced by the own-value dot: a row's value shows a hollow ring while it follows **Global** and a filled dot when it is the surface's own; a tap on the dot offers Follow Global._
 
 **Corner tab**:
 The small control strip revealed by holding a page's corner. On a Home page it carries Appearance,
@@ -1558,7 +1554,7 @@ row, sizes are rows on the cards, a hidden bar waits in the stack beside the fra
 editor edits the orientation the phone is in (turn the phone for the other). The session
 underneath keeps the name in code (`LayoutEditorController`, `LayoutEditorPlan`).
 _Avoid_: Layout page, Layout tab, Layout mode, Layout (as the name of a door; the door is Appearance)
-_Tiling desktop (decided 2026-11-27, not built): retires with the dock and the status bar; what is still placed or sized (the bar's rail side, the keyboard's height) is changed in **edit mode**._
+_Under Terl: what is still placed or sized (the bar's rail side, the keyboard's height) is changed in **edit mode**._
 
 **Layout canvas**:
 Retired 2026-10-26 with Layout mode: the scaled model of a page's layout (`LayoutCanvasView`,
@@ -1843,9 +1839,9 @@ Change (old and new value) or a Refusal (the reason and the allowed values). Sto
 it reads and writes the stores and keys the settings already use. Its index (lookup by id, titles,
 complaint phrases) builds only when something asks for it, never at start-up.
 _Avoid_: settings service, config (the file and the command are faces of it, not the source)
-_Tiling desktop (decided 2026-11-27, not built): Settings holds behaviour only, grouped by place (Home, Workspace, AI, Keyboard & input, System; round 3 of 2026-11-28, replacing the first seven groups). Anything that can be seen is changed where it is, in **edit mode**. While Terl is used as a terminal, Home's settings and cards are hidden and one line in their place says Home is off, with Change; search still finds them with that note. Settings opens on its search field, then the groups, each one page, no page deeper than two levels; a Changed filter lists every setting moved from its default, each with its reset. Settings search reaches every row and every edit-mode control, and **terl.conf** lists the same settings._
+_Under Terl: Settings holds behaviour only, grouped by place (Home, Gestures, Workspace, AI, Keyboard & input, System). Anything that can be seen is changed where it is, in **edit mode**. While Terl is used as a terminal, Home's settings and cards are hidden and one line in their place says Home is off, with Change; search still finds them with that note. Settings opens on its search field, then the groups, each one page, no page deeper than two levels; a Changed filter lists every setting moved from its default, each with its reset. Settings search reaches every row and every edit-mode control, and **terl.conf** lists the same settings._
 
-**terl.conf** (tiling desktop, decided 2026-11-27, not built):
+**terl.conf** (tiling desktop):
 The text form of every setting, `~/.config/terl/terl.conf`, one `id = value` per line with comments
 allowed, using the **settings registry**'s ids. Saving it applies it once, all of it or none: a line
 that cannot be read, or a setting that refuses its value, shows a notice and changes nothing. The
@@ -1856,14 +1852,14 @@ control offers Copy as config, Export writes the whole file, and launcherctl rea
 same ids.
 _Avoid_: kitty.conf, termux.properties (other files), preferences file
 
-**Terl key** (tiling desktop, decided 2026-11-27, not built):
+**Terl key** (tiling desktop):
 A key of Terl's own that no app ever receives, the default **leader**, marked by Terl's glyph. On the
 launcher keyboard it is a north-east swipe on Ctrl (a plain tap is still Ctrl): swiping and letting go
 makes the next key a chord, swiping and holding slides out the hint card of the current bindings. A
 hardware keyboard has none; there Ctrl+Alt plays its part.
 _Avoid_: Super, Meta, Windows key (Android takes those from hardware keyboards; Meta is an ordinary key apps receive)
 
-**Leader** (tiling desktop, decided 2026-11-27, not built):
+**Leader** (tiling desktop):
 What starts every desktop binding: the **Terl key**, Ctrl+Alt, or a custom combination of two or more
 keys, chosen in Settings > Keys & keyboard. A leader of modifiers alone is held while the key is
 pressed; one that includes a normal key is a **prefix**, pressed and let go before the key. Bindings
@@ -1872,14 +1868,14 @@ Terl takes a leader chord only when it is bound; anything else goes to whatever 
 screen.
 _Avoid_: modifier (one key; a leader may be two), Super key, hotkey prefix
 
-**Edit keys** (tiling desktop, decided 2026-11-27, not built):
+**Edit keys** (tiling desktop):
 Select all, Cut, Copy and Paste on the launcher keyboard, as south-east swipes on A, X, C and V. Each
 means the action wherever it is used: a terminal copies its selection and pastes as a terminal does, a
 Linux window gets the app's own chord (its paste following the app's Paste shortcut), a text field
-edits as Android does.
+edits as Android does. Only the QWERTY layout carries them so far.
 _Avoid_: Ctrl+C keys (in a terminal Ctrl+C stops the program), clipboard keys (the clipboard history is Alt's swipe)
 
-**Hint card** (tiling desktop, decided 2026-11-27, not built):
+**Hint card** (tiling desktop):
 A small glass card on the first Home that teaches one gesture where it is done (hold the bar for
 **Overview**, slide along the marks, hold empty Home for **edit mode**) and leaves once the user has
 done it. There is no tour; Settings > System > Tips brings the cards back.
