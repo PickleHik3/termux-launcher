@@ -2006,7 +2006,6 @@ public final class ControlBarView extends View {
                     case AZ:
                         // The letters turn with the column: they run down its cells.
                         mAzItem.set(x, span.from, right, span.to);
-                        mAzItemVertical = true;
                         break;
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
@@ -2129,7 +2128,6 @@ public final class ControlBarView extends View {
                 if (mButtonRows.staged()) mAzStage.set(from, top, to, bottom);
                 else {
                     mAzItem.set(from, top, to, bottom);
-                    mAzItemVertical = false;
                 }
                 break;
             default:
@@ -3708,7 +3706,6 @@ public final class ControlBarView extends View {
         mStageRowRects.clear();
         mAzStage.setEmpty();
         mAzItem.setEmpty();
-        mAzItemVertical = false;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
         // Every layout stands on its grid; an empty one places nothing (no room).
@@ -4257,8 +4254,6 @@ public final class ControlBarView extends View {
     private final RectF mAzStage = new RectF();
     /** The A-Z item's cells where the grid placed them, view px; empty when none is placed (or the board is staged). */
     private final RectF mAzItem = new RectF();
-    /** Whether the item runs down a rail's column: its letters turn with it. */
-    private boolean mAzItemVertical;
     @Nullable private Paint mAzStagePaint;
 
     /** Who is told the item was placed (the letters' view follows it). */
@@ -4275,11 +4270,6 @@ public final class ControlBarView extends View {
     @NonNull
     RectF azItem() {
         return mAzItem;
-    }
-
-    /** Whether the item runs down a rail's column. */
-    boolean azItemVertical() {
-        return mAzItemVertical;
     }
 
     /** The strip as the editor's board draws it: the letters in the band, a miniature of the real strip. */

@@ -957,11 +957,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (row.getTranslationX() != item.left) row.setTranslationX(item.left);
     }
 
-    /** Whether the item runs down a rail's column (its letters turn with it). */
-    public boolean azItemVertical() {
-        return mView.azItemVertical();
-    }
-
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
     void setAzRowListener(@Nullable Runnable listener) {
         mAzRowListener = listener;

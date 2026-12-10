@@ -14384,7 +14384,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean joined = terlAzJoinsBar();
         // Beside a rail the item runs down its column: the bar is docked on the rail's side, and
         // the fan opens away from it.
-        if (joined && !wantHost && !tabShown && mControlBar != null && mControlBar.azItemVertical()) {
+        if (joined && !wantHost && !tabShown && com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation())) {
             edge = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
                 mPreferences == null ? null : mPreferences.getTerlBarRailSide())
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
