@@ -116,7 +116,6 @@
     <string name="dock_item_text_size">Text size</string>
     <string name="dock_item_clock">Clock</string>
     <string name="dock_item_media">Now playing</string>
-    <string name="dock_editor_block_search">Search field</string>
 
     <!-- The New text and Combination cards. -->
     <string name="dock_editor_card_text">New text</string>

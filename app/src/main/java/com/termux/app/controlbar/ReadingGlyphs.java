@@ -57,7 +57,8 @@ public final class ReadingGlyphs {
         int batteryStep = stepOf(battery);
         boolean changed = cpuStep != mCpuStep || ramStep != mRamStep || batteryStep != mBatteryStep
             || charging != mCharging || !text.equals(mWeather)
-            || ((mValues || mItems) && (cpu != mCpu || ram != mRam || battery != mBattery));
+            || ((mValues || mItems) && (cpu != mCpu || ram != mRam || battery != mBattery))
+            || toneMoved(cpu, ram, battery, charging);
         if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
         if (ram != mRam) mRamText = ReadingDetail.text(ram);
         if (battery != mBattery) mBatteryText = ReadingDetail.text(battery);
@@ -70,6 +71,16 @@ public final class ReadingGlyphs {
         mRamStep = ramStep;
         mBatteryStep = batteryStep;
         return changed;
+    }
+
+    /**
+     * Whether a glyph's colour turns: its tone reads the exact percent (Memory amber at 90, not at
+     * the step holding 88), so a move inside a step can cross a threshold.
+     */
+    private boolean toneMoved(int cpu, int ram, int battery, boolean charging) {
+        return ReadingGlyphTone.loadRole(cpu) != ReadingGlyphTone.loadRole(mCpu)
+            || ReadingGlyphTone.memoryRole(ram) != ReadingGlyphTone.memoryRole(mRam)
+            || ReadingGlyphTone.batteryRole(battery, charging) != ReadingGlyphTone.batteryRole(mBattery, mCharging);
     }
 
     /**

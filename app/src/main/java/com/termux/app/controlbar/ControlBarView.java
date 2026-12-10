@@ -6173,7 +6173,17 @@ public final class ControlBarView extends View {
         if (isItemNode(id)) {
             StatusItemCells.Cell item = itemOfNode(id);
             if (item == null) return false;
-            tapItem(item, item.rect.centerX(), item.rect.centerY());
+            // The item's own tap, aimed at no part of it: Now playing plays or pauses, the
+            // notifications open as a list, a reading's card stands at the item.
+            mItemTouched = item;
+            com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+            if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+                DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
+            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+                mListener.onNotifications(null);
+            } else {
+                tapItem(item, item.rect.centerX(), item.rect.centerY());
+            }
             return true;
         }
         if (id == RUN_MORE_NODE) nextRunPage();

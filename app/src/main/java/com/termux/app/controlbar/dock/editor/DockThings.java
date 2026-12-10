@@ -1176,8 +1176,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         int ink = DockEditorLook.ink(context);
         android.graphics.drawable.Drawable glyph = null;
         if (item.isBlock()) {
-            glyph = androidx.core.content.ContextCompat.getDrawable(context,
-                item.block() == DockBlock.PINNED_APPS ? R.drawable.ic_rl_apps : R.drawable.ic_rl_home);
+            glyph = androidx.core.content.ContextCompat.getDrawable(context, item.block().glyphRes());
         } else if (item.button().label() != null && !item.button().label().isEmpty()) {
             return null;
         } else if (item.button().tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {

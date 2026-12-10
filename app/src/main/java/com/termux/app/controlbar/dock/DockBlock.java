@@ -1,40 +1,113 @@
 package com.termux.app.controlbar.dock;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+
+import com.termux.R;
+import com.termux.app.controlbar.ReadingKind;
 
 /**
  * The wide things of a Dock layout that have their own behaviour and are placed like a button
  * (spec "Buttons and blocks"). Search and the four-arrow Navigation are not blocks: they are Action
  * buttons ({@code search}, {@code navigation}). {@link #id()} is the name in a row line.
+ *
+ * <p>Each kind is stated once, here: its saved name, its least width, its names, its glyph, how
+ * tall it may stand and what it reads. Everything that asks about a kind (the editor's names and
+ * tiles, the limits' sentences, the popover a tap opens, which feeds run) reads it from here, so a
+ * new kind is one line and {@code DockBlockKindsTest} fails when a piece is missing.
  */
 public enum DockBlock {
     /** The app deck: one shared block, the same pins, pages and folders wherever it is placed. */
-    PINNED_APPS("apps", 3),
+    PINNED_APPS("apps", 3, new Kind("Pinned apps", R.string.dock_editor_block_apps, R.drawable.ic_rl_apps)
+        .tallAsRows()),
     /** The A-Z strip; a row holding only this is not counted toward the row limit. */
-    AZ("az", 1),
+    AZ("az", 1, new Kind("A-Z strip", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
     /** The place chip: the Workspace number with its window dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
-    PLACE("chip", 1),
+    PLACE("chip", 1, new Kind("place chip", R.string.dock_editor_block_place, R.drawable.ic_rl_home)
+        .tallAsRows().status()),
     /** The window marks (a dot per Home page on Home). */
-    MARKS("marks", 2),
+    MARKS("marks", 2, new Kind("marks", R.string.dock_editor_block_marks, R.drawable.ic_ms_more_horiz)
+        .status()),
     /** The processor's load. */
-    CPU("cpu", 1),
+    CPU("cpu", 1, new Kind("CPU", R.string.dock_item_cpu, R.drawable.ic_reading_cpu_outline)
+        .sized().reads(ReadingKind.CPU)),
     /** The memory in use. */
-    MEMORY("memory", 1),
-    /** The graphics processor's load. */
-    GPU("gpu", 1),
+    MEMORY("memory", 1, new Kind("memory", R.string.dock_item_memory, R.drawable.ic_reading_ram_outline)
+        .sized().reads(ReadingKind.RAM)),
+    /** The graphics processor's load: its card is the processor's page. */
+    GPU("gpu", 1, new Kind("GPU", R.string.dock_item_gpu, R.drawable.ic_ms_speed)
+        .sized().reads(ReadingKind.CPU)),
     /** The battery's charge. */
-    BATTERY("battery", 1),
+    BATTERY("battery", 1, new Kind("battery", R.string.dock_item_battery, R.drawable.ic_reading_battery_outline)
+        .sized().reads(ReadingKind.BATTERY)),
     /** The weather: its glyph and the temperature. */
-    WEATHER("weather", 1),
+    WEATHER("weather", 1, new Kind("weather", R.string.dock_item_weather, R.drawable.ic_reading_cloud)
+        .sized().reads(ReadingKind.WEATHER)),
     /** The mark that notifications wait. */
-    NOTIFICATIONS("notifications", 1),
+    NOTIFICATIONS("notifications", 1, new Kind("notifications", R.string.dock_item_notifications, R.drawable.ic_rl_bell)
+        .sized().item()),
     /** The terminal's text size, stepped by a tap. */
-    TEXT_SIZE("text_size", 1),
+    TEXT_SIZE("text_size", 1, new Kind("text size", R.string.dock_item_text_size, R.drawable.ic_dk_font_size_toggle)
+        .item()),
     /** The time. */
-    CLOCK("clock", 2),
+    CLOCK("clock", 2, new Kind("clock", R.string.dock_item_clock, R.drawable.ic_ms_schedule)
+        .sized().item()),
     /** What is playing. */
-    MEDIA("media", 2);
+    MEDIA("media", 2, new Kind("Now playing", R.string.dock_item_media, R.drawable.ic_ms_music_note)
+        .sized().reads(ReadingKind.MEDIA));
+
+    /**
+     * What a kind is, beside its saved name and least width. Built once per constant above; read
+     * through the block's own methods.
+     */
+    static final class Kind {
+        @NonNull final String title;
+        @StringRes final int name;
+        @DrawableRes final int glyph;
+        boolean tallAsRows;
+        boolean sized;
+        boolean status;
+        boolean item;
+        @Nullable ReadingKind page;
+
+        Kind(@NonNull String title, @StringRes int name, @DrawableRes int glyph) {
+            this.title = title;
+            this.name = name;
+            this.glyph = glyph;
+        }
+
+        /** As many lines tall as the Dock shows rows with the keyboard down. */
+        Kind tallAsRows() {
+            tallAsRows = true;
+            return this;
+        }
+
+        /** One to {@link DockLimits#SIZED_ITEM_LINES} lines, showing the richest form its cells hold. */
+        Kind sized() {
+            sized = true;
+            return this;
+        }
+
+        /** Stands once, in the Dock or in the top row. */
+        Kind status() {
+            status = true;
+            return this;
+        }
+
+        /** A status item drawn in its own cells ({@code StatusItemCells}). */
+        Kind item() {
+            item = true;
+            return status();
+        }
+
+        /** An item a source feeds, whose tap opens the readings card at {@code page}. */
+        Kind reads(@NonNull ReadingKind page) {
+            this.page = page;
+            return item();
+        }
+    }
 
     /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
     static final int PLACE_ADD_CELLS = 2;
@@ -46,10 +119,12 @@ public enum DockBlock {
 
     private final String mId;
     private final int mMinCells;
+    @NonNull private final Kind mKind;
 
-    DockBlock(@NonNull String id, int minCells) {
+    DockBlock(@NonNull String id, int minCells, @NonNull Kind kind) {
         mId = id;
         mMinCells = minCells;
+        mKind = kind;
     }
 
     /**
@@ -70,13 +145,54 @@ public enum DockBlock {
      * mark, the text size, the clock): each stands once, in the Dock or in the top row.
      */
     public boolean isStatus() {
-        return this == PLACE || this == MARKS || isReading()
-            || this == NOTIFICATIONS || this == TEXT_SIZE || this == CLOCK;
+        return mKind.status;
+    }
+
+    /** Whether the block is a status item drawn in its own cells: a status item but the place chip and the marks. */
+    public boolean isItem() {
+        return mKind.item;
     }
 
     /** Whether the block shows a reading a source feeds: the processor, memory, graphics, battery, weather or what plays. */
     public boolean isReading() {
-        return this == CPU || this == MEMORY || this == GPU || this == BATTERY || this == WEATHER || this == MEDIA;
+        return mKind.page != null;
+    }
+
+    /** The page of the readings card a tap on the block opens; null for a block with none. */
+    @Nullable
+    public ReadingKind page() {
+        return mKind.page;
+    }
+
+    /**
+     * Whether the block is a sized item (spec dock-items-by-size-2026-12-09): it takes one to
+     * {@link DockLimits#SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
+     */
+    public boolean isSized() {
+        return mKind.sized;
+    }
+
+    /** Whether the block stands as many lines tall as the Dock shows rows: the Pinned apps and the place chip. */
+    public boolean isTallAsRows() {
+        return mKind.tallAsRows;
+    }
+
+    /** The block in an English sentence of the Dock's limits ("The clock is one row tall."). */
+    @NonNull
+    public String title() {
+        return mKind.title;
+    }
+
+    /** The block's name as the editor shows it. */
+    @StringRes
+    public int nameRes() {
+        return mKind.name;
+    }
+
+    /** The glyph the block's tile and its lifted face wear. */
+    @DrawableRes
+    public int glyphRes() {
+        return mKind.glyph;
     }
 
     /** The name in a row line. */

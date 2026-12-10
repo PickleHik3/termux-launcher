@@ -1200,22 +1200,7 @@ public final class DockEdit {
 
     @NonNull
     private static String blockName(@NonNull DockBlock block) {
-        switch (block) {
-            case PINNED_APPS: return "Pinned apps";
-            case AZ: return "A-Z strip";
-            case PLACE: return "place chip";
-            case MARKS: return "marks";
-            case CPU: return "CPU";
-            case MEMORY: return "memory";
-            case GPU: return "GPU";
-            case BATTERY: return "battery";
-            case WEATHER: return "weather";
-            case NOTIFICATIONS: return "notifications";
-            case TEXT_SIZE: return "text size";
-            case CLOCK: return "clock";
-            case MEDIA: return "Now playing";
-            default: return "block";
-        }
+        return block.title();
     }
 
     @Nullable

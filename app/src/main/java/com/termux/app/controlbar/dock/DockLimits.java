@@ -446,27 +446,11 @@ public final class DockLimits {
         }
     }
 
-    /** A block as the Dock editor names it, in a sentence. */
+    /** A block as the Dock editor names it, in a sentence ({@link DockBlock#title}). */
     @NonNull
     private static String blockTitle(@Nullable String id) {
         DockBlock block = DockBlock.ofId(id);
-        if (block == null) return "block";
-        switch (block) {
-            case PINNED_APPS: return "Pinned apps";
-            case AZ: return "A-Z strip";
-            case PLACE: return "place chip";
-            case MARKS: return "marks";
-            case CPU: return "CPU";
-            case MEMORY: return "memory";
-            case GPU: return "GPU";
-            case BATTERY: return "battery";
-            case WEATHER: return "weather";
-            case NOTIFICATIONS: return "notifications";
-            case TEXT_SIZE: return "text size";
-            case CLOCK: return "clock";
-            case MEDIA: return "Now playing";
-            default: return "block";
-        }
+        return block == null ? "block" : block.title();
     }
 
     /**
@@ -544,12 +528,12 @@ public final class DockLimits {
 
     /**
      * The most lines an item may stand tall: a button ({@code block} null), the Pinned apps and the
-     * place chip as many as the rows that can show with the keyboard down, a {@link #sized} item
+     * place chip as many as the rows that can show with the keyboard down, a {@link DockBlock#isSized sized} item
      * {@link #SIZED_ITEM_LINES}, any other block one.
      */
     public static int mostLines(@Nullable DockBlock block) {
-        if (block == null || block == DockBlock.PINNED_APPS || block == DockBlock.PLACE) return MAX_ROWS_KEYBOARD_DOWN;
-        return sized(block) ? SIZED_ITEM_LINES : 1;
+        if (block == null || block.isTallAsRows()) return MAX_ROWS_KEYBOARD_DOWN;
+        return block.isSized() ? SIZED_ITEM_LINES : 1;
     }
 
     /** Whether {@code block} may be more than one line tall. */
@@ -557,23 +541,4 @@ public final class DockLimits {
         return mostLines(block) > 1;
     }
 
-    /**
-     * Whether {@code block} is a sized item (spec dock-items-by-size-2026-12-09): it takes one to
-     * {@link #SIZED_ITEM_LINES} lines and shows the richest form its cells hold.
-     */
-    public static boolean sized(@NonNull DockBlock block) {
-        switch (block) {
-            case CLOCK:
-            case WEATHER:
-            case MEDIA:
-            case NOTIFICATIONS:
-            case CPU:
-            case MEMORY:
-            case GPU:
-            case BATTERY:
-                return true;
-            default:
-                return false;
-        }
-    }
 }
