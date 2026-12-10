@@ -473,7 +473,10 @@ final class WeatherLayoutPlanner {
             place(rows, box.top, size);
 
             Row hero = rows.get(lines.indexOf(heroLine));
-            size = heroFit(m.temp, size, box.width);
+            // The sky stands beside the temperature, so the temperature fits the room the sky
+            // leaves it at the planned size; a smaller fitted size only frees more.
+            float room = sky ? box.width - GAP_M - WidgetTokens.heroLineDp(size) * GLYPH_BESIDE_HERO : box.width;
+            size = heroFit(m.temp, size, room);
             float heroWidth = heroWidth(m.temp, size);
             hero(m.temp, box.left, hero.top, size, box.width);
             float side = WidgetTokens.heroLineDp(size) * GLYPH_BESIDE_HERO;

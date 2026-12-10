@@ -79,7 +79,7 @@ public class WeatherLayoutPlanTest {
             days.add(new WeatherWidgetModel.Day(names[i], "", WeatherWidgetModel.Tone.CLOUD,
                 range[i][0] + "°", range[i][1] + "°", 0.1f, 0.8f));
         }
-        return new WeatherWidgetModel("Lisbon", "21°", "21", "Partly cloudy", "",
+        return new WeatherWidgetModel("Lisbon", temp, temp.replace("°", ""), "Partly cloudy", "",
             WeatherWidgetModel.Tone.SUN, "24", "15", 60, 12, 10, WeatherWidgetModel.Sun.SET,
             "19:42", hours, days);
     }
@@ -220,6 +220,28 @@ public class WeatherLayoutPlanTest {
                         if (hero.box.width * PONG_DENSITY + 0.5f < needs * PONG_DENSITY) {
                             failures.add(span + " " + size[0] + "x" + size[1] + " @" + scale + " "
                                 + temp + ": box " + hero.box.width + " < " + needs);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
+
+    /** Pong 12-10: fitting "14°" to the whole width left no room for the sky beside it, so the sky went. */
+    @Test public void aFittedTemperatureKeepsTheSkyBesideIt() {
+        List<String> failures = new ArrayList<>();
+        for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
+            for (float[] size : sizes(span)) {
+                for (float scale : FONT_SCALES) {
+                    for (String temp : new String[] { "14°", "9°", "21°", "-12°", "104°" }) {
+                        WeatherWidgetModel model = typical(temp);
+                        WidgetLayoutPlan exact = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, MEASURE);
+                        WidgetLayoutPlan rounded = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, WHOLE_PIXELS);
+                        if (exact.part("glyph") != null && rounded.part("glyph") == null) {
+                            failures.add(span + " " + size[0] + "x" + size[1] + " @" + scale + " " + temp);
                         }
                     }
                 }
