@@ -640,10 +640,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @Override
     public void things(@NonNull List<Thing> out) {
-        if (!live(mDraft.now())) return;
+        DepthDraft.Values now = mDraft.now();
+        if (!live(now)) return;
         out.add(depthThing());
-        WallpaperBackdropView backdrop = mHost.backdrop();
-        if (backdrop != null && backdrop.clockBoxOnScreen(mBox)) out.add(clockThing());
+        // Listed whenever the draft draws a clock, not only while its box is known: a face, size or
+        // colour change rebuilds the drawing, and edit mode reads a thing gone from the list as
+        // removed and drops its card. The box itself is asked for when needed, and may be null.
+        if (now.clock.on) out.add(clockThing());
     }
 
     @NonNull

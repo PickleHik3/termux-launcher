@@ -440,6 +440,47 @@ public class DepthEffectsTest {
         assertEquals("", host.layered.wantedId());
     }
 
+    /**
+     * A face, size or colour change rebuilds the clock's drawing, and for that frame its box is not
+     * known. The clock must stay listed: edit mode reads a thing gone from the list as removed and
+     * drops its card for Home's (the Clock card jumped to Home on pong, 2026-12-10).
+     */
+    @Test public void clockStaysListedWhileItsDrawingIsNotReady() throws IOException {
+        File a = photo("a.jpg");
+        open();
+        makeFor(a, "m1");
+        Rect box = new Rect();
+        assertFalse("the test backdrop is never laid out: no clock box, as in a rebuild",
+            host.backdrop.clockBoxOnScreen(box));
+
+        List<Thing> things = new ArrayList<>();
+        depth.things(things);
+        assertTrue("the clock is listed though its box is unknown", hasThing(things, ThingIds.CLOCK));
+
+        DepthDraft.Values now = depth.values();
+        assertNotNull(now);
+        LayeredStore.Clock c = now.clock;
+        depth.change(now.withClock(new LayeredStore.Clock(true, "slab", c.size, c.height, c.colour,
+            c.measured, c.date)));
+        things.clear();
+        depth.things(things);
+        assertTrue("a face change keeps it listed", hasThing(things, ThingIds.CLOCK));
+
+        now = depth.values();
+        c = now.clock;
+        depth.change(now.withClock(new LayeredStore.Clock(false, c.face, c.size, c.height, c.colour,
+            c.measured, c.date)));
+        things.clear();
+        depth.things(things);
+        assertFalse("with the clock off there is no clock to select", hasThing(things, ThingIds.CLOCK));
+        assertTrue("Depth effects itself stays", hasThing(things, ThingIds.DEPTH));
+    }
+
+    private static boolean hasThing(@NonNull List<Thing> things, @NonNull String id) {
+        for (Thing thing : things) if (id.equals(thing.id)) return true;
+        return false;
+    }
+
     @Test public void replacingPhotoInvalidatesOlderDepthDraft() throws IOException {
         File a = photo("a.jpg");
         File b = photo("b.jpg");
