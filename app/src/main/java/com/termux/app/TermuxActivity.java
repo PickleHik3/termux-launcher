@@ -17322,6 +17322,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void syncLayered() {
             if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
         }
+        @Override public int topBarsBottomOnScreen() {
+            int bottom = mLastStatusBarInsetTop;
+            View bar = findViewById(R.id.terminal_window_bar_host);
+            if (bar != null && bar.isShown() && bar.getHeight() > 0) {
+                int[] at = new int[2];
+                bar.getLocationOnScreen(at);
+                // Only a bar along the top edge covers the clock's way up.
+                int screen = getWindow().getDecorView().getHeight();
+                if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + bar.getHeight());
+            }
+            return bottom;
+        }
     }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */

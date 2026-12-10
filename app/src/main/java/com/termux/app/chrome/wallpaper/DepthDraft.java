@@ -70,7 +70,7 @@ public final class DepthDraft {
         /** Off, with no Layered photo and a made photo's defaults. */
         @NonNull
         public static Values off() {
-            return new Values(false, "", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
+            return new Values(false, "", null, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, false,
                 Collections.<LayeredTaps.Tap>emptyList());
         }
 
@@ -79,7 +79,7 @@ public final class DepthDraft {
         public static Values of(boolean on, @NonNull String id, @Nullable File photo,
                                 @Nullable LayeredStore.Choices choices) {
             if (choices == null) {
-                return new Values(on, id, photo, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, true,
+                return new Values(on, id, photo, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, false,
                     Collections.<LayeredTaps.Tap>emptyList());
             }
             return new Values(on, id, photo, choices.level, choices.clock, choices.tilt, choices.lock,

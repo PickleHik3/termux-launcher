@@ -1146,8 +1146,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 mClockBoxes[WallpaperClockPolicy.CLOCK_TOP], mClockBoxes[WallpaperClockPolicy.CLOCK_RIGHT],
                 mClockBoxes[WallpaperClockPolicy.CLOCK_BOTTOM], mClockPoints);
             mUnderClock = WallpaperClockScene.sampleAverage(photo, mClockPoints);
-            mMeasured = mUnderClock == 0 ? WallpaperClockPolicy.FALLBACK_INK
-                : WallpaperClockPolicy.inkOver(mUnderClock);
+            mMeasured = WallpaperClockScene.sample(photo, mClockPoints);
         }
         mScreen.showClock(d, mMeasured);
         int ink = WallpaperClockArt.inkOf(d, mMeasured);

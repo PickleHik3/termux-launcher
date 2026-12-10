@@ -140,4 +140,55 @@ public class WallpaperClockPolicyTest {
         assertNotEquals(a, WallpaperClockPolicy.stamp(true, 180_000L));
         assertTrue(WallpaperClockPolicy.stamp(true, Long.MAX_VALUE / 2) <= 0xFFFF);
     }
+
+    /** A clock dragged up stops with its top on the bars' bottom, wherever its drag began. */
+    @Test public void aDraggedClockStopsUnderTheTopBars() {
+        float home = 2000f;
+        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
+        for (float start : new float[] {0f, 0.05f, 0.3f, 0.8f}) {
+            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, start, true, out);
+            float group = out[WallpaperClockPolicy.DATE_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
+            float lowest = WallpaperClockPolicy.lowestHeight(start, out[WallpaperClockPolicy.CLOCK_TOP],
+                group, home, 250f);
+            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, lowest, true, out);
+            assertEquals("from " + start, 250f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
+        }
+        // No bars: the clock may go to the top of the home view.
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, 0.5f, false, out);
+        float box = out[WallpaperClockPolicy.CLOCK_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
+        float free = WallpaperClockPolicy.lowestHeight(0.5f, out[WallpaperClockPolicy.CLOCK_TOP], box, home, 0f);
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, free, false, out);
+        assertEquals(0f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
+    }
+
+    /**
+     * Mostly dark rock behind the clock with a bright patch of sky: the average is a grey a dark
+     * ink would read on, but the ink must read over the rock (pong, 2026-12-10).
+     */
+    @Test public void thePhotoInkReadsOverWhatMostlyLiesBehindTheClock() {
+        int[] pixels = new int[10];
+        for (int i = 0; i < 10; i++) pixels[i] = i < 7 ? 0xFF505050 : 0xFFF0F0F0;
+        int average = WallpaperClockPolicy.averageOf(pixels, pixels.length);
+        assertFalse("the average alone gives a dark ink", WallpaperClockPolicy.isLightInk(
+            WallpaperClockPolicy.inkOver(average)));
+        int ink = WallpaperClockPolicy.inkFrom(pixels, pixels.length);
+        assertTrue("a light ink over the rock", WallpaperClockPolicy.isLightInk(ink));
+        assertTrue(WallpaperClockPolicy.contrast(WallpaperClockPolicy.luminance(ink),
+            WallpaperClockPolicy.luminance(0xFF505050)) >= WallpaperClockPolicy.MIN_CONTRAST);
+    }
+
+    /** A new make's clock goes where the subject hides it least: here above a subject in the top half. */
+    @Test public void aNewClockGoesWhereTheSubjectHidesItLeast() {
+        float home = 2000f;
+        // The subject fills the frame from 10% to 55% of its height.
+        float placed = WallpaperClockPolicy.leastHiddenHeight(0f, 0f, 1000f, home, 0.5f, false, 0.2f,
+            (x, y) -> y > 200f && y < 1100f);
+        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, placed, false, out);
+        assertTrue("clear of the subject: " + placed, out[WallpaperClockPolicy.CLOCK_TOP] >= 1100f
+            || out[WallpaperClockPolicy.CLOCK_BOTTOM] <= 200f);
+        // Nothing in front: the clock stays where a new make puts it.
+        assertEquals(0.2f, WallpaperClockPolicy.leastHiddenHeight(0f, 0f, 1000f, home, 0.5f, false, 0.2f,
+            (x, y) -> false), 1e-4f);
+    }
 }

@@ -24,6 +24,7 @@ import com.termux.R;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.wall.WallpaperClockPolicy;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
@@ -89,6 +90,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         /** The wallpaper's own view is dressed again: the preview {@link LayeredPhotoWallpaper#setPreview} names shows. */
         void syncLayered();
+
+        /**
+         * The bottom, in screen pixels, of the bars over the top of the screen (the system's
+         * status bar and the launcher's own bar when it sits at the top): the clock is not
+         * dragged above it. 0 when nothing covers the top.
+         */
+        default int topBarsBottomOnScreen() {
+            return 0;
+        }
     }
 
     /** What the maker says about one make. */
@@ -275,6 +285,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private float mDownX, mDownY;
     private boolean mTravelled;
     private float mStartHeight;
+    /** The lowest height the clock being dragged may take: under the bars at the top. */
+    private float mLowestHeight;
     @NonNull private final Rect mBox = new Rect();
     @NonNull private final float[] mPoint = new float[2];
     @NonNull private final float[] mPhotoPoint = new float[2];
@@ -703,6 +715,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDownY = y;
         mTravelled = false;
         mStartHeight = now.clock.height;
+        mLowestHeight = 0f;
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (ThingIds.CLOCK.equals(thing.id) && backdrop != null && backdrop.clockBoxOnScreen(mBox)) {
+            // The clock stops under the bars at the top of the screen, where it can still be held.
+            mLowestHeight = WallpaperClockPolicy.lowestHeight(mStartHeight, mBox.top, mBox.height(),
+                backdrop.clockHomeHeightOnScreen(), mHost.topBarsBottomOnScreen());
+        }
         return ThingIds.DEPTH.equals(thing.id) || ThingIds.CLOCK.equals(thing.id);
     }
 
@@ -715,11 +734,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         DepthDraft.Values now = mDraft.now();
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (now == null || backdrop == null) return;
-        // The height is a share of the home view's, not of the whole window.
-        WallpaperClockScene scene = backdrop.wallpaperClock();
-        float home = scene != null && scene.homeHeight() > 0f ? scene.homeHeight() : backdrop.getHeight();
+        // The height is a share of the home view's as drawn on screen, not of the whole window.
+        float home = backdrop.clockHomeHeightOnScreen();
+        if (home <= 0f) home = backdrop.getHeight();
         if (home <= 0f) return;
-        float height = Math.max(0f, Math.min(1f, mStartHeight + (y - mDownY) / home));
+        float height = Math.max(mLowestHeight, Math.min(1f, mStartHeight + (y - mDownY) / home));
         LayeredStore.Clock c = now.clock;
         mDraft.preview(now.withClock(new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour, c.measured,
             c.date)));
@@ -1108,11 +1127,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             final int visit = mVisit;
             final int request = mRequest;
             final Source source = mMakeSource;
+            LayeredPhotoWallpaper layered = mHost.layered();
+            final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
             mWallpaper.queue(() -> {
                 // A make of the committed picture is its only while Home still holds that picture.
                 boolean same = source != null && (source.tried != null
                     || (!source.identity.isEmpty() && source.identity.equals(mWallpaper.keptIdentity())));
-                LayeredStore.Choices choices = choicesOf(id);
+                LayeredStore.Choices read = choicesOf(id);
+                final LayeredStore.Choices choices = same && read != null && placement != null
+                    ? placeNewClock(id, read, placement) : read;
                 mMain.post(() -> adopt(visit, request, id, same ? choices : null, same));
             });
         }
@@ -1149,6 +1172,31 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             //noinspection ResultOfMethodCallIgnored
             copy.delete();
         }
+    }
+
+    /**
+     * A clock still where every new make starts it goes where the subject hides it least, saved
+     * with the make so the draft and Undo begin from there. A clock the user placed stays. Worker.
+     */
+    @WorkerThread
+    @NonNull
+    private LayeredStore.Choices placeNewClock(@NonNull String id, @NonNull LayeredStore.Choices choices,
+                                               @NonNull LayeredPhotoPictures.Placement placement) {
+        LayeredStore.Clock c = choices.clock;
+        if (!c.equals(LayeredStore.Clock.NEW_MAKE)) return choices;
+        File dir;
+        try {
+            dir = LayeredStore.dir(mApp, id);
+        } catch (IllegalArgumentException e) {
+            return choices;
+        }
+        float height = WallpaperClockScene.leastHiddenHeight(dir, placement, c);
+        if (height == c.height) return choices;
+        LayeredStore.Clock placed = new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour, c.measured,
+            c.date);
+        if (!LayeredStore.writeClock(dir, placed)) return choices;
+        LayeredStore.Choices read = choicesOf(id);
+        return read != null ? read : choices.withClock(placed);
     }
 
     @Nullable
