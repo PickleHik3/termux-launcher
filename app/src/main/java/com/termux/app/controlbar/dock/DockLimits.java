@@ -160,69 +160,75 @@ public final class DockLimits {
             return mOtherRow;
         }
 
-        /** What is wrong in plain words, with no place. */
+        /**
+         * The refusal this problem is, or null for none. Reasons and refusals are not one to one: a
+         * block too tall is {@link DockRefusal#ONE_ROW_TALL} or {@link DockRefusal#MOST_ROWS_TALL}
+         * by how tall it may be, and a bad width names a block or not.
+         */
+        @Nullable
+        public DockRefusal refusal() {
+            switch (mReason) {
+                case CELLS_OUT_OF_RANGE: return DockRefusal.CELLS_RANGE;
+                case ROW_HEIGHT_OUT_OF_RANGE: return DockRefusal.HEIGHT_RANGE;
+                case TOO_MANY_ROWS_KEYBOARD_DOWN: return DockRefusal.ROWS_KEYBOARD_DOWN;
+                case TOO_MANY_ROWS_TYPING: return DockRefusal.ROWS_TYPING;
+                case BAD_WIDTH:
+                    return DockBlock.ofId(mName) != null ? DockRefusal.BLOCK_WIDTH : DockRefusal.BUTTON_OR_BLOCK_WIDTH;
+                case ITEM_OUTSIDE_CELLS: return DockRefusal.OUTSIDE_CELLS;
+                case BAD_LINES: return DockRefusal.BAD_LINES;
+                case ONE_LINE: return mostLinesOf(mName) <= 1 ? DockRefusal.ONE_ROW_TALL : DockRefusal.MOST_ROWS_TALL;
+                case ITEMS_OVERLAP: return DockRefusal.ITEMS_OVERLAP;
+                case BAD_GROUP: return DockRefusal.BAD_GROUP;
+                case BAD_DIVIDER: return DockRefusal.NO_DIVIDER_THERE;
+                case BAD_ACT: return DockRefusal.BAD_ACT;
+                case BAD_SIDE_ROW: return DockRefusal.BAD_SIDE_ROW;
+                case BLOCK_TWICE: return DockRefusal.BLOCK_TWICE;
+                case AZ_NOT_ALONE: return DockRefusal.AZ_NOT_ALONE;
+                case BAD_TOP_ROW: return DockRefusal.BAD_TOP_ROW;
+                case PINS_ON_TOP: return DockRefusal.PINS_NOT_ON_TOP;
+                case BUTTON_TWICE: return DockRefusal.BUTTON_TWICE;
+                case BAD_NAME: return DockRefusal.BAD_NAME;
+                case NAME_MISMATCH: return DockRefusal.NAME_MISMATCH;
+                case UNNAMED_BUTTON: return DockRefusal.UNNAMED_BUTTON;
+                default: return null;
+            }
+        }
+
+        /** What {@link #refusal()} names: a block's title, numbers; empty for most. */
         @NonNull
-        public String message() {
+        public Object[] args() {
             switch (mReason) {
                 case CELLS_OUT_OF_RANGE:
-                    return "The cells across must be from " + DockLayout.MIN_CELLS + " to " + DockLayout.MAX_CELLS + ".";
+                    return new Object[] {DockLayout.MIN_CELLS, DockLayout.MAX_CELLS};
                 case ROW_HEIGHT_OUT_OF_RANGE:
-                    return "The row height must be from " + DockLayout.MIN_ROW_HEIGHT_DP + " to "
-                        + DockLayout.MAX_ROW_HEIGHT_DP + " dp.";
+                    return new Object[] {DockLayout.MIN_ROW_HEIGHT_DP, DockLayout.MAX_ROW_HEIGHT_DP};
                 case TOO_MANY_ROWS_KEYBOARD_DOWN:
-                    return "At most " + MAX_ROWS_KEYBOARD_DOWN + " rows can show with the keyboard down.";
+                    return new Object[] {MAX_ROWS_KEYBOARD_DOWN};
                 case TOO_MANY_ROWS_TYPING:
-                    return "At most " + MAX_ROWS_TYPING + " rows can show while typing.";
+                    return new Object[] {MAX_ROWS_TYPING};
                 case BAD_WIDTH: {
                     DockBlock block = DockBlock.ofId(mName);
-                    if (block != null) {
-                        return "The " + blockTitle(mName) + " must be at least " + block.minCells() + " cells wide.";
-                    }
-                    return "A button or block must be at least one cell wide.";
+                    return block == null ? new Object[0] : new Object[] {blockTitle(mName), block.minCells()};
                 }
-                case ITEM_OUTSIDE_CELLS:
-                    return "It does not fit inside the cells of the row.";
-                case BAD_LINES:
-                    return "A row is at least one line tall.";
                 case ONE_LINE: {
-                    DockBlock block = DockBlock.ofId(mName);
-                    int most = block == null ? 1 : mostLines(block);
-                    return most <= 1 ? "The " + blockTitle(mName) + " is one row tall."
-                        : "The " + blockTitle(mName) + " is at most " + most + " rows tall.";
+                    int most = mostLinesOf(mName);
+                    return most <= 1 ? new Object[] {blockTitle(mName)} : new Object[] {blockTitle(mName), most};
                 }
-                case ITEMS_OVERLAP:
-                    return "Two things share a cell.";
-                case BAD_GROUP:
-                    return "A group is a rectangle of cells inside its row, apart from other groups, holding each thing whole.";
-                case BAD_DIVIDER:
-                    return "A divider goes on the line between two cells.";
-                case BAD_ACT:
-                    return "What it does cannot be stored: a key is one word, and typed text and a label are one line, and a named action is not a short name.";
-                case BAD_SIDE_ROW:
-                    return "Only the A-Z strip stands beside Home, on one side.";
                 case BLOCK_TWICE: {
                     String rows = mOtherRow == mRow ? "twice in row " + (mRow + 1)
                         : "in row " + (mOtherRow + 1) + " and row " + (mRow + 1);
-                    return "The " + blockTitle(mName) + " would show " + rows + " at once, and the Dock has"
-                        + " one: keep it in one row, or show those rows at different times or on different pages.";
+                    return new Object[] {blockTitle(mName), rows};
                 }
-                case AZ_NOT_ALONE:
-                    return "The A-Z strip is a row of its own, on one page.";
-                case BAD_TOP_ROW:
-                    return "The top row is one line on one page.";
-                case PINS_ON_TOP:
-                    return "The pinned apps are too tall for the top row.";
-                case BUTTON_TWICE:
-                    return "That button already stands in the Dock.";
-                case BAD_NAME:
-                    return "A button's name uses lower case letters, digits, _ and - and is not a block's name.";
-                case NAME_MISMATCH:
-                    return "A button's name is not defined as that button.";
-                case UNNAMED_BUTTON:
-                    return "A button with typed text, a second key, a label or an action of its own needs a name.";
                 default:
-                    return "";
+                    return new Object[0];
             }
+        }
+
+        /** What is wrong in plain words, with no place. */
+        @NonNull
+        public String message() {
+            DockRefusal refusal = refusal();
+            return refusal == null ? "" : refusal.say(args());
         }
 
         @Override
@@ -444,6 +450,11 @@ public final class DockLimits {
                 }
             }
         }
+    }
+
+    private static int mostLinesOf(@Nullable String id) {
+        DockBlock block = DockBlock.ofId(id);
+        return block == null ? 1 : mostLines(block);
     }
 
     /** A block as the Dock editor names it, in a sentence ({@link DockBlock#title}). */

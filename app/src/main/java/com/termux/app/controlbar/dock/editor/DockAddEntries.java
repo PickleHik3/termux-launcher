@@ -94,9 +94,6 @@ public final class DockAddEntries {
             case DockPickerCatalogue.FORM_APP: return glyph(context, com.termux.R.drawable.ic_ms_apps);
             default: break;
         }
-        if (entry.block == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
-            return glyph(context, com.termux.R.drawable.ic_rl_apps);
-        }
         if (entry.block != null) return glyph(context, blockGlyph(entry.block));
         if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
             android.graphics.drawable.Drawable tool =

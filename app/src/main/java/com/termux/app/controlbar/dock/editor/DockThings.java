@@ -885,10 +885,17 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public void refusal(@NonNull com.termux.app.controlbar.dock.edit.DockEdit.Result refused) {
+        Context context = context();
+        if (context == null) return;
+        notice(DockRefusals.say(context, refused));
+    }
+
+    @Override
     public void notice(@NonNull String message) {
         Context context = context();
         if (context == null) return;
-        String words = DockRefusals.say(context, message);
+        String words = message;
         mNotices++;
         if (mDropping && mOverlay != null) mOverlay.sayAtDrop(words);
         else com.termux.app.notice.AppNotice.show(context, words);

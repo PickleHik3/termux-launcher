@@ -85,7 +85,7 @@ public class DockEditSessionTest {
     @Test
     public void aRefusedOperationIsReturnedAndChangesNothing() {
         DockEditSession session = session();
-        String message = session.apply(DockEdit.remove(session.current(), T, DockEdit.Spot.of(9, 0, 0)));
+        DockEdit.Result message = session.apply(DockEdit.remove(session.current(), T, DockEdit.Spot.of(9, 0, 0)));
         assertNotNull(message);
         assertEquals(0, session.changes());
         assertTrue(saved.isEmpty());
@@ -157,7 +157,7 @@ public class DockEditSessionTest {
         session.apply(addKey(session, "esc"));
         DockLayouts before = session.current();
         refuse = true;
-        String message = session.apply(addKey(session, "tab"));
+        DockEdit.Result message = session.apply(addKey(session, "tab"));
         assertNotNull(message);
         assertEquals(before, session.current());
         assertEquals(1, session.changes());
@@ -213,7 +213,7 @@ public class DockEditSessionTest {
         live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
         DockLayout home = live.of(DockLayoutKind.HOME);
         int writes = saved.size();
-        assertEquals("The Dock was changed elsewhere. The editor now shows it.", session.apply(stale));
+        assertEquals("The Dock was changed elsewhere. The editor now shows it.", session.apply(stale).message());
         assertEquals(writes, saved.size());
         assertEquals(live, session.current());
         assertEquals(1, session.changes());

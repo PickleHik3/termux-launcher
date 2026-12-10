@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRefusal;
 
 import com.termux.app.journal.EditJournal;
 import com.termux.app.journal.StepStack;
@@ -73,10 +74,10 @@ public final class DockEditSession {
      */
     public interface JournalSteps {
         /** As {@link #undo}: null when done, else why not. */
-        @Nullable String undo();
+        @Nullable DockEdit.Result undo();
 
         /** As {@link #revert}: null when done, else why not. */
-        @Nullable String revert();
+        @Nullable DockEdit.Result revert();
     }
 
     @Nullable private JournalSteps mJournalSteps;
@@ -187,11 +188,11 @@ public final class DockEditSession {
     }
 
     /**
-     * Applies a step: null when it worked, else the plain refusal (the operation's own, or the
+     * Applies a step: null when it worked, else the refusal (the operation's own, or the
      * store's), with nothing changed. A step that changes nothing is not kept for Undo.
      */
     @Nullable
-    public String apply(@Nullable DockEdit.Result result) {
+    public DockEdit.Result apply(@Nullable DockEdit.Result result) {
         mJoinKey = null;
         return applyStep(result);
     }
@@ -202,14 +203,14 @@ public final class DockEditSession {
      * however many times it is applied. Otherwise it is an ordinary step that later calls may join.
      */
     @Nullable
-    public String applyJoining(@Nullable DockEdit.Result result, @NonNull Object key) {
+    public DockEdit.Result applyJoining(@Nullable DockEdit.Result result, @NonNull Object key) {
         if (syncWithStore()) {
             mJoinKey = null;
             return CHANGED_ELSEWHERE;
         }
-        if (result == null) return "There is nothing to change.";
+        if (result == null) return DockEdit.Result.refused(DockRefusal.NO_LAYOUT);
         DockLayouts next = result.layouts();
-        if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
+        if (next == null) return result.reason() == null ? DockEdit.Result.refused(DockRefusal.NOT_ALLOWED) : result;
         if (next.equals(mCurrent)) return null;
         if (key.equals(mJoinKey) && mPosition == mJoinPosition && !mUndo.isEmpty()
             && (mJournal == null || mJournal.isNewest(mDomain, mUndo.lastToken()))) {
@@ -224,7 +225,7 @@ public final class DockEditSession {
             }
             return null;
         }
-        String refused = commit(next);
+        DockEdit.Result refused = commit(next);
         if (refused == null) {
             mJoinKey = key;
             mJoinPosition = mPosition;
@@ -233,12 +234,12 @@ public final class DockEditSession {
     }
 
     @Nullable
-    private String applyStep(@Nullable DockEdit.Result result) {
+    private DockEdit.Result applyStep(@Nullable DockEdit.Result result) {
         // A step worked out from the layouts before the store moved would put back what changed elsewhere.
         if (syncWithStore()) return CHANGED_ELSEWHERE;
-        if (result == null) return "There is nothing to change.";
+        if (result == null) return DockEdit.Result.refused(DockRefusal.NO_LAYOUT);
         DockLayouts next = result.layouts();
-        if (next == null) return result.message() == null ? "That change is not allowed." : result.message();
+        if (next == null) return result.reason() == null ? DockEdit.Result.refused(DockRefusal.NOT_ALLOWED) : result;
         if (next.equals(mCurrent)) return null;
         return commit(next);
     }
@@ -274,11 +275,11 @@ public final class DockEditSession {
 
     /** Takes back the last step: null when done, else why not (nothing to undo, or the store refused). */
     @Nullable
-    public String undo() {
+    public DockEdit.Result undo() {
         mJoinKey = null;
         syncWithStore();
         DockLayouts previous = mUndo.peekLast();
-        if (previous == null) return "There is nothing to undo.";
+        if (previous == null) return DockEdit.Result.refused(DockRefusal.NOTHING_TO_UNDO);
         if (!mSink.save(previous)) return REFUSED_BY_SINK;
         mUndo.removeLast();
         mPosition--;
@@ -294,7 +295,7 @@ public final class DockEditSession {
 
     /** Puts back what was there at the start, as one step Undo can take back; null when done. */
     @Nullable
-    public String revert() {
+    public DockEdit.Result revert() {
         mJoinKey = null;
         syncWithStore();
         if (!dirty()) return null;
@@ -302,7 +303,7 @@ public final class DockEditSession {
     }
 
     @Nullable
-    private String commit(@NonNull DockLayouts next) {
+    private DockEdit.Result commit(@NonNull DockLayouts next) {
         if (!mSink.save(next)) return REFUSED_BY_SINK;
         long token = mUndo.push(mCurrent);
         while (mUndo.size() > MAX_UNDO_STEPS) mUndo.removeFirst();
@@ -334,7 +335,7 @@ public final class DockEditSession {
         return true;
     }
 
-    private static final String CHANGED_ELSEWHERE = "The Dock was changed elsewhere. The editor now shows it.";
+    private static final DockEdit.Result CHANGED_ELSEWHERE = DockEdit.Result.refused(DockRefusal.CHANGED_ELSEWHERE);
 
     /** {@code into} with each part that differs between {@code known} and {@code live} taken from {@code live}. */
     @NonNull
@@ -355,5 +356,5 @@ public final class DockEditSession {
         return known.of(kind).equals(live.of(kind)) ? into.of(kind) : live.of(kind);
     }
 
-    private static final String REFUSED_BY_SINK = "The Dock could not be saved. Nothing was changed.";
+    private static final DockEdit.Result REFUSED_BY_SINK = DockEdit.Result.refused(DockRefusal.NOT_SAVED);
 }

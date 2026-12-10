@@ -15,6 +15,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockExtraKeysImport;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayouts;
+import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
@@ -77,6 +78,10 @@ public final class DockEditorController {
         void refresh();
         /** Shows {@code message} as the editor's notice. */
         void notice(@NonNull String message);
+        /** Shows why the Dock model refused a change, in the user's language. */
+        default void refusal(@NonNull DockEdit.Result refused) {
+            notice(String.valueOf(refused.message()));
+        }
         /** Shows one of the editor's own sentences. */
         void say(@NonNull Say what);
         /**
@@ -638,7 +643,7 @@ public final class DockEditorController {
     public boolean setHeight(@NonNull DockEdit.Spot spot, int height) {
         DockItem item = itemAt(spot);
         if (item != null && item.height() == height) return true;
-        if (item == null) return step(DockEdit.Result.refused(DockRefusals.NO_ITEM), null);
+        if (item == null) return step(DockEdit.Result.refused(DockRefusal.NO_ITEM), null);
         DockEdit.Result result = DockEdit.setHeight(layouts(), mKind, spot, height);
         return step(result, result.spot());
     }
@@ -667,7 +672,7 @@ public final class DockEditorController {
     @NonNull
     public DockEdit.Result trialMove(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Drop drop) {
         DockItem item = itemAt(spot);
-        if (item == null) return DockEdit.Result.refused(DockRefusals.NO_ITEM);
+        if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
         return DockEdit.move(layouts(), mKind, spot, drop.row, drop.page, drop.first, drop.line);
     }
 
@@ -685,7 +690,7 @@ public final class DockEditorController {
     @NonNull
     public DockEdit.Result trialSize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Size size) {
         DockItem item = itemAt(spot);
-        if (item == null) return DockEdit.Result.refused(DockRefusals.NO_ITEM);
+        if (item == null) return DockEdit.Result.refused(DockRefusal.NO_ITEM);
         boolean cells = item.first() != size.first || item.width() != size.width;
         boolean lines = item.height() != size.height;
         DockLayouts base = layouts();
@@ -724,7 +729,7 @@ public final class DockEditorController {
     public boolean resize(@NonNull DockEdit.Spot spot, @NonNull DockEditorGestures.Span span) {
         DockItem item = itemAt(spot);
         if (item != null && item.first() == span.first && item.width() == span.width) return true;
-        if (item == null) return step(DockEdit.Result.refused(DockRefusals.NO_ITEM), null);
+        if (item == null) return step(DockEdit.Result.refused(DockRefusal.NO_ITEM), null);
         DockEdit.Result result = DockEdit.resize(layouts(), mKind, spot, span.first, span.width);
         return step(result, result.spot());
     }
@@ -826,15 +831,13 @@ public final class DockEditorController {
     public void undo() {
         if (mSession == null || railed()) return;
         endLabelSession();
-        String message = mSession.undo();
-        afterSessionStep(message, false);
+        afterSessionStep(mSession.undo(), false);
     }
 
     public void revert() {
         if (mSession == null || railed()) return;
         endLabelSession();
-        String message = mSession.revert();
-        afterSessionStep(message, false);
+        afterSessionStep(mSession.revert(), false);
     }
 
     /**
@@ -843,30 +846,30 @@ public final class DockEditorController {
      * The selection stays while it still stands.
      */
     private final DockEditSession.JournalSteps mJournalSteps = new DockEditSession.JournalSteps() {
-        @Nullable @Override public String undo() {
+        @Nullable @Override public DockEdit.Result undo() {
             return journalStep(false);
         }
 
-        @Nullable @Override public String revert() {
+        @Nullable @Override public DockEdit.Result revert() {
             return journalStep(true);
         }
     };
 
     @Nullable
-    private String journalStep(boolean revert) {
+    private DockEdit.Result journalStep(boolean revert) {
         DockEditSession session = mSession;
         if (session == null) return null;
         endLabelSession();
-        String message = revert ? session.revert() : session.undo();
-        afterSessionStep(message, true);
-        return message;
+        DockEdit.Result refusal = revert ? session.revert() : session.undo();
+        afterSessionStep(refusal, true);
+        return refusal;
     }
 
     /** {@code keepSelection}: what was selected stays selected where it still stands. */
-    private void afterSessionStep(@Nullable String message, boolean keepSelection) {
+    private void afterSessionStep(@Nullable DockEdit.Result refusal, boolean keepSelection) {
         // The layout a replacement was taken from is gone or rolled back.
         cancelPick();
-        if (message != null) notice(message);
+        if (refusal != null) notice(refusal);
         if (mImportStep >= 0 && mSession != null
             && (mSession.position() < mImportStep || mSession.current().equals(mBeforeImport)
                 || mSession.current().equals(mSession.start()))) {
@@ -918,7 +921,7 @@ public final class DockEditorController {
             return;
         }
         DockLayouts before = mSession.current();
-        String refusal = mSession.apply(DockEdit.whole(result.layouts()));
+        DockEdit.Result refusal = mSession.apply(DockEdit.whole(result.layouts()));
         if (refusal != null) {
             notice(refusal);
             refresh();
@@ -1019,7 +1022,7 @@ public final class DockEditorController {
         DockEdit.Result result = tryPlace(place.drop);
         holdCancel();
         if (!result.isOk()) {
-            if (result.message() == null) say(Say.NOT_ALLOWED); else notice(result.message());
+            if (result.reason() == null) say(Say.NOT_ALLOWED); else notice(result);
             return false;
         }
         if (!step(result, result.spot())) return false;
@@ -1613,17 +1616,17 @@ public final class DockEditorController {
         if (mSession == null || railed()) return false;
         if (mJoinKey == null) endLabelSession();
         DockLayouts before = mSession.current();
-        String message = mJoinKey != null ? mSession.applyJoining(result, mJoinKey) : mSession.apply(result);
+        DockEdit.Result refusal = mJoinKey != null ? mSession.applyJoining(result, mJoinKey) : mSession.apply(result);
         // The pick outlives no change of the layouts but its own write, and not a refused one either.
-        if (!(mReplacing && message == null) && (message != null || mSession.current() != before)) cancelPick();
-        if (message != null) {
+        if (!(mReplacing && refusal == null) && (refusal != null || mSession.current() != before)) cancelPick();
+        if (refusal != null) {
             // The session found the Dock changed elsewhere: what was selected may not exist now.
             if (mSession.current() != before) {
                 closeCardQuietly();
                 mSelection = Selection.NONE;
                 clampPage();
             }
-            notice(message);
+            notice(refusal);
             refresh();
             return false;
         }
@@ -1724,6 +1727,10 @@ public final class DockEditorController {
 
     private void notice(@NonNull String message) {
         if (mScreen != null) mScreen.notice(message);
+    }
+
+    private void notice(@NonNull DockEdit.Result refusal) {
+        if (mScreen != null) mScreen.refusal(refusal);
     }
 
     private void say(@NonNull Say what) {

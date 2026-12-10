@@ -222,7 +222,7 @@ public class DockSpansTest {
             com.termux.app.controlbar.dock.edit.DockEdit.move(layouts, DockLayoutKind.HOME, esc, 1, 0, 3, 1);
         assertFalse(low.isOk());
         assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOO_TALL_THERE, low.message());
-        assertTrue(com.termux.app.controlbar.dock.editor.DockRefusals.of(low.message()) != null);
+        assertEquals(com.termux.app.controlbar.dock.DockRefusal.TOO_TALL_THERE, low.reason());
     }
 
     @Test
