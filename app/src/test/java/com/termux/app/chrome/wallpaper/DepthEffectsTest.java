@@ -368,12 +368,24 @@ public class DepthEffectsTest {
         return null;
     }
 
-    /** The one-time download is agreed: "Download and make". */
+    /** The one-time download is agreed: "Download and make", on the Depth card. */
     private void agreeDownload() {
-        android.widget.Button button = buttonOf(wallpaper.depthRow());
+        android.widget.Button button = buttonOf(depthCardView());
         assertNotNull("the gate asks for the download", button);
         assertEquals(View.VISIBLE, button.getVisibility());
+        assertEquals(app.getString(com.termux.R.string.layered_photo_download), button.getText().toString());
         button.performClick();
+    }
+
+    @Nullable private View mDepthCardView;
+
+    /** The Depth card as edit mode shows it: Depth effects' own card, built once. */
+    private View depthCardView() {
+        if (mDepthCardView == null) {
+            Thing thing = new Thing(ThingIds.DEPTH, ThingIds.DEPTH, ThingIds.WALLPAPER, "Depth effects", () -> null);
+            mDepthCardView = depth.card(thing).build(app, thing);
+        }
+        return mDepthCardView;
     }
 
     private static String dump(View view) {
@@ -490,12 +502,14 @@ public class DepthEffectsTest {
         depth.things(things);
         assertFalse("the draft is live for photo A", things.isEmpty());
 
-        // B is picked over A: the draft for A shows nothing and offers nothing.
+        // B is picked over A: A's layers and clock are gone; the Depth card offers to make B's (✦).
         depth.shown(b);
         drain();
         things.clear();
         depth.things(things);
-        assertTrue(things.isEmpty());
+        assertTrue(hasThing(things, ThingIds.DEPTH));
+        assertFalse("no clock for B", hasThing(things, ThingIds.CLOCK));
+        assertEquals(DepthRow.Trail.MAKE, depth.row().trail());
         assertFalse("the switch is off for B", rowSwitch().isChecked());
         assertEquals("A's layers are not drawn over B", "", host.layered.wantedId());
 
@@ -820,7 +834,7 @@ public class DepthEffectsTest {
         assertEquals(0.3f, DepthEffects.levelToWrite(depth.values(), gray), 0f);
     }
 
-    @Test public void switchOffWinsOverQueuedCompletion() throws IOException {
+    @Test public void stopWinsOverQueuedCompletion() throws IOException {
         File tried = photo("a.jpg");
         made("m1", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         open();
@@ -834,10 +848,10 @@ public class DepthEffectsTest {
         drain();
         assertEquals(1, maker.starts);
 
-        // The maker reports Done; the choices are being read on the worker when the switch goes off.
+        // The maker reports Done; the choices are being read on the worker when Stop is pressed.
         maker.fire("m1", LayeredMaker.Phase.DONE);
         while (!env.worker.isEmpty()) env.worker.poll().run();
-        rowSwitch().setChecked(false);
+        depth.stop();
         drain();
 
         assertFalse("the delayed completion does not turn it back on", rowSwitch().isChecked());
@@ -1704,5 +1718,67 @@ public class DepthEffectsTest {
         int switches = 0;
         for (View v : all) if (v instanceof CompoundButton) switches++;
         assertEquals("Clock behind the subject, Move with the phone, Also on the lock screen", 3, switches);
+    }
+
+    // ---- The flow of 2026-12-10: the row is a door, the make runs in the card, Back goes up ----
+
+    @Test public void theDepthCardOpensBeforeAnythingIsMade() throws IOException {
+        open();
+        List<Thing> things = new ArrayList<>();
+        depth.things(things);
+        assertFalse("no photo: nothing to open", hasThing(things, ThingIds.DEPTH));
+
+        depth.shown(photo("a.jpg"));
+        things.clear();
+        depth.things(things);
+        assertTrue("a photo: the Depth card opens to make it", hasThing(things, ThingIds.DEPTH));
+        assertEquals(DepthRow.Trail.MAKE, depth.row().trail());
+
+        ((DepthEffectsRow) wallpaper.depthRow()).door().performClick();
+        assertEquals("the row opens the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
+    }
+
+    @Test public void backGoesUpOneCard() {
+        open();
+        Thing depthThing = new Thing(ThingIds.DEPTH, ThingIds.DEPTH, ThingIds.WALLPAPER, "Depth effects", () -> null);
+        Thing clockThing = new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.WALLPAPER, "Clock", () -> null);
+        assertEquals(ThingIds.WALLPAPER, depth.backTo(depthThing));
+        assertEquals(ThingIds.DEPTH, depth.backTo(clockThing));
+
+        List<View> all = new ArrayList<>();
+        collect(clockCard(), all);
+        android.widget.ImageButton up = null;
+        for (View v : all) {
+            if (v instanceof android.widget.ImageButton && app.getString(com.termux.R.string.edit_mode_back)
+                .contentEquals(v.getContentDescription())) {
+                up = (android.widget.ImageButton) v;
+            }
+        }
+        assertNotNull("the Clock card has ‹", up);
+        up.performClick();
+        assertEquals("‹ goes up to the Depth card", ThingIds.DEPTH, host.selected.get(host.selected.size() - 1));
+    }
+
+    @Test public void stopOnTheCardEndsTheMakeAndKeepsTheDraft() throws IOException {
+        File tried = photo("a.jpg");
+        open();
+        env.kept = tried;
+        depth.shown(tried);
+        drain();
+        depthCardView();
+        depth.make();
+        drain();
+        maker.nextId = "m1";
+        agreeDownload();
+        drain();
+        maker.fire("m1", LayeredMaker.Phase.RUNNING);
+        drain();
+        assertEquals(DepthRow.Trail.MAKING, depth.row().trail());
+        android.widget.Button stop = buttonOf(depthCardView());
+        assertEquals(app.getString(com.termux.R.string.layered_photo_stop), stop.getText().toString());
+        stop.performClick();
+        drain();
+        assertEquals(DepthRow.Trail.MAKE, depth.row().trail());
+        assertFalse(depth.values().on);
     }
 }

@@ -876,6 +876,12 @@ public final class EditModeController {
             return true;
         }
         if (closeCard()) return true;
+        String up = backTarget();
+        if (up != null) {
+            // A card opened from another card's door: Back goes up to that card.
+            selectThing(up, false, true);
+            return true;
+        }
         if (mHost instanceof MiniatureHost && ((MiniatureHost) mHost).paletteShown()) {
             // A palette in the miniature is a preview: Back puts it fully down, and its button with it.
             ((MiniatureHost) mHost).showPalette(false);
@@ -892,6 +898,17 @@ public final class EditModeController {
         if (hasChanges()) askBeforeLeaving();
         else leave();
         return true;
+    }
+
+    /** The card one level up from the selected thing's ({@link ThingProvider#backTo}), when it is there. */
+    @Nullable
+    private String backTarget() {
+        String primary = mSelection.primary();
+        Thing thing = mThings.find(primary);
+        ThingProvider provider = primary == null ? null : mThings.providerOf(primary);
+        if (thing == null || provider == null) return null;
+        String up = provider.backTo(thing);
+        return up != null && mThings.find(up) != null ? up : null;
     }
 
     /** The visit's session, for a test. */

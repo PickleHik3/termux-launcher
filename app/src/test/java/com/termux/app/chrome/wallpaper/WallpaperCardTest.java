@@ -509,42 +509,46 @@ public class WallpaperCardTest {
     }
 
     @Test
-    public void depthSwitchIsDisabledWithoutAPhotoAndSaysWhy() {
+    public void depthRowIsDimmedWithoutAPhotoAndSaysWhy() {
         DepthEffectsRow row = new DepthEffectsRow(mContext);
-        row.show(DepthRow.of(false, false, null));
+        row.show(DepthRow.of(false, false, false, null, 0));
+        assertFalse(row.door().isEnabled());
+        assertEquals(mContext.getString(com.termux.R.string.depth_effects_needs_photo), row.lineText().toString());
+
+        row.show(DepthRow.of(false, false, true, null, 0));
+        assertTrue(row.door().isEnabled());
+        assertEquals("", row.lineText().toString());
         Switch toggle = firstSwitch(row);
         assertNotNull(toggle);
-        assertFalse(toggle.isEnabled());
-        assertEquals(mContext.getString(com.termux.R.string.depth_effects_needs_photo), row.lineText().toString());
-        assertEquals(View.VISIBLE, row.getChildAt(1).getVisibility());
-
-        row.show(DepthRow.of(false, true, null));
-        assertTrue(toggle.isEnabled());
-        assertEquals(View.GONE, row.getChildAt(1).getVisibility());
+        assertEquals("nothing made: no switch to turn", View.GONE, toggle.getVisibility());
     }
 
     @Test
-    public void wallpaperCardExposesDepthSwitch() {
+    public void wallpaperCardsDepthRowOpensTheCardAndItsSwitchShowsWhatIsMade() {
         DepthEffectsRow row = new DepthEffectsRow(mContext);
+        final boolean[] opened = {false};
         final boolean[] switched = {false};
         row.setActions(new DepthEffectsRow.Actions() {
+            @Override public void onOpen() {
+                opened[0] = true;
+            }
+
             @Override public void onSwitch(boolean on) {
                 switched[0] = on;
             }
-
-            @Override public void onDownload() {
-            }
-
-            @Override public void onRetry() {
-            }
         });
-        row.show(DepthRow.of(false, true, null));
+        row.show(DepthRow.of(false, false, true, null, 0));
         mWallpaper.setDepthRow(row);
 
         ViewGroup card = (ViewGroup) mCard.build(mContext, mThing);
         assertTrue("the row is in the card", isInside(card, row));
+        row.door().performClick();
+        assertTrue("a tap on the row opens the Depth card", opened[0]);
+
+        row.show(DepthRow.of(false, true, true, null, 0));
         Switch toggle = firstSwitch(row);
         assertNotNull(toggle);
+        assertEquals(View.VISIBLE, toggle.getVisibility());
         toggle.setChecked(true);
         assertTrue("switching it on reaches the depth provider", switched[0]);
     }

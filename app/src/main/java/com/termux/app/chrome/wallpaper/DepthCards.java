@@ -43,7 +43,17 @@ final class DepthCards {
 
     /** Depth effects' card. */
     static final class Depth implements ThingCard {
+        /** The making bar's resolution. */
+        static final int BAR_MAX = 1000;
+
         @NonNull private final DepthEffects mOwner;
+        @Nullable private View mReset;
+        @Nullable private View mStage;
+        @Nullable private TextView mStageText;
+        @Nullable private android.widget.ProgressBar mBar;
+        @Nullable private TextView mNote;
+        @Nullable private Button mStageButton;
+        @Nullable private View mControls;
         @Nullable private TextView mHint;
         @Nullable private View mFrontRow;
         @Nullable private SeekBar mFront;
@@ -60,19 +70,24 @@ final class DepthCards {
         @Override
         public View build(@NonNull Context context, @NonNull Thing thing) {
             LinearLayout root = column(context);
-            LinearLayout head = new LinearLayout(context);
-            head.setOrientation(LinearLayout.HORIZONTAL);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.addView(title(context, R.string.depth_effects),
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout head = head(context, R.string.depth_effects, mOwner::up);
             ImageButton reset = new ImageButton(context, null, android.R.attr.borderlessButtonStyle);
             reset.setImageResource(R.drawable.ic_rl_reset);
             reset.setImageTintList(ColorStateList.valueOf(EditSurfaceLook.ink(context)));
             reset.setContentDescription(context.getString(R.string.layered_photo_tap_reset));
             reset.setOnClickListener(v -> mOwner.reset());
             head.addView(reset, new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)));
+            mReset = reset;
             root.addView(head, matchWrap());
 
+            root.addView(stage(context), matchWrap());
+
+            LinearLayout controls = column(context);
+            controls.setPadding(0, 0, 0, 0);
+            mControls = controls;
+            root.addView(controls, matchWrap());
+            View card = root;
+            root = controls;
             mHint = hint(context);
             root.addView(mHint, matchWrap());
 
@@ -114,7 +129,116 @@ final class DepthCards {
             });
             root.addView(mLock, matchWrap());
             refresh();
-            return root;
+            return card;
+        }
+
+        /**
+         * What stands above the controls while nothing is made: what Depth effects does and Make,
+         * the one-time download, the make running (a bar, its step, Stop, and that the person can
+         * leave), or a failure with Try again.
+         */
+        @NonNull
+        private View stage(@NonNull Context context) {
+            LinearLayout stage = new LinearLayout(context);
+            stage.setOrientation(LinearLayout.VERTICAL);
+            mStageText = new TextView(context);
+            mStageText.setTextColor(EditSurfaceLook.ink(context));
+            mStageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            mStageText.setMaxLines(3);
+            mStageText.setEllipsize(TextUtils.TruncateAt.END);
+            stage.addView(mStageText, matchWrap());
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(context, null,
+                android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(BAR_MAX);
+            bar.setIndeterminate(false);
+            int accent = EditSurfaceLook.accent(context);
+            bar.setProgressTintList(ColorStateList.valueOf(accent));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0x33)));
+            LinearLayout.LayoutParams barParams = matchWrap();
+            barParams.topMargin = dp(context, 8);
+            stage.addView(bar, barParams);
+            mBar = bar;
+            mNote = hint(context);
+            mNote.setText(R.string.depth_effects_can_leave);
+            stage.addView(mNote, matchWrap());
+            Button action = new Button(context, null, android.R.attr.borderlessButtonStyle);
+            action.setTextColor(accent);
+            action.setAllCaps(false);
+            action.setMinWidth(0);
+            action.setMinHeight(dp(context, 48));
+            action.setMaxLines(1);
+            action.setEllipsize(TextUtils.TruncateAt.END);
+            action.setOnClickListener(v -> act());
+            LinearLayout.LayoutParams actionParams = wrap();
+            actionParams.gravity = Gravity.END;
+            stage.addView(action, actionParams);
+            mStageButton = action;
+            mStage = stage;
+            return stage;
+        }
+
+        /** The stage's one button: what it says is what it does. */
+        private void act() {
+            DepthRow row = mOwner.row();
+            switch (row.line) {
+                case ASK: mOwner.download(); break;
+                case STEP: mOwner.stop(); break;
+                case FAILED: mOwner.retryMake(); break;
+                default: if (row.trail() == DepthRow.Trail.MAKE) mOwner.make(); break;
+            }
+        }
+
+        /** The bar follows the make; nothing else is touched. */
+        void refreshProgress() {
+            android.widget.ProgressBar bar = mBar;
+            if (bar == null || bar.getVisibility() != View.VISIBLE) return;
+            int progress = Math.round(mOwner.makeShare() * BAR_MAX);
+            if (bar.getProgress() != progress) bar.setProgress(progress);
+        }
+
+        private void refreshStage() {
+            DepthRow row = mOwner.row();
+            if (mStageText == null || mStageButton == null) return;
+            Context context = mStageText.getContext();
+            DepthRow.Trail trail = row.trail();
+            boolean made = trail == DepthRow.Trail.MADE && row.line == DepthRow.Line.NONE;
+            setShown(mStage, !made);
+            setShown(mControls, made);
+            setShown(mReset, made);
+            CharSequence text;
+            int button = 0;
+            switch (row.line) {
+                case ASK:
+                    text = context.getString(R.string.depth_effects_download_text,
+                        android.text.format.Formatter.formatShortFileSize(context, row.downloadBytes));
+                    button = R.string.layered_photo_download;
+                    break;
+                case STEP:
+                    text = context.getString(R.string.depth_effects_step, row.stepNumber, DepthRow.STEPS)
+                        + " · " + context.getString(DepthEffectsRow.stepText(row.step));
+                    button = R.string.layered_photo_stop;
+                    break;
+                case FAILED:
+                    text = context.getString(LayeredPhotoActivity.reasonText(
+                        row.reason == null ? LayeredMaking.Reason.OTHER : row.reason));
+                    button = R.string.layered_photo_retry;
+                    break;
+                default:
+                    if (trail == DepthRow.Trail.NEEDS_PHOTO) {
+                        text = context.getString(R.string.depth_effects_needs_photo);
+                    } else {
+                        text = context.getString(R.string.depth_effects_about);
+                        button = R.string.depth_effects_make;
+                    }
+                    break;
+            }
+            if (!text.toString().contentEquals(mStageText.getText())) mStageText.setText(text);
+            boolean making = row.line == DepthRow.Line.STEP;
+            setShown(mBar, making);
+            setShown(mNote, making);
+            setText(mStageButton, button);
+            refreshProgress();
         }
 
         @Override
@@ -124,6 +248,13 @@ final class DepthCards {
 
         @Override
         public void released() {
+            mReset = null;
+            mStage = null;
+            mStageText = null;
+            mBar = null;
+            mNote = null;
+            mStageButton = null;
+            mControls = null;
             mHint = null;
             mFrontRow = null;
             mFront = null;
@@ -137,6 +268,7 @@ final class DepthCards {
         public void refresh() {
             DepthDraft.Values now = mOwner.values();
             if (now == null || mHint == null) return;
+            refreshStage();
             mSetting = true;
             int hint = mOwner.tapRunning() ? R.string.layered_photo_tap_finding
                 : mOwner.tapFailure() != 0 ? mOwner.tapFailure()
@@ -175,7 +307,8 @@ final class DepthCards {
         @Override
         public View build(@NonNull Context context, @NonNull Thing thing) {
             LinearLayout root = column(context);
-            root.addView(title(context, R.string.wallpaper_clock), matchWrap());
+            // ‹ goes up to the Depth card the clock belongs to, as Back does.
+            root.addView(head(context, R.string.wallpaper_clock, mOwner::upFromClock), matchWrap());
 
             root.addView(label(context, R.string.wallpaper_clock_face), matchWrap());
             mFaces = new LinearLayout(context);
@@ -413,6 +546,25 @@ final class DepthCards {
         com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setOnCheckedChangeListener(listener);
         return toggle;
+    }
+
+    /**
+     * A card's head: ‹ (up one card, as Back does), then its title; the caller adds what ends it.
+     */
+    @NonNull
+    static LinearLayout head(@NonNull Context context, int title, @NonNull Runnable up) {
+        LinearLayout head = new LinearLayout(context);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        ImageButton back = new ImageButton(context, null, android.R.attr.borderlessButtonStyle);
+        back.setImageResource(R.drawable.ic_category_back_arrow);
+        back.setImageTintList(ColorStateList.valueOf(EditSurfaceLook.ink(context)));
+        back.setContentDescription(context.getString(R.string.edit_mode_back));
+        back.setOnClickListener(v -> up.run());
+        head.addView(back, new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)));
+        head.addView(title(context, title),
+            new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return head;
     }
 
     @NonNull

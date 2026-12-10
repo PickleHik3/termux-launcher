@@ -285,6 +285,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private float mDownX, mDownY;
     private boolean mTravelled;
     private float mStartHeight;
+    /** What the row and the card last showed. */
+    @Nullable private DepthRow mRowShown;
+    /** The highest step number and share this make has shown: neither goes back within a make. */
+    private int mStepHigh;
+    private float mShareHigh;
     /** The lowest height the clock being dragged may take: under the bars at the top. */
     private float mLowestHeight;
     @NonNull private final Rect mBox = new Rect();
@@ -392,17 +397,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mRow = new DepthEffectsRow(context);
         mRow.setActions(new DepthEffectsRow.Actions() {
+            @Override public void onOpen() {
+                if (mDraft.now() != null) mHost.select(ThingIds.DEPTH);
+            }
+
             @Override public void onSwitch(boolean on) {
                 switchTurned(on);
-            }
-
-            @Override public void onDownload() {
-                mAgreed = true;
-                startMake();
-            }
-
-            @Override public void onRetry() {
-                retry();
             }
         });
         mDepthCard = new DepthCards.Depth(this);
@@ -418,6 +418,61 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Nullable
     DepthDraft.Values values() {
         return mDraft.now();
+    }
+
+    /** Where Depth effects stands for the photo on screen, as the row and the card show it. */
+    @NonNull
+    DepthRow row() {
+        DepthRow row = mRowShown;
+        return row != null ? row : DepthRow.of(false, false, false, null, 0);
+    }
+
+    /** The make's share done, 0..1, never going back within one make: the card's bar. */
+    float makeShare() {
+        return mShareHigh;
+    }
+
+    /** The card's Make: the photo on screen gets its layers. */
+    @MainThread
+    void make() {
+        switchTurned(true);
+    }
+
+    /** The card's "Download and make": the one-time download is agreed. */
+    @MainThread
+    void download() {
+        mAgreed = true;
+        startMake();
+    }
+
+    /** The card's Try again after a failure. */
+    @MainThread
+    void retryMake() {
+        retry();
+    }
+
+    /** The card's Stop: the make is let go; what was made before stays as it was. */
+    @MainThread
+    void stop() {
+        mRequest++;
+        if (mMaking && mMakeId != null && mMaker.isMaking(mMakeId)) mMaker.cancel();
+        mMaking = false;
+        mMake = null;
+        mMakeId = null;
+        mStartFailure = null;
+        renderRow();
+    }
+
+    /** The Clock card's ‹: up to the Depth card. */
+    @MainThread
+    void upFromClock() {
+        mHost.select(ThingIds.DEPTH);
+    }
+
+    /** The card's ‹: up to the Wallpaper card. */
+    @MainThread
+    void up() {
+        mHost.select(ThingIds.WALLPAPER);
     }
 
     boolean depthCut() {
@@ -653,8 +708,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Override
     public void things(@NonNull List<Thing> out) {
         DepthDraft.Values now = mDraft.now();
+        if (now == null) return;
+        // The Depth card opens before anything is made: to make it, to watch it, to try again.
+        if (live(now) || mHasPhoto || mMaking) out.add(depthThing());
         if (!live(now)) return;
-        out.add(depthThing());
         // Listed whenever the draft draws a clock, not only while its box is known: a face, size or
         // colour change rebuilds the drawing, and edit mode reads a thing gone from the list as
         // removed and drops its card. The box itself is asked for when needed, and may be null.
@@ -755,6 +812,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         } else if (!canceled && !mTravelled) {
             subjectTap(mDownX, mDownY);
         }
+    }
+
+    @Nullable
+    @Override
+    public String backTo(@NonNull Thing thing) {
+        if (ThingIds.DEPTH.equals(thing.id)) return ThingIds.WALLPAPER;
+        if (ThingIds.CLOCK.equals(thing.id)) return ThingIds.DEPTH;
+        return null;
     }
 
     @Nullable
@@ -1212,8 +1277,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private void renderRow() {
         DepthDraft.Values now = mDraft.now();
         boolean showsMake = mMaking && sameFile(mMakeFor, mShown);
-        // The switch stays on from the ask until the make is adopted or turned off.
-        boolean on = live(now) || showsMake;
         LayeredMaking.Shown making = null;
         if (showsMake) {
             LayeredMaking.Make make = mMake;
@@ -1222,7 +1285,24 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             }
             making = LayeredMaking.of(make, null, true, mMissing < 0L ? 0L : mMissing, mAgreed);
         }
-        mRow.show(DepthRow.of(on, mHasPhoto && now != null, making));
+        boolean made = now != null && !now.id.isEmpty() && sameFile(now.photo, mShown);
+        DepthRow row = DepthRow.of(live(now), made, mHasPhoto && now != null, making, mStepHigh);
+        if (row.line == DepthRow.Line.STEP) {
+            mStepHigh = Math.max(mStepHigh, row.stepNumber);
+            mShareHigh = Math.max(mShareHigh, row.share(making.percent));
+        } else {
+            mStepHigh = 0;
+            mShareHigh = 0f;
+        }
+        mRow.show(row);
+        boolean changed = !row.equals(mRowShown);
+        mRowShown = row;
+        if (changed) {
+            mDepthCard.refresh();
+            notifyChanged();
+        } else {
+            mDepthCard.refreshProgress();
+        }
     }
 
     // ---- The live screen ----------------------------------------------------------------------
