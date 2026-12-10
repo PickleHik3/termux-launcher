@@ -671,13 +671,12 @@ final class DeviceControlRoutes {
         String lockRecord = !lock ? null : home
             ? com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME
             : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO;
-        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord);
+        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord, true);
         if ("stage_failed".equals(failure)) {
             return error(500, "stage_failed", "The picture could not be copied for applying");
         }
         if ("not_found".equals(failure)) return error(404, "not_found", "No such file: " + path);
         if (failure != null) return error(500, "wallpaper_failed", "Android refused the wallpaper");
-        com.termux.app.chrome.wallpaper.PhotoOriginals.keepSet(app, resolved, home);
         boolean live = TerminalActionDispatcher.getInstance().isAttached();
         homeWallpaperLanded(app, flags);
         return ok().put("target", ManagedWallpaper.targetName(flags))

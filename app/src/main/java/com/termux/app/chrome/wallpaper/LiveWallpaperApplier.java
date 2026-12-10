@@ -214,7 +214,8 @@ public final class LiveWallpaperApplier {
                 String error;
                 switch (step.kind) {
                     case HOME_APP_ONLY:
-                        error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE));
+                        error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
+                            true);
                         break;
                     case LOCK_PHONE:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.LOCK_FILE),
@@ -223,15 +224,12 @@ public final class LiveWallpaperApplier {
                     case HOME_PHONE:
                     default:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
-                            step.flags, true, step.recordLock);
+                            step.flags, true, step.recordLock, true);
                         break;
                 }
                 if (error != null) {
                     Logger.logError(LOG_TAG, "Putting the photo back failed at " + step.kind + ": " + error);
                     return Result.FAILED;
-                }
-                if (step.kind != LiveRestorePlan.Step.Kind.LOCK_PHONE) {
-                    PhotoOriginals.keepSet(app, new File(restoreDir, LiveRestorePlan.HOME_FILE), true);
                 }
             }
             clearMemory(app);

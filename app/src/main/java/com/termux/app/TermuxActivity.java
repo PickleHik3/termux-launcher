@@ -17326,8 +17326,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int bottom = mLastStatusBarInsetTop;
             View bar = findViewById(R.id.terminal_window_bar_host);
             if (bar != null && bar.isShown() && bar.getHeight() > 0) {
+                // The laid-out origin, as the wallpaper's clock box is read: edit mode draws the
+                // screen as a scaled miniature, and the clock's drag is in the unscaled screen's terms.
                 int[] at = new int[2];
-                bar.getLocationOnScreen(at);
+                com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(bar, at, new int[2]);
                 // Only a bar along the top edge covers the clock's way up.
                 int screen = bar.getRootView().getHeight();
                 if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + bar.getHeight());

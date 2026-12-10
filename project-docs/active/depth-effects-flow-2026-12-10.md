@@ -28,7 +28,7 @@ flowchart TD
 
 | Part | Choice | Why |
 |---|---|---|
-| The row | Opens the Depth card. ✦ until made, a ring while making, then › and a switch. The switch only shows or hides what is made. | The switch started a download and a long make and read "on" before anything existed; off was the only Stop; off-then-on was the only way back into the card. |
+| The row | Opens the Depth card. ✦ until made, the step ("3 of 6") while making, then › and a switch. The switch only shows or hides what is made. | The switch started a download and a long make and read "on" before anything existed; off was the only Stop; off-then-on was the only way back into the card. |
 | Making | In the Depth card: a bar, Stop, "You can leave. A notice says when it is ready." The picture shows depth, then the subject, as they are found. | One line of text under the switch, no Stop, nothing on the picture. |
 | Choosing | A mode opened from "In front". The card folds to a bar: Undo last tap, Back to the subject found, ✓. Taps on the picture choose only here. Phones without the subject model (depth cut) get a Less to More slider in the same bar. | Every tap on the picture ran the model while the Depth card was up, including taps meant to leave. |
 | Way back | Clock card under the Depth card, Depth card under the Wallpaper card. ‹ in each head and Back go up one; Back above that leaves edit mode as today. | The path in the bar shrinks to "…" on a phone; Back went straight to "Keep your changes?". |

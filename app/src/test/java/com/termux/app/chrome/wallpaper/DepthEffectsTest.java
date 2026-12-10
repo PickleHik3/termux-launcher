@@ -1891,4 +1891,40 @@ public class DepthEffectsTest {
         assertTrue("Clock behind the subject › turns it on", depth.values().on);
         assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
     }
+
+    private static void writePicture(File file, int w, int h, int topRowsWhite) throws IOException {
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) bitmap.setPixel(x, y, y < topRowsWhite ? Color.WHITE : Color.BLACK);
+        }
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    /** A new make's clock is saved where the subject hides it least, before the draft takes it. */
+    @Test public void aNewMakesClockIsPlacedClearOfTheSubject() throws IOException {
+        File dir = made("m1", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        writePicture(new File(dir, "photo.png"), PHOTO_W, PHOTO_H, 0);
+        // The subject fills the top 60% of the photo: where a new make's clock would stand.
+        writePicture(new File(dir, LayeredStore.SUBJECT_FILE), PHOTO_W, PHOTO_H, PHOTO_H * 6 / 10);
+        File tried = photo("a.jpg");
+        open();
+        host.syncLayered();
+        env.kept = tried;
+        depth.shown(tried);
+        drain();
+        depthCardView();
+        depth.make();
+        drain();
+        maker.nextId = "m1";
+        agreeDownload();
+        drain();
+        maker.fire("m1", LayeredMaker.Phase.DONE);
+        drain();
+        assertEquals("m1", depth.values().id);
+        float height = depth.values().clock.height;
+        assertTrue("below the subject, not at the default: " + height, height > 0.6f);
+        assertEquals("and saved with the make", height, LayeredStore.readChoices(dir).clock.height, 0f);
+    }
 }
