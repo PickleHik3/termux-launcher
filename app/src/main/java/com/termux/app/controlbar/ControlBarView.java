@@ -1816,6 +1816,21 @@ public final class ControlBarView extends View {
     }
 
     /**
+     * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
+     * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
+     * and corner.
+     */
+    private void matchAppsLine(int from, float top, float bottom) {
+        if (!mDeckShown) return;
+        for (int i = from; i < mButtonPills.size(); i++) {
+            RectF pill = mButtonPills.get(i);
+            if (!(pill instanceof DockPlate) || ((DockPlate) pill).lines != 1) continue;
+            if (Math.abs(pill.top - top) > 0.5f || Math.abs(pill.bottom - bottom) > 0.5f) continue;
+            ((DockPlate) pill).matchApps(mDeck.deckTop, mDeck.deckBottom, mDeck.radiusPx);
+        }
+    }
+
+    /**
      * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
      * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
      * gives it; buttons at their cells as button rows place them (a tool's button as the tool's
@@ -1868,6 +1883,7 @@ public final class ControlBarView extends View {
                 continue;
             }
             int placed = mButtonItems.size();
+            int pillsBefore = mButtonPills.size();
             placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
@@ -1899,6 +1915,16 @@ public final class ControlBarView extends View {
                     : span.from;
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
                     placeReel(rows, item, from, span.to, blockTop, blockBottom);
+                } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
+                    // row, and the groups on its line wear its height and corner: two capsules
+                    // side by side, never touching, never of two heights.
+                    float inner = dp(INNER_GAP_DP);
+                    float appsFrom = span.from > left + 0.5f ? span.from + inner : span.from;
+                    float appsTo = span.to < right - 0.5f ? span.to - inner : span.to;
+                    placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
+                        cardPad, tool, capsule, scale);
+                    matchAppsLine(pillsBefore, blockTop, blockBottom);
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
@@ -3731,6 +3757,13 @@ public final class ControlBarView extends View {
             followDeckCorner();
             if (mDeck.radiusPx != was) {
                 mDeckDrawer.setGeometry(mDeck);
+                // The groups beside the apps wear their corner: they take the new one too.
+                for (RectF plated : mButtonPills) {
+                    if (plated instanceof DockPlate && ((DockPlate) plated).matchesApps()) {
+                        DockPlate plate = (DockPlate) plated;
+                        plate.matchApps(plate.appsTop, plate.appsBottom, mDeck.radiusPx);
+                    }
+                }
                 changed = true;
             }
         }
