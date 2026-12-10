@@ -7261,16 +7261,6 @@ public class TerminalPaneController {
     }
 
     /**
-     * The user is looking at {@code pane} where the Terminal's own focus rule does not see it (a
-     * Terl window focused in the Workspace in front): what it asked for and a finish are
-     * acknowledged, as focusing a pane on screen acknowledges them.
-     */
-    public void acknowledgePane(@NonNull TerminalSession pane) {
-        int id = pane.getPid();
-        if (id > 0) mPaneAttention.clear(id);
-    }
-
-    /**
      * Where a desktop shell's mark lives (Shell watch). The panes' own store keeps v1 windows'
      * marks until v1 retires (#444); a shell the port does not own falls back to it.
      */

@@ -47,8 +47,12 @@ public class ShellWatchTest {
     private static final class FakeSource implements ShellWatch.Source {
         final List<ShellWatch.Shell> shells = new ArrayList<>();
         int onScreen;
+        int listed;
 
-        @NonNull @Override public List<ShellWatch.Shell> shells() { return new ArrayList<>(shells); }
+        @NonNull @Override public List<ShellWatch.Shell> shells() {
+            listed++;
+            return new ArrayList<>(shells);
+        }
         @Override public int onScreenPid() { return onScreen; }
     }
 
@@ -315,5 +319,18 @@ public class ShellWatchTest {
         watch.onForegroundRead();
 
         assertEquals(WindowStateMark.FINISHED, watch.mark(PID));
+    }
+
+    @Test
+    public void shellsNotOwnedAskedInTurnListTheDesktopOnce() {
+        watch.lookSoon();
+        ticker.advance(ShellWatch.LOOK_DELAY_MS);
+        int listed = source.listed;
+        for (int round = 0; round < 3; round++) {
+            assertFalse(watch.owns(PID + 1));
+            assertFalse(watch.owns(PID + 2));
+        }
+        assertEquals(listed + 2, source.listed);
+        assertTrue(watch.owns(PID));
     }
 }

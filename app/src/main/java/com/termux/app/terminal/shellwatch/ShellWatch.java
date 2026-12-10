@@ -249,6 +249,7 @@ public final class ShellWatch {
         mTicker.cancel(mLook);
         long now = mTicker.nowMs();
         List<Shell> shells = mSource.shells();
+        mNotOwned.clear();
         remember(shells);
         mPhases.retain(mOwned);
         mAgents.retain(mOwned);
@@ -364,9 +365,13 @@ public final class ShellWatch {
         mTicker.post(mPoll, POLL_MS);
     }
 
+    /**
+     * The source's shells as the ones owned. A look forgets the shells not owned too (one may have
+     * joined since); a miss in {@link #owns} keeps them, so callers asking about other shells in
+     * turn do not each list the desktop again.
+     */
     private void remember(@NonNull List<Shell> shells) {
         mOwned.clear();
-        mNotOwned.clear();
         for (Shell shell : shells) {
             if (shell.pid() > 0) mOwned.add(shell.pid());
         }

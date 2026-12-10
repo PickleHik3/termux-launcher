@@ -37426,8 +37426,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             }
         }
-        // Terl's shells are hosted floats: alive too, so their marks and phases are kept, and the
-        // resolver reads their foreground, or a silent command is never seen working (no tick).
+        // The desktop's held windows are hosted floats too: v1's resolver reads them while the
+        // window bar shows; Shell watch reads every desktop shell on its own.
         if (mPaneController != null) {
             for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
                 for (TerminalSession shell : mPaneController.shellsOf(window)) {
@@ -37982,17 +37982,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return watch;
     }
 
-    /** The desktop's shells for Shell watch: every pane of its terminal windows. */
+    /** The desktop's shells for Shell watch: every window's, held on screen or parked. */
     private final class DesktopShells implements com.termux.app.terminal.shellwatch.ShellWatch.Source {
         @NonNull @Override
         public java.util.List<com.termux.app.terminal.shellwatch.ShellWatch.Shell> shells() {
             java.util.List<com.termux.app.terminal.shellwatch.ShellWatch.Shell> shells =
                 new java.util.ArrayList<>();
-            if (mTilingDesktop == null || mPaneController == null) return shells;
-            for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
-                if (!com.termux.app.tiling.TilingHostedIds.isTilingWindow(window.hostedWidgetId())) continue;
-                for (TerminalSession shell : mPaneController.shellsOf(window)) shells.add(new DesktopShell(shell));
-            }
+            if (mTilingDesktop == null) return shells;
+            for (TerminalSession shell : mTilingDesktop.liveShells()) shells.add(new DesktopShell(shell));
             return shells;
         }
 

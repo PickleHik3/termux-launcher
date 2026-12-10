@@ -631,6 +631,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * from its host window): the frames and folded tabs that changed draw again, and the control
      * bar is told, so its pips follow. Nothing happens when no mark changed.
      */
+    /**
+     * Every shell the desktop runs, held on screen or parked with its Workspace, once each; empty
+     * once destroyed. Shell watch reads them all, so a parked window still takes its mark.
+     */
+    @NonNull
+    public List<TerminalSession> liveShells() {
+        List<TerminalSession> shells = new ArrayList<>();
+        if (mDestroyed) return shells;
+        for (String handle : mShells.values()) {
+            TerminalSession shell = mHost.liveShell(handle);
+            if (shell != null && !shells.contains(shell)) shells.add(shell);
+        }
+        return shells;
+    }
+
     public void refreshMarks() {
         if (mDestroyed) return;
         MarkSource source = mMarkSource;
