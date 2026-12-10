@@ -14,8 +14,9 @@ shell sessions, and a crash is the home screen falling over mid-touch.
 - `am force-stop` is not a clean restart: the system relaunches the launcher at once and it reads
   shared preferences on the way up. Edit prefs (`run-as` + `sed`) before the force-stop.
 - Null-tolerance at input boundaries is a feature, not clutter.
-- Never gate window drawing without a fail-safe (the keyboard reveal gate has three: frame count,
-  160 ms backstop, null gate view). A gate that can hang leaves a black home screen.
+- Never gate window drawing without a fail-safe (`RelaunchReveal`, the one draw hold left, has
+  three: a 300 ms backstop, a cap on frames declined, and no hold without a pending handover). A
+  gate that can hang leaves a black home screen.
 
 **Memory discipline.** A process that never dies pays for every retained byte forever; a live
 terminal idles at about 185–200 MB PSS on pong, and that ground is not given back. Anything holding
