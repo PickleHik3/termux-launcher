@@ -61,4 +61,23 @@ public class DockEditorLookTest {
         assertFalse("a phone card's width: the chips go under the label", showsRow(340).oneRow());
         assertTrue("a wide card keeps them on the label's row", showsRow(4000).oneRow());
     }
+
+    /** Pong 12-10: under the label, "Keyboard down" got a quarter of the row and shrank beside its neighbours. */
+    @Test
+    public void everyShowsChipHoldsItsWordAtFullSizeUnderTheLabel() {
+        LabelRow row = showsRow(340);
+        LinearLayout controls = null;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (row.getChildAt(i) instanceof LinearLayout) controls = (LinearLayout) row.getChildAt(i);
+        }
+        assertTrue(controls != null && controls.getChildCount() == 4);
+        for (int i = 0; i < controls.getChildCount(); i++) {
+            TextView chip = (TextView) controls.getChildAt(i);
+            android.graphics.Paint paint = new android.graphics.Paint(chip.getPaint());
+            paint.setTextSize(chip.getTextSize());
+            float needs = paint.measureText(chip.getText().toString()) + chip.getPaddingLeft() + chip.getPaddingRight();
+            assertTrue(chip.getText() + " needs " + needs + " has " + chip.getMeasuredWidth(),
+                chip.getMeasuredWidth() + 0.5f >= needs);
+        }
+    }
 }
