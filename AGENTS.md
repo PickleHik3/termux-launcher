@@ -39,8 +39,10 @@ handling, CI matrix). Each edition has its own package and prefix, so name the p
 ## Words
 
 The developer is the maintainer, who uses the launcher daily. **Pong** is their phone and the
-device of record. Every other name (a place, surface, gesture, edition) is in
-[`GLOSSARY.md`](GLOSSARY.md); look it up before naming it in code, a commit or a string.
+device of record. Every other name (a place, surface, gesture, edition) is in one of the three
+glossaries [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) lists: Shared, Classic (Terl off) and Terl. Look it
+up in the one for the desktop your code path runs under before naming it in code, a commit or a
+string.
 
 ## The five ways to hurt yourself
 

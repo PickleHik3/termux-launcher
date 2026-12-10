@@ -40,7 +40,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Home floats (GLOSSARY.md): windows of the session drawn over one Home page, pinned to it,
+ * Home floats (Classic glossary): windows of the session drawn over one Home page, pinned to it,
  * born a window inside the room between the status bar and the dock, remembering their shape per orientation,
  * shaped above the keyboard, and the status bar on Home that comes with them.
  */

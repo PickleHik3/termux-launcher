@@ -12,7 +12,7 @@ absent on purpose. Nothing was built or changed.
 | GL | `/home/amalvajdan/Projects/termux-launcher/app/wt-tiling-docs/docs/GLOSSARY.md` ("Tiling desktop" notes) |
 | PROTO | `/home/amalvajdan/Projects/termux-launcher/app/termux-launcher/.lavish/terl-prototype/index.html` (1108 lines; CSS 8-281, markup 283-390, script 391-1108) |
 | INV | `/home/amalvajdan/Projects/termux-launcher/app/termux-launcher/docs/research/settings-and-appearance-inventory.md` (based on `a3d964e74`) |
-| GLO | `/home/amalvajdan/Projects/termux-launcher/app/termux-launcher/GLOSSARY.md` (today's words) |
+| GLO | `/home/amalvajdan/Projects/termux-launcher/app/termux-launcher/GLOSSARY-MAP.md` (today's words) |
 
 Status of the design inputs: SPEC and ADRs are "decided 2026-11-27, not built"; SPEC lists as still open the Super
 glyph, the look of the Workspace list / navigation mode / Overview, and gap/resize hit sizes and the border-hold delay

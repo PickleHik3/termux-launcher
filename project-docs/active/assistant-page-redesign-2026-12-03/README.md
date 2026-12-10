@@ -1,7 +1,7 @@
 # AI page redesign, build spec (2026-12-03)
 
 The developer approved the redesign on 12-01 and 12-02. It was never specced; this is the spec.
-Builders work from this folder only. Names follow `GLOSSARY.md`; under Terl the Assistant is
+Builders work from this folder only. Names follow `GLOSSARY-MAP.md`; under Terl the Assistant is
 the **AI page** (ADR 0043, which amends ADR 0022); with Terl off it is the wall's Assistant page.
 The same view serves both, so nothing here forks on Terl.
 

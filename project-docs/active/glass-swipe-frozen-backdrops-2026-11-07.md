@@ -51,7 +51,7 @@ swipe frame ("flush layers" 4.1 ms/frame vs 1.4 on Solid; full-screen draw 9 ms 
   directly beneath it (the glass layers below it are dropped from its backdrop layers). It is a
   manual setting; nothing switches by itself.
 - **Records:** an amendment to ADR 0021 (backdrop layers replace the single recording and fold the
-  §2a page layer into the general rule) and a "Backdrop layers" entry in GLOSSARY.md, with the
+  §2a page layer into the general rule) and a "Backdrop layers" entry in GLOSSARY-MAP.md, with the
   first build.
 - **Rejected:** freezing glass with its page (seams, not live); never layering pages that hold glass
   (keeps the per-frame re-record, the larger cost); the wall drawing all glass beneath page content

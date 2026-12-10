@@ -8,7 +8,7 @@ import com.termux.app.page.PageKind;
 
 /**
  * Which of the launcher's saved arrangements a layout belongs to. The shared layout has two, the
- * normal one and the one minimal mode stands in (GLOSSARY.md), worn by every page that holds no
+ * normal one and the one minimal mode stands in (Classic glossary), worn by every page that holds no
  * layout of its own (ADR 0009). A page may hold a <b>page layout</b> of its own, keyed by its page
  * id ({@link #page}, ADR 0015 §3): a whole per-orientation layout, kept beside {@link
  * PlaceOrientation} in {@link PlaceLayoutStore}'s keys under {@code page<id>.}.
