@@ -227,7 +227,7 @@ public final class TerlUpgradeFates {
         // The AI page's one-time tip, once shown, stays shown.
         carry(m, TERMUX_APP.KEY_TERL_AI_PAGE_NUDGED);
         // The new default Docks, once adopted, are not adopted again.
-        carry(m, TERMUX_APP.KEY_TERL_DOCK_SETS);
+        carry(m, TERMUX_APP.KEY_TERL_DOCK_SETS, TERMUX_APP.KEY_TERL_DOCK_AZ_MIGRATED);
         // Wallpaper colours, the keyboard's theme and its per-key colours (its typeface, the
         // font path, is carried below): in the Appearance editor's set, but Terl keeps them.
         carry(m, TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, TERMUX_APP.KEY_IN_APP_KEYBOARD_THEME,
