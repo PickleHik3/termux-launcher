@@ -626,7 +626,8 @@ public final class ControlBarView extends View {
     @NonNull private final DeckDrawer mDeckDrawer;
     /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
     private int mAppsPerPage;
-    @NonNull private final DeckArtFeed mArtFeed;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
     /** The apps area shows the terminal's app search matches; the pins and the pages wait here. */
@@ -1344,7 +1345,10 @@ public final class ControlBarView extends View {
         if (rows.equals(mButtonRows)) return;
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
+        boolean deckBefore = topHoldsDeck();
         mButtonRows = rows;
+        // The top row's pin art is rendered only while that row holds the pins.
+        if (mTopSpot != null && topHoldsDeck() != deckBefore) feedPinArt();
         stopTurn();
         mDockPages = rows.pages(mTyping);
         // A layout that lost the page in front shows its first.
@@ -1352,6 +1356,22 @@ public final class ControlBarView extends View {
         retargetMorph(false);
         place();
         invalidate();
+    }
+
+    /**
+     * Hands the pins to the art feed, which renders their icons: the top spot hands none while its
+     * row holds no pins, so a top row of status items keeps no icon renders.
+     */
+    private void feedPinArt() {
+        mArtFeed.setApps(mTopSpot == null || topHoldsDeck() ? mPinned : java.util.Collections.emptyList());
+    }
+
+    /** Whether the top spot's row holds the pinned apps. */
+    private boolean topHoldsDeck() {
+        for (com.termux.app.controlbar.dock.DockRow row : mButtonRows.gridRows(false)) {
+            if (row.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        }
+        return false;
     }
 
     @NonNull
@@ -2788,7 +2808,7 @@ public final class ControlBarView extends View {
         mPinned = new ArrayList<>(apps);
         mPinCount = 0;
         while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
-        mArtFeed.setApps(mPinned);
+        feedPinArt();
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
         askBead();

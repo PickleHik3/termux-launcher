@@ -15,7 +15,7 @@ stands. Whatever a Dock row can do, the top row can do, unless it does not fit o
 | One Dock | Each layout (Home, Terminal, Linux apps) holds its rows. One of them may stand on top |
 | One row on top | A layout has at most one top row. Dropping a row there swaps it with the one standing there |
 | Rows move whole | A row moves between the Dock and the top as a whole, with its groups and dividers |
-| What fits on top | Anything one line tall on one page: buttons, Search, status items, groups, dividers. Not the pinned apps yet (see below) |
+| What fits on top | Anything one line tall on one page: buttons, Search, status items, groups, dividers, and the pinned apps as one line of icons (one page, no dots) |
 | Refused on top | A row taller than one line, an item taller than one line, a second page, the A-Z strip |
 | Each item once | A block stands once in a layout at a time (as before). A button on top does not also stand in a Dock row (agent) |
 | Coming down | A row that leaves the top shows in both keyboard states (`ALWAYS`) **(agent)**: simplest, and what a new row gets |
@@ -51,11 +51,10 @@ move, group and divide.
 
 ## Left out on purpose
 
-- The pinned apps on top (agent, 2026-12-10, open for the developer). Their deck is 68dp: 48dp
-  icons over a 17dp band of page dots, and the top capsule is 44dp. Fitting it is a design choice:
-  smaller icons without the page dots, or a capsule that grows (which moves every Workspace's
-  windows down). Until then the editor refuses them there: "The pinned apps are too tall for the
-  top row."
+- Decided 2026-12-10 by the developer, built 12-11: the pinned apps stand on top as one line of
+  icons about 40dp, no page dots, one page, as many as fit; the capsule keeps its 44dp. A hold opens
+  the pin's menu without lifting it (a carry belongs to the Dock's own deck). The top view renders
+  pin art only while its row holds the pins.
 - Rows move on and off the top from the row card's Shows (On top): the editor's board has no row
   grips. A drag of the row itself waits for grips on the board.
 

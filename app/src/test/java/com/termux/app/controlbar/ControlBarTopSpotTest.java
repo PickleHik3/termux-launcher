@@ -345,9 +345,21 @@ public class ControlBarTopSpotTest {
         float density = activity.getResources().getDisplayMetrics().density;
         assertTrue("the icons stand in the middle of the line, no dots band under them",
             Math.abs(bar.mDeck.iconCentreY - (bar.mDeck.deckTop + bar.mDeck.deckBottom) / 2f) < density);
+        assertEquals("the top row renders its pins' art", 30, bar.mArtFeed.appCount());
         assertEquals("App 0", bar.labelOf(ControlBarView.APP_BASE).toString());
         assertTrue(bar.clickVirtualView(ControlBarView.APP_BASE));
         assertEquals(Collections.singletonList("app 0"), heard);
+    }
+
+    /** A top row of status items keeps no pin art: the pins' icons render only where they stand. */
+    @Test public void aTopRowWithoutPinsRendersNoPinArt() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.CPU, DockLayout.DEFAULT_CELLS - 1, 1)));
+        bar.setPinnedApps(Collections.singletonList(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App", "pkg")));
+        assertEquals(0, bar.mArtFeed.appCount());
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.DEFAULT_CELLS)));
+        assertEquals("the pins come on top: their art is rendered", 1, bar.mArtFeed.appCount());
     }
 
     /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */
