@@ -1948,14 +1948,23 @@ final class ReadingDrawer {
         float size = mText.getTextSize();
         Paint.Align align = mText.getTextAlign();
         mText.setTypeface(mKit.labelFace);
-        mText.setTextSize(mKit.sp(CalmStatusLayout.CAPTION_SP));
+        String caption = block == com.termux.app.controlbar.dock.DockBlock.CPU ? mCpuCaption
+            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? mRamCaption : mGpuCaption;
+        float captionSize = mKit.sp(CalmStatusLayout.CAPTION_SP);
+        mText.setTextSize(captionSize);
+        // The caption shrinks to its cell rather than run into its neighbour's.
+        float scale = GlyphLineFit.captionScale(mText.measureText(caption), cell.width(), mKit.density);
+        if (scale <= 0f) {
+            mText.setTypeface(face);
+            mText.setTextSize(size);
+            return;
+        }
+        if (scale < 1f) mText.setTextSize(captionSize * scale);
         mText.setTextAlign(Paint.Align.CENTER);
         mText.getFontMetrics(mMetrics);
         float captionHeight = mMetrics.descent - mMetrics.ascent;
         float captionTop = cell.centerY() - (captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP) + thick) / 2f;
         float barTop = captionTop + captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP);
-        String caption = block == com.termux.app.controlbar.dock.DockBlock.CPU ? mCpuCaption
-            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? mRamCaption : mGpuCaption;
         int percent = glyphs == null ? ReadingGlyphs.UNKNOWN
             : block == com.termux.app.controlbar.dock.DockBlock.CPU ? glyphs.cpu()
             : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? glyphs.ram() : glyphs.gpu();

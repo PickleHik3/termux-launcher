@@ -56,4 +56,14 @@ public class GlyphLineFitTest {
         assertFalse("where the number does not fit either the glyph stands alone",
             GlyphLineFit.dropsUnit(least * 1.3f, least * 1.1f, 100f, DENSITY));
     }
+
+    /** Minimal's caption shrinks to its cell rather than run into the next ("CPUMEM", pong 12-10 at font 2.0). */
+    @Test public void aMinimalCaptionShrinksToItsCell() {
+        assertEquals(1f, GlyphLineFit.captionScale(40f, 100f, DENSITY), 0f);
+        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
+        float scale = GlyphLineFit.captionScale(room * 1.25f, 100f, DENSITY);
+        assertEquals(0.8f, scale, 1e-4f);
+        assertTrue("it fits after the shrink", room * 1.25f * scale <= room + 1e-3f);
+        assertEquals(0f, GlyphLineFit.captionScale(10f, 1f, DENSITY), 0f);
+    }
 }

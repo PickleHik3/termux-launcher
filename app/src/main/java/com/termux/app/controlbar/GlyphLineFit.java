@@ -53,4 +53,16 @@ final class GlyphLineFit {
     static boolean dropsUnit(float wholePairPx, float barePairPx, float cellPx, float density) {
         return scale(wholePairPx, cellPx, density) == GLYPH_ALONE && scale(barePairPx, cellPx, density) != GLYPH_ALONE;
     }
+
+    /**
+     * The scale Minimal's caption {@code captionPx} wide over its meter is drawn at in a cell
+     * {@code cellPx} wide: 1 where it fits, less where it must shrink. A caption wider than its
+     * cell was cut at the cell's edge and read as one word with its neighbour's ("CPUMEM" on pong
+     * at font scale 2.0).
+     */
+    static float captionScale(float captionPx, float cellPx, float density) {
+        float room = cellPx - 2f * EDGE_DP * density;
+        if (captionPx <= room) return 1f;
+        return room <= 0f ? 0f : room / captionPx;
+    }
 }
