@@ -627,11 +627,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Reads every window's state mark again from the host (a shell's from its pane, a Linux app's
-     * from its host window): the frames and folded tabs that changed draw again, and the control
-     * bar is told, so its pips follow. Nothing happens when no mark changed.
-     */
-    /**
      * Every shell the desktop runs, held on screen or parked with its Workspace, once each; empty
      * once destroyed. Shell watch reads them all, so a parked window still takes its mark.
      */
@@ -646,6 +641,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return shells;
     }
 
+    /**
+     * Reads every window's state mark again from the host (a shell's from its pane, a Linux app's
+     * from its host window): the frames and folded tabs that changed draw again, and the control
+     * bar is told, so its pips follow. Nothing happens when no mark changed.
+     */
     public void refreshMarks() {
         if (mDestroyed) return;
         MarkSource source = mMarkSource;

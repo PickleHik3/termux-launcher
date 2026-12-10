@@ -37995,7 +37995,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int onScreenPid() {
             TerminalSession seen = seenTerlShell();
+            if (seen == null) seen = typedHomeFloat();
             return seen == null ? 0 : seen.getPid();
+        }
+
+        /**
+         * A desktop window floating on Home that has the keyboard and shows: the shell the user
+         * types in there is on screen too, though no Workspace is in front.
+         */
+        @Nullable
+        private TerminalSession typedHomeFloat() {
+            if (mTilingDesktop == null || !mIsVisible || mPaneController == null) return null;
+            TerminalSession active = mPaneController.getActiveSession();
+            if (!mTilingDesktop.claimsShell(active)) return null;
+            View view = mPaneController.getViewForSession(active);
+            return view != null && view.isShown() ? active : null;
         }
     }
 
