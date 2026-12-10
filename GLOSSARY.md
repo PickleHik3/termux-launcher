@@ -670,6 +670,16 @@ _Under Terl: a **window** is one shell or one Linux app, the same kind of tile e
 _Under Terl: a window wears a thin **titlebar** along its top edge with its name or tabs, and the **window pill**'s buttons at its right._
 _Action set (ADR 0054, 2026-12-08): the multiplexer has three words, **Workspace**, **Window** and **Pane**. Session is no user word; a Terl window is a bay, and what the lines above call a Terl window is a pane._
 
+**Shell watch** (2026-12-10):
+The one module that reads what every shell on the desktop tells: whether its command works, asks for
+the user or finished, which agent runs in it, and what program has the terminal. The desktop hands it
+its live shells and the one on screen; the terminal hands it each shell's output, bell, agent report
+and program report. It sets and clears a shell's **window state mark**, runs its own timers, and the
+shell on screen never takes a mark. v1's windows keep their own path until the switch-over (#444).
+Code: `ShellWatch` (`com.termux.app.terminal.shellwatch`), with the rules it uses beside it.
+_Avoid_: shell activity, shell signals (`ShellSignals` is what programs send out: notifications,
+progress, the clipboard), status tracker
+
 **Side**:
 Home or the Terminal: the two halves of the **wall** seen from the seam. A side owns the rows its pages share (Home: the apps row, the A–Z row, the search field and Home's own extra-keys bar; the Terminal: the extra keys, the minimal-layout tab and the **window chips**) and travels with them across a crossing. Every **page** names its side.
 _Avoid_: half (the pre-0030 word), place, "its page" for a shared row
