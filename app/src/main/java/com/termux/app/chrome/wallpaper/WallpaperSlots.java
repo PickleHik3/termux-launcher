@@ -300,8 +300,10 @@ public final class WallpaperSlots {
      * As {@link #applyPhotoNow(Context, File, int, boolean, String)}; with {@code keepOriginal} a
      * set that reached Home also keeps {@code picture} as the photo Depth effects is made from
      * ({@link PhotoOriginals#keepSet}), under the same hold of the wallpaper lock, so another set
-     * landing between the two never leaves this one's photo kept. Every route that sets a photo
-     * on Home but edit mode's commit (which keeps its own) passes true.
+     * landing between the two never leaves this one's photo kept. Every route that sets a chosen
+     * photo on Home passes true. Three pass false on purpose: edit mode's commit keeps its own,
+     * the layered photo's set (LayeredPhotoWallpaper) sets a picture made from the kept one, and
+     * the Home reapply after a retired live wallpaper puts back what is already kept.
      */
     @WorkerThread
     @Nullable

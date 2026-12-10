@@ -17324,15 +17324,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public int topBarsBottomOnScreen() {
             int bottom = mLastStatusBarInsetTop;
-            View bar = findViewById(R.id.terminal_window_bar_host);
-            if (bar != null && bar.isShown() && bar.getHeight() > 0) {
-                // The laid-out origin, as the wallpaper's clock box is read: edit mode draws the
-                // screen as a scaled miniature, and the clock's drag is in the unscaled screen's terms.
+            // The top bar (Home's or a Workspace's), by the band its own placement gives it.
+            View root = findViewById(R.id.activity_termux_root_view);
+            if (root != null) bottom = Math.max(bottom, topBarBandPx(root));
+            // The bars of the top edge's stack: the window bar, the pinned-apps plank, the A-Z bar.
+            View stack = findViewById(R.id.place_edge_stack_top);
+            if (stack instanceof ViewGroup && stack.isShown()) {
+                ViewGroup bands = (ViewGroup) stack;
+                int screen = stack.getRootView().getHeight();
                 int[] at = new int[2];
-                com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(bar, at, new int[2]);
-                // Only a bar along the top edge covers the clock's way up.
-                int screen = bar.getRootView().getHeight();
-                if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + bar.getHeight());
+                int[] scratch = new int[2];
+                for (int i = 0; i < bands.getChildCount(); i++) {
+                    View band = bands.getChildAt(i);
+                    if (band.getVisibility() != View.VISIBLE || band.getHeight() <= 0) continue;
+                    // The laid-out origin, as the wallpaper's clock box is read: edit mode draws the
+                    // screen as a scaled miniature, and the clock's drag is in the unscaled screen's terms.
+                    com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(band, at, scratch);
+                    if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + band.getHeight());
+                }
             }
             return bottom;
         }
@@ -42879,22 +42888,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * widget keeps its cell below the bar; a Workspace's windows likewise clear its own bar while it stands. Set
      * once per arrangement, place or keyboard change.
      */
+    /**
+     * How far down the window the top bar's band reaches, the status bar and cutout above it
+     * included; 0 while no top bar is held. Home's pages and a Workspace's windows start under
+     * it, and a dragged wallpaper clock stops under it.
+     */
+    private int topBarBandPx(@NonNull View anyView) {
+        boolean held = mControlBar != null && (mControlBar.topHeld() || mControlBar.workspaceTopHeld());
+        android.view.WindowInsets insets = anyView.getRootWindowInsets();
+        if (!held || insets == null) return 0;
+        int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+            && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+        // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
+        int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, anyView)
+            .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+        return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
+            statusBar, cutout, getResources().getDisplayMetrics().density);
+    }
+
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
         View wall = mPaneWallController.wall();
-        int band = 0;
-        int pageTop = 0;
-        android.view.WindowInsets insets = wall.getRootWindowInsets();
         boolean homeBar = mControlBar != null && mControlBar.topHeld();
         boolean workspaceBar = mControlBar != null && mControlBar.workspaceTopHeld();
-        if (insets != null && (homeBar || workspaceBar)) {
-            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
-                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
-            // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
-            int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, wall)
-                .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
-            band = com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
-                statusBar, cutout, getResources().getDisplayMetrics().density);
+        int band = topBarBandPx(wall);
+        int pageTop = 0;
+        if (band > 0) {
             int[] at = new int[2];
             wall.getLocationInWindow(at);
             pageTop = at[1] + wall.getPaddingTop();

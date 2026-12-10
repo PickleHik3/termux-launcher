@@ -901,6 +901,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             // The clock stops under the bars at the top of the screen, where it can still be held.
             mLowestHeight = WallpaperClockPolicy.lowestHeight(mStartHeight, mBox.top, mBox.height(),
                 backdrop.clockHomeHeightOnScreen(), mHost.topBarsBottomOnScreen());
+            Logger.logDebug(LOG_TAG, "Clock floor: top " + mBox.top + ", group " + mBox.height()
+                + ", home " + backdrop.clockHomeHeightOnScreen() + ", bars " + mHost.topBarsBottomOnScreen()
+                + ", from " + mStartHeight + " to at least " + mLowestHeight);
         }
         return ThingIds.DEPTH.equals(thing.id) || ThingIds.CLOCK.equals(thing.id);
     }
