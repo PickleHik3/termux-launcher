@@ -42877,8 +42877,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
             .TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTerlBarStatusStyle()));
         mControlBar.setClockFace(mPreferences.getTerlDockClockFace());
-        // Classic is a glyph and its number: the shipped status line shows the numbers where they fit.
-        mControlBar.setReadingDetail(true);
     }
 
     /** Home's pages start under the top status bar while it stands. */

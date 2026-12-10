@@ -31,28 +31,6 @@ public class ReadingDetailTest {
     }
 
     @Test
-    public void valuesWidenEachCellAndKeepTheGlyphsAtTheirCellsStart() {
-        float[] glyphs = new float[ReadingSpread.SIZE];
-        float[] values = new float[ReadingSpread.SIZE];
-        ReadingSpread.layout(glyphs, DENSITY, 0f, 1f);
-        ReadingSpread.layout(values, DENSITY, 0f, 1f, 40f);
-        assertEquals(glyphs[ReadingSpread.CPU_CENTRE], values[ReadingSpread.CPU_CENTRE], 0f);
-        assertEquals(glyphs[ReadingSpread.RAM_CENTRE] + 40f, values[ReadingSpread.RAM_CENTRE], 1e-4f);
-        assertEquals(glyphs[ReadingSpread.BATTERY_CENTRE] + 80f, values[ReadingSpread.BATTERY_CENTRE], 1e-4f);
-        assertEquals(glyphs[ReadingSpread.LINE_WIDTH] + 120f, values[ReadingSpread.LINE_WIDTH], 1e-4f);
-    }
-
-    /** A 412 dp top row at 1.3x font scale: the widest value is about 34 dp, and the pill still fits beside the page segments. */
-    @Test
-    public void valuesFitATopRowAt412dpWithLargeText() {
-        float widest = 34f * DENSITY;
-        float pill = ReadingSpread.pillWidthPx(108f * DENSITY, DENSITY, 0f, 1f, 12f * DENSITY,
-            ReadingDetail.valuePx(true, DENSITY, widest));
-        float room = ReadingDetail.roomPx((412f - 2 * 16f) * DENSITY, 48f * DENSITY, 60f * DENSITY, 3, 8f * DENSITY);
-        assertTrue(ReadingDetail.showValues(true, false, pill, room));
-    }
-
-    @Test
     public void aValueReadsAsAPercentOrADash() {
         assertEquals("23%", ReadingDetail.text(23));
         assertEquals("100%", ReadingDetail.text(140));

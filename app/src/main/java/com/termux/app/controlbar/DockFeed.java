@@ -91,18 +91,16 @@ final class DockFeed {
         }
     }
 
-    /** The reading slot's last answer, and which view holds a reading to show it. */
+    /** Whether the reading slot is on, and which view holds a reading to show it. */
     static final class Reading {
         final boolean slotShown;
         final boolean dockHolds;
         final boolean topHolds;
-        @Nullable final ReadingValue value;
 
-        Reading(boolean slotShown, boolean dockHolds, boolean topHolds, @Nullable ReadingValue value) {
+        Reading(boolean slotShown, boolean dockHolds, boolean topHolds) {
             this.slotShown = slotShown;
             this.dockHolds = dockHolds;
             this.topHolds = topHolds;
-            this.value = value;
         }
     }
 
@@ -120,7 +118,6 @@ final class DockFeed {
     });
     final Slot<Inks> inks;
     final Slot<Integer> tint;
-    final Slot<Boolean> readingDetail = slot(ControlBarView::setReadingDetail);
     final Slot<Boolean> statusStyle = slot(ControlBarView::setStatusStyle);
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
     final Slot<ControlBarRows> rows = slot(ControlBarView::setRows);
@@ -162,10 +159,10 @@ final class DockFeed {
         // takes the glyphs again after each reading.
         reading = slot((view, r) -> {
             if (view.topSpot() == null) {
-                view.setReading(r.slotShown && r.dockHolds, r.value);
+                view.setReading(r.slotShown && r.dockHolds);
                 return;
             }
-            view.setReading(r.slotShown && r.topHolds, r.value);
+            view.setReading(r.slotShown && r.topHolds);
             ReadingGlyphs g = glyphs.mValue;
             if (g != null) view.setReadingGlyphs(g);
         });

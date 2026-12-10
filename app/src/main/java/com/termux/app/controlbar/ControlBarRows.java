@@ -59,8 +59,6 @@ public final class ControlBarRows {
         PLACE,
         /** A mark per window (a dot per Home page on Home). */
         MARKS,
-        /** The reading slot (#428). */
-        READING,
         /** The tools for what is in front ({@link #tools}); on Home the pinned apps. */
         TOOLS,
         /** Navigation mode. */
