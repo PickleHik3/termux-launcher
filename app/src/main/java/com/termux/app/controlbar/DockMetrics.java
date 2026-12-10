@@ -12,7 +12,7 @@ final class DockMetrics {
     private DockMetrics() {}
 
     /** A status glyph's box at font scale 1, dp: beside the 14.5 sp reading. */
-    static final float GLYPH_DP = 16f;
+    static final float GLYPH_DP = ReadingGlyphLayout.GLYPH_DP;
 
     /** The gap between a glyph and its number over the number's size: 2 dp at font scale 1. */
     static final float GAP_PER_NUMBER = 2f / BarType.READING_SP;
