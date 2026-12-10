@@ -70,6 +70,19 @@ public final class StatusItems {
     }
 
     /**
+     * {@code layout}'s top row as a layout of its own, the row an ordinary one ({@code ALWAYS}), so
+     * the top spot draws it as the Dock draws any row; null when the top row is missing or empty.
+     */
+    @Nullable
+    public static DockLayout topAsDock(@Nullable DockLayout layout) {
+        int index = topIndex(layout);
+        if (index < 0) return null;
+        DockRow top = layout.rows().get(index);
+        if (top.itemsOf(0).isEmpty()) return null;
+        return layout.withRows(Collections.singletonList(top.withShow(DockRow.Show.ALWAYS)));
+    }
+
+    /**
      * {@code layout} with {@code items} as its top row, which is its last row: an edit never
      * moves the Dock's own rows, and the board shows the top row above them.
      */

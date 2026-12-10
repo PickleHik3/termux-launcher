@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 /**
  * How the status row's items stand by their content, one gap apart, in either bar: the Dock's grid
- * ({@code ControlBarView.placeGrid}) and the top bar ({@code TopStatusBarView.place}) read it the
+ * ({@code ControlBarView.placeGrid}) and the top bar (the top spot, {@code ControlBarView.topSpot}) read it the
  * same way, so the status row is one thing wherever it shows.
  *
  * <p>Each item has the run of cells its span gives it. Home's badge stands from its span's start as
