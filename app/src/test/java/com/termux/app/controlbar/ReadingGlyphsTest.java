@@ -60,11 +60,8 @@ public class ReadingGlyphsTest {
         }
     }
 
-    @Test public void theClusterIsAboutAChipWide() {
+    @Test public void noTemperatureMeansNoWeatherCell() {
         float density = 2.625f;
-        float weather = ReadingGlyphLayout.weatherWidthPx(density, 18f * density);
-        float dp = ReadingGlyphLayout.rowWidthPx(density, weather) / density;
-        assertTrue("all four in under 120dp, got " + dp, dp + 2 * ReadingPill.END_PAD_DP < 120f);
         assertEquals("no temperature, no weather cell", ReadingGlyphLayout.rowWidthPx(density, 0f),
             ReadingGlyphLayout.rowWidthPx(density, ReadingGlyphLayout.weatherWidthPx(density, 0f)), 1e-3);
     }
@@ -105,26 +102,6 @@ public class ReadingGlyphsTest {
         assertEquals(2f * ReadingGlyphLayout.GAP_DP * density + ReadingGlyphLayout.DIVIDER_DP * density,
             ReadingGlyphLayout.dividerSpanPx(density), 1e-3);
         assertTrue("roomier than the rail", ReadingGlyphLayout.GAP_DP > ReadingGlyphLayout.RAIL_GAP_DP);
-    }
-
-    @Test public void theSlotGrowsToTheSpacedClusterAtEveryDensityAndFontScale() {
-        // ControlBarView.readingRowLength takes the cluster plus its end pads when that is longer
-        // than the design length, so the wider gaps never clip: the slot is never shorter than it.
-        for (float density : new float[] {2f, 2.625f, 3.5f}) {
-            for (float fontScale : new float[] {1f, 1.3f, 2f}) {
-                float textPx = 18f * density * fontScale;
-                float cluster = ReadingGlyphLayout.rowWidthPx(density,
-                    ReadingGlyphLayout.weatherWidthPx(density, textPx));
-                float needed = cluster + 2f * ReadingPill.END_PAD_DP * density;
-                float design = ControlBarView.READING_COMPACT_DP * density;
-                assertTrue(Math.max(design, needed) >= needed);
-            }
-        }
-    }
-
-    @Test public void theGlyphLineStillFitsTheRail() {
-        float rail = ReadingGlyphLayout.glyphsWidthPx(1f);
-        assertTrue("the glyph line fits a 52dp rail, got " + rail, rail <= 52f);
     }
 
     @Test public void theRailDividerHasEqualAirAboveAndBelow() {

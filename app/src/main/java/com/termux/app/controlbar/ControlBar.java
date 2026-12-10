@@ -630,7 +630,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Where status stands ({@link StatusPlacement}); the slot's answers go to the dock or the top bar by it. */
     /** The reading slot's last answer, handed again to whichever bar shows status after a move. */
     private boolean mSlotShown;
-    @Nullable private ReadingValue mSlotValue;
     @Nullable private Switcher mSwitcher;
     @Nullable private QuickReply mQuickReply;
     /** The mark last held, whose window a carry up moves; -1 for none. */
@@ -651,7 +650,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.add(mView);
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.statusStyle.keep(true);
-        mFeed.readingDetail.keep(false);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
@@ -2507,7 +2505,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mReadings = new ReadingSlot(mView.getContext(), host, new ReadingSlot.Sink() {
             @Override public void onSlot(boolean shown, @Nullable ReadingValue value) {
                 mSlotShown = shown;
-                mSlotValue = value;
                 pushReading();
             }
 
@@ -2536,7 +2533,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The slot's last answer to the bar that shows status: the dock in Dock, the top bar in Top. */
     private void pushReading() {
-        mFeed.reading.set(new DockFeed.Reading(mSlotShown, mDockReadings, mTopReadings, mSlotValue));
+        mFeed.reading.set(new DockFeed.Reading(mSlotShown, mDockReadings, mTopReadings));
     }
 
     /**
@@ -2593,14 +2590,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable
     ControlBarView topBar() {
         return mTopBar;
-    }
-
-    /**
-     * How the indicators read ({@code bar.reading_detail}, #493): with their values beside them
-     * where the dock has the room, else the glyphs alone. The dock's height never moves for it.
-     */
-    public void setReadingDetail(boolean values) {
-        mFeed.readingDetail.set(values);
     }
 
     /** Calm or Expressive; Calm until told. */

@@ -326,7 +326,6 @@ public class ControlBarGridBlocksTest {
             assertTrue(what, cell.rect.right <= cellFrom(ITEM_FIRST[i] + ITEM_WIDTH[i]) + 0.5f);
             assertTrue(what, cell.rect.width() > CELL * ITEM_WIDTH[i] / 2f);
         }
-        assertTrue(view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
     }
 
     /** A tap on the Text size item switches the terminal's text size; a reading's tap is its popover's. */
@@ -514,7 +513,7 @@ public class ControlBarGridBlocksTest {
     }
 
     private RectF[] parts() {
-        return new RectF[] {view.zoneBounds(ControlBarRows.Zone.PLACE), view.zoneBounds(ControlBarRows.Zone.READING),
+        return new RectF[] {view.zoneBounds(ControlBarRows.Zone.PLACE),
             view.zoneBounds(ControlBarRows.Zone.MARKS), view.zoneBounds(ControlBarRows.Zone.TOOLS),
             view.zoneBounds(ControlBarRows.Zone.NAVIGATION), view.zoneBounds(ControlBarRows.Zone.SEARCH)};
     }
