@@ -49,7 +49,8 @@ public final class StatusItems {
      * with no A-Z strip and no older status form (those load as items before they reach here).
      */
     public static boolean fitsTop(@NonNull DockRow row) {
-        if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip()) return false;
+        // The A-Z strip stands in the Dock or on a side of Home, never on top (a one-line rule).
+        if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip() || row.holds(DockBlock.AZ)) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
             // The pinned apps' deck is taller than the top's line (its icons and page dots).

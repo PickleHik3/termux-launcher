@@ -1562,6 +1562,12 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERL_DOCK_SETS = "terl_dock_sets";
 
         /**
+         * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
+         * row (spec az-engine-2026-12-10); the setting is not read for the layout after that.
+         */
+        public static final String KEY_TERL_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
+
+        /**
          * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
          * 0043). Off by default; a one-time tip on Home invites the user to turn it on.
          */

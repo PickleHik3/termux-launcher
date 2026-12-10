@@ -163,8 +163,6 @@ public class AzStandaloneStripEmptyPinnedTest {
     public void aFingerOnALetterWithAnEmptyRailShowsTheMatches() {
         SuggestionBarView bar = standaloneIndex(0);
         AzScrubRowView letters = wireTheScrub();
-        assertTrue("the arrangement must take the standalone strip path",
-            (Boolean) ReflectionHelpers.callInstanceMethod(screen, "isAzIndexStandalone"));
 
         touchLetter(letters, FIRST_LETTER);
 

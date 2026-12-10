@@ -37,7 +37,14 @@ public final class DockRow {
          * Never in the Dock: this is the top row, drawn at the top of the screen. It holds status
          * items only, on one line and one page, and a layout has at most one ({@link StatusItems}).
          */
-        TOP
+        TOP,
+        /**
+         * Never in the Dock: the A-Z strip's row, standing on Home's left edge. Only the strip's
+         * row may stand here, and a layout has at most one such row ({@link #isSide()}).
+         */
+        LEFT,
+        /** {@link #LEFT}, on Home's right edge. */
+        RIGHT
     }
 
     private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
@@ -292,6 +299,19 @@ public final class DockRow {
     /** Whether this is the top row: it stands at the top of the screen and never in the Dock. */
     public boolean isTop() {
         return mShow == Show.TOP;
+    }
+
+    /** Whether this row stands on a side of Home, not in the Dock: only the A-Z strip does. */
+    public boolean isSide() {
+        return mShow == Show.LEFT || mShow == Show.RIGHT;
+    }
+
+    /**
+     * Whether the row counts toward the Dock's row limit. A row holding only a block that takes no
+     * row of its own (the A-Z strip, {@link DockBlock#countsAsRow()}) does not.
+     */
+    public boolean countsAsRow() {
+        return !isAzStrip() || DockBlock.AZ.countsAsRow();
     }
 
     /**

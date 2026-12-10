@@ -51,6 +51,11 @@ public enum DockBlock {
     /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
     static final int PLACE_ADD_CELLS = 2;
 
+    /** Whether a row holding only this block takes a row of the Dock's limit: the A-Z strip does not. */
+    public boolean countsAsRow() {
+        return this != AZ;
+    }
+
     private final String mId;
     private final int mMinCells;
 

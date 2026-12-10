@@ -129,7 +129,7 @@ public final class AzScrubRowView extends AppCompatTextView {
     /** Touchable dead space beside the letters, on the side the bar stands on. */
     private int chinPaddingPx;
     /**
-     * Which face of the bar the matches are on, as {@code AzPreviewTargetPolicy.Side}: false is the
+     * Which face of the bar the matches are on, as the fan's side: false is the
      * away face, where the pinned apps row has always been, and true the face against the screen's
      * rim, which is where the row stands once the user orders it outside the letters.
      */
@@ -275,7 +275,7 @@ public final class AzScrubRowView extends AppCompatTextView {
      * Which side of the letters the matches fill, so the overshoot that picks one of them is
      * measured towards the band it is picking from rather than always off the bar's away face.
      *
-     * @param outward {@code AzPreviewTargetPolicy.Side#isOutward()} for the place on screen
+     * @param outward whether the fan opens towards the bar for the place on screen
      */
     public void setPreviewTrackOutward(boolean outward) {
         if (previewTrackOutward == outward)

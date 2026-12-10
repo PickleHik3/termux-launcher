@@ -31,6 +31,13 @@ import androidx.annotation.Nullable;
  */
 public final class AzScrubGesture {
 
+    /**
+     * The sign every threshold is measured with: multiply a canonical displacement by it to get
+     * "how far towards the fan". The fan always opens away from the bar's edge, so it is +1.
+     */
+    public static final float FAN_SIGN = 1f;
+
+
     /** Which of the three things a touch on the letter row currently means. */
     public enum Mode {
         /** No gesture in flight. */
@@ -155,7 +162,7 @@ public final class AzScrubGesture {
      * <p>{@link #trackSign} is the one thing that was an assumption rather than a measurement: the
      * matches used to be <em>always</em> on the away side of the letters, because the letters were
      * always the dock's row with the pinned apps directly above them. It is
-     * {@code AzPreviewTargetPolicy.Side.sign} now, so the row may stand anywhere in the edge's
+     * {@link AzScrubGesture#FAN_SIGN} now, so the row may stand anywhere in the edge's
      * stack, on either side of the letters, and every threshold below still points at it.
      */
     public static final class Geometry {

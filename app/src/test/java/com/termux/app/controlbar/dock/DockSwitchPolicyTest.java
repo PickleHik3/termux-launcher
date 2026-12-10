@@ -15,12 +15,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** A switch flip reaches an edited Home layout: Drawer item and A-Z edge, nothing else moves. */
+/** A switch flip reaches an edited Home layout: the Drawer item, nothing else moves. */
 public class DockSwitchPolicyTest {
 
-    private static final Switches OFF = new Switches(false, false);
-    private static final Switches DRAWER = new Switches(true, false);
-    private static final Switches AZ = new Switches(false, true);
+    private static final Switches OFF = new Switches(false);
+    private static final Switches DRAWER = new Switches(true);
 
     private static DockLayout withButtonRow(DockLayout home) {
         List<DockRow> rows = new ArrayList<>(home.rows());
@@ -75,16 +74,6 @@ public class DockSwitchPolicyTest {
     }
 
     @Test
-    public void azFollowsTheSwitch() {
-        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, false, false));
-        DockLayout on = DockSwitchPolicy.apply(edited, OFF, AZ);
-        assertTrue(on.rows().get(on.rows().size() - 1).isAzStrip());
-        assertEquals(edited.rows().size() + 1, on.rows().size());
-        DockLayout off = DockSwitchPolicy.apply(on, AZ, OFF);
-        assertEquals(edited, off);
-    }
-
-    @Test
     public void unchangedSwitchesChangeNothing() {
         DockLayout home = withButtonRow(DockLayoutDefaults.home(false, true, true));
         assertSame(home, DockSwitchPolicy.apply(home, DRAWER, DRAWER));
@@ -100,7 +89,7 @@ public class DockSwitchPolicyTest {
         final Switches[] now = {OFF};
         DockShippedLayouts.Source source = new DockShippedLayouts.Source() {
             @Override public DockLayouts layouts() {
-                return DockLayoutDefaults.shipped(true, now[0].drawerItem, now[0].azStrip);
+                return DockLayoutDefaults.shipped(true, now[0].drawerItem, false);
             }
             @Override public Switches switches() { return now[0]; }
         };
@@ -110,13 +99,11 @@ public class DockSwitchPolicyTest {
         assertEquals(null, store.update(edited));
         assertTrue(store.isStored(DockLayoutKind.HOME));
 
-        now[0] = new Switches(true, true);
+        now[0] = new Switches(true);
         store.refresh();
         DockLayout home = store.current().of(DockLayoutKind.HOME);
         assertTrue(home.rows().get(0).itemsOf(0).size() == 1);
-        // The A-Z strip is the last row of the grid; Home's top row is held after it.
         assertTrue(home.rows().get(home.rows().size() - 1).isTop());
-        assertTrue(home.rows().get(home.rows().size() - 2).isAzStrip());
         boolean drawer = false;
         for (DockRow row : home.rows()) {
             for (DockItem item : row.itemsOf(0)) drawer |= !item.isBlock() && item.button().tap().value().equals("drawer");
@@ -128,7 +115,7 @@ public class DockSwitchPolicyTest {
 
         now[0] = OFF;
         store.refresh();
-        // The drawer and the strip are gone; the Pinned apps block keeps the cells it has.
+        // The drawer is gone; the Pinned apps block keeps the cells it has.
         DockLayout gone = store.current().of(DockLayoutKind.HOME);
         assertEquals(edited.of(DockLayoutKind.HOME).rows().size(), gone.rows().size());
         for (DockRow row : gone.rows()) {

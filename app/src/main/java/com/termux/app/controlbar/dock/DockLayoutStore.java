@@ -171,6 +171,7 @@ public final class DockLayoutStore {
         mSwitches = switchesNow();
         rebuild();
         if (!FORMAT.equals(format) && !lines.isEmpty()) migrate(format == null);
+        migrateAz();
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
@@ -210,6 +211,41 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             warn("the saved layouts could not be brought forward: " + e);
         }
+    }
+
+    /**
+     * The one-time step that reads {@code home.az_edge} into Home's layout ({@link AzEdgeMigration}).
+     * Marked done once it held, or when there was nothing to move; a refused store is tried again at
+     * the next start.
+     */
+    private void migrateAz() {
+        try {
+            String edge = mShipped.azEdgeToMigrate();
+            if (edge == null) return;
+            DockLayouts layouts = mCurrent;
+            DockLayout home = layouts.of(DockLayoutKind.HOME);
+            DockLayout next = AzEdgeMigration.migrate(home, edge);
+            if (!next.equals(home)) {
+                String refused = store(layouts.with(DockLayoutKind.HOME, next));
+                if (refused != null) {
+                    warn("the A-Z strip could not be read into Home's Dock: " + refused);
+                    return;
+                }
+            }
+            mShipped.azEdgeMigrated();
+        } catch (RuntimeException e) {
+            warn("the A-Z strip could not be read into Home's Dock: " + e);
+        }
+    }
+
+    /**
+     * Stands Home's A-Z strip at {@code edge} ({@link AzEdgeMigration#place}). Null when saved; else
+     * the reason it was refused.
+     */
+    @Nullable
+    public synchronized String placeAz(@NonNull String edge) {
+        return update(current -> current.with(DockLayoutKind.HOME,
+            AzEdgeMigration.place(current.of(DockLayoutKind.HOME), edge)));
     }
 
     /** Whether the source owes the one-time step for the new default Docks; false when it cannot tell. */

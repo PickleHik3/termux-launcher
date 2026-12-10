@@ -117,7 +117,6 @@ import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.launcher.az.AzFocusWriter;
 import com.termux.app.launcher.az.AzFloatingStripPolicy;
-import com.termux.app.launcher.az.AzPreviewTargetPolicy;
 import com.termux.app.launcher.az.AzScrubGesture;
 import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
@@ -14300,24 +14299,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Where this place's scrub puts its matches: the pinned apps row wherever the stack has put it,
-     * or the floating strip when there is no row to fill. The one resolver the gesture, the letter
-     * row and the FX layers all read, instead of each assuming the row is the band above.
-     */
-    @NonNull
-    private AzPreviewTargetPolicy.Resolution azPreviewTarget() {
-        return AzPreviewTargetPolicy.resolve(arrangement().layout());
-    }
-
-    /**
-     * The index standing on its own, because the place put the pinned apps on a rail or hid them.
-     * The matches then ride a floating strip beside the letters instead of filling the apps row.
-     */
-    private boolean isAzIndexStandalone() {
-        return mPreferences != null && azPreviewTarget().standsAlone();
-    }
-
-    /**
      * The edge the alphabets bar stands on for the place on screen. Riding under the apps row pins
      * it to the bottom whatever is stored, which is the policy's rule rather than this one's.
      */
@@ -14437,7 +14418,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // Which face of the bar the matches are on, so the drag that picks one of them is
             // measured towards the band it is picking from.
-            next.setPreviewTrackOutward(azPreviewTarget().side.isOutward());
+            next.setPreviewTrackOutward(false);
             next.setRestingAlpha(tabShown ? 1f : azShowMode().restingAlpha());
         }
         // A host that has just appeared needs its material now; one that was already up gets it
@@ -15420,14 +15401,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
 
-        boolean standalone = isAzIndexStandalone();
         populateAzRowRawBounds();
         populateRawBounds(mSuggestionBarView, mAppsRowRawBounds);
         populateRawBounds(mAzTerminalToolbarView, mExtraKeysRawBounds);
         // The icon track: the apps row where the place has one, the floating strip where it does
         // not. The strip's band is anchored to the letters, so it does not move as pages change
         // and the gesture can be judged against the rectangle the last sample drew.
-        AzScrubGesture.Geometry geometry = azGestureGeometry(standalone);
+        AzScrubGesture.Geometry geometry = azGestureGeometry();
         // Every point the gesture sees is in the canonical frame — a bar along the bottom with the
         // track above it — so its thresholds, corridors and wedges hold on whichever edge the bar
         // is really standing on. touchX/touchY arrive canonical from the bar itself.
@@ -15490,22 +15470,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSuggestionBarView.clearAzFocusedEntry();
         }
         if (decision.persistPreview) {
-            if (standalone) {
-                // No strip: the letter matched nothing, so nothing was laid out.
-                syncAzStandaloneStrip(decision.previewLetter, true);
-            } else {
-                mSuggestionBarView.persistAzPreview(decision.previewLetter, decision.previewSelectionIndex);
-            }
+            // No strip: the letter matched nothing, so nothing was laid out.
+            syncAzStandaloneStrip(decision.previewLetter, true);
         }
         updateAzOverflowAffordance();
 
         SuggestionBarView.AzDragFocusResult focusResult = null;
         if (decision.requestFocusResolve) {
-            focusResult = standalone
-                ? resolveAzStripFocus(rawX, rawY)
-                : mSuggestionBarView.resolveAzDragFocus(rawX, rawY);
+            focusResult = resolveAzStripFocus(rawX, rawY);
         }
-        if (standalone && mLauncherAzGestureFxLabelOverlayView != null) {
+        if (mLauncherAzGestureFxLabelOverlayView != null) {
             mLauncherAzGestureFxLabelOverlayView.setFloatingStripFocusedSlot(
                 focusResult == null ? -1 : azMatches().focusedSlot());
         }
@@ -15520,9 +15494,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mLauncherAzGestureFxLabelOverlayView != null) {
                     mLauncherAzGestureFxLabelOverlayView.dismissFocusedAppPreviewForLaunch();
                 }
-                launched = standalone
-                    ? mSuggestionBarView.launchAzStripEntry(focusResult.entry)
-                    : mSuggestionBarView.launchAzFocusedEntry(focusResult);
+                launched = mSuggestionBarView.launchAzStripEntry(focusResult.entry);
             }
             resetAzGestureState(false);
             updateAzOverflowAffordance();
@@ -15687,12 +15659,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * ungated, because that is what the anchor arithmetic and the row-height thresholds used before
      * the gesture moved out of here.
      *
-     * @param standalone true to hand the floating strip's band in as the icon track, because the
-     *                   place has no apps row for the matches to land in
+     * The floating strip's band is the icon track: the fan is always the strip, never an apps row.
      */
     @NonNull
-    private AzScrubGesture.Geometry azGestureGeometry(boolean standalone) {
-        AzPreviewTargetPolicy.Resolution target = azPreviewTarget();
+    private AzScrubGesture.Geometry azGestureGeometry() {
         AzBarFrame frame = azBarFrame();
         float azRowLeftRaw = 0f;
         float azRowTopRaw = 0f;
@@ -15707,27 +15677,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // anchor arithmetic and the row-height thresholds below are all about where letters are.
             azRowHeightPx = mAzScrubRowView.letterBandThicknessPx();
         }
-        // The extra keys are the dock's, so they extend the return band only for a bar that is on
-        // the dock with them; a bar on another edge has nothing under it and says so. And they do
-        // it only while they stand beyond the letters, on the far side from the matches — ordered
-        // between the two they are a band to cross, not ground to fall back onto.
-        boolean onDock = mAzBarEdge == PlaceLayout.Edge.BOTTOM;
-        boolean keysBehind = onDock
-            && AzPreviewTargetPolicy.beyondLetters(arrangement().layout(), Element.EXTRA_KEYS);
-        float extraKeysHeightPx = keysBehind && mAzTerminalToolbarView != null
-            && mAzTerminalToolbarView.getHeight() > 0
-            ? mAzTerminalToolbarView.getHeight()
-            : 0f;
-        RectF iconTrack = standalone ? mAzStripRawBounds : mAppsRowRawBounds;
         return new AzScrubGesture.Geometry(azRowLeftRaw, azRowTopRaw, azRowHeightPx,
-            extraKeysHeightPx,
+            0f,
             frame.toCanonical(toAzBounds(mAzRowRawBounds)),
-            frame.toCanonical(toAzBounds(iconTrack)),
-            keysBehind ? frame.toCanonical(toAzBounds(mExtraKeysRawBounds))
-                : AzScrubGesture.Bounds.EMPTY,
+            frame.toCanonical(toAzBounds(mAzStripRawBounds)),
+            AzScrubGesture.Bounds.EMPTY,
             getResources().getDisplayMetrics().density,
-            // The strip always grows away from the bar; the row is wherever the stack put it.
-            standalone ? AzPreviewTargetPolicy.Side.INWARD.sign : target.sign());
+            // The strip always grows away from the bar.
+            AzScrubGesture.FAN_SIGN);
     }
 
     /**
@@ -15792,20 +15749,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         populateAzRowRawBounds();
         populateRawBounds(mSuggestionBarView, mAppsRowRawBounds);
         populateRawBounds(mAzTerminalToolbarView, mExtraKeysRawBounds);
-        boolean standalone = isAzIndexStandalone();
-        applyAzFxRowBounds(standalone);
+        applyAzFxRowBounds();
         LauncherAzGestureFxView.InteractionMode interactionMode =
             mAzGesture.mode() == AzScrubGesture.Mode.ICON_TRACKING_LOCKED
                 ? LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
                 : LauncherAzGestureFxView.InteractionMode.LETTER_TRACK;
-        // The row's own focus lift only exists where the row is drawing the matches.
-        if (mSuggestionBarView != null && !standalone) {
-            if (interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED) {
-                mSuggestionBarView.updateAzFocusedEntry(focusResult);
-            } else {
-                mSuggestionBarView.clearAzFocusedEntry();
-            }
-        }
         RectF focusBounds;
         if (interactionMode == LauncherAzGestureFxView.InteractionMode.LETTER_TRACK && mAzScrubRowView != null) {
             mAzLetterVisualMetrics.clear();
@@ -15817,7 +15765,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mAzFocusLetterRawBounds.setEmpty();
                 focusBounds = null;
             }
-        } else if (standalone && focusResult != null && focusResult.iconBounds != null) {
+        } else if (focusResult != null && focusResult.iconBounds != null) {
             // The strip is laid out and hit-tested on the screen, so its focused slot already is
             // the rectangle the ring is drawn round.
             mAzStripFocusRawBounds.set(focusResult.iconBounds);
@@ -15838,8 +15786,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mAzGesture.isActive(),
             azGestureScreenX(),
             focusBounds,
-            interactionMode,
-            standalone
+            interactionMode
         );
         Drawable focusedIcon = interactionMode == LauncherAzGestureFxView.InteractionMode.ICON_TRACK_LOCKED
             && focusResult != null
@@ -15879,7 +15826,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         populateAzRowRawBounds();
         populateRawBounds(mSuggestionBarView, mAppsRowRawBounds);
         populateRawBounds(mAzTerminalToolbarView, mExtraKeysRawBounds);
-        applyAzFxRowBounds(isAzIndexStandalone());
+        applyAzFxRowBounds();
         // The page ticks are the row's own strip now, on whichever edge it stands; nothing here
         // draws them. What is left is where the FX layers position themselves.
         if (mSuggestionBarView != null) mSuggestionBarView.publishPageTicks();
@@ -15890,10 +15837,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the layer that draws it — that is what puts the preview bubble above the strip rather than
      * above an apps row which is not there.
      */
-    private void applyAzFxRowBounds(boolean standalone) {
-        // The strip always floats away from the bar; the row is on whichever side the stack put it,
-        // and the name has to read on the far side of whichever band this is.
-        boolean outward = !standalone && azPreviewTarget().side.isOutward();
+    private void applyAzFxRowBounds() {
+        // The strip always floats away from the bar.
+        boolean outward = false;
         if (mLauncherAzGestureFxUnderlayView != null) {
             mLauncherAzGestureFxUnderlayView.setRowBounds(mAppsRowRawBounds);
             mLauncherAzGestureFxUnderlayView.setPreviewTrackOutward(outward);
@@ -15903,8 +15849,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mLauncherAzGestureFxOverlayView.setPreviewTrackOutward(outward);
         }
         if (mLauncherAzGestureFxLabelOverlayView != null) {
-            mLauncherAzGestureFxLabelOverlayView.setRowBounds(
-                standalone ? mAzStripRawBounds : mAppsRowRawBounds);
+            mLauncherAzGestureFxLabelOverlayView.setRowBounds(mAzStripRawBounds);
             mLauncherAzGestureFxLabelOverlayView.setPreviewTrackOutward(outward);
         }
     }
@@ -15931,9 +15876,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * second ring over the first.
      */
     private void applyAzFxDrag(boolean active, float rawX, @Nullable RectF focusedBoundsRaw,
-                               @NonNull LauncherAzGestureFxView.InteractionMode mode,
-                               boolean standalone) {
-        RectF sharedBounds = standalone ? null : focusedBoundsRaw;
+                               @NonNull LauncherAzGestureFxView.InteractionMode mode) {
+        RectF sharedBounds = null;
         if (mLauncherAzGestureFxUnderlayView != null) {
             mLauncherAzGestureFxUnderlayView.updateDrag(active, rawX, sharedBounds, mode);
         }
@@ -16029,23 +15973,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private SuggestionBarView.AzDragFocusResult resolveAzFocusAtLastPoint() {
         // Both surfaces are hit-tested on the screen; the gesture remembers its last point in the
         // canonical frame, so it comes back through the transform first.
-        if (isAzIndexStandalone()) {
-            SuggestionBarView.AzDragFocusResult result = resolveAzStripFocus(
-                azGestureScreenX(), azGestureScreenY());
-            if (mLauncherAzGestureFxLabelOverlayView != null) {
-                mLauncherAzGestureFxLabelOverlayView.setFloatingStripFocusedSlot(
-                    azMatches().focusedSlot());
-            }
-            return result;
+        SuggestionBarView.AzDragFocusResult result = resolveAzStripFocus(
+            azGestureScreenX(), azGestureScreenY());
+        if (mLauncherAzGestureFxLabelOverlayView != null) {
+            mLauncherAzGestureFxLabelOverlayView.setFloatingStripFocusedSlot(azMatches().focusedSlot());
         }
-        return mSuggestionBarView.resolveAzDragFocus(azGestureScreenX(), azGestureScreenY());
+        return result;
     }
 
     /** One page flip of whichever surface is holding the matches. */
     private boolean requestAzPageDelta(int pageDelta) {
-        if (!isAzIndexStandalone()) {
-            return mSuggestionBarView.requestAzPageDelta(pageDelta, 640f);
-        }
         if (!azMatches().pageBy(pageDelta)) {
             return false;
         }
@@ -16076,17 +16013,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The dwell bloom belongs on whichever layer is drawing the icons the dwell will page. */
     private void applyAzFxEdgeDwellProgress(float progress, float rawX, float rawY) {
-        boolean standalone = isAzIndexStandalone();
         if (mLauncherAzGestureFxUnderlayView != null) {
             mLauncherAzGestureFxUnderlayView.setEdgeDwellProgress(0f, rawX, rawY);
         }
         if (mLauncherAzGestureFxOverlayView != null) {
-            mLauncherAzGestureFxOverlayView.setEdgeDwellProgress(
-                standalone ? 0f : progress, rawX, rawY);
+            mLauncherAzGestureFxOverlayView.setEdgeDwellProgress(0f, rawX, rawY);
         }
         if (mLauncherAzGestureFxLabelOverlayView != null) {
-            mLauncherAzGestureFxLabelOverlayView.setEdgeDwellProgress(
-                standalone ? progress : 0f, rawX, rawY);
+            mLauncherAzGestureFxLabelOverlayView.setEdgeDwellProgress(progress, rawX, rawY);
         }
     }
 
@@ -18566,20 +18500,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mWidgetPaneController != null) mWidgetPaneController.onLookChanged();
             }
 
-            // Terl's own edge (home.az_edge): off by default, whatever v1's layout stores.
+            // Where the strip stands is the Dock layout's to say (spec az-engine-2026-12-10).
             @NonNull @Override public String azEdge() {
-                if (mPreferences == null) return AZ_OFF;
-                return com.termux.app.place.TerlHomeAz.valueOf(mPreferences.getTerlHomeAzEdge());
+                return azPlace();
             }
 
             @Override public void setAzEdge(@NonNull String edge) {
-                if (mPreferences == null) return;
-                // The letters are bare on Home under Terl: nothing here gives them glass.
-                mPreferences.setTerlHomeAzEdge(com.termux.app.place.TerlHomeAz.valueOf(edge));
-                // The drawn arrangement reads the edge: Home's is resolved again.
-                mHomeArrangement = null;
-                syncPlaceLayout();
-                mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+                // The letters are bare on Home under Terl: nothing here gives them glass. The layout
+                // store tells the listener, which resolves Home's arrangement again.
+                com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
+                    .placeAz(com.termux.app.place.TerlHomeAz.valueOf(edge));
             }
 
             @Override public void onEmptyTap(@Nullable Runnable tap) {
@@ -20452,8 +20382,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the bottom it is a row of the bar's card, not a row of the stack.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
         return arrangement.underControlBar(false,
-            terlAzJoinsBar() ? null
-                : com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge()));
+            terlAzJoinsBar() ? null : com.termux.app.place.TerlHomeAz.edgeOf(azPlace()));
     }
 
     /**
@@ -20461,14 +20390,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * 2026-11-28): Terl's A–Z stands at the bottom and the bar is a row there (portrait). Beside a
      * rail the letters stay a row of the stack.
      */
+    /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
+    @NonNull
+    private String azPlace() {
+        return com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+            com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current()
+                .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
+    }
+
+    /** {@link #azPlace()} as last told, so Home's arrangement is resolved again only for a change. */
+    @Nullable private String mAzPlaceSeen;
+
     private boolean terlAzJoinsBar() {
         // The joined row exists only with the bar (installAzJoinedRow). A Home Dock layout on its
         // grid, or one holding an A–Z strip, places the letters itself (ADR 0051), whatever
         // home.az_edge says; the bar shows them exactly where the layout shows its A–Z row.
+        // A strip on a side of Home stands in the side column whatever the bar does.
+        PlaceLayout.Edge place = com.termux.app.place.TerlHomeAz.edgeOf(azPlace());
         return mPreferences != null && mAzJoinedRowView != null
-            && ((mControlBar != null && mControlBar.azFollowsGrid())
-                || com.termux.app.place.TerlHomeAz.edgeOf(mPreferences.getTerlHomeAzEdge())
-                    == PlaceLayout.Edge.BOTTOM)
+            && place != PlaceLayout.Edge.LEFT && place != PlaceLayout.Edge.RIGHT
+            && ((mControlBar != null && mControlBar.azFollowsGrid()) || place == PlaceLayout.Edge.BOTTOM)
             // The bar is a rail in landscape (ControlBarForm.of); read from the orientation, which
             // the arrangement is resolved for, not from the bar's form, which a rotation sets later.
             && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
@@ -42383,6 +42324,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mControlBar != null) {
                 mControlBar.setDockLayouts(layouts);
             }
+            // The strip moved (its row added, moved or given a side): Home's arrangement follows.
+            String place = com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                layouts.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
+            if (mAzPlaceSeen != null && !place.equals(mAzPlaceSeen)) {
+                mHomeArrangement = null;
+                syncPlaceLayout();
+                if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
+            }
+            mAzPlaceSeen = place;
         };
         dockLayouts.addListener(mDockLayoutsListener);
         mControlBar.setAppIcons(new com.termux.app.controlbar.ControlBar.AppIcons() {
@@ -42470,10 +42420,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mArrangementAutosaveHandler.post(() -> applyStackAxis(com.termux.app.tiling.StackAxis.read(
                     mPreferences == null ? null : mPreferences.getTerlWorkspacesPlace())));
             }
+            // The old A-Z setting (voice commands still write it): the layout takes the place it names.
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE.equals(key)) {
+                mArrangementAutosaveHandler.post(() -> {
+                    if (mPreferences == null) return;
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
+                        .placeAz(com.termux.app.place.TerlHomeAz.valueOf(mPreferences.getTerlHomeAzEdge()));
+                });
+            }
             // The shipped Dock layouts are derived from these: the store reads them again.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_HOME.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_TOOLS_LINUX.equals(key)) {
