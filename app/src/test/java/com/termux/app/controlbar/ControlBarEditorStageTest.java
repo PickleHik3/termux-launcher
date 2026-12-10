@@ -500,6 +500,7 @@ public class ControlBarEditorStageTest {
         float dy = geometry.card.top;
         float plate = DockButtonLook.PLATE_DP * activity.getResources().getDisplayMetrics().density;
         int checked = 0;
+        int matched = 0;
         for (DockItem item : home.rows().get(1).itemsOf(0)) {
             if (item.isBlock()) continue;
             DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(1, 0, item.first()));
@@ -532,9 +533,11 @@ public class ControlBarEditorStageTest {
             }
             want.offset(dx, dy);
             assertShape(what, want, corner, shown);
+            if (pill != null && ((DockPlate) pill).matchesApps()) matched++;
             checked++;
         }
         assertEquals("the drawer, Move and Search", 3, checked);
+        assertTrue("Home's group stands on the apps' line and wears their capsule", matched > 0);
     }
 
     /**

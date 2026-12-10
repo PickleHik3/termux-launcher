@@ -1816,17 +1816,6 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
-     * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
-     * gives it; buttons at their cells as button rows place them (a tool's button as the tool's
-     * own cell), and each block in the rectangle of its cells at its own size there, as the fixed
-     * rows draw it: Home's place chip from the span's start, a Workspace's capsule from its start
-     * at most the span long, the marks along the span, the readings at its end, the app deck
-     * filling it. The A–Z row stands under every other row, where the letters' own view is laid
-     * out over the card ({@link #setAzBandPx}). The rows' band is where buttons take a press; a
-     * press beside them falls through to the blocks.
-     */
-    /**
      * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
      * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
      * and corner.
@@ -1841,6 +1830,17 @@ public final class ControlBarView extends View {
         }
     }
 
+    /**
+     * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
+     * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
+     * gives it; buttons at their cells as button rows place them (a tool's button as the tool's
+     * own cell), and each block in the rectangle of its cells at its own size there, as the fixed
+     * rows draw it: Home's place chip from the span's start, a Workspace's capsule from its start
+     * at most the span long, the marks along the span, the readings at its end, the app deck
+     * filling it. The A–Z row stands under every other row, where the letters' own view is laid
+     * out over the card ({@link #setAzBandPx}). The rows' band is where buttons take a press; a
+     * press beside them falls through to the blocks.
+     */
     /**
      * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
      * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
@@ -3756,6 +3756,13 @@ public final class ControlBarView extends View {
             followDeckCorner();
             if (mDeck.radiusPx != was) {
                 mDeckDrawer.setGeometry(mDeck);
+                // The groups beside the apps wear their corner: they take the new one too.
+                for (RectF plated : mButtonPills) {
+                    if (plated instanceof DockPlate && ((DockPlate) plated).matchesApps()) {
+                        DockPlate plate = (DockPlate) plated;
+                        plate.matchApps(plate.appsTop, plate.appsBottom, mDeck.radiusPx);
+                    }
+                }
                 changed = true;
             }
         }

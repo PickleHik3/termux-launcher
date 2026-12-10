@@ -284,6 +284,11 @@ public class ControlBarGridBlocksTest {
         assertEquals("one corner", deck.radiusPx, corner, 0.01f);
         assertEquals("the Dock's gap between them", ControlBarView.INNER_GAP_DP, shape.left - deck.deckRight, 0.5f);
         assertEquals("the apps start at the card's side", cellFrom(0), deck.plateLeft, 0.5f);
+
+        // A new corner for the Dock, with no new layout: the group takes the apps' new corner.
+        view.setCornerRadiusPx(deck.radiusPx + 10f);
+        float again = DockButtonDrawer.pillShape(view.mButtonPills.get(0), DockButtonLook.PLATE_DP, shape);
+        assertEquals("the corner follows", view.deckGeometry().radiusPx, again, 0.01f);
     }
 
     @Test public void aPillHoldingABlockIsDrawnBehindIt() {
