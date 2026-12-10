@@ -192,8 +192,6 @@ final class DockEditorOverlay extends View {
     private final RectF mHeldBox = new RectF();
     private float mHeldBoxHalf;
 
-    /** The size tag's words (columns × rows) for the one selected item, its width, and where it stands. */
-
     /** A carry under way: the item, where the finger holds it, the lifted ghost, the label and the bin. */
     private boolean mCarrying;
     @Nullable private Item mCarryItem;

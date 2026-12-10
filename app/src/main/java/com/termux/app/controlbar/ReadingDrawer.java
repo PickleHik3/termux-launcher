@@ -1491,7 +1491,7 @@ final class ReadingDrawer {
         float tempWidth = readingTextWidth(temperature) * scale;
         float caption = mKit.sp(BarType.READING_SP) * 0.8f;
         float room = cell.width() - 2f * pad - glyph - gap - tempWidth - 2f * gap;
-        // The high and low go whole before anything is cut: "Clear · 15…" read as a number cut short.
+        // Where the high and low do not fit whole, the condition stands alone: "Clear · 15…" read as a number cut short.
         if (wordsWidth(more, caption, mKit.labelFace) > room) more = mDockWeather.condition;
         String shown = fittedWords(more, room, caption, mKit.labelFace);
         float moreWidth = shown.isEmpty() ? 0f : 2f * gap + wordsWidth(shown, caption, mKit.labelFace);

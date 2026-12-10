@@ -4480,7 +4480,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /**
      * Where the Workspace's own top status bar's band ends, px from the window's top
      * (ControlBarPlacement.statusTopBandPx); 0 when its top row holds nothing. It stays while a
-     * keyboard is up and the bar steps aside: the windows' room does not move with the keyboard.
+     * keyboard is up, as the bar does: the windows' room does not move with the keyboard.
      */
     private int mTopBarBandPx;
 
