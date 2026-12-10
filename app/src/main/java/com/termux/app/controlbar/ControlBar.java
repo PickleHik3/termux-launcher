@@ -622,37 +622,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * bar ({@link ControlBarView#topSpot}); null before {@link #attachTopBar}.
      */
     @Nullable private ControlBarView mTopBar;
-    /** The view the touch in progress started on, where its popovers and menus open; null: the Dock. */
-    @Nullable private ControlBarView mTouched;
-
-    /** A step every view of this Dock takes: the Dock's own and the top spot's. */
-    private interface EachView {
-        void on(@NonNull ControlBarView view);
-    }
-
-    /** Feeds both views from one place, so a status feed is never written by hand twice. */
-    private void eachView(@NonNull EachView step) {
-        step.on(mView);
-        if (mTopBar != null) step.on(mTopBar);
-    }
-
-    /** The view whose touch is running: popovers and menus open from it. */
-    @NonNull
-    private ControlBarView anchor() {
-        ControlBarView touched = mTouched;
-        // A hidden top spot is still attached: only one on screen anchors.
-        return touched != null && touched.isShown() ? touched : mView;
-    }
-
-    @Override
-    public void onTouchedBy(@NonNull ControlBarView view) {
-        mTouched = view;
-    }
+    /**
+     * What both views read, written once here: a value for the Dock and the top spot is a slot of
+     * the feed, and a top spot attached late takes every slot as it stands now.
+     */
+    @NonNull private final DockFeed mFeed;
     /** Where status stands ({@link StatusPlacement}); the slot's answers go to the dock or the top bar by it. */
     /** The reading slot's last answer, handed again to whichever bar shows status after a move. */
     private boolean mSlotShown;
     @Nullable private ReadingValue mSlotValue;
-    @Nullable private ReadingGlyphs mSlotGlyphs;
     @Nullable private Switcher mSwitcher;
     @Nullable private QuickReply mQuickReply;
     /** The mark last held, whose window a carry up moves; -1 for none. */
@@ -668,6 +646,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
+        mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
+            () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
+        mFeed.add(mView);
+        // What the views read before anything is written: the Dock's own defaults.
+        mFeed.statusStyle.keep(true);
+        mFeed.readingDetail.keep(false);
+        mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
+        mFeed.notes.keep(DockNotes.EMPTY);
+        mFeed.dockWeather.keep(DockWeather.NONE);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
         mKeyboardPeek = new KeyboardPeekView(context, new KeyboardHandle.Listener() {
@@ -937,8 +924,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
-            ControlBarTool lit = litTool();
-            eachView(view -> view.setLitTool(lit));
+            mFeed.litTool.refresh();
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
         }
@@ -1148,7 +1134,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * {@code catalogue} has loaded. The icons are read again now.
      */
     public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
-        mArtSource = icons == null ? null : new DockButtonArt.Source() {
+        DockButtonArt.Source artSource = icons == null ? null : new DockButtonArt.Source() {
                 @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                     return icons.icon(packageName, activity);
                 }
@@ -1161,17 +1147,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     return icons.label(packageName, activity);
                 }
             };
-        mArtCatalogue = catalogue == null ? null : catalogue::whenLoaded;
-        eachView(view -> view.setButtonArtSource(mArtSource, mArtCatalogue));
+        mFeed.art.set(new DockFeed.Art(artSource, catalogue == null ? null : catalogue::whenLoaded));
     }
-
-    /** Where App buttons' icons come from, kept for the top spot when it comes. */
-    @Nullable private DockButtonArt.Source mArtSource;
-    @Nullable private DockButtonArt.Catalogue mArtCatalogue;
 
     /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons read theirs again. */
     public void refreshButtonIcons() {
-        eachView(ControlBarView::refreshButtonArt);
+        mFeed.each(ControlBarView::refreshButtonArt);
     }
 
     /**
@@ -1180,7 +1161,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * again when the Dock is shown.
      */
     public void onTrimMemory(int level) {
-        eachView(view -> view.trimButtonArt(level));
+        mFeed.each(view -> view.trimButtonArt(level));
     }
 
     /**
@@ -1224,7 +1205,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void onKeyTargetMaybeChanged() {
         // Another terminal may hold the focus now: a press under way never types into it.
-        eachView(ControlBarView::cancelButtonPress);
+        mFeed.each(ControlBarView::cancelButtonPress);
         syncKeyTarget();
     }
 
@@ -1235,6 +1216,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onDockAct(@NonNull DockAct act, boolean hold) {
+        onDockAct(mView, act, hold);
+    }
+
+    @Override
+    public void onDockAct(@NonNull ControlBarView from, @NonNull DockAct act, boolean hold) {
         DockSender sender = mDockSender;
         switch (act.kind()) {
             case MODIFIER: {
@@ -1251,7 +1237,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 // One of the bar's tools does what its tap in the tools row does.
                 ControlBarTool tool = ControlBarToolOrder.tool(act.value());
                 if (tool != null) {
-                    onTool(tool);
+                    onTool(from, tool);
                     return;
                 }
                 // Any other launcher action runs as the strip's tool keys run it.
@@ -1310,8 +1296,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private void syncKeyTarget() {
-        boolean target = keysHaveTarget();
-        eachView(view -> view.setKeyTarget(target));
+        mFeed.keyTarget.refresh();
     }
 
     /** The Dock layouts as last fed; null until the store is read (no Dock stands). */
@@ -1365,15 +1350,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private void syncModifiers() {
         ExtraKeyModifiers modifiers = mModifiers;
-        for (int i = 0; i < DockAct.MODIFIERS.size(); i++) {
+        DockButtonLook.State[] looks = new DockButtonLook.State[DockAct.MODIFIERS.size()];
+        for (int i = 0; i < looks.length; i++) {
             ExtraKeyModifiers.State state = modifiers == null ? ExtraKeyModifiers.State.OFF
                 : modifiers.state(com.termux.shared.termux.extrakeys.SpecialButton.valueOf(
                     DockAct.MODIFIERS.get(i).toUpperCase(java.util.Locale.ROOT)));
-            final int index = i;
-            final DockButtonLook.State look = state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
+            looks[i] = state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
                 : state == ExtraKeyModifiers.State.LOCKED ? DockButtonLook.State.LOCKED : null;
-            eachView(view -> view.setModifierLook(index, look));
         }
+        mFeed.modifierLooks.set(looks);
     }
 
     /** The layout in front's button rows to the view, and its App buttons' icons. */
@@ -1485,12 +1470,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         // With no layout read there is no Dock: status reads as in the Dock, so the top bar asks nothing.
         setStatusInDock(home == null || homeStatus);
-        if (mTopBar != null) {
-            // The top spot draws the top row as the Dock draws any row.
-            DockButtonRows topRows = DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
-                ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
-            if (!topRows.equals(mTopBar.buttonRows())) mTopBar.setButtonRows(topRows);
-        }
+        // The top spot draws the top row as the Dock draws any row.
+        mFeed.topButtonRows.set(DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
+            ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME)));
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
         pushReading();
@@ -2014,8 +1996,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
-        ControlBarTool lit = litTool();
-        eachView(view -> view.setLitTool(lit));
+        mFeed.litTool.refresh();
         ControlBarFront front = front();
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
@@ -2052,7 +2033,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             if (mSearchEnded != null) mSearchEnded.run();
         }
         final ControlBarRows shown = rows;
-        eachView(view -> view.setRows(shown));
+        mFeed.rows.set(shown);
         syncButtonRows();
         if (homeChanged) {
             syncAzRow();
@@ -2147,10 +2128,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * again on that page's face (ADR 0029 section 9), its glass left as it is.
      */
     public void reink() {
-        eachView(view -> {
-            view.setInks(mHost.ink(), mHost.accent());
-            view.setTint(mTintSource.getAsInt());
-        });
+        mFeed.inks.refresh();
+        mFeed.tint.refresh();
     }
 
     /**
@@ -2165,15 +2144,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
-        // Per frame of a crossing: called on each view directly, no step object made.
-        mView.setInk(ink);
-        if (mTopBar != null) mTopBar.setInk(ink);
+        mFeed.showInk(ink);
     }
 
     /** A crossing's frame: the tint layer {@code tint} over the glass, blended on the ink's share. */
     public void showTint(int tint) {
-        mView.setTint(tint);
-        if (mTopBar != null) mTopBar.setTint(tint);
+        mFeed.showTint(tint);
     }
 
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
@@ -2194,10 +2170,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void restyle(boolean lookChanged) {
         float radius = mHost.cornerRadiusPx();
         mView.setCornerRadiusPx(radius);
-        eachView(view -> {
-            view.setInks(mHost.ink(), mHost.accent());
-            view.setTint(mTintSource.getAsInt());
-        });
+        mFeed.inks.refresh();
+        mFeed.tint.refresh();
         if (mTopBar != null && mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
@@ -2297,7 +2271,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onTool(@NonNull ControlBarTool tool) {
-        runTool(tool);
+        onTool(mView, tool);
+    }
+
+    @Override
+    public void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
+        runTool(from, tool);
         // A tool that opened a card (the window's menu) keeps a raised bar up under it, as a touch
         // outside does; the idle time drops it once the card is closed (pong round 4).
         if (tool == ControlBarTool.WINDOW_MENU && isWindowMenuOpen()) {
@@ -2307,7 +2286,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         used();
     }
 
-    private void runTool(@NonNull ControlBarTool tool) {
+    private void runTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
         switch (tool) {
             case SPLIT:
                 mDesktop.split();
@@ -2333,8 +2312,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case WINDOW_MENU: {
                 // The focused window's menu, over the tool's own cell.
                 long focused = mDesktop.frontFocusedWindowId();
-                android.graphics.Rect cell = anchor().toolCell(ControlBarTool.WINDOW_MENU);
-                if (focused >= 0 && cell != null) openWindowMenu(focused, cell);
+                android.graphics.Rect cell = from.toolCell(ControlBarTool.WINDOW_MENU);
+                if (focused >= 0 && cell != null) openWindowMenu(from, focused, cell);
                 break;
             }
             case NAVIGATION:
@@ -2348,9 +2327,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedApp(int index) {
+        onPinnedApp(mView, index);
+    }
+
+    @Override
+    public void onPinnedApp(@NonNull ControlBarView from, int index) {
         // A second finger's tap while an icon is carried on Home: the pin joins the carry.
         if (mDeckCarry.pickIntoHome(index)) return;
-        ControlBarView bar = anchor();
+        ControlBarView bar = from;
         String folder = bar.pinnedFolderId(index);
         if (folder != null) {
             // A dock folder's tile: its apps in a popup above the bar over the tile, clear of the
@@ -2371,7 +2355,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
-        ControlBarView bar = anchor();
+        onPinnedAppHeld(mView, index, cell);
+    }
+
+    @Override
+    public void onPinnedAppHeld(@NonNull ControlBarView from, int index, @NonNull android.graphics.Rect cell) {
+        ControlBarView bar = from;
         String folder = bar.pinnedFolderId(index);
         if (folder != null) {
             mDeckHost.holdFolder(folder, new PinnedCellAnchor(bar.getContext(), bar, cell), mDeckCarry);
@@ -2505,21 +2494,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
 
             @Override public void onGlyphs(@NonNull ReadingGlyphs glyphs) {
-                mSlotGlyphs = glyphs;
-                eachView(view -> view.setReadingGlyphs(glyphs));
+                mFeed.glyphs.set(glyphs);
             }
 
             @Override public void onDetails() {
                 // The unit with each sample: a change in Settings shows at the next one.
                 boolean fahrenheit = mReadings != null && mReadings.fahrenheit();
-                eachView(view -> {
-                    view.setFahrenheit(fahrenheit);
-                    view.invalidate();
-                });
+                mFeed.fahrenheit.set(fahrenheit);
             }
         });
         // The Dock's larger reading forms read the same history and facts the popover does.
-        eachView(view -> view.setReadingDetails(mReadings.details()));
+        mFeed.readingDetails.set(mReadings.details());
         syncStatusOnScreen();
         mReadings.setOff(mReadingsOff);
         mReadings.refresh();
@@ -2527,10 +2512,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The slot's last answer to the bar that shows status: the dock in Dock, the top bar in Top. */
     private void pushReading() {
-        mView.setReading(mSlotShown && mDockReadings, mSlotValue);
-        if (mTopBar == null) return;
-        mTopBar.setReading(mSlotShown && mTopReadings, mSlotValue);
-        if (mSlotGlyphs != null) mTopBar.setReadingGlyphs(mSlotGlyphs);
+        mFeed.reading.set(new DockFeed.Reading(mSlotShown, mDockReadings, mTopReadings, mSlotValue));
     }
 
     /**
@@ -2539,9 +2521,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     private void syncStatusOnScreen() {
         boolean dockShown = mView.getVisibility() == View.VISIBLE;
-        if (mTopBar != null && mTopBar.topSpot() != null) {
-            mTopBar.topSpot().show(TopStatusBar.shown(mFrontTopHeld, dockShown));
-        }
+        mFeed.topShown.set(TopStatusBar.shown(mFrontTopHeld, dockShown));
         // The readings sample only while a bar that holds one stands.
         boolean onScreen = (mDockReadings && dockShown)
             || (mTopReadings && mTopBar != null && mTopBar.getVisibility() == View.VISIBLE);
@@ -2566,8 +2546,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
-        if (mReadings != null) bar.setReadingDetails(mReadings.details());
-        bar.setDockWeather(mDockWeather);
         // The top spot wears the Dock's glass through the same service, one entry while it stands.
         TopSpot spot = bar.topSpot();
         if (spot != null) {
@@ -2581,23 +2559,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 }
             });
         }
+        // Every value the views read is handed to it as it stands; the top row's own rows come of the layouts.
+        mFeed.attach(bar);
         syncStatusItems();
-        bar.setInks(mHost.ink(), mHost.accent());
-        bar.setTint(mTintSource.getAsInt());
-        bar.setReadingDetail(mReadingDetail);
-        bar.setStatusStyle(mCalm);
-        bar.setClockFace(mClockFace);
-        if (mRows != null) bar.setRows(mRows);
-        bar.setDockNotes(mNotes);
-        if (mSlotGlyphs != null) bar.setReadingGlyphs(mSlotGlyphs);
-        // What its buttons and tools need, as the Dock has it.
-        bar.setButtonArtSource(mArtSource, mArtCatalogue);
-        bar.setKeyTarget(keysHaveTarget());
-        bar.setLitTool(litTool());
-        if (mSwitcher != null) bar.setListEnabled(true);
-        if (mQuickReply != null) bar.setQuickReplyEnabled(true);
-        syncModifiers();
-        pushReading();
         syncStatusOnScreen();
     }
 
@@ -2607,28 +2571,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mTopBar;
     }
 
-    /** Whether the indicators want their values, handed to the top bar when it comes. */
-    private boolean mReadingDetail;
-
     /**
      * How the indicators read ({@code bar.reading_detail}, #493): with their values beside them
      * where the dock has the room, else the glyphs alone. The dock's height never moves for it.
      */
     public void setReadingDetail(boolean values) {
-        mReadingDetail = values;
-        eachView(view -> view.setReadingDetail(values));
+        mFeed.readingDetail.set(values);
     }
 
-    /** Calm or Expressive, handed to the top bar when it comes; Calm until told. */
+    /** Calm or Expressive; Calm until told. */
     private boolean mCalm = true;
 
     /** The face the clock wears from two lines tall; the date beside it at one line uses the same words. */
-    @NonNull private String mClockFace =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE;
-
     public void setClockFace(@NonNull String face) {
-        mClockFace = face;
-        eachView(view -> view.setClockFace(face));
+        mFeed.clockFace.set(face);
     }
 
     /**
@@ -2638,7 +2594,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setStatusStyle(boolean calm) {
         boolean changed = calm != mCalm;
         mCalm = calm;
-        eachView(view -> view.setStatusStyle(calm));
+        mFeed.statusStyle.set(calm);
         // Minimal's readings draw no history at any size: the sampler follows the look.
         if (changed) syncStatusItems();
     }
@@ -2746,7 +2702,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** The weather's larger forms as last answered, for a top bar that comes later. */
-    @NonNull private DockWeather mDockWeather = DockWeather.NONE;
     /** The last answer and the hour its next hours were read at: a later hour reads them again. */
     @Nullable private com.termux.app.statusbar.WeatherController.Weather mWeather;
     private int mWeatherHour = -1;
@@ -2759,8 +2714,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int hour = now.get(java.util.Calendar.DAY_OF_YEAR) * 24 + now.get(java.util.Calendar.HOUR_OF_DAY);
         if (!always && hour == mWeatherHour) return;
         mWeatherHour = hour;
-        mDockWeather = DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(), now);
-        eachView(view -> view.setDockWeather(mDockWeather));
+        mFeed.dockWeather.set(DockWeather.of(weather, mReadings != null && mReadings.fahrenheit(), now));
     }
 
     /** The weather controller answered. */
@@ -2804,15 +2758,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onReading(@Nullable ReadingKind glyph) {
+        onReading(mView, glyph);
+    }
+
+    @Override
+    public void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
         if (mReadings == null) return;
         // The glyphs carry no numbers, so a tap on them opens the status popover (#494) on the glyph
         // tapped, which has the exact ones; a reading that stands alone (media) still steps on.
-        onReadingHeld(anchor().readingCell(), glyph);
+        onReadingHeld(from, from.readingCell(), glyph);
     }
 
     @Override
     public void onReadingHeld(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
-        openStatusCard(anchor(), cell, glyph);
+        onReadingHeld(mView, cell, glyph);
+    }
+
+    @Override
+    public void onReadingHeld(@NonNull ControlBarView from, @NonNull android.graphics.Rect cell,
+                              @Nullable ReadingKind glyph) {
+        openStatusCard(from, cell, glyph);
     }
 
     /**
@@ -2848,7 +2813,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
-        eachView(view -> view.setListEnabled(true));
+        mFeed.listEnabled.set(true);
     }
 
     /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
@@ -2922,7 +2887,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
         if (mQuickReply != null) return;
         mQuickReply = new QuickReply(activity, host);
-        eachView(view -> view.setQuickReplyEnabled(true));
+        mFeed.quickReplyEnabled.set(true);
     }
 
     @Override
@@ -2973,15 +2938,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The packages whose pinned icons carry a notification dot (none while dots are off). */
     public void setDotPackages(@NonNull java.util.Set<String> packages) {
-        eachView(view -> view.setDotPackages(packages));
+        mFeed.dotPackages.set(packages);
         // The notifications changed: an item that lists them reads them again.
         if (mNotesFeed != null) mNotesFeed.refresh(mView.notesIconPx());
     }
 
     /** Reads what the Notifications item lists; null while no item shows more than the bell. */
     @Nullable private DockNotesFeed mNotesFeed;
-    /** What it last read: a top bar attached later starts from it. */
-    @NonNull private DockNotes mNotes = DockNotes.EMPTY;
 
     /**
      * Whether a Notifications item in the Dock in front or in Home's top row shows more than the
@@ -3000,16 +2963,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mDockKind == DockLayoutKind.HOME) for (DockItem item : top) wanted |= listsNotes(item, 1);
         if (wanted && mNotesFeed == null) {
             mNotesFeed = new DockNotesFeed(mView.getContext(), notes -> {
-                if (notes.sameAs(mNotes)) return;
-                mNotes = notes;
-                eachView(view -> view.setDockNotes(notes));
+                DockNotes last = mFeed.notes.value();
+                if (last != null && notes.sameAs(last)) return;
+                mFeed.notes.set(notes);
             });
             mNotesFeed.refresh(mView.notesIconPx());
         } else if (!wanted && mNotesFeed != null) {
             mNotesFeed.release();
             mNotesFeed = null;
-            mNotes = DockNotes.EMPTY;
-            eachView(view -> view.setDockNotes(DockNotes.EMPTY));
+            mFeed.notes.set(DockNotes.EMPTY);
         }
     }
 
@@ -3068,6 +3030,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
+        onMarkHeld(mView, index, cell);
+    }
+
+    @Override
+    public void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull android.graphics.Rect cell) {
         long window = windowOfMark(index);
         if (window < 0) return;
         mHeldMark = index;
@@ -3075,21 +3042,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // one stays minimised (focusing it would show it); its menu offers Restore.
         ControlBarRows rows = mRows;
         if (rows != null && !rows.marks.get(index).dim) mDesktop.focusWindow(window);
-        openWindowMenu(window, cell);
+        openWindowMenu(from, window, cell);
     }
 
     /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
     public void openWindowMenuOnScreen(long window, @NonNull android.graphics.Rect screen) {
-        openWindowMenu(window, screen, true);
+        openWindowMenu(mView, window, screen, true);
     }
 
     /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
-    void openWindowMenu(long window, @NonNull android.graphics.Rect cell) {
-        openWindowMenu(window, cell, false);
+    void openWindowMenu(@NonNull ControlBarView from, long window, @NonNull android.graphics.Rect cell) {
+        openWindowMenu(from, window, cell, false);
     }
 
     /** Opens window {@code window}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
-    private void openWindowMenu(long window, @NonNull android.graphics.Rect rect, boolean below) {
+    private void openWindowMenu(@NonNull ControlBarView from, long window, @NonNull android.graphics.Rect rect,
+                                boolean below) {
         WindowActions actions = mDesktop.windowActions();
         WindowMenu.Subject subject = actions == null ? null : actions.menuOf(window);
         if (subject == null) return;
@@ -3110,7 +3078,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         long before = mMenuWindow;
         if (before >= 0 && before != window) cardShown(before, false);
         mMenuWindow = window;
-        ControlBarView from = anchor();
         if (!below && from != mView) {
             // Nothing stands above the top spot: the menu hangs under the cell, on screen.
             int[] at = new int[2];
@@ -3411,9 +3378,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** A hold on the place badge: on a Workspace, its menu ({@link WorkspaceMenu}). */
     @Override
     public void onPlaceHeld() {
+        onPlaceHeld(mView);
+    }
+
+    @Override
+    public void onPlaceHeld(@NonNull ControlBarView from) {
         if (mDesktop.front().isHome()) return;
         mMenuOpen = true;
-        WorkspaceMenu.show(anchor(), !mDesktop.frontWindows().isEmpty(), mDesktop.frontAutoTile(),
+        WorkspaceMenu.show(from, !mDesktop.frontWindows().isEmpty(), mDesktop.frontAutoTile(),
             new WorkspaceMenu.Choice() {
                 @Override public void onAutoTileChosen(boolean on) { mDesktop.setFrontAutoTile(on); }
                 @Override public void onSaveChosen() { ControlBar.this.onSaveChosen(); }

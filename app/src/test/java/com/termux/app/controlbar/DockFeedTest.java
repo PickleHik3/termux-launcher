@@ -1,0 +1,134 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Field;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+/**
+ * Both views of the Dock read one feed: a view that attaches after the feed changed is handed
+ * every value, so a value written once at start-up is not lost to a top spot that comes later, and
+ * a new value cannot reach one view only.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class DockFeedTest {
+
+    private final ControlBarView.Listener listener = new ControlBarView.Listener() {
+        @Override public void onMark(int index) { }
+        @Override public void onTool(@NonNull ControlBarTool tool) { }
+        @Override public void onPinnedApp(int index) { }
+    };
+
+    private static DockFeed feed() {
+        return new DockFeed(() -> new DockFeed.Inks(0xFF112233, 0xFF445566), () -> 0x33000000,
+            () -> true, () -> ControlBarTool.SEARCH);
+    }
+
+    /** Every slot the class declares is one the feed hands on: none is a field kept off the list. */
+    @Test public void everySlotTheFeedDeclaresIsOnItsList() throws Exception {
+        DockFeed feed = feed();
+        int declared = 0;
+        for (Field field : DockFeed.class.getDeclaredFields()) {
+            if (!DockFeed.Slot.class.isAssignableFrom(field.getType())) continue;
+            declared++;
+            field.setAccessible(true);
+            assertTrue(field.getName() + " is on the list", feed.slots().contains(field.get(feed)));
+        }
+        assertEquals(declared, feed.slots().size());
+    }
+
+    /**
+     * The parity test: with a value written to every slot, a view attached afterwards takes every
+     * one of them. A slot added without a value here fails this on purpose.
+     */
+    @Test public void aViewAttachedLateTakesEverySlotAsItStands() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFeed feed = feed();
+        ControlBarView dock = new ControlBarView(activity, listener);
+        feed.add(dock);
+        writeEverySlot(feed);
+
+        ControlBarView top = ControlBarView.topSpot(activity, listener);
+        feed.attach(top);
+        for (DockFeed.Slot<?> slot : feed.slots()) {
+            assertEquals("the late view took " + nameOf(feed, slot), 1, slot.attached);
+        }
+        assertNotNull("the top spot has the rows written before it came", top.buttonRows());
+    }
+
+    /** A value written while the top spot stands reaches it with no second call. */
+    @Test public void aValueWrittenAfterAttachReachesBothViews() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        DockFeed feed = feed();
+        ControlBarView dock = new ControlBarView(activity, listener);
+        ControlBarView top = ControlBarView.topSpot(activity, listener);
+        feed.add(dock);
+        feed.attach(top);
+        feed.topShown.set(true);
+        assertEquals(android.view.View.VISIBLE, top.getVisibility());
+        feed.topShown.set(false);
+        assertEquals(android.view.View.GONE, top.getVisibility());
+        assertFalse("the Dock has no top-spot state", dock.getVisibility() == android.view.View.GONE);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void writeEverySlot(@NonNull DockFeed feed) {
+        Map<DockFeed.Slot<?>, Object> values = new IdentityHashMap<>();
+        values.put(feed.readingDetails, new ReadingDetails());
+        values.put(feed.dockWeather, DockWeather.NONE);
+        values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
+        values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
+        values.put(feed.tint, 0x22000000);
+        values.put(feed.readingDetail, true);
+        values.put(feed.statusStyle, false);
+        values.put(feed.clockFace, "face");
+        values.put(feed.rows, ControlBarRows.of(ControlBarFront.home(2, 0)));
+        values.put(feed.notes, DockNotes.EMPTY);
+        values.put(feed.glyphs, new ReadingGlyphs());
+        values.put(feed.fahrenheit, true);
+        values.put(feed.art, new DockFeed.Art(null, null));
+        values.put(feed.keyTarget, true);
+        values.put(feed.litTool, ControlBarTool.SEARCH);
+        values.put(feed.listEnabled, true);
+        values.put(feed.quickReplyEnabled, true);
+        values.put(feed.modifierLooks, new DockButtonLook.State[] {null, null, null, null});
+        values.put(feed.dotPackages, Collections.singleton("pkg"));
+        values.put(feed.reading, new DockFeed.Reading(true, true, true, null));
+        values.put(feed.topShown, true);
+        for (DockFeed.Slot<?> slot : feed.slots()) {
+            assertTrue("a value for " + nameOf(feed, slot) + " in this test", values.containsKey(slot));
+            ((DockFeed.Slot) slot).set(values.get(slot));
+        }
+    }
+
+    @NonNull
+    private static String nameOf(@NonNull DockFeed feed, @NonNull DockFeed.Slot<?> slot) {
+        try {
+            for (Field field : DockFeed.class.getDeclaredFields()) {
+                field.setAccessible(true);
+                if (field.get(feed) == slot) return field.getName();
+            }
+        } catch (IllegalAccessException e) {
+            return "?";
+        }
+        return "?";
+    }
+}
