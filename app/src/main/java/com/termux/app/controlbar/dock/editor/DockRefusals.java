@@ -18,13 +18,20 @@ public final class DockRefusals {
     /** {@code reason} in the user's language. */
     @NonNull
     public static String say(@NonNull Context context, @NonNull DockRefusal reason, @NonNull Object... args) {
-        return context.getString(reason.res, reason.wordsArgs(args));
+        try {
+            return context.getString(reason.res, reason.wordsArgs(args));
+        } catch (RuntimeException wrongArgs) {
+            // A refusal given the wrong arguments is a model bug; mid-drag it must not take the home screen down.
+            return context.getString(com.termux.R.string.dock_editor_not_allowed);
+        }
     }
 
     /** The refusal {@code result} holds in the user's language ({@code result} is refused). */
     @NonNull
     public static String say(@NonNull Context context, @NonNull DockEdit.Result result) {
+        if (result.isOk()) return "";
         DockRefusal reason = result.reason();
-        return reason == null ? "" : say(context, reason, result.args());
+        return reason == null ? context.getString(com.termux.R.string.dock_editor_not_allowed)
+            : say(context, reason, result.args());
     }
 }

@@ -199,7 +199,9 @@ final class DockThingCards {
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
         if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, column, editMode);
-        if (item.block() == DockBlock.PINNED_APPS) {
+        // On the top row the pins are one line on one page: no A-Z strip, no apps per page, no
+        // Frequent apps, so their controls stay off the card.
+        if (item.block() == DockBlock.PINNED_APPS && !onTop(controller, spot)) {
             azOption(context, column, controller, spot);
             moveInto(column, editMode.appsRows());
         }
@@ -241,6 +243,12 @@ final class DockThingCards {
     }
 
     /** The Apps row's A–Z option: on while the A–Z strip sits right under its row. */
+    /** Whether {@code spot} is on the layout's top row. */
+    private static boolean onTop(@NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
+        java.util.List<com.termux.app.controlbar.dock.DockRow> rows = controller.layout().rows();
+        return spot.row >= 0 && spot.row < rows.size() && rows.get(spot.row).isTop();
+    }
+
     private static void azOption(@NonNull Context context, @NonNull LinearLayout column,
                                  @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
         if (spot.page != 0) return;

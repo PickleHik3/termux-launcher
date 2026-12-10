@@ -6,10 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Indicators' values are a wish (#493): they stand only where the pill holding them fits its line. */
+/** A reading's value as written beside its glyph, and the redraws its numbers ask for. */
 public class ReadingDetailTest {
-
-    private static final float DENSITY = 2.75f;
 
     @Test
     public void aValueReadsAsAPercentOrADash() {

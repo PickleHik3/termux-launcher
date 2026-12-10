@@ -73,8 +73,6 @@ public final class DockLimits {
         BLOCK_TWICE,
         /** The top row has a second page or line, holds the A-Z strip, or there are two. */
         BAD_TOP_ROW,
-        /** The pinned apps stand on the top row: their deck is taller than its line. */
-        PINS_ON_TOP,
         /** A button on the top row stands in a row of the Dock too: each item stands once. */
         BUTTON_TWICE,
         /** A button name that a line cannot carry. */
@@ -185,7 +183,6 @@ public final class DockLimits {
                 case BLOCK_TWICE: return DockRefusal.BLOCK_TWICE;
                 case AZ_NOT_ALONE: return DockRefusal.AZ_NOT_ALONE;
                 case BAD_TOP_ROW: return DockRefusal.BAD_TOP_ROW;
-                case PINS_ON_TOP: return DockRefusal.PINS_NOT_ON_TOP;
                 case BUTTON_TWICE: return DockRefusal.BUTTON_TWICE;
                 case BAD_NAME: return DockRefusal.BAD_NAME;
                 case NAME_MISMATCH: return DockRefusal.NAME_MISMATCH;
@@ -361,9 +358,7 @@ public final class DockLimits {
             }
             if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
             if (row.isTop()) {
-                if (row.holds(DockBlock.PINNED_APPS)) {
-                    out.add(new Problem(kind, Reason.PINS_ON_TOP, r, NONE, NONE, null));
-                } else if (tops++ > 0 || !StatusItems.fitsTop(row)) {
+                if (tops++ > 0 || !StatusItems.fitsTop(row)) {
                     out.add(new Problem(kind, Reason.BAD_TOP_ROW, r, NONE, NONE, null));
                 }
             }

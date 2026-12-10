@@ -68,7 +68,6 @@ public enum DockRefusal {
     TOP_ONE_PAGE("The top row shows one page.", R.string.dock_refusal_top_one_page),
     BAD_TOP_ROW("The top row is one line on one page.", R.string.dock_refusal_top_row),
     TOO_BIG_FOR_TOP("Only a row one line tall on one page fits on top.", R.string.dock_refusal_too_big_for_top),
-    PINS_NOT_ON_TOP("The pinned apps are too tall for the top row.", R.string.dock_refusal_pins_not_on_top),
     AZ_NOT_ON_TOP("The A-Z strip stands in the Dock or beside Home, not on top.", R.string.dock_refusal_az_not_on_top),
     BLOCK_TWICE_HERE("The A-Z strip is already in this layout.", R.string.dock_refusal_az_twice),
     AZ_NOT_ALONE("The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone),

@@ -14,8 +14,9 @@ import java.util.function.Supplier;
  * {@link ControlBar} writes a value into its {@link Slot} once; the slot hands it to every view
  * standing now, and a view that attaches later is handed every written slot, so a late top spot
  * starts where the Dock is. A new value for both views is one more {@code slot(...)} line here.
- * What only the bottom Dock reads (pinned apps, search results, apps per page, form, fold, sheet,
- * typing, staging, the page) stays a plain call on that view.
+ * What only the bottom Dock reads (search results, apps per page, form, fold, sheet, typing,
+ * staging, the page) stays a plain call on that view. The pinned apps go to both views by their
+ * own call ({@link ControlBar#refreshPinnedApps}), each with icons of its own.
  */
 final class DockFeed {
 

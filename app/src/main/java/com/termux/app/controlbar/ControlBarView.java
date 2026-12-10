@@ -573,7 +573,7 @@ public final class ControlBarView extends View {
     /** The status items the grid draws each in its own cell (a reading, the notifications mark, the text size, the clock). */
     @NonNull final StatusItemCells mStatusItems = new StatusItemCells();
     @NonNull private final StatusClock mClock = new StatusClock(this);
-    /** The status item the finger went down on; null for the cluster or none. */
+    /** The status item the finger or a screen reader last touched; null before any. */
     @Nullable private StatusItemCells.Cell mItemTouched;
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
@@ -626,7 +626,8 @@ public final class ControlBarView extends View {
     @NonNull private final DeckDrawer mDeckDrawer;
     /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
     private int mAppsPerPage;
-    @NonNull private final DeckArtFeed mArtFeed;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final DeckArtFeed mArtFeed;
     /** The app page in front, kept across every way back to Home but a home press. */
     private int mAppPage;
     /** The apps area shows the terminal's app search matches; the pins and the pages wait here. */
@@ -755,7 +756,7 @@ public final class ControlBarView extends View {
     private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
     private static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
-    /** The status glyph the touch on the reading slot went down on; null for none (#494). */
+    /** The readings card page of the status item touched; null for an item with none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
     /** The press began on the place badge. */
@@ -1345,6 +1346,8 @@ public final class ControlBarView extends View {
         // What is under a finger may be gone or another: every gesture ends with nothing run.
         cancelGestures();
         mButtonRows = rows;
+        // The top row's pin art is rendered only while that row holds the pins.
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
         stopTurn();
         mDockPages = rows.pages(mTyping);
         // A layout that lost the page in front shows its first.
@@ -1352,6 +1355,39 @@ public final class ControlBarView extends View {
         retargetMorph(false);
         place();
         invalidate();
+    }
+
+    /**
+     * Hands the pins to the art feed, which renders their icons. The top spot hands only the pins
+     * its one line shows, and none while its row holds no pins, so a top row of status items keeps
+     * no icon renders.
+     */
+    private void feedPinArt() {
+        if (mTopSpot == null) {
+            mArtFeed.setApps(mPinned);
+            return;
+        }
+        int shown = topPinArtCount();
+        mTopArtFed = shown;
+        mArtFeed.setApps(shown > 0 ? new ArrayList<>(mPinned.subList(0, shown)) : java.util.Collections.emptyList());
+    }
+
+    /** How many pins the top spot renders art for: those its one line shows, none off its row. */
+    private int topPinArtCount() {
+        if (!topHoldsDeck()) return 0;
+        // Before the deck is placed its line's capacity is unknown: every pin, trimmed once placed.
+        return mDeck.perPage > 0 ? Math.min(mPinCount, mDeck.perPage) : mPinCount;
+    }
+
+    /** The pins the top spot last rendered art for, so a new line capacity feeds them again. */
+    private int mTopArtFed = -1;
+
+    /** Whether the top spot's row holds the pinned apps. */
+    private boolean topHoldsDeck() {
+        for (com.termux.app.controlbar.dock.DockRow row : mButtonRows.gridRows(false)) {
+            if (row.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        }
+        return false;
     }
 
     @NonNull
@@ -2055,9 +2091,11 @@ public final class ControlBarView extends View {
                 // layout's buttons beside it are those).
                 // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
                 boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
+                // On the top row the deck is one line of icons, as many as fit, on one page.
+                mDeck.oneLine = mTopSpot != null;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
-                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
-                    appsScale);
+                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
+                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale);
                 followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -2786,7 +2824,7 @@ public final class ControlBarView extends View {
         mPinned = new ArrayList<>(apps);
         mPinCount = 0;
         while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
-        mArtFeed.setApps(mPinned);
+        feedPinArt();
         // Pins picked into Home's carry stay empty in the places they now stand.
         if (!mPickedPins.isEmpty()) syncPickedPins();
         askBead();
@@ -3766,6 +3804,7 @@ public final class ControlBarView extends View {
         }
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
         // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
         mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
@@ -4914,8 +4953,9 @@ public final class ControlBarView extends View {
         int index = mTouchIndex;
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        // On the deck the finger stays the icon's: a move past the lift distance lifts it.
-        if (mDeckShown && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
+        // On the deck the finger stays the icon's: a move past the lift distance lifts it. On the
+        // top row the hold is the pin's menu alone: a carry belongs to the Dock's own deck.
+        if (mDeckShown && mTopSpot == null && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
         else mPinCarry.cancel();
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();

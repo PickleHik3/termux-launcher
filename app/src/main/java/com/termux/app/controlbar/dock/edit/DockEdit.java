@@ -68,7 +68,6 @@ public final class DockEdit {
     public static final String TOO_BIG_FOR_TOP = DockRefusal.TOO_BIG_FOR_TOP.english;
     public static final String BLOCK_TWICE_HERE = DockRefusal.BLOCK_TWICE_HERE.english;
     public static final String AZ_NOT_ON_TOP = DockRefusal.AZ_NOT_ON_TOP.english;
-    public static final String PINS_NOT_ON_TOP = DockRefusal.PINS_NOT_ON_TOP.english;
 
     /** A tall item dropped where its lines run past the row's last line. */
     public static final String TOO_TALL_THERE = DockRefusal.TOO_TALL_THERE.english;
@@ -962,7 +961,6 @@ public final class DockEdit {
     private static Result toTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
                                 int from, @Nullable Spot spot) {
         DockRow up = layout.rows().get(from);
-        if (up.holds(DockBlock.PINNED_APPS)) return Result.refused(DockRefusal.PINS_NOT_ON_TOP);
         if (up.holds(DockBlock.AZ)) return Result.refused(DockRefusal.AZ_NOT_ON_TOP);
         if (!StatusItems.fitsTop(up)) return Result.refused(DockRefusal.TOO_BIG_FOR_TOP);
         int top = StatusItems.topIndex(layout);
