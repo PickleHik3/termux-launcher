@@ -3,7 +3,7 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
-import com.termux.app.statusbar.ShellPhaseTracker;
+import com.termux.app.terminal.shellwatch.ShellPhaseTracker;
 import com.termux.terminal.ProgramStatus;
 
 import org.junit.Test;

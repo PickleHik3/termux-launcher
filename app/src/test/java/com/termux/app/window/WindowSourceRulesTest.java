@@ -90,6 +90,10 @@ public class WindowSourceRulesTest {
         "launcherctl <-> terminal",
         // page and element edge: cut as the page steps (5 to 7) land
         "place <-> terminal",
+        // not a cycle: the scan folds com.termux.terminal (the emulator library, whose TerminalPty
+        // the privileged lane imports) into app/terminal, whose Shell watch reads the foreground
+        // through the privileged backend. Goes when the scan tells the two apart
+        "privileged <-> terminal",
         // element edge: cut when either side takes a Host
         "sound <-> x11",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -110,7 +114,7 @@ public class WindowSourceRulesTest {
         // the terminal reads launcher.properties from settings; the Dock layouts' adapter
         // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
         // and the entry goes
-        "terminal -> settings -> controlbar -> dock -> terminal"
+        "dock -> terminal -> settings -> controlbar -> dock"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */

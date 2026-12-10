@@ -50,7 +50,7 @@ import java.io.IOException;
  *
  * <p><b>Where the confirmed answer comes from:</b> {@link ProcfsForegroundState} reads
  * {@code /proc/<pid>/stat}'s {@code tpgid} directly — no privileged backend, and deliberately
- * <em>not</em> {@link com.termux.app.statusbar.WindowForegroundResolver}, which reads the same
+ * <em>not</em> {@link com.termux.app.terminal.shellwatch.WindowForegroundResolver}, which reads the same
  * field but for a different reason needs one. That resolver's privileged read is for scanning
  * every numbered entry under {@code /proc} system-wide (summing a foreground group's CPU across
  * every other process's stat file too), which {@code hidepid} hides from an unprivileged app; a

@@ -1,4 +1,4 @@
-package com.termux.app.statusbar;
+package com.termux.app.terminal.shellwatch;
 
 import org.junit.Test;
 

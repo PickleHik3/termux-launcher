@@ -3,7 +3,7 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.statusbar.ShellPhaseTracker;
+import com.termux.app.terminal.shellwatch.ShellPhaseTracker;
 import com.termux.terminal.ProgramStatus;
 
 /**

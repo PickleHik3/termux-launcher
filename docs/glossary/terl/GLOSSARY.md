@@ -361,6 +361,17 @@ _Avoid_: status bar (Android's own bar, or the legacy terminal strip), top bar, 
 
 ### Windows
 
+**Shell watch** (2026-12-10):
+The one module that reads what every shell on the desktop tells: whether its command works, asks for
+the user or finished, which agent runs in it, and what program has the terminal. The desktop hands it
+its shells, held on screen or parked, and the one on screen; the terminal hands it each shell's
+output, bell, agent report and program report. It sets and clears a shell's **window state mark**,
+runs its own timers, and the shell on screen never takes a mark. The wall's windows keep their own
+path until the switch-over (#444). Code: `ShellWatch` (`com.termux.app.terminal.shellwatch`), with
+the rules it uses beside it.
+_Avoid_: shell activity, shell signals (`ShellSignals` is what programs send out: notifications,
+progress, the clipboard), status tracker
+
 **Titlebar**:
 Under Terl (2026-12-02): the 18 dp glass bar flush with every **window**'s top edge (or bottom, a
 choice on edit mode's Workspace card) on terminals, Linux app windows, Floats and Home floats, never

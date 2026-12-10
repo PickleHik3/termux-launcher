@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.statusbar.WindowForegroundResolver;
+import com.termux.app.terminal.shellwatch.WindowForegroundResolver;
 
 import android.app.Application;
 import android.os.Build;

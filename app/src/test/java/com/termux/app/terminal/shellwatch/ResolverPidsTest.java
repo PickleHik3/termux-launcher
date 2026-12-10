@@ -1,4 +1,4 @@
-package com.termux.app.statusbar;
+package com.termux.app.terminal.shellwatch;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

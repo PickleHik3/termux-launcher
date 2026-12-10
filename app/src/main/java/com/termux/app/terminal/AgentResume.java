@@ -3,7 +3,7 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.statusbar.WindowForegroundResolver;
+import com.termux.app.terminal.shellwatch.WindowForegroundResolver;
 
 import java.util.ArrayList;
 import java.util.Arrays;
