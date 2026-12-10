@@ -1,6 +1,6 @@
 # The Display place (2026-12-10)
 
-Status: decided in part (the developer, 2026-12-10); open points at the end. ADR 0055.
+Status: decided (the developer, 2026-12-10). ADR 0055. Not built.
 
 ## What it is
 
@@ -26,15 +26,25 @@ has one until they add it: without it, Linux apps open as they do today.
 6. **Home is not the Display place.** Home is a Home page or Workspace 1 (chosen in Overview,
    2026-12-10).
 
-## Open
+7. **Added from the pages view's +**, beside Home page and Workspace: it lands where the + stood and
+   is dragged like any card.
+8. **Anywhere, named, no number**: among Home's pages or between any Workspaces. It is named
+   "Display" as Home is named Home; the Workspaces keep their numbers around it. Up and down through
+   the stack pass it as one more stop.
+9. **The empty place** shows one line ("Open a Linux app") and the installed GUI apps as icons; a tap
+   opens that app here. Never a blank screen.
+10. **Removing it** (its card's menu): a Wayland app filling it becomes an ordinary Linux window in
+    the Workspace in front; nothing closes. With X11 the display window comes back on the next open.
 
-- How it is added: a "Display" choice in the pages view's + (beside Home page and Workspace), then
-  dragged to its spot, or placed where the + stood.
-- Where it may stand: anywhere among the Workspaces, beside Home's pages, or both; whether it takes
-  a Workspace number (proposed: no, it is named "Display" like Home is named Home).
-- How it leaves: its card's menu Remove (X11: the display window comes back on the next open;
-  Wayland: its app becomes an ordinary window, or closes).
-- One at most (proposed), as the display window is one at most.
-- The empty place: a short line and the Linux apps to open (proposed), never a black screen.
-- Its Dock: the Linux apps layout (Mouse mode, New window, the pill), as a Linux window in front.
-- Keyboard and mouse mode: as the display window has them (the frame's keyboard and touchpad swap).
+## Still to settle while building
+
+- One Display place at most (proposed, as the display window is one at most).
+- Its Dock: the Linux apps layout (Mouse mode, New window, the pill), as for a Linux window in front.
+- Keyboard and mouse mode as the display window has them (the frame's keyboard and touchpad swap).
+
+## Slices
+
+1. The place: in the stack and the saved desktop, added from the pages view's +, dragged, removed,
+   swiped to, its card in both Overviews, the empty place with the apps to open.
+2. X11 Display shows in it.
+3. Wayland: the first app fills it, the next ones are windows, an emptied place takes the next.
