@@ -1781,4 +1781,77 @@ public class DepthEffectsTest {
         assertEquals(DepthRow.Trail.MAKE, depth.row().trail());
         assertFalse(depth.values().on);
     }
+
+    private LayeredPhotoActivity.Loaded subjectTaps() {
+        byte[] auto = new byte[8 * 8];
+        for (int y = 2; y < 6; y++) for (int x = 2; x < 6; x++) auto[y * 8 + x] = (byte) 255;
+        byte[] object = new byte[8 * 8];
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) object[y * 8 + x] = (byte) 255;
+        LayeredPhotoActivity.Loaded loaded = new LayeredPhotoActivity.Loaded();
+        loaded.autoPlane = auto;
+        loaded.autoWidth = 8;
+        loaded.autoHeight = 8;
+        loaded.savedTaps = Collections.emptyList();
+        loaded.objects = new java.util.HashMap<>();
+        loaded.objects.put(1, object);
+        return loaded;
+    }
+
+    /** Taps on the picture choose only in the choosing bar; Back and ✓ fold it back to the card. */
+    @Test public void picturePressesAreDepthsOnlyWhileChoosing() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        Selection selection = new Selection();
+        selection.select(ThingIds.DEPTH);
+        // A frame on the backdrop, so a press can land on the picture.
+        host.backdrop.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        host.backdrop.layout(0, 0, 100, 200);
+        host.backdrop.showFrame(Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888), new Rect(0, 0, 100, 200), 0);
+        float x = 50f;
+        float y = 180f;
+        assertNull("the card is up: a tap on the picture is the screen's", depth.handleAt(x, y, selection));
+        assertNull(depth.hitTest(x, y));
+
+        depth.choose();
+        assertTrue(depth.choosing());
+        assertNotNull("choosing: the picture's presses are taps", depth.handleAt(x, y, selection));
+
+        assertTrue("Back folds the bar back to the card", depth.back());
+        assertFalse(depth.choosing());
+        assertFalse("then Back is edit mode's again", depth.back());
+    }
+
+    @Test public void undoLastTapTakesOneTapOff() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        List<LayeredTaps.Tap> taps = new ArrayList<>();
+        taps.add(new LayeredTaps.Tap(1, 0.1f, 0.1f, true));
+        taps.add(new LayeredTaps.Tap(2, 0.5f, 0.5f, false));
+        depth.change(depth.values().withTaps(taps));
+        depth.undoTap();
+        assertEquals(1, depth.values().taps.size());
+        assertEquals(1, depth.values().taps.get(0).id);
+    }
+
+    /** A subject photo whose objects were never found says so, never failing silently (pong 2026-12-10). */
+    @Test public void tapsThatCannotWorkSaySo() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        loaded.objects = null;
+        planes.taps = loaded;
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        assertTrue(depth.tapsUnavailable());
+    }
 }

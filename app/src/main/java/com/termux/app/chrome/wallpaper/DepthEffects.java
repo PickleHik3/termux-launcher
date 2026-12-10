@@ -285,6 +285,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private float mDownX, mDownY;
     private boolean mTravelled;
     private float mStartHeight;
+    /**
+     * Choosing what is in front: the Depth card folds to its choosing bar, and presses on the
+     * picture are taps that choose (a subject photo) or nothing at all (a depth cut, which has
+     * its slider in the bar). Never outside it: a tap meant to leave edit mode never runs the model.
+     */
+    private boolean mChoosing;
+    /** A press on the picture is down while choosing. */
+    private boolean mChooseDown;
+    /** The subject photo's taps could not be read (its objects were never found): tapping is off. */
+    private boolean mTapsUnavailable;
     /** What the row and the card last showed. */
     @Nullable private DepthRow mRowShown;
     /** The highest step number and share this make has shown: neither goes back within a make. */
@@ -473,6 +483,88 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @MainThread
     void up() {
         mHost.select(ThingIds.WALLPAPER);
+    }
+
+    boolean choosing() {
+        return mChoosing;
+    }
+
+    /** The subject photo's taps cannot be used: the choosing bar says so. */
+    boolean tapsUnavailable() {
+        return mTapsUnavailable && frontIs(LayeredStore.Front.SUBJECT);
+    }
+
+    /** "In front ›": the card folds to the choosing bar. */
+    @MainThread
+    void choose() {
+        if (!live(mDraft.now()) || mChoosing) return;
+        mChoosing = true;
+        loadFront();
+        mDepthCard.refresh();
+        notifyChanged();
+    }
+
+    /** The choosing bar's ✓ (and Back): the card opens again; the taps made stay. */
+    @MainThread
+    void doneChoosing() {
+        if (!mChoosing) return;
+        mChoosing = false;
+        mDepthCard.refresh();
+        notifyChanged();
+    }
+
+    /** The choosing bar's Undo last tap: the taps before it, one step. */
+    @MainThread
+    void undoTap() {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null || now.taps.isEmpty()) return;
+        change(now.withTaps(new java.util.ArrayList<>(now.taps.subList(0, now.taps.size() - 1))));
+    }
+
+    @Override
+    public boolean back() {
+        if (!mChoosing) return false;
+        doneChoosing();
+        return true;
+    }
+
+    /** The handle a press on the picture takes while choosing: wins over anything standing on it. */
+    static final String CHOOSE_HANDLE = "choose";
+
+    @Nullable
+    @Override
+    public Handle handleAt(float x, float y, @NonNull Selection selection) {
+        if (!mChoosing || !mDepthSelected || !frontIs(LayeredStore.Front.SUBJECT) || !live(mDraft.now())) {
+            return null;
+        }
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (backdrop == null || !backdrop.frameAt(x, y, mPoint)) return null;
+        // The clock stays the clock's: a press on it is not a tap on the subject.
+        if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return null;
+        return new Handle(ThingIds.DEPTH, CHOOSE_HANDLE);
+    }
+
+    @Override
+    public boolean beginSize(@NonNull Handle handle, float x, float y) {
+        if (!CHOOSE_HANDLE.equals(handle.handle)) return false;
+        mChooseDown = true;
+        mDownX = x;
+        mDownY = y;
+        mTravelled = false;
+        return true;
+    }
+
+    @Override
+    public void size(float x, float y) {
+        if (Math.abs(x - mDownX) > mTouchSlop || Math.abs(y - mDownY) > mTouchSlop) mTravelled = true;
+    }
+
+    @Override
+    public void endSize(boolean canceled) {
+        boolean down = mChooseDown;
+        mChooseDown = false;
+        // A still tap chooses; a slip or a swipe chooses nothing.
+        if (down && !canceled && !mTravelled && mChoosing) subjectTap(mDownX, mDownY);
     }
 
     boolean depthCut() {
@@ -700,8 +792,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (backdrop == null) return null;
         if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return clockThing();
-        // While Depth effects is selected the picture is its: a tap there chooses the subject.
-        if (mDepthSelected && backdrop.frameAt(x, y, mPoint)) return depthThing();
+        // The picture is Depth effects' only while choosing, through handleAt: elsewhere a tap there
+        // is the screen's, so a tap meant to leave never runs the model.
         return null;
     }
 
@@ -755,6 +847,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
+            if (!depth) mChoosing = false;
             // Deselected: the outline's pixels go; selected again: it is drawn again.
             applyOutline();
             if (depth) loadFront();
@@ -809,8 +902,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (ThingIds.CLOCK.equals(thing.id)) {
             if (canceled) mDraft.cancelDrag();
             else mDraft.settle(mSteps);
-        } else if (!canceled && !mTravelled) {
-            subjectTap(mDownX, mDownY);
         }
     }
 
@@ -1013,6 +1104,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mAgreed = false;
         mMissing = -1L;
         mDepthSelected = false;
+        mChoosing = false;
+        mChooseDown = false;
         mShown = null;
         mMoving = null;
         endVisitPreview();
@@ -1426,6 +1519,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mFrontSeq++;
         mTapSession = null;
         mTapsLoading = false;
+        mTapsUnavailable = false;
         mTapFailure = 0;
         mTapRunning = false;
         mDepthMap = null;
@@ -1457,7 +1551,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 // Read for another visit or another photo: not this front's.
                 if (visit != mVisit || gen != mFrontGen) return;
                 mTapsLoading = false;
-                if (read == null || read.autoPlane == null || read.objects == null) return;
+                if (read == null || read.autoPlane == null || read.objects == null) {
+                    // Without the objects found in the photo a tap has nothing to choose from: say so
+                    // in the choosing bar, never fail silently (pong, 2026-12-10).
+                    mTapsUnavailable = true;
+                    Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
+                        : read.autoPlane == null ? "no subject plane" : "no objects"));
+                    mDepthCard.refresh();
+                    return;
+                }
                 DepthDraft.Values current = mDraft.now();
                 List<LayeredTaps.Tap> saved = read.savedTaps == null
                     ? Collections.<LayeredTaps.Tap>emptyList() : read.savedTaps;

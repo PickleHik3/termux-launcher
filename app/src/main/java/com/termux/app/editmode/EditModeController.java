@@ -876,6 +876,8 @@ public final class EditModeController {
             return true;
         }
         if (closeCard()) return true;
+        ThingProvider selectedProvider = mThings.providerOf(mSelection.primary());
+        if (selectedProvider != null && selectedProvider.back()) return true;
         String up = backTarget();
         if (up != null) {
             // A card opened from another card's door: Back goes up to that card.

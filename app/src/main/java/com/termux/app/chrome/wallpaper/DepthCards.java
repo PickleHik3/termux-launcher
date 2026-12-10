@@ -47,7 +47,12 @@ final class DepthCards {
         static final int BAR_MAX = 1000;
 
         @NonNull private final DepthEffects mOwner;
-        @Nullable private View mReset;
+        @Nullable private View mHead;
+        @Nullable private View mChooser;
+        @Nullable private View mUndo;
+        @Nullable private View mResetTaps;
+        @Nullable private View mLess;
+        @Nullable private View mMore;
         @Nullable private View mStage;
         @Nullable private TextView mStageText;
         @Nullable private android.widget.ProgressBar mBar;
@@ -71,16 +76,11 @@ final class DepthCards {
         public View build(@NonNull Context context, @NonNull Thing thing) {
             LinearLayout root = column(context);
             LinearLayout head = head(context, R.string.depth_effects, mOwner::up);
-            ImageButton reset = new ImageButton(context, null, android.R.attr.borderlessButtonStyle);
-            reset.setImageResource(R.drawable.ic_rl_reset);
-            reset.setImageTintList(ColorStateList.valueOf(EditSurfaceLook.ink(context)));
-            reset.setContentDescription(context.getString(R.string.layered_photo_tap_reset));
-            reset.setOnClickListener(v -> mOwner.reset());
-            head.addView(reset, new LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)));
-            mReset = reset;
+            mHead = head;
             root.addView(head, matchWrap());
 
             root.addView(stage(context), matchWrap());
+            root.addView(chooser(context), matchWrap());
 
             LinearLayout controls = column(context);
             controls.setPadding(0, 0, 0, 0);
@@ -88,25 +88,8 @@ final class DepthCards {
             root.addView(controls, matchWrap());
             View card = root;
             root = controls;
-            mHint = hint(context);
-            root.addView(mHint, matchWrap());
-
-            LinearLayout front = new LinearLayout(context);
-            front.setOrientation(LinearLayout.HORIZONTAL);
-            front.setGravity(Gravity.CENTER_VERTICAL);
-            front.addView(label(context, R.string.depth_effects_in_front), wrap());
-            mFront = slider(context, R.string.depth_effects_in_front);
-            mFront.setOnSeekBarChangeListener(new Slide() {
-                @Override void moved(float share) {
-                    DepthDraft.Values now = mOwner.values();
-                    if (now != null) mOwner.preview(now.withLevel(LayeredMaking.levelOf(share)));
-                }
-
-                @Override void let() {
-                    mOwner.settle();
-                }
-            });
-            front.addView(mFront, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            TextView front = door(context, R.string.depth_effects_in_front);
+            front.setOnClickListener(v -> mOwner.choose());
             mFrontRow = front;
             root.addView(front, matchWrap());
 
@@ -178,6 +161,54 @@ final class DepthCards {
             return stage;
         }
 
+        /**
+         * The choosing bar the card folds to from "In front ›": a line saying what a tap does,
+         * then Undo last tap, Back to the subject found and ✓ on a subject photo, or Less, the
+         * slider and More, and ✓ on a depth cut.
+         */
+        @NonNull
+        private View chooser(@NonNull Context context) {
+            LinearLayout chooser = new LinearLayout(context);
+            chooser.setOrientation(LinearLayout.VERTICAL);
+            mHint = hint(context);
+            chooser.addView(mHint, matchWrap());
+            LinearLayout bar = new LinearLayout(context);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            int touch = dp(context, 48);
+            mUndo = glyphButton(context, R.drawable.ic_rl_undo, R.string.layered_photo_tap_undo, mOwner::undoTap);
+            bar.addView(mUndo, new LinearLayout.LayoutParams(touch, touch));
+            mResetTaps = glyphButton(context, R.drawable.ic_rl_reset, R.string.layered_photo_tap_reset, mOwner::reset);
+            bar.addView(mResetTaps, new LinearLayout.LayoutParams(touch, touch));
+            mLess = label(context, R.string.layered_photo_less_in_front);
+            bar.addView(mLess, wrap());
+            mFront = slider(context, R.string.layered_photo_front_amount);
+            mFront.setOnSeekBarChangeListener(new Slide() {
+                @Override void moved(float share) {
+                    DepthDraft.Values now = mOwner.values();
+                    if (now != null) mOwner.preview(now.withLevel(LayeredMaking.levelOf(share)));
+                }
+
+                @Override void let() {
+                    mOwner.settle();
+                }
+            });
+            bar.addView(mFront, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            mMore = label(context, R.string.layered_photo_more_in_front);
+            bar.addView(mMore, wrap());
+            View gap = new View(context);
+            bar.addView(gap, new LinearLayout.LayoutParams(0, 0, 0f));
+            View done = glyphButton(context, R.drawable.ic_rl_check, R.string.depth_effects_choose_done,
+                mOwner::doneChoosing);
+            bar.addView(done, new LinearLayout.LayoutParams(touch, touch));
+            chooser.addView(bar, matchWrap());
+            mChooserGap = gap;
+            mChooser = chooser;
+            return chooser;
+        }
+
+        @Nullable private View mChooserGap;
+
         /** The stage's one button: what it says is what it does. */
         private void act() {
             DepthRow row = mOwner.row();
@@ -203,9 +234,27 @@ final class DepthCards {
             Context context = mStageText.getContext();
             DepthRow.Trail trail = row.trail();
             boolean made = trail == DepthRow.Trail.MADE && row.line == DepthRow.Line.NONE;
+            boolean choosing = made && mOwner.choosing();
+            // Choosing folds the card to its bar, so the picture stays in view.
+            setShown(mHead, !choosing);
             setShown(mStage, !made);
-            setShown(mControls, made);
-            setShown(mReset, made);
+            setShown(mControls, made && !choosing);
+            setShown(mChooser, choosing);
+            boolean depthCut = mOwner.depthCut();
+            setShown(mUndo, choosing && !depthCut);
+            setShown(mResetTaps, choosing && !depthCut);
+            setShown(mLess, choosing && depthCut);
+            setShown(mFront, choosing && depthCut);
+            setShown(mMore, choosing && depthCut);
+            if (mChooserGap != null) {
+                // On a subject photo ✓ stands at the end; the slider fills the row on a depth cut.
+                LinearLayout.LayoutParams gap = (LinearLayout.LayoutParams) mChooserGap.getLayoutParams();
+                float weight = depthCut ? 0f : 1f;
+                if (gap.weight != weight) {
+                    gap.weight = weight;
+                    mChooserGap.setLayoutParams(gap);
+                }
+            }
             CharSequence text;
             int button = 0;
             switch (row.line) {
@@ -248,7 +297,13 @@ final class DepthCards {
 
         @Override
         public void released() {
-            mReset = null;
+            mHead = null;
+            mChooser = null;
+            mChooserGap = null;
+            mUndo = null;
+            mResetTaps = null;
+            mLess = null;
+            mMore = null;
             mStage = null;
             mStageText = null;
             mBar = null;
@@ -272,10 +327,10 @@ final class DepthCards {
             mSetting = true;
             int hint = mOwner.tapRunning() ? R.string.layered_photo_tap_finding
                 : mOwner.tapFailure() != 0 ? mOwner.tapFailure()
-                : mOwner.tappable() ? R.string.depth_effects_tap_hint : 0;
+                : mOwner.tapsUnavailable() ? R.string.depth_effects_taps_unavailable
+                : mOwner.tappable() ? R.string.layered_photo_tap_hint : 0;
             setText(mHint, hint);
             boolean depthCut = mOwner.depthCut();
-            setShown(mFrontRow, depthCut);
             if (mFront != null && depthCut && !mFront.isPressed()) {
                 int progress = Math.round(LayeredMaking.sliderOf(mOwner.shownLevel()) * SLIDER_MAX);
                 if (mFront.getProgress() != progress) mFront.setProgress(progress);
@@ -546,6 +601,43 @@ final class DepthCards {
         com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setOnCheckedChangeListener(listener);
         return toggle;
+    }
+
+    /** A row that opens something: its name, and › at its end. */
+    @NonNull
+    static TextView door(@NonNull Context context, int text) {
+        TextView door = new TextView(context);
+        int ink = EditSurfaceLook.ink(context);
+        door.setText(text);
+        door.setTextColor(ink);
+        door.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        door.setMinHeight(dp(context, 48));
+        door.setGravity(Gravity.CENTER_VERTICAL);
+        door.setMaxLines(1);
+        door.setEllipsize(TextUtils.TruncateAt.END);
+        android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(context,
+            R.drawable.ic_editor_chevron_right);
+        if (chevron != null) {
+            chevron = chevron.mutate();
+            chevron.setTint(ink);
+            int size = dp(context, 24);
+            chevron.setBounds(0, 0, size, size);
+            door.setCompoundDrawablesRelative(null, null, chevron, null);
+        }
+        door.setClickable(true);
+        door.setFocusable(true);
+        return door;
+    }
+
+    @NonNull
+    private static ImageButton glyphButton(@NonNull Context context, int drawable, int description,
+                                           @NonNull Runnable action) {
+        ImageButton button = new ImageButton(context, null, android.R.attr.borderlessButtonStyle);
+        button.setImageResource(drawable);
+        button.setImageTintList(ColorStateList.valueOf(EditSurfaceLook.ink(context)));
+        button.setContentDescription(context.getString(description));
+        button.setOnClickListener(v -> action.run());
+        return button;
     }
 
     /**

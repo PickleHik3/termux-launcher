@@ -6,9 +6,10 @@
     <string name="depth_effects_needs_photo">Choose a photo wallpaper to use this.</string>
     <string name="depth_effects_step">%1$d of %2$d</string>
     <string name="depth_effects_in_front">In front</string>
-    <string name="depth_effects_tap_hint">Tap to put something in front</string>
     <string name="depth_effects_about">Put the clock behind the subject of your photo.</string>
     <string name="depth_effects_make">Make</string>
+    <string name="depth_effects_taps_unavailable">Tapping cannot change what is in front of this photo.</string>
+    <string name="depth_effects_choose_done">Done choosing</string>
     <string name="depth_effects_can_leave">You can leave. A notice says when it is ready.</string>
     <string name="wallpaper_clock">Clock</string>
     <string name="wallpaper_clock_face">Face</string>
