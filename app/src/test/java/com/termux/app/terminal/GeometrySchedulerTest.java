@@ -98,7 +98,7 @@ public class GeometrySchedulerTest {
     public void keyboardShowRunsOnePassAndReflowsOnce() {
         mScheduler.requestNow(Reason.KEYBOARD, ResizePolicy.NOW);
 
-        assertEquals("the reveal gate's traversal must see the new stack", 1, mHost.passes.size());
+        assertEquals("the keyboard's first traversal must see the new stack", 1, mHost.passes.size());
         assertEquals(1, mHost.holdsBegun);
         assertTrue(mScheduler.isGridHeld());
 

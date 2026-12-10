@@ -1057,9 +1057,8 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     }
 
     /**
-     * How long a {@link #holdHostSizeOverNextLayout} hold waits for a height that never comes —
-     * the keyboard reveal gate's backstop, for the same reason: a layout that never comes must
-     * not keep the display frozen.
+     * How long a {@link #holdHostSizeOverNextLayout} hold waits for a height that never comes: a
+     * layout that never comes must not keep the display frozen.
      */
     private static final long NEXT_LAYOUT_BACKSTOP_MS = 160L;
 

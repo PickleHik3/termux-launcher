@@ -17,8 +17,8 @@ import androidx.annotation.Nullable;
  * <ul>
  *   <li><b>Coalescing.</b> {@link #request} books the pass for the end of the current dispatch;
  *   every request before then joins it. {@link #requestNow} runs it before returning, for the
- *   callers whose next traversal must already see the new geometry (a keyboard's reveal gate
- *   applies against it), unless a {@linkplain #beginBatch batch} is open: then the batch's end
+ *   callers whose next traversal must already see the new geometry (a keyboard shows on it),
+ *   unless a {@linkplain #beginBatch batch} is open: then the batch's end
  *   runs the one pass.</li>
  *   <li><b>Echoes.</b> A pass changes layout, and layout calls back ({@link Reason#LAYOUT}, and
  *   {@link Reason#METRICS} once the grid it paused reflows). The pass is a function of the state
