@@ -4285,16 +4285,15 @@ public final class ControlBarView extends View {
         float slot = mAzStage.width() / 26f;
         float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
         // The board folds the letters as the item does: the standing ones, a dot for the rest.
-        int group = com.termux.app.launcher.az.AzFold.group(mAzStage.width(), 26, paint.getTextSize() * 0.75f);
+        com.termux.app.launcher.az.AzFold.Plan fold = com.termux.app.launcher.az.AzFold.plan(
+            mAzStage.width(), 26, 0, paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
         for (int i = 0; i < 26; i++) {
-            float centre = mAzStage.left + slot * (i + 0.5f);
-            if (com.termux.app.launcher.az.AzFold.standsAtRest(i, group)) {
+            if (fold.stands(i)) {
+                float centre = mAzStage.left + (fold.folded() ? fold.along(i) : slot * (i + 0.5f));
                 canvas.drawText(String.valueOf((char) ('A' + i)), centre, base, paint);
             }
-            float dot = com.termux.app.launcher.az.AzFold.dotAfter(i, group, 26);
-            if (!Float.isNaN(dot)) {
-                canvas.drawText("\u00B7", mAzStage.left + slot * (dot + 0.5f), base, paint);
-            }
+            float dot = fold.dotAlong(i);
+            if (!Float.isNaN(dot)) canvas.drawText("\u00B7", mAzStage.left + dot, base, paint);
         }
     }
 

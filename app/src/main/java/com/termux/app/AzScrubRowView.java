@@ -489,9 +489,9 @@ public final class AzScrubRowView extends AppCompatTextView {
 
         // Too few cells for every letter at a readable pitch: every few letters stand with a dot
         // between, and the letters near the finger fan out to the pitch that reads (AzFold).
-        float readPitch = baseTextSize * 0.75f;
-        int fold = com.termux.app.launcher.az.AzFold.group(trackLength, visibleLetters.length, readPitch);
-        boolean folded = fold > 1;
+        float readPitch = baseTextSize * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        com.termux.app.launcher.az.AzFold.Plan fold = foldPlan(trackLength, readPitch);
+        boolean folded = fold.folded();
         boolean touching = folded && waveStrength > 0.01f && activeTouchAlong >= 0f;
         float fingerSlot = touching ? anchorAlong / Math.max(1f, slot) - 0.5f : 0f;
         float fanGain = touching ? clamp01(waveStrength) : 0f;
@@ -501,9 +501,11 @@ public final class AzScrubRowView extends AppCompatTextView {
             if (folded) {
                 float offset = i - fingerSlot;
                 float fan = touching ? com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 0f;
-                glyphAlpha = com.termux.app.launcher.az.AzFold.standsAtRest(i, fold) ? 1f : fan;
+                boolean stands = fold.stands(i);
+                glyphAlpha = stands ? 1f : fan;
                 if (glyphAlpha <= 0.02f) continue;
-                if (touching) along += com.termux.app.launcher.az.AzFold.shiftPx(offset, slot, readPitch * 1.2f) * fanGain;
+                if (stands) along = fold.along(i);
+                if (touching) along += com.termux.app.launcher.az.AzFold.shiftPx(offset, slot, readPitch) * fanGain;
             }
             float distance = Math.abs(along - anchorAlong) / Math.max(1f, slot);
             float envelope = ScrubWave.envelope(distance);
@@ -570,19 +572,34 @@ public final class AzScrubRowView extends AppCompatTextView {
         if (folded) drawFoldDots(canvas, fold, slot, baseColor, baseTextSize, readPitch, touching, fingerSlot, fanGain);
     }
 
+    private com.termux.app.launcher.az.AzFold.Plan foldPlanCache;
+    private float foldPlanTrack = -1f;
+    private float foldPlanPitch = -1f;
+    private int foldPlanCount = -1;
+
+    /** The fold for the track as it stands, kept while track, glyphs and text size stay the same. */
+    private com.termux.app.launcher.az.AzFold.Plan foldPlan(float trackLength, float readPitch) {
+        if (foldPlanCache == null || foldPlanTrack != trackLength || foldPlanPitch != readPitch
+            || foldPlanCount != visibleLetters.length) {
+            foldPlanCache = com.termux.app.launcher.az.AzFold.plan(trackLength, visibleLetters.length, 1, readPitch);
+            foldPlanTrack = trackLength;
+            foldPlanPitch = readPitch;
+            foldPlanCount = visibleLetters.length;
+        }
+        return foldPlanCache;
+    }
+
     /** The dots standing for the folded letters between the standing ones, each easing out as the fan opens over it. */
-    private void drawFoldDots(Canvas canvas, int fold, float slot, int baseColor, float baseTextSize,
+    private void drawFoldDots(Canvas canvas, com.termux.app.launcher.az.AzFold.Plan fold, float slot, int baseColor, float baseTextSize,
                               float readPitch, boolean touching, float fingerSlot, float fanGain) {
         letterPaint.setTextSize(baseTextSize);
         applyLetterWeight(0f, false);
-        for (int i = 0; i < visibleLetters.length; i += fold) {
-            float dot = com.termux.app.launcher.az.AzFold.dotAfter(i, fold, visibleLetters.length);
-            if (Float.isNaN(dot)) continue;
-            float offset = dot - fingerSlot;
+        for (int i = 0; i < visibleLetters.length; i++) {
+            float along = fold.dotAlong(i);
+            if (Float.isNaN(along)) continue;
+            float offset = along / Math.max(1f, slot) - 0.5f - fingerSlot;
             float alpha = touching ? 1f - com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 1f;
             if (alpha <= 0.02f) continue;
-            float along = slot * (dot + 0.5f);
-            if (touching) along += com.termux.app.launcher.az.AzFold.shiftPx(offset, slot, readPitch * 1.2f) * fanGain;
             letterPaint.setColor(baseColor);
             letterPaint.setAlpha(Math.round(Color.alpha(baseColor) * alpha * 0.8f));
             canvas.drawText("\u00B7", letterDrawX(along, 0f), letterDrawBaseline(along, 0f), letterPaint);

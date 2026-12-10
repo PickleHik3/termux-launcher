@@ -9,55 +9,91 @@ import org.junit.Test;
 /** The fold: when it applies, which letters stand, where the dots go, how the fan opens. */
 public class AzFoldTest {
 
+    private static final int COUNT = 28; // the star, A-Z and the #
+    private static final float PITCH = 12f * AzFold.PITCH_EM;
+
+    private static AzFold.Plan plan(int cells) {
+        return AzFold.plan(cells * 40f, COUNT, 1, PITCH);
+    }
+
     @Test
     public void aTrackWithRoomKeepsEveryLetter() {
-        // 27 letters of 12 px each need 324 px.
-        assertEquals(1, AzFold.group(330f, 27, 12f));
-        assertEquals(1, AzFold.group(2000f, 27, 12f));
+        AzFold.Plan plan = AzFold.plan(2000f, COUNT, 1, PITCH);
+        assertFalse(plan.folded());
+        for (int i = 0; i < COUNT; i++) assertTrue(plan.stands(i));
+        assertTrue(Float.isNaN(plan.dotAlong(0)));
     }
 
     @Test
-    public void aShortTrackFoldsToTheLeastGroupThatKeepsLettersReadable() {
-        // 120 px for 27 letters is 4.4 px a slot; a letter and its dot want 18 px: 5 letters a group.
-        int group = AzFold.group(120f, 27, 12f);
-        assertEquals(5, group);
-        // The standing letters (and the dots between) then have the room they ask for.
-        float slot = 120f / 27f;
-        assertTrue(group * slot >= AzFold.STANDING_ROOM * 12f - 0.01f);
+    public void theStarTheFirstLetterAndTheLastGlyphAlwaysStandWhateverTheWidth() {
+        for (int cells = 3; cells <= 10; cells++) {
+            AzFold.Plan plan = plan(cells);
+            assertTrue("star at " + cells, plan.stands(0));
+            assertTrue("A at " + cells, plan.stands(1));
+            assertTrue("# at " + cells, plan.stands(COUNT - 1));
+        }
+        // The same without a star, as the editor's board draws it.
+        AzFold.Plan board = AzFold.plan(120f, 26, 0, PITCH);
+        assertTrue(board.stands(0));
+        assertTrue(board.stands(25));
     }
 
     @Test
-    public void theGroupNeverPassesTheLettersNorDropsBelowTwoOnceFolded() {
-        assertEquals(27, AzFold.group(1f, 27, 12f));
-        assertEquals(2, AzFold.group(300f, 27, 12f));
-        assertEquals(1, AzFold.group(300f, 1, 12f));
-        assertEquals(1, AzFold.group(300f, 27, 0f));
+    public void noDotFollowsTheLastShownGlyph() {
+        for (int cells = 3; cells <= 10; cells++) {
+            assertTrue("at " + cells, Float.isNaN(plan(cells).dotAlong(COUNT - 1)));
+        }
     }
 
     @Test
-    public void everyLetterStandsWhenNothingIsFolded() {
-        for (int i = 0; i < 27; i++) assertTrue(AzFold.standsAtRest(i, 1));
-        assertTrue(Float.isNaN(AzFold.dotAfter(0, 1, 27)));
+    public void standingGlyphsKeepTheirPitchAndHalfAPitchFromTheItemsEdges() {
+        for (int cells = 3; cells <= 10; cells++) {
+            AzFold.Plan plan = plan(cells);
+            float track = cells * 40f;
+            float previous = Float.NaN;
+            for (int i = 0; i < COUNT; i++) {
+                if (!plan.stands(i)) continue;
+                float at = plan.along(i);
+                assertTrue("star off the edge at " + cells, at >= PITCH / 2f - 0.01f);
+                assertTrue("# off the edge at " + cells, at <= track - PITCH / 2f + 0.01f);
+                if (!Float.isNaN(previous)) assertTrue("pitch at " + cells + " letter " + i, at - previous >= PITCH - 0.01f);
+                previous = at;
+            }
+        }
     }
 
     @Test
-    public void everyGroupthLetterStandsAndADotSitsInTheMiddleOfTheHiddenRun() {
-        assertTrue(AzFold.standsAtRest(0, 4));
-        assertFalse(AzFold.standsAtRest(1, 4));
-        assertTrue(AzFold.standsAtRest(4, 4));
-        // Standing 0, hidden 1..3: the dot is on letter 2. Standing 4, hidden 5..7: on 6.
-        assertEquals(2f, AzFold.dotAfter(0, 4, 27), 0.001f);
-        assertEquals(6f, AzFold.dotAfter(4, 4, 27), 0.001f);
-        // A hidden letter has no dot of its own.
-        assertTrue(Float.isNaN(AzFold.dotAfter(1, 4, 27)));
+    public void sevenCellsFoldInsteadOfCrowdingTheLetters() {
+        // 280 px for 28 glyphs is 10 px a slot: under the letters' pitch, so it folds.
+        assertTrue(plan(7).folded());
+        // Ten cells give every letter its pitch.
+        assertFalse(plan(10).folded());
     }
 
     @Test
-    public void theLastRunIsCutShortAtTheLastLetter() {
-        // 27 letters in fours: 24 stands, 25 and 26 hidden: the dot is on 25.5.
-        assertEquals(25.5f, AzFold.dotAfter(24, 4, 27), 0.001f);
-        // 25 letters: the last standing letter, 24, has nothing hidden after it.
-        assertTrue(Float.isNaN(AzFold.dotAfter(24, 4, 25)));
+    public void aDotSitsBetweenTwoStandingGlyphsAndOnlyWhereLettersAreHidden() {
+        AzFold.Plan plan = plan(3);
+        int previous = -1;
+        for (int i = 0; i < COUNT; i++) {
+            if (!plan.stands(i)) continue;
+            if (previous >= 0) {
+                boolean hidden = i - previous > 1;
+                assertEquals("dot after " + previous, hidden, !Float.isNaN(plan.dotAlong(previous)));
+                if (hidden) {
+                    assertTrue(plan.dotAlong(previous) > plan.along(previous));
+                    assertTrue(plan.dotAlong(previous) < plan.along(i));
+                }
+            }
+            previous = i;
+        }
+    }
+
+    @Test
+    public void aTrackTooShortForAnyFoldStillShowsTheEnds() {
+        AzFold.Plan plan = AzFold.plan(20f, COUNT, 1, PITCH);
+        assertTrue(plan.stands(0));
+        assertTrue(plan.stands(COUNT - 1));
+        assertTrue(plan.along(COUNT - 1) <= 20f);
     }
 
     @Test
