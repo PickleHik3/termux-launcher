@@ -1333,11 +1333,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
-        boolean workspaceShown = workspaceTopShown();
         mView.setTyping(typing);
-        // Status steps aside while typing: the top bar goes, and a Workspace's windows take its room.
         syncStatusOnScreen();
-        if (workspaceShown != workspaceTopShown() && mTopHeldListener != null) mTopHeldListener.run();
         // A layout on its grid may hold the letters in one keyboard state only.
         syncAzRow();
         // A float taking or giving back Home's focus raises or lowers the keyboard: read it again.
@@ -2537,13 +2534,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Shows the top bar where status is on top and Home is in front with the dock shown, and tells
+     * Shows the top bar while the layout in front has a top row and the dock is shown, and tells
      * the slot whether the bar showing status is on screen: off screen it samples nothing (#494).
      */
     private void syncStatusOnScreen() {
         boolean dockShown = mView.getVisibility() == View.VISIBLE;
         if (mTopBar != null && mTopBar.topSpot() != null) {
-            mTopBar.topSpot().show(TopStatusBar.shown(mFrontTopHeld, typing(), dockShown));
+            mTopBar.topSpot().show(TopStatusBar.shown(mFrontTopHeld, dockShown));
         }
         // The readings sample only while a bar that holds one stands.
         boolean onScreen = (mDockReadings && dockShown)
@@ -2701,16 +2698,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private Runnable mTopHeldListener;
 
     /**
-     * Whether a Workspace's windows start under the top bar: its top row holds anything and no
-     * keyboard is up (status steps aside while typing).
-     */
-    public boolean workspaceTopShown() {
-        return mWorkspaceTopHeld && !typing();
-    }
-
-    /**
-     * Whether a Workspace's windows keep room under the top bar: its top row holds anything,
-     * keyboard up or down. The room stays as the bar steps aside, so no window moves with the keyboard.
+     * Whether a Workspace's windows start under the top bar: its top row holds anything. The bar
+     * stays while typing, so the windows' top never moves with the keyboard.
      */
     public boolean workspaceTopHeld() {
         return mWorkspaceTopHeld;
@@ -2718,7 +2707,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Told when Home's top row starts or stops holding anything ({@link #topHeld}), or a
-     * Workspace's bar comes or goes ({@link #workspaceTopShown}).
+     * Workspace's does ({@link #workspaceTopHeld}).
      */
     public void setTopHeldListener(@Nullable Runnable listener) {
         mTopHeldListener = listener;

@@ -458,21 +458,21 @@ public class ControlBarFullScreenTest {
         assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
     }
 
-    /** Review 12-10: the top bar steps aside while typing; the windows' room under it stays put. */
-    @Test public void theWindowsKeepTheirRoomUnderTheTopBarWhileTyping() {
+    /** Pong 12-10: the top bar stays while typing, and the windows' room under it stays put. */
+    @Test public void theTopBarAndTheWindowsRoomUnderItStayWhileTyping() {
         // Status at the top, as it ships.
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
+        bar.attachTopBar(new android.widget.FrameLayout(activity));
         final int[] told = {0};
         bar.setTopHeldListener(() -> told[0]++);
         assertTrue("the shipped Workspace Dock has a top row", bar.workspaceTopHeld());
-        assertTrue(bar.workspaceTopShown());
+        assertEquals(View.VISIBLE, bar.topBarView().getVisibility());
         bar.setTyping(true);
-        assertFalse("the bar steps aside", bar.workspaceTopShown());
+        assertEquals("the bar stays", View.VISIBLE, bar.topBarView().getVisibility());
         assertTrue("the room stays", bar.workspaceTopHeld());
         bar.setTyping(false);
-        assertTrue(bar.workspaceTopShown());
-        assertTrue(bar.workspaceTopHeld());
-        assertEquals("told each time the bar came or went", 2, told[0]);
+        assertEquals(View.VISIBLE, bar.topBarView().getVisibility());
+        assertEquals("the keyboard moves nothing at the top", 0, told[0]);
     }
 
     /** Review 12-10: the rail is as wide as its columns, and the pages beside it keep off all of it. */

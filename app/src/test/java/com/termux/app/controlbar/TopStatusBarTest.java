@@ -12,13 +12,12 @@ public class TopStatusBarTest {
     private static final float DENSITY = 2.625f;
 
     @Test
-    public void itStandsWhileTheFrontTopRowHoldsSomethingWithNoKeyboardAndTheDockShown() {
-        assertTrue(TopStatusBar.shown(true, false, true));
+    public void itStandsWhileTheFrontTopRowHoldsSomethingAndTheDockShown() {
+        assertTrue(TopStatusBar.shown(true, true));
         // An empty top row shows nowhere outside the editor.
-        assertFalse(TopStatusBar.shown(false, false, true));
-        // Status steps aside while typing; the dock gone (full screen, under a sheet) takes it away too.
-        assertFalse(TopStatusBar.shown(true, true, true));
-        assertFalse(TopStatusBar.shown(true, false, false));
+        assertFalse(TopStatusBar.shown(false, true));
+        // The dock gone (full screen, under a sheet) takes it away too.
+        assertFalse(TopStatusBar.shown(true, false));
     }
 
     /** 44 dp, 8 dp under Android's bar or the cutout, whichever reaches lower, in the layer's own frame. */

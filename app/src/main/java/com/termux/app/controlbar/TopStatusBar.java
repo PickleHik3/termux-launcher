@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
  * The top status bar (#492, board "Home · status on top"), pure: one capsule {@link
  * StatusPlacement#TOP_BAR_DP} tall under Android's status bar, {@link #SIDE_MARGIN_DP} in from
  * each side, the place and its marks at its start and the indicators at its end. It stands while
- * the layout in front has status on top and no keyboard is up. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
+ * the layout in front has status on top, keyboard up or down. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
  */
 public final class TopStatusBar {
 
@@ -24,11 +24,11 @@ public final class TopStatusBar {
 
     /**
      * Whether the bar stands: the top row of the layout in front holds something (Home's over Home,
-     * a Workspace's over its windows), no keyboard is up (status steps aside while typing), and
-     * the dock itself is shown.
+     * a Workspace's over its windows) and the dock itself is shown. It stays while typing: the
+     * windows under it give the keyboard their bottom, never the bar its top.
      */
-    public static boolean shown(boolean held, boolean typing, boolean dockShown) {
-        return held && !typing && dockShown;
+    public static boolean shown(boolean held, boolean dockShown) {
+        return held && dockShown;
     }
 
     /** The bar's length across a window {@code windowPx} wide, px. */
