@@ -597,6 +597,25 @@ public final class DockLayoutText {
          * One page's lines: {@code key}, then {@code key.line.2} and on with no gap. Raises
          * {@code lines[0]} to the page's line count; null with the problems noted.
          */
+        /**
+         * A stored A-Z narrower than its least width (it was allowed one cell before the fold)
+         * is widened where the cells beside it are free; where they are not it stays as it is,
+         * drawn folded at its width. Either way the layout loads.
+         */
+        @NonNull
+        private static List<DockItem> widenAz(@NonNull List<DockItem> page, int cells) {
+            for (int i = 0; i < page.size(); i++) {
+                DockItem item = page.get(i);
+                if (item.block() != DockBlock.AZ || item.width() >= DockBlock.AZ.minCells()) continue;
+                DockItem wide = item.withWidth(DockBlock.AZ.minCells());
+                if (wide.end() > cells) wide = wide.withFirst(cells - wide.width());
+                boolean free = wide.first() >= 0;
+                for (int j = 0; free && j < page.size(); j++) if (j != i && wide.overlaps(page.get(j))) free = false;
+                if (free) page.set(i, wide);
+            }
+            return page;
+        }
+
         @Nullable
         private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines,
                                         @NonNull List<DockTrim> trims) {
@@ -613,7 +632,7 @@ public final class DockLayoutText {
             }
             lines[0] = Math.max(lines[0], line);
             trims.add(DockTrim.of(groups, dividers));
-            return ok ? page : null;
+            return ok ? widenAz(page, cells) : null;
         }
 
         /**

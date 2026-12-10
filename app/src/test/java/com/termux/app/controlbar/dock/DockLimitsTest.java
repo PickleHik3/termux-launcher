@@ -224,9 +224,9 @@ public class DockLimitsTest {
         // Among others, on a page of its own row, on a later page: an item like any other.
         assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 6), key("a", 6)))).isProblem());
         assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 10)))).isProblem());
-        // Narrower than the fold's least it is refused, as any block narrower than its least.
-        DockLimits.Problem narrow = DockLimits.check(layout(always(block(DockBlock.AZ, 0, 2))));
-        assertEquals(DockLimits.Reason.BAD_WIDTH, narrow.reason());
+        // Narrower than the fold's least (a stored layout from before it) still stands: it is
+        // drawn at its width. The editor never offers a width under the least (DockEdit).
+        assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 2)))).isProblem());
         // The dedicated row is fine and is not a counted row.
         assertFalse(DockLimits.check(layout(always(block(DockBlock.PINNED_APPS, 0, 10)),
             always(block(DockBlock.AZ, 0, 10)))).isProblem());
@@ -347,5 +347,15 @@ public class DockLimitsTest {
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
         assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.minCells());
         for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
+    }
+
+    @Test
+    public void anAzSideRowAndAnAzItemInTheDockAreRefused() {
+        DockLayout both = layout(always(block(DockBlock.AZ, 0, 6), key("a", 6)),
+            row(DockRow.Show.LEFT, false, block(DockBlock.AZ, 0, 10)));
+        DockLimits.Problem problem = DockLimits.check(both);
+        assertEquals(DockLimits.Reason.BLOCK_TWICE, problem.reason());
+        assertFalse(DockLimits.check(layout(row(DockRow.Show.LEFT, false, block(DockBlock.AZ, 0, 10)),
+            always(key("a", 0)))).isProblem());
     }
 }

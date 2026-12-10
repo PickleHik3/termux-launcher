@@ -414,6 +414,17 @@ public final class DockLimits {
      */
     private static void collectBlocksTwice(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
                                            @NonNull List<Problem> out) {
+        // The side column is the A-Z letters too: one A-Z to a layout, in the Dock or beside Home.
+        int side = -1;
+        for (int r = 0; r < layout.rows().size(); r++) if (layout.rows().get(r).isSide()) side = r;
+        if (side >= 0) {
+            for (int r = 0; r < layout.rows().size(); r++) {
+                if (r != side && !layout.rows().get(r).isSide() && layout.rows().get(r).holds(DockBlock.AZ)) {
+                    out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, DockBlock.AZ.id(), side));
+                    break;
+                }
+            }
+        }
         Set<DockBlock> reported = EnumSet.noneOf(DockBlock.class);
         Map<DockBlock, Integer> first = new EnumMap<>(DockBlock.class);
         for (int s = 0; s < 2; s++) {
@@ -470,7 +481,7 @@ public final class DockLimits {
             DockBlock narrow = item.block();
             if (item.width() < 1 || item.height() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
-            } else if (narrow != null && item.width() < narrow.minCells()) {
+            } else if (narrow != null && narrow != DockBlock.AZ && item.width() < narrow.minCells()) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
