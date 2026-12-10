@@ -66,4 +66,11 @@ public class GlyphLineFitTest {
         assertTrue("it fits after the shrink", room * 1.25f * scale <= room + 1e-3f);
         assertEquals(0f, GlyphLineFit.captionScale(10f, 1f, DENSITY), 0f);
     }
+
+    /** A number over its meter shrinks to the room beside the glyph ("76%" cut at its "%", pong 12-10 at 1.3). */
+    @Test public void aWidthShrinksToItsRoom() {
+        assertEquals(1f, GlyphLineFit.fitScale(30f, 40f), 0f);
+        assertEquals(0.5f, GlyphLineFit.fitScale(80f, 40f), 1e-6f);
+        assertEquals(0f, GlyphLineFit.fitScale(80f, 0f), 0f);
+    }
 }

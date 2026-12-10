@@ -1491,6 +1491,8 @@ final class ReadingDrawer {
         float tempWidth = readingTextWidth(temperature) * scale;
         float caption = mKit.sp(BarType.READING_SP) * 0.8f;
         float room = cell.width() - 2f * pad - glyph - gap - tempWidth - 2f * gap;
+        // The high and low go whole before anything is cut: "Clear · 15…" read as a number cut short.
+        if (wordsWidth(more, caption, mKit.labelFace) > room) more = mDockWeather.condition;
         String shown = fittedWords(more, room, caption, mKit.labelFace);
         float moreWidth = shown.isEmpty() ? 0f : 2f * gap + wordsWidth(shown, caption, mKit.labelFace);
         float left = cell.centerX() - (glyph + gap + tempWidth + moreWidth) / 2f;
@@ -1739,21 +1741,29 @@ final class ReadingDrawer {
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
         float gap = dp(ITEM_GAP_DP) * 2f;
         float pad = dp(ITEM_PAD_DP) * 2f;
-        float meter = Math.min(dp(METER_LINE_DP), cell.width() - 2f * pad - glyph - gap);
+        float room = cell.width() - 2f * pad - glyph - gap;
+        float meter = Math.min(dp(METER_LINE_DP), room);
         if (meter <= 0f || text.isEmpty()) {
             drawGlyphLine(canvas, block, cell, 1, glyphs, 0);
             return;
         }
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
+        // The number shrinks to the room beside the glyph rather than run past the cell (pong,
+        // Memory at 2×1 and font scale 1.3 read "76%" cut at its "%"); the pair centres on the wider
+        // of the number and the meter.
+        float textWidth = readingTextWidth(text);
+        float textScale = GlyphLineFit.fitScale(textWidth, room);
+        float column = Math.max(meter, textWidth * textScale);
         float thick = dp(CalmStatusLayout.METER_THICK_DP);
-        float textHeight = textHeight();
-        float left = cell.centerX() - (glyph + gap + meter) / 2f;
+        float textHeight = textHeight() * textScale;
+        float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
         float top = cy - (textHeight + dp(ITEM_GAP_DP) + thick) / 2f;
         float meterLeft = left + glyph + gap;
-        String was = mText.getFontFeatureSettings();
-        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
-        drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP), mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+        drawWords(canvas, text, meterLeft, top, mKit.sp(BarType.READING_SP) * textScale, mKit.readingFace, mKit.ink,
+            Paint.Align.LEFT);
         mText.setFontFeatureSettings(was);
         drawTrack(canvas, meterLeft, top + textHeight + dp(ITEM_GAP_DP), meter, thick, percentOf(block, glyphs), fillOf(block));
     }

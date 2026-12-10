@@ -61,8 +61,12 @@ final class GlyphLineFit {
      * at font scale 2.0).
      */
     static float captionScale(float captionPx, float cellPx, float density) {
-        float room = cellPx - 2f * EDGE_DP * density;
-        if (captionPx <= room) return 1f;
-        return room <= 0f ? 0f : room / captionPx;
+        return fitScale(captionPx, cellPx - 2f * EDGE_DP * density);
+    }
+
+    /** The scale that brings {@code px} into {@code roomPx}: 1 where it fits, 0 where there is no room. */
+    static float fitScale(float px, float roomPx) {
+        if (px <= roomPx) return 1f;
+        return roomPx <= 0f ? 0f : roomPx / px;
     }
 }
