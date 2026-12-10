@@ -203,6 +203,7 @@ public class ControlBarTopSpotTest {
     private static final class Recording extends Canvas {
         final List<String> texts = new ArrayList<>();
         final List<Float> middles = new ArrayList<>();
+        final List<Float> sizes = new ArrayList<>();
 
         Recording(Bitmap bitmap) {
             super(bitmap);
@@ -212,6 +213,7 @@ public class ControlBarTopSpotTest {
             Paint.FontMetrics metrics = paint.getFontMetrics();
             texts.add(text);
             middles.add(y + (metrics.ascent + metrics.descent) / 2f);
+            sizes.add(paint.getTextSize());
             super.drawText(text, x, y, paint);
         }
 
@@ -220,6 +222,7 @@ public class ControlBarTopSpotTest {
             Paint.FontMetrics metrics = paint.getFontMetrics();
             texts.add(text.substring(start, end));
             middles.add(y + (metrics.ascent + metrics.descent) / 2f);
+            sizes.add(paint.getTextSize());
             super.drawText(text, start, end, x, y, paint);
         }
     }
@@ -261,8 +264,10 @@ public class ControlBarTopSpotTest {
     }
 
     /**
-     * In a cramped cell a full reading loses its "%" before its number: in the shipped ten cells at
-     * a font scale of 1.15 "100%" does not fit beside its glyph even at the least size, "100" does.
+     * In a cramped cell a full reading loses its "%" before its number, and its neighbours on the
+     * line lose theirs with it, at the same size: in the shipped ten cells at a font scale of 1.15
+     * "100%" does not fit beside its glyph even at the least size, "100" does (pong 12-10, 24.png:
+     * Memory bare beside a CPU that kept its unit, at another size).
      */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void aCrampedReadingDropsItsUnitBeforeItsNumber() {
@@ -279,8 +284,8 @@ public class ControlBarTopSpotTest {
         bar.setReadingGlyphs(glyphs);
         Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
         bar.draw(canvas);
-        assertEquals("the full reading keeps its number, the one that fits keeps its unit",
-            "[100, 63%]", canvas.texts.toString());
+        assertEquals("the line drops its units together", "[100, 63]", canvas.texts.toString());
+        assertEquals("neighbours stand at one size", canvas.sizes.get(0), canvas.sizes.get(1), 0.01f);
         float middle = bar.getHeight() / 2f;
         for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
     }

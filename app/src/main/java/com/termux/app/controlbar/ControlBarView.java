@@ -4406,10 +4406,11 @@ public final class ControlBarView extends View {
             boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
             String time = clock ? mClock.text() : "";
             mReadingDrawer.beginItems();
+            mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
                 mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
-                    mDotPackages.size());
+                    mDotPackages.size(), cell.paired ? cell.line : null);
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
             mReadingDrawer.endItems();
