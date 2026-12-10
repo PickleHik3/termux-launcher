@@ -891,6 +891,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long last = lastWorkspaceUid();
         int at = mStack.addDisplayPlace(number);
         if (at == 0) return 0;
+        // The X11 display shows in the place, not as a window (ADR 0055 §2): an open one moves in.
+        TilingWindow display = mStack.firstOfKind(WindowKind.DISPLAY);
+        if (display != null) mStack.moveIntoDisplayPlace(display.id());
         followLastWorkspace(last);
         afterRearrange(before);
         return at;
@@ -1777,6 +1780,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             focusChanged();
             return;
         }
+        // ADR 0055 §3: an empty Display place takes the app the user opens, full size; the next
+        // ones are ordinary windows.
+        if (openInDisplayPlace(spec, linuxId)) return;
         openInFront(spec, linuxId);
     }
 
@@ -2073,15 +2079,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return window == null ? null : tabName(window);
     }
 
-    /** Goes to the X11 Display's window, opening it after the focused window when there is none. */
+    /**
+     * Goes to the X11 Display's window, opening it when there is none: in the Display place when
+     * there is one (ADR 0055 §2: the display fills it, and one open elsewhere moves in), else after
+     * the focused window.
+     */
     public void openDisplay() {
         if (mDestroyed) return;
         TilingWindow existing = mStack.firstOfKind(WindowKind.DISPLAY);
         if (existing != null) {
+            mStack.moveIntoDisplayPlace(existing.id());
             goToWindow(existing.id());
             return;
         }
+        if (openInDisplayPlace(WindowSpec.display(), LinuxWindowReturn.NO_LINUX_ID)) return;
         openInFront(WindowSpec.display(), LinuxWindowReturn.NO_LINUX_ID);
+    }
+
+    /**
+     * Opens {@code spec} as the empty Display place's one window and goes there; false when there
+     * is no place or it holds a window already.
+     */
+    private boolean openInDisplayPlace(@NonNull WindowSpec spec, long linuxId) {
+        Place before = mStack.current();
+        long id = mStack.openInDisplayPlace(spec);
+        if (id == TilingStack.NO_WINDOW) return false;
+        if (linuxId != LinuxWindowReturn.NO_LINUX_ID) mLinux.put(id, linuxId);
+        if (!before.equals(mStack.current())) placeChanged();
+        else focusChanged();
+        return true;
     }
 
     /** Opens {@code spec} after the focused window and goes there (from Home: the waiting Workspace). */
@@ -3479,6 +3505,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             liveLevels.add(number);
             TilingDesktopView.Page page = mView.pageAt(number);
             TilingWindow fullScreen = mStack.fullScreenWindow(number);
+            // The Display place's window fills it with no header: a place, not a window (ADR 0055).
+            boolean fills = workspace.isDisplayPlace() && fullScreen == null;
             page.setViewport(fullScreen != null);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
@@ -3487,13 +3515,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
             // Full screen, maximised (#425: the focused window alone over the room, the bar still
             // shown) and the keyboard's fold, as the landing frame's plan reads them too.
-            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused, maximisedOf(workspace),
+            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused,
+                fills ? state.focused : maximisedOf(workspace),
                 fullScreen != null ? fullScreen.id() : TilingStack.NO_WINDOW, room);
             ScrollingLayoutPolicy.Layout layout = shownNow.row;
             ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
             // A tab group's shown window stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null
+            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
@@ -3528,7 +3557,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setBays(arranged.bays, bayOf, bayed && covered == null ? arranged.edges
                 : Collections.<Bays.Edge>emptyList());
             // Every window wears its header (a group its tabs, a single window its one); full screen none.
-            List<ScrollingColumns.TabStrip> headers = fullScreen != null
+            List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the window's bounds by more than the
