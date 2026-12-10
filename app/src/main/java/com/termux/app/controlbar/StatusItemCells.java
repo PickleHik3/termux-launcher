@@ -35,21 +35,13 @@ final class StatusItemCells {
 
     /** Whether {@code block} is drawn here: a status item that is neither the place chip nor the marks. */
     static boolean holds(@Nullable DockBlock block) {
-        return block != null && block.isStatus() && block != DockBlock.PLACE && block != DockBlock.MARKS;
+        return block != null && block.isItem();
     }
 
     /** The popover page a tap on {@code block} opens; null for an item with none. */
     @Nullable
     static ReadingKind kindOf(@NonNull DockBlock block) {
-        switch (block) {
-            case CPU:
-            case GPU: return ReadingKind.CPU;
-            case MEMORY: return ReadingKind.RAM;
-            case BATTERY: return ReadingKind.BATTERY;
-            case WEATHER: return ReadingKind.WEATHER;
-            case MEDIA: return ReadingKind.MEDIA;
-            default: return null;
-        }
+        return block.page();
     }
 
     void clear() {

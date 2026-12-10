@@ -20,7 +20,7 @@ final class StatusItemSpeech {
     @NonNull
     static String of(@NonNull Context context, @NonNull DockBlock block, @Nullable ReadingGlyphs glyphs,
                      @NonNull String clock, int waiting) {
-        String name = context.getString(nameOf(block));
+        String name = context.getString(block.nameRes());
         String value = valueOf(context, block, glyphs, clock, waiting);
         return value.isEmpty() ? name : context.getString(R.string.control_bar_reading, name, value);
     }
@@ -52,20 +52,5 @@ final class StatusItemSpeech {
     @NonNull
     private static String percent(int value) {
         return value < 0 ? "" : value + "%";
-    }
-
-    private static int nameOf(@NonNull DockBlock block) {
-        switch (block) {
-            case CPU: return R.string.dock_item_cpu;
-            case MEMORY: return R.string.dock_item_memory;
-            case GPU: return R.string.dock_item_gpu;
-            case BATTERY: return R.string.dock_item_battery;
-            case WEATHER: return R.string.dock_item_weather;
-            case NOTIFICATIONS: return R.string.dock_item_notifications;
-            case TEXT_SIZE: return R.string.dock_item_text_size;
-            case CLOCK: return R.string.dock_item_clock;
-            case MEDIA: return R.string.dock_item_media;
-            default: return R.string.control_bar_reading_none;
-        }
     }
 }
