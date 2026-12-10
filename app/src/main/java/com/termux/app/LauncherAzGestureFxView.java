@@ -237,7 +237,7 @@ public final class LauncherAzGestureFxView extends View {
 
     /**
      * Which side of the letters the band being drawn stands on
-     * ({@code AzPreviewTargetPolicy.Side}). The name reads on the far side of the band from the
+     * (the fan's side). The name reads on the far side of the band from the
      * letters, so a row the user ordered outside them turns the bubble over with it; without this
      * the name would be drawn into the gap it came from, over the very letters it is naming.
      */

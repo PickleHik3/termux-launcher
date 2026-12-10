@@ -78,15 +78,15 @@ public class DockPickerCatalogueTest {
     @Test
     public void blocksAreOnlyThoseNotAlreadyPlaced() {
         List<DockPickerCatalogue.Entry> all = of(DockPickerCatalogue.Group.BLOCKS, DockLayout.empty());
-        // The Apps row, then each status item; no older form of status and no A–Z strip (the Apps row's option).
-        assertEquals(java.util.Arrays.asList("block:apps", "block:chip", "block:marks", "block:cpu", "block:memory",
+        // The Apps row, then each status item; the A–Z strip, no older form of status.
+        assertEquals(java.util.Arrays.asList("block:apps", "block:az", "block:chip", "block:marks", "block:cpu", "block:memory",
             "block:gpu", "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
             "block:media"), blockIds(all));
         DockLayout home = DockLayoutDefaults.home(true, false, true);
         Set<String> offered = new HashSet<>();
         for (DockPickerCatalogue.Entry entry : of(DockPickerCatalogue.Group.BLOCKS, home)) offered.add(entry.id);
         assertFalse(offered.contains("block:apps"));
-        assertFalse(offered.contains("block:az"));
+        assertFalse("the layout holds a strip", offered.contains("block:az"));
         assertFalse(offered.contains("block:chip"));
         assertFalse(offered.contains("block:marks"));
         assertFalse(offered.contains("block:readings"));

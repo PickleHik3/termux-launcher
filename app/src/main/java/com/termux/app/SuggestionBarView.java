@@ -89,7 +89,6 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.launcher.LauncherAppLauncher;
-import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.PinnedAppsEditor;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
@@ -110,7 +109,6 @@ import com.termux.app.launcher.popup.MenuRowWidths;
 import com.termux.app.launcher.popup.MenuSpec;
 import com.termux.app.launcher.icon.ArtworkFootprint;
 import com.termux.app.launcher.icon.AsyncIconBinder;
-import com.termux.app.launcher.paging.AzWarmPlan;
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.RenderedIconDrawable;
 import com.termux.app.launcher.data.IconPack;
@@ -2819,161 +2817,9 @@ public final class SuggestionBarView extends GridLayout
         publishPageTicks();
     }
 
-    /** The letter whose first page this touch last warmed; null between touches. */
-    @Nullable private Character azWarmedLetter;
-
-    /**
-     * Renders the first page of {@code letter}'s matches on the icon thread, so the row binds from
-     * the cache when the finger lets go. One letter at a time: a newer warm supersedes what the
-     * older one has not reached ({@link AsyncIconBinder#prefetch}), and a finger resting on one
-     * letter ranks it once. Goes through the budgeted {@link DockIconCache}; nothing extra is kept.
-     */
-    public void warmAzLetter(char letter, boolean standalone) {
-        char normalized = Character.toUpperCase(letter);
-        if (letter == AzScrubRowView.PINNED_APPS_SYMBOL) return;
-        if (azWarmedLetter != null && !AzWarmPlan.shouldWarm(normalized, azWarmedLetter)) return;
-        azWarmedLetter = normalized;
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
-        }
-        if (!appDataProvider.hasLoadedApps()) return;
-        int slots = standalone && azStripSlots > 1 ? azStripSlots : Math.max(1, maxButtonCount);
-        List<LauncherAppEntry> page = AzWarmPlan.firstPage(rankedAzCandidates(normalized), slots);
-        if (!page.isEmpty()) prefetchRenderedIcons(page, iconSizePx());
-    }
-
-    /** The touch is over; the next one may warm the same letter again. */
-    public void endAzWarm() {
-        azWarmedLetter = null;
-    }
-
     public void persistAzPreview(char letter, int selectionIndex) {
         previewAzLetter(letter, selectionIndex, false);
         scheduleAzResetTimeout();
-    }
-
-    // ---------------------------------------------------------- the standalone index's strip
-    //
-    // A place that puts its pinned apps on a rail, or hides them, still has the letters — and then
-    // the scrub's matches have no row to land in and ride a floating strip above the letters
-    // instead. The catalogue filter, the ranking and the launch are the row's; only where the
-    // matches are drawn and hit-tested differs, so the state below is kept apart from the row's
-    // preview rather than pretending the row is showing something it is not.
-
-    @Nullable private Character azStripLetter;
-    @NonNull private List<LauncherAppEntry> azStripCandidates = new ArrayList<>();
-    private int azStripPageIndex = 0;
-    private int azStripSlots = 1;
-    private int azStripLastSlot = -1;
-    @Nullable private AzFloatingStripPolicy.Strip azStripGeometry;
-
-    /**
-     * Filters the catalogue for a letter without rendering into the row.
-     *
-     * @param slots how many icons the strip can hold, from {@code AzFloatingStripPolicy}
-     * @return true when the letter has matches for the strip to show
-     */
-    public boolean previewAzStripLetter(char letter, int slots) {
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
-        }
-        if (!appDataProvider.hasLoadedApps()) {
-            // Cold start: warm the catalogue and let the next touch sample pick the matches up.
-            appDataProvider.warmAsync(null);
-            return false;
-        }
-        char normalized = Character.toUpperCase(letter);
-        int safeSlots = Math.max(1, slots);
-        if (azStripLetter == null || azStripLetter != normalized || azStripSlots != safeSlots) {
-            azStripPageIndex = 0;
-            azStripLastSlot = -1;
-        }
-        azStripLetter = normalized;
-        azStripSlots = safeSlots;
-        azStripCandidates = rankedAzCandidates(normalized);
-        azStripPageIndex = DockPagingModel.clampPage(azStripPageIndex, azStripPageCount());
-        return !azStripCandidates.isEmpty();
-    }
-
-    /** The page of matches the strip is showing, in slot order. */
-    @NonNull
-    public List<LauncherAppEntry> azStripVisibleEntries() {
-        int slots = Math.max(1, azStripSlots);
-        int start = AzFloatingStripPolicy.pageStart(azStripCandidates.size(), azStripPageIndex, slots);
-        List<LauncherAppEntry> visible = new ArrayList<>(slots);
-        for (int i = start; i < azStripCandidates.size() && visible.size() < slots; i++) {
-            visible.add(azStripCandidates.get(i));
-        }
-        return visible;
-    }
-
-    public int azStripPageCount() {
-        return AzFloatingStripPolicy.pageCount(azStripCandidates.size(), Math.max(1, azStripSlots));
-    }
-
-    /** Which page the strip is on, so a caller can tell whether its contents moved. */
-    public int azStripPageIndex() {
-        return azStripPageIndex;
-    }
-
-    public boolean hasAzStripMatches() {
-        return azStripLetter != null && !azStripCandidates.isEmpty();
-    }
-
-    /** Which slot the last resolve landed on, so the strip can draw the focus there. */
-    public int azStripFocusedSlot() {
-        return azStripLastSlot;
-    }
-
-    /** The strip as it was laid out, on the screen focus is resolved on. */
-    public void setAzStripGeometry(@Nullable AzFloatingStripPolicy.Strip strip) {
-        azStripGeometry = strip;
-    }
-
-    /** Flips the strip's page. The finger stays put, so only the contents change. */
-    public boolean requestAzStripPageDelta(int pageDelta) {
-        int pages = azStripPageCount();
-        if (pageDelta == 0 || pages <= 1) {
-            return false;
-        }
-        azStripPageIndex = DockPagingModel.wrap(azStripPageIndex + pageDelta, pages);
-        azStripLastSlot = -1;
-        return true;
-    }
-
-    /**
-     * Focus over the floating strip, reported in the row's own vocabulary so the FX layers and the
-     * gesture need no second case for it.
-     *
-     * <p>The point and the answer are both on the screen, which is where the band was laid out:
-     * it is one row of icons reading left to right on every edge, so its slots and its paging ends
-     * are the same arithmetic wherever the index stands.
-     */
-    @NonNull
-    public AzDragFocusResult resolveAzStripFocus(float screenXPx, float screenYPx) {
-        boolean paged = azStripPageCount() > 1;
-        AzFloatingStripPolicy.Strip strip = azStripGeometry;
-        float density = getResources().getDisplayMetrics().density;
-        int edge = toAzEdge(AzFloatingStripPolicy.edgeAt(strip, screenXPx, paged, density));
-        List<LauncherAppEntry> visible = azStripVisibleEntries();
-        int slot = hasAzStripMatches()
-            ? AzFloatingStripPolicy.slotAt(strip, screenXPx, screenYPx, azStripLastSlot, density) : -1;
-        if (strip == null || slot < 0 || slot >= visible.size()) {
-            azStripLastSlot = -1;
-            return new AzDragFocusResult(null, null, null, null, null, edge, paged, paged);
-        }
-        azStripLastSlot = slot;
-        float half = strip.iconSizePx * 0.5f;
-        float centerX = strip.slotCenterX(slot);
-        RectF iconBounds = new RectF(centerX - half, strip.top, centerX + half, strip.bottom);
-        return new AzDragFocusResult(visible.get(slot), iconBounds, null, null, null, edge,
-            paged, paged);
-    }
-
-    private static int toAzEdge(int stripEdge) {
-        if (stripEdge == AzFloatingStripPolicy.EDGE_LEFT) return AZ_EDGE_LEFT;
-        if (stripEdge == AzFloatingStripPolicy.EDGE_RIGHT) return AZ_EDGE_RIGHT;
-        return AZ_EDGE_NONE;
     }
 
     /** Launches a match picked off the floating strip; there is no row view to launch from. */
@@ -2983,16 +2829,6 @@ public final class SuggestionBarView extends GridLayout
         }
         launchEntry(entry, lastTerminalView);
         return true;
-    }
-
-    /** Drops everything the strip was holding, artwork references included. */
-    public void clearAzStrip() {
-        azStripLetter = null;
-        azStripCandidates = new ArrayList<>();
-        azStripPageIndex = 0;
-        azStripSlots = 1;
-        azStripLastSlot = -1;
-        azStripGeometry = null;
     }
 
     @NonNull
@@ -10943,7 +10779,7 @@ public final class SuggestionBarView extends GridLayout
 
     /** The catalogue's matches for a letter, in the order the A–Z preview shows them. */
     @NonNull
-    private List<LauncherAppEntry> rankedAzCandidates(char letter) {
+    List<LauncherAppEntry> rankedAzCandidates(char letter) {
         if (appDataProvider == null) {
             return new ArrayList<>();
         }

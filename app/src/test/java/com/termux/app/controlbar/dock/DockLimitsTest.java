@@ -251,29 +251,36 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void azRequiresVisiblePinnedApps() {
-        DockItem apps = block(DockBlock.PINNED_APPS, 0, 10);
+    public void theStripNeedsNoPinnedAppsAndIsNoRowOfTheLimit() {
         DockItem az = block(DockBlock.AZ, 0, 10);
-        // No deck at all.
-        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
-            check(layout(always(key("a", 0)), always(az))).reason());
-        // The deck is hidden by the keyboard while the strip stays.
-        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
-            check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, apps), always(az))).reason());
-        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
-            check(layout(row(DockRow.Show.TYPING, false, apps), always(az))).reason());
-        // A strip that shows in one state needs the deck in that state only.
-        assertFalse(check(layout(row(DockRow.Show.KEYBOARD_DOWN, false, apps),
-            row(DockRow.Show.KEYBOARD_DOWN, false, az))).isProblem());
-        // The deck is absent on a page the strip stays on.
-        DockRow turning = row(DockRow.Show.ALWAYS, false, apps).withPage(1, Collections.singletonList(key("a", 0)));
-        assertEquals(DockLimits.Reason.AZ_NEEDS_APPS,
-            check(layout(turning, row(DockRow.Show.ALWAYS, true, az))).reason());
-        // The strip that does not stay needs the deck on page 1 only.
-        assertFalse(check(layout(turning, always(az))).isProblem());
-        // The deck on every page covers a staying strip.
-        assertFalse(check(layout(row(DockRow.Show.ALWAYS, true, apps), row(DockRow.Show.ALWAYS, true, az)))
-            .isProblem());
+        assertFalse(check(layout(always(key("a", 0)), always(az))).isProblem());
+        // The most rows the keyboard allows, and the strip: the strip is not one more.
+        DockRow[] full = new DockRow[DockLimits.MAX_ROWS_TYPING + 1];
+        for (int i = 0; i < DockLimits.MAX_ROWS_TYPING; i++) full[i] = always(key("k" + i, 0));
+        full[DockLimits.MAX_ROWS_TYPING] = always(az);
+        assertFalse(check(layout(full)).isProblem());
+    }
+
+    @Test
+    public void aSideRowHoldsOnlyTheStripAndOneSideHoldsOne() {
+        DockItem az = block(DockBlock.AZ, 0, 10);
+        assertFalse(check(layout(always(key("a", 0)), row(DockRow.Show.LEFT, true, az))).isProblem());
+        assertFalse(check(layout(always(key("a", 0)), row(DockRow.Show.RIGHT, true, az))).isProblem());
+        // A button row cannot stand on a side.
+        assertEquals(DockLimits.Reason.BAD_SIDE_ROW,
+            check(layout(row(DockRow.Show.LEFT, true, key("a", 0)))).reason());
+        // Two strips on sides are two strips on one Home.
+        assertEquals(DockLimits.Reason.BAD_SIDE_ROW,
+            check(layout(row(DockRow.Show.LEFT, true, az), row(DockRow.Show.RIGHT, true, az))).reason());
+    }
+
+    @Test
+    public void theStripDoesNotFitOnTop() {
+        assertFalse(com.termux.app.controlbar.dock.StatusItems.fitsTop(
+            row(DockRow.Show.ALWAYS, true, block(DockBlock.AZ, 0, 10))));
+        assertFalse(com.termux.app.controlbar.dock.StatusItems.fitsTop(
+            row(DockRow.Show.ALWAYS, false, block(DockBlock.AZ, 0, 10), key("a", 0))));
+        assertTrue(check(layout(row(DockRow.Show.TOP, false, block(DockBlock.AZ, 0, 10)))).isProblem());
     }
 
     @Test

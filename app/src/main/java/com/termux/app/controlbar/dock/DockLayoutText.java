@@ -135,6 +135,8 @@ public final class DockLayoutText {
     private static final String SHOW_ALWAYS = "always";
     private static final String SHOW_KEYBOARD_DOWN = "keyboard down";
     private static final String SHOW_TYPING = "typing";
+    private static final String SHOW_LEFT = "left";
+    private static final String SHOW_RIGHT = "right";
     /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
     private static final String TOP = ".top";
     private static final String EVERY_PAGE = "every page";
@@ -248,6 +250,8 @@ public final class DockLayoutText {
         switch (row.show()) {
             case KEYBOARD_DOWN: show = SHOW_KEYBOARD_DOWN; break;
             case TYPING: show = SHOW_TYPING; break;
+            case LEFT: show = SHOW_LEFT; break;
+            case RIGHT: show = SHOW_RIGHT; break;
             default: show = SHOW_ALWAYS;
         }
         return row.everyPage() ? show + PART_SEPARATOR + " " + EVERY_PAGE : show;
@@ -573,8 +577,10 @@ public final class DockLayoutText {
                 if (SHOW_ALWAYS.equals(when)) show = DockRow.Show.ALWAYS;
                 else if (SHOW_KEYBOARD_DOWN.equals(when)) show = DockRow.Show.KEYBOARD_DOWN;
                 else if (SHOW_TYPING.equals(when)) show = DockRow.Show.TYPING;
+                else if (SHOW_LEFT.equals(when)) show = DockRow.Show.LEFT;
+                else if (SHOW_RIGHT.equals(when)) show = DockRow.Show.RIGHT;
                 else {
-                    problem(showKey, "Write always, keyboard down or typing, then optionally \", every page\".");
+                    problem(showKey, "Write always, keyboard down, typing, left or right, then optionally \", every page\".");
                     ok = false;
                 }
                 if (parts.size() == 2 && EVERY_PAGE.equals(parts.get(1).trim())) {

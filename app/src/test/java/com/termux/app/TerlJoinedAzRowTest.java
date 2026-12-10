@@ -124,7 +124,7 @@ public class TerlJoinedAzRowTest {
 
         assertEquals("the finger is on the letter", letters.indexOf(LETTER),
             (int) (Integer) ReflectionHelpers.getField(joined, "activeLetterIndex"));
-        List<LauncherAppEntry> matches = screen.mSuggestionBarView.azStripVisibleEntries();
+        List<LauncherAppEntry> matches = screen.azMatches().visible();
         assertFalse("the scrub produced the letter's apps", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
             assertEquals(LETTER, Character.toUpperCase(entry.label.charAt(0)));

@@ -140,3 +140,20 @@ stand in a Dock row of the same layout; blocks stood once already. The saved for
 change: `bar.<kind>.top` carries whatever the row holds. The top row is drawn by the Dock's own
 view standing in the top spot, so nothing is drawn twice
 (`project-docs/active/top-row-is-a-dock-row-2026-12-10.md`).
+
+## Amended 2026-12-10: the A-Z strip stands where the layout says
+
+The developer decided the Dock layout is the one truth for where Home's A-Z strip stands, so the
+strip is an item like the rest rather than a band the activity draws over the card's foot. A row
+holding the strip is shown in the Dock where it stands in the row order, or stands on Home's left or
+right edge: its Show may now be `left` or `right`, beside the top row's `top` (never in the Dock grid;
+only the strip's row may stand on a side, and one side holds one). The saved format does not change
+beyond those two words in the row's `.show` line. `home.az_edge` is read once into Home's layout on the
+first start that carries this (a strip the layout already holds stays where it is; otherwise the
+strip goes where the setting put it) and no longer derives the shipped layouts. The strip is added
+from the Layout tab's table, may hold no group or divider, is refused on the top row by name, and
+takes no row of the Dock's limit, as a property of its block (`DockBlock.countsAsRow`). The fan is
+always the floating strip: the limit that asked for a Pinned apps row to fill is gone. The letters,
+the scrub and the fan are one engine (`AzStripMatches` holds the fan's state) whose ways in are the
+strip, the pull tab and Search's slide up
+(`project-docs/active/az-engine-2026-12-10.md`).

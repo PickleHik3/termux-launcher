@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.place.TerlHomeAz;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -67,6 +66,19 @@ public final class DockShippedLayouts {
         }
 
         /**
+         * The stored {@code home.az_edge} this install has not yet read into Home's layout, or null
+         * once it has (or when it cannot be told). The store reads it once ({@link AzEdgeMigration}).
+         */
+        @Nullable
+        default String azEdgeToMigrate() {
+            return null;
+        }
+
+        /** The one-time A-Z step held: it is not asked again. */
+        default void azEdgeMigrated() {
+        }
+
+        /**
          * Whether this install still owes the one-time step for the new default Docks (spec
          * dock-defaults-2026-12-10): the store then drops every saved layout, so each Dock is the
          * new set, and calls {@link #newSetsAdopted} once that held. The default owes none.
@@ -86,7 +98,7 @@ public final class DockShippedLayouts {
     /** The settings the shipped layouts derive from: a change of any of them derives them again. */
     private static final Set<String> INPUTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
         TERMUX_APP.KEY_TERL_BAR_READING, TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
-        TERMUX_APP.KEY_TERL_DRAWER_TOOL, TERMUX_APP.KEY_TERL_HOME_AZ_EDGE)));
+        TERMUX_APP.KEY_TERL_DRAWER_TOOL)));
 
     /**
      * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
@@ -130,8 +142,20 @@ public final class DockShippedLayouts {
             if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
             return derive(TERMUX_APP.USE_AS_TERMINAL.equals(preferences.getUseAs()),
                 preferences.getTerlBarStatusPlace(),
-                preferences.isTerlDrawerToolShown(),
-                TerlHomeAz.edgeOf(preferences.getTerlHomeAzEdge()) == com.termux.app.place.PlaceLayout.Edge.BOTTOM);
+                preferences.isTerlDrawerToolShown(), false);
+        }
+
+        @Nullable
+        @Override
+        public String azEdgeToMigrate() {
+            if (file().getBoolean(TERMUX_APP.KEY_TERL_DOCK_AZ_MIGRATED, false)) return null;
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            return preferences == null ? null : preferences.getTerlHomeAzEdge();
+        }
+
+        @Override
+        public void azEdgeMigrated() {
+            file().edit().putBoolean(TERMUX_APP.KEY_TERL_DOCK_AZ_MIGRATED, true).apply();
         }
 
         @Override
@@ -162,8 +186,7 @@ public final class DockShippedLayouts {
         public DockSwitchPolicy.Switches switches() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return null;
-            return new DockSwitchPolicy.Switches(preferences.isTerlDrawerToolShown(),
-                TerlHomeAz.edgeOf(preferences.getTerlHomeAzEdge()) == com.termux.app.place.PlaceLayout.Edge.BOTTOM);
+            return new DockSwitchPolicy.Switches(preferences.isTerlDrawerToolShown());
         }
 
         @Nullable

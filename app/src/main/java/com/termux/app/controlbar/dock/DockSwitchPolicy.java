@@ -10,32 +10,29 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * What flipping Settings' Drawer item and A-Z edge switches does to a Home layout the user has
+ * What flipping Settings' Drawer item switch does to a Home layout the user has
  * already edited (ADR 0041: the settings store is the truth). Unstored layouts need none of this:
  * they derive from the switches ({@link DockShippedLayouts}). Pure: a stored Home layout and the
- * two switches in, the layout out; every item the switch does not own keeps its place.
+ * switch in, the layout out; every item the switch does not own keeps its place.
  */
 public final class DockSwitchPolicy {
 
-    /** The two switches: the Drawer item sits in the Dock, and the A-Z strip is carried. */
+    /** The one switch: the Drawer item sits in the Dock. (The A-Z strip is the layout's own.) */
     public static final class Switches {
         public final boolean drawerItem;
-        public final boolean azStrip;
 
-        public Switches(boolean drawerItem, boolean azStrip) {
+        public Switches(boolean drawerItem) {
             this.drawerItem = drawerItem;
-            this.azStrip = azStrip;
         }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Switches && ((Switches) other).drawerItem == drawerItem
-                && ((Switches) other).azStrip == azStrip;
+            return other instanceof Switches && ((Switches) other).drawerItem == drawerItem;
         }
 
         @Override
         public int hashCode() {
-            return (drawerItem ? 2 : 0) + (azStrip ? 1 : 0);
+            return drawerItem ? 1 : 0;
         }
     }
 
@@ -51,9 +48,6 @@ public final class DockSwitchPolicy {
         DockLayout out = home;
         if (before.drawerItem != after.drawerItem) {
             out = after.drawerItem ? withDrawer(out) : withoutDrawer(out);
-        }
-        if (before.azStrip != after.azStrip) {
-            out = after.azStrip ? withAz(out) : withoutAz(out);
         }
         return out;
     }
@@ -136,32 +130,5 @@ public final class DockSwitchPolicy {
     private static DockItem drawerAt(int first) {
         return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))),
             first, 1);
-    }
-
-    @NonNull
-    private static DockLayout withAz(@NonNull DockLayout home) {
-        boolean apps = false;
-        for (DockRow row : home.rows()) {
-            if (row.isAzStrip()) return home;
-            apps |= row.holds(DockBlock.PINNED_APPS);
-        }
-        if (!apps) return home;
-        List<DockRow> rows = new ArrayList<>(home.rows());
-        rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
-            Collections.singletonList(DockItem.block(DockBlock.AZ, 0, home.cells()))));
-        return home.withRows(rows);
-    }
-
-    @NonNull
-    private static DockLayout withoutAz(@NonNull DockLayout home) {
-        List<DockRow> rows = new ArrayList<>(home.rows());
-        boolean changed = false;
-        for (int i = rows.size() - 1; i >= 0; i--) {
-            if (rows.get(i).isAzStrip()) {
-                rows.remove(i);
-                changed = true;
-            }
-        }
-        return changed ? home.withRows(rows) : home;
     }
 }
