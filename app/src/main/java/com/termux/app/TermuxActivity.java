@@ -17329,7 +17329,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int[] at = new int[2];
                 bar.getLocationOnScreen(at);
                 // Only a bar along the top edge covers the clock's way up.
-                int screen = getWindow().getDecorView().getHeight();
+                int screen = bar.getRootView().getHeight();
                 if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + bar.getHeight());
             }
             return bottom;
