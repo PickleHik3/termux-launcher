@@ -15467,10 +15467,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Landing on a letter starts rendering its matches now, so they are ready by release.
         if (phase == AzScrubRowView.GesturePhase.UP) {
-            mSuggestionBarView.endAzWarm();
+            azMatches().endWarm();
         } else if (decision.mode == AzScrubGesture.Mode.AZ_TRACKING) {
-            if (phase == AzScrubRowView.GesturePhase.DOWN) mSuggestionBarView.endAzWarm();
-            mSuggestionBarView.warmAzLetter(letter, standalone);
+            if (phase == AzScrubRowView.GesturePhase.DOWN) azMatches().endWarm();
+            warmAzLetter(letter);
         }
 
         cancelAzOverflowRefresh();
@@ -15502,12 +15502,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         SuggestionBarView.AzDragFocusResult focusResult = null;
         if (decision.requestFocusResolve) {
             focusResult = standalone
-                ? mSuggestionBarView.resolveAzStripFocus(rawX, rawY)
+                ? resolveAzStripFocus(rawX, rawY)
                 : mSuggestionBarView.resolveAzDragFocus(rawX, rawY);
         }
         if (standalone && mLauncherAzGestureFxLabelOverlayView != null) {
             mLauncherAzGestureFxLabelOverlayView.setFloatingStripFocusedSlot(
-                focusResult == null ? -1 : mSuggestionBarView.azStripFocusedSlot());
+                focusResult == null ? -1 : azMatches().focusedSlot());
         }
         mAzCurrentFocusResult = focusResult;
         updateAzOverlayState(focusResult, decision.overlayLetter);
@@ -15558,17 +15558,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int slots = AzFloatingStripPolicy.slotsForLength(
             AzFloatingStripPolicy.availableLengthPx(mAzBarEdge, bar, canvas, density), density);
         if (refreshMatches) {
-            mSuggestionBarView.previewAzStripLetter(letter, slots);
+            azMatches().preview(letter, slots);
         }
         // A scrub delivers a touch sample per frame and most of them land on the letter the last
         // one did. Re-resolving artwork and re-pushing the strip for an unchanged page would put a
         // handful of allocations on every frame of the gesture, so it is skipped.
         char normalized = Character.toUpperCase(letter);
-        int page = mSuggestionBarView.azStripPageIndex();
+        int page = azMatches().pageIndex();
         if (mAzStrip != null && normalized == mAzStripSyncedLetter && page == mAzStripSyncedPage) {
             return mAzStrip;
         }
-        List<com.termux.app.launcher.model.LauncherAppEntry> entries = mSuggestionBarView.azStripVisibleEntries();
+        List<com.termux.app.launcher.model.LauncherAppEntry> entries = azMatches().visible();
         // The band follows the letter the thumb is holding, so the matches appear next to the
         // finger rather than in the middle of the bar. Only re-read here, when the letter or the
         // page changes — never per touch sample.
@@ -15592,7 +15592,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The band is already on screen, which is where the layers that draw it, the finger that
         // hit-tests it and the bubble that names its focused icon all live.
         mAzStripRawBounds.set(strip.left, strip.top, strip.right, strip.bottom);
-        mSuggestionBarView.setAzStripGeometry(strip);
+        azMatches().setGeometry(strip);
         // Artwork straight from the budgeted icon store the row draws from — referenced, never
         // copied, and dropped again on release. The focus-ring visual for each slot is resolved
         // alongside it and shares the row's own cache, so re-showing an already-outlined icon
@@ -15613,6 +15613,59 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return strip;
     }
 
+    /** The fan's state: the letter held, its ranked matches, the page showing, the focus. */
+    @Nullable private com.termux.app.launcher.az.AzStripMatches mAzMatches;
+
+    @NonNull
+    com.termux.app.launcher.az.AzStripMatches azMatches() {
+        if (mAzMatches == null) {
+            mAzMatches = new com.termux.app.launcher.az.AzStripMatches(
+                new com.termux.app.launcher.az.AzStripMatches.Source() {
+                    @Override public boolean ready() {
+                        com.termux.app.launcher.data.LauncherAppDataProvider provider =
+                            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
+                        if (provider.hasLoadedApps()) return true;
+                        // Cold start: warm the catalogue and let the next touch sample pick the matches up.
+                        provider.warmAsync(null);
+                        return false;
+                    }
+
+                    @NonNull
+                    @Override public List<com.termux.app.launcher.model.LauncherAppEntry> ranked(char letter) {
+                        return mSuggestionBarView == null ? new ArrayList<>()
+                            : mSuggestionBarView.rankedAzCandidates(letter);
+                    }
+                });
+        }
+        return mAzMatches;
+    }
+
+    /** Renders the first page of the letter's matches ahead of the finger letting go. */
+    private void warmAzLetter(char letter) {
+        if (mSuggestionBarView == null || letter == AzScrubRowView.PINNED_APPS_SYMBOL) return;
+        float density = getResources().getDisplayMetrics().density;
+        List<com.termux.app.launcher.model.LauncherAppEntry> page = azMatches().warm(letter,
+            azMatches().slots() > 1 ? azMatches().slots() : AzFloatingStripPolicy.MAX_SLOTS);
+        if (!page.isEmpty()) {
+            mSuggestionBarView.prefetchRenderedIcons(page,
+                Math.round(AzFloatingStripPolicy.ICON_SIZE_DP * density));
+        }
+    }
+
+    /** What the finger at a screen point is on over the floating fan, in the row's own vocabulary. */
+    @NonNull
+    private SuggestionBarView.AzDragFocusResult resolveAzStripFocus(float screenX, float screenY) {
+        com.termux.app.launcher.az.AzStripMatches.Pick pick = azMatches().pick(screenX, screenY,
+            getResources().getDisplayMetrics().density);
+        int edge = pick.edge == AzFloatingStripPolicy.EDGE_LEFT ? SuggestionBarView.AZ_EDGE_LEFT
+            : pick.edge == AzFloatingStripPolicy.EDGE_RIGHT ? SuggestionBarView.AZ_EDGE_RIGHT
+            : SuggestionBarView.AZ_EDGE_NONE;
+        RectF bounds = pick.entry == null ? null
+            : new RectF(pick.iconLeft, pick.iconTop, pick.iconRight, pick.iconBottom);
+        return new SuggestionBarView.AzDragFocusResult(pick.entry, bounds, null, null, null, edge,
+            pick.paged, pick.paged);
+    }
+
     private void clearAzStandaloneStrip() {
         mAzStrip = null;
         mAzStripSyncedLetter = '\0';
@@ -15621,7 +15674,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mAzStripIcons.clear();
         mAzStripVisuals.clear();
         if (mSuggestionBarView != null) {
-            mSuggestionBarView.clearAzStrip();
+            azMatches().clear();
         }
         if (mLauncherAzGestureFxLabelOverlayView != null) {
             mLauncherAzGestureFxLabelOverlayView.setFloatingStrip(null, null);
@@ -15977,11 +16030,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Both surfaces are hit-tested on the screen; the gesture remembers its last point in the
         // canonical frame, so it comes back through the transform first.
         if (isAzIndexStandalone()) {
-            SuggestionBarView.AzDragFocusResult result = mSuggestionBarView.resolveAzStripFocus(
+            SuggestionBarView.AzDragFocusResult result = resolveAzStripFocus(
                 azGestureScreenX(), azGestureScreenY());
             if (mLauncherAzGestureFxLabelOverlayView != null) {
                 mLauncherAzGestureFxLabelOverlayView.setFloatingStripFocusedSlot(
-                    mSuggestionBarView.azStripFocusedSlot());
+                    azMatches().focusedSlot());
             }
             return result;
         }
@@ -15993,7 +16046,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!isAzIndexStandalone()) {
             return mSuggestionBarView.requestAzPageDelta(pageDelta, 640f);
         }
-        if (!mSuggestionBarView.requestAzStripPageDelta(pageDelta)) {
+        if (!azMatches().pageBy(pageDelta)) {
             return false;
         }
         // A flipped page is a different set of icons in the same band: re-lay it and re-push the
