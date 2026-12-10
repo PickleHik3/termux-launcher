@@ -67,6 +67,7 @@ public class ControlBarTopSpotTest {
             heard.add("reading " + glyph);
         }
         @Override public void onReading(@Nullable ReadingKind glyph) { heard.add("reading " + glyph); }
+        @Override public void onNotifications(@Nullable String key) { heard.add("notifications " + key); }
         @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
             heard.add("act " + act);
         }
@@ -312,7 +313,19 @@ public class ControlBarTopSpotTest {
         assertEquals("CPU 18%", bar.labelOf(ControlBarView.ITEM_BASE).toString());
         assertTrue(bar.clickVirtualView(ControlBarView.ITEM_BASE));
         assertEquals(Collections.singletonList("reading CPU"), heard);
+        android.graphics.Rect card = bar.readingCell();
+        assertEquals("the card stands at the item tapped", Math.round(bar.mStatusItems.get(0).rect.centerX()),
+            card.centerX(), 1);
         assertNull("no node past the items", bar.labelOf(ControlBarView.ITEM_BASE + 2));
+    }
+
+    /** A screen reader's tap on the notifications opens the list, never the notification under its centre. */
+    @Test public void aScreenReadersTapOnTheNotificationsOpensTheList() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.NOTIFICATIONS, DockLayout.DEFAULT_CELLS - 1, 1)));
+        assertTrue(bar.clickVirtualView(ControlBarView.ITEM_BASE));
+        assertEquals(Collections.singletonList("notifications null"), heard);
     }
 
     /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */

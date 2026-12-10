@@ -151,11 +151,11 @@ final class ReadingDrawer {
     private int mFillAccent;
     private int mFillTertiary;
     private int mFillSecondary;
-    private boolean mFillCharging;
     private boolean mFillDark;
-    private int mFillCpuStep = -2;
-    private int mFillRamStep = -2;
-    private int mFillBatteryStep = -2;
+    /** The roles the fills were made for: from the exact percent, not its 5 % step (88 % is not yet 90). */
+    @Nullable private ReadingGlyphTone.Role mFillCpuRole;
+    @Nullable private ReadingGlyphTone.Role mFillRamRole;
+    @Nullable private ReadingGlyphTone.Role mFillBatteryRole;
 
     ReadingDrawer(@NonNull BarDrawKit kit, @NonNull RectF reading,
                   @NonNull Map<ReadingKind, Drawable> readingIcons, @NonNull Text readingText,
@@ -642,29 +642,22 @@ final class ReadingDrawer {
      */
     private void resolveFills(@NonNull ReadingGlyphs glyphs) {
         boolean dark = ReadingPill.paleShare(mKit.ink) >= 0.5f;
+        ReadingGlyphTone.Role cpu = ReadingGlyphTone.loadRole(glyphs.cpu());
+        ReadingGlyphTone.Role ram = ReadingGlyphTone.memoryRole(glyphs.ram());
+        ReadingGlyphTone.Role battery = ReadingGlyphTone.batteryRole(glyphs.battery(), glyphs.charging());
         if (dark == mFillDark && mKit.accent == mFillAccent && mKit.tertiary == mFillTertiary
-            && mKit.secondary == mFillSecondary && glyphs.cpuStep() == mFillCpuStep
-            && glyphs.ramStep() == mFillRamStep && glyphs.batteryStep() == mFillBatteryStep
-            && glyphs.charging() == mFillCharging) return;
+            && mKit.secondary == mFillSecondary && cpu == mFillCpuRole && ram == mFillRamRole
+            && battery == mFillBatteryRole) return;
         mFillDark = dark;
         mFillAccent = mKit.accent;
         mFillTertiary = mKit.tertiary;
         mFillSecondary = mKit.secondary;
-        mFillCharging = glyphs.charging();
-        mFillCpuStep = glyphs.cpuStep();
-        mFillRamStep = glyphs.ramStep();
-        mFillBatteryStep = glyphs.batteryStep();
-        mCpuFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.loadRole(percentOfStep(mFillCpuStep)), mKit.accent, dark);
-        mRamFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.memoryRole(percentOfStep(mFillRamStep)), mKit.tertiary, dark);
-        mBatteryFill = ReadingGlyphColor.fill(
-            ReadingGlyphTone.batteryRole(percentOfStep(mFillBatteryStep), mFillCharging), mKit.secondary, dark);
-    }
-
-    /** The percent a step stands for, or {@link ReadingGlyphs#UNKNOWN} (the roles read it as normal). */
-    private static int percentOfStep(int step) {
-        return ReadingGlyphTone.isUnknown(step) ? ReadingGlyphs.UNKNOWN : step * 100 / ReadingGlyphs.STEPS;
+        mFillCpuRole = cpu;
+        mFillRamRole = ram;
+        mFillBatteryRole = battery;
+        mCpuFill = ReadingGlyphColor.fill(cpu, mKit.accent, dark);
+        mRamFill = ReadingGlyphColor.fill(ram, mKit.tertiary, dark);
+        mBatteryFill = ReadingGlyphColor.fill(battery, mKit.secondary, dark);
     }
 
     /** A glyph's value: {@link #drawReadingText} in tabular figures, so the digits do not jostle. */
@@ -1411,7 +1404,7 @@ final class ReadingDrawer {
         mNeedCell = java.util.Arrays.copyOf(mNeedCell, size);
     }
 
-    /** One step larger: the weather's pair from two cells, and a tall item's caption. */
+    /** One step larger: a tall item's caption and its big number. Weather on one line stands at the line's size. */
     private static final float LARGER = 1.2f;
 
     /** The glyph over its value at {@code scale}, beside it where the cell is too low for both. */
