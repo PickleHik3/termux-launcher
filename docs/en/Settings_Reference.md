@@ -93,7 +93,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Dock clock face | `dock.clock_face` | analog, numerals, slab, flip, lcd, led, tape, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
 | Use Terl as | `home.use_as` | home, terminal | home | Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. |
-| Start in | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you. |
+| Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
 | Home Dock cells | `bar.home.cells` | 6 to 12 | 10 | How many cells wide the Home Dock is. |
 | Home Dock row height | `bar.home.row_height` | 36 to 56 | 44 | How tall a button row of the Home Dock is, in dp. |
 | Home Dock row 1 | `bar.home.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Home Dock, left to right. |

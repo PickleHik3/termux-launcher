@@ -687,6 +687,9 @@ app, the place left); Workspace is Workspace 1 from anywhere, another app and th
 included, and pressed there it stays, so the Home page is one more page to visit. A cold start
 lands there too (Home opens where the desktop was left). Under **Use as** Terminal only it is not
 offered and Workspace 1 is home.
+Under Terl it is chosen only in **Overview** (2026-12-10): "Set as home" on a Home page's card (that
+page becomes the **home page**, Start in Home) or on Workspace 1's (Start in Workspace); no Settings
+row offers it.
 _Avoid_: default place, start page, usage mode
 _ADR 0015 (proposed): retires into the **home page**._
 

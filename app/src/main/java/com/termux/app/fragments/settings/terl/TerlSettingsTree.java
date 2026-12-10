@@ -11,7 +11,6 @@ import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.settings.InputMethodAdapter;
 import com.termux.app.settings.LowMemoryPresetAdapter;
 import com.termux.app.settings.SearchPrefixSettingAdapter;
-import com.termux.app.settings.StartInAdapter;
 import com.termux.app.settings.UseAsAdapter;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
@@ -243,8 +242,7 @@ public final class TerlSettingsTree {
         // Home: what Home is and holds. Home pages are arranged in edit mode (the Home card);
         // the AI page stands left of Home 1 (ADR 0043).
         group(Group.HOME);
-        // Start in: Home or Workspace 1 as home; gone with Home's rows under Use as Terminal.
-        row(StartInAdapter.ID, R.array.terl_settings_start_in_labels);
+        // Home is chosen in Overview ("Set as home" on a Home page or Workspace 1); no row here.
         heading(R.string.terl_settings_heading_home_pages);
         row(SettingDeclarations.HOME_AI_PAGE.id);
         heading(R.string.terl_settings_heading_icons_labels);

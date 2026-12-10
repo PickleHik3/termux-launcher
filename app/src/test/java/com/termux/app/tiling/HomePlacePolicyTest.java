@@ -70,4 +70,33 @@ public class HomePlacePolicyTest {
         assertEquals(Place.home(0), HomePlacePolicy.homePress(null, true, -1));
         assertFalse(HomePlacePolicy.homeOnReturn(null, true));
     }
+
+    /** Developer 12-10: home is chosen in Overview, on any Home page's card or Workspace 1's. */
+    @Test
+    public void overviewOffersHomeOnAnyHomePageAndWorkspaceOneOnly() {
+        HomePlacePolicy.StartIn home = HomePlacePolicy.StartIn.HOME;
+        HomePlacePolicy.StartIn workspace = HomePlacePolicy.StartIn.WORKSPACE;
+        // Start in Home, page 2 set as home: pages 1 and 3 and Workspace 1 offer it, page 2 and Workspace 2 do not.
+        assertTrue(HomePlacePolicy.offersHome(Place.home(0), home, true, 1));
+        assertFalse(HomePlacePolicy.offersHome(Place.home(1), home, true, 1));
+        assertTrue(HomePlacePolicy.offersHome(Place.workspace(1), home, true, 1));
+        assertFalse(HomePlacePolicy.offersHome(Place.workspace(2), home, true, 1));
+        // Workspace 1 home: it no longer offers, every Home page does.
+        assertFalse(HomePlacePolicy.offersHome(Place.workspace(1), workspace, true, 1));
+        assertTrue(HomePlacePolicy.offersHome(Place.home(1), workspace, true, 1));
+        // What each choice writes.
+        assertEquals(home, HomePlacePolicy.choose(Place.home(2), true));
+        assertEquals(workspace, HomePlacePolicy.choose(Place.workspace(1), true));
+        assertNull(HomePlacePolicy.choose(Place.workspace(3), true));
+        assertEquals("workspace", HomePlacePolicy.stored(workspace));
+        assertEquals("home", HomePlacePolicy.stored(home));
+        assertEquals(workspace, HomePlacePolicy.StartIn.read(HomePlacePolicy.stored(workspace)));
+    }
+
+    @Test
+    public void withoutAHomePageWorkspaceOneIsHomeAndNothingOffersIt() {
+        assertTrue(HomePlacePolicy.isHome(Place.workspace(1), HomePlacePolicy.StartIn.HOME, false, 0));
+        assertFalse(HomePlacePolicy.offersHome(Place.workspace(1), HomePlacePolicy.StartIn.HOME, false, 0));
+        assertNull(HomePlacePolicy.choose(Place.workspace(1), false));
+    }
 }

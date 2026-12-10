@@ -54,8 +54,10 @@ public final class PagesSheet {
         boolean homePagesShown();
         @NonNull StackAxis axis();
         boolean goTo(@NonNull Place place);
-        boolean isHomePage(int page);
-        void setHomePage(int page);
+        /** Whether {@code place}'s card offers "Set as home": a Home page or Workspace 1 that is not home now. */
+        boolean offersHome(@NonNull Place place);
+        /** Makes {@code place} home: a Home page (set as home) or Workspace 1. */
+        void setHome(@NonNull Place place);
         void renameHomePage(int page, @NonNull Runnable done);
         /** Renames the Workspace {@code uid} names (its {@code TilingWorkspace#uid}); nothing when it is gone. */
         void renameWorkspace(long uid, @NonNull Runnable done);
@@ -234,10 +236,18 @@ public final class PagesSheet {
         String label = item.home ? PagesView.homeLabel(mActivity, item) : PagesView.workspaceLabel(mActivity, item);
         menu.add(Menu.NONE, -1, 0, mActivity.getString(item.home ? R.string.pages_view_kind_home_page
             : R.string.pages_view_kind_workspace) + " · " + label).setEnabled(false);
-        List<PageCardMenuPolicy.Action> actions = item.home
-            ? PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, mHost.isHomePage(item.index),
-                mHost.stack().homePageCount(), false)
-            : java.util.Arrays.asList(PageCardMenuPolicy.Action.RENAME, PageCardMenuPolicy.Action.REMOVE);
+        Place place = item.home ? Place.home(item.index) : Place.workspace(item.index);
+        List<PageCardMenuPolicy.Action> actions;
+        if (item.home) {
+            actions = PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, !mHost.offersHome(place),
+                mHost.stack().homePageCount(), false);
+        } else {
+            // Workspace 1 can be home too.
+            actions = new java.util.ArrayList<>(3);
+            if (mHost.offersHome(place)) actions.add(PageCardMenuPolicy.Action.SET_HOME);
+            actions.add(PageCardMenuPolicy.Action.RENAME);
+            actions.add(PageCardMenuPolicy.Action.REMOVE);
+        }
         for (int i = 0; i < actions.size(); i++) {
             menu.add(Menu.NONE, i, i + 1, StackOverviewView.pageActionLabel(actions.get(i)));
         }
@@ -281,9 +291,9 @@ public final class PagesSheet {
     void carryOut(@NonNull Named page, @NonNull PageCardMenuPolicy.Action action) {
         switch (action) {
             case SET_HOME: {
-                int index = mHost.homePageIndex(page.homeId);
-                if (index < 0) break;
-                mHost.setHomePage(index);
+                Place place = homeChoiceOf(page);
+                if (place == null) break;
+                mHost.setHome(place);
                 rebuild();
                 break;
             }
@@ -302,6 +312,20 @@ public final class PagesSheet {
             default:
                 break;
         }
+    }
+
+    /**
+     * Where "Set as home" chosen on {@code page}'s menu lands now: that Home page wherever it
+     * stands, or Workspace 1 when the Workspace the menu named is still number 1; null when gone.
+     */
+    @Nullable
+    private Place homeChoiceOf(@NonNull Named page) {
+        if (page.home) {
+            int index = mHost.homePageIndex(page.homeId);
+            return index < 0 ? null : Place.home(index);
+        }
+        TilingWorkspace one = mHost.stack().workspace(1);
+        return one != null && page.uid != 0 && one.uid() == page.uid ? Place.workspace(1) : null;
     }
 
     /**

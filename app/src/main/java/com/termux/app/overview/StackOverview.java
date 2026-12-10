@@ -32,12 +32,12 @@ public final class StackOverview {
 
     /** What Home page cards' menu asks, by the page's index from 0. */
     public interface PageMenu {
-        /** Whether Home page {@code page} is the page set as home. */
-        boolean isHomePage(int page);
+        /** Whether {@code place}'s card offers "Set as home": a Home page or Workspace 1 that is not home now. */
+        boolean offersHome(@NonNull Place place);
         /** How many items and floats Home page {@code page} holds; 0 for an empty page. */
         int pageContents(int page);
-        /** Sets Home page {@code page} as home. */
-        void setHomePage(int page);
+        /** Makes {@code place} home: a Home page (set as home) or Workspace 1. */
+        void setHome(@NonNull Place place);
         /** Asks for a new name for Home page {@code page}; {@code onChanged} runs once it changed. */
         void renamePage(int page, @NonNull Runnable onChanged);
         /** Removes Home page {@code page} from the wall; false when it stayed (the layout is locked). */
@@ -272,7 +272,7 @@ public final class StackOverview {
     /** The rows Home page {@code page} has, by the same rule the classic Overview's page cards use. */
     @NonNull
     private List<PageCardMenuPolicy.Action> pageActions(int page) {
-        return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, mHost.isHomePage(page),
+        return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, !mHost.offersHome(Place.home(page)),
             mHomePages, false);
     }
 
@@ -298,8 +298,7 @@ public final class StackOverview {
         if (!pageActions(page).contains(action)) return;
         switch (action) {
             case SET_HOME:
-                mHost.setHomePage(page);
-                rebuild();
+                setHome(Place.home(page));
                 break;
             case RENAME:
                 mHost.renamePage(page, this::rebuild);
@@ -310,6 +309,26 @@ public final class StackOverview {
             default:
                 break;
         }
+    }
+
+    /** Makes {@code place} home, then reads the rows again (the cards that offer it change). */
+    private void setHome(@NonNull Place place) {
+        if (!mHost.offersHome(place)) return;
+        mHost.setHome(place);
+        rebuild();
+    }
+
+    /** A held Workspace row's menu: Set as home, the one row a Workspace's row has. */
+    private void showWorkspaceMenu(@NonNull Place place, @NonNull View anchor) {
+        if (!mHost.offersHome(place)) return;
+        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
+        popup.getMenu().add(android.view.Menu.NONE, 0, 0,
+            StackOverviewView.pageActionLabel(PageCardMenuPolicy.Action.SET_HOME));
+        popup.setOnMenuItemClickListener(item -> {
+            setHome(place);
+            return true;
+        });
+        popup.show();
     }
 
     /** Home page {@code page}'s name as its card reads: its own, else "Page N". */
@@ -455,6 +474,18 @@ public final class StackOverview {
 
         @NonNull @Override public List<PageCardMenuPolicy.Action> pageActions(int page) {
             return StackOverview.this.pageActions(page);
+        }
+
+        @Override public boolean offersHome(@NonNull Place place) {
+            return mHost.offersHome(place);
+        }
+
+        @Override public void onWorkspaceHeld(@NonNull Place place, @NonNull View row) {
+            showWorkspaceMenu(place, row);
+        }
+
+        @Override public void onSetHome(@NonNull Place place) {
+            setHome(place);
         }
 
         @Override public void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {
