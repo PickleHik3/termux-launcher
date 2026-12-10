@@ -246,12 +246,30 @@ public final class DockEdit {
         return addItem(layouts, kind, row, page, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
 
+    /**
+     * What stops the A-Z letters being added: they are drawn on Home only, one to a layout, and
+     * never in the top row. Null for anything else.
+     */
+    @Nullable
+    private static Result azGuard(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, int row,
+                                  @NonNull DockItem template) {
+        if (template.block() != DockBlock.AZ) return null;
+        if (kind != DockLayoutKind.HOME) return Result.refused(DockRefusal.AZ_ONLY_ON_HOME);
+        DockLayout layout = layouts.of(kind);
+        DockRow target = row(layout, row);
+        if (target != null && target.isTop()) return Result.refused(DockRefusal.AZ_NOT_ON_TOP);
+        if (hasAzStrip(layout, 0)) return Result.refused(DockRefusal.BLOCK_TWICE_HERE);
+        return null;
+    }
+
     @NonNull
     private static Result addItem(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, int row, int page,
                                   int width, @NonNull DockItem template) {
         DockLayout layout = layouts.of(kind);
         List<DockItem> items = pageOf(layout, row, page);
         if (items == null) return Result.refused(row(layout, row) == null ? DockRefusal.NO_ROW : DockRefusal.NO_PAGE);
+        Result azGuard = azGuard(layouts, kind, row, template);
+        if (azGuard != null) return azGuard;
         // The first-page rule is named before "no room": a full later page would hide the real reason.
         if (template.isBlock() && page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         // The first line of the band with room, top to bottom.
@@ -297,6 +315,8 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         List<DockItem> items = pageOf(layout, at.row, at.page);
         if (items == null) return Result.refused(row(layout, at.row) == null ? DockRefusal.NO_ROW : DockRefusal.NO_PAGE);
+        Result azGuard = azGuard(layouts, kind, at.row, template);
+        if (azGuard != null) return azGuard;
         if (template.isBlock() && at.page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         if (at.line < 0 || at.line >= layout.rows().get(at.row).lines()) return Result.refused(DockRefusal.NO_ROOM_THERE);
         int first = Math.max(0, Math.min(at.first, layout.cells() - width));
@@ -1069,6 +1089,7 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow apps = row(layout, appsRow);
         if (apps == null || !apps.holds(DockBlock.PINNED_APPS)) return Result.refused(DockRefusal.NO_ROW);
+        if (on && kind != DockLayoutKind.HOME) return Result.refused(DockRefusal.AZ_ONLY_ON_HOME);
         if (hasAzStrip(layout, appsRow) == on) return Result.ok(layouts, null);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         if (on) {
@@ -1249,7 +1270,15 @@ public final class DockEdit {
     @NonNull
     private static Result check(@NonNull DockLayouts next, @Nullable Spot spot) {
         DockLimits.Problem problem = DockLimits.check(next);
-        if (problem.isProblem()) return Result.refused(problem.refusal(), problem.args());
+        if (problem.isProblem()) {
+            // The A-Z on top is named as that, not as the top row's general shape.
+            if (problem.reason() == DockLimits.Reason.BAD_TOP_ROW && problem.layout() != null
+                && problem.row() >= 0 && problem.row() < next.of(problem.layout()).rows().size()
+                && next.of(problem.layout()).rows().get(problem.row()).holds(DockBlock.AZ)) {
+                return Result.refused(DockRefusal.AZ_NOT_ON_TOP);
+            }
+            return Result.refused(problem.refusal(), problem.args());
+        }
         return Result.ok(next, spot);
     }
 

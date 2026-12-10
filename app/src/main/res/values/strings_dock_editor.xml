@@ -218,6 +218,7 @@
     <string name="dock_refusal_bad_act">That cannot be stored. Keys are one word; text and labels are one line.</string>
     <string name="dock_refusal_side_row">Only the A-Z letters can stand beside Home, on one side.</string>
     <string name="dock_refusal_az_not_on_top">The A-Z letters stand in the Dock or beside Home, not on top.</string>
+    <string name="dock_refusal_az_only_home">The A-Z letters are drawn on Home only.</string>
     <string name="dock_refusal_az_twice">The A-Z letters are already in this layout.</string>
     <string name="dock_refusal_already_own">Linux apps already has its own arrangement.</string>
     <string name="dock_refusal_bad_lines">A row is at least one line tall.</string>

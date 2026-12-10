@@ -69,6 +69,7 @@ public enum DockRefusal {
     BAD_TOP_ROW("The top row is one line on one page.", R.string.dock_refusal_top_row),
     TOO_BIG_FOR_TOP("Only a row one line tall on one page fits on top.", R.string.dock_refusal_too_big_for_top),
     AZ_NOT_ON_TOP("The A-Z letters stand in the Dock or beside Home, not on top.", R.string.dock_refusal_az_not_on_top),
+    AZ_ONLY_ON_HOME("The A-Z letters are drawn on Home only.", R.string.dock_refusal_az_only_home),
     BLOCK_TWICE_HERE("The A-Z letters are already in this layout.", R.string.dock_refusal_az_twice),
     BAD_SIDE_ROW("Only the A-Z letters stand beside Home, on one side.", R.string.dock_refusal_side_row),
     /** Arguments: the block's title, where it shows twice (a phrase). The translated words take none. */
