@@ -727,6 +727,18 @@ public class DockLayoutTextTest {
         for (DockLayoutText.Problem problem : result.problems()) assertEquals("bar.home.top", problem.id());
     }
 
+    /** The top row is a Dock row: keys, a group and a divider on its line are kept, as written. */
+    @Test
+    public void theTopRowKeepsKeysGroupsAndDividers() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "apps*8", "bar.home.top", "(esc tab) divider cpu"));
+        DockLayout home = layouts.of(DockLayoutKind.HOME);
+        DockRow top = home.rows().get(StatusItems.topIndex(home));
+        assertEquals(3, top.itemsOf(0).size());
+        assertEquals(1, top.trim(0).groups().size());
+        assertEquals(1, top.trim(0).dividers().size());
+        assertEquals("(esc tab) divider cpu", DockLayoutText.format(layouts, null).get("bar.home.top"));
+    }
+
     /** A divider after the last item is written with the cell it stands before, and comes back. */
     @Test
     public void aDividerAfterTheLastItemIsKept() {

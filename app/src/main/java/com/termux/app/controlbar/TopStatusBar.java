@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
  * The top status bar (#492, board "Home · status on top"), pure: one capsule {@link
  * StatusPlacement#TOP_BAR_DP} tall under Android's status bar, {@link #SIDE_MARGIN_DP} in from
  * each side, the place and its marks at its start and the indicators at its end. It stands while
- * the layout in front has status on top and no keyboard is up. {@link TopStatusBarView} applies these answers.
+ * the layout in front has status on top and no keyboard is up. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
  */
 public final class TopStatusBar {
 

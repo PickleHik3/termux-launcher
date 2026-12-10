@@ -126,3 +126,17 @@ with `)x2` when it is two lines tall (the lines under it are written as they are
 is a divider before the next cell. A row line written with the older pills reads as one-row
 groups, so nothing saved changes meaning. In the model the pill number on an item is read and
 never kept (`DockRow` turns it into a `DockGroup`).
+
+## Amended 2026-12-10: the top row is a Dock row
+
+The developer decided the status bar and the Dock are one Dock, and the top of the screen only a
+place one of its rows stands. The top row takes anything a Dock row of one line on one page takes:
+buttons, Search and the other tools, and status items, with groups and dividers. Not the pinned
+apps yet: their deck (icons over a band of page dots) is taller than the top's line, and how it
+would fit is the developer's to decide. A row dragged onto it by its handle, or given Shows On top
+on its card, swaps with it (the row that stood there comes down where the dragged one was, in both
+keyboard states), and it comes down into the Dock the same way. A button on top does not also
+stand in a Dock row of the same layout; blocks stood once already. The saved format does not
+change: `bar.<kind>.top` carries whatever the row holds. The top row is drawn by the Dock's own
+view standing in the top spot, so nothing is drawn twice
+(`project-docs/active/top-row-is-a-dock-row-2026-12-10.md`).

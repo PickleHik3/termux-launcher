@@ -71,6 +71,13 @@ public final class ControlBarView extends View {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
+        /**
+         * A touch starts on {@code view}: what it runs opens its popovers and menus from there (the
+         * Dock or the top spot both tell the same listener).
+         */
+        default void onTouchedBy(@NonNull ControlBarView view) {
+        }
+
         /** A tap on mark {@code index}, or a slide reaching it. */
         void onMark(int index);
 
@@ -419,6 +426,11 @@ public final class ControlBarView extends View {
     public static final float SIDE_PAD_DP = 6f;
 
     @NonNull private final Listener mListener;
+    /**
+     * Set when this view stands in the top spot: one row, the layout's top row, in a capsule under
+     * Android's status bar ({@link #topSpot}); null for the Dock.
+     */
+    @Nullable private final TopSpot mTopSpot;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     /** The button drawer for the layout's buttons on the grid (ADR 0051). */
@@ -816,8 +828,23 @@ public final class ControlBarView extends View {
     private int mListActionId = View.NO_ID;
 
     public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
+        this(context, listener, false);
+    }
+
+    /**
+     * A view for the top spot: the Dock's own drawing and touch for one row, the top row (fed as a
+     * layout of its own, {@code StatusItems.topAsDock}), in a one-line capsule under Android's
+     * status bar. No deck pages, no morph, no fold row; it wears the Dock's glass ({@link TopSpot}).
+     */
+    @NonNull
+    static ControlBarView topSpot(@NonNull Context context, @NonNull Listener listener) {
+        return new ControlBarView(context, listener, true);
+    }
+
+    private ControlBarView(@NonNull Context context, @NonNull Listener listener, boolean topSpot) {
         super(context);
         mListener = listener;
+        mTopSpot = topSpot ? new TopSpot(this) : null;
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
@@ -897,6 +924,11 @@ public final class ControlBarView extends View {
         setClipToOutline(true);
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
+                if (mTopSpot != null) {
+                    // The top spot is a capsule, round at half its height.
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
+                    return;
+                }
                 // The morph's outline (ControlBarMorph), bottom-anchored inside the bounds: the
                 // glass is laid at the bounds and this clip is all that moves on a morph's frame.
                 float height = outlineHeightPx();
@@ -1060,7 +1092,7 @@ public final class ControlBarView extends View {
 
     /** Whether the folded tabs float next to the bar now (above a row, beside a rail): a Workspace's, shown. */
     private boolean foldFloats() {
-        return mRows != null && mRows.folded() && getVisibility() != GONE;
+        return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
     /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
@@ -1489,7 +1521,8 @@ public final class ControlBarView extends View {
      * stay in Home's two rows (the fold animates them) while the rows marked typing swap in.
      */
     boolean placedTyping() {
-        return mTyping;
+        // The top spot stands only with no keyboard up (TopStatusBar.shown).
+        return mTopSpot == null && mTyping;
     }
 
     // ---- the Dock editor's stage (ADR 0051, DockEditorStage) -------------------------------------
@@ -1844,11 +1877,19 @@ public final class ControlBarView extends View {
      * out over the card ({@link #setAzBandPx}). The rows' band is where buttons take a press; a
      * press beside them falls through to the blocks.
      */
-    private void placeGrid(@NonNull ControlBarRows rows, int width) {
+    /**
+     * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
+     * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
+     */
+    private float gridRowPx(boolean typing, int index) {
+        float px = dp(mButtonRows.gridRowDp(typing, index));
+        return mTopSpot != null && getHeight() > 0 ? Math.min(px, getHeight()) : px;
+    }
+
+    private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         float cardPad = dp(ControlBarPlacement.PAD_DP);
-        float side = dp(SIDE_PAD_DP);
         float left = side;
         float right = width - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
@@ -1859,7 +1900,7 @@ public final class ControlBarView extends View {
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
-        float y = cardPad;
+        float y = startY;
         boolean staged = mButtonRows.staged();
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
@@ -1868,7 +1909,7 @@ public final class ControlBarView extends View {
             // Staged for the editor it stands in its order, its band empty (the letters are the
             // activity's view, not the bar's).
             if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
-            float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
+            float bottom = y + gridRowPx(typing, i);
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
@@ -1932,7 +1973,7 @@ public final class ControlBarView extends View {
             }
             y = bottom;
         }
-        if (!grid.isEmpty()) mButtonsBand.set(left, cardPad, right, y);
+        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, y);
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
@@ -3257,6 +3298,8 @@ public final class ControlBarView extends View {
     /** The state the bar shows now; null for a rail or before its rows are read. */
     @Nullable
     ControlBarMorph.State morphState() {
+        // The top spot is a capsule of its own height: no room to morph, its row centred in it.
+        if (mTopSpot != null) return null;
         ControlBarRows rows = mRows;
         // Before the front is read there is no place: the layout's thickness stands.
         if (rows == null) return null;
@@ -3667,7 +3710,26 @@ public final class ControlBarView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        if (mTopSpot != null) {
+            // The capsule's corner is half its height: the pills nest in it, the glass is that round.
+            setCornerRadiusPx(h / 2f);
+            mTopSpot.dressGlass();
+        }
         place();
+    }
+
+    /** The top spot's own part (glass, standing under the status bar); null for the Dock. */
+    @Nullable
+    TopSpot topSpot() {
+        return mTopSpot;
+    }
+
+    @NonNull
+    @Override
+    public android.view.WindowInsets onApplyWindowInsets(@NonNull android.view.WindowInsets insets) {
+        // The root consumes the system insets before they reach the layers; the top spot reads the window's own.
+        if (mTopSpot != null) mTopSpot.follow();
+        return super.onApplyWindowInsets(insets);
     }
 
     private float dp(float value) {
@@ -3750,8 +3812,15 @@ public final class ControlBarView extends View {
         if (rows == null || width <= 0 || height <= 0) return;
         // Every layout stands on its grid; an empty one places nothing (no room).
         if (placement() == DockPlacement.Case.EMPTY) return;
-        if (mKit.form.isRail()) placeGridRail(rows, width, height);
-        else placeGrid(rows, width);
+        if (mTopSpot != null) {
+            // One row, centred in the capsule, from one end pad to the other.
+            float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
+            placeGrid(rows, width, Math.max(0f, (height - row) / 2f), TopStatusBar.endPadPx(height, mKit.density));
+        } else if (mKit.form.isRail()) {
+            placeGridRail(rows, width, height);
+        } else {
+            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP), dp(SIDE_PAD_DP));
+        }
     }
 
     /** The corner the card's top is drawn with at rest, px. */
@@ -4528,6 +4597,8 @@ public final class ControlBarView extends View {
         mLastRawY = event.getRawY();
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // What the gesture runs anchors its popovers and menus on this view, the Dock or the top spot.
+            mListener.onTouchedBy(this);
             mTouchSpent = false;
             mDownHeld = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
@@ -5221,10 +5292,12 @@ public final class ControlBarView extends View {
         super.onAttachedToWindow();
         mSystemWatch.start();
         readSystemAsks();
+        if (mTopSpot != null) mTopSpot.attached();
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mTopSpot != null) mTopSpot.detached();
         landMorph();
         removeCallbacks(mHold);
         removeCallbacks(mMediaTick);

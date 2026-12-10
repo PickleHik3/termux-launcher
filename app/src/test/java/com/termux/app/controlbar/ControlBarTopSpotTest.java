@@ -1,0 +1,333 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.StatusItems;
+
+import org.junit.After;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The top spot is the Dock's own view showing the layout's top row ({@link ControlBarView#topSpot}):
+ * it stands under the status bar where the chrome layer starts, wears the Dock's glass while shown,
+ * draws the row as the Dock draws any row, and runs a tap as the Dock runs it.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w412dp-h800dp-mdpi")
+public class ControlBarTopSpotTest {
+
+    private static final int BAR_W = 388;
+
+    private final List<String> heard = new ArrayList<>();
+
+    private final ControlBarView.Listener mListener = new ControlBarView.Listener() {
+        @Override public void onMark(int index) { heard.add("mark " + index); }
+        @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
+        @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+        @Override public void onReadingHeld(@NonNull android.graphics.Rect cell, @Nullable ReadingKind glyph) {
+            heard.add("reading " + glyph);
+        }
+        @Override public void onReading(@Nullable ReadingKind glyph) { heard.add("reading " + glyph); }
+        @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+            heard.add("act " + act);
+        }
+        @Override public void onTouchedBy(@NonNull ControlBarView view) { heard.add("touched " + (view.topSpot() != null)); }
+    };
+
+    @NonNull
+    private ControlBarView laidOut(@NonNull Activity activity) {
+        ControlBarView bar = ControlBarView.topSpot(activity, mListener);
+        int height = Math.round(StatusPlacement.TOP_BAR_DP * activity.getResources().getDisplayMetrics().density);
+        bar.measure(View.MeasureSpec.makeMeasureSpec(BAR_W, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        bar.layout(0, 0, BAR_W, height);
+        return bar;
+    }
+
+    /** {@code items} as Home's top row, handed to the top spot as the controller hands it. */
+    private static void showTop(@NonNull ControlBarView bar, @NonNull List<DockItem> items) {
+        DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, items)));
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.HOME));
+    }
+
+    /**
+     * The chrome layer starts below the root's status-bar padding, known only after layout; read at
+     * attach it was 0 and the bar stood the whole padding too low (pong, 12-02).
+     */
+    @Test public void theTopSpotStandsByWhereTheLayerStartsOnceItIsLaidOut() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        Activity activity = controller.get();
+        int rootPadding = 5;
+        FrameLayout root = new FrameLayout(activity);
+        root.setPadding(0, rootPadding, 0, 0);
+        FrameLayout layer = new FrameLayout(activity);
+        root.addView(layer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ControlBarView bar = ControlBarView.topSpot(activity, mListener);
+        layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
+        activity.setContentView(root);
+        controller.setup();
+        ShadowLooper.idleMainLooper();
+
+        int[] at = new int[2];
+        layer.getLocationInWindow(at);
+        assertEquals("the layer starts below the root's padding", rootPadding, at[1], 0);
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals("placed from where the layer stands, not from 0",
+            TopStatusBar.topInLayerPx(0, 0, at[1], density), bar.getTranslationY(), 0f);
+    }
+
+    /** The glass the Dock's service grants is the background, a capsule; none grants nothing. */
+    @Test public void theTopSpotWearsTheDocksGlass() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        final Drawable glass = new ColorDrawable(0x80FFFFFF);
+        final Drawable[] grant = {glass};
+        final float[] radius = {-1f};
+        spot.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                radius[0] = radiusPx;
+                return grant[0];
+            }
+
+            @Override public void letGo(@NonNull View anchor) {}
+        });
+        spot.show(false);
+        assertFalse(spot.wearsGlass());
+        assertNull(bar.getBackground());
+        spot.show(true);
+        assertTrue(spot.wearsGlass());
+        assertSame(glass, bar.getBackground());
+        assertEquals("a capsule: round at half its height", bar.getHeight() / 2f, radius[0], 0f);
+        grant[0] = null;
+        spot.dressGlass();
+        assertFalse(spot.wearsGlass());
+        assertNull(bar.getBackground());
+    }
+
+    /** Hiding the top spot (nothing on top, a keyboard up, the Dock away) lets its glass go, once. */
+    @Test public void hidingTheTopSpotLetsItsGlassGo() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        final int[] letGo = {0};
+        spot.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return new ColorDrawable(0x80FFFFFF);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                letGo[0]++;
+            }
+        });
+        spot.show(false);
+        spot.show(true);
+        int before = letGo[0];
+        spot.show(false);
+        assertEquals(before + 1, letGo[0]);
+        assertFalse(spot.wearsGlass());
+        spot.show(false);
+        assertEquals(before + 1, letGo[0]);
+    }
+
+    /** A tap on a reading in the top row runs what a tap on it in the Dock runs. */
+    @Test public void aTapOnAReadingRunsWhatTheDocksRuns() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockItem cpu = DockItem.block(DockBlock.CPU, cells - 1, 1);
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2), cpu));
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), cells).span(cpu);
+        float x = (span.from + span.to) / 2f;
+        float y = bar.getHeight() / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        bar.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        bar.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertTrue("the reading opened: " + heard, heard.contains("reading CPU"));
+    }
+
+    private static float dpOf(@NonNull Activity activity, float dp) {
+        return dp * activity.getResources().getDisplayMetrics().density;
+    }
+
+    /** Each value text drawn, with where its middle stands. */
+    private static final class Recording extends Canvas {
+        final List<String> texts = new ArrayList<>();
+        final List<Float> middles = new ArrayList<>();
+
+        Recording(Bitmap bitmap) {
+            super(bitmap);
+        }
+
+        @Override public void drawText(@NonNull String text, float x, float y, @NonNull Paint paint) {
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            texts.add(text);
+            middles.add(y + (metrics.ascent + metrics.descent) / 2f);
+            super.drawText(text, x, y, paint);
+        }
+
+        @Override public void drawText(@NonNull String text, int start, int end, float x, float y,
+                                       @NonNull Paint paint) {
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            texts.add(text.substring(start, end));
+            middles.add(y + (metrics.ascent + metrics.descent) / 2f);
+            super.drawText(text, start, end, x, y, paint);
+        }
+    }
+
+    @After public void plainFontScale() {
+        RuntimeEnvironment.setFontScale(1f);
+    }
+
+    /**
+     * Classic's readings in the top row are one line: the glyph with its number beside it, at every
+     * value (Memory at 63% stacked on pong, 12-10).
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void classicReadingsStandOnOneLineAtEveryValue() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        showTop(bar, Arrays.asList(
+            DockItem.block(DockBlock.CPU, cells - 3, 1),
+            DockItem.block(DockBlock.MEMORY, cells - 2, 1),
+            DockItem.block(DockBlock.WEATHER, cells - 1, 1)));
+        bar.setStatusStyle(false);
+        float middle = bar.getHeight() / 2f;
+        List<String> stacked = new ArrayList<>();
+        for (int value : new int[] {5, 63, 88, 100}) {
+            ReadingGlyphs glyphs = new ReadingGlyphs();
+            glyphs.update(value, value, value, false, "31°");
+            bar.setReadingGlyphs(glyphs);
+            Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
+            bar.draw(canvas);
+            assertEquals("each reading drew its whole number at " + value,
+                Arrays.asList(value + "%", value + "%", "31°"), canvas.texts);
+            for (int i = 0; i < canvas.texts.size(); i++) {
+                float off = canvas.middles.get(i) - middle;
+                if (Math.abs(off) > 1.5f) stacked.add(canvas.texts.get(i) + " (" + off + "px off the line)");
+            }
+        }
+        assertEquals("every number stands beside its glyph", "[]", stacked.toString());
+    }
+
+    /**
+     * In a cramped cell a full reading loses its "%" before its number: in the shipped ten cells at
+     * a font scale of 1.15 "100%" does not fit beside its glyph even at the least size, "100" does.
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void aCrampedReadingDropsItsUnitBeforeItsNumber() {
+        RuntimeEnvironment.setFontScale(1.15f);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        showTop(bar, Arrays.asList(
+            DockItem.block(DockBlock.CPU, cells - 2, 1),
+            DockItem.block(DockBlock.MEMORY, cells - 1, 1)));
+        bar.setStatusStyle(false);
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(100, 63, 100, false, null);
+        bar.setReadingGlyphs(glyphs);
+        Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
+        bar.draw(canvas);
+        assertEquals("the full reading keeps its number, the one that fits keeps its unit",
+            "[100, 63%]", canvas.texts.toString());
+        float middle = bar.getHeight() / 2f;
+        for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
+    }
+
+    /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */
+    @Test public void aKeyOnTheTopRowIsTappedAsInTheDock() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        showTop(bar, Arrays.asList(
+            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0),
+            DockItem.block(DockBlock.CPU, DockLayout.DEFAULT_CELLS - 1, 1)));
+        bar.setKeyTarget(true);
+        int cells = DockLayout.DEFAULT_CELLS;
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), cells)
+            .span(DockItem.block(DockBlock.CPU, 0, 1));
+        float x = (span.from + span.to) / 2f;
+        float y = bar.getHeight() / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        bar.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        bar.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertTrue("the touch began on top: " + heard, heard.contains("touched true"));
+        boolean sent = false;
+        for (String h : heard) sent |= h.startsWith("act ") && h.contains("esc");
+        assertTrue("esc was sent: " + heard, sent);
+    }
+
+    /**
+     * A Workspace's top row stands centred in the capsule and inside it, as Home's does: the top
+     * spot has no Dock room to stand in (review of 12-10).
+     */
+    @Test public void aWorkspacesTopRowStandsCentredInTheCapsule() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // A Workspace's reading on top.
+        ControlBarView workspace = laidOut(activity);
+        DockItem cpu = DockItem.block(DockBlock.CPU, 0, 1);
+        DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
+        workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
+            Collections.<ControlBarFront.Window>emptyList(), -1L)));
+        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
+        float pad = TopStatusBar.endPadPx(workspace.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
+            DockLayout.DEFAULT_CELLS).span(cpu);
+        float x = (span.from + span.to) / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        workspace.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, workspace.getHeight() / 2f, 0));
+        android.graphics.Rect cell = workspace.readingCell();
+        assertTrue("inside the capsule: " + cell, cell.top >= 0 && cell.bottom <= workspace.getHeight());
+        assertEquals("centred: " + cell, workspace.getHeight() / 2f, cell.exactCenterY(), 1.5f);
+        workspace.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, x, 0, 0));
+    }
+
+}

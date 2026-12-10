@@ -44,12 +44,19 @@ public final class StatusItems {
         }
     }
 
-    /** Whether {@code row} may be the top row: one line, one page, status items only, none an older form. */
+    /**
+     * Whether {@code row} may be the top row: one line on one page, as any Dock row of that size,
+     * with no A-Z strip and no older status form (those load as items before they reach here).
+     */
     public static boolean fitsTop(@NonNull DockRow row) {
-        if (row.lines() != 1 || row.pages().size() != 1) return false;
+        if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip()) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
-            if (block == null || !block.isStatus() || block.isLegacyStatus()) return false;
+            // The pinned apps' deck is taller than the top's line (its icons and page dots).
+            if (block != null && (block == DockBlock.AZ || block == DockBlock.PINNED_APPS
+                || block.isLegacyStatus())) {
+                return false;
+            }
         }
         return true;
     }
@@ -67,6 +74,19 @@ public final class StatusItems {
     public static List<DockItem> top(@Nullable DockLayout layout) {
         int index = topIndex(layout);
         return index < 0 ? Collections.<DockItem>emptyList() : layout.rows().get(index).itemsOf(0);
+    }
+
+    /**
+     * {@code layout}'s top row as a layout of its own, the row an ordinary one ({@code ALWAYS}), so
+     * the top spot draws it as the Dock draws any row; null when the top row is missing or empty.
+     */
+    @Nullable
+    public static DockLayout topAsDock(@Nullable DockLayout layout) {
+        int index = topIndex(layout);
+        if (index < 0) return null;
+        DockRow top = layout.rows().get(index);
+        if (top.itemsOf(0).isEmpty()) return null;
+        return layout.withRows(Collections.singletonList(top.withShow(DockRow.Show.ALWAYS)));
     }
 
     /**

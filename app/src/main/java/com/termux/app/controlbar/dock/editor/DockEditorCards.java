@@ -239,11 +239,11 @@ public final class DockEditorCards {
     private static void rowCard(@NonNull Context context, @NonNull ViewGroup holder,
                                 @NonNull DockEditorController controller) {
         DockRow row = controller.selectedRow();
-        // The top row has nothing to choose: it shows at the top of Home while it holds anything.
+        // The top row is a Dock row standing on top: choosing another Shows brings it down whole.
         boolean top = row != null && row.isTop();
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(
             top ? R.string.dock_editor_card_top_row : R.string.dock_editor_card_row));
-        if (row == null || top) return;
+        if (row == null) return;
         LinearLayout shows = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_shows), true);
         DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_always),
             row.show() == DockRow.Show.ALWAYS, v -> controller.setShow(DockRow.Show.ALWAYS));
@@ -251,6 +251,10 @@ public final class DockEditorCards {
             row.show() == DockRow.Show.KEYBOARD_DOWN, v -> controller.setShow(DockRow.Show.KEYBOARD_DOWN));
         DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_while_typing),
             row.show() == DockRow.Show.TYPING, v -> controller.setShow(DockRow.Show.TYPING));
+        DockEditorLook.chip(context, shows, context.getString(R.string.dock_editor_show_top),
+            top, v -> controller.setShow(DockRow.Show.TOP));
+        // The top row is one page: it has no page choices.
+        if (top) return;
         LinearLayout every = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_every_page), true);
         DockEditorLook.chip(context, every, context.getString(R.string.dock_editor_off), !row.everyPage(),
             v -> controller.setEveryPage(false));

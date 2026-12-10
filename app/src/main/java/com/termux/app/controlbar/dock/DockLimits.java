@@ -71,8 +71,12 @@ public final class DockLimits {
         AZ_NEEDS_APPS,
         /** A block shows twice at once: in one keyboard state, on one page. The Dock has one of each. */
         BLOCK_TWICE,
-        /** The top row holds something that is not a status item, has a second page or line, or there are two. */
+        /** The top row has a second page or line, holds the A-Z strip, or there are two. */
         BAD_TOP_ROW,
+        /** The pinned apps stand on the top row: their deck is taller than its line. */
+        PINS_ON_TOP,
+        /** A button on the top row stands in a row of the Dock too: each item stands once. */
+        BUTTON_TWICE,
         /** A button name that a line cannot carry. */
         BAD_NAME,
         /** A named button that is not the definition of its name. */
@@ -208,7 +212,11 @@ public final class DockLimits {
                 case AZ_NOT_ALONE:
                     return "The A-Z strip is a row of its own, on one page.";
                 case BAD_TOP_ROW:
-                    return "The top row is one row on one page, and holds status items only.";
+                    return "The top row is one line on one page.";
+                case PINS_ON_TOP:
+                    return "The pinned apps are too tall for the top row.";
+                case BUTTON_TWICE:
+                    return "That button already stands in the Dock.";
                 case BAD_NAME:
                     return "A button's name uses lower case letters, digits, _ and - and is not a block's name.";
                 case NAME_MISMATCH:
@@ -349,7 +357,9 @@ public final class DockLimits {
             }
             if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
             if (row.isTop()) {
-                if (tops++ > 0 || !StatusItems.fitsTop(row)) {
+                if (row.holds(DockBlock.PINNED_APPS)) {
+                    out.add(new Problem(kind, Reason.PINS_ON_TOP, r, NONE, NONE, null));
+                } else if (tops++ > 0 || !StatusItems.fitsTop(row)) {
                     out.add(new Problem(kind, Reason.BAD_TOP_ROW, r, NONE, NONE, null));
                 }
             }
@@ -374,6 +384,34 @@ public final class DockLimits {
             }
         }
         collectBlocksTwice(layout, kind, out);
+        collectButtonsTwice(layout, kind, out);
+    }
+
+    /**
+     * A button on the top row that also stands in a row of the Dock: an item stands once across
+     * the two (the Dock's own rows may still repeat a key, one for each keyboard state).
+     */
+    private static void collectButtonsTwice(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
+                                            @NonNull List<Problem> out) {
+        int top = StatusItems.topIndex(layout);
+        if (top < 0) return;
+        List<DockItem> onTop = layout.rows().get(top).itemsOf(0);
+        if (onTop.isEmpty()) return;
+        for (int r = 0; r < layout.rows().size(); r++) {
+            if (r == top) continue;
+            for (List<DockItem> page : layout.rows().get(r).pages()) {
+                for (DockItem item : page) {
+                    DockButton button = item.button();
+                    if (button == null) continue;
+                    for (DockItem there : onTop) {
+                        if (button.equals(there.button())) {
+                            out.add(new Problem(kind, Reason.BUTTON_TWICE, top, NONE, NONE, button.name()));
+                            return;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -505,7 +543,7 @@ public final class DockLimits {
                                     @NonNull List<Problem> out) {
         DockTrim trim = row.trim(page);
         if (trim.isEmpty()) return;
-        boolean none = row.isTop() || row.isAzStrip();
+        boolean none = row.isAzStrip();
         List<DockItem> items = row.pages().get(page);
         List<DockGroup> groups = trim.groups();
         for (int g = 0; g < groups.size(); g++) {
