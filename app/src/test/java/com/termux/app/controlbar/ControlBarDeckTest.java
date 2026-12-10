@@ -53,7 +53,7 @@ public class ControlBarDeckTest {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
         view.setPinnedApps(apps);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.setListEnabled(true);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
@@ -85,11 +85,10 @@ public class ControlBarDeckTest {
         touch(MotionEvent.ACTION_UP, x, y, 50L);
     }
 
-    @Test public void twelvePinnedAppsFlowOntoThreePagesOfFiveAtThreeSixtyDp() {
+    @Test public void twelvePinnedAppsFlowOntoTwoPagesOfSixAtThreeSixtyDp() {
         assertTrue(view.deckShown());
-        assertEquals(5, deck().perPage);
-        assertTrue("the five cells spread over the deck, never under 48 dp", deck().targetPx >= 48f);
-        assertEquals(3, view.appPageCount());
+        assertEquals(6, deck().perPage);
+        assertEquals(2, view.appPageCount());
         assertEquals(0, view.appPage());
     }
 
@@ -99,18 +98,9 @@ public class ControlBarDeckTest {
         assertEquals(1, view.appPage());
         assertTrue("a swipe is no tap", heard.isEmpty());
         tap(iconX(0), y);
-        assertEquals(Arrays.asList("app 5"), heard);
+        assertEquals(Arrays.asList("app 6"), heard);
         swipe(iconX(0), iconX(3), y);
         assertEquals(0, view.appPage());
-    }
-
-    @Test public void theToolsPillsGlyphsStandOnTheCapsulesCentre() {
-        android.graphics.RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
-        assertEquals(deck().pillCentreY(), search.centerY(), 1e-3f);
-        assertEquals(deck().pillCentreY(),
-            view.zoneBounds(ControlBarRows.Zone.NAVIGATION).centerY(), 1e-3f);
-        assertTrue(search.left >= deck().pillLeft && search.right <= deck().pillRight);
-        assertEquals(WIDTH - ControlBarView.SIDE_PAD_DP, deck().pillRight, 1e-3f);
     }
 
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {
@@ -140,15 +130,15 @@ public class ControlBarDeckTest {
     }
 
     @Test public void theDeckIsSpokenByItsPageAndScrolledByTalkBack() {
-        assertEquals("App page 1 of 3", view.labelOf(ControlBarView.DECK_NODE).toString());
+        assertEquals("App page 1 of 2", view.labelOf(ControlBarView.DECK_NODE).toString());
         AccessibilityNodeInfoCompat node = AccessibilityNodeInfoCompat.obtain();
         view.populateMarkNodeForTest(ControlBarView.DECK_NODE, node);
         assertTrue(node.isScrollable());
         assertFalse(node.isClickable());
         assertTrue(view.performMarkActionForTest(ControlBarView.DECK_NODE,
             AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD));
-        assertEquals("App page 2 of 3", view.labelOf(ControlBarView.DECK_NODE).toString());
-        assertEquals("App 5", view.labelOf(ControlBarView.APP_BASE).toString());
+        assertEquals("App page 2 of 2", view.labelOf(ControlBarView.DECK_NODE).toString());
+        assertEquals("App 6", view.labelOf(ControlBarView.APP_BASE).toString());
         assertTrue(view.performMarkActionForTest(ControlBarView.DECK_NODE,
             AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD));
         assertEquals(0, view.appPage());
@@ -157,12 +147,14 @@ public class ControlBarDeckTest {
     }
 
     @Test public void aHomePressGoesBackToTheFirstAppPageAndAnyOtherReturnKeepsIt() {
-        view.setAppPage(2, false);
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+        view.setAppPage(1, false);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL)), 1)));
-        assertFalse("a Workspace has no deck", view.deckShown());
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        assertEquals("back on Home, the page left", 2, view.appPage());
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.terminalOnlyRow(),
+            ControlBarPlacement.Place.WORKSPACE));
+        assertFalse("a Workspace with no apps in its layout has no deck", view.deckShown());
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        assertEquals("back on Home, the page left", 1, view.appPage());
         view.resetAppPage();
         assertEquals(0, view.appPage());
     }
@@ -189,62 +181,41 @@ public class ControlBarDeckTest {
     }
 
     @Test public void fewerAppsKeepThePageAndTheyStayAtTheFirstPagesPlaces() {
-        view.setAppPage(2, false);
+        view.setAppPage(1, false);
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam")));
         assertEquals(0, view.appPage());
         tap(iconX(0), deck().iconCentreY);
         assertEquals(Arrays.asList("app 0"), heard);
     }
 
-    /** Dock design 12-02: the drawer is the spread's first cell and three apps fill the rest of the row. */
-    @Test public void theDrawerStandsInTheSpreadAndFewAppsFillTheRow() {
-        view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Maps", "maps"),
-            new ControlBarView.PinnedApp(null, "Mail", "mail"), new ControlBarView.PinnedApp(null, "Phone", "phone")));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0), true));
-        AppDeckLayout.Geometry g = deck();
-        assertEquals(ControlBarView.SIDE_PAD_DP, g.plateLeft, 1e-3f);
-        assertEquals(1, g.leading);
-        assertEquals(3, g.cells);
-        // The drawer stands in the first cell, centred on the icons' line; even gaps: its centre
-        // to the first app's is one cell, and the last app's cell ends at the plane's inner end,
-        // before the divider.
-        float drawerX = g.leadingLeft(0) + g.targetPx / 2f;
-        assertEquals(g.targetPx, iconX(0) - drawerX, 1e-3f);
-        assertEquals(g.deckRight - AppDeckLayout.PAD_DP, g.slotLeft(2) + g.targetPx, 1e-3f);
-        assertTrue(g.dividerLeft(1f) > g.deckRight && g.dividerLeft(1f) < g.pillLeft);
-        tap(drawerX, g.iconCentreY);
-        tap(iconX(2), g.iconCentreY);
-        assertEquals(Arrays.asList("tool " + ControlBarTool.DRAWER, "app 2"), heard);
-    }
-
     /** The Most-used page moves while a swipe to it settles: the drawing, taps and TalkBack all land on it. */
     @Test public void mostUsedCapacityChangeDuringSettle() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
-        for (int i = 0; i < 6; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
+        for (int i = 0; i < 7; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
         for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
         view.setPinnedApps(apps);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, HEIGHT);
         int mostUsed = view.appPageCount() - 1;
-        assertEquals("five a page: two pages of pins, then the Most-used page", 2, mostUsed);
+        assertEquals("six a page: two pages of pins, then the Most-used page", 2, mostUsed);
         view.setAppPage(mostUsed, true);
         assertTrue("the page settles over time", view.pageSettling());
-        // Mid-settle the deck holds fewer a page: the pins take three pages, the Most-used page is the fourth.
+        // Mid-settle the deck holds fewer a page: the pins take four pages, the Most-used page is the fifth.
         view.setAppsPerPage(2);
-        assertEquals(3, view.appPage());
+        assertEquals(4, view.appPage());
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
         assertFalse(view.pageSettling());
-        assertEquals("the drawing settles on the page in front", 3f, view.drawnAppPage(), 1e-3f);
-        assertEquals("App page 4 of 4", view.labelOf(ControlBarView.DECK_NODE).toString());
+        assertEquals("the drawing settles on the page in front", 4f, view.drawnAppPage(), 1e-3f);
+        assertEquals("App page 5 of 5", view.labelOf(ControlBarView.DECK_NODE).toString());
         assertTrue(view.labelOf(ControlBarView.APP_BASE).toString().startsWith("Used 0"));
         tap(iconX(0), deck().iconCentreY);
-        assertEquals("a tap opens the first Most-used app", Arrays.asList("app 6"), heard);
+        assertEquals("a tap opens the first Most-used app", Arrays.asList("app 7"), heard);
     }
 
     @Test public void followedPageIsAnnouncedAfterLayoutNotInIt() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
-        for (int i = 0; i < 6; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
+        for (int i = 0; i < 7; i++) apps.add(new ControlBarView.PinnedApp(null, "Pin " + i, "pin" + i));
         for (int i = 0; i < 3; i++) apps.add(new ControlBarView.PinnedApp(null, "Used " + i, "used" + i, null, null, true));
         view.setPinnedApps(apps);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),

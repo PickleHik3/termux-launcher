@@ -126,7 +126,7 @@ public class ControlBarRideParityTest {
             for (ControlBarForm form : new ControlBarForm[] {ControlBarForm.ONE_ROW, ControlBarForm.TWO_ROWS}) {
                 for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
                     ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
-                    for (float rows : new float[] {0f, 44f, 88f}) {
+                    for (float rows : new float[] {52f, 96f, 140f}) {
                         // The layout's room and the morph's outline are one number.
                         int laidOut = Math.round(ControlBarPlacement.thicknessDp(form, place, false, true, rows)
                             * density);

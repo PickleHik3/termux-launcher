@@ -14390,7 +14390,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wantHost = lettersShown && edge != PlaceLayout.Edge.BOTTOM;
         // Under Terl at the bottom, the letters are a row of the bar's card (its own view).
         boolean joined = terlAzJoinsBar();
-        if (mControlBar != null) mControlBar.setAzRowWanted(joined);
         // Riding a row that is itself off the dock, the index is one of two bars on a shared
         // plank: its own capsule goes, the plank's glass is the one sheet under both of them.
         boolean onPlank = wantHost && mDock.offDockPlankElements(layout, edge).contains(Element.AZ);
@@ -42217,8 +42216,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
         mDockLayoutsListener = layouts -> {
             if (mControlBar != null) {
-                mControlBar.setDockLayouts(layouts,
-                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this).shipped());
+                mControlBar.setDockLayouts(layouts);
             }
         };
         dockLayouts.addListener(mDockLayoutsListener);
@@ -42250,7 +42248,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
+        mControlBar.setDockLayouts(dockLayouts.current());
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override
@@ -42283,6 +42281,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setNotificationsOpener(this::openDockNotifications);
+        // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
+        mControlBar.setKeyboardToggle(() -> {
+            if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+        });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
@@ -42314,8 +42316,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.controlbar.dock.DockLayoutStore dockStore =
                         com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this);
                     dockStore.refresh();
-                    // The derived layouts may change under a user's own: which rows are buttons follows.
-                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current(), dockStore.shipped());
+                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current());
                 });
             }
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -42525,7 +42526,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
                 mControlBar == null || mControlBar.statusInDock(),
-                mControlBar == null ? 0f : mControlBar.buttonRowsDp(keyboardUp)) * density));
+                mControlBar == null ? Float.NaN : mControlBar.layoutDp(keyboardUp)) * density));
     }
 
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */
@@ -42749,7 +42750,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
-     * widget keeps its cell below the bar. Set once per arrangement or place change.
+     * widget keeps its cell below the bar; a Workspace's windows likewise clear its own bar while it stands. Set
+     * once per arrangement, place or keyboard change.
      */
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
@@ -42757,7 +42759,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int band = 0;
         int pageTop = 0;
         android.view.WindowInsets insets = wall.getRootWindowInsets();
-        if (insets != null && mControlBar != null && mControlBar.topHeld()) {
+        boolean homeBar = mControlBar != null && mControlBar.topHeld();
+        boolean workspaceBar = mControlBar != null && mControlBar.workspaceTopHeld();
+        if (insets != null && (homeBar || workspaceBar)) {
             int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
             // The status bar as it shows, as the top bar itself reads it (TopStatusBarView.follow).
@@ -42769,13 +42773,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             wall.getLocationInWindow(at);
             pageTop = at[1] + wall.getPaddingTop();
         }
+        int barClear = com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop);
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
-            .homeTopInsetPx(mHomeOwnTopInsetPx, band, pageTop));
+            .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
+        // A Workspace's windows start under its own bar, keyboard up or down: the bar steps aside
+        // while typing, the windows' room stays.
+        if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBar ? band : 0);
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
         // Only while Terl's control bar (and so its top bar) is installed.
         mPaneWallController.wall().setAssistantBarClearPx(
-            com.termux.app.wall.PageTopInset.assistantBarClearPx(mControlBar != null,
-                com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop)));
+            com.termux.app.wall.PageTopInset.assistantBarClearPx(mControlBar != null, homeBar ? barClear : 0));
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */

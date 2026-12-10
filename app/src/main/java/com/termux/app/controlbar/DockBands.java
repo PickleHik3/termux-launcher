@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * How tall the Dock's bands are and how big the Pinned apps grow in them (spec "Rows × columns and
  * tall items"): the one policy the measure pass ({@link DockPlacement#gridDp},
- * {@link DockButtonRows#layoutDp}, {@link DockButtonRows#heightDp}), the placing pass
+ * {@link DockButtonRows#layoutDp}), the placing pass
  * ({@code ControlBarView.placeGrid}) and the editor's stage all read, so the room a band is given
  * is the room it is drawn in.
  *
@@ -33,7 +33,7 @@ public final class DockBands {
 
     /**
      * One band's height on the grid, dp: a band of buttons takes its lines at the layout's row
-     * height; a band holding a block takes that block's own height as the fixed rows give it (the
+     * height; a band holding a block takes that block's own height (the
      * app deck the Home app row's, the A–Z strip its letters' row, the place chip, marks and
      * readings the status row's), the tallest when it holds several, and a band of more than one
      * line never less than its lines. {@code place} is the Dock's: its top row's height is its own

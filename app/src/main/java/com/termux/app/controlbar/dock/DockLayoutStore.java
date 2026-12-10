@@ -154,8 +154,20 @@ public final class DockLayoutStore {
             lines = new LinkedHashMap<>();
         }
         String format = lines.remove(FORMAT_KEY);
+        if (newSetsDue(shipped)) {
+            // Every Dock becomes its new set once (spec dock-defaults-2026-12-10): the saved ones go.
+            // Marked done only once they went: a failed write tries again at the next start.
+            try {
+                if (!lines.isEmpty()) storage.write(new LinkedHashMap<String, String>());
+                lines = new LinkedHashMap<>();
+                format = FORMAT;
+                shipped.newSetsAdopted();
+            } catch (RuntimeException e) {
+                warn("the saved layouts could not be replaced by the new sets: " + e);
+            }
+        }
         mLines = lines;
-        mCurrent = DockLayoutDefaults.shipped(true, false, false);
+        mCurrent = StatusItems.withTopRows(DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
         mSwitches = switchesNow();
         rebuild();
         if (!FORMAT.equals(format) && !lines.isEmpty()) migrate(format == null);
@@ -200,6 +212,15 @@ public final class DockLayoutStore {
         }
     }
 
+    /** Whether the source owes the one-time step for the new default Docks; false when it cannot tell. */
+    private static boolean newSetsDue(@NonNull DockShippedLayouts.Source shipped) {
+        try {
+            return shipped.newSetsDue();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** The marker last written with the lines; null until a save. */
     @Nullable private String mMarker;
 
@@ -234,13 +255,10 @@ public final class DockLayoutStore {
         return out;
     }
 
-    /**
-     * {@code home} as shipped on this install: the status row without the readings the older
-     * switches turned off, and standing where status stood ({@link StatusItems#placed}).
-     */
+    /** {@code layout} as shipped on this install: its status without the readings the older switches turned off. */
     @NonNull
-    private DockLayout shippedHome(@NonNull DockLayout home) {
-        List<DockRow> rows = new ArrayList<>(home.rows());
+    private DockLayout shippedLayout(@NonNull DockLayout layout) {
+        List<DockRow> rows = new ArrayList<>(layout.rows());
         boolean changed = false;
         for (int r = 0; r < rows.size(); r++) {
             DockRow row = rows.get(r);
@@ -250,16 +268,7 @@ public final class DockLayoutStore {
             rows.set(r, row.withPage(0, kept));
             changed = true;
         }
-        DockLayout out = changed ? home.withRows(rows) : home;
-        String place = null;
-        try {
-            place = mShipped.statusPlace();
-        } catch (RuntimeException ignored) {
-            // The place cannot be told: the row stays in the Dock.
-        }
-        if (place == null) return StatusItems.withTopRow(out);
-        String at = StatusPlacement.of(place);
-        return StatusItems.withTopRow(StatusItems.placed(out, StatusPlacement.TOP.equals(at), StatusPlacement.HIDDEN.equals(at)));
+        return changed ? layout.withRows(rows) : layout;
     }
 
     /** The app's one store, shared by every reader in the process so none holds a different copy. */
@@ -444,26 +453,30 @@ public final class DockLayoutStore {
 
     private static boolean differs(@NonNull DockLayoutKind kind, @NonNull DockLayouts layouts,
                                    @NonNull DockLayouts shipped) {
-        // Home is the same with or without its empty top row: lines read from a file carry none.
-        if (kind == DockLayoutKind.HOME) {
+        // A layout is the same with or without its empty top row: lines read from a file carry none.
+        if (kind != DockLayoutKind.LINUX_APPS) {
             return !StatusItems.withTopRow(layouts.of(kind)).equals(StatusItems.withTopRow(shipped.of(kind)));
         }
-        if (kind != DockLayoutKind.LINUX_APPS) return !layouts.of(kind).equals(shipped.of(kind));
         DockLayout own = layouts.ownLinuxApps();
         DockLayout shippedOwn = shipped.ownLinuxApps();
-        return own == null ? shippedOwn != null : !own.equals(shippedOwn);
+        return own == null ? shippedOwn != null
+            : shippedOwn == null || !StatusItems.withTopRow(own).equals(StatusItems.withTopRow(shippedOwn));
     }
 
     @NonNull
     private DockLayouts shippedLayouts() {
         try {
             DockLayouts layouts = mShipped.layouts();
-            DockLayout home = layouts.of(DockLayoutKind.HOME);
-            DockLayout placed = shippedHome(home);
-            return placed == home ? layouts : layouts.with(DockLayoutKind.HOME, placed);
+            for (DockLayoutKind kind : DockLayoutKind.values()) {
+                if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) continue;
+                DockLayout layout = layouts.of(kind);
+                DockLayout shipped = shippedLayout(layout);
+                if (shipped != layout) layouts = layouts.with(kind, shipped);
+            }
+            return StatusItems.withTopRows(layouts);
         } catch (RuntimeException e) {
             warn("the shipped layouts could not be derived: " + e);
-            return DockLayoutDefaults.shipped(true, false, false);
+            return StatusItems.withTopRows(DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
         }
     }
 
@@ -518,11 +531,8 @@ public final class DockLayoutStore {
                 DockLayout split = StatusItems.split(stored, shown);
                 if (split != stored) layouts = layouts.with(kind, split);
             }
-            // Home always holds its top row, last: the editor's board drops status items into it.
-            DockLayout home = layouts.of(DockLayoutKind.HOME);
-            DockLayout topped = StatusItems.withTopRow(home);
-            if (topped != home) layouts = layouts.with(DockLayoutKind.HOME, topped);
-            mCurrent = layouts;
+            // Every layout holds its top row, last: the editor's board drops status items into it.
+            mCurrent = StatusItems.withTopRows(layouts);
             mProblems = Collections.emptyList();
         } else {
             mCurrent = shipped;

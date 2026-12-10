@@ -1190,7 +1190,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     /**
      * Where status stands: the stored place, anything unknown read as the dock. An install that
      * never chose one keeps what its Reading switch said ({@link #isTerlBarReadingShown}: off is
-     * hidden, on the dock), and that place is written down on this first read, so the settings
+     * hidden, on the top), and that place is written down on this first read, so the settings
      * registry ({@code launcherctl config get bar.status_place}) reads the place the screen shows.
      */
     @NonNull
@@ -1202,7 +1202,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 || TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)
                 ? place : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK;
         }
-        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK
+        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_TOP
             : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
         if (mSharedPreferences != null) {
             mSharedPreferences.edit()

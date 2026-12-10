@@ -76,8 +76,8 @@ final class SettingAliases implements SettingAdapter {
             if (Boolean.parseBoolean(on)) {
                 String last = store.getString(TERMUX_APP.KEY_TERL_BAR_STATUS_LAST);
                 store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
-                    TERMUX_APP.TERL_BAR_STATUS_TOP.equals(last) ? TERMUX_APP.TERL_BAR_STATUS_TOP
-                        : TERMUX_APP.TERL_BAR_STATUS_DOCK);
+                    TERMUX_APP.TERL_BAR_STATUS_DOCK.equals(last) ? TERMUX_APP.TERL_BAR_STATUS_DOCK
+                        : TERMUX_APP.TERL_BAR_STATUS_TOP);
             } else {
                 store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, place);
                 store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.TERL_BAR_STATUS_HIDDEN);
@@ -98,7 +98,7 @@ final class SettingAliases implements SettingAdapter {
         String stored = store.getString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE);
         if (stored == null) {
             return store.getBoolean(TERMUX_APP.KEY_TERL_BAR_READING, TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING)
-                ? TERMUX_APP.TERL_BAR_STATUS_DOCK : TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
+                ? TERMUX_APP.TERL_BAR_STATUS_TOP : TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
         }
         String place = stored.trim().toLowerCase(java.util.Locale.ROOT);
         return TERMUX_APP.TERL_BAR_STATUS_TOP.equals(place) || TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)

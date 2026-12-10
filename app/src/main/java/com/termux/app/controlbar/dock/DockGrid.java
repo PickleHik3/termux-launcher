@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +56,10 @@ public final class DockGrid {
     private final float mStart;
     private final float mGap;
     private final float mCellSize;
+    /** Each cell's start, when the cells differ in length ({@link #squeezed}); null when even. */
+    @Nullable private final float[] mFrom;
+    /** Each cell's length, beside {@link #mFrom}. */
+    @Nullable private final float[] mSize;
 
     /**
      * @param start the row's start along its axis, px
@@ -68,20 +73,72 @@ public final class DockGrid {
         float axis = Math.max(0f, end - start);
         mGap = cells < 2 ? Math.max(0f, gap) : Math.min(Math.max(0f, gap), axis / (cells - 1));
         mCellSize = cells < 1 ? 0f : Math.max(0f, (axis - mGap * (cells - 1)) / cells);
+        mFrom = null;
+        mSize = null;
     }
 
-    /** The size of one cell along the axis, px. */
+    private DockGrid(float start, float gap, float cellSize, @NonNull float[] from, @NonNull float[] size) {
+        mStart = start;
+        mGap = gap;
+        mCellSize = cellSize;
+        mFrom = from;
+        mSize = size;
+    }
+
+    /**
+     * A rail column's grid, its cells as long as they need: {@code minPx[cell]} is the least a cell
+     * takes (a glyph's room; 0 for a cell that gives, an empty one or an app deck's). Even cells when
+     * every one is long enough already. Else each cell gets its least and the cells that give share
+     * what is left; when the least alone does not fit, every cell is that least in proportion and
+     * the cells that give get none.
+     */
+    @NonNull
+    public static DockGrid squeezed(float start, float end, float gap, @NonNull float[] minPx) {
+        int cells = minPx.length;
+        DockGrid even = new DockGrid(start, end, gap, cells);
+        float most = 0f;
+        float least = 0f;
+        int giving = 0;
+        for (float min : minPx) {
+            float m = Math.max(0f, min);
+            most = Math.max(most, m);
+            least += m;
+            if (m == 0f) giving++;
+        }
+        if (cells < 2 || even.mCellSize >= most || least <= 0f) return even;
+        float room = Math.max(0f, end - start) - even.mGap * (cells - 1);
+        // What the cells that give share, or how much each least is scaled to fit.
+        float share = least <= room && giving > 0 ? (room - least) / giving : 0f;
+        float scale = least <= room ? (giving > 0 ? 1f : room / least) : room / least;
+        float[] from = new float[cells];
+        float[] size = new float[cells];
+        float at = start;
+        for (int cell = 0; cell < cells; cell++) {
+            float m = Math.max(0f, minPx[cell]);
+            from[cell] = at;
+            size[cell] = m == 0f ? share : m * scale;
+            at += size[cell] + even.mGap;
+        }
+        return new DockGrid(start, even.mGap, most * scale, from, size);
+    }
+
+    /** The size of one cell along the axis, px; a squeezed grid's cells that do not give. */
     public float cellSize() {
         return mCellSize;
     }
 
     /** Where {@code cell} (0-based) starts. */
     public float from(int cell) {
+        if (mFrom != null && cell >= 0 && cell < mFrom.length) return mFrom[cell];
         return mStart + cell * (mCellSize + mGap);
     }
 
     /** Where an item of {@code width} cells starting at {@code cell} ends: the gaps inside it are its own. */
     public float to(int cell, int width) {
+        int last = cell + width - 1;
+        if (mFrom != null && mSize != null && width > 0 && cell >= 0 && last < mFrom.length) {
+            return mFrom[last] + mSize[last];
+        }
         return from(cell) + width * mCellSize + (width - 1) * mGap;
     }
 

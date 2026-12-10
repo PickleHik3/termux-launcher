@@ -78,21 +78,24 @@ public class DockLayoutTextTest {
     @Test
     public void theShippedTerminalIsTheSpecsLine() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*2 (new mouse) . . . . (navigation search)", text.get("bar.terminal.row.1"));
-        assertEquals("always, every page", text.get("bar.terminal.row.1.show"));
+        assertEquals("chip*2 marks*5 cpu memory weather", text.get("bar.terminal.row.1"));
+        assertEquals("keyboard down, every page", text.get("bar.terminal.row.1.show"));
+        assertEquals("new apps*6 (navigation search keyboard)", text.get("bar.terminal.row.2"));
+        assertEquals("always, every page", text.get("bar.terminal.row.2.show"));
         assertEquals("10", text.get("bar.terminal.cells"));
         assertEquals("44", text.get("bar.terminal.row_height"));
-        assertEquals("follow", text.get("bar.linux_apps"));
-        assertFalse(text.containsKey("bar.terminal.row.2"));
-        assertFalse(text.containsKey("bar.linux_apps.cells"));
+        // Linux apps ships as its own layout, with Mouse mode after New window.
+        assertEquals("new mouse apps*5 (navigation search keyboard)", text.get("bar.linux_apps.row.2"));
+        assertFalse(text.containsKey("bar.terminal.row.3"));
+        assertFalse(text.containsKey("bar.linux_apps"));
     }
 
     @Test
     public void theShippedHomeReadsAsTodaysRows() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*2 marks*4 cpu memory weather battery", text.get("bar.home.row.1"));
+        assertEquals("chip*2 marks*5 cpu memory weather", text.get("bar.home.row.1"));
         assertEquals("keyboard down, every page", text.get("bar.home.row.1.show"));
-        assertEquals("drawer apps*7 (navigation search)", text.get("bar.home.row.2"));
+        assertEquals("drawer apps*8 search", text.get("bar.home.row.2"));
         assertEquals("always, every page", text.get("bar.home.row.2.show"));
         assertEquals("az*10", text.get("bar.home.row.3"));
         assertEquals("always, every page", text.get("bar.home.row.3.show"));
@@ -209,7 +212,7 @@ public class DockLayoutTextTest {
     public void theSpecsExampleLinesParse() {
         Map<String, String> map = lines(
             "bar.terminal.cells", "10",
-            "bar.terminal.row.1", "chip*2 (new mouse) . . . . (navigation search)",
+            "bar.terminal.row.1", "new apps*6 (navigation search keyboard)",
             "bar.terminal.row.1.show", "always, every page",
             "bar.terminal.row.2", "esc tab ctrl+c . left down up right . enter",
             "bar.terminal.row.2.show", "keyboard down",
@@ -336,7 +339,7 @@ public class DockLayoutTextTest {
         assertTrue(result.problems().toString(), result.ok());
         assertEquals(fallback.of(DockLayoutKind.HOME), result.layouts().of(DockLayoutKind.HOME));
         assertEquals(8, result.layouts().of(DockLayoutKind.TERMINAL).cells());
-        assertTrue(result.layouts().isLinked());
+        assertEquals(fallback.of(DockLayoutKind.LINUX_APPS), result.layouts().of(DockLayoutKind.LINUX_APPS));
     }
 
     // ---- names -------------------------------------------------------------------------------

@@ -43,12 +43,21 @@ public class DockLayoutStoreTest {
 
     /** The layouts as the store holds them: Home with its top row, empty here, as its last row. */
     private static DockLayouts held(DockLayouts layouts) {
-        return layouts.with(DockLayoutKind.HOME, StatusItems.withTopRow(layouts.of(DockLayoutKind.HOME)));
+        return StatusItems.withTopRows(layouts);
+    }
+
+    /** The Dock's own rows of {@code layout}: every row but the top row, which stands over the page. */
+    private static int dockRows(DockLayout layout) {
+        int n = 0;
+        for (DockRow row : layout.rows()) if (!row.isTop()) n++;
+        return n;
     }
 
     private static DockLayout withSecondRow(DockLayout layout) {
         List<DockRow> rows = new ArrayList<>(layout.rows());
-        rows.add(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0),
+        // Below the Dock's rows, above the top row that stays last.
+        int at = StatusItems.topIndex(layout);
+        rows.add(at < 0 ? rows.size() : at, DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0),
             DockTestKit.key("tab", 1)));
         return layout.withRows(rows);
     }
@@ -87,6 +96,82 @@ public class DockLayoutStoreTest {
         return DockLayout.of(rows).withCells(6);
     }
 
+    /** A source that owes the new sets until told they were adopted, as the device's does. */
+    private final class Adopting implements DockShippedLayouts.Source {
+        boolean due = true;
+        int adopted;
+        boolean dueThrows;
+
+        @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(statusInDock, false, false); }
+        @Override public boolean newSetsDue() {
+            if (dueThrows) throw new IllegalStateException("prefs");
+            return due;
+        }
+        @Override public void newSetsAdopted() {
+            adopted++;
+            due = false;
+        }
+    }
+
+    @Test
+    public void theNewSetsReplaceEverySavedDockOnceAndALaterEditStays() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        assertTrue(before.isStored(DockLayoutKind.TERMINAL));
+        Adopting source = new Adopting();
+        DockLayoutStore adopted = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertFalse(adopted.isStored(DockLayoutKind.TERMINAL));
+        assertEquals(held(source.layouts()), adopted.current());
+        assertTrue(file.isEmpty());
+        // An edit after it is the user's: the next start keeps it.
+        adopted.update(adopted.current().with(DockLayoutKind.TERMINAL, withSecondRow(adopted.current().of(DockLayoutKind.TERMINAL))));
+        DockLayoutStore next = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertTrue(next.isStored(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aFreshInstallAdoptsWithNothingToDrop() {
+        Adopting source = new Adopting();
+        new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertEquals(0, writes);
+    }
+
+    @Test
+    public void aFailedWriteLeavesTheStepOwedForTheNextStart() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        final boolean[] fail = {true};
+        DockLayoutStore.Storage failing = new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return storage.read(); }
+            @Override public void write(Map<String, String> lines) {
+                if (fail[0]) throw new IllegalStateException("disk full");
+                storage.write(lines);
+            }
+        };
+        Adopting source = new Adopting();
+        new DockLayoutStore(failing, source, Runnable::run);
+        assertEquals("not marked", 0, source.adopted);
+        assertTrue(source.due);
+        fail[0] = false;
+        DockLayoutStore again = new DockLayoutStore(failing, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertFalse(again.isStored(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aSourceThatCannotTellDropsNothing() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        Adopting source = new Adopting();
+        source.dueThrows = true;
+        DockLayoutStore kept = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(0, source.adopted);
+        assertTrue(kept.isStored(DockLayoutKind.TERMINAL));
+    }
+
     @Test
     public void migratesSixCellHome() {
         DockLayout edited = sixCells(withSecondRow(DockLayoutDefaults.home(false, false, false)));
@@ -119,6 +204,9 @@ public class DockLayoutStoreTest {
     }
 
     private static final List<DockBlock> SHIPPED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER);
+    /** An older saved status row's items: its Battery is the user's and stays, though Battery no longer ships. */
+    private static final List<DockBlock> CARRIED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
         DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY);
 
     @Test
@@ -127,7 +215,7 @@ public class DockLayoutStoreTest {
         file.put(DockLayoutStore.FORMAT_KEY, "2");
         store = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run);
         DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(home)));
+        assertEquals(CARRIED_ITEMS, blocksOf(StatusItems.top(home)));
         // The Dock keeps its apps row alone; the top row is held last.
         assertEquals(2, home.rows().size());
         assertTrue(home.rows().get(1).isTop());
@@ -143,7 +231,7 @@ public class DockLayoutStoreTest {
     public void anOlderStatusInTheDockStaysThereAsItems() {
         DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.DOCK);
         DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertEquals(SHIPPED_ITEMS, blocksOf(home.rows().get(0).itemsOf(0)));
+        assertEquals(CARRIED_ITEMS, blocksOf(home.rows().get(0).itemsOf(0)));
         assertEquals(Collections.<DockItem>emptyList(), StatusItems.top(home));
         assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
         // Written as items: the older form is only read.
@@ -169,10 +257,10 @@ public class DockLayoutStoreTest {
             @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
             @Override public String statusPlace() { return StatusPlacement.DOCK; }
             @Override public List<DockBlock> readingsShown() {
-                return java.util.Arrays.asList(DockBlock.MEMORY, DockBlock.BATTERY);
+                return java.util.Arrays.asList(DockBlock.MEMORY, DockBlock.WEATHER);
             }
         }, Runnable::run);
-        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.MEMORY, DockBlock.BATTERY),
+        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.MEMORY, DockBlock.WEATHER),
             blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
     }
 
@@ -181,10 +269,10 @@ public class DockLayoutStoreTest {
         DockLayoutStore store = storeOverLegacyHome(olderHome(), null);
         assertNull(file.get(DockLayoutStore.FORMAT_KEY));
         // Read as items meanwhile, in the Dock where the older row stood.
-        assertEquals(SHIPPED_ITEMS, blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
+        assertEquals(CARRIED_ITEMS, blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
         DockLayout later = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
             .current().of(DockLayoutKind.HOME);
-        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(later)));
+        assertEquals(CARRIED_ITEMS, blocksOf(StatusItems.top(later)));
         assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
     }
 
@@ -193,7 +281,9 @@ public class DockLayoutStoreTest {
     public void theShippedHomeFollowsWhereStatusStood() {
         file.clear();
         DockShippedLayouts.Source top = new DockShippedLayouts.Source() {
-            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(true, false, false); }
+            @Override public DockLayouts layouts() {
+                return DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
+            }
             @Override public String statusPlace() { return StatusPlacement.TOP; }
         };
         DockLayout home = new DockLayoutStore(storage, top, Runnable::run).current().of(DockLayoutKind.HOME);
@@ -260,17 +350,18 @@ public class DockLayoutStoreTest {
         assertTrue(store.isStored(DockLayoutKind.TERMINAL));
         assertFalse(store.isStored(DockLayoutKind.HOME));
         assertFalse(store.isStored(DockLayoutKind.LINUX_APPS));
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
-        // Linux apps follows the stored Terminal.
-        assertTrue(store.current().isLinked());
-        assertEquals(2, store.current().of(DockLayoutKind.LINUX_APPS).rows().size());
+        // The status row, the Dock row and the second row.
+        assertEquals(3, dockRows(store.current().of(DockLayoutKind.TERMINAL)));
+        // Linux apps ships as its own layout, so the stored Terminal leaves it as it is.
+        assertFalse(store.current().isLinked());
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.LINUX_APPS)));
         for (String id : file.keySet()) if (!id.equals(DockLayoutStore.FORMAT_KEY)) assertTrue(id, id.startsWith("bar.terminal."));
 
         // Home keeps deriving from the settings until it is stored itself.
         statusInDock = false;
         store.refresh();
         assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(false, false, false)), store.current().of(DockLayoutKind.HOME));
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(3, dockRows(store.current().of(DockLayoutKind.TERMINAL)));
     }
 
     @Test
@@ -314,21 +405,25 @@ public class DockLayoutStoreTest {
         store.reset(DockLayoutKind.TERMINAL);
         assertFalse(store.isStored(DockLayoutKind.TERMINAL));
         assertTrue(store.isStored(DockLayoutKind.HOME));
-        assertEquals(DockLayoutDefaults.terminal(), store.current().of(DockLayoutKind.TERMINAL));
+        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)).of(DockLayoutKind.TERMINAL),
+            store.current().of(DockLayoutKind.TERMINAL));
         store.reset(DockLayoutKind.HOME);
         assertFalse(store.stored());
     }
 
     @Test
-    public void linuxAppsCanBeItsOwnAndGoBackToFollowing() {
+    public void linuxAppsCanBeEditedOnItsOwnAndGoBackToShipped() {
         DockLayoutStore store = store();
-        DockLayouts split = store.current().split();
-        store.update(split.with(DockLayoutKind.LINUX_APPS, withSecondRow(split.of(DockLayoutKind.LINUX_APPS))));
+        DockLayouts shipped = store.current();
+        assertFalse(shipped.isLinked());
+        store.update(shipped.with(DockLayoutKind.LINUX_APPS, withSecondRow(shipped.of(DockLayoutKind.LINUX_APPS))));
         assertFalse(store.current().isLinked());
         assertTrue(store.isStored(DockLayoutKind.LINUX_APPS));
-        assertEquals(1, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertFalse(store.isStored(DockLayoutKind.TERMINAL));
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)));
         store.reset(DockLayoutKind.LINUX_APPS);
-        assertTrue(store.current().isLinked());
+        assertFalse(store.isStored(DockLayoutKind.LINUX_APPS));
+        assertEquals(shipped.of(DockLayoutKind.LINUX_APPS), store.current().of(DockLayoutKind.LINUX_APPS));
     }
 
     @Test
@@ -342,7 +437,7 @@ public class DockLayoutStoreTest {
         assertNull(store.update(withButton.with(DockLayoutKind.TERMINAL, terminal.withRows(rows))));
         assertTrue(store.isButtonStored("gs"));
         assertEquals(gs, store.current().buttons().get("gs"));
-        assertEquals(gs, store.current().of(DockLayoutKind.TERMINAL).itemsOf(1, 0).get(0).button());
+        assertEquals(gs, store.current().of(DockLayoutKind.TERMINAL).itemsOf(2, 0).get(0).button());
     }
 
     @Test

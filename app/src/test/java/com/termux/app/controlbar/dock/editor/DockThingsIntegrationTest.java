@@ -434,19 +434,23 @@ public class DockThingsIntegrationTest {
     /** Home's top row is a row of its board: a status item moves onto it and a button is refused there. */
     @Test
     public void statusItemsMoveOntoTheTopRowAndButtonsDoNot() {
-        open();
+        // The shipped Home holds its status on top; start from one with its status in the Dock.
+        store(DockLayouts.linked(com.termux.app.controlbar.dock.StatusItems.withTopRow(
+            com.termux.app.controlbar.dock.DockLayoutDefaults.home(true, false, false)),
+            keys("a", "b", null, "c")));
+        openAsStored();
         things.arrange(true, null);
         controller().chooseKind(DockLayoutKind.HOME);
         DockLayout home = controller().layout();
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         assertEquals("held last", home.rows().size() - 1, top);
         assertTrue(com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty());
-        DockEdit.Spot battery = DockEdit.Spot.of(0, 0, 9);
-        assertEquals(DockBlock.BATTERY, controller().itemAt(battery).block());
-        assertTrue(controller().move(battery, new DockEditorGestures.Drop(top, 0, 9)));
+        DockEdit.Spot weather = DockEdit.Spot.of(0, 0, 9);
+        assertEquals(DockBlock.WEATHER, controller().itemAt(weather).block());
+        assertTrue(controller().move(weather, new DockEditorGestures.Drop(top, 0, 9)));
         List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
         assertEquals(1, held.size());
-        assertEquals(DockBlock.BATTERY, held.get(0).block());
+        assertEquals(DockBlock.WEATHER, held.get(0).block());
         // A button tapped in the table lands in the Dock, and cannot be moved up there.
         AddItem esc = tableItem("key:esc");
         assertNotNull(esc);
@@ -457,9 +461,10 @@ public class DockThingsIntegrationTest {
         int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
         assertFalse(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
         assertEquals(1, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
-        // Workspaces have no top row.
+        // A Workspace holds its own top row, last, over its windows.
         controller().chooseKind(DockLayoutKind.TERMINAL);
-        assertEquals(-1, com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout()));
+        DockLayout terminal = controller().layout();
+        assertEquals(terminal.rows().size() - 1, com.termux.app.controlbar.dock.StatusItems.topIndex(terminal));
     }
 
     /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
@@ -862,7 +867,7 @@ public class DockThingsIntegrationTest {
         things.endSwipe(false);
         assertEquals(1, controller().page());
         assertTrue(controller().selection().isEmpty());
-        assertEquals(turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(turning), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
         stage.land();
         // A canceled swipe turns nothing.
         Thing x = thing(id(0, 1, 0));
@@ -899,7 +904,7 @@ public class DockThingsIntegrationTest {
         things.endSwipe(false);
         assertEquals(1, controller().page());
         assertTrue("nothing selected", controller().selection().isEmpty());
-        assertEquals("nothing moved", layout, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals("nothing moved", com.termux.app.controlbar.dock.StatusItems.withTopRow(layout), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test
@@ -1082,7 +1087,7 @@ public class DockThingsIntegrationTest {
         swipeOverlay(at[0], at[1], -300);
         assertEquals("the finger going left brings the next page", 1, controller().page());
         assertTrue("nothing selected", controller().selection().isEmpty());
-        assertEquals("nothing moved", turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals("nothing moved", com.termux.app.controlbar.dock.StatusItems.withTopRow(turning), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test

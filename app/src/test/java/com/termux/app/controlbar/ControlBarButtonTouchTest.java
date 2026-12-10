@@ -95,7 +95,7 @@ public class ControlBarButtonTouchTest {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         rows.add(DockRow.of(show, true, Arrays.asList(items)));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
     }
 

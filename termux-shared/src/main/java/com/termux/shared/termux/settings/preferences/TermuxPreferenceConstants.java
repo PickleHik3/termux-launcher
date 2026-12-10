@@ -1548,11 +1548,18 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERL_EXTRA_KEYS = false;
 
         /**
-         * Under the Terl desktop, the control bar's Drawer item in Home's row (#436); on by
-         * default. The item opens the drawer sheet.
+         * Under the Terl desktop, the control bar's Drawer item in Home's row (#436); off by
+         * default (the new default Docks, 2026-12-10: swipe up opens all apps). The item opens
+         * the drawer sheet.
          */
         public static final String KEY_TERL_DRAWER_TOOL = "terl_drawer_tool";
-        public static final boolean DEFAULT_VALUE_TERL_DRAWER_TOOL = true;
+        public static final boolean DEFAULT_VALUE_TERL_DRAWER_TOOL = false;
+
+        /**
+         * The new default Docks this install adopted once (DockShippedLayouts.NEW_SETS): every
+         * saved Dock was replaced by its set, status moved to the top, the Drawer item went.
+         */
+        public static final String KEY_TERL_DOCK_SETS = "terl_dock_sets";
 
         /**
          * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
@@ -1659,7 +1666,7 @@ public final class TermuxPreferenceConstants {
         public static final String TERL_BAR_STATUS_DOCK = "dock";
         public static final String TERL_BAR_STATUS_TOP = "top";
         public static final String TERL_BAR_STATUS_HIDDEN = "hidden";
-        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_DOCK;
+        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_TOP;
 
         /**
          * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TERL_WINDOWS_GAP},

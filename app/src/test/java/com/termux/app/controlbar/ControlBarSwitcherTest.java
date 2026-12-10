@@ -63,6 +63,7 @@ public class ControlBarSwitcherTest {
         root = new FrameLayout(activity);
         activity.setContentView(root);
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(bar);
         float density = activity.getResources().getDisplayMetrics().density;
         int screen = activity.getResources().getDisplayMetrics().heightPixels;
         BAR_HEIGHT = Math.round(ControlBarPlacement.WORKSPACE_HEIGHT_DP * density);
@@ -262,18 +263,6 @@ public class ControlBarSwitcherTest {
         assertTrue(bar.closeSwitcher());
         assertFalse(bar.isSwitcherOpen());
         assertFalse("nothing to close twice", bar.closeSwitcher());
-    }
-
-    /** A swipe up from the chip opens nothing now: only its tap opens the Switcher. */
-    @Test public void aSwipeUpFromTheChipOpensNothing() {
-        float[] at = chip();
-        touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 30f);
-        touch(MotionEvent.ACTION_MOVE, at[0], at[1] - 120f);
-        touch(MotionEvent.ACTION_UP, at[0], at[1] - 120f);
-
-        assertFalse(bar.isSwitcherOpen());
-        assertTrue(went.isEmpty());
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {

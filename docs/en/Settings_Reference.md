@@ -18,7 +18,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Adaptive legibility | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
 | Terl desktop | `terl.desktop` | false, true | false | Opens on Home and Workspaces of windows, in place of the dock and status bar. |
 | Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. |
-| Drawer item | `terl.drawer_tool` | false, true | true | Shows the drawer's button in Home's bottom row. |
+| Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
 | Rail side | `bar.rail_side` | right, left | right | Which side of the screen the control bar stands down in landscape. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
@@ -30,7 +30,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Weather | `bar.show_weather` | false, true | true | Shows the weather and temperature in the dock's status. |
 | Now playing | `bar.show_media` | false, true | true | Shows what is playing in the dock's status, in the weather's place. |
 | Apps per page | `bar.apps_per_page` | 0 to 12 | 0 | How many apps each page of the dock holds; 0 fits as many as the dock has room for. |
-| Status | `bar.status_place` | dock, top, hidden | dock | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
+| Status | `bar.status_place` | dock, top, hidden | top | Shows the indicators and weather in the dock, in a bar at the top, or not at all. |
 | Swipe on the Dock to move | `gestures.dock_swipe` | false, true | true | Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
 | Gap | `windows.tile_gap` | 0 to 24 | 4 | The air between windows, in dp. |
@@ -104,6 +104,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Terminal Dock row height | `bar.terminal.row_height` | 36 to 56 | 44 | How tall a button row of the Terminal Dock is, in dp. |
 | Terminal Dock row 1 | `bar.terminal.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Terminal Dock, left to right. |
 | Terminal Dock row 1 shown | `bar.terminal.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Terminal Dock shows. |
+| Terminal Dock row 2 | `bar.terminal.row.2` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 2 of the Terminal Dock, left to right. |
+| Terminal Dock row 2 shown | `bar.terminal.row.2.show` | always, keyboard down or typing, then optionally , every page | always | When row 2 of the Terminal Dock shows. |
 
 ## Keys
 

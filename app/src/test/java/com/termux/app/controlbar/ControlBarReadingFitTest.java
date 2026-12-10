@@ -68,7 +68,7 @@ public class ControlBarReadingFitTest {
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true,
             Arrays.asList(DockItem.block(DockBlock.READINGS, first, cells))));
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), DockLayoutDefaults.home(true, false, false)));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows)));
         view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
         lay();
     }

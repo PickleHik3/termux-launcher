@@ -165,7 +165,7 @@ public class DockEditTest {
     public void shippedLayoutsSurviveAddThenRemoveForEveryFlagSet() {
         int added = 0;
         for (int flags = 0; flags < 8; flags++) {
-            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            DockLayouts shipped = roomy(DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
             for (DockLayoutKind kind : new DockLayoutKind[]{DockLayoutKind.HOME, T}) {
                 DockLayout layout = shipped.of(kind);
                 for (int r = 0; r < layout.rows().size(); r++) {
@@ -555,7 +555,7 @@ public class DockEditTest {
 
     @Test
     public void resetPutsOneKindBackToShipped() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts shipped = roomy(DockLayoutDefaults.shipped(true, false, false));
         DockLayouts edited = ok(DockEdit.add(shipped, T, 0, 0, DockButton.of(DockAct.key("home"))));
         edited = ok(DockEdit.addRow(edited, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
         edited = ok(DockEdit.add(edited, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("tab"))));
@@ -568,7 +568,8 @@ public class DockEditTest {
 
     @Test
     public void resettingLinuxAppsRelinksItWhenShippedIsLinked() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts own = DockLayoutDefaults.shipped(true, false, false);
+        DockLayouts shipped = DockLayouts.linked(own.of(DockLayoutKind.HOME), own.of(T));
         DockLayouts split = ok(DockEdit.unlink(shipped));
         DockLayouts back = ok(DockEdit.reset(split, DockLayoutKind.LINUX_APPS, shipped));
         assertTrue(back.isLinked());
@@ -577,6 +578,13 @@ public class DockEditTest {
     }
 
     // ---- helpers ----
+
+    /** {@code layouts} with every Dock row's cells widened to the most: the shipped rows fill theirs. */
+    private static DockLayouts roomy(DockLayouts layouts) {
+        return layouts.with(DockLayoutKind.HOME, layouts.of(DockLayoutKind.HOME).withCells(DockLayout.MAX_CELLS))
+            .with(T, layouts.of(T).withCells(DockLayout.MAX_CELLS))
+            .with(DockLayoutKind.LINUX_APPS, layouts.of(DockLayoutKind.LINUX_APPS).withCells(DockLayout.MAX_CELLS));
+    }
 
     private static void assertRoundTrips(DockLayouts layouts) {
         Map<String, String> lines = DockLayoutText.format(layouts, DockNames.INSTANCE);

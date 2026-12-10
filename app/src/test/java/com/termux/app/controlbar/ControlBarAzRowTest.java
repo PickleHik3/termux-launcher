@@ -46,6 +46,7 @@ public class ControlBarAzRowTest {
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(bar);
         bar.setAzRowListener(() -> relayouts++);
         row = new View(activity);
         bar.setForm(ControlBarForm.TWO_ROWS);
@@ -54,10 +55,10 @@ public class ControlBarAzRowTest {
 
     @Test public void atTheBottomOnHomeTheLettersAreARowOfTheCard() {
         bar.setAzRow(row);
-        assertFalse("not asked until the letters stand at the bottom", bar.azRowAsked());
+        assertFalse("not asked until the layout shows the A–Z strip", bar.azRowAsked());
         assertEquals(View.GONE, row.getVisibility());
 
-        bar.setAzRowWanted(true);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true));
 
         assertTrue(bar.azRowAsked());
         assertTrue(bar.carriesAzRow());
@@ -70,7 +71,7 @@ public class ControlBarAzRowTest {
 
     @Test public void onAWorkspaceTheBarGivesTheRowBack() {
         bar.setAzRow(row);
-        bar.setAzRowWanted(true);
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true));
 
         front = Place.workspace(1);
         bar.onFrontChanged();
@@ -83,7 +84,6 @@ public class ControlBarAzRowTest {
 
     @Test public void aRailNeverCarriesTheRow() {
         bar.setAzRow(row);
-        bar.setAzRowWanted(true);
 
         bar.setForm(ControlBarForm.RAIL);
 
@@ -96,7 +96,6 @@ public class ControlBarAzRowTest {
 
     @Test public void theRowRidesWithTheBar() {
         bar.setAzRow(row);
-        bar.setAzRowWanted(true);
 
         bar.ride(-120f);
 

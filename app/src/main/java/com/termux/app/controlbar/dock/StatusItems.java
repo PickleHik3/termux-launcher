@@ -30,7 +30,7 @@ public final class StatusItems {
 
     /** The readings a shipped row holds after the chip and the marks. */
     static final List<DockBlock> SHIPPED_READINGS = Collections.unmodifiableList(java.util.Arrays.asList(
-        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY));
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER));
 
     /** The item that shows {@code kind}, as the bar's reading slot names its readings. */
     @NonNull
@@ -82,8 +82,8 @@ public final class StatusItems {
     }
 
     /**
-     * Home's layout as it is always held: with one top row, empty when nothing stands on top, as
-     * its last row. The same layout when it is already so. An empty top row shows nowhere outside
+     * A layout as it is always held: with one top row, empty when nothing stands on top, as its last
+     * row. Every layout has one: Home's stands over Home, a Workspace's over its windows. The same layout when it is already so. An empty top row shows nowhere outside
      * the editor, where it is the board's place to drop a status item.
      */
     @NonNull
@@ -93,6 +93,22 @@ public final class StatusItems {
         for (DockRow row : rows) if (row.isTop()) tops++;
         if (tops == 1 && rows.get(rows.size() - 1).isTop()) return home;
         return withTop(home, top(home));
+    }
+
+    /**
+     * Every layout as it is always held: each with one top row, last ({@link #withTopRow}); a linked
+     * Linux apps follows Terminal's. The same layouts when they already are so.
+     */
+    @NonNull
+    public static DockLayouts withTopRows(@NonNull DockLayouts layouts) {
+        DockLayouts out = layouts;
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (kind == DockLayoutKind.LINUX_APPS && out.isLinked()) continue;
+            DockLayout layout = out.of(kind);
+            DockLayout topped = withTopRow(layout);
+            if (topped != layout) out = out.with(kind, topped);
+        }
+        return out;
     }
 
     /**
@@ -174,16 +190,20 @@ public final class StatusItems {
     }
 
     /**
-     * The readings an older cluster becomes: the shipped four that are in {@code shown}, in the
-     * shipped order. Now playing showed only while something played and is two cells wide, so it
+     * The readings an older cluster becomes: the four it could carry that are in {@code shown}, in
+     * the order it shipped them. Now playing showed only while something played and is two cells wide, so it
      * is left on the table.
      */
     @NonNull
     private static List<DockBlock> carried(@NonNull List<DockBlock> shown) {
-        List<DockBlock> out = new ArrayList<>(SHIPPED_READINGS.size());
-        for (DockBlock block : SHIPPED_READINGS) if (shown.contains(block)) out.add(block);
+        List<DockBlock> out = new ArrayList<>(CLUSTER_READINGS.size());
+        for (DockBlock block : CLUSTER_READINGS) if (shown.contains(block)) out.add(block);
         return out;
     }
+
+    /** The four readings an older cluster could carry, in the order it shipped them: a user's Battery stays theirs. */
+    private static final List<DockBlock> CLUSTER_READINGS = Collections.unmodifiableList(java.util.Arrays.asList(
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY));
 
     private static int cells(@NonNull List<DockBlock> blocks) {
         int cells = 0;

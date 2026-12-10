@@ -56,7 +56,8 @@ public class DockLayoutExportTest {
 
     @Test
     public void aLinkedLinuxAppsIsTheOneFollowLine() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
+        DockLayouts own = DockLayoutDefaults.shipped(true, true, true);
+        DockLayouts shipped = DockLayouts.linked(own.of(DockLayoutKind.HOME), own.of(DockLayoutKind.TERMINAL));
         assertEquals("bar.linux_apps = follow", DockLayoutExport.lines(shipped, DockLayoutKind.LINUX_APPS));
     }
 

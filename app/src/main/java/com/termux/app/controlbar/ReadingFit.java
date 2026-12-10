@@ -55,13 +55,4 @@ final class ReadingFit {
         return ReadingSpread.lineWidthPx(density, weather ? weatherPx : 0f, 1f, values ? mValuePx : 0f,
             cpu, ram, battery) + 2f * padPx <= roomPx;
     }
-
-    /** All readings on, as the fixed rows place them. */
-    void reset() {
-        values = true;
-        weather = true;
-        cpu = true;
-        ram = true;
-        battery = true;
-    }
 }

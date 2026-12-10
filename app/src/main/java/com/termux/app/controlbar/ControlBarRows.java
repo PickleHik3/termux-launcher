@@ -13,11 +13,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What the control bar's two rows hold for the place in front (#424, spec "The control bar"). Top
- * row: the place badge (Home, or the Workspace's number and its main window's icon), a mark per
- * window with the focused one lit (on Home a dot per Home page, the one in front lit), then the
- * reading slot. Bottom row: the tools for what is in front, then navigation mode and search.
- * Pure; the view only draws the answer and builds it again only when the answer changes.
+ * What the control bar holds for the place in front (#424, spec "The control bar"): the place
+ * badge (Home, or the Workspace's number and its main window's icon), a mark per window with the
+ * focused one lit (on Home a dot per Home page, the one in front lit), and the tools for what is
+ * in front, which the Dock layout's blocks place on its grid. Pure; the view only draws the answer and builds it again only when the answer changes.
  */
 public final class ControlBarRows {
 
@@ -54,7 +53,7 @@ public final class ControlBarRows {
         }
     }
 
-    /** One part of the bar, as {@link #lines} places them. */
+    /** One part of the bar, as a rail column or a Workspace's capsule places it. */
     public enum Zone {
         /** The place badge: Home, or the Workspace's number and its main window's icon. */
         PLACE,
@@ -68,87 +67,6 @@ public final class ControlBarRows {
         NAVIGATION,
         /** Search. */
         SEARCH
-    }
-
-    private static final List<List<Zone>> TWO_ROW_LINES = Collections.unmodifiableList(Arrays.asList(
-        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.MARKS, Zone.READING)),
-        Collections.unmodifiableList(Arrays.asList(Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH))));
-    /** The marks drop out; the reading slot stays as an icon and a number (#428). */
-    private static final List<List<Zone>> ONE_ROW_LINES = Collections.singletonList(
-        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.READING,
-            Zone.NAVIGATION, Zone.SEARCH)));
-    private static final List<List<Zone>> TWO_ROW_LINES_NO_READING = Collections.unmodifiableList(
-        Arrays.asList(
-            Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.MARKS)),
-            Collections.unmodifiableList(Arrays.asList(Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH))));
-    private static final List<List<Zone>> ONE_ROW_LINES_NO_READING = Collections.singletonList(
-        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION,
-            Zone.SEARCH)));
-    /**
-     * A Workspace's one row (spec "The tiling wall"), and its rail with the same stacked: the
-     * Workspaces capsule (its window pips on the front's plate, {@link WorkspaceCapsule}), the
-     * tools, navigation and search; no readings (Android's own bar shows them).
-     */
-    private static final List<List<Zone>> WORKSPACE_ROW_LINES = Collections.singletonList(
-        Collections.unmodifiableList(Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH)));
-
-    /**
-     * {@link #lines(ControlBarForm, boolean, boolean, boolean)} for {@code rows}: a Workspace whose
-     * windows are folded into tabs (#487) keeps all its zones: the tabs float beside the bar, above
-     * a row and beside a rail ({@link FoldTabRow}), and never replace it.
-     */
-    @NonNull
-    public static List<List<Zone>> lines(@NonNull ControlBarRows rows, @NonNull ControlBarForm form, boolean reading,
-                                         boolean statusInDock) {
-        return lines(form, reading, rows.home, statusInDock);
-    }
-
-    /**
-     * The zones {@code form} holds, a line each, in order: a row's from left to right, the rail's
-     * from top to bottom. Two rows: place, marks and the reading slot above the tools, navigation
-     * and search. One row and the rail: place, tools, the reading slot, navigation, search.
-     */
-    @NonNull
-    public static List<List<Zone>> lines(@NonNull ControlBarForm form) {
-        return lines(form, true);
-    }
-
-    /**
-     * {@link #lines(ControlBarForm, boolean)} for the place in front: a Workspace's one row is its
-     * chip, window pips, tools, navigation and search, with no readings, and its rail holds the same
-     * from top to bottom. A Workspace is never in two rows ({@link ControlBarForm#of(boolean,
-     * boolean, boolean, boolean, boolean)}).
-     */
-    @NonNull
-    public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home) {
-        return lines(form, reading, home, true);
-    }
-
-    /**
-     * {@link #lines(ControlBarForm, boolean, boolean)} with status's place (#492): on Home, two
-     * rows without status in the dock keep only their bottom row (the app row, navigator and
-     * search); the status row, Home's pages with it, stands in the top bar or nowhere. Home's one
-     * row is that app row as well: the keyboard folds the top row away ({@link ControlBarFold}).
-     */
-    @NonNull
-    public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading, boolean home,
-                                         boolean statusInDock) {
-        if (home && form == ControlBarForm.TWO_ROWS && !statusInDock) return HOME_APP_ROW_LINES;
-        // Home's one row (the keyboard up): the top row has folded away, the app row stays (ControlBarFold).
-        if (home && form == ControlBarForm.ONE_ROW) return HOME_APP_ROW_LINES;
-        if (home || form == ControlBarForm.TWO_ROWS) return lines(form, reading);
-        return WORKSPACE_ROW_LINES;
-    }
-
-    /** Home's two rows without the status row: the bottom row alone. */
-    private static final List<List<Zone>> HOME_APP_ROW_LINES =
-        Collections.singletonList(TWO_ROW_LINES.get(1));
-
-    /** {@link #lines(ControlBarForm)}, without the reading slot when {@code reading} is false. */
-    @NonNull
-    public static List<List<Zone>> lines(@NonNull ControlBarForm form, boolean reading) {
-        if (form == ControlBarForm.TWO_ROWS) return reading ? TWO_ROW_LINES : TWO_ROW_LINES_NO_READING;
-        return reading ? ONE_ROW_LINES : ONE_ROW_LINES_NO_READING;
     }
 
     /** The Assistant mark's {@link Mark#target}: the AI page, left of Home 1 (ADR 0043). */

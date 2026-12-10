@@ -252,14 +252,6 @@ public class WorkspaceCapsuleTest {
                 new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", WindowStateMark.NONE),
                 new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", WindowStateMark.NONE))));
         assertTrue(rows.folded());
-        // The tabs float next to the bar in every form; the bar keeps all its zones, Search among them.
-        for (ControlBarForm form : ControlBarForm.values()) {
-            List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, form, false, true);
-            assertEquals(ControlBarRows.lines(form, false, rows.home, true), lines);
-            boolean search = false;
-            for (List<ControlBarRows.Zone> line : lines) search |= line.contains(ControlBarRows.Zone.SEARCH);
-            assertTrue(form + " keeps Search", search);
-        }
     }
 
     @Test
@@ -267,7 +259,5 @@ public class WorkspaceCapsuleTest {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(3, -1, WindowStateMark.NONE), 1));
         assertFalse(rows.folded());
-        assertEquals(ControlBarRows.lines(ControlBarForm.ONE_ROW, false, false, true),
-            ControlBarRows.lines(rows, ControlBarForm.ONE_ROW, false, true));
     }
 }

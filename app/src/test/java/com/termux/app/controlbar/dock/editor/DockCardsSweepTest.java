@@ -547,12 +547,12 @@ public class DockCardsSweepTest extends SweepBase {
                 com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(rig.activity, false);
             if (preferences == null) throw new AssertionError("no preferences");
             DockLayout terminalBefore = store.current().of(DockLayoutKind.TERMINAL);
-            preferences.setTerlBarTools(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
-                .TERMUX_APP.KEY_TERL_BAR_TOOLS_TERMINAL, com.termux.app.controlbar.ControlBarToolOrder.format(
-                java.util.Collections.singletonList(com.termux.app.controlbar.ControlBarTool.KEYBOARD)));
+            // Status moves from the top into the Dock: a Workspace's derived layout gains its status row.
+            preferences.setTerlBarStatusPlace(com.termux.app.controlbar.StatusPlacement.DOCK,
+                com.termux.app.controlbar.StatusPlacement.TOP);
             rig.idle();
             if (store.current().of(DockLayoutKind.TERMINAL).equals(terminalBefore)) {
-                throw new AssertionError("the Terminal tools setting did not derive Terminal's layout again");
+                throw new AssertionError("the status place setting did not derive Terminal's layout again");
             }
             // The next Dock step meets the store changed under it.
             rig.things.controller().setRowHeight(48);

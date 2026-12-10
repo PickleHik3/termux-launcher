@@ -85,4 +85,41 @@ public class DockGridTest {
         }
         assertTrue(grid.span(0, 10).to <= 20f + DELTA);
     }
+
+    /** Least lengths: New window 40, a deck of six that gives, a pill of three tools at 40 each. */
+    private static float[] newDeckPill() {
+        return new float[] {40f, 0f, 0f, 0f, 0f, 0f, 0f, 40f, 40f, 40f};
+    }
+
+    @Test
+    public void aShortRailColumnKeepsEachGlyphsRoomAndTheDeckGives() {
+        // 10 cells in 300 px with no gaps: 30 px each, short of a 40 px glyph. The four tools keep
+        // 40 px and the deck shares the 140 px left.
+        DockGrid grid = DockGrid.squeezed(0f, 300f, 0f, newDeckPill());
+        assertEquals(0f, grid.from(0), 0.001f);
+        assertEquals(40f, grid.to(0, 1), 0.001f);
+        assertEquals(40f, grid.from(1), 0.001f);
+        assertEquals(180f, grid.to(1, 6), 0.001f);
+        assertEquals(180f, grid.from(7), 0.001f);
+        assertEquals(300f, grid.to(7, 3), 0.001f);
+        assertEquals(40f, grid.span(9, 1).length(), 0.001f);
+    }
+
+    @Test
+    public void whenTheGlyphsAloneDoNotFitTheyShareTheRailAndNothingGives() {
+        // The Terminal only row: the place chip (one glyph across two cells), marks that give, New
+        // window and the pill, in 150 px: the 200 px of glyph room is scaled to fit, the marks get none.
+        float[] min = {20f, 20f, 0f, 0f, 0f, 0f, 40f, 40f, 40f, 40f};
+        DockGrid grid = DockGrid.squeezed(0f, 150f, 0f, min);
+        assertEquals(30f, grid.span(0, 2).length(), 0.001f);
+        assertEquals(0f, grid.span(2, 4).length(), 0.001f);
+        assertEquals(30f, grid.span(6, 1).length(), 0.001f);
+        assertEquals(150f, grid.to(7, 3), 0.001f);
+    }
+
+    @Test
+    public void aSqueezedGridIsEvenWhenTheCellsAreLongEnoughOrAskNothing() {
+        assertEquals(new DockGrid(0f, 600f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 600f, 4f, newDeckPill()).span(7, 3));
+        assertEquals(new DockGrid(0f, 300f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 300f, 4f, new float[10]).span(7, 3));
+    }
 }

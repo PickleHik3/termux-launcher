@@ -187,24 +187,17 @@ public class ControlBarPlacementTest {
     }
 
     @Test
-    public void theLayoutsButtonRowsAddToEveryRowFormButTheRail() {
+    public void theLayoutsThicknessIsTheRoomWhateverTheForm() {
         for (ControlBarPlacement.Place place : ControlBarPlacement.Place.values()) {
-            for (boolean az : new boolean[] {false, true}) {
-                for (boolean status : new boolean[] {false, true}) {
-                    for (ControlBarForm form : ControlBarForm.values()) {
-                        float without = ControlBarPlacement.thicknessDp(form, place, az, status);
-                        // No rows: exactly the thickness it was.
-                        assertEquals(without, ControlBarPlacement.thicknessDp(form, place, az, status, 0f), 0f);
-                        float grown = form.isRail() ? without : without + 88f;
-                        assertEquals(grown, ControlBarPlacement.thicknessDp(form, place, az, status, 88f), 0f);
-                    }
-                }
+            for (ControlBarForm form : ControlBarForm.values()) {
+                // A layout on its grid is as thick as it says, a rail's width included; none is no room.
+                assertEquals(96f, ControlBarPlacement.thicknessDp(form, place, false, true, 96f), 0f);
+                assertEquals(0f, ControlBarPlacement.thicknessDp(form, place, true, true, 0f), 0f);
+                // No layout to ask: the form's own number.
+                assertEquals(ControlBarPlacement.thicknessDp(form, place, true, true),
+                    ControlBarPlacement.thicknessDp(form, place, true, true, Float.NaN), 0f);
             }
         }
-        // A Workspace's one row with one key row under it.
-        assertEquals(96f, ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
-            ControlBarPlacement.Place.WORKSPACE, false, true, 44f), 0f);
-        assertEquals(0f, ControlBarPlacement.buttonRowsDp(ControlBarForm.ONE_ROW, -4f), 0f);
     }
 
     @Test

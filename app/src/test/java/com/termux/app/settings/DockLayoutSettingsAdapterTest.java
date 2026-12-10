@@ -40,7 +40,7 @@ public class DockLayoutSettingsAdapterTest {
             file.clear();
             file.putAll(lines);
         }
-    }, () -> DockLayoutDefaults.shipped(true, false, false), Runnable::run);
+    }, () -> shipped(true), Runnable::run);
     private final DockLayoutSettingsAdapter adapter = new DockLayoutSettingsAdapter(store);
     private final SettingsRegistry registry = new SettingsRegistry(which -> new InMemorySettingStore(),
         Collections.<SettingDeclaration>emptyList(), Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(adapter));
@@ -61,17 +61,34 @@ public class DockLayoutSettingsAdapterTest {
         return TerlConf.sync(text, record, registry, applier);
     }
 
-    /** The Dock's own rows: every row but Home's top row. */
+    /** The Dock's own rows: every row but the top row. */
     private static java.util.List<com.termux.app.controlbar.dock.DockRow> dockRows(com.termux.app.controlbar.dock.DockLayout layout) {
         java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
         for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
         return rows;
     }
 
-    /** The layouts as the store holds them: Home with its top row. */
+    /** The layouts as the store holds them: each with its top row. */
     private static DockLayouts held(DockLayouts layouts) {
-        return layouts.with(DockLayoutKind.HOME,
-            com.termux.app.controlbar.dock.StatusItems.withTopRow(layouts.of(DockLayoutKind.HOME)));
+        return com.termux.app.controlbar.dock.StatusItems.withTopRows(layouts);
+    }
+
+    /**
+     * What these lines are written against: Home as shipped, over a one-row Terminal with free cells
+     * (the place chip, New window and Mouse mode, Navigation and Search at the end), Linux apps linked.
+     * The adapter is the subject here, not the shipped sets.
+     */
+    private static DockLayouts shipped(boolean statusInDock) {
+        java.util.List<com.termux.app.controlbar.dock.DockItem> items = java.util.Arrays.asList(
+            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PLACE, 0, 2),
+            tool("new_terminal", 2), tool("mouse_mode", 3), tool("navigation", 8), tool("search", 9));
+        return DockLayouts.linked(DockLayoutDefaults.home(statusInDock, false, false),
+            com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(
+                com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
+    }
+
+    private static com.termux.app.controlbar.dock.DockItem tool(String id, int first) {
+        return com.termux.app.controlbar.dock.DockItem.button(DockButton.of(DockAct.action(id)), first);
     }
 
     @Test
@@ -81,7 +98,7 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         DockLayouts layouts = store.current();
         assertEquals(12, layouts.of(DockLayoutKind.TERMINAL).cells());
-        assertEquals(2, layouts.of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, dockRows(layouts.of(DockLayoutKind.TERMINAL)).size());
         DockButton gs = layouts.buttons().get("gs");
         assertNotNull(gs);
         assertEquals(DockAct.text("git status", true), gs.tap());
@@ -134,7 +151,7 @@ public class DockLayoutSettingsAdapterTest {
         TerlConf.Outcome out = sync("bar.terminal.cells = 12\n" + ROW2 + BUTTON);
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         assertNotNull(store.current().buttons().get("gs"));
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
     }
 
     @Test
@@ -145,7 +162,7 @@ public class DockLayoutSettingsAdapterTest {
         assertTrue(out.errors.get(0), out.errors.get(0).startsWith("line 2: "));
         assertTrue(out.errors.get(0), out.errors.get(0).contains("gs"));
         assertFalse(store.stored());
-        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)), store.current());
+        assertEquals(held(shipped(true)), store.current());
     }
 
     @Test
@@ -153,12 +170,12 @@ public class DockLayoutSettingsAdapterTest {
         String wide = ". . . . . . . . . . . esc";
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.cells = 12\nbar.terminal.row.2 = " + wide + "\n").kind);
         assertEquals(12, store.current().of(DockLayoutKind.TERMINAL).cells());
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
         assertNull(store.resetAll());
         TerlConf.Outcome out = sync("bar.terminal.row.2 = " + wide + "\nbar.terminal.cells = 12\n# again\n");
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         assertEquals(12, store.current().of(DockLayoutKind.TERMINAL).cells());
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
     }
 
     @Test
@@ -186,7 +203,7 @@ public class DockLayoutSettingsAdapterTest {
         DockLayoutStore fresh = new DockLayoutStore(new DockLayoutStore.Storage() {
             @Override public Map<String, String> read() { return new LinkedHashMap<>(); }
             @Override public void write(Map<String, String> lines) { }
-        }, () -> DockLayoutDefaults.shipped(true, false, false), Runnable::run);
+        }, () -> shipped(true), Runnable::run);
         SettingsRegistry other = new SettingsRegistry(which -> new InMemorySettingStore(),
             Collections.<SettingDeclaration>emptyList(),
             Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(
@@ -462,7 +479,7 @@ public class DockLayoutSettingsAdapterTest {
             + "bar.terminal.row.6 = default\nbar.terminal.row.5 = default\nbar.terminal.row.4 = default\n"
             + "bar.terminal.row.3 = default\nbar.terminal.row.2 = default\nbar.terminal.row.1 = default\n");
         assertEquals(cleared.errors.toString(), TerlConf.Kind.APPLIED, cleared.kind);
-        assertTrue(empty.store.current().of(DockLayoutKind.TERMINAL).rows().isEmpty());
+        assertTrue(dockRows(empty.store.current().of(DockLayoutKind.TERMINAL)).isEmpty());
         String none = com.termux.app.controlbar.dock.DockLayoutExport.lines(empty.store.current(), DockLayoutKind.TERMINAL);
         DockLayoutSettingsAdapterTest again = new DockLayoutSettingsAdapterTest();
         TerlConf.Outcome out2 = again.sync(none);
@@ -478,14 +495,14 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals(TerlConf.Kind.FAILED, out.kind);
         assertTrue(store.current().isLinked());
         assertEquals(lines, store.storedLines());
-        assertEquals(held(DockLayoutDefaults.shipped(true, false, false)), store.current());
+        assertEquals(held(shipped(true)), store.current());
         assertEquals("follow", registry.get("bar.linux_apps"));
     }
 
     @Test
     public void failedFileRestoresARowWhoseTextIsEmpty() {
         assertNull(registry.set("bar.terminal.row.2", "").refusal());
-        assertEquals(2, store.current().of(DockLayoutKind.TERMINAL).rows().size());
+        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
         DockLayouts before = store.current();
         Map<String, String> lines = store.storedLines();
         TerlConf.Outcome out = sync("bar.terminal.row.2 = esc tab\nbar.terminal.row.1 = nosuchbutton\n");
@@ -573,7 +590,7 @@ public class DockLayoutSettingsAdapterTest {
             @Override public void write(Map<String, String> lines) { throw new AssertionError("nothing is stored"); }
         }, new com.termux.app.controlbar.dock.DockShippedLayouts.Source() {
             @NonNull @Override public DockLayouts layouts() {
-                return DockLayoutDefaults.shipped(statusInDock[0], false, false);
+                return shipped(statusInDock[0]);
             }
             @Override public void watch(@NonNull Runnable changed) { watcher[0] = changed; }
         }, Runnable::run);
@@ -586,10 +603,10 @@ public class DockLayoutSettingsAdapterTest {
         statusInDock[0] = false;
         watcher[0].run();
         String after = com.termux.app.controlbar.dock.DockLayoutText.format(
-            DockLayoutDefaults.shipped(false, false, false)).get("bar.home.row.1");
+            shipped(false)).get("bar.home.row.1");
         assertFalse(after.equals(before));
         assertEquals(after, reg.get("bar.home.row.1"));
-        assertEquals(held(DockLayoutDefaults.shipped(false, false, false)), watched.current());
+        assertEquals(held(shipped(false)), watched.current());
         assertFalse(watched.stored());
     }
 
@@ -604,7 +621,7 @@ public class DockLayoutSettingsAdapterTest {
                 held.clear();
                 held.putAll(lines);
             }
-        }, () -> DockLayoutDefaults.shipped(true, false, false), Runnable::run);
+        }, () -> shipped(true), Runnable::run);
         SettingsRegistry reg = new SettingsRegistry(which -> new InMemorySettingStore(),
             Collections.<SettingDeclaration>emptyList(),
             Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(
@@ -635,7 +652,7 @@ public class DockLayoutSettingsAdapterTest {
         DockLayoutStore own = new DockLayoutStore(new DockLayoutStore.Storage() {
             @Override public Map<String, String> read() { return new LinkedHashMap<>(held); }
             @Override public void write(Map<String, String> lines) { held.clear(); held.putAll(lines); }
-        }, () -> DockLayoutDefaults.shipped(statusInDock[0], false, false), Runnable::run);
+        }, () -> shipped(statusInDock[0]), Runnable::run);
         DockLayoutSettingsAdapter mine = new DockLayoutSettingsAdapter(own);
         SettingsRegistry reg = new SettingsRegistry(which -> new InMemorySettingStore(),
             Collections.<SettingDeclaration>emptyList(),
@@ -643,7 +660,7 @@ public class DockLayoutSettingsAdapterTest {
         statusInDock[0] = false;
         assertNull(reg.set("bar.terminal.row_height", "40").refusal());
         assertFalse(own.isStored(DockLayoutKind.HOME));
-        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(DockLayoutDefaults.shipped(false, false, false).of(DockLayoutKind.HOME)),
+        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped(false).of(DockLayoutKind.HOME)),
             own.current().of(DockLayoutKind.HOME));
     }
 }

@@ -83,7 +83,7 @@ public class ControlBarGridPlacementTest {
     private void show(@NonNull List<DockRow> rows) {
         DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), shipped);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
     }
 
@@ -153,9 +153,9 @@ public class ControlBarGridPlacementTest {
     }
 
     @Test
-    public void theDerivedLayoutKeepsTheFixedRows() {
+    public void theDerivedLayoutStandsOnTheGridWithoutButtons() {
         show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.mButtonItems.isEmpty());
     }
 
@@ -164,7 +164,6 @@ public class ControlBarGridPlacementTest {
         View row = new View(activity);
         bar.setAzRow(row);
         // The A–Z setting is off (or on a side): it does not want the letters at the bottom.
-        bar.setAzRowWanted(false);
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         rows.add(1, keys("esc"));
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
@@ -181,30 +180,27 @@ public class ControlBarGridPlacementTest {
         assertFalse(bar.azRowAsked());
         assertEquals(View.GONE, row.getVisibility());
 
-        // The fixed rows: the setting decides again.
+        // A layout with no A–Z row carries no letters, whatever the setting says.
         bar.setTyping(false);
         show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
-        assertFalse(bar.azFollowsGrid());
+        assertTrue(bar.azFollowsGrid());
         assertFalse(bar.azRowAsked());
-        bar.setAzRowWanted(true);
-        assertTrue(bar.azRowAsked());
     }
 
     /**
      * The developer's report (12-09): turning the A–Z row on and off in the Dock editor moved the
-     * status items. A strip on the derived layout keeps the fixed rows; the layout, not the setting,
-     * says whether the letters show.
+     * status items. A strip on the derived layout is one more row of the grid; the layout, not the
+     * setting, says whether the letters show.
      */
     @Test
-    public void anAzStripKeepsTheFixedRowsAndTheLayoutSaysWhetherTheLettersShow() {
+    public void anAzStripIsARowOfTheGridAndTheLayoutSaysWhetherTheLettersShow() {
         View row = new View(activity);
         bar.setAzRow(row);
-        bar.setAzRowWanted(false);
         show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
         RectF before = new RectF(view.zoneBounds(ControlBarRows.Zone.PLACE));
 
         show(new ArrayList<>(DockLayoutDefaults.home(true, false, true).rows()));
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azFollowsGrid());
         assertTrue("the layout's strip shows the letters", bar.azRowAsked());
         assertEquals(View.VISIBLE, row.getVisibility());
@@ -212,7 +208,7 @@ public class ControlBarGridPlacementTest {
             view.zoneBounds(ControlBarRows.Zone.PLACE).left, 0.01f);
 
         show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertFalse(bar.azRowAsked());
         assertEquals(View.GONE, row.getVisibility());
         assertEquals(before, view.zoneBounds(ControlBarRows.Zone.PLACE));
@@ -222,7 +218,7 @@ public class ControlBarGridPlacementTest {
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
             DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
         show(rows);
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azRowAsked(false));
         assertFalse(bar.azRowAsked(true));
     }

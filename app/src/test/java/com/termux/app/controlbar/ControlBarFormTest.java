@@ -45,39 +45,6 @@ public class ControlBarFormTest {
     }
 
     @Test
-    public void twoRowsHoldWhereYouAreAboveTheTools() {
-        assertEquals(Arrays.asList(
-            Arrays.asList(Zone.PLACE, Zone.MARKS, Zone.READING),
-            Arrays.asList(Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH)),
-            ControlBarRows.lines(ControlBarForm.TWO_ROWS));
-    }
-
-    @Test
-    public void oneRowHoldsPlaceToolsTheReadingNavigationAndSearchWithoutMarks() {
-        assertEquals(Collections.singletonList(
-            Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.READING, Zone.NAVIGATION, Zone.SEARCH)),
-            ControlBarRows.lines(ControlBarForm.ONE_ROW));
-    }
-
-    @Test
-    public void withTheReadingSlotOffNoFormHoldsIt() {
-        for (ControlBarForm form : ControlBarForm.values()) {
-            for (java.util.List<Zone> line : ControlBarRows.lines(form, false)) {
-                assertFalse(form + " holds a reading zone", line.contains(Zone.READING));
-            }
-        }
-        assertEquals(Collections.singletonList(
-            Arrays.asList(Zone.PLACE, Zone.TOOLS, Zone.NAVIGATION, Zone.SEARCH)),
-            ControlBarRows.lines(ControlBarForm.ONE_ROW, false));
-    }
-
-    @Test
-    public void theRailHoldsTheOneRowsZonesTopToBottom() {
-        assertEquals(ControlBarRows.lines(ControlBarForm.ONE_ROW),
-            ControlBarRows.lines(ControlBarForm.RAIL));
-    }
-
-    @Test
     public void theRailStandsOnTheRightUnlessToldLeft() {
         assertEquals(ControlBarPlacement.RailSide.RIGHT, ControlBarPlacement.RailSide.fromPreference(null));
         assertEquals(ControlBarPlacement.RailSide.RIGHT, ControlBarPlacement.RailSide.fromPreference("right"));

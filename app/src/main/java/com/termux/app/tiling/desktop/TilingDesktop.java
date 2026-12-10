@@ -3370,6 +3370,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private void render() {
         if (mDestroyed) return;
+        // A listener the pass calls can ask for another (the top bar's band): it runs after this one.
+        if (mRendering) {
+            mRenderAgain = true;
+            return;
+        }
+        mRendering = true;
+        try {
+            do {
+                mRenderAgain = false;
+                renderOnce();
+            } while (mRenderAgain && !mDestroyed);
+        } finally {
+            mRendering = false;
+        }
+    }
+
+    private boolean mRendering;
+    private boolean mRenderAgain;
+
+    private void renderOnce() {
         // A page moved on Home tells no one: its Floats follow it here.
         syncHomePages();
         syncHomePage();
@@ -4350,6 +4370,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return mKeyboardUp != null && mKeyboardUp.getAsBoolean();
     }
 
+    /**
+     * Where the Workspace's own top status bar's band ends, px from the window's top
+     * (ControlBarPlacement.statusTopBandPx); 0 when its top row holds nothing. It stays while a
+     * keyboard is up and the bar steps aside: the windows' room does not move with the keyboard.
+     */
+    private int mTopBarBandPx;
+
+    /** See {@link #mTopBarBandPx}: the windows are laid out again when it changes. */
+    public void setTopBarBandPx(int px) {
+        int band = Math.max(0, px);
+        if (band == mTopBarBandPx) return;
+        mTopBarBandPx = band;
+        render();
+    }
+
     /** The room's bottom with the keyboard down, as the room now stands or as it was remembered ({@link SlideFloor#downRoomBottomPx}). */
     private float keyboardDownRoomBottom() {
         return com.termux.app.tiling.SlideFloor.downRoomBottomPx(mRoom.top, mRoom.bottom, mRoom.width(),
@@ -4382,7 +4417,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
             bottom = Math.max(0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom - below);
         }
         float edge = TilingDesktopView.EDGE_DP * mDensity;
-        mRoom.set(edge, top + edge, Math.max(edge, width - edge), Math.max(top + edge, height - bottom - edge));
+        // Under the Workspace's own top status bar while it stands: the band already holds its gap.
+        float roomTop = top + edge;
+        if (mTopBarBandPx > 0) {
+            int[] inWindow = new int[2];
+            mView.getLocationInWindow(inWindow);
+            roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
+        }
+        mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
         // The windows are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();

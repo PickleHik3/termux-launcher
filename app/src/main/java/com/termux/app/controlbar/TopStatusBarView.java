@@ -77,6 +77,15 @@ final class TopStatusBarView extends View {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final PillThumb mThumb = new PillThumb();
     @NonNull private final MarkDrawer mMarks;
+    /** A Workspace's window marks: a pip per window, folded into "+n" past the span ({@link WindowPips#fold}). */
+    @NonNull private final WindowPipDrawer mPips;
+    /** The first window whose pip shows, while a Workspace is in front. */
+    private int mPipFirst;
+    /** The "+n" after the pips and how many it stands for; empty and 0 when all show. */
+    @NonNull private final RectF mMarksMore = new RectF();
+    private int mMarksHidden;
+    @NonNull private String mMarksMoreLabel = "";
+    @NonNull private final Paint.FontMetrics mMarksMoreMetrics = new Paint.FontMetrics();
     @NonNull private final PlaceDrawer mPlace;
     @NonNull private final RectF mBadge = new RectF();
     private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, ControlBarView.PLACE_TARGET);
@@ -139,6 +148,9 @@ final class TopStatusBarView extends View {
         mKit.text.setTypeface(mKit.labelFace);
         mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
         Map<WindowKind, Drawable> kindIcons = new EnumMap<>(WindowKind.class);
+        kindIcons.put(WindowKind.SHELL, icon(R.drawable.ic_ms_terminal));
+        kindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
+        kindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
         kindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
@@ -149,6 +161,7 @@ final class TopStatusBarView extends View {
         ToolDrawer tools = new ToolDrawer(mKit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>());
         mMarks = new MarkDrawer(mKit, kindIcons, tools, mThumb);
+        mPips = new WindowPipDrawer(mKit, kindIcons, tools);
         mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), kindIcons, tools);
         mReadingDrawer = new ReadingDrawer(mKit, mReading, mReadingIcons, mText, tools,
             icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
@@ -479,6 +492,9 @@ final class TopStatusBarView extends View {
         mStrip = new MarkStrip(0, 0f, 0f, 0f);
         mStripLeft = pad;
         mStripRight = pad;
+        mPipFirst = 0;
+        mMarksMore.setEmpty();
+        mMarksHidden = 0;
         // The items stand by their content, one gap apart where their spans meet (StatusRun), as
         // the Dock's grid places them.
         mRun.reset();
@@ -490,19 +506,42 @@ final class TopStatusBarView extends View {
             float drawn = Float.NaN;
             switch (item.block()) {
                 case PLACE:
-                    if (home) {
+                    // Home's mark on Home; a Workspace's kind and number over its windows.
+                    if (rows != null) {
                         mBadge.set(span.from, top, span.to, top + pillHeight);
                         mPlace.fitBadge(rows);
                         if (!mBadge.isEmpty()) drawn = mBadge.right;
                     }
                     break;
                 case MARKS: {
-                    int shown = !home || !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
-                    float cell = home ? mMarks.segmentCellPx(rows.homePageMarks()) : 0f;
+                    float gapPx = dp(ControlBarView.MARK_GAP_DP);
                     mStripLeft = from;
                     mStripRight = span.to;
-                    mStrip = new MarkStrip(shown, cell, dp(ControlBarView.MARK_GAP_DP), mStripRight - mStripLeft);
-                    if (shown > 0) drawn = mStripLeft + mStrip.packedLength();
+                    if (home) {
+                        int shown = PageSegments.shown(rows.marks.size()) ? rows.marks.size() : 0;
+                        float cell = mMarks.segmentCellPx(rows.homePageMarks());
+                        mStrip = new MarkStrip(shown, cell, gapPx, mStripRight - mStripLeft);
+                        if (shown > 0) drawn = mStripLeft + mStrip.packedLength();
+                    } else if (rows != null) {
+                        // A pip per window, as many as the span holds, the rest a "+n" after them.
+                        float cell = WindowPips.cellPx(height, mKit.density);
+                        float room = mStripRight - mStripLeft;
+                        WindowPips.Fold fold = WindowPips.fold(rows.marks.size(), rows.litIndex(), room, cell, gapPx);
+                        mPipFirst = fold.first;
+                        if (fold.hidden != mMarksHidden || mMarksMoreLabel.isEmpty()) {
+                            mMarksMoreLabel = fold.hidden > 0 ? WorkspaceCapsuleDrawer.moreLabel(fold.hidden) : "";
+                        }
+                        mMarksHidden = fold.hidden;
+                        if (fold.hidden > 0) {
+                            float at = mStripLeft + fold.shown * (cell + gapPx);
+                            mMarksMore.set(at, 0f, Math.min(mStripRight, at + cell), height);
+                            room = Math.max(0f, at - gapPx - mStripLeft);
+                        }
+                        mStrip = new MarkStrip(fold.shown, cell, gapPx, room);
+                        if (fold.shown > 0) {
+                            drawn = mMarksMore.isEmpty() ? mStripLeft + mStrip.packedLength() : mMarksMore.right;
+                        }
+                    }
                     break;
                 }
                 default:
@@ -639,7 +678,7 @@ final class TopStatusBarView extends View {
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         // Each item stays inside its span: a narrow chip's label or a mark's digits never paint
         // over the next item.
-        if (rows != null && rows.home && !mBadge.isEmpty()) {
+        if (rows != null && !mBadge.isEmpty()) {
             int saved = canvas.save();
             canvas.clipRect(mBadge.left, 0f, mBadge.right, getHeight());
             mPlace.drawBadge(canvas, rows, mPlaceBacking);
@@ -648,7 +687,12 @@ final class TopStatusBarView extends View {
         if (rows != null && mStrip.count() > 0) {
             int saved = canvas.save();
             canvas.clipRect(mStripLeft, 0f, mStripRight, getHeight());
-            mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, 0f, getHeight(), now, true, 0f);
+            if (rows.home) {
+                mMarks.drawMarks(canvas, rows, mStrip, mStripLeft, 0f, getHeight(), now, true, 0f);
+            } else {
+                mPips.draw(canvas, rows, mStrip, mPipFirst, mStripLeft, 0f, getHeight(), false, -1L, true, 0f);
+                if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
+            }
             canvas.restoreToCount(saved);
             if (mThumb.movingAt(now)) postInvalidateOnAnimation();
         }
@@ -662,6 +706,24 @@ final class TopStatusBarView extends View {
         mClock.setRunning(clock && isAttachedToWindow() && getVisibility() == VISIBLE);
     }
 
+    /** The "+n" after a Workspace's pips, in the idle ink. */
+    private void drawMarksMore(@NonNull Canvas canvas) {
+        Paint text = mKit.text;
+        Paint.Align align = text.getTextAlign();
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.9f);
+        text.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * PageSegments.IDLE_INK)));
+        text.getFontMetrics(mMarksMoreMetrics);
+        canvas.drawText(mMarksMoreLabel, mMarksMore.centerX(),
+            mMarksMore.centerY() - (mMarksMoreMetrics.ascent + mMarksMoreMetrics.descent) / 2f, text);
+        text.setTextAlign(align);
+        text.setTextSize(size);
+        text.setColor(colour);
+    }
+
     // ---- touch -----------------------------------------------------------------------------------
 
     @SuppressLint("ClickableViewAccessibility")
@@ -673,7 +735,8 @@ final class TopStatusBarView extends View {
             case MotionEvent.ACTION_DOWN:
                 mDownX = x;
                 mDownY = y;
-                mDownOn = pageAt(x) != MarkStrip.NONE || mStatusItems.at(x, y) != null || mBadge.contains(x, y);
+                mDownOn = pageAt(x) != MarkStrip.NONE || mStatusItems.at(x, y) != null || mBadge.contains(x, y)
+                    || mMarksMore.contains(x, y);
                 removeCallbacks(mMediaHold);
                 StatusItemCells.Cell held = mStatusItems.at(x, y);
                 // Now playing's tap plays or pauses: its hold opens the Media page.
@@ -694,7 +757,11 @@ final class TopStatusBarView extends View {
                 mDownOn = false;
                 int page = pageAt(x);
                 if (page != MarkStrip.NONE) {
-                    mListener.onTopPage(page);
+                    // A Home page's mark, or a Workspace's window from the first pip shown.
+                    mListener.onTopPage(page + mPipFirst);
+                } else if (mMarksMore.contains(x, y)) {
+                    // The "+n": the Switcher lists every window.
+                    mListener.onTopPlace();
                 } else if (mStatusItems.at(x, y) != null) {
                     StatusItemCells.Cell cell = mStatusItems.at(x, y);
                     com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();

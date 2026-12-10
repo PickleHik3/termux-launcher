@@ -349,7 +349,7 @@ public final class DockLimits {
             }
             if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
             if (row.isTop()) {
-                if (tops++ > 0 || !StatusItems.fitsTop(row) || (kind != null && kind != DockLayoutKind.HOME)) {
+                if (tops++ > 0 || !StatusItems.fitsTop(row)) {
                     out.add(new Problem(kind, Reason.BAD_TOP_ROW, r, NONE, NONE, null));
                 }
             }

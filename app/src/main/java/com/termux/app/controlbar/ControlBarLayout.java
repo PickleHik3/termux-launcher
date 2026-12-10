@@ -590,8 +590,8 @@ public final class ControlBarLayout {
         syncKeyboardPeek();
         ridePeek(mStackTranslationPx);
         int inset = 0;
-        if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
-            ControlBarPlacement.thicknessDp(form, mBar.place()));
+        // The rail is as wide as its columns: the same number apply() sized it by.
+        if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + thicknessPx(form);
         boolean left = form.isRail() && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);
@@ -870,6 +870,9 @@ public final class ControlBarLayout {
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
         int top = rail ? side : 0;
+        // The top status bar ends beside a rail, a margin's air short of it.
+        int railRoom = rail ? edge + thickness + side : 0;
+        mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
             && (rules[RelativeLayout.ALIGN_PARENT_TOP] != 0) == rail
@@ -1019,18 +1022,17 @@ public final class ControlBarLayout {
 
     /**
      * {@link #thicknessPx(ControlBarForm)} with a keyboard up or down ({@code typing}): the Dock
-     * layout's rows shown in that state count ({@link ControlBar#buttonRowsDp}).
+     * layout's rows shown in that state count ({@link ControlBar#layoutDp}).
      */
     private int thicknessPx(@NonNull ControlBarForm form, boolean typing) {
         ControlBarPlacement.Place place = mBar.place();
-        float buttons = mBar.buttonRowsDp(typing);
         float layout = mBar.layoutDp(typing);
         // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
         if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked(typing),
-            mBar.statusInDock(), buttons, layout));
+            mBar.statusInDock(), layout));
         return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked(typing), mBar.statusInDock(),
-            buttons, layout));
+            layout));
     }
 
     /**

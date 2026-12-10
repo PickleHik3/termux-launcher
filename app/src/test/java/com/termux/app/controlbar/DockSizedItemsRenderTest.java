@@ -80,7 +80,7 @@ public class DockSizedItemsRenderTest {
             DockItem.block(block, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), DockLayoutDefaults.home(true, false, false),
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.of(bar.home)));
         view.setRows(bar);
         float dp = view.layoutDp(false);
@@ -419,7 +419,7 @@ public class DockSizedItemsRenderTest {
             DockItem.block(DockBlock.PLACE, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), DockLayoutDefaults.home(true, false, false),
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.of(bar.home)));
         view.setRows(bar);
         float dp = view.layoutDp(false);

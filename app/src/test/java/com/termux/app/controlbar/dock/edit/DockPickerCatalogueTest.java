@@ -94,7 +94,7 @@ public class DockPickerCatalogueTest {
         assertFalse(offered.contains("block:cpu"));
         // What the shipped Home does not hold is still offered.
         assertEquals(new HashSet<>(java.util.Arrays.asList("block:gpu", "block:notifications", "block:text_size",
-            "block:clock", "block:media")), offered);
+            "block:clock", "block:battery", "block:media")), offered);
         // Null reads as an empty layout.
         assertEquals(all.size(), of(DockPickerCatalogue.Group.BLOCKS, null).size());
     }

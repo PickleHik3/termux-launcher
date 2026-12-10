@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Which rows of a Dock layout are button rows, how tall they stand, and where their cells land. */
+/** Which rows of a Dock layout the Dock places on its grid, how tall they stand, and where their cells land. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class DockButtonRowsTest {
@@ -55,60 +55,7 @@ public class DockButtonRowsTest {
     }
 
     @Test
-    public void shippedRowsAreNotButtonRows() {
-        DockLayout terminal = DockLayoutDefaults.terminal();
-        DockLayout home = DockLayoutDefaults.home(true, true, true);
-        for (DockRow row : terminal.rows()) assertFalse(DockButtonRows.isButtonRow(row, terminal));
-        for (DockRow row : home.rows()) assertFalse(DockButtonRows.isButtonRow(row, home));
-        DockRow block = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
-            DockItem.block(DockBlock.MARKS, 0, 4), key("esc", 5)));
-        assertFalse(DockButtonRows.isButtonRow(block, null));
-        assertTrue(DockButtonRows.isButtonRow(keyRow(DockRow.Show.ALWAYS), terminal));
-        // A row of tool actions alone that the derived layout does not hold is the user's: drawn.
-        DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(DockItem.button(
-            DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0)));
-        assertTrue(DockButtonRows.isButtonRow(tools, home));
-        // The same row with another show is not the derived one either.
-        assertTrue(DockButtonRows.isButtonRow(keyRow(DockRow.Show.ALWAYS),
-            DockLayout.of(Collections.singletonList(keyRow(DockRow.Show.TYPING)))));
-    }
-
-    @Test
-    public void homeWithoutPinnedAppsKeepsOneCopyOfItsTools() {
-        com.termux.app.controlbar.dock.DockLayouts derived = com.termux.app.controlbar.dock.DockShippedLayouts
-            .derive(true, false, "drawer,navigation,search", null, null);
-        DockLayout home = derived.of(DockLayoutKind.HOME);
-        boolean blockless = false;
-        for (DockRow row : home.rows()) if (!row.holdsBlock() && !row.itemsOf(0).isEmpty()) blockless = true;
-        assertTrue("the derived Home holds a row of tools alone", blockless);
-        DockButtonRows rows = DockButtonRows.of(home, home);
-        assertSame(DockButtonRows.NONE, rows);
-        assertEquals(0f, rows.heightDp(false), 0f);
-        assertEquals(0f, rows.heightDp(true), 0f);
-        // The user's Home that keeps it and adds a key row draws the key row alone.
-        List<DockRow> list = new ArrayList<>(home.rows());
-        list.add(keyRow(DockRow.Show.TYPING));
-        DockButtonRows mine = DockButtonRows.of(DockLayout.of(list), home);
-        assertEquals(0, mine.count(false));
-        assertEquals(1, mine.count(true));
-        assertEquals(44f, mine.heightDp(true), 0f);
-    }
-
-    @Test
-    public void anEmptyDerivedRowAddsNothing() {
-        com.termux.app.controlbar.dock.DockLayouts derived =
-            com.termux.app.controlbar.dock.DockShippedLayouts.derive(false, false, "-", "-", "-");
-        for (DockLayoutKind kind : DockLayoutKind.values()) {
-            DockButtonRows rows = DockButtonRows.of(derived.of(kind), derived.of(kind));
-            assertEquals(0f, rows.heightDp(false), 0f);
-            assertEquals(0f, rows.heightDp(true), 0f);
-        }
-        DockRow empty = DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList());
-        assertFalse(DockButtonRows.isButtonRow(empty, null));
-    }
-
-    @Test
-    public void aUserRowOfKeysAndToolsIsDrawn() {
+    public void aUserRowOfKeysAndToolsStandsOnTheGrid() {
         // esc tab (new mouse): two keys and a pill of two tools, under Terminal's shipped row.
         DockLayout terminal = DockLayoutDefaults.terminal();
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(key("esc", 0), key("tab", 1),
@@ -116,50 +63,52 @@ public class DockButtonRowsTest {
             DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE))), 3)));
         List<DockRow> list = new ArrayList<>(terminal.rows());
         list.add(row);
-        DockButtonRows rows = DockButtonRows.of(DockLayout.of(list), terminal);
-        assertEquals(1, rows.count(false));
-        assertEquals(row, rows.below(false).get(0));
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(list));
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(row, rows.gridRows(false).get(1));
+        assertEquals(1, rows.gridRowIndex(false, 1));
         assertEquals(DockButtonLook.Face.TOOL_GLYPH,
-            DockButtonLook.face(rows.below(false).get(0).itemsOf(0).get(2).button()));
+            DockButtonLook.face(rows.gridRows(false).get(1).itemsOf(0).get(2).button()));
     }
 
     @Test
-    public void theShippedLayoutsHaveNoButtonRows() {
-        assertSame(DockButtonRows.NONE, DockButtonRows.of(DockLayoutDefaults.terminal()));
-        assertSame(DockButtonRows.NONE, DockButtonRows.of(DockLayoutDefaults.home(true, true, false)));
+    public void everyLayoutStandsOnItsGridAndNoLayoutIsEmpty() {
         assertSame(DockButtonRows.NONE, DockButtonRows.of(null));
-        // A strip draws no button row and keeps the fixed rows; it only says the letters show.
+        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(false));
+        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(true));
+        assertEquals(0f, DockButtonRows.NONE.layoutDp(false), 0f);
+        assertEquals(0f, DockButtonRows.NONE.layoutDp(true), 0f);
+        DockButtonRows terminal = DockButtonRows.of(DockLayoutDefaults.terminal());
+        assertEquals(DockPlacement.Case.CHANGED, terminal.placement(false));
+        assertEquals(1, terminal.gridRows(false).size());
+        // A layout with an A-Z strip stands on its grid and says the letters show.
         DockButtonRows strip = DockButtonRows.of(DockLayoutDefaults.home(true, true, true));
-        assertEquals(DockPlacement.Case.UNCHANGED, strip.placement(false));
-        assertEquals(0, strip.count(false));
-        assertTrue(strip.azOwned());
-        assertTrue(strip.azStripShown(false));
-        assertEquals(0f, DockButtonRows.NONE.heightDp(false), 0f);
-        assertEquals(0f, DockButtonRows.NONE.heightDp(true), 0f);
+        assertEquals(DockPlacement.Case.CHANGED, strip.placement(false));
     }
 
     @Test
-    public void eachKeyboardStateCountsItsOwnRows() {
+    public void eachKeyboardStateStandsItsOwnRows() {
         DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
-        assertEquals(1, rows.count(false));
-        assertEquals(1, rows.count(true));
-        assertEquals(44f, rows.heightDp(false), 0f);
-        assertEquals(44f, rows.heightDp(true), 0f);
-        // Both stand after the shipped row: under it.
-        assertEquals(0f, rows.aboveDp(false), 0f);
-        assertEquals(DockRow.Show.KEYBOARD_DOWN, rows.below(false).get(0).show());
-        assertEquals(DockRow.Show.TYPING, rows.below(true).get(0).show());
+        // Terminal's row, then the key row with the keyboard down or the F-key row while typing.
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(2, rows.gridRows(true).size());
+        assertEquals(DockRow.Show.KEYBOARD_DOWN, rows.gridRows(false).get(1).show());
+        assertEquals(DockRow.Show.TYPING, rows.gridRows(true).get(1).show());
+        assertEquals(44f, rows.gridRowDp(false, 1), 0f);
+        assertEquals(44f, rows.gridRowDp(true, 1), 0f);
+        // The thickness is the card's padding and the rows, edge to edge.
+        assertEquals(2 * ControlBarPlacement.PAD_DP + rows.gridRowDp(false, 0) + 44f, rows.layoutDp(false), 0f);
+        assertEquals(0f, DockButtonRows.ROW_GAP_DP, 0f);
 
-        // An always row shows in both; one before the shipped row stands above it.
+        // An always row shows in both states, at the layout's row height.
         List<DockRow> list = new ArrayList<>();
         list.add(keyRow(DockRow.Show.ALWAYS));
         list.addAll(terminalWithKeys().rows());
         DockButtonRows more = DockButtonRows.of(DockLayout.of(list).withRowHeightDp(40));
-        assertEquals(40f, more.aboveDp(false), 0f);
-        assertEquals(40f, more.aboveDp(true), 0f);
-        assertEquals(80f, more.heightDp(false), 0f);
-        assertEquals(80f, more.heightDp(true), 0f);
-        assertEquals(0f, DockButtonRows.ROW_GAP_DP, 0f);
+        assertEquals(3, more.gridRows(false).size());
+        assertEquals(3, more.gridRows(true).size());
+        assertEquals(40f, more.gridRowDp(false, 0), 0f);
+        assertEquals(40f, more.gridRowDp(true, 0), 0f);
     }
 
     @Test
@@ -168,7 +117,7 @@ public class DockButtonRowsTest {
         List<DockItem> items = new ArrayList<>();
         List<RectF> cells = new ArrayList<>();
         List<RectF> pills = new ArrayList<>();
-        rows.place(rows.below(false).get(0), 0, 0f, 400f, 50f, 94f, 0f, items, cells, pills);
+        rows.place(rows.gridRows(false).get(1), 0, 0f, 400f, 50f, 94f, 0f, items, cells, pills);
         assertEquals(9, items.size());
         assertEquals(new RectF(0f, 50f, 40f, 94f), cells.get(0));
         // The empty cell stays empty: Left stands in the sixth.
@@ -200,9 +149,10 @@ public class DockButtonRowsTest {
             com.termux.app.controlbar.dock.DockLayoutText.parse(lines, shipped, null);
         assertTrue(read.problems().toString(), read.problems().isEmpty());
         DockButtonRows rows = DockButtonRows.of(read.layouts().of(DockLayoutKind.TERMINAL));
-        assertEquals(44f, rows.heightDp(false), 0f);
-        assertEquals(0f, rows.heightDp(true), 0f);
-        assertEquals(DockAct.Kind.MODIFIER, rows.below(false).get(0).itemsOf(0).get(2).button().tap().kind());
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(44f, rows.gridRowDp(false, 1), 0f);
+        assertTrue("the key row stands only while the keyboard is down", rows.gridRows(true).size() < rows.gridRows(false).size());
+        assertEquals(DockAct.Kind.MODIFIER, rows.gridRows(false).get(1).itemsOf(0).get(2).button().tap().kind());
     }
 
     @Test

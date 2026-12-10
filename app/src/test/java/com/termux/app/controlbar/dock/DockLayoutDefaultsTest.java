@@ -2,7 +2,6 @@ package com.termux.app.controlbar.dock;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.ControlBarTool;
@@ -40,36 +39,66 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void terminalsActionsAreTodaysTools() {
+    public void terminalsActionsAreNewWindowThenTheToolPill() {
         DockRow row = DockLayoutDefaults.terminal().rows().get(0);
+        assertEquals(Arrays.asList(
+            ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL),
+            ControlBarToolOrder.id(ControlBarTool.NAVIGATION),
+            ControlBarToolOrder.id(ControlBarTool.SEARCH),
+            ControlBarToolOrder.id(ControlBarTool.KEYBOARD)), actionsOf(row));
+    }
+
+    @Test
+    public void terminalIsNewWindowThenThePinnedAppsThenAPillOfNavigationSearchAndKeyboard() {
+        List<DockItem> items = DockLayoutDefaults.terminal().rows().get(0).itemsOf(0);
+        assertEquals(5, items.size());
+        assertEquals(0, items.get(0).first());
+        assertEquals(DockBlock.PINNED_APPS, items.get(1).block());
+        assertEquals(1, items.get(1).first());
+        assertEquals(DockLayout.DEFAULT_CELLS - 4, items.get(1).width());
+        // The last three share one group, at the end of the row.
+        assertEquals(Arrays.asList(new DockGroup(0, 7, 1, 3)),
+            DockLayoutDefaults.terminal().rows().get(0).trim(0).groups());
+        assertEquals(DockLayout.DEFAULT_CELLS, items.get(4).end());
+        // Today's tools are never dimmed: they act with or without a terminal in front.
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).button() != null) assertFalse(items.get(i).button().needsTerminal());
+        }
+    }
+
+    @Test
+    public void linuxAppsAddsMouseModeAfterNewWindowAndShipsAsItsOwnLayout() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
+        assertFalse(shipped.isLinked());
+        assertEquals(DockLayoutDefaults.linuxApps().rows().get(0), dockRowOf(shipped.of(DockLayoutKind.LINUX_APPS)));
         assertEquals(Arrays.asList(
             ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL),
             ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE),
             ControlBarToolOrder.id(ControlBarTool.NAVIGATION),
-            ControlBarToolOrder.id(ControlBarTool.SEARCH)), actionsOf(row));
-    }
-
-    @Test
-    public void terminalIsTheChipThenAPillOfNewAndMouseThenAPillOfNavigationAndSearchAtTheEnd() {
-        List<DockItem> items = DockLayoutDefaults.terminal().rows().get(0).itemsOf(0);
-        assertEquals(5, items.size());
-        assertEquals(DockBlock.PLACE, items.get(0).block());
-        assertEquals(0, items.get(0).first());
-        // Two groups: New and Mouse, then Navigation and Search at the end.
-        assertEquals(Arrays.asList(new DockGroup(0, 2, 1, 2), new DockGroup(0, 8, 1, 2)),
-            DockLayoutDefaults.terminal().rows().get(0).trim(0).groups());
-        assertEquals(DockLayout.DEFAULT_CELLS, items.get(4).end());
-        // Today's tools are never dimmed: they act with or without a terminal in front.
-        for (int i = 1; i < items.size(); i++) assertFalse(items.get(i).button().needsTerminal());
-    }
-
-    @Test
-    public void linuxAppsShipLinkedToTerminal() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
-        assertTrue(shipped.isLinked());
-        assertSame(shipped.of(DockLayoutKind.TERMINAL), shipped.of(DockLayoutKind.LINUX_APPS));
-        assertEquals(DockLayoutDefaults.terminal(), shipped.of(DockLayoutKind.TERMINAL));
+            ControlBarToolOrder.id(ControlBarTool.SEARCH),
+            ControlBarToolOrder.id(ControlBarTool.KEYBOARD)), actionsOf(DockLayoutDefaults.linuxApps().rows().get(0)));
+        assertEquals(DockLayoutDefaults.terminal().rows().get(0), dockRowOf(shipped.of(DockLayoutKind.TERMINAL)));
         assertTrue(shipped.buttons().isEmpty());
+    }
+
+    @Test
+    public void theTerminalOnlyRowsHoldThePlaceAndMarksBesideNewWindowAndTheToolPill() {
+        List<DockItem> terminal = DockLayoutDefaults.terminalOnlyRow().rows().get(0).itemsOf(0);
+        assertEquals(DockBlock.PLACE, terminal.get(0).block());
+        assertEquals(DockBlock.MARKS, terminal.get(1).block());
+        assertEquals(DockLayout.DEFAULT_CELLS, terminal.get(terminal.size() - 1).end());
+        List<String> linux = actionsOf(DockLayoutDefaults.terminalOnlyLinuxRow().rows().get(0));
+        assertEquals(Arrays.asList(
+            ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL),
+            ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE),
+            ControlBarToolOrder.id(ControlBarTool.NAVIGATION),
+            ControlBarToolOrder.id(ControlBarTool.SEARCH),
+            ControlBarToolOrder.id(ControlBarTool.KEYBOARD)), linux);
+    }
+
+    private static DockRow dockRowOf(DockLayout layout) {
+        for (DockRow row : layout.rows()) if (row.show() == DockRow.Show.ALWAYS) return row;
+        throw new AssertionError("no row shown always");
     }
 
     @Test
@@ -78,7 +107,7 @@ public class DockLayoutDefaultsTest {
         assertEquals(3, home.rows().size());
         DockRow status = home.rows().get(0);
         assertEquals(DockRow.Show.KEYBOARD_DOWN, status.show());
-        // The place chip, the marks, then four readings a cell each, across the whole row.
+        // The place chip, the marks, then three readings a cell each, across the whole row.
         List<DockBlock> blocks = new java.util.ArrayList<>();
         int cells = 0;
         for (DockItem item : status.itemsOf(0)) {
@@ -86,7 +115,7 @@ public class DockLayoutDefaultsTest {
             cells += item.width();
         }
         assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY,
-            DockBlock.WEATHER, DockBlock.BATTERY), blocks);
+            DockBlock.WEATHER), blocks);
         assertEquals(home.cells(), cells);
         DockRow apps = home.rows().get(1);
         assertEquals(DockRow.Show.ALWAYS, apps.show());
@@ -94,6 +123,8 @@ public class DockLayoutDefaultsTest {
         assertEquals(ControlBarToolOrder.id(ControlBarTool.DRAWER), items.get(0).button().tap().value());
         assertEquals(DockBlock.PINNED_APPS, items.get(1).block());
         assertEquals(1, items.get(1).first());
+        assertEquals(ControlBarToolOrder.id(ControlBarTool.SEARCH), items.get(2).button().tap().value());
+        assertEquals(DockLayout.DEFAULT_CELLS - 1, items.get(2).first());
         assertTrue(home.rows().get(2).isAzStrip());
         assertEquals(DockRow.Show.ALWAYS, home.rows().get(2).show());
     }
@@ -105,9 +136,9 @@ public class DockLayoutDefaultsTest {
         List<DockItem> items = bare.rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PINNED_APPS, items.get(0).block());
         assertEquals(0, items.get(0).first());
-        // The apps block fills the cells the drawer and the trailing pill leave.
-        assertEquals(DockLayout.DEFAULT_CELLS - 2, items.get(0).width());
-        assertEquals(DockLayout.DEFAULT_CELLS - 3, DockLayoutDefaults.home(false, true, false).rows().get(0)
+        // The apps block fills the cells Search leaves.
+        assertEquals(DockLayout.DEFAULT_CELLS - 1, items.get(0).width());
+        assertEquals(DockLayout.DEFAULT_CELLS - 2, DockLayoutDefaults.home(false, true, false).rows().get(0)
             .itemsOf(0).get(1).width());
         assertEquals(2, DockLayoutDefaults.home(true, false, false).rows().size());
         assertEquals(2, DockLayoutDefaults.home(false, false, true).rows().size());
@@ -129,16 +160,17 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void everyRowFillsItsCellsOrLeavesOnlyTheGapTheTerminalDoes() {
-        // Home's rows run edge to edge; the Terminal row keeps its four middle cells empty.
-        for (DockRow row : DockLayoutDefaults.home(true, true, true).rows()) {
+    public void everyRowFillsItsCells() {
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, true, true).rows());
+        rows.addAll(DockLayoutDefaults.terminal().rows());
+        rows.addAll(DockLayoutDefaults.linuxApps().rows());
+        rows.addAll(DockLayoutDefaults.terminalOnlyRow().rows());
+        rows.addAll(DockLayoutDefaults.terminalOnlyLinuxRow().rows());
+        for (DockRow row : rows) {
             int covered = 0;
             for (DockItem item : row.itemsOf(0)) covered += item.width();
-            assertEquals(DockLayout.DEFAULT_CELLS, covered);
+            assertEquals(row.toString(), DockLayout.DEFAULT_CELLS, covered);
         }
-        int covered = 0;
-        for (DockItem item : DockLayoutDefaults.terminal().rows().get(0).itemsOf(0)) covered += item.width();
-        assertEquals(DockLayout.DEFAULT_CELLS - 4, covered);
     }
 
     @Test
