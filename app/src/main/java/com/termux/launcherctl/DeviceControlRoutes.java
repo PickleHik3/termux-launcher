@@ -677,6 +677,7 @@ final class DeviceControlRoutes {
         }
         if ("not_found".equals(failure)) return error(404, "not_found", "No such file: " + path);
         if (failure != null) return error(500, "wallpaper_failed", "Android refused the wallpaper");
+        com.termux.app.chrome.wallpaper.PhotoOriginals.keepSet(app, resolved, home);
         boolean live = TerminalActionDispatcher.getInstance().isAttached();
         homeWallpaperLanded(app, flags);
         return ok().put("target", ManagedWallpaper.targetName(flags))

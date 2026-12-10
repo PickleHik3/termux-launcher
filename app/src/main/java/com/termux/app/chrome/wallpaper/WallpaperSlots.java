@@ -378,6 +378,7 @@ public final class WallpaperSlots {
         Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to the launcher only");
         GeneratedWallpaperApplier.onWorker(() -> {
             String error = applyAppOnlyNow(app, photo);
+            if (error == null) PhotoOriginals.keepSet(app, photo, true);
             GeneratedWallpaperApplier.post(done, error == null, error);
         });
     }
@@ -810,6 +811,7 @@ public final class WallpaperSlots {
                 Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to " + ManagedWallpaper.targetName(wmFlags));
                 GeneratedWallpaperApplier.onWorker(() -> {
                     String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock);
+                    if (error == null) PhotoOriginals.keepSet(app, photo, (wmFlags & WallpaperManager.FLAG_SYSTEM) != 0);
                     GeneratedWallpaperApplier.post(done, error == null, error);
                 });
             }

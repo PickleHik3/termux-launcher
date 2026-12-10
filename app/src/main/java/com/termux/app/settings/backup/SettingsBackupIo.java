@@ -647,6 +647,7 @@ public final class SettingsBackupIo {
             if (homeRestored) {
                 int flags = ManagedWallpaper.FLAGS_HOME | (lockFollowsHome ? ManagedWallpaper.FLAGS_LOCK : 0);
                 if (WallpaperSlots.applyPhotoNow(app, home, flags, true, null) != null) failures++;
+                else com.termux.app.chrome.wallpaper.PhotoOriginals.keepSet(app, home, true);
             }
             if (lockRestored && TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO.equals(lockChoice)) {
                 if (WallpaperSlots.applyPhotoNow(app, lock, ManagedWallpaper.FLAGS_LOCK, false,
