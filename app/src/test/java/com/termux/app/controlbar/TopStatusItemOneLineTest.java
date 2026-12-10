@@ -17,10 +17,12 @@ import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
@@ -55,6 +57,18 @@ public class TopStatusItemOneLineTest {
             middles.add(y + (metrics.ascent + metrics.descent) / 2f);
             super.drawText(text, x, y, paint);
         }
+
+        @Override public void drawText(@NonNull String text, int start, int end, float x, float y,
+                                       @NonNull Paint paint) {
+            Paint.FontMetrics metrics = paint.getFontMetrics();
+            texts.add(text.substring(start, end));
+            middles.add(y + (metrics.ascent + metrics.descent) / 2f);
+            super.drawText(text, start, end, x, y, paint);
+        }
+    }
+
+    @After public void plainFontScale() {
+        RuntimeEnvironment.setFontScale(1f);
     }
 
     private TopStatusBarView laidOut(@NonNull Activity activity) {
@@ -97,5 +111,29 @@ public class TopStatusItemOneLineTest {
             }
         }
         assertEquals("every number stands beside its glyph", "[]", stacked.toString());
+    }
+
+    /**
+     * In a cramped cell a full reading loses its "%" before its number: in the shipped ten cells at
+     * a font scale of 1.15 "100%" does not fit beside its glyph even at the least size, "100" does.
+     */
+    @Test public void aCrampedReadingDropsItsUnitBeforeItsNumber() {
+        RuntimeEnvironment.setFontScale(1.15f);
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TopStatusBarView bar = laidOut(activity);
+        int cells = DockLayout.DEFAULT_CELLS;
+        bar.setItems(Arrays.asList(
+            DockItem.block(DockBlock.CPU, cells - 2, 1),
+            DockItem.block(DockBlock.MEMORY, cells - 1, 1)), cells);
+        bar.setStatusStyle(false);
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(100, 63, 100, false, null);
+        bar.setReadingGlyphs(glyphs);
+        Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
+        bar.draw(canvas);
+        assertEquals("the full reading keeps its number, the one that fits keeps its unit",
+            "[100, 63%]", canvas.texts.toString());
+        float middle = bar.getHeight() / 2f;
+        for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
     }
 }
