@@ -17885,16 +17885,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setAzEdge(@NonNull String edge) {
                 // The letters are bare on Home under Terl: nothing here gives them glass. The layout
                 // store tells the listener, which resolves Home's arrangement again.
-                String place = com.termux.app.place.TerlHomeAz.valueOf(edge);
+                String place = com.termux.app.controlbar.dock.AzEdgeMigration.valueOf(edge);
                 String refused = com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
                     .placeAz(place);
                 if (refused != null) {
                     Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
                     return;
                 }
-                // The old setting follows, so a voice command naming this place again is no stale
-                // repeat and reading it back tells the truth; its listener finds the strip there.
-                if (mPreferences != null) mPreferences.setTerlHomeAzEdge(place);
             }
 
             @Override public void onEmptyTap(@Nullable Runnable tap) {
@@ -19766,7 +19763,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's A–Z is the Dock layout's, never v1's stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
-        return arrangement.underControlBar(false, terlAzJoinsBar() ? null : azSideEdge(azPlace()));
+        return arrangement.underControlBar(false, terlAzJoinsBar() ? null : azEdge(azPlace()));
     }
 
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
@@ -19775,6 +19772,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current()
                 .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
+    }
+
+    /** Every edge a layout place names (the Dock's bottom too), for a window with no joined letters' view. */
+    @Nullable
+    private static PlaceLayout.Edge azEdge(@NonNull String place) {
+        PlaceLayout.Edge side = azSideEdge(place);
+        if (side != null) return side;
+        return com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(place) ? PlaceLayout.Edge.BOTTOM : null;
     }
 
     /** The side column's edge for a layout place ({@code left} or {@code right}); null for any other. */
@@ -19791,7 +19796,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * exists with the bar (installAzJoinedRow); the bar draws it over the item's cells.
      */
     private boolean terlAzJoinsBar() {
-        return mPreferences != null && mAzJoinedRowView != null && azSideEdge(azPlace()) == null;
+        return mPreferences != null && mAzJoinedRowView != null
+            && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(azPlace());
     }
 
     /**
@@ -41796,14 +41802,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE.equals(key)) {
                 mArrangementAutosaveHandler.post(() -> applyStackAxis(com.termux.app.tiling.StackAxis.read(
                     mPreferences == null ? null : mPreferences.getTerlWorkspacesPlace())));
-            }
-            // The old A-Z setting (voice commands still write it): the layout takes the place it names.
-            if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE.equals(key)) {
-                mArrangementAutosaveHandler.post(() -> {
-                    if (mPreferences == null) return;
-                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
-                        .placeAz(com.termux.app.place.TerlHomeAz.valueOf(mPreferences.getTerlHomeAzEdge()));
-                });
             }
             // The shipped Dock layouts are derived from these: the store reads them again.
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
