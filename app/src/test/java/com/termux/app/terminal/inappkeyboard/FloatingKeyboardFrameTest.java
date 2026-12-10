@@ -265,7 +265,7 @@ public class FloatingKeyboardFrameTest {
         measure(frame, 600);
         assertEquals(0, frame.getMeasuredHeight());
 
-        // INVISIBLE is the reveal gate staging the first frame; the card keeps its size through it.
+        // INVISIBLE still lays out: a keyboard that is only hidden keeps the card at its size.
         hosted.setVisibility(View.INVISIBLE);
         measure(frame, 600);
         assertEquals(handleHeight + KEYBOARD_HEIGHT, frame.getMeasuredHeight());

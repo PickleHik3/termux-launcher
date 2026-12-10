@@ -763,8 +763,8 @@ public final class FloatingKeyboardFrame extends LinearLayout {
 
     /**
      * Collapses to nothing while the keyboard it hosts is gone, so a closed keyboard never leaves
-     * its handle floating over the place on its own. {@code INVISIBLE} still lays out — that is the
-     * reveal gate staging the first frame, and the frame has to keep its size through it.
+     * its handle floating over the place on its own. {@code INVISIBLE} still lays out, so a keyboard
+     * that is only hidden keeps the frame at its size.
      */
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {

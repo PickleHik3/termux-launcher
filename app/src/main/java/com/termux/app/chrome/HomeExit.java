@@ -18,8 +18,8 @@ import java.util.List;
  * writer of those views' alpha and scale.
  *
  * <p>Its end runs once, whichever way it comes: the last frame, {@link #finishNow} (a second home
- * press), {@link #cancel}, or a backstop. The backstops mirror the keyboard reveal gate's: no
- * frame at all within {@link #FIRST_FRAME_MS}, or the time bound {@link #DURATION_MS} plus
+ * press), {@link #cancel}, or a backstop. There are two: no frame at all within
+ * {@link #FIRST_FRAME_MS}, or the time bound {@link #DURATION_MS} plus
  * {@link #BACKSTOP_SLACK_MS}, so a window that never draws cannot leave a surface half faded. The
  * end callback closes every member; the views are then put back to the alpha and scale they had
  * at the start, so a surface that opens again finds them at rest.

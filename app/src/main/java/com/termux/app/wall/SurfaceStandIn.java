@@ -49,7 +49,7 @@ public final class SurfaceStandIn {
 
     /**
      * The cover's fail-safe: the surface goes down and the motion proceeds by now, whatever the
-     * frame callbacks did. The same figure as the keyboard reveal gate's backstop.
+     * frame callbacks did.
      */
     public static final long COVER_BACKSTOP_MS = 160L;
 

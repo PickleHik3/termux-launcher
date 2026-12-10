@@ -223,8 +223,8 @@ public final class DisplayTouchpad {
         // than standing the pad over the whole frame, and putting the keys out, for a frame.
         if (keyboardView != null && (parting || !keyboardView.isLaidOut())
             && !mDisplayTouchpadWaited) {
-            // One layout, once: the 160 ms backstop is the keyboard reveal gate's, for the same
-            // reason — a layout that never comes must not swallow the pad.
+            // One layout, once, with a 160 ms backstop: a layout that never comes must not
+            // swallow the pad.
             if (mDisplayTouchpadWait == null) {
                 mDisplayTouchpadWait = com.termux.app.window.FirstLayout.afterNextLayout(
                     keyboardView, 160L, () -> {

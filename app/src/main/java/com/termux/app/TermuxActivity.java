@@ -11607,8 +11607,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public void applyAccessoryGeometry(@NonNull String reason) {
-                // Now, not at the end of the dispatch: the reveal gate armed by this show applies
-                // against the very next traversal, which must already have the stack's new height.
+                // Now, not at the end of the dispatch: the keyboard shows on the very next
+                // traversal, which must already have the stack's new height.
                 mGeometry.requestNow(GeometryScheduler.Reason.KEYBOARD,
                     GeometryScheduler.ResizePolicy.NOW);
             }
@@ -19560,11 +19560,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void setKeyboardContainerVisible(boolean visible) {
-            // Before the choreographer: a floating keyboard is staged in a host that has to be
-            // visible for the reveal gate to observe destination layout at all.
+            // Before the choreographer: a floating keyboard's host has to be visible first, or
+            // the keyboard shows on this frame without its place laid out.
             if (mFloatingKeyboard != null)
                 mFloatingKeyboard.onKeyboardVisibilityRequested(visible);
-            // A keyboard the travel brings up below the screen opens without the reveal gate.
+            // A keyboard the travel brings up below the screen is dressed by the frame's chrome
+            // apply, not inside the request.
             mKeyboardGeometry.onVisibilityRequested(visible, visible && mKeyboardOpensBelowScreen);
         }
 
