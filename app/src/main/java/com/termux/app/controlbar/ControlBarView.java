@@ -71,11 +71,42 @@ public final class ControlBarView extends View {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
-        /**
-         * A touch starts on {@code view}: what it runs opens its popovers and menus from there (the
-         * Dock or the top spot both tell the same listener).
+        /*
+         * The calls below that open a popover or a menu come twice: with the view they came from
+         * (the Dock or the top spot, by touch, key or screen reader), where the popover opens, and
+         * without it, for a listener that does not care. The view calls the first.
          */
-        default void onTouchedBy(@NonNull ControlBarView view) {
+        default void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
+            onTool(tool);
+        }
+
+        default void onDockAct(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockAct act,
+                               boolean hold) {
+            onDockAct(act, hold);
+        }
+
+        default void onPinnedApp(@NonNull ControlBarView from, int index) {
+            onPinnedApp(index);
+        }
+
+        default void onPinnedAppHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
+            onPinnedAppHeld(index, cell);
+        }
+
+        default void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
+            onMarkHeld(index, cell);
+        }
+
+        default void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
+            onReading(glyph);
+        }
+
+        default void onReadingHeld(@NonNull ControlBarView from, @NonNull Rect cell, @Nullable ReadingKind glyph) {
+            onReadingHeld(cell, glyph);
+        }
+
+        default void onPlaceHeld(@NonNull ControlBarView from) {
+            onPlaceHeld();
         }
 
         /** A tap on mark {@code index}, or a slide reaching it. */
@@ -2573,7 +2604,7 @@ public final class ControlBarView extends View {
     /** Performs what {@code fire} names on the press's button: its tap, its second key, a lock. */
     private void fireButton(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
         com.termux.app.controlbar.dock.DockAct act = press.actOf(fire);
-        if (act != null) mListener.onDockAct(act, fire == DockButtonPress.Fire.LOCK);
+        if (act != null) mListener.onDockAct(this, act, fire == DockButtonPress.Fire.LOCK);
     }
 
     /**
@@ -4651,8 +4682,6 @@ public final class ControlBarView extends View {
         mLastRawY = event.getRawY();
         // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            // What the gesture runs anchors its popovers and menus on this view, the Dock or the top spot.
-            mListener.onTouchedBy(this);
             mTouchSpent = false;
             mDownHeld = false;
             mDownStart = DockSwipePolicy.Start.OPEN;
@@ -5001,7 +5030,7 @@ public final class ControlBarView extends View {
                         ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
                     if (press == ThumbGesture.Kind.TAP) {
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        mListener.onTool(ControlBarTool.NAVIGATION);
+                        mListener.onTool(this, ControlBarTool.NAVIGATION);
                     } else if (press == ThumbGesture.Kind.FLICK) {
                         mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
                     }
@@ -5032,7 +5061,7 @@ public final class ControlBarView extends View {
                     else if (swipe != 0) stepMark(swipe);
                 } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onTool(mToolOrder.get(index));
+                    mListener.onTool(this, mToolOrder.get(index));
                 } else if (touch == TOUCH_MARKS_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     mListener.onListHeldOpen();
@@ -5045,7 +5074,7 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_PINNED) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     if (mSearchShown) mListener.onSearchResult(mPinnedFirst + index);
-                    else mListener.onPinnedApp(mPinnedFirst + index);
+                    else mListener.onPinnedApp(this, mPinnedFirst + index);
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     StatusItemCells.Cell item = mItemTouched;
@@ -5057,9 +5086,9 @@ public final class ControlBarView extends View {
                         // A line opens its notification; anywhere else opens the notifications.
                         mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
                     } else if (item != null && item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
-                        mListener.onDockAct(com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
+                        mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
                     } else if (item == null || mReadingGlyph != null) {
-                        mListener.onReading(mReadingGlyph);
+                        mListener.onReading(this, mReadingGlyph);
                     }
                 } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
                     // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
@@ -5174,7 +5203,7 @@ public final class ControlBarView extends View {
             // The tap that would follow is spent; the finger now carries the mark if it moves.
             mSlide.cancel();
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onMarkHeld(index, markCell(index));
+            mListener.onMarkHeld(this, index, markCell(index));
             return;
         }
         // Pressing Search is the A–Z rail's door: a finger that rests there before it slides up
@@ -5195,7 +5224,7 @@ public final class ControlBarView extends View {
             mReelTouch = false;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             // Home's badge has no menu: its hold is the bar's, Overview.
-            if (badgeHoldable()) mListener.onPlaceHeld();
+            if (badgeHoldable()) mListener.onPlaceHeld(this);
             else mListener.onBarHeld();
             return;
         }
@@ -5204,7 +5233,7 @@ public final class ControlBarView extends View {
             // The clock, the notifications mark and the text size have no popover.
             if (mItemTouched != null && mReadingGlyph == null) return;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            mListener.onReadingHeld(readingCell(), mReadingGlyph);
+            mListener.onReadingHeld(this, readingCell(), mReadingGlyph);
             return;
         }
         if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
@@ -5219,7 +5248,7 @@ public final class ControlBarView extends View {
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();
         heldRect(mPinnedCells.get(index), held);
-        mListener.onPinnedAppHeld(mPinnedFirst + index, held);
+        mListener.onPinnedAppHeld(this, mPinnedFirst + index, held);
     }
 
     /**
@@ -6343,7 +6372,7 @@ public final class ControlBarView extends View {
         if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
         com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
         if (act == null) return false;
-        mListener.onDockAct(act, hold);
+        mListener.onDockAct(this, act, hold);
         return true;
     }
 
@@ -6433,12 +6462,12 @@ public final class ControlBarView extends View {
         }
         if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
         if (id == RUN_MORE_NODE) nextRunPage();
-        else if (id == READING_NODE) mListener.onReading(null);
+        else if (id == READING_NODE) mListener.onReading(this, null);
         else if (id >= APP_BASE) {
             if (mSearchShown) mListener.onSearchResult(mPinnedFirst + id - APP_BASE);
-            else mListener.onPinnedApp(mPinnedFirst + id - APP_BASE);
+            else mListener.onPinnedApp(this, mPinnedFirst + id - APP_BASE);
         }
-        else if (id >= TOOL_BASE) mListener.onTool(mToolOrder.get(id - TOOL_BASE));
+        else if (id >= TOOL_BASE) mListener.onTool(this, mToolOrder.get(id - TOOL_BASE));
         else mListener.onMark(id);
         return true;
     }
@@ -6691,13 +6720,13 @@ public final class ControlBarView extends View {
                 return done;
             }
             if (id == BADGE_NODE && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && badgeHoldable()) {
-                mListener.onPlaceHeld();
+                mListener.onPlaceHeld(ControlBarView.this);
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
             if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && id == READING_NODE
                     && !mReading.isEmpty()) {
-                mListener.onReadingHeld(readingCell(), null);
+                mListener.onReadingHeld(ControlBarView.this, readingCell(), null);
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }
@@ -6713,7 +6742,7 @@ public final class ControlBarView extends View {
             ControlBarRows rows = mRows;
             boolean mark = id >= 0 && id < TOOL_BASE && rows != null && !rows.home && pipShown(id);
             if (mark && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) {
-                mListener.onMarkHeld(id, markCell(id));
+                mListener.onMarkHeld(ControlBarView.this, id, markCell(id));
                 sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                 return true;
             }

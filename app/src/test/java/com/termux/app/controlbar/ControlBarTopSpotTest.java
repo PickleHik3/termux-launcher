@@ -70,7 +70,11 @@ public class ControlBarTopSpotTest {
         @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
             heard.add("act " + act);
         }
-        @Override public void onTouchedBy(@NonNull ControlBarView view) { heard.add("touched " + (view.topSpot() != null)); }
+        @Override public void onDockAct(@NonNull ControlBarView from,
+                                        @NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+            heard.add("touched " + (from.topSpot() != null));
+            onDockAct(act, hold);
+        }
     };
 
     @NonNull
