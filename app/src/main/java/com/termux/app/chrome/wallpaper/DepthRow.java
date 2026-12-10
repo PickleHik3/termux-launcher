@@ -20,7 +20,7 @@ public final class DepthRow {
     public enum Line { NONE, ASK, STEP, FAILED }
 
     /**
-     * What the row ends in: nothing to make it from, ✦ to make it, a ring while it is made, or ›
+     * What the row ends in: nothing to make it from, ✦ to make it, the step while it is made, or ›
      * and the switch that shows or hides what is made.
      */
     public enum Trail { NEEDS_PHOTO, MAKE, MAKING, MADE }
@@ -75,7 +75,10 @@ public final class DepthRow {
                 return new DepthRow(on, made, true, Line.FAILED, 0, making.step,
                     making.reason == null ? LayeredMaking.Reason.OTHER : making.reason, 0L);
             case READY:
-                return plain(on, made, true);
+                // Done, and being taken up: it reads as the last step until it is, so Make never
+                // shows in between.
+                if (made) return plain(on, true, true);
+                return new DepthRow(on, false, true, Line.STEP, STEPS, LayeredMaking.Step.SAVE, null, 0L);
             default:
                 return plain(on, made, enabled);
         }

@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -25,7 +24,8 @@ import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
  * The Wallpaper card's Depth effects row: a door to the Depth card. It ends in what can be done
- * next ({@link DepthRow#trail}): ✦ to make the layers, a ring while they are made, or › and the
+ * next ({@link DepthRow#trail}): ✦ to make the layers, the step while they are made ("3 of 6", still:
+ * nothing on the row repaints while the make runs), or › and the
  * switch that shows or hides what is made. Without a photo it is dimmed with the reason under
  * it. It draws only what {@link #show} hands it, and only when that changed.
  */
@@ -46,7 +46,7 @@ public final class DepthEffectsRow extends LinearLayout {
     @NonNull private final LinearLayout mDoor;
     @NonNull private final TextView mLabel;
     @NonNull private final ImageView mMake;
-    @NonNull private final ProgressBar mRing;
+    @NonNull private final TextView mStep;
     @NonNull private final ImageView mChevron;
     @NonNull private final CompoundButton mSwitch;
     @NonNull private final TextView mText;
@@ -93,11 +93,12 @@ public final class DepthEffectsRow extends LinearLayout {
 
         mMake = glyph(context, R.drawable.ic_ms_auto_awesome, accent, glyph);
         mDoor.addView(mMake, new LayoutParams(glyph, glyph));
-        mRing = new ProgressBar(context, null, android.R.attr.progressBarStyleSmall);
-        mRing.setIndeterminate(true);
-        mRing.setIndeterminateTintList(ColorStateList.valueOf(accent));
-        mRing.setVisibility(GONE);
-        mDoor.addView(mRing, new LayoutParams(glyph, glyph));
+        mStep = new TextView(context);
+        mStep.setTextColor(accent);
+        mStep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        mStep.setMaxLines(1);
+        mStep.setVisibility(GONE);
+        mDoor.addView(mStep, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         mChevron = glyph(context, R.drawable.ic_editor_chevron_right, ink, dp(context, 24));
         mChevron.setVisibility(GONE);
         mDoor.addView(mChevron, new LayoutParams(dp(context, 24), dp(context, 24)));
@@ -148,7 +149,11 @@ public final class DepthEffectsRow extends LinearLayout {
         float alpha = enabled ? 1f : DISABLED_ALPHA;
         if (mDoor.getAlpha() != alpha) mDoor.setAlpha(alpha);
         setShown(mMake, trail == DepthRow.Trail.MAKE);
-        setShown(mRing, trail == DepthRow.Trail.MAKING);
+        if (trail == DepthRow.Trail.MAKING) {
+            String step = getContext().getString(R.string.depth_effects_step, row.stepNumber, DepthRow.STEPS);
+            if (!step.contentEquals(mStep.getText())) mStep.setText(step);
+        }
+        setShown(mStep, trail == DepthRow.Trail.MAKING);
         setShown(mChevron, trail == DepthRow.Trail.MADE);
         setShown(mSwitch, trail == DepthRow.Trail.MADE);
         setShown(mText, !enabled);

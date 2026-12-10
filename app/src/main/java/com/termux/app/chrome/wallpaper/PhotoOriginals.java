@@ -57,7 +57,13 @@ public final class PhotoOriginals {
     public static void keepSet(@NonNull Context context, @NonNull File photo, boolean home) {
         if (!home) return;
         PhotoOriginals originals = of(context);
-        if (!originals.adopt(photo)) originals.clear();
+        // Under the one wallpaper lock, as edit mode's Done keeps its own: two sets never cross here.
+        WallpaperMutationLock.lock();
+        try {
+            if (!originals.adopt(photo)) originals.clear();
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
     }
 
     /** The current managed photo's original, where Depth effects reads it; null when none is kept. */
@@ -127,15 +133,17 @@ public final class PhotoOriginals {
         File current = new File(mDir, CURRENT);
         File currentId = new File(mDir, CURRENT + ID);
         deleteOlderSlot();
-        // The rename replaces the old original in one step; its identity goes with it.
+        // The old identity goes first: a death before the rename leaves the old original with a
+        // new identity made on the next read, never the new original with the old one's.
+        //noinspection ResultOfMethodCallIgnored
+        currentId.delete();
+        // The rename replaces the old original in one step.
         if (!staged.renameTo(current)) {
             Logger.logError(LOG_TAG, "Promoting the original failed");
             //noinspection ResultOfMethodCallIgnored
             staged.delete();
             return false;
         }
-        //noinspection ResultOfMethodCallIgnored
-        currentId.delete();
         // A new identity; one that cannot be written now is made on the first read.
         writeId(currentId, newId());
         return true;

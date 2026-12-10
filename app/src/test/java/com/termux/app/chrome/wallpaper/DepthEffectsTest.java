@@ -1868,4 +1868,27 @@ public class DepthEffectsTest {
         assertNotNull(clock);
         assertEquals("the clock sits under Depth effects", ThingIds.DEPTH, clock.parentId);
     }
+
+    /** Switched off from the row, a made photo's doors still open what they name, turning it on first. */
+    @Test public void doorsOnAMadePhotoThatIsOffTurnItOn() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        open();
+        rowSwitch().setChecked(false);
+        drain();
+        assertFalse(depth.values().on);
+        assertEquals(DepthRow.Trail.MADE, depth.row().trail());
+        select(ThingIds.DEPTH);
+        depth.choose();
+        assertTrue("In front › turns it on", depth.values().on);
+        assertTrue(depth.choosing());
+
+        depth.doneChoosing();
+        rowSwitch().setChecked(false);
+        drain();
+        depth.openClock();
+        assertTrue("Clock behind the subject › turns it on", depth.values().on);
+        assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
+    }
 }

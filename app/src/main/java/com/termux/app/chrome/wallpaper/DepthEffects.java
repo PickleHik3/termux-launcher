@@ -488,7 +488,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** "Clock behind the subject ›": the Clock card, the clock turned on first when it is off. */
     @MainThread
     void openClock() {
-        DepthDraft.Values now = mDraft.now();
+        DepthDraft.Values now = turnOnIfMade();
         if (now == null || !live(now)) return;
         if (!now.clock.on) {
             LayeredStore.Clock c = now.clock;
@@ -496,6 +496,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 c.date)));
         }
         mHost.select(ThingIds.CLOCK);
+    }
+
+    /**
+     * The card's doors on a made photo whose row switch is off: what they open needs the layers
+     * shown, so they come on first, one step. The draft as it is then; null with none.
+     */
+    @MainThread
+    @Nullable
+    private DepthDraft.Values turnOnIfMade() {
+        DepthDraft.Values now = mDraft.now();
+        if (now != null && !now.on && !now.id.isEmpty() && sameFile(now.photo, mShown)) {
+            change(now.withOn(true));
+            renderRow();
+            now = mDraft.now();
+        }
+        return now;
     }
 
     boolean choosing() {
@@ -510,7 +526,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /** "In front ›": the card folds to the choosing bar. */
     @MainThread
     void choose() {
-        if (!live(mDraft.now()) || mChoosing) return;
+        if (mChoosing || !live(turnOnIfMade())) return;
         mChoosing = true;
         loadFront();
         mDepthCard.refresh();
@@ -1016,6 +1032,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final String resume = sResume;
         sResume = null;
         final Source resumeSource = resume == null ? null : SOURCES.get(resume);
+        LayeredPhotoWallpaper layered = mHost.layered();
+        final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
         mWallpaper.queue(() -> {
             boolean hasPhoto = mWallpaper.depthPhoto() != null;
             // Read behind any Done still on the worker: the Layered photo it set is the one open.
@@ -1026,7 +1044,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             boolean ours = resumeSource != null && resumeSource.tried == null
                 && !resumeSource.identity.isEmpty()
                 && resumeSource.identity.equals(mWallpaper.keptIdentity());
-            LayeredStore.Choices resumed = resume == null || !ours ? null : choicesOf(resume);
+            LayeredStore.Choices left = resume == null || !ours ? null : choicesOf(resume);
+            // A make the person left comes back with its clock placed as one taken up at once is.
+            final LayeredStore.Choices resumed = left != null && left.made && placement != null
+                ? placeNewClock(resume, left, placement) : left;
             // A parked visit is this one's only when it opened on the same Layered photo.
             final DepthDraft.Carried carried = parked != null && !active.isEmpty()
                 && parked.draft.saved().id.equals(active)

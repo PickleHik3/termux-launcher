@@ -85,4 +85,13 @@ public class DepthRowTest {
         assertEquals((2 + 0.5f) / 6f, subject.share(50), 1e-4f);
         assertEquals(0f, DepthRow.of(false, false, true, null, 0).share(50), 0f);
     }
+
+    /** Between the make's end and its taking up, Make never shows again (review, 2026-12-11). */
+    @Test public void aFinishedMakeReadsAsItsLastStepUntilTakenUp() {
+        LayeredMaking.Shown done = LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.DONE,
+            "save", 100, 100, "", "subject", false), null, true, 0L, true);
+        DepthRow row = DepthRow.of(false, false, true, done, 5);
+        assertEquals(DepthRow.Trail.MAKING, row.trail());
+        assertEquals(DepthRow.STEPS, row.stepNumber);
+    }
 }
