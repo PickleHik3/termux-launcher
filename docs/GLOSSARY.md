@@ -113,10 +113,23 @@ stops. It is an ordinary window of the row (2026-10-19): it has a chip among the
 can be dragged to another place in the row, and its chip's × closes it, which stops the display.
 There is one at most, no Display page, and no switch or mode for it. Settings has a root entry
 named **Linux apps** (2026-10-24), never Display: set-up, drawer visibility and the window's input,
-resolution, start-up and fixes.
+resolution, start-up and fixes. With a **Display place** the X11 display shows there instead
+(ADR 0055).
 See `docs/en/X11_Display.md`.
-_Avoid_: Display place, Display page, the third place, X11 page, Termux:X11 (the server is our fork
-of it, but the window is the display)
+_Avoid_: Display page, the third place, X11 page, Termux:X11 (the server is our fork of it, but the
+window is the display)
+
+**Display place**:
+Under Terl, a place of its own in the stack for Linux apps' screen (ADR 0055): added from the pages
+view's + (Workspace or Display), it stands among the Workspaces wherever it is dragged, is passed as
+one more stop by the moves through the stack (up and down Below Home, sideways Beside it), and has a
+row in Overview and a card in the pages view, both removed from their menu. It is named Display and
+never numbered: the Workspaces keep the numbers they are shown with around it, so Workspace 1 (home's
+Workspace) is the first Workspace, never the Display place. One at most, none until the user adds
+it. Empty, it shows "Open a Linux app" and the installed Linux apps. In code a `TilingWorkspace`
+whose `isDisplayPlace()`, kept while empty; `TilingStack.shownNumber` names the others.
+Spec: `project-docs/active/display-place-2026-12-10.md`.
+_Avoid_: Display page, Display Workspace, Workspace 0
 
 **X11 Display**, **Wayland Display**:
 The two ways Linux apps reach the screen, chosen under Settings › Linux apps › Linux apps open
@@ -683,7 +696,7 @@ Home reads as the Terminal.
 Under Terl (ADR 0051) it has two values, Home (the default) and **Workspace** (`home.start_in`,
 policy in `HomePlacePolicy`), kept under the same key; a stored Display or Assistant reads as Home.
 The Home button goes to what is set, like any launcher's home: Home is the Home page (from another
-app, the place left); Workspace is Workspace 1 from anywhere, another app and the Home page
+app, the place left); Workspace is Workspace 1 (the first Workspace, never the **Display place**) from anywhere, another app and the Home page
 included, and pressed there it stays, so the Home page is one more page to visit. A cold start
 lands there too (Home opens where the desktop was left). Under **Use as** Terminal only it is not
 offered and Workspace 1 is home.

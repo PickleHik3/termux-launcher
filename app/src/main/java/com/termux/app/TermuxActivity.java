@@ -36272,6 +36272,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void remove(@NonNull View view) { mEditMode.removePagesLayer(view); }
             });
         mEditMode.setPagesView(pagesSheet::open);
+        // The Display place is the desktop's, which may be made after the pages and made again.
+        pagesSheet.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
+            @Override public int addDisplayPlace(int number) {
+                return mTilingDesktop == null ? 0 : mTilingDesktop.addDisplayPlace(number);
+            }
+            @Override public boolean removeDisplayPlace() {
+                return mTilingDesktop != null && mTilingDesktop.removeDisplayPlace();
+            }
+        });
         // The pages' steps join edit mode's history as it opens and are parked over a rebuild.
         mEditMode.registerProvider(pagesSheet.provider());
         mPagesPinch = new com.termux.app.things.PinchWatch(pagesSheet::open);
@@ -39181,8 +39190,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Whether Overview offers "Set as home" on {@code place}'s card ({@link com.termux.app.tiling.HomePlacePolicy#offersHome}). */
     private boolean offersHomePlace(@NonNull com.termux.app.tiling.Place place) {
-        return com.termux.app.tiling.HomePlacePolicy.offersHome(place, terlStartIn(), useAs().showsHomePage(),
-            homePageIndex());
+        com.termux.app.tiling.Place shown = shownPlace(place);
+        return shown != null && com.termux.app.tiling.HomePlacePolicy.offersHome(shown, terlStartIn(),
+            useAs().showsHomePage(), homePageIndex());
+    }
+
+    /**
+     * {@code place} as Home's policy names it: a Workspace by the number it is shown with, so the
+     * Display place standing first leaves Workspace 1 home's (ADR 0055). Null for the Display place.
+     */
+    @Nullable
+    private com.termux.app.tiling.Place shownPlace(@NonNull com.termux.app.tiling.Place place) {
+        if (place.isHome() || mTilingDesktop == null) return place;
+        int shown = mTilingDesktop.shownNumber(place.workspaceNumber());
+        return shown <= 0 ? null : com.termux.app.tiling.Place.workspace(shown);
     }
 
     /**
@@ -39191,8 +39212,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * launcher's Start in is not carried over the choice; the desktop hears it through the store.
      */
     private void setHomePlace(@NonNull com.termux.app.tiling.Place place) {
+        com.termux.app.tiling.Place shown = shownPlace(place);
+        if (shown == null) return;
         com.termux.app.tiling.HomePlacePolicy.StartIn choice =
-            com.termux.app.tiling.HomePlacePolicy.choose(place, useAs().showsHomePage());
+            com.termux.app.tiling.HomePlacePolicy.choose(shown, useAs().showsHomePage());
         if (choice == null) return;
         if (place.isHome()) {
             int id = homePageId(place.homePage());
@@ -41749,6 +41772,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
         stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
+        stackOverview.setDisplayPlaceEdit(mTilingDesktop);
         // The keyboard types into Overview while it is up and hands the keys back as it closes.
         stackOverview.setOnClaimChanged(this::restoreInAppKeyboardTypingClaim);
         // A row the finger rests on is made ready ahead of the go (live window residency).
@@ -41857,7 +41881,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public long workspaceKey(int number) {
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null
                 : mTilingDesktop.snapshot().workspace(number);
-            return workspace == null || workspace.isEmpty() ? 0 : workspace.uid();
+            // The Display place is someone while empty too: its moves are steps.
+            return workspace == null || (workspace.isEmpty() && !workspace.isDisplayPlace()) ? 0 : workspace.uid();
         }
         @Override public int workspaceNumber(long key) {
             return mTilingDesktop == null || key == 0 ? 0 : mTilingDesktop.snapshot().numberOfUid(key);
@@ -43331,8 +43356,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             for (int number = 1; number <= stack.workspaceCount(); number++) {
                 com.termux.app.tiling.TilingWorkspace workspace = stack.workspace(number);
                 if (workspace == null) continue;
+                // Named by the number it is shown with: the Display place takes none (ADR 0055).
+                int shown = stack.shownNumber(number);
                 for (com.termux.app.tiling.TilingWindow window : workspace.windows())
-                    out.add(new Window(window.id(), paletteWindowTitle(window, number), number,
+                    out.add(new Window(window.id(), paletteWindowTitle(window, shown), shown,
                         window.id() == focused));
             }
             // The window in front leads, so a capped search lists it first.

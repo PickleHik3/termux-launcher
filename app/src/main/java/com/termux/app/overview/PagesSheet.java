@@ -77,6 +77,8 @@ public final class PagesSheet {
     @NonNull private final Layer mLayer;
     @NonNull private final PagesJournal mJournal;
     @Nullable private PagesView mView;
+    /** Adds and takes away the Display place; null offers no Display on the +. */
+    @Nullable private com.termux.app.tiling.DisplayPlaceEdit mDisplay;
     @NonNull private final ThingProvider mProvider = new ThingProvider() {
         @Nullable @Override public Thing hitTest(float x, float y) {
             return null;
@@ -99,6 +101,12 @@ public final class PagesSheet {
         mHost = host;
         mLayer = layer;
         mJournal = new PagesJournal(host);
+    }
+
+    /** Who adds and takes away the Display place (the tiling desktop); null offers none. */
+    public void setDisplayPlaceEdit(@Nullable com.termux.app.tiling.DisplayPlaceEdit display) {
+        mDisplay = display;
+        mJournal.setDisplayPlaceEdit(display);
     }
 
     /**
@@ -180,8 +188,12 @@ public final class PagesSheet {
             rebuild();
         }
 
-        @Override public void onAdd(boolean home) {
-            addPage(home);
+        @Override public void onAdd(boolean home, @NonNull View plus) {
+            if (home || mDisplay == null || mHost.stack().displayPlaceNumber() != 0) {
+                addPage(home);
+                return;
+            }
+            showAddMenu(plus);
         }
 
         @Override public void onDismiss() {
@@ -204,6 +216,28 @@ public final class PagesSheet {
         }
         rebuild();
         return added;
+    }
+
+    /** The Workspaces' + while there is no Display place: a Workspace, or the Display where the + stood. */
+    private void showAddMenu(@NonNull View plus) {
+        PopupMenu popup = new PopupMenu(mActivity, plus);
+        popup.getMenu().add(Menu.NONE, 0, 0, R.string.pages_view_kind_workspace);
+        popup.getMenu().add(Menu.NONE, 1, 1, R.string.display_place_name);
+        popup.setOnMenuItemClickListener(clicked -> {
+            if (clicked.getItemId() == 0) addPage(false);
+            else addDisplayPlace();
+            return true;
+        });
+        popup.show();
+    }
+
+    /** Adds the Display place after the last Workspace, as one step of the pages' history. */
+    private void addDisplayPlace() {
+        com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+        if (display == null) return;
+        int number = display.addDisplayPlace(mHost.stack().workspaceCount());
+        if (number > 0) mJournal.addedDisplayPlace(number);
+        rebuild();
     }
 
     /**
@@ -231,6 +265,10 @@ public final class PagesSheet {
 
     /** A held card's menu: its kind and name on top, then what it can do. */
     private void showMenu(@NonNull PagesModel.Item item, @NonNull View card) {
+        if (item.display) {
+            showDisplayMenu(card);
+            return;
+        }
         PopupMenu popup = new PopupMenu(mActivity, card);
         Menu menu = popup.getMenu();
         String label = item.home ? PagesView.homeLabel(mActivity, item) : PagesView.workspaceLabel(mActivity, item);
@@ -257,6 +295,25 @@ public final class PagesSheet {
             int id = clicked.getItemId();
             if (id < 0 || id >= actions.size()) return false;
             carryOut(named, actions.get(id));
+            return true;
+        });
+        popup.show();
+    }
+
+    /**
+     * The Display place's menu: its name, then Remove. Nothing closes as it goes, so nothing is
+     * asked; whatever stands there then is the one Display place.
+     */
+    private void showDisplayMenu(@NonNull View card) {
+        PopupMenu popup = new PopupMenu(mActivity, card);
+        Menu menu = popup.getMenu();
+        menu.add(Menu.NONE, -1, 0, R.string.display_place_name).setEnabled(false);
+        menu.add(Menu.NONE, 0, 1, StackOverviewView.pageActionLabel(PageCardMenuPolicy.Action.REMOVE));
+        popup.setOnMenuItemClickListener(clicked -> {
+            if (clicked.getItemId() != 0) return false;
+            com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+            if (display != null) display.removeDisplayPlace();
+            rebuild();
             return true;
         });
         popup.show();
@@ -324,8 +381,9 @@ public final class PagesSheet {
             int index = mHost.homePageIndex(page.homeId);
             return index < 0 ? null : Place.home(index);
         }
-        TilingWorkspace one = mHost.stack().workspace(1);
-        return one != null && page.uid != 0 && one.uid() == page.uid ? Place.workspace(1) : null;
+        int number = mHost.stack().workspaceOneNumber();
+        TilingWorkspace one = mHost.stack().workspace(number);
+        return one != null && page.uid != 0 && one.uid() == page.uid ? Place.workspace(number) : null;
     }
 
     /**

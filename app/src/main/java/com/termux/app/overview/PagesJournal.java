@@ -67,7 +67,7 @@ public final class PagesJournal implements EditJournal.Domain {
         int putBackHomePage(@NonNull Object kept, int at);
     }
 
-    private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME }
+    private enum Kind { MOVE_HOME, MOVE_WORKSPACE, ADD_HOME, ADD_WORKSPACE, REMOVE_HOME, ADD_DISPLAY }
 
     private static final class Step {
         final Kind kind;
@@ -119,9 +119,16 @@ public final class PagesJournal implements EditJournal.Domain {
     /** Added Workspaces whose first window had not arrived when the step was made. */
     @NonNull private final java.util.List<Step> mPending = new java.util.ArrayList<>();
     @Nullable private EditJournal mJournal;
+    /** Takes an added Display place back; null when the pages offer none. */
+    @Nullable private com.termux.app.tiling.DisplayPlaceEdit mDisplay;
 
     public PagesJournal(@NonNull Ops ops) {
         mOps = ops;
+    }
+
+    /** Who takes the Display place away when its add is undone. */
+    public void setDisplayPlaceEdit(@Nullable com.termux.app.tiling.DisplayPlaceEdit display) {
+        mDisplay = display;
     }
 
     /**
@@ -212,6 +219,12 @@ public final class PagesJournal implements EditJournal.Domain {
         step.window = window;
     }
 
+    /** The Display place was added at {@code number}: Undo takes that one away, if it is still there. */
+    public void addedDisplayPlace(int number) {
+        long key = mOps.workspaceKey(number);
+        if (key != 0) record(new Step(Kind.ADD_DISPLAY, -1, key, number, null));
+    }
+
     /**
      * Home page {@code id} went from index {@code index}; {@code kept} is what {@link
      * Ops#keepHomePage} kept of it just before. Null kept: it cannot come back, and is no step.
@@ -277,6 +290,12 @@ public final class PagesJournal implements EditJournal.Domain {
                 if (step.window == 0) return true;
                 int now = mOps.workspaceNumber(step.key);
                 return now <= 0 || mOps.removeFreshWorkspace(now, step.window);
+            }
+            case ADD_DISPLAY: {
+                // Gone since (removed from its menu): there is nothing to take back.
+                com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+                if (display != null && mOps.workspaceNumber(step.key) > 0) display.removeDisplayPlace();
+                return true;
             }
             case REMOVE_HOME: {
                 if (step.kept == null) return false;

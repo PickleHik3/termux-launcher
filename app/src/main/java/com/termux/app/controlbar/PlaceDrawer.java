@@ -127,8 +127,8 @@ final class PlaceDrawer {
 
     private float rowWidth(@NonNull ControlBarRows rows, boolean withLabel) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
-        if (!rows.home) {
-            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.workspaceNumber));
+        if (!rows.home && rows.shownNumber() > 0) {
+            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.shownNumber()));
             if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
         }
         String label = withLabel ? badgeLabel(rows) : null;
@@ -183,8 +183,8 @@ final class PlaceDrawer {
             drawRailBadge(canvas, rows, icon, iconSize);
             return;
         }
-        if (!rows.home) {
-            String number = String.valueOf(rows.workspaceNumber);
+        if (!rows.home && rows.shownNumber() > 0) {
+            String number = String.valueOf(rows.shownNumber());
             mText.setColor(mKit.ink);
             Paint.FontMetrics metrics = mText.getFontMetrics();
             float baseline = mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f;
@@ -211,7 +211,7 @@ final class PlaceDrawer {
         float cx = mBadge.centerX();
         if (rows.home || rows.badgeKind == null) {
             if (!rows.home) {
-                String number = String.valueOf(rows.workspaceNumber);
+                String number = String.valueOf(rows.shownNumber());
                 mText.setColor(mKit.ink);
                 Paint.FontMetrics metrics = mText.getFontMetrics();
                 canvas.drawText(number, cx - mText.measureText(number) / 2f,
@@ -223,7 +223,8 @@ final class PlaceDrawer {
             }
             return;
         }
-        String number = String.valueOf(rows.workspaceNumber);
+        // The Display place has no number: its glyph alone, as Home's.
+        String number = rows.shownNumber() > 0 ? String.valueOf(rows.shownNumber()) : "";
         mText.setColor(mKit.ink);
         Paint.FontMetrics metrics = mText.getFontMetrics();
         float top = mBadge.top + dp(6f);

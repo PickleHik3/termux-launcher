@@ -77,8 +77,10 @@ final class StackOverviewView extends FrameLayout {
         default void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {}
         /** Whether Workspace {@code place}'s row offers "Set as home" (Workspace 1, not home now). */
         default boolean offersHome(@NonNull Place place) { return false; }
-        /** A Workspace's row that offers it was held: its menu opens over {@code row}. */
+        /** A Workspace's row that offers it, or the Display place's, was held: its menu opens over {@code row}. */
         default void onWorkspaceHeld(@NonNull Place place, @NonNull View row) {}
+        /** "Remove" was chosen for the Display place (TalkBack's action on its row). */
+        default void onRemoveDisplayPlace() {}
         /** "Set as home" was chosen for {@code place} (TalkBack's action on the row). */
         default void onSetHome(@NonNull Place place) {}
         /**
@@ -486,6 +488,8 @@ final class StackOverviewView extends FrameLayout {
         block.setPadding(pad, pad, pad, pad);
         String label = rowLabel(context, row);
         boolean offersHome = !row.waiting && !row.isHome() && mListener.offersHome(row.place);
+        // The Display place's row is held for its menu (Remove), as Workspace 1's is for Set as home.
+        boolean held = offersHome || row.display;
         if (!row.waiting) {
             // The whole row goes to its place (round 3: only its label did); its cards keep their own.
             block.setClickable(true);
@@ -494,11 +498,21 @@ final class StackOverviewView extends FrameLayout {
             block.setOnClickListener(v -> mListener.onPlace(row.place));
             block.setOnTouchListener((v, event) -> touchedRow(row.place, event));
             // Workspace 1 can be home: a hold on its row offers it, as a Home page's card does.
-            if (offersHome) {
+            if (held) {
                 block.setOnLongClickListener(v -> {
                     mListener.onWorkspaceHeld(row.place, v);
                     return true;
                 });
+            }
+            if (row.display) {
+                ViewCompat.addAccessibilityAction(block,
+                    context.getString(pageActionLabel(PageCardMenuPolicy.Action.REMOVE)),
+                    (AccessibilityViewCommand) (v, arguments) -> {
+                        mListener.onRemoveDisplayPlace();
+                        return true;
+                    });
+            }
+            if (offersHome) {
                 ViewCompat.addAccessibilityAction(block,
                     context.getString(pageActionLabel(PageCardMenuPolicy.Action.SET_HOME)),
                     (AccessibilityViewCommand) (v, arguments) -> {
@@ -548,7 +562,7 @@ final class StackOverviewView extends FrameLayout {
                 cards.setOnClickListener(v -> mListener.onPlace(row.place));
                 cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
                 // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
-                if (offersHome) {
+                if (held) {
                     cards.setOnLongClickListener(v -> {
                         mListener.onWorkspaceHeld(row.place, block);
                         return true;
@@ -589,10 +603,10 @@ final class StackOverviewView extends FrameLayout {
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        if (row.isHome()) {
-            // Home's row says its name beside its glyph (review P3-4).
+        if (row.isHome() || row.display) {
+            // Home's row says its name beside its glyph (review P3-4); the Display place's too.
             TextView word = new TextView(context);
-            word.setText(R.string.overview_stack_home);
+            word.setText(row.display ? R.string.display_place_name : R.string.overview_stack_home);
             word.setTextColor(ink);
             word.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             word.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
@@ -604,7 +618,7 @@ final class StackOverviewView extends FrameLayout {
             head.addView(word, wordParams);
         } else {
             TextView number = new TextView(context);
-            number.setText(String.valueOf(row.place.workspaceNumber()));
+            number.setText(String.valueOf(row.shownNumber));
             number.setTextColor(ink);
             number.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             number.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
@@ -615,6 +629,7 @@ final class StackOverviewView extends FrameLayout {
             head.addView(number, numberParams);
         }
         int glyphRes = row.isHome() ? R.drawable.ic_ms_home
+            : row.display ? R.drawable.ic_ms_desktop_windows
             : row.frontKind != null ? kindIcon(row.frontKind) : 0;
         if (glyphRes != 0) {
             ImageView glyph = new ImageView(context);
@@ -622,7 +637,8 @@ final class StackOverviewView extends FrameLayout {
             glyph.setColorFilter(ink);
             int size = dp(16f);
             // Home's glyph leads its word; a Workspace's follows its number.
-            head.addView(glyph, row.isHome() ? 0 : head.getChildCount(), new LinearLayout.LayoutParams(size, size));
+            head.addView(glyph, row.isHome() || row.display ? 0 : head.getChildCount(),
+                new LinearLayout.LayoutParams(size, size));
         }
         side.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_title_height)));
@@ -662,7 +678,8 @@ final class StackOverviewView extends FrameLayout {
     static String rowLabel(@NonNull Context context, @NonNull StackOverviewModel.Row row) {
         if (row.isHome()) return context.getString(R.string.overview_stack_home);
         if (row.waiting) return context.getString(R.string.overview_stack_new_workspace);
-        int number = row.place.workspaceNumber();
+        if (row.display) return context.getString(R.string.display_place_name);
+        int number = row.shownNumber;
         return row.name != null
             ? context.getString(R.string.overview_stack_workspace_named, number, row.name)
             : context.getString(R.string.overview_stack_workspace, number);

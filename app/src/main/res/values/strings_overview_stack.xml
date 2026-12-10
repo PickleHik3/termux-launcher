@@ -22,6 +22,9 @@
     <string name="pages_view_add_workspace">Add a Workspace</string>
     <string name="pages_view_kind_home_page">Home page</string>
     <string name="pages_view_kind_workspace">Workspace</string>
+    <!-- The Display place (ADR 0055): a place of its own for Linux apps' screen. -->
+    <string name="display_place_name">Display</string>
+    <string name="display_place_empty">Open a Linux app</string>
     <string name="pages_view_close_workspace">Close %1$s?</string>
     <string name="pages_view_close_workspace_message">Its windows close and what runs in them ends. Undo can\'t bring them back.</string>
     <string name="pages_view_remove_page_undoable">Its apps and folders go with it. Undo brings them back.</string>

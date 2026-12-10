@@ -47,7 +47,7 @@ public class PagesViewTest {
         @Override public void onGo(@NonNull PagesModel.Item item) { mAsked.add("go " + item.index); }
         @Override public void onHold(@NonNull PagesModel.Item item, @NonNull View card) { mAsked.add("hold " + item.index); }
         @Override public void onMove(@NonNull PagesModel.Item item, int to) { mAsked.add("move " + item.index + " " + to); }
-        @Override public void onAdd(boolean home) { mAsked.add("add " + home); }
+        @Override public void onAdd(boolean home, @NonNull View plus) { mAsked.add("add " + home); }
         @Override public void onDismiss() { mAsked.add("dismiss"); }
     };
 

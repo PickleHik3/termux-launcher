@@ -302,6 +302,11 @@ public final class ControlBarView extends View {
             return 0;
         }
 
+        /** The Display place's level (ADR 0055), 0 for none: the reel's station with no number. */
+        default int placeDisplay() {
+            return 0;
+        }
+
         /** The reel chose {@code level} (Home is 0, else a Workspace's number): go there; false when there is no such place. */
         default boolean onPlaceLevel(int level) {
             return false;
@@ -2217,7 +2222,8 @@ public final class ControlBarView extends View {
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
         int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
-        mReelDrawer.setStations(first, count);
+        // Home's rows name no Display place; the reel lists it from Home too, so it asks.
+        mReelDrawer.setStations(first, count, mListener.placeDisplay());
         mReel.setCount(count);
         int level = rows.home ? 0 : rows.workspaceNumber;
         // The reel follows the launcher only when its place changed: a pass in between (a layout
@@ -4140,11 +4146,11 @@ public final class ControlBarView extends View {
         float[] numbers;
         if (front < 0) {
             // Not listed (a front the desktop has not told of): the front's number alone.
-            numbers = new float[] {numberLength(rows.workspaceNumber, vertical)};
+            numbers = new float[] {numberLength(rows.shownNumber(), vertical)};
             front = 0;
         } else {
             numbers = new float[count];
-            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).number, vertical);
+            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).shown, vertical);
         }
         float more = rows.hiddenPips > 0 ? (vertical ? textHeight()
             : mKit.text.measureText(WorkspaceCapsuleDrawer.moreLabel(rows.hiddenPips))) : 0f;
@@ -6024,13 +6030,15 @@ public final class ControlBarView extends View {
     String placeSpoken(@NonNull android.content.Context context) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home) return context.getString(R.string.workspace_list_home);
-        // The reel says where the Workspace stands among those there are.
-        if (mReelOn) {
-            return context.getString(R.string.control_bar_reel_workspace, rows.workspaceNumber,
-                Math.max(rows.workspaceNumber, mListener.placeLast()));
+        int shown = rows.shownNumber();
+        // The reel says where the Workspace stands among those there are; the Display says its name.
+        if (mReelOn && shown > 0) {
+            int last = shown;
+            for (ControlBarFront.Workspace workspace : rows.workspaces) last = Math.max(last, workspace.shown);
+            return context.getString(R.string.control_bar_reel_workspace, shown, last);
         }
         if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName;
-        return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
+        return context.getString(R.string.workspace_list_unnamed, shown);
     }
 
     /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
@@ -6229,7 +6237,7 @@ public final class ControlBarView extends View {
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             if (index >= mCapsule.cells.size()) return null;
-            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.numberOf(index));
+            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.shownOf(index));
             com.termux.app.terminal.WindowStateMark state = mCapsule.stateOf(index);
             if (state == com.termux.app.terminal.WindowStateMark.NONE) return name;
             return context.getString(R.string.window_state_spoken, name, context.getString(

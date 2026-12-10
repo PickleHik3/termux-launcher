@@ -31,9 +31,20 @@ public final class PagesModel {
         public final int windows;
         /** A Workspace's layout as a small picture; null for none and for Home. */
         @Nullable public final CardFacts.Workspace facts;
+        /** The Display place's card (ADR 0055): it stands among the Workspaces and moves like one. */
+        public final boolean display;
+        /** The number a Workspace's card shows; 0 for a Home page and the Display place. */
+        public final int shownNumber;
 
         Item(boolean home, int index, @Nullable String name, boolean front, int windows,
              @Nullable CardFacts.Workspace facts) {
+            this(home, index, name, front, windows, facts, false, home ? 0 : index);
+        }
+
+        Item(boolean home, int index, @Nullable String name, boolean front, int windows,
+             @Nullable CardFacts.Workspace facts, boolean display, int shownNumber) {
+            this.display = display;
+            this.shownNumber = shownNumber;
             this.home = home;
             this.index = index;
             this.name = name;
@@ -81,7 +92,7 @@ public final class PagesModel {
                 }
             } else if (!row.waiting) {
                 workspaces.add(new Item(false, row.place.workspaceNumber(), row.name, row.front,
-                    row.cards.size(), row.layoutFacts));
+                    row.cards.size(), row.layoutFacts, row.display, row.shownNumber));
             }
         }
         return new PagesModel(home, workspaces);
@@ -127,6 +138,12 @@ public final class PagesModel {
             }
         }
         return best;
+    }
+
+    /** Whether the Workspaces' row holds the Display place: the + then adds only Workspaces. */
+    public boolean hasDisplayPlace() {
+        for (Item item : mWorkspaces) if (item.display) return true;
+        return false;
     }
 
     /** Whether a card can be dragged: it needs another card of its kind to change places with. */

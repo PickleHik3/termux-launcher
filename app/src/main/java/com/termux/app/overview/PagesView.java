@@ -43,8 +43,8 @@ final class PagesView extends FrameLayout {
         void onHold(@NonNull PagesModel.Item item, @NonNull View card);
         /** A card was let go on slot {@code to} of its row (Home pages from 0, Workspaces from 1). */
         void onMove(@NonNull PagesModel.Item item, int to);
-        /** The + at the end of Home's row ({@code home}) or of the Workspaces' was tapped. */
-        void onAdd(boolean home);
+        /** The + at the end of Home's row ({@code home}) or of the Workspaces' was tapped; {@code plus} is the +. */
+        void onAdd(boolean home, @NonNull View plus);
         /** The scrim was tapped. */
         void onDismiss();
     }
@@ -231,7 +231,7 @@ final class PagesView extends FrameLayout {
         plus.setBackground(EditSurfaceLook.ring(context, false, dp(CARD_RADIUS_DP)));
         plus.setContentDescription(context.getString(home ? R.string.pages_view_add_home_page
             : R.string.pages_view_add_workspace));
-        plus.setOnClickListener(v -> mListener.onAdd(home));
+        plus.setOnClickListener(v -> mListener.onAdd(home, v));
         return plus;
     }
 
@@ -253,7 +253,7 @@ final class PagesView extends FrameLayout {
             card.addView(picture, p);
         }
         TextView text = new TextView(context);
-        text.setText(item.home ? homeLabel(context, item) : workspaceLabel(context, item));
+        text.setText(label(context, item));
         text.setTextColor(ink);
         text.setTextSize(12f);
         text.setGravity(Gravity.CENTER);
@@ -275,6 +275,12 @@ final class PagesView extends FrameLayout {
         return card;
     }
 
+    /** A card's name: a Home page's, the Display's, or a Workspace's. */
+    @NonNull
+    static String label(@NonNull Context context, @NonNull PagesModel.Item item) {
+        return item.home ? homeLabel(context, item) : workspaceLabel(context, item);
+    }
+
     @NonNull
     static String homeLabel(@NonNull Context context, @NonNull PagesModel.Item item) {
         return item.name != null ? item.name : context.getString(R.string.overview_stack_home_page, item.index + 1);
@@ -282,9 +288,10 @@ final class PagesView extends FrameLayout {
 
     @NonNull
     static String workspaceLabel(@NonNull Context context, @NonNull PagesModel.Item item) {
+        if (item.display) return context.getString(R.string.display_place_name);
         return item.name != null
-            ? context.getString(R.string.overview_stack_workspace_named, item.index, item.name)
-            : context.getString(R.string.overview_stack_workspace, item.index);
+            ? context.getString(R.string.overview_stack_workspace_named, item.shownNumber, item.name)
+            : context.getString(R.string.overview_stack_workspace, item.shownNumber);
     }
 
     /** The slot centres, in screen px, of the cards of row {@code rowIndex} (x and y; a row wraps). */

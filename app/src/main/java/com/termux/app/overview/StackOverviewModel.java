@@ -115,6 +115,10 @@ public final class StackOverviewModel {
         @Nullable public final CardFacts.Workspace layoutFacts;
         /** The kind of the Workspace's window in focus (else its first), for the glyph by its number; null when empty or Home. */
         @Nullable public final WindowKind frontKind;
+        /** The Display place's row (ADR 0055): named, not numbered, and no window is moved to it. */
+        public final boolean display;
+        /** The number a Workspace is shown with ({@link TilingStack#shownNumber}); 0 for Home and the Display place. */
+        public final int shownNumber;
 
         Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
             boolean front, boolean waiting, @NonNull List<Card> cards) {
@@ -137,6 +141,16 @@ public final class StackOverviewModel {
             boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
             @Nullable CardFacts.Workspace layoutFacts, @Nullable WindowKind frontKind,
             @NonNull List<String> pageNames) {
+            this(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind, pageNames,
+                false, place.isHome() ? 0 : place.workspaceNumber());
+        }
+
+        Row(@NonNull Place place, @Nullable String name, @Nullable WorkspaceLayout layout,
+            boolean front, boolean waiting, @NonNull List<Card> cards, int homePages,
+            @Nullable CardFacts.Workspace layoutFacts, @Nullable WindowKind frontKind,
+            @NonNull List<String> pageNames, boolean display, int shownNumber) {
+            this.display = display;
+            this.shownNumber = shownNumber;
             this.pageNames = Collections.unmodifiableList(pageNames);
             this.layoutFacts = layoutFacts;
             this.frontKind = frontKind;
@@ -146,7 +160,7 @@ public final class StackOverviewModel {
             this.layout = layout;
             this.front = front;
             this.waiting = waiting;
-            this.takesWindows = true;
+            this.takesWindows = !display;
             this.cards = Collections.unmodifiableList(cards);
         }
 
@@ -158,7 +172,7 @@ public final class StackOverviewModel {
         @NonNull
         public Row withCards(@NonNull List<Card> cards) {
             return new Row(place, name, layout, front, waiting, cards, homePages, layoutFacts, frontKind,
-                pageNames);
+                pageNames, display, shownNumber);
         }
     }
 
@@ -235,8 +249,10 @@ public final class StackOverviewModel {
             TilingWindow focusedHere = workspace.focusedWindow();
             WindowKind frontKind = focusedHere != null ? focusedHere.kind()
                 : cards.isEmpty() ? null : cards.get(0).kind;
+            boolean display = workspace.isDisplayPlace();
             rows.add(new Row(place, workspace.name(), workspace.layout(), inFront, waiting, cards, 0,
-                schematic(workspace, TilingStack.NO_WINDOW), frontKind));
+                display ? null : schematic(workspace, TilingStack.NO_WINDOW), frontKind,
+                Collections.<String>emptyList(), display, stack.shownNumber(number)));
         }
         return new StackOverviewModel(rows);
     }
@@ -277,6 +293,7 @@ public final class StackOverviewModel {
         for (int r = 0; r < rows.size(); r++) {
             if (was.isHome() && rows.get(r).isHome()) return r;
             if (was.waiting && rows.get(r).waiting) return r;
+            if (was.display && rows.get(r).display) return r;
         }
         int best = -1;
         int most = 0;

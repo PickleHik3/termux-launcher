@@ -66,6 +66,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return java.util.Collections.emptyList();
         }
 
+        /** The Display place's level (ADR 0055), 0 for none: the bar names the Workspaces around it. */
+        default int displayLevel() {
+            return 0;
+        }
+
         /** The name of the Workspace in front; null on Home or while it has none. */
         @Nullable default String frontName() {
             return null;
@@ -302,6 +307,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Nullable @Override public TilingWindow frontMainWindow() { return desktop.frontMainWindow(); }
             @Override public long frontFocusedWindowId() { return desktop.frontFocusedWindowId(); }
             @Nullable @Override public String frontName() { return desktop.frontName(); }
+            @Override public int displayLevel() { return desktop.displayPlaceNumber(); }
             @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return desktop.frontBays(); }
             @NonNull @Override public com.termux.app.terminal.WindowStateMark windowMark(long windowId) {
                 return desktop.windowMark(windowId);
@@ -380,10 +386,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         List<ControlBarFront.Workspace> out = new ArrayList<>(count);
         for (int number = 1; number <= count; number++) {
-            // The waiting (empty) Workspace shows only while it is the one in front.
+            // The waiting (empty) Workspace shows only while it is the one in front; the Display
+            // place is no Workspace and never shows.
             if (number != frontNumber && !desktop.workspaceHolds(number, false)) continue;
+            int shown = desktop.shownNumber(number);
+            if (shown <= 0) continue;
             out.add(new ControlBarFront.Workspace(number, states[number] == null
-                ? com.termux.app.terminal.WindowStateMark.NONE : states[number]));
+                ? com.termux.app.terminal.WindowStateMark.NONE : states[number], shown));
         }
         return out;
     }
@@ -1565,7 +1574,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             List<ControlBarFront.Workspace> workspaces = mDesktop.workspaces();
             int number = workspaces.isEmpty() ? 1 : workspaces.get(0).number;
             front = ControlBarFront.workspace(number, null, Collections.<ControlBarFront.Window>emptyList(), -1L)
-                .withWorkspaces(workspaces);
+                .withWorkspaces(workspaces).withDisplayLevel(mDesktop.displayLevel());
         }
         return ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
     }
@@ -2182,9 +2191,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mDesktop.windowMark(window.id())));
         }
         TilingWindow main = mDesktop.frontMainWindow();
-        return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
+        int displayLevel = mDesktop.displayLevel();
+        // The Display place's badge wears the Display's glyph.
+        boolean display = displayLevel > 0 && place.workspaceNumber() == displayLevel;
+        com.termux.app.tiling.WindowKind badge = main != null ? main.kind()
+            : display ? com.termux.app.tiling.WindowKind.DISPLAY : null;
+        return ControlBarFront.workspace(place.workspaceNumber(), badge,
             windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays())
-            .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs());
+            .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs())
+            .withDisplayLevel(displayLevel);
     }
 
     /** Home as it stands, in front or not: its pages and the page in front. */
@@ -3289,6 +3304,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mDesktop.placeLast();
     }
 
+    @Override
+    public int placeDisplay() {
+        return mDesktop.displayLevel();
+    }
+
     /** The Workspaces reel chose {@code level}: go there, as a tap on that Workspace's number does. */
     @Override
     public boolean onPlaceLevel(int level) {
@@ -3303,8 +3323,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         android.content.Context context = mView.getContext();
         if (front.isHome()) return context.getString(com.termux.R.string.workspace_list_home);
         String name = mDesktop.frontName();
-        return name != null && !name.trim().isEmpty() ? name
-            : context.getString(com.termux.R.string.workspace_list_unnamed, front.workspaceNumber());
+        if (name != null && !name.trim().isEmpty()) return name;
+        return context.getString(com.termux.R.string.workspace_list_unnamed,
+            ControlBarRows.shown(front.workspaceNumber(), mDesktop.displayLevel()));
     }
 
     @Override

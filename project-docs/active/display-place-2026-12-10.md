@@ -1,6 +1,6 @@
 # The Display place (2026-12-10)
 
-Status: decided (the developer, 2026-12-10). ADR 0055. Not built.
+Status: decided (the developer, 2026-12-10). ADR 0055. Slice 1 built (branch `feat/display-place`); slices 2 and 3 not built.
 
 ## What it is
 
@@ -41,6 +41,20 @@ has one until they add it: without it, Linux apps open as they do today.
 - One Display place at most (proposed, as the display window is one at most).
 - Its Dock: the Linux apps layout (Mouse mode, New window, the pill), as for a Linux window in front.
 - Keyboard and mouse mode as the display window has them (the frame's keyboard and touchpad swap).
+
+## How slice 1 is built
+
+- **A Workspace of its own kind.** The place is a `TilingWorkspace` flagged as the Display place in
+  the stack's list of Workspaces, so its level is its position: swiping, Below or Beside, dragging in
+  the pages view and the saved desktop treat it as they treat a Workspace (the developer, 2026-12-10:
+  one way of placing things). `TilingStack.shownNumber` gives every other Workspace the number it is
+  shown with; labels, the bar, the palette, window menus and `workspace.go.N` / `window.send.N` use it.
+- **One at most** (the proposal, taken): the + offers Display only while there is none.
+- **No window opens into it yet**: a window aimed at it opens in a new Workspace, and Send to and
+  Overview drops leave it out. Slices 2 and 3 change this.
+- **Removing it** leaves what it holds as an ordinary Workspace (nothing closes); with slice 3 the
+  app it holds goes to the Workspace in front instead.
+- Adding it from the pages view is an Undo step; removing it is not (nothing is lost).
 
 ## Slices
 

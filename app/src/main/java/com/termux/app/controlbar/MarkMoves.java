@@ -45,7 +45,7 @@ final class MarkMoves {
             case MOVE:
                 if (row.place == null || row.here) return null;
                 if (row.place.isHome()) return context.getString(R.string.window_moved_home);
-                return WindowMove.toWorkspace(row.place.workspaceNumber()).done(context.getResources());
+                return WindowMove.toWorkspace(row.place.workspaceNumber(), row.shownNumber).done(context.getResources());
             default:
                 return null;
         }

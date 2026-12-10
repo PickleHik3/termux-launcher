@@ -164,6 +164,8 @@ public final class ControlBarRows {
     @NonNull public final WindowStateMark hiddenState;
     /** The folded windows' tabs (#487); empty while nothing is folded and on Home. */
     @NonNull public final List<ControlBarFront.FoldTab> foldTabs;
+    /** The Display place's level (ADR 0055), 0 for none or on Home. */
+    public final int displayLevel;
     /** The tools for what is in front, before {@link #trailing}. */
     @NonNull public final List<ControlBarTool> tools;
     /** {@link #TRAILING}. */
@@ -191,6 +193,14 @@ public final class ControlBarRows {
                            @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
                            @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
                            @NonNull List<ControlBarFront.FoldTab> foldTabs) {
+        this(home, workspaceNumber, badgeKind, placeName, marks, tiles, tools, workspaces, foldTabs, 0);
+    }
+
+    private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
+                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
+                           @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
+                           @NonNull List<ControlBarFront.FoldTab> foldTabs, int displayLevel) {
+        this.displayLevel = home ? 0 : Math.max(0, displayLevel);
         this.workspaces = workspaces;
         this.foldTabs = foldTabs;
         if (home) {
@@ -232,14 +242,14 @@ public final class ControlBarRows {
         first.add(tool);
         for (ControlBarTool other : tools) if (other != tool) first.add(other);
         return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
-            Collections.unmodifiableList(first), workspaces, foldTabs);
+            Collections.unmodifiableList(first), workspaces, foldTabs, displayLevel);
     }
 
     /** These rows with {@code tool} as the only tool: a Workspace's tools row given over to the apps. */
     @NonNull
     public ControlBarRows withToolsOnly(@NonNull ControlBarTool tool) {
         return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
-            Collections.singletonList(tool), workspaces, foldTabs);
+            Collections.singletonList(tool), workspaces, foldTabs, displayLevel);
     }
 
     @NonNull
@@ -308,7 +318,7 @@ public final class ControlBarRows {
         // With no window focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.windows.isEmpty()) focusedKind = front.windows.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
-            marks, tiles, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs);
+            marks, tiles, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
     }
 
     /**
@@ -342,6 +352,28 @@ public final class ControlBarRows {
         return !home && !foldTabs.isEmpty();
     }
 
+    /**
+     * The number the Workspace in front is shown with (ADR 0055: the Display place standing before
+     * it takes none); 0 on Home and for the Display place, which the Workspaces list leaves out.
+     */
+    public int shownNumber() {
+        return home ? 0 : shown(workspaceNumber, displayLevel);
+    }
+
+    /** Whether the place in front is the Display place. */
+    public boolean isDisplayPlace() {
+        return !home && displayLevel > 0 && workspaceNumber == displayLevel;
+    }
+
+    /**
+     * The number the place at {@code level} is shown with when the Display place stands at
+     * {@code displayLevel} (0 for none): the same before it, 0 for it, one less after it.
+     */
+    public static int shown(int level, int displayLevel) {
+        if (displayLevel <= 0 || level < displayLevel) return level;
+        return level == displayLevel ? 0 : level - 1;
+    }
+
     /** The index in {@link #workspaces} of the Workspace in front, or -1 when it is not listed. */
     public int frontWorkspaceIndex() {
         for (int i = 0; i < workspaces.size(); i++) if (workspaces.get(i).number == workspaceNumber) return i;
@@ -358,7 +390,7 @@ public final class ControlBarRows {
     public boolean equals(Object other) {
         if (!(other instanceof ControlBarRows)) return false;
         ControlBarRows that = (ControlBarRows) other;
-        return home == that.home && workspaceNumber == that.workspaceNumber
+        return home == that.home && workspaceNumber == that.workspaceNumber && displayLevel == that.displayLevel
             && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
             && marks.equals(that.marks) && tools.equals(that.tools) && Objects.equals(tiles, that.tiles)
             && workspaces.equals(that.workspaces) && foldTabs.equals(that.foldTabs);
@@ -366,6 +398,7 @@ public final class ControlBarRows {
 
     @Override
     public int hashCode() {
-        return Objects.hash(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs);
+        return Objects.hash(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs,
+            displayLevel);
     }
 }

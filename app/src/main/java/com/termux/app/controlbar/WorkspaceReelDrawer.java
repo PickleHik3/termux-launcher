@@ -144,12 +144,29 @@ final class WorkspaceReelDrawer {
      * The stations are the levels {@code first} to {@code first + count - 1}: Home at 0, a
      * Workspace at its number. Builds the numbers' text once per change, not per draw.
      */
-    void setStations(int first, int count) {
-        if (first == mFirstLevel && count == mNumbers.length) return;
+    void setStations(int first, int count, int displayLevel) {
+        if (first == mFirstLevel && count == mNumbers.length && displayLevel == mDisplayLevel) return;
         mFirstLevel = first;
-        mNumbers = new String[count];
-        for (int i = 0; i < count; i++) mNumbers[i] = String.valueOf(first + i);
+        mDisplayLevel = displayLevel;
+        mNumbers = stationLabels(first, count, displayLevel);
     }
+
+    /**
+     * The numbers on {@code count} stations from level {@code first}: each place's shown number,
+     * none on Home (level 0) or on the Display place at {@code displayLevel} (0 for none).
+     */
+    @NonNull
+    static String[] stationLabels(int first, int count, int displayLevel) {
+        String[] labels = new String[Math.max(0, count)];
+        for (int i = 0; i < labels.length; i++) {
+            int shown = ControlBarRows.shown(first + i, displayLevel);
+            labels[i] = shown > 0 ? String.valueOf(shown) : "";
+        }
+        return labels;
+    }
+
+    /** The Display place's level (ADR 0055), 0 for none: its station is a screen with no number. */
+    private int mDisplayLevel;
 
     /** {@code (x, y)}'s distance from the reel's centre along its axis, design px, on the screen's side. */
     float alongOf(float x, float y) {
@@ -313,6 +330,8 @@ final class WorkspaceReelDrawer {
             return;
         }
         canvas.drawPath(mTerminal, mStroke);
+        // The Display place: the screen alone, no prompt and no number.
+        if (level == mDisplayLevel) return;
         canvas.drawPath(mChevronPath, mChevron);
         if (index >= mNumbers.length) return;
         mNumber.setTextSize(level > 9 ? NUMBER_SIZE_WIDE : NUMBER_SIZE);

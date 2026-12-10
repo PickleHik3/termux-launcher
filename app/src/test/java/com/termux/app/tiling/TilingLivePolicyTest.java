@@ -20,11 +20,17 @@ public class TilingLivePolicyTest {
 
     @Test
     public void theAddTerminalButtonIsOnlyOnAnEmptyWorkspaceOne() {
-        assertTrue(TilingLivePolicy.showsNewTerminal(1, true));
-        assertFalse(TilingLivePolicy.showsNewTerminal(1, false));
-        assertFalse(TilingLivePolicy.showsNewTerminal(2, true));
-        assertFalse(TilingLivePolicy.showsNewTerminal(5, true));
-        assertFalse("Home has none", TilingLivePolicy.showsNewTerminal(0, true));
+        assertTrue(TilingLivePolicy.showsNewTerminal(1, 1, true));
+        assertFalse(TilingLivePolicy.showsNewTerminal(1, 1, false));
+        assertFalse(TilingLivePolicy.showsNewTerminal(2, 1, true));
+        assertFalse(TilingLivePolicy.showsNewTerminal(5, 1, true));
+        assertFalse("Home has none", TilingLivePolicy.showsNewTerminal(0, 1, true));
+    }
+
+    @Test
+    public void withTheDisplayPlaceFirstTheAddTerminalButtonFollowsWorkspaceOne() {
+        assertFalse("the Display place has none", TilingLivePolicy.showsNewTerminal(1, 2, true));
+        assertTrue(TilingLivePolicy.showsNewTerminal(2, 2, true));
     }
 
     @Test

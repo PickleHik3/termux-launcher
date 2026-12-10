@@ -40,6 +40,7 @@ final class WorkspaceCapsuleDrawer {
     @NonNull final List<RectF> cells = new ArrayList<>();
     @NonNull private final List<Integer> mNumbers = new ArrayList<>();
     @NonNull private final List<String> mLabels = new ArrayList<>();
+    @NonNull private final List<Integer> mShown = new ArrayList<>();
     @NonNull private final List<WindowStateMark> mStates = new ArrayList<>();
     /** Whether cell i's start meets the previous plain cell's end: a hairline stands between. */
     @NonNull private final List<Boolean> mJoined = new ArrayList<>();
@@ -71,6 +72,7 @@ final class WorkspaceCapsuleDrawer {
         cells.clear();
         mNumbers.clear();
         mLabels.clear();
+        mShown.clear();
         mStates.clear();
         mJoined.clear();
         mFrontLabel = null;
@@ -108,7 +110,8 @@ final class WorkspaceCapsuleDrawer {
         float plateTo = acrossTo - plateInset;
         set(plate, start + plan.plateStart, plateFrom, start + plan.plateEnd, plateTo);
         set(mNumber, start + plan.numberStart, plateFrom, start + plan.numberEnd, plateTo);
-        mFrontLabel = String.valueOf(rows.workspaceNumber);
+        // The Display place in front has no number to show.
+        mFrontLabel = rows.shownNumber() > 0 ? String.valueOf(rows.shownNumber()) : "";
         if (rows.hiddenPips > 0 && plan.moreEnd > plan.moreStart) {
             set(mMore, start + plan.moreStart, plateFrom, start + plan.moreEnd, plateTo);
             mMoreLabel = moreLabel(rows.hiddenPips);
@@ -131,7 +134,8 @@ final class WorkspaceCapsuleDrawer {
             ControlBarFront.Workspace workspace = rows.workspaces.get(i);
             cells.add(cell);
             mNumbers.add(workspace.number);
-            mLabels.add(String.valueOf(workspace.number));
+            mLabels.add(String.valueOf(workspace.shown));
+            mShown.add(workspace.shown);
             mStates.add(workspace.state);
             mJoined.add(lastPlain);
             lastPlain = true;
@@ -156,6 +160,11 @@ final class WorkspaceCapsuleDrawer {
     /** Plain number {@code index}'s Workspace number. */
     int numberOf(int index) {
         return mNumbers.get(index);
+    }
+
+    /** Plain number {@code index}'s Workspace as it is shown: its number past the Display place. */
+    int shownOf(int index) {
+        return mShown.get(index);
     }
 
     /** Plain number {@code index}'s state (#488). */

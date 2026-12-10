@@ -665,7 +665,7 @@ public final class WindowMenuView extends FrameLayout {
     private static String placeName(@NonNull Context context, @NonNull WindowMenu.Row row) {
         if (row.place == null || row.place.isHome()) return context.getString(R.string.window_menu_home);
         if (row.newWorkspace) return context.getString(R.string.window_menu_new_workspace);
-        int number = row.place.workspaceNumber();
+        int number = row.shownNumber;
         return row.name == null || row.name.isEmpty()
             ? context.getString(R.string.window_menu_workspace, number)
             : context.getString(R.string.window_card_named_workspace, number, row.name);
