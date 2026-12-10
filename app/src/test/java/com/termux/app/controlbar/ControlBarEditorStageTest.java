@@ -500,6 +500,7 @@ public class ControlBarEditorStageTest {
         float dy = geometry.card.top;
         float plate = DockButtonLook.PLATE_DP * activity.getResources().getDisplayMetrics().density;
         int checked = 0;
+        int matched = 0;
         for (DockItem item : home.rows().get(1).itemsOf(0)) {
             if (item.isBlock()) continue;
             DockEditorStage.Item shown = geometry.item(DockEdit.Spot.of(1, 0, item.first()));
@@ -516,10 +517,15 @@ public class ControlBarEditorStageTest {
             float corner;
             if (home.rows().get(1).trim(0).groupAt(item.line(), item.first()) != null) {
                 assertNotNull(what + " stands in its pill", pill);
-                float half = Math.min(plate, pill.height()) / 2f;
-                want = new RectF(Math.max(pill.left, cell.left), pill.centerY() - half,
-                    Math.min(pill.right, cell.right), pill.centerY() + half);
-                corner = half;
+                // A pill on the pinned apps' line wears their capsule's height and corner.
+                RectF shape = new RectF();
+                corner = DockButtonDrawer.pillShape(pill, plate, shape);
+                want = new RectF(Math.max(pill.left, cell.left), Math.max(shape.top, cell.top),
+                    Math.min(pill.right, cell.right), Math.min(shape.bottom, cell.bottom));
+                if (((DockPlate) pill).matchesApps()) {
+                    assertEquals(what + " wears the apps' corner", view.mDeck.radiusPx, corner, 0.01f);
+                    assertEquals(what + " as tall as the apps", view.mDeck.deckTop, shape.top, 0.01f);
+                }
             } else {
                 assertNull(what + " stands in no pill", pill);
                 want = new RectF(cell);
@@ -527,9 +533,11 @@ public class ControlBarEditorStageTest {
             }
             want.offset(dx, dy);
             assertShape(what, want, corner, shown);
+            if (pill != null && ((DockPlate) pill).matchesApps()) matched++;
             checked++;
         }
         assertEquals("the drawer, Move and Search", 3, checked);
+        assertTrue("Home's group stands on the apps' line and wears their capsule", matched > 0);
     }
 
     /**
