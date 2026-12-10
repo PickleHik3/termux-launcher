@@ -270,11 +270,16 @@ final class ReadingDrawer {
 
     /** {@code text}'s width in the reading's type, px. */
     private float readingTextWidth(@NonNull String text) {
+        return readingTextWidth(text, text.length());
+    }
+
+    /** The width of {@code text}'s first {@code end} characters at the reading size. */
+    private float readingTextWidth(@NonNull String text, int end) {
         Typeface was = mText.getTypeface();
         float size = mText.getTextSize();
         mText.setTypeface(mKit.readingFace);
         mText.setTextSize(mKit.sp(BarType.READING_SP));
-        float width = mText.measureText(text);
+        float width = mText.measureText(text, 0, end);
         mText.setTypeface(was);
         mText.setTextSize(size);
         return width;
@@ -718,6 +723,12 @@ final class ReadingDrawer {
      */
     private void drawReadingText(@NonNull Canvas canvas, @NonNull String text, float centreX, float top,
                                  float fit) {
+        drawReadingText(canvas, text, text.length(), centreX, top, fit);
+    }
+
+    /** {@code text}'s first {@code end} characters, centred on {@code centreX}. */
+    private void drawReadingText(@NonNull Canvas canvas, @NonNull String text, int end, float centreX, float top,
+                                 float fit) {
         Paint.Align was = mText.getTextAlign();
         float size = mText.getTextSize();
         Typeface face = mText.getTypeface();
@@ -725,7 +736,7 @@ final class ReadingDrawer {
         mText.setTypeface(mKit.readingFace);
         mText.setTextSize(mKit.sp(BarType.READING_SP) * fit);
         mText.getFontMetrics(mMetrics);
-        canvas.drawText(text, centreX, top - mMetrics.ascent, mText);
+        canvas.drawText(text, 0, end, centreX, top - mMetrics.ascent, mText);
         mText.setTextSize(size);
         mText.setTypeface(face);
         mText.setTextAlign(was);
@@ -1285,8 +1296,9 @@ final class ReadingDrawer {
 
     /**
      * One line: the glyph and its value side by side, the pair a size larger from two cells (the
-     * weather), shrunk together where the cell is a little narrow and the glyph alone where even
-     * that does not fit ({@link GlyphLineFit}); never the glyph over the value, which is the
+     * weather), shrunk together where the cell is a little narrow, the number without its "%"
+     * where even that does not fit, and the glyph alone where nothing does ({@link GlyphLineFit});
+     * never the glyph over the value, which is the
      * two-line form's. Minimal keeps its meter for the processor, memory and graphics and a
      * filling battery without a number.
      */
@@ -1308,9 +1320,20 @@ final class ReadingDrawer {
             drawItemGlyph(canvas, block, cx, cy, size, glyphs);
             return;
         }
+        int end = text.length();
         float textWidth = readingTextWidth(text) * scale;
-        float textHeight = textHeight() * scale;
         float fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
+        int bare = GlyphLineFit.bareEnd(text);
+        if (fit == GlyphLineFit.GLYPH_ALONE && bare < end) {
+            float bareWidth = readingTextWidth(text, bare) * scale;
+            if (GlyphLineFit.dropsUnit(glyph + gap + textWidth, glyph + gap + bareWidth, cell.width(),
+                    mKit.density)) {
+                end = bare;
+                textWidth = bareWidth;
+                fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
+            }
+        }
+        float textHeight = textHeight() * scale;
         if (fit == GlyphLineFit.GLYPH_ALONE) {
             drawItemGlyph(canvas, block, cx, cy, size, glyphs);
             return;
@@ -1319,7 +1342,7 @@ final class ReadingDrawer {
         float t = textWidth * fit;
         float left = cx - (g + gap * fit + t) / 2f;
         drawItemGlyph(canvas, block, left + g / 2f, cy, size * fit, glyphs);
-        drawValueAt(canvas, text, left + g + gap * fit + t / 2f, cy - textHeight * fit / 2f, scale * fit);
+        drawValueAt(canvas, text, end, left + g + gap * fit + t / 2f, cy - textHeight * fit / 2f, scale * fit);
     }
 
     /** One step larger: the weather's pair from two cells, and a tall item's caption. */
@@ -1345,10 +1368,16 @@ final class ReadingDrawer {
 
     /** {@link #drawValue} at {@code scale} of the reading's size. */
     private void drawValueAt(@NonNull Canvas canvas, @NonNull String text, float centreX, float top, float scale) {
+        drawValueAt(canvas, text, text.length(), centreX, top, scale);
+    }
+
+    /** {@code text}'s first {@code end} characters as a value: tabular figures in the ink. */
+    private void drawValueAt(@NonNull Canvas canvas, @NonNull String text, int end, float centreX, float top,
+                             float scale) {
         String was = mText.getFontFeatureSettings();
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         mText.setColor(mKit.ink);
-        drawReadingText(canvas, text, centreX, top, scale);
+        drawReadingText(canvas, text, end, centreX, top, scale);
         mText.setFontFeatureSettings(was);
     }
 

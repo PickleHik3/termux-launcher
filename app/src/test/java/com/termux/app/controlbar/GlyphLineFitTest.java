@@ -1,6 +1,8 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -35,5 +37,23 @@ public class GlyphLineFitTest {
     @Test public void theLeastSizeIsThePaneRowsReadingSize() {
         assertEquals(com.termux.app.statusbar.PaneRowPolicy.READING_SP,
             BarType.READING_SP * GlyphLineFit.LEAST_SCALE, 1e-4f);
+    }
+
+    @Test public void aReadingsNumberEndsBeforeItsUnit() {
+        assertEquals(3, GlyphLineFit.bareEnd("100%"));
+        assertEquals("a reading without the unit is its own number", 3, GlyphLineFit.bareEnd("31°"));
+        assertEquals("the unit alone is not dropped to nothing", 1, GlyphLineFit.bareEnd("%"));
+    }
+
+    /** The unit goes only where the whole does not fit at the least size, and the number then does. */
+    @Test public void theUnitGoesBeforeTheNumber() {
+        float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
+        float least = room / GlyphLineFit.LEAST_SCALE;
+        assertFalse("a whole that shrinks to fit keeps its unit",
+            GlyphLineFit.dropsUnit(least, least * 0.8f, 100f, DENSITY));
+        assertTrue("a whole too wide even shrunk drops it",
+            GlyphLineFit.dropsUnit(least * 1.1f, least * 0.9f, 100f, DENSITY));
+        assertFalse("where the number does not fit either the glyph stands alone",
+            GlyphLineFit.dropsUnit(least * 1.3f, least * 1.1f, 100f, DENSITY));
     }
 }

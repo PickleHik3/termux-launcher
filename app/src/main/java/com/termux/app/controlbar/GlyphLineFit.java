@@ -3,7 +3,8 @@ package com.termux.app.controlbar;
 /**
  * How a status item's glyph and its number share one line ({@link DockItemForm.Form#GLYPH_LINE}),
  * in the Dock and in the top row alike: at full size where the pair fits its cell, shrunk together
- * to the room where it nearly does, and the glyph alone where even the least size does not. One
+ * to the room where it nearly does, the number without its unit ("100" for "100%") where even the
+ * least size does not hold it whole, and the glyph alone where nothing does. One
  * line never turns into two: the glyph over its number is the two-line form
  * ({@link DockItemForm.Form#STACK}), which only an item two lines tall wears. Pure; the drawer
  * draws the answer.
@@ -21,6 +22,9 @@ final class GlyphLineFit {
     /** The answer when the pair does not fit at its least size: the glyph stands alone. */
     static final float GLYPH_ALONE = 0f;
 
+    /** The unit a reading drops before its number: a cramped cell shows "100" beside the glyph. */
+    static final String UNIT = "%";
+
     /** The least air a pair keeps from each side of its cell, dp. */
     static final float EDGE_DP = 1f;
 
@@ -34,5 +38,19 @@ final class GlyphLineFit {
         if (room <= 0f) return GLYPH_ALONE;
         float scale = room / pairPx;
         return scale >= LEAST_SCALE ? scale : GLYPH_ALONE;
+    }
+
+    /** Where {@code text}'s number ends without its {@link #UNIT}: its length when it has none. */
+    static int bareEnd(String text) {
+        return text.length() > UNIT.length() && text.endsWith(UNIT) ? text.length() - UNIT.length() : text.length();
+    }
+
+    /**
+     * Whether a reading stands without its unit: its whole pair ({@code wholePairPx} at full size)
+     * does not fit {@code cellPx} even at the least size, and the pair without the unit
+     * ({@code barePairPx}) does.
+     */
+    static boolean dropsUnit(float wholePairPx, float barePairPx, float cellPx, float density) {
+        return scale(wholePairPx, cellPx, density) == GLYPH_ALONE && scale(barePairPx, cellPx, density) != GLYPH_ALONE;
     }
 }
