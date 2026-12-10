@@ -397,6 +397,11 @@ public final class ControlBarView extends View {
     /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
     static final float WORKSPACE_LIT_INSET_DP = 4f;
     static final float TOOL_DP = 40f;
+    /**
+     * The least a rail cell takes down the rail while the rail is short (typing in landscape): a
+     * tool's glyph and a little air. Longer cells are spread evenly; see DockButtonRows#railGrid.
+     */
+    static final float RAIL_CELL_MIN_DP = 28f;
     /** The reading slot's width in the two rows (an icon and a number with its unit). */
     static final float READING_WIDTH_DP = 72f;
     /** Its width in the one row (an icon and a number), and its length down the rail. */
@@ -1956,8 +1961,8 @@ public final class ControlBarView extends View {
             int page = DockPages.rowPage(row, mDockPage);
             // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
             com.termux.app.controlbar.dock.DockGrid along =
-                mButtonRows.railGrid(row, page, top, bottom, gap, dp(TOOL_DP));
-            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(TOOL_DP),
+                mButtonRows.railGrid(row, page, top, bottom, gap, dp(RAIL_CELL_MIN_DP));
+            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(RAIL_CELL_MIN_DP),
                 mButtonItems, mButtonCells, mButtonPills);
             takeToolButtons(placed, mToolCells, mToolOrder, true);
             for (com.termux.app.controlbar.dock.DockItem item

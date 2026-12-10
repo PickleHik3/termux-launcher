@@ -86,32 +86,40 @@ public final class DockGrid {
     }
 
     /**
-     * A rail column's grid: where even cells would be shorter than {@code minCellPx} (a glyph's
-     * room), every cell keeps that length but the {@code elasticWidth} cells from
-     * {@code elasticFirst} (an app deck or window marks, which show fewer), and those share what is
-     * left. Even cells when they are long enough, when nothing gives, or when the others alone do
-     * not fit (then every cell shrinks as one).
+     * A rail column's grid, its cells as long as they need: {@code minPx[cell]} is the least a cell
+     * takes (a glyph's room; 0 for a cell that gives, an empty one or an app deck's). Even cells when
+     * every one is long enough already. Else each cell gets its least and the cells that give share
+     * what is left; when the least alone does not fit, every cell is that least in proportion and
+     * the cells that give get none.
      */
     @NonNull
-    public static DockGrid squeezed(float start, float end, float gap, int cells, float minCellPx,
-                                    int elasticFirst, int elasticWidth) {
+    public static DockGrid squeezed(float start, float end, float gap, @NonNull float[] minPx) {
+        int cells = minPx.length;
         DockGrid even = new DockGrid(start, end, gap, cells);
-        if (cells < 2 || elasticWidth < 1 || elasticWidth >= cells || elasticFirst < 0
-                || elasticFirst + elasticWidth > cells || even.mCellSize >= minCellPx) return even;
+        float most = 0f;
+        float least = 0f;
+        int giving = 0;
+        for (float min : minPx) {
+            float m = Math.max(0f, min);
+            most = Math.max(most, m);
+            least += m;
+            if (m == 0f) giving++;
+        }
+        if (cells < 2 || even.mCellSize >= most || least <= 0f) return even;
         float room = Math.max(0f, end - start) - even.mGap * (cells - 1);
-        float rigid = minCellPx * (cells - elasticWidth);
-        if (rigid > room) return even;
-        float elastic = (room - rigid) / elasticWidth;
+        // What the cells that give share, or how much each least is scaled to fit.
+        float share = least <= room && giving > 0 ? (room - least) / giving : 0f;
+        float scale = least <= room ? (giving > 0 ? 1f : room / least) : room / least;
         float[] from = new float[cells];
         float[] size = new float[cells];
         float at = start;
         for (int cell = 0; cell < cells; cell++) {
-            boolean gives = cell >= elasticFirst && cell < elasticFirst + elasticWidth;
+            float m = Math.max(0f, minPx[cell]);
             from[cell] = at;
-            size[cell] = gives ? elastic : minCellPx;
+            size[cell] = m == 0f ? share : m * scale;
             at += size[cell] + even.mGap;
         }
-        return new DockGrid(start, even.mGap, minCellPx, from, size);
+        return new DockGrid(start, even.mGap, most * scale, from, size);
     }
 
     /** The size of one cell along the axis, px; a squeezed grid's cells that do not give. */

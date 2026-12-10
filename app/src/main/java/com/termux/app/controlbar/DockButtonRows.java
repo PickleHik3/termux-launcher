@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockDivider;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockGrid;
+import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -322,23 +323,25 @@ public final class DockButtonRows {
 
     /**
      * Where page {@code page} of {@code row}'s cells land down a rail column from {@code top} to
-     * {@code bottom}: each at least {@code minCellPx} long (a glyph's room) while the app deck, or
-     * else the window marks, gives what a short rail lacks ({@link DockGrid#squeezed}).
+     * {@code bottom} ({@link DockGrid#squeezed}): a button's cells keep a glyph's room
+     * ({@code minCellPx}) each, any other block one glyph's room across all its cells, and the app
+     * deck, the window marks and empty cells give what a short rail lacks. The blocks are read as
+     * the rail draws them: the first page's, a Status item as its pieces.
      */
     @NonNull
     public DockGrid railGrid(@NonNull DockRow row, int page, float top, float bottom, float cellGapPx,
                              float minCellPx) {
-        DockItem gives = null;
+        float[] min = new float[mCells];
         for (DockItem item : row.itemsOf(page)) {
-            if (!item.isBlock()) continue;
-            if (item.block() == DockBlock.PINNED_APPS) {
-                gives = item;
-                break;
-            }
-            if (item.block() == DockBlock.MARKS && gives == null) gives = item;
+            if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
+            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx;
         }
-        return gives == null ? new DockGrid(top, bottom, cellGapPx, mCells)
-            : DockGrid.squeezed(top, bottom, cellGapPx, mCells, minCellPx, gives.first(), gives.width());
+        for (DockItem item : StatusPieces.expandAll(row.itemsOf(0))) {
+            if (!item.isBlock() || item.first() < 0 || item.end() > mCells || item.width() < 1) continue;
+            if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
+            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx / item.width();
+        }
+        return DockGrid.squeezed(top, bottom, cellGapPx, min);
     }
 
     /**
