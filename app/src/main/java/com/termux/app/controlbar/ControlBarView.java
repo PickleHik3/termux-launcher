@@ -302,6 +302,11 @@ public final class ControlBarView extends View {
             return 0;
         }
 
+        /** The Display place's level (ADR 0055), 0 for none: the reel's station with no number. */
+        default int placeDisplay() {
+            return 0;
+        }
+
         /** The reel chose {@code level} (Home is 0, else a Workspace's number): go there; false when there is no such place. */
         default boolean onPlaceLevel(int level) {
             return false;
@@ -2217,7 +2222,8 @@ public final class ControlBarView extends View {
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
         int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
-        mReelDrawer.setStations(first, count, rows.displayLevel);
+        // Home's rows name no Display place; the reel lists it from Home too, so it asks.
+        mReelDrawer.setStations(first, count, mListener.placeDisplay());
         mReel.setCount(count);
         int level = rows.home ? 0 : rows.workspaceNumber;
         // The reel follows the launcher only when its place changed: a pass in between (a layout
@@ -6024,7 +6030,6 @@ public final class ControlBarView extends View {
     String placeSpoken(@NonNull android.content.Context context) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home) return context.getString(R.string.workspace_list_home);
-        // The reel says where the Workspace stands among those there are.
         int shown = rows.shownNumber();
         // The reel says where the Workspace stands among those there are; the Display says its name.
         if (mReelOn && shown > 0) {

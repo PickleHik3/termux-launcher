@@ -21,6 +21,8 @@ import com.termux.R;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
+import com.termux.app.launcher.icon.AsyncIconBinder;
+import com.termux.app.launcher.icon.LauncherIconStore;
 import com.termux.app.x11.X11Apps;
 
 import java.util.ArrayList;
@@ -29,8 +31,9 @@ import java.util.List;
 /**
  * The Display place while no Linux app shows in it (ADR 0055, spec "The empty place"): one line,
  * "Open a Linux app", and the installed Linux apps as icons, a tap opening that app. Never a blank
- * screen. The apps are the drawer's own entries and icons; the icons are built again only when the
- * list of apps changed.
+ * screen. The apps are the drawer's own entries; a Linux app's artwork lives in the drawer's icon
+ * store, not on its entry, so a cell shows what the store holds at once and loads a miss on the
+ * icon thread. The cells are built again only when the apps or the icon packs changed.
  */
 final class DisplayPlaceEmpty extends FrameLayout {
 
@@ -38,8 +41,20 @@ final class DisplayPlaceEmpty extends FrameLayout {
     private static final float ICON_DP = 48f;
 
     @NonNull private final IconFlow mFlow;
-    /** The apps the icons stand for (id, label and icon), as last built; null before the first. */
+    /** The apps the icons stand for (ids and labels, then the icon packs), as last built; null before the first. */
     @Nullable private List<Object> mShown;
+    /** Puts the store's artwork in the cells: held artwork at once, a miss faded in once loaded. */
+    @NonNull private final AsyncIconBinder mIcons = new AsyncIconBinder(new AsyncIconBinder.Renderer() {
+        @Nullable @Override public Drawable peek(@NonNull LauncherAppEntry entry, int sizePx) {
+            LauncherIconStore store = store();
+            return store == null ? null : ownCopy(store.peek(entry));
+        }
+
+        @Nullable @Override public Drawable render(@NonNull LauncherAppEntry entry, int sizePx) {
+            LauncherIconStore store = store();
+            return store == null ? null : ownCopy(store.artwork(entry));
+        }
+    }, AsyncIconBinder.sharedWorker(), AsyncIconBinder.mainThreadExecutor(), () -> 0x33FFFFFF);
 
     DisplayPlaceEmpty(@NonNull Context context) {
         super(context);
@@ -79,17 +94,48 @@ final class DisplayPlaceEmpty extends FrameLayout {
     /** Reads the installed Linux apps again; the icons are built anew only when they changed. */
     void refresh() {
         List<LauncherAppEntry> apps = linuxApps();
-        // An icon pack or a renamed app is a new entry: the icons follow it.
-        List<Object> shown = new ArrayList<>(apps.size() * 3);
+        // A renamed app or a new icon pack builds the cells again.
+        List<Object> shown = new ArrayList<>(apps.size() * 2 + 1);
         for (LauncherAppEntry app : apps) {
             shown.add(app.stableIdLower);
             shown.add(app.label);
-            shown.add(System.identityHashCode(app.icon));
         }
+        LauncherIconStore store = store();
+        shown.add(store == null ? "" : store.iconPackIdentity());
         if (shown.equals(mShown)) return;
         mShown = shown;
         mFlow.removeAllViews();
         for (LauncherAppEntry app : apps) mFlow.addView(cell(app));
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mIcons.resumeAll();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        // Loads still queued for these cells wait until the page is back.
+        mIcons.cancelAll();
+        super.onDetachedFromWindow();
+    }
+
+    /** The drawer's icon store; null before the drawer has started. */
+    @Nullable
+    private static LauncherIconStore store() {
+        LauncherAppDataProvider provider = LauncherAppDataProvider.peekInstance();
+        return provider == null ? null : provider.icons();
+    }
+
+    /**
+     * A drawable of this cell's own for the store's {@code artwork}: the drawer draws the same one,
+     * and a copy keeps their bounds apart (it shares the pixels).
+     */
+    @Nullable
+    static Drawable ownCopy(@Nullable Drawable artwork) {
+        if (artwork == null || artwork.getConstantState() == null) return artwork;
+        return artwork.getConstantState().newDrawable().mutate();
     }
 
     /** The drawer's Linux apps, as it lists them; none before the drawer has read its apps. */
@@ -104,8 +150,9 @@ final class DisplayPlaceEmpty extends FrameLayout {
         return apps;
     }
 
+    /** One app's cell: its icon over its name; a tap opens it. */
     @NonNull
-    private View cell(@NonNull LauncherAppEntry app) {
+    View cell(@NonNull LauncherAppEntry app) {
         Context context = getContext();
         float density = getResources().getDisplayMetrics().density;
         LinearLayout cell = new LinearLayout(context);
@@ -119,13 +166,8 @@ final class DisplayPlaceEmpty extends FrameLayout {
         cell.setOnClickListener(v -> LauncherAppLauncher.launchEntry(v.getContext(), app));
 
         ImageView icon = new ImageView(context);
-        Drawable drawable = app.icon;
-        // The drawer draws the same entry: a drawable of its own keeps their bounds apart.
-        if (drawable != null && drawable.getConstantState() != null) {
-            drawable = drawable.getConstantState().newDrawable(getResources()).mutate();
-        }
-        if (drawable != null) icon.setImageDrawable(drawable);
         int size = Math.round(ICON_DP * density);
+        mIcons.bind(icon, app, size, null);
         cell.addView(icon, new LinearLayout.LayoutParams(size, size));
 
         TextView label = new TextView(context);

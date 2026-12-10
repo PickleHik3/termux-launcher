@@ -3304,6 +3304,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mDesktop.placeLast();
     }
 
+    @Override
+    public int placeDisplay() {
+        return mDesktop.displayLevel();
+    }
+
     /** The Workspaces reel chose {@code level}: go there, as a tap on that Workspace's number does. */
     @Override
     public boolean onPlaceLevel(int level) {

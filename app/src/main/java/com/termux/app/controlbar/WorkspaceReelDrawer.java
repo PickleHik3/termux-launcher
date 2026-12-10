@@ -148,11 +148,21 @@ final class WorkspaceReelDrawer {
         if (first == mFirstLevel && count == mNumbers.length && displayLevel == mDisplayLevel) return;
         mFirstLevel = first;
         mDisplayLevel = displayLevel;
-        mNumbers = new String[count];
-        for (int i = 0; i < count; i++) {
+        mNumbers = stationLabels(first, count, displayLevel);
+    }
+
+    /**
+     * The numbers on {@code count} stations from level {@code first}: each place's shown number,
+     * none on Home (level 0) or on the Display place at {@code displayLevel} (0 for none).
+     */
+    @NonNull
+    static String[] stationLabels(int first, int count, int displayLevel) {
+        String[] labels = new String[Math.max(0, count)];
+        for (int i = 0; i < labels.length; i++) {
             int shown = ControlBarRows.shown(first + i, displayLevel);
-            mNumbers[i] = shown > 0 ? String.valueOf(shown) : "";
+            labels[i] = shown > 0 ? String.valueOf(shown) : "";
         }
+        return labels;
     }
 
     /** The Display place's level (ADR 0055), 0 for none: its station is a screen with no number. */
