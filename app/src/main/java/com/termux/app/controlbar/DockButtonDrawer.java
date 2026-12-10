@@ -161,9 +161,15 @@ final class DockButtonDrawer {
     /**
      * A group's plate into {@code out}: as tall as a cap ({@code plateHeightPx}) on a one-line
      * group, and from the first line's cap to the last line's on a taller one ({@link DockPlate});
-     * returns its corner (half a cap's height).
+     * returns its corner (half a cap's height). A one-line plate beside the pinned apps wears their
+     * capsule's height and corner instead ({@link DockPlate#matchApps}).
      */
     static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
+        if (pill instanceof DockPlate && ((DockPlate) pill).matchesApps()) {
+            DockPlate plate = (DockPlate) pill;
+            out.set(pill.left, plate.appsTop, pill.right, plate.appsBottom);
+            return Math.min(plate.appsCorner, out.height() / 2f);
+        }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
         float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
         float line = (pill.height() - (lines - 1) * gap) / lines;

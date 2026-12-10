@@ -516,10 +516,15 @@ public class ControlBarEditorStageTest {
             float corner;
             if (home.rows().get(1).trim(0).groupAt(item.line(), item.first()) != null) {
                 assertNotNull(what + " stands in its pill", pill);
-                float half = Math.min(plate, pill.height()) / 2f;
-                want = new RectF(Math.max(pill.left, cell.left), pill.centerY() - half,
-                    Math.min(pill.right, cell.right), pill.centerY() + half);
-                corner = half;
+                // A pill on the pinned apps' line wears their capsule's height and corner.
+                RectF shape = new RectF();
+                corner = DockButtonDrawer.pillShape(pill, plate, shape);
+                want = new RectF(Math.max(pill.left, cell.left), Math.max(shape.top, cell.top),
+                    Math.min(pill.right, cell.right), Math.min(shape.bottom, cell.bottom));
+                if (((DockPlate) pill).matchesApps()) {
+                    assertEquals(what + " wears the apps' corner", view.mDeck.radiusPx, corner, 0.01f);
+                    assertEquals(what + " as tall as the apps", view.mDeck.deckTop, shape.top, 0.01f);
+                }
             } else {
                 assertNull(what + " stands in no pill", pill);
                 want = new RectF(cell);

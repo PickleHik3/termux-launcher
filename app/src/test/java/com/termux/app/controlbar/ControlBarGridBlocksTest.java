@@ -261,6 +261,31 @@ public class ControlBarGridBlocksTest {
         assertEquals(Arrays.asList("az raise", "az track", "az track", "az release"), heard);
     }
 
+    /**
+     * The pinned apps beside a group of keys: the two capsules wear one height and one corner, and
+     * the apps keep the Dock's gap from the group, so they never touch (pong, 12-11).
+     */
+    @Test public void theAppsAndAGroupBesideThemAreOneHeightAndApart() {
+        pins(9);
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
+        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS,
+            DockItem.block(DockBlock.PINNED_APPS, 0, 6), key("left", 6), key("right", 7),
+            tool(ControlBarTool.SEARCH, 8), tool(ControlBarTool.KEYBOARD, 9)), 0,
+            com.termux.app.controlbar.dock.TestGroups.group(0, 6, 4)));
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        assertTrue(view.deckShown());
+        assertEquals(1, view.mButtonPills.size());
+        AppDeckLayout.Geometry deck = view.deckGeometry();
+        RectF shape = new RectF();
+        float corner = DockButtonDrawer.pillShape(view.mButtonPills.get(0), DockButtonLook.PLATE_DP, shape);
+        assertEquals("one top", deck.deckTop, shape.top, 0.01f);
+        assertEquals("one bottom", deck.deckBottom, shape.bottom, 0.01f);
+        assertEquals("one corner", deck.radiusPx, corner, 0.01f);
+        assertEquals("the Dock's gap between them", ControlBarView.INNER_GAP_DP, shape.left - deck.deckRight, 0.5f);
+        assertEquals("the apps start at the card's side", cellFrom(0), deck.plateLeft, 0.5f);
+    }
+
     @Test public void aPillHoldingABlockIsDrawnBehindIt() {
         List<DockRow> rows = new ArrayList<>();
         rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 8),

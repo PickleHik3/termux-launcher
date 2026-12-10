@@ -1827,6 +1827,21 @@ public final class ControlBarView extends View {
      * press beside them falls through to the blocks.
      */
     /**
+     * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
+     * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
+     * and corner.
+     */
+    private void matchAppsLine(int from, float top, float bottom) {
+        if (!mDeckShown) return;
+        for (int i = from; i < mButtonPills.size(); i++) {
+            RectF pill = mButtonPills.get(i);
+            if (!(pill instanceof DockPlate) || ((DockPlate) pill).lines != 1) continue;
+            if (Math.abs(pill.top - top) > 0.5f || Math.abs(pill.bottom - bottom) > 0.5f) continue;
+            ((DockPlate) pill).matchApps(mDeck.deckTop, mDeck.deckBottom, mDeck.radiusPx);
+        }
+    }
+
+    /**
      * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
      * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
      */
@@ -1876,6 +1891,7 @@ public final class ControlBarView extends View {
                 continue;
             }
             int placed = mButtonItems.size();
+            int pillsBefore = mButtonPills.size();
             placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
@@ -1907,6 +1923,16 @@ public final class ControlBarView extends View {
                     : span.from;
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
                     placeReel(rows, item, from, span.to, blockTop, blockBottom);
+                } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
+                    // row, and the groups on its line wear its height and corner: two capsules
+                    // side by side, never touching, never of two heights.
+                    float inner = dp(INNER_GAP_DP);
+                    float appsFrom = span.from > left + 0.5f ? span.from + inner : span.from;
+                    float appsTo = span.to < right - 0.5f ? span.to - inner : span.to;
+                    placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
+                        cardPad, tool, capsule, scale);
+                    matchAppsLine(pillsBefore, blockTop, blockBottom);
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
