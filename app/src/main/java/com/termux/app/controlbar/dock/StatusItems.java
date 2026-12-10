@@ -44,17 +44,14 @@ public final class StatusItems {
 
     /**
      * Whether {@code row} may be the top row: one line on one page, as any Dock row of that size,
-     * with no A-Z strip and no pinned apps.
+     * with no A-Z strip. The pinned apps stand there as one line of icons, one page, no dots.
      */
     public static boolean fitsTop(@NonNull DockRow row) {
         // The A-Z strip stands in the Dock or on a side of Home, never on top (a one-line rule).
         if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip() || row.holds(DockBlock.AZ)) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
-            // The pinned apps' deck is taller than the top's line (its icons and page dots).
-            if (block == DockBlock.AZ || block == DockBlock.PINNED_APPS) {
-                return false;
-            }
+            if (block == DockBlock.AZ) return false;
         }
         return true;
     }

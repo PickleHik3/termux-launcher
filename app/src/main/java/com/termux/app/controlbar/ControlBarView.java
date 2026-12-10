@@ -2055,9 +2055,11 @@ public final class ControlBarView extends View {
                 // layout's buttons beside it are those).
                 // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
                 boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
+                // On the top row the deck is one line of icons, as many as fit, on one page.
+                mDeck.oneLine = mTopSpot != null;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
-                    mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount,
-                    appsScale);
+                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
+                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale);
                 followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -4914,8 +4916,9 @@ public final class ControlBarView extends View {
         int index = mTouchIndex;
         mTouch = TOUCH_NONE;
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        // On the deck the finger stays the icon's: a move past the lift distance lifts it.
-        if (mDeckShown && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
+        // On the deck the finger stays the icon's: a move past the lift distance lifts it. On the
+        // top row the hold is the pin's menu alone: a carry belongs to the Dock's own deck.
+        if (mDeckShown && mTopSpot == null && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
         else mPinCarry.cancel();
         mHeldPin = mPinnedFirst + index;
         Rect held = new Rect();

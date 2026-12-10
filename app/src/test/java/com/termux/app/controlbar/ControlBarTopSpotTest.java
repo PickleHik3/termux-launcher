@@ -328,6 +328,28 @@ public class ControlBarTopSpotTest {
         assertEquals(Collections.singletonList("notifications null"), heard);
     }
 
+    /**
+     * The pinned apps on the top row: one line of icons, as many as fit, one page, no band for page
+     * dots; a tap opens the app (the developer's answer, 12-10).
+     */
+    @Test public void thePinnedAppsStandOnTheTopRowAsOneLine() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.DEFAULT_CELLS)));
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 30; i++) apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "pkg" + i));
+        bar.setPinnedApps(apps);
+        assertTrue(bar.mDeck.oneLine);
+        assertEquals("one page however many pins", 1, bar.mDeck.pages);
+        assertTrue("some pins fit", bar.mDeck.perPage > 0 && bar.mDeck.perPage < 30);
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertTrue("the icons stand in the middle of the line, no dots band under them",
+            Math.abs(bar.mDeck.iconCentreY - (bar.mDeck.deckTop + bar.mDeck.deckBottom) / 2f) < density);
+        assertEquals("App 0", bar.labelOf(ControlBarView.APP_BASE).toString());
+        assertTrue(bar.clickVirtualView(ControlBarView.APP_BASE));
+        assertEquals(Collections.singletonList("app 0"), heard);
+    }
+
     /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */
     @Test public void aKeyOnTheTopRowIsTappedAsInTheDock() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

@@ -201,6 +201,11 @@ public final class AppDeckLayout {
         public int trailing;
         /** The rail's centre line, in the deck's bottom band. */
         public float railCentreY;
+        /**
+         * A deck on one line (the top row): no band for page dots, one page, no Most-used page; the
+         * pins past what the line holds wait in the Dock's own deck. Set before {@link #place}.
+         */
+        public boolean oneLine;
         public float radiusPx;
         /** How much the targets and icons grow (1 in a one-line apps row) and the density the icons are drawn at. */
         public float scale = 1f;
@@ -265,7 +270,7 @@ public final class AppDeckLayout {
             iconDensity = density * this.scale;
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
-            float band = RAIL_BAND_DP * density;
+            float band = oneLine ? 0f : RAIL_BAND_DP * density;
             iconCentreY = deckTop + Math.max(0f, deckBottom - deckTop - band) / 2f;
             railCentreY = deckBottom - band / 2f;
             padPx = PAD_DP * iconDensity;
@@ -276,8 +281,8 @@ public final class AppDeckLayout {
             perPage = wanted <= 0 ? most : Math.min(wanted, most);
             capacity = Math.max(0, capacity(innerDp) - this.leading);
             pinned = Math.max(0, apps);
-            trailing = Math.max(0, Math.min(mostUsed, perPage));
-            pages = pageCount(pinned, trailing, perPage);
+            trailing = oneLine ? 0 : Math.max(0, Math.min(mostUsed, perPage));
+            pages = oneLine ? Math.min(1, pageCount(pinned, 0, perPage)) : pageCount(pinned, trailing, perPage);
             fallbackTargetPx = targetDp(innerDp, wanted) * iconDensity;
             radiusPx = RADIUS_DP * density;
             spread(pinned + trailing);

@@ -231,7 +231,6 @@
     <string name="dock_refusal_block_twice">That block would show twice at once. Keep it in one row.</string>
     <string name="dock_refusal_top_row">The top row is one line on one page.</string>
     <string name="dock_refusal_top_one_page">The top row shows one page.</string>
-    <string name="dock_refusal_pins_not_on_top">The pinned apps are too tall for the top row.</string>
     <string name="dock_refusal_too_big_for_top">Only a row one line tall on one page fits on top.</string>
     <string name="dock_refusal_button_twice">That button already stands in the Dock.</string>
     <string name="dock_editor_card_top_row">Top row</string>

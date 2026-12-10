@@ -2133,6 +2133,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Home's pinned apps or their icons changed. */
     public void refreshPinnedApps() {
+        mView.setPinnedApps(pinnedCopies());
+        // The pins on the top row, when the layout puts them there: the same pins, their own icons.
+        if (mTopBar != null) mTopBar.setPinnedApps(pinnedCopies());
+    }
+
+    /** The pinned apps with icons of their own: a view sets bounds on them, so no two views share one. */
+    @NonNull
+    private List<ControlBarView.PinnedApp> pinnedCopies() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (ControlBarView.PinnedApp app : mHost.pinnedApps()) {
             Drawable icon = app.icon;
@@ -2142,7 +2150,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
                 app.packageName, app.entry, app.folderId, app.mostUsed));
         }
-        mView.setPinnedApps(apps);
+        return apps;
     }
 
     /**
@@ -2567,6 +2575,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        bar.setPinnedApps(pinnedCopies());
         // The top spot wears the Dock's glass through the same service, one entry while it stands.
         TopSpot spot = bar.topSpot();
         if (spot != null) {

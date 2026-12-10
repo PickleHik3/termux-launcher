@@ -190,17 +190,19 @@ public class StatusItemsTest {
         assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.addPage(layouts, kind, top).isOk());
     }
 
-    /** The pinned apps' deck is taller than the top's line: refused there, by a move and in a layout. */
+    /** The pinned apps may stand on top: one line of icons, one page (the developer's answer, 12-10). */
     @Test
-    public void thePinnedAppsDoNotGoOnTop() {
+    public void thePinnedAppsMayGoOnTop() {
         DockLayouts layouts = withKeysRow();
         DockLayoutKind kind = DockLayoutKind.HOME;
-        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.PINS_NOT_ON_TOP,
-            com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, 1, DockRow.Show.TOP).message());
+        com.termux.app.controlbar.dock.edit.DockEdit.Result moved =
+            com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, 1, DockRow.Show.TOP);
+        assertTrue(String.valueOf(moved.message()), moved.isOk());
         DockRow pins = DockRow.of(DockRow.Show.TOP, false,
             Collections.singletonList(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)));
         DockLayout onTop = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0)), pins);
-        assertEquals(DockLimits.Reason.PINS_ON_TOP, DockLimits.check(onTop).reason());
+        assertEquals(DockLimits.Reason.NONE, DockLimits.check(onTop).reason());
+        assertTrue(StatusItems.fitsTop(pins));
     }
 
     @Test
