@@ -119,4 +119,19 @@ public class DockRefusalsTest {
             }
         }
     }
+
+    /** A refusal given too few arguments is a model bug: it says the change is not allowed instead of throwing mid-drag. */
+    @Test public void aRefusalShortOfItsArgumentsStillSaysSomething() {
+        Context context = ApplicationProvider.getApplicationContext();
+        assertEquals(context.getString(R.string.dock_editor_not_allowed),
+            DockRefusals.say(context, DockRefusal.ROW_WIDTH));
+    }
+
+    /** A refused result is said in its own string with its numbers. */
+    @Test public void aResultIsSaidInItsStringWithItsNumbers() {
+        Context context = ApplicationProvider.getApplicationContext();
+        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.ROW_WIDTH, 10);
+        assertEquals(context.getString(DockRefusal.ROW_WIDTH.res, 10), DockRefusals.say(context, refused));
+        assertTrue(DockRefusals.say(context, refused).contains("10"));
+    }
 }

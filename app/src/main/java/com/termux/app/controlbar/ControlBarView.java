@@ -573,7 +573,7 @@ public final class ControlBarView extends View {
     /** The status items the grid draws each in its own cell (a reading, the notifications mark, the text size, the clock). */
     @NonNull final StatusItemCells mStatusItems = new StatusItemCells();
     @NonNull private final StatusClock mClock = new StatusClock(this);
-    /** The status item the finger went down on; null for the cluster or none. */
+    /** The status item the finger or a screen reader last touched; null before any. */
     @Nullable private StatusItemCells.Cell mItemTouched;
     /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
@@ -755,7 +755,7 @@ public final class ControlBarView extends View {
     private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
     private static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
-    /** The status glyph the touch on the reading slot went down on; null for none (#494). */
+    /** The readings card page of the status item touched; null for an item with none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
     /** The press began on the place badge. */
