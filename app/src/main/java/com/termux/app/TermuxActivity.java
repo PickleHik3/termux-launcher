@@ -785,7 +785,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
     /** Session the switch indicator last fired for; compared by identity, never dereferenced. */
     /** Resolves per-pane foreground process / open file for the window pill labels. */
-    @Nullable private com.termux.app.statusbar.WindowForegroundResolver mWindowForegroundResolver;
+    @Nullable private com.termux.app.terminal.shellwatch.WindowForegroundResolver mWindowForegroundResolver;
     /** What the AI coding agent in each pane is doing, keyed by shell pid. */
     private final com.termux.app.terminal.AgentStatusTracker mAgentStatuses =
         new com.termux.app.terminal.AgentStatusTracker();
@@ -1556,8 +1556,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     /** Which shells have produced output recently; drives the "working" indication. */
-    private final com.termux.app.statusbar.ShellActivityTracker mShellActivityTracker =
-        new com.termux.app.statusbar.ShellActivityTracker();
+    private final com.termux.app.terminal.shellwatch.ShellActivityTracker mShellActivityTracker =
+        new com.termux.app.terminal.shellwatch.ShellActivityTracker();
     /**
      * Deliberately its own handler rather than mWindowLabelHandler: scheduleWindowLabelPoll calls
      * removeCallbacksAndMessages(null) on that one, which would drop a pending activity refresh and
@@ -1582,7 +1582,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The same window the activity tracker uses to tell echo from output, so the two agree.
      */
     private static final long SHELL_INPUT_GRACE_MS =
-        com.termux.app.statusbar.ShellActivityTracker.INPUT_ECHO_MS;
+        com.termux.app.terminal.shellwatch.ShellActivityTracker.INPUT_ECHO_MS;
 
     private final com.termux.app.statusbar.BackgroundProcessModel mBackgroundProcessModel =
         new com.termux.app.statusbar.BackgroundProcessModel();
@@ -1605,8 +1605,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Each shell's command lifecycle — working, asking, finished — read from the activity signals
      * and the screen, so a pill can badge a window the user is not looking at.
      */
-    private final com.termux.app.statusbar.ShellPhaseTracker mShellPhases =
-        new com.termux.app.statusbar.ShellPhaseTracker();
+    private final com.termux.app.terminal.shellwatch.ShellPhaseTracker mShellPhases =
+        new com.termux.app.terminal.shellwatch.ShellPhaseTracker();
     private final Runnable mShellPhaseJudgement = this::refreshShellActivityIndication;
     private final Runnable mBackgroundProcessResync = this::syncBackgroundProcessStack;
 
@@ -27714,7 +27714,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (activePane < 0) activePane = 0;
                 for (TerminalSession shell : shells) {
                     String foreground = null;
-                    com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                    com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                         mWindowForegroundResolver == null ? null
                             : mWindowForegroundResolver.get(shell.getPid());
                     if (info != null && !info.idle) {
@@ -27915,7 +27915,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         for (WSession ws : mWSessions) {
             for (com.termux.app.terminal.TerminalPaneController.Window window : ws.windows) {
                 for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                    com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                         mWindowForegroundResolver.get(shell.getPid());
                     key = key * 31 + (info == null ? 0 : info.foregroundPid * 31 + info.command.hashCode());
                 }
@@ -28067,7 +28067,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         void resolve() {
             java.util.List<String> command =
-                com.termux.app.statusbar.WindowForegroundResolver.captureCommand(pid);
+                com.termux.app.terminal.shellwatch.WindowForegroundResolver.captureCommand(pid);
             // The conversation id the agent in this pane reported, kept only while that agent is
             // still what runs there.
             String sessionId = com.termux.app.terminal.AgentResume.sessionToSave(
@@ -35767,7 +35767,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TerminalSession session = mPaneController == null ? null
             : mPaneController.windowActiveSession(window);
         if (session == null || !isFullScreenApplication(session)) return null;
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(session.getPid());
         String process = info != null && !info.idle ? glyphProcessFor(info)
             : com.termux.app.terminal.TerminalWindowBar.processName(session.getTitle());
@@ -36940,7 +36940,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         java.util.List<TerminalSession> shells = mPaneController.shellsOf(window);
         Boolean[] idle = new Boolean[shells.size()];
         for (int i = 0; i < idle.length; i++) {
-            com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                 mWindowForegroundResolver.get(shells.get(i).getPid());
             idle[i] = info == null ? null : info.idle;
         }
@@ -37429,7 +37429,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) {
             for (com.termux.app.terminal.TerminalPaneController.Window window : chipFloats()) {
                 for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
+                    com.termux.app.terminal.shellwatch.ResolverPids.add(pids, shell.getPid());
                 }
             }
         }
@@ -37438,7 +37438,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPaneController != null) {
             for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
                 for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
+                    com.termux.app.terminal.shellwatch.ResolverPids.add(pids, shell.getPid());
                 }
             }
         }
@@ -37515,9 +37515,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         for (TerminalSession shell : mPaneController.shellsOf(window)) {
             int pid = shell.getPid();
             if (pid <= 0) continue;
-            com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                 mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
-            com.termux.app.statusbar.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
+            com.termux.app.terminal.shellwatch.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
                 isPaneWorking(shell, pid, nowMs), info != null, info != null && info.idle,
                 () -> screenLooksLikeQuestion(shell), seen);
             switch (phase) {
@@ -37608,7 +37608,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ARRANGEMENT_AUTOSAVE_WRITER.execute(() -> {
             java.util.List<java.util.List<String>> commands = new java.util.ArrayList<>();
             for (int pid : pids) {
-                commands.add(com.termux.app.statusbar.WindowForegroundResolver.captureCommand(pid));
+                commands.add(com.termux.app.terminal.shellwatch.WindowForegroundResolver.captureCommand(pid));
             }
             final java.io.File home = new java.io.File(
                 com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
@@ -37685,7 +37685,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull TerminalSession shell, long nowMs) {
         int pid = shell.getPid();
         if (pid <= 0) return null;
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
         String agent = info == null || info.idle ? null
             : com.termux.app.terminal.AgentStatus.kindFor(info.processName, info.command);
@@ -37738,7 +37738,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (emulator == null) return false;
         String screen = emulator.getContent().text(0, 0, emulator.mColumns,
             emulator.mRows - 1, true, false);
-        return com.termux.app.statusbar.ShellAttentionCues.looksLikeQuestion(screen);
+        return com.termux.app.terminal.shellwatch.ShellAttentionCues.looksLikeQuestion(screen);
     }
 
     /**
@@ -37783,7 +37783,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         // is noise. The bell is the same signal the attention notice and the window
                         // pill accent key off, and visiting the window clears it.
                         if (!mAttentionShellPids.contains(shellPid)) continue;
-                        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                             mWindowForegroundResolver.get(shellPid);
                         if (info == null || info.idle || info.foregroundPid < 1) continue;
                         com.termux.terminal.TerminalEmulator emulator = shell.getEmulator();
@@ -37869,10 +37869,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // sends the closing "OSC 9;4;0", and its ring would then turn for the rest of the
             // session; once the shell itself has the terminal back there is nothing left to report
             // on. Only a reading fresh enough to still mean something may retire a report.
-            com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                 mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(shell.getPid());
             if (info != null && info.idle && nowMs - info.atMs
-                <= com.termux.app.statusbar.WindowForegroundResolver.WORKING_TTL_MS) continue;
+                <= com.termux.app.terminal.shellwatch.WindowForegroundResolver.WORKING_TTL_MS) continue;
             return emulator;
         }
         return null;
@@ -37906,14 +37906,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Whether {@code shell} has a command actively working in it this instant. The rules, and why a
      * full-screen program only counts on measured CPU, live in
-     * {@link com.termux.app.statusbar.ShellWorkingPolicy}.
+     * {@link com.termux.app.terminal.shellwatch.ShellWorkingPolicy}.
      */
     private boolean isShellWorking(@NonNull TerminalSession shell, long nowMs) {
         int pid = shell.getPid();
         if (pid <= 0) return false;
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
-        return com.termux.app.statusbar.ShellWorkingPolicy.isWorking(nowMs, shell.getLastWriteUptimeMs(),
+        return com.termux.app.terminal.shellwatch.ShellWorkingPolicy.isWorking(nowMs, shell.getLastWriteUptimeMs(),
             SHELL_INPUT_GRACE_MS, info, isFullScreenApplication(shell),
             mShellActivityTracker.isWorking(pid, nowMs));
     }
@@ -37985,7 +37985,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         for (com.termux.app.terminal.TerminalPaneController.Window window : mPaneController.hostedFloats()) {
             if (!com.termux.app.tiling.TilingHostedIds.isTilingWindow(window.hostedWidgetId())) continue;
             for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                com.termux.app.statusbar.ResolverPids.add(pids, shell.getPid());
+                com.termux.app.terminal.shellwatch.ResolverPids.add(pids, shell.getPid());
             }
         }
         return pids;
@@ -38004,9 +38004,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             for (TerminalSession shell : mPaneController.shellsOf(window)) {
                 int pid = shell.getPid();
                 if (pid <= 0) continue;
-                com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+                com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                     mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
-                com.termux.app.statusbar.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
+                com.termux.app.terminal.shellwatch.ShellPhaseTracker.Phase phase = mShellPhases.observe(pid, nowMs,
                     isPaneWorking(shell, pid, nowMs), info != null, info != null && info.idle,
                     () -> screenLooksLikeQuestion(shell), shell == seen);
                 Boolean finished = com.termux.app.terminal.WindowStateMark.finishedBy(phase);
@@ -38040,7 +38040,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pid <= 0) return;
         long now = android.os.SystemClock.uptimeMillis();
         mShellActivityTracker.noteActivity(pid, now, session.getLastWriteUptimeMs());
-        mShellActivityTracker.pruneBefore(now - 4 * com.termux.app.statusbar.ShellActivityTracker.DECAY_MS);
+        mShellActivityTracker.pruneBefore(now - 4 * com.termux.app.terminal.shellwatch.ShellActivityTracker.DECAY_MS);
         scheduleWindowBarRefresh();
     }
 
@@ -38107,7 +38107,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         int pid = session.getPid();
         if (pid > 0) foregroundPids.add(pid);
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(pid);
         // A user-given name outranks every derived label: the whole point of naming a window is that
         // its tab stops changing under you as the foreground process comes and goes.
@@ -38131,7 +38131,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @Nullable
     private static String glyphProcessFor(
-            @NonNull com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info) {
+            @NonNull com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info) {
         String agent = com.termux.app.terminal.AgentStatus.kindFor(info.processName, info.command);
         return agent != null ? agent : info.processName;
     }
@@ -38141,7 +38141,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mWindowLabelHandler.removeCallbacksAndMessages(null);
         if (pids.isEmpty()) return;
         if (mWindowForegroundResolver == null) {
-            mWindowForegroundResolver = new com.termux.app.statusbar.WindowForegroundResolver(
+            mWindowForegroundResolver = new com.termux.app.terminal.shellwatch.WindowForegroundResolver(
                 this::onWindowForegroundResolved);
         }
         mWindowForegroundResolver.refresh(pids, android.os.SystemClock.uptimeMillis());
@@ -38556,7 +38556,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Nullable @Override public String titleOf(long windowId) {
             TerminalSession shell = mDesktop.windowShell(windowId);
             if (shell == null) return null;
-            com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+            com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                 mWindowForegroundResolver == null ? null : mWindowForegroundResolver.get(shell.getPid());
             return com.termux.app.overview.StackCardName.of(shell.getTitle(),
                 info != null && !info.idle ? info.processName : null, shell.getCwd(),
@@ -39309,7 +39309,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (window == null || mPaneController == null || mWindowForegroundResolver == null) return null;
         TerminalSession session = mPaneController.windowActiveSession(window);
         if (session == null || session.getPid() <= 0) return null;
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             mWindowForegroundResolver.get(session.getPid());
         return info == null || info.idle ? null : glyphProcessFor(info);
     }
@@ -44324,8 +44324,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void confirmCloseShell(@NonNull com.termux.terminal.TerminalSession session,
                                    @NonNull Runnable close) {
-        com.termux.app.statusbar.WindowForegroundResolver resolver = mWindowForegroundResolver;
-        com.termux.app.statusbar.WindowForegroundResolver.ForegroundInfo info =
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver resolver = mWindowForegroundResolver;
+        com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             resolver == null ? null : resolver.get(session.getPid());
         if (info == null || info.idle) {
             close.run();

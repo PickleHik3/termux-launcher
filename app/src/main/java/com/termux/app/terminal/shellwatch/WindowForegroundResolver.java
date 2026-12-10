@@ -1,4 +1,4 @@
-package com.termux.app.statusbar;
+package com.termux.app.terminal.shellwatch;
 
 import android.os.Handler;
 import android.os.Looper;
