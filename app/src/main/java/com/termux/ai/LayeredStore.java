@@ -195,7 +195,9 @@ public final class LayeredStore {
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock) {
-            this(front, model, level, empty, made, createdAtMs, hard, clock, false, true,
+            // A new make: Move with the phone and Also on the lock screen start off; the lock screen
+            // changes only when the user asks.
+            this(front, model, level, empty, made, createdAtMs, hard, clock, false, false,
                 Collections.<LayeredTaps.Tap>emptyList());
         }
 

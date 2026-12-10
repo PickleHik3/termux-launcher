@@ -126,31 +126,91 @@ public final class WallpaperClockScene {
         if (choices == null || (!choices.clock.on && !evenOff)) return null;
         LayeredStore.Clock clock = choices.clock;
         float[] home = homeOf(placement);
-        int average = measure(dir, placement, clock, home);
-        int measured = clock.fromPhoto() && clock.measured == 0 && average != 0
-            ? WallpaperClockPolicy.inkOver(average) : 0;
+        int[] under = measure(dir, placement, clock, home);
+        int average = under[0];
+        // Measured again on every load: a saved measure belongs to the place it was taken at, and
+        // the clock may have moved or grown since. The saved one stands in when the photo is gone.
+        int measured = clock.fromPhoto() ? under[1] : 0;
         int ink = WallpaperClockArt.inkOf(clock, measured);
         return new WallpaperClockScene(clock, ink, WallpaperClockPolicy.groundFor(average, ink),
             home, placement.frameWidth, placement.frameHeight);
     }
 
-    /** The longest side the photo is decoded at to be measured. */
-    private static final int MEASURE_SIDE = 512;
-
-    /** The photo's average colour under the clock's box; 0 when it cannot be read. */
+    /**
+     * The height a new make's clock takes in the frame {@code placement} describes: where the
+     * subject in {@code dir} hides it least ({@link WallpaperClockPolicy#leastHiddenHeight}).
+     * {@code clock}'s own height when the subject or the photo cannot be read.
+     */
     @WorkerThread
-    private static int measure(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
-                               @NonNull LayeredStore.Clock clock, @NonNull float[] home) {
+    public static float leastHiddenHeight(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
+                                          @NonNull LayeredStore.Clock clock) {
         File photo = LayeredStore.photoIn(dir);
-        if (photo == null) return 0;
+        File subject = new File(dir, LayeredStore.SUBJECT_FILE);
+        if (photo == null || !subject.isFile()) return clock.height;
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(photo.getPath(), bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return 0;
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return clock.height;
         float[] toFrame = new float[4];
         if (!LayeredPhotoPictures.photoToFrame(placement, bounds.outWidth, bounds.outHeight, toFrame)
             || toFrame[0] == 0f || toFrame[1] == 0f) {
-            return 0;
+            return clock.height;
+        }
+        BitmapFactory.Options maskBounds = new BitmapFactory.Options();
+        maskBounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(subject.getPath(), maskBounds);
+        if (maskBounds.outWidth <= 0 || maskBounds.outHeight <= 0) return clock.height;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        int sample = 1;
+        while (Math.max(maskBounds.outWidth, maskBounds.outHeight) / (sample * 2) >= MEASURE_SIDE) sample *= 2;
+        options.inSampleSize = sample;
+        Bitmap mask;
+        try {
+            mask = BitmapFactory.decodeFile(subject.getPath(), options);
+        } catch (OutOfMemoryError e) {
+            return clock.height;
+        }
+        if (mask == null) return clock.height;
+        try {
+            // Frame pixels back through the framing to the photo's, then to the decoded mask's.
+            float toMaskX = (float) mask.getWidth() / bounds.outWidth;
+            float toMaskY = (float) mask.getHeight() / bounds.outHeight;
+            float[] home = homeOf(placement);
+            return WallpaperClockPolicy.leastHiddenHeight(home[0], home[1], home[2], home[3], clock.size,
+                clock.date, clock.height, (x, y) -> {
+                    int mx = (int) ((x - toFrame[2]) / toFrame[0] * toMaskX);
+                    int my = (int) ((y - toFrame[3]) / toFrame[1] * toMaskY);
+                    if (mx < 0 || my < 0 || mx >= mask.getWidth() || my >= mask.getHeight()) return false;
+                    // A grey PNG decodes with r = g = b: the red channel is the mask.
+                    return ((mask.getPixel(mx, my) >> 16) & 0xFF) >= 128;
+                });
+        } finally {
+            mask.recycle();
+        }
+    }
+
+    /** The longest side the photo is decoded at to be measured. */
+    private static final int MEASURE_SIDE = 512;
+
+    /**
+     * The photo under the clock's box: its average colour and the ink {@link #sample} gives there,
+     * both 0 when it cannot be read.
+     */
+    @WorkerThread
+    @NonNull
+    private static int[] measure(@NonNull File dir, @NonNull LayeredPhotoPictures.Placement placement,
+                               @NonNull LayeredStore.Clock clock, @NonNull float[] home) {
+        int[] none = new int[2];
+        File photo = LayeredStore.photoIn(dir);
+        if (photo == null) return none;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(photo.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return none;
+        float[] toFrame = new float[4];
+        if (!LayeredPhotoPictures.photoToFrame(placement, bounds.outWidth, bounds.outHeight, toFrame)
+            || toFrame[0] == 0f || toFrame[1] == 0f) {
+            return none;
         }
         BitmapFactory.Options options = new BitmapFactory.Options();
         int sample = 1;
@@ -160,9 +220,9 @@ public final class WallpaperClockScene {
         try {
             decoded = BitmapFactory.decodeFile(photo.getPath(), options);
         } catch (OutOfMemoryError e) {
-            return 0;
+            return none;
         }
-        if (decoded == null) return 0;
+        if (decoded == null) return none;
         try {
             float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
             WallpaperClockPolicy.boxesInto(home[0], home[1], home[2], home[3], clock.size, clock.height,
@@ -177,7 +237,8 @@ public final class WallpaperClockScene {
                 (boxes[WallpaperClockPolicy.CLOCK_RIGHT] - toFrame[2]) / toFrame[0] * toDecodedX,
                 (boxes[WallpaperClockPolicy.CLOCK_BOTTOM] - toFrame[3]) / toFrame[1] * toDecodedY,
                 points);
-            return sampleAverage(decoded, points);
+            int average = sampleAverage(decoded, points);
+            return new int[] {average, average == 0 ? 0 : sample(decoded, points)};
         } finally {
             decoded.recycle();
         }
@@ -190,8 +251,9 @@ public final class WallpaperClockScene {
      */
     @VisibleForTesting
     public static int sample(@NonNull Bitmap bitmap, @NonNull float[] points) {
-        int average = sampleAverage(bitmap, points);
-        return average == 0 ? WallpaperClockPolicy.FALLBACK_INK : WallpaperClockPolicy.inkOver(average);
+        int[] pixels = new int[points.length / 2];
+        int count = pixelsAt(bitmap, points, pixels);
+        return WallpaperClockPolicy.inkFrom(pixels, count);
     }
 
     /**
@@ -200,15 +262,21 @@ public final class WallpaperClockScene {
      */
     public static int sampleAverage(@NonNull Bitmap bitmap, @NonNull float[] points) {
         int[] pixels = new int[points.length / 2];
+        int count = pixelsAt(bitmap, points, pixels);
+        return WallpaperClockPolicy.averageOf(pixels, count);
+    }
+
+    /** {@code bitmap}'s pixels at {@code points} into {@code out}; how many fell inside it. */
+    private static int pixelsAt(@NonNull Bitmap bitmap, @NonNull float[] points, @NonNull int[] out) {
         int count = 0;
         int width = bitmap.getWidth();
         int height = bitmap.getHeight();
-        for (int i = 0; i + 1 < points.length; i += 2) {
+        for (int i = 0; i + 1 < points.length && count < out.length; i += 2) {
             int x = (int) points[i];
             int y = (int) points[i + 1];
             if (x < 0 || y < 0 || x >= width || y >= height) continue;
-            pixels[count++] = bitmap.getPixel(x, y);
+            out[count++] = bitmap.getPixel(x, y);
         }
-        return WallpaperClockPolicy.averageOf(pixels, count);
+        return count;
     }
 }

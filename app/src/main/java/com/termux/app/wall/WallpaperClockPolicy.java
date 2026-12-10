@@ -78,6 +78,66 @@ public final class WallpaperClockPolicy {
         }
     }
 
+    /**
+     * The lowest saved height a drag may give the clock so its top stays at or under
+     * {@code floor}, the bottom of the bars over the top of the screen. All lengths are on screen,
+     * at the drag's start: {@code startTop} the clock's top, {@code groupPx} the clock and its date
+     * line together, {@code homePx} the home view's height. With no bars over the home view the
+     * answer puts the clock at the home view's top, as the lowest height does.
+     */
+    public static float lowestHeight(float startHeight, float startTop, float groupPx, float homePx,
+                                     float floor) {
+        if (homePx <= 0f) return 0f;
+        float group = Math.min(1f, Math.max(0f, groupPx / homePx));
+        // Where the home view's top is on screen, undoing the hold that keeps the group inside it.
+        float startOffset = Math.max(0f, Math.min(1f - group, unit(startHeight) - group / 2f)) * homePx;
+        float homeTop = startTop - startOffset;
+        return unit((floor - homeTop) / homePx + group / 2f);
+    }
+
+    /** Whether the subject stands in front of the frame's point (x, y). */
+    public interface Cover {
+        boolean covered(float x, float y);
+    }
+
+    /**
+     * The heights a new make's clock is tried at: clear of the bars at the top and the Dock at
+     * the bottom, in steps the eye tells apart.
+     */
+    public static final float PLACE_HIGHEST = 0.15f;
+    public static final float PLACE_LOWEST = 0.85f;
+    public static final float PLACE_STEP = 0.05f;
+
+    /**
+     * Where a new make's clock goes: the height, of those tried, at which the subject covers the
+     * fewest of the clock's measuring points, the one nearest {@code preferred} among equals. The
+     * home view is the rectangle given, in the frame's pixels {@code cover} answers in.
+     */
+    public static float leastHiddenHeight(float homeLeft, float homeTop, float homeRight, float homeBottom,
+                                          float size, boolean date, float preferred, @NonNull Cover cover) {
+        float[] boxes = new float[OUT_SIZE];
+        float[] points = new float[SAMPLE_COUNT * 2];
+        float best = unit(preferred);
+        int bestCovered = Integer.MAX_VALUE;
+        int steps = Math.round((PLACE_LOWEST - PLACE_HIGHEST) / PLACE_STEP);
+        for (int i = 0; i <= steps; i++) {
+            float height = PLACE_HIGHEST + PLACE_STEP * i;
+            boxesInto(homeLeft, homeTop, homeRight, homeBottom, size, height, date, boxes);
+            samplePointsInto(boxes[CLOCK_LEFT], boxes[CLOCK_TOP], boxes[CLOCK_RIGHT], boxes[CLOCK_BOTTOM],
+                points);
+            int covered = 0;
+            for (int p = 0; p < points.length; p += 2) {
+                if (cover.covered(points[p], points[p + 1])) covered++;
+            }
+            if (covered < bestCovered
+                || (covered == bestCovered && Math.abs(height - preferred) < Math.abs(best - preferred))) {
+                bestCovered = covered;
+                best = height;
+            }
+        }
+        return best;
+    }
+
     /** The box's width as a share of the home view's for a saved size. */
     public static float widthShare(float size) {
         return SIZE_MIN + (SIZE_MAX - SIZE_MIN) * unit(size);
@@ -122,7 +182,24 @@ public final class WallpaperClockPolicy {
      */
     public static int inkFrom(@NonNull int[] pixels, int count) {
         int average = averageOf(pixels, count);
-        return average == 0 ? FALLBACK_INK : inkOver(average);
+        return average == 0 ? FALLBACK_INK : inkOver(average, pixels, count);
+    }
+
+    /**
+     * The default ink over the {@code count} pixels measured under the clock, whose average colour
+     * is {@code average}: as {@link #inkOver(int)}, but the side and the contrast are judged against
+     * the middle of what lies behind the clock (the median brightness), not the average. A clock
+     * over mostly dark rock with a bright patch of sky averages to a grey a dark ink reads on, and
+     * the dark ink is lost over the rock; the median is the rock.
+     */
+    public static int inkOver(int average, @NonNull int[] pixels, int count) {
+        int n = Math.min(count, pixels.length);
+        if (n <= 0) return inkOver(average);
+        double[] lum = new double[n];
+        for (int i = 0; i < n; i++) lum[i] = luminance(pixels[i] | 0xFF000000);
+        java.util.Arrays.sort(lum);
+        double median = n % 2 == 1 ? lum[n / 2] : (lum[n / 2 - 1] + lum[n / 2]) / 2d;
+        return inkOverGround(average, median);
     }
 
     /** The average opaque colour of {@code count} pixels, or 0 with none to measure. */
@@ -157,7 +234,11 @@ public final class WallpaperClockPolicy {
 
     /** The default ink over a photo whose average colour is {@code average} (opaque). */
     public static int inkOver(int average) {
-        double ground = luminance(average);
+        return inkOverGround(average, luminance(average));
+    }
+
+    /** The ink toned from {@code average}, on the side that reads over {@code ground} (a luminance). */
+    private static int inkOverGround(int average, double ground) {
         boolean light = contrast(1d, ground) >= contrast(0d, ground);
         int target = light ? 0xFFFFFFFF : 0xFF000000;
         float lift = INK_LIFT;

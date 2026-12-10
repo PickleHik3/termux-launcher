@@ -126,6 +126,24 @@ public interface ThingProvider {
     default void endSize(boolean canceled) {
     }
 
+    /**
+     * Back while {@code this} provider's thing is selected, before anything else of edit mode's:
+     * true when a mode its card opened took it (a choosing bar folds back to its card).
+     */
+    default boolean back() {
+        return false;
+    }
+
+    /**
+     * Where Back and the card's ‹ go from {@code thing}'s card: the id of the thing whose card it
+     * opened from, one level up; null for edit mode's own Back (it leaves). Only for cards that
+     * open from another card's door, such as Depth effects' from the Wallpaper card's row.
+     */
+    @Nullable
+    default String backTo(@NonNull Thing thing) {
+        return null;
+    }
+
     /** The card for {@code thing}, or null for the one registered under its id or kind. */
     @Nullable
     default ThingCard card(@NonNull Thing thing) {

@@ -671,7 +671,7 @@ final class DeviceControlRoutes {
         String lockRecord = !lock ? null : home
             ? com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME
             : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO;
-        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord);
+        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord, true);
         if ("stage_failed".equals(failure)) {
             return error(500, "stage_failed", "The picture could not be copied for applying");
         }

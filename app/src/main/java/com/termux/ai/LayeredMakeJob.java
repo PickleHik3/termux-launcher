@@ -266,7 +266,8 @@ final class LayeredMakeJob {
         // A new make starts with the wallpaper clock on; a re-make keeps the clock it had.
         LayeredStore.Clock keptClock = choices == null ? LayeredStore.Clock.NEW_MAKE : choices.clock;
         boolean keptTilt = choices != null && choices.tilt;
-        boolean keptLock = choices == null || choices.lock;
+        // A new make leaves the lock screen alone until the user turns the option on.
+        boolean keptLock = choices != null && choices.lock;
         if (choices != null && !choices.hard) {
             // Made before the mask was hardened: its soft mask draws half-transparent. Re-make the
             // front and the background from the saved photo; the depth map is kept.

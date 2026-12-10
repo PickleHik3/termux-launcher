@@ -207,4 +207,12 @@ public class LayeredStoreTest {
         assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
         assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));
     }
+
+    /** A new make changes the lock screen only when the user turns it on (decided 2026-12-10). */
+    @Test public void aNewMakeLeavesTheLockScreenAlone() {
+        LayeredStore.Choices made = new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "m", Float.NaN, false,
+            true, 0L, false, LayeredStore.Clock.NEW_MAKE);
+        assertFalse("Also on the lock screen starts off", made.lock);
+        assertFalse("Move with the phone starts off", made.tilt);
+    }
 }

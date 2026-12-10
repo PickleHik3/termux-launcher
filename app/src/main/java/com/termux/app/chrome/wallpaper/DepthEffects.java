@@ -24,6 +24,7 @@ import com.termux.R;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.wall.WallpaperClockPolicy;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
@@ -89,6 +90,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
         /** The wallpaper's own view is dressed again: the preview {@link LayeredPhotoWallpaper#setPreview} names shows. */
         void syncLayered();
+
+        /**
+         * The bottom, in screen pixels, of the bars over the top of the screen (the system's
+         * status bar and the launcher's own bar when it sits at the top): the clock is not
+         * dragged above it. 0 when nothing covers the top.
+         */
+        default int topBarsBottomOnScreen() {
+            return 0;
+        }
     }
 
     /** What the maker says about one make. */
@@ -275,6 +285,23 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private float mDownX, mDownY;
     private boolean mTravelled;
     private float mStartHeight;
+    /**
+     * Choosing what is in front: the Depth card folds to its choosing bar, and presses on the
+     * picture are taps that choose (a subject photo) or nothing at all (a depth cut, which has
+     * its slider in the bar). Never outside it: a tap meant to leave edit mode never runs the model.
+     */
+    private boolean mChoosing;
+    /** A press on the picture is down while choosing. */
+    private boolean mChooseDown;
+    /** The subject photo's taps could not be read (its objects were never found): tapping is off. */
+    private boolean mTapsUnavailable;
+    /** What the row and the card last showed. */
+    @Nullable private DepthRow mRowShown;
+    /** The highest step number and share this make has shown: neither goes back within a make. */
+    private int mStepHigh;
+    private float mShareHigh;
+    /** The lowest height the clock being dragged may take: under the bars at the top. */
+    private float mLowestHeight;
     @NonNull private final Rect mBox = new Rect();
     @NonNull private final float[] mPoint = new float[2];
     @NonNull private final float[] mPhotoPoint = new float[2];
@@ -380,17 +407,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mRow = new DepthEffectsRow(context);
         mRow.setActions(new DepthEffectsRow.Actions() {
+            @Override public void onOpen() {
+                if (mDraft.now() != null) mHost.select(ThingIds.DEPTH);
+            }
+
             @Override public void onSwitch(boolean on) {
                 switchTurned(on);
-            }
-
-            @Override public void onDownload() {
-                mAgreed = true;
-                startMake();
-            }
-
-            @Override public void onRetry() {
-                retry();
             }
         });
         mDepthCard = new DepthCards.Depth(this);
@@ -406,6 +428,172 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Nullable
     DepthDraft.Values values() {
         return mDraft.now();
+    }
+
+    /** Where Depth effects stands for the photo on screen, as the row and the card show it. */
+    @NonNull
+    DepthRow row() {
+        DepthRow row = mRowShown;
+        return row != null ? row : DepthRow.of(false, false, false, null, 0);
+    }
+
+    /** The make's share done, 0..1, never going back within one make: the card's bar. */
+    float makeShare() {
+        return mShareHigh;
+    }
+
+    /** The card's Make: the photo on screen gets its layers. */
+    @MainThread
+    void make() {
+        switchTurned(true);
+    }
+
+    /** The card's "Download and make": the one-time download is agreed. */
+    @MainThread
+    void download() {
+        mAgreed = true;
+        startMake();
+    }
+
+    /** The card's Try again after a failure. */
+    @MainThread
+    void retryMake() {
+        retry();
+    }
+
+    /** The card's Stop: the make is let go; what was made before stays as it was. */
+    @MainThread
+    void stop() {
+        mRequest++;
+        if (mMaking && mMakeId != null && mMaker.isMaking(mMakeId)) mMaker.cancel();
+        mMaking = false;
+        mMake = null;
+        mMakeId = null;
+        mStartFailure = null;
+        renderRow();
+    }
+
+    /** The Clock card's ‹: up to the Depth card. */
+    @MainThread
+    void upFromClock() {
+        mHost.select(ThingIds.DEPTH);
+    }
+
+    /** The card's ‹: up to the Wallpaper card. */
+    @MainThread
+    void up() {
+        mHost.select(ThingIds.WALLPAPER);
+    }
+
+    /** "Clock behind the subject ›": the Clock card, the clock turned on first when it is off. */
+    @MainThread
+    void openClock() {
+        DepthDraft.Values now = turnOnIfMade();
+        if (now == null || !live(now)) return;
+        if (!now.clock.on) {
+            LayeredStore.Clock c = now.clock;
+            change(now.withClock(new LayeredStore.Clock(true, c.face, c.size, c.height, c.colour, c.measured,
+                c.date)));
+        }
+        mHost.select(ThingIds.CLOCK);
+    }
+
+    /**
+     * The card's doors on a made photo whose row switch is off: what they open needs the layers
+     * shown, so they come on first, one step. The draft as it is then; null with none.
+     */
+    @MainThread
+    @Nullable
+    private DepthDraft.Values turnOnIfMade() {
+        DepthDraft.Values now = mDraft.now();
+        if (now != null && !now.on && !now.id.isEmpty() && sameFile(now.photo, mShown)) {
+            change(now.withOn(true));
+            renderRow();
+            now = mDraft.now();
+        }
+        return now;
+    }
+
+    boolean choosing() {
+        return mChoosing;
+    }
+
+    /** The subject photo's taps cannot be used: the choosing bar says so. */
+    boolean tapsUnavailable() {
+        return mTapsUnavailable && frontIs(LayeredStore.Front.SUBJECT);
+    }
+
+    /** "In front ›": the card folds to the choosing bar. */
+    @MainThread
+    void choose() {
+        if (mChoosing || !live(turnOnIfMade())) return;
+        mChoosing = true;
+        loadFront();
+        mDepthCard.refresh();
+        notifyChanged();
+    }
+
+    /** The choosing bar's ✓ (and Back): the card opens again; the taps made stay. */
+    @MainThread
+    void doneChoosing() {
+        if (!mChoosing) return;
+        mChoosing = false;
+        mDepthCard.refresh();
+        notifyChanged();
+    }
+
+    /** The choosing bar's Undo last tap: the taps before it, one step. */
+    @MainThread
+    void undoTap() {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null || now.taps.isEmpty()) return;
+        change(now.withTaps(new java.util.ArrayList<>(now.taps.subList(0, now.taps.size() - 1))));
+    }
+
+    @Override
+    public boolean back() {
+        if (!mChoosing) return false;
+        doneChoosing();
+        return true;
+    }
+
+    /** The handle a press on the picture takes while choosing: wins over anything standing on it. */
+    static final String CHOOSE_HANDLE = "choose";
+
+    @Nullable
+    @Override
+    public Handle handleAt(float x, float y, @NonNull Selection selection) {
+        if (!mChoosing || !mDepthSelected || !frontIs(LayeredStore.Front.SUBJECT) || !live(mDraft.now())) {
+            return null;
+        }
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (backdrop == null || !backdrop.frameAt(x, y, mPoint)) return null;
+        // The clock stays the clock's: a press on it is not a tap on the subject.
+        if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return null;
+        return new Handle(ThingIds.DEPTH, CHOOSE_HANDLE);
+    }
+
+    @Override
+    public boolean beginSize(@NonNull Handle handle, float x, float y) {
+        if (!CHOOSE_HANDLE.equals(handle.handle)) return false;
+        mChooseDown = true;
+        mDownX = x;
+        mDownY = y;
+        mTravelled = false;
+        return true;
+    }
+
+    @Override
+    public void size(float x, float y) {
+        if (Math.abs(x - mDownX) > mTouchSlop || Math.abs(y - mDownY) > mTouchSlop) mTravelled = true;
+    }
+
+    @Override
+    public void endSize(boolean canceled) {
+        boolean down = mChooseDown;
+        mChooseDown = false;
+        // A still tap chooses; a slip or a swipe chooses nothing.
+        if (down && !canceled && !mTravelled && mChoosing) subjectTap(mDownX, mDownY);
     }
 
     boolean depthCut() {
@@ -633,17 +821,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (backdrop == null) return null;
         if (backdrop.clockBoxOnScreen(mBox) && mBox.contains(Math.round(x), Math.round(y))) return clockThing();
-        // While Depth effects is selected the picture is its: a tap there chooses the subject.
-        if (mDepthSelected && backdrop.frameAt(x, y, mPoint)) return depthThing();
+        // The picture is Depth effects' only while choosing, through handleAt: elsewhere a tap there
+        // is the screen's, so a tap meant to leave never runs the model.
         return null;
     }
 
     @Override
     public void things(@NonNull List<Thing> out) {
-        if (!live(mDraft.now())) return;
-        out.add(depthThing());
-        WallpaperBackdropView backdrop = mHost.backdrop();
-        if (backdrop != null && backdrop.clockBoxOnScreen(mBox)) out.add(clockThing());
+        DepthDraft.Values now = mDraft.now();
+        if (now == null) return;
+        // The Depth card opens before anything is made: to make it, to watch it, to try again.
+        if (live(now) || mHasPhoto || mMaking) out.add(depthThing());
+        if (!live(now)) return;
+        // Listed whenever the draft draws a clock, not only while its box is known: a face, size or
+        // colour change rebuilds the drawing, and edit mode reads a thing gone from the list as
+        // removed and drops its card. The box itself is asked for when needed, and may be null.
+        if (now.clock.on) out.add(clockThing());
     }
 
     @NonNull
@@ -660,7 +853,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @NonNull
     private Thing clockThing() {
-        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.WALLPAPER,
+        // Under Depth effects: the bar's path reads Wallpaper › Depth effects › Clock, as Back goes.
+        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.DEPTH,
             mApp.getString(R.string.wallpaper_clock), () -> {
                 WallpaperBackdropView backdrop = mHost.backdrop();
                 Rect box = new Rect();
@@ -683,6 +877,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         if (depth != mDepthSelected) {
             mDepthSelected = depth;
+            if (!depth) mChoosing = false;
             // Deselected: the outline's pixels go; selected again: it is drawn again.
             applyOutline();
             if (depth) loadFront();
@@ -700,6 +895,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDownY = y;
         mTravelled = false;
         mStartHeight = now.clock.height;
+        mLowestHeight = 0f;
+        WallpaperBackdropView backdrop = mHost.backdrop();
+        if (ThingIds.CLOCK.equals(thing.id) && backdrop != null && backdrop.clockBoxOnScreen(mBox)) {
+            // The clock stops under the bars at the top of the screen, where it can still be held.
+            int bars = mHost.topBarsBottomOnScreen();
+            float home = backdrop.clockHomeHeightOnScreen();
+            mLowestHeight = WallpaperClockPolicy.lowestHeight(mStartHeight, mBox.top, mBox.height(), home, bars);
+            Logger.logDebug(LOG_TAG, "Clock floor: top " + mBox.top + ", group " + mBox.height()
+                + ", home " + home + ", bars " + bars + ", from " + mStartHeight + " to at least " + mLowestHeight);
+        }
         return ThingIds.DEPTH.equals(thing.id) || ThingIds.CLOCK.equals(thing.id);
     }
 
@@ -712,11 +917,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         DepthDraft.Values now = mDraft.now();
         WallpaperBackdropView backdrop = mHost.backdrop();
         if (now == null || backdrop == null) return;
-        // The height is a share of the home view's, not of the whole window.
-        WallpaperClockScene scene = backdrop.wallpaperClock();
-        float home = scene != null && scene.homeHeight() > 0f ? scene.homeHeight() : backdrop.getHeight();
+        // The height is a share of the home view's as drawn on screen, not of the whole window.
+        float home = backdrop.clockHomeHeightOnScreen();
+        if (home <= 0f) home = backdrop.getHeight();
         if (home <= 0f) return;
-        float height = Math.max(0f, Math.min(1f, mStartHeight + (y - mDownY) / home));
+        float height = Math.max(mLowestHeight, Math.min(1f, mStartHeight + (y - mDownY) / home));
         LayeredStore.Clock c = now.clock;
         mDraft.preview(now.withClock(new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour, c.measured,
             c.date)));
@@ -730,9 +935,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (ThingIds.CLOCK.equals(thing.id)) {
             if (canceled) mDraft.cancelDrag();
             else mDraft.settle(mSteps);
-        } else if (!canceled && !mTravelled) {
-            subjectTap(mDownX, mDownY);
         }
+    }
+
+    @Nullable
+    @Override
+    public String backTo(@NonNull Thing thing) {
+        if (ThingIds.DEPTH.equals(thing.id)) return ThingIds.WALLPAPER;
+        if (ThingIds.CLOCK.equals(thing.id)) return ThingIds.DEPTH;
+        return null;
     }
 
     @Nullable
@@ -824,6 +1035,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final String resume = sResume;
         sResume = null;
         final Source resumeSource = resume == null ? null : SOURCES.get(resume);
+        LayeredPhotoWallpaper layered = mHost.layered();
+        final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
         mWallpaper.queue(() -> {
             boolean hasPhoto = mWallpaper.depthPhoto() != null;
             // Read behind any Done still on the worker: the Layered photo it set is the one open.
@@ -834,7 +1047,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             boolean ours = resumeSource != null && resumeSource.tried == null
                 && !resumeSource.identity.isEmpty()
                 && resumeSource.identity.equals(mWallpaper.keptIdentity());
-            LayeredStore.Choices resumed = resume == null || !ours ? null : choicesOf(resume);
+            LayeredStore.Choices left = resume == null || !ours ? null : choicesOf(resume);
+            // A make the person left comes back with its clock placed as one taken up at once is.
+            final LayeredStore.Choices resumed = left != null && left.made && placement != null
+                ? placeNewClock(resume, left, placement) : left;
             // A parked visit is this one's only when it opened on the same Layered photo.
             final DepthDraft.Carried carried = parked != null && !active.isEmpty()
                 && parked.draft.saved().id.equals(active)
@@ -926,6 +1142,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mAgreed = false;
         mMissing = -1L;
         mDepthSelected = false;
+        mChoosing = false;
+        mChooseDown = false;
         mShown = null;
         mMoving = null;
         endVisitPreview();
@@ -1105,11 +1323,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             final int visit = mVisit;
             final int request = mRequest;
             final Source source = mMakeSource;
+            LayeredPhotoWallpaper layered = mHost.layered();
+            final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
             mWallpaper.queue(() -> {
                 // A make of the committed picture is its only while Home still holds that picture.
                 boolean same = source != null && (source.tried != null
                     || (!source.identity.isEmpty() && source.identity.equals(mWallpaper.keptIdentity())));
-                LayeredStore.Choices choices = choicesOf(id);
+                LayeredStore.Choices read = choicesOf(id);
+                final LayeredStore.Choices choices = same && read != null && placement != null
+                    ? placeNewClock(id, read, placement) : read;
                 mMain.post(() -> adopt(visit, request, id, same ? choices : null, same));
             });
         }
@@ -1148,6 +1370,31 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
     }
 
+    /**
+     * A clock still where every new make starts it goes where the subject hides it least, saved
+     * with the make so the draft and Undo begin from there. A clock the user placed stays. Worker.
+     */
+    @WorkerThread
+    @NonNull
+    private LayeredStore.Choices placeNewClock(@NonNull String id, @NonNull LayeredStore.Choices choices,
+                                               @NonNull LayeredPhotoPictures.Placement placement) {
+        LayeredStore.Clock c = choices.clock;
+        if (!c.equals(LayeredStore.Clock.NEW_MAKE)) return choices;
+        File dir;
+        try {
+            dir = LayeredStore.dir(mApp, id);
+        } catch (IllegalArgumentException e) {
+            return choices;
+        }
+        float height = WallpaperClockScene.leastHiddenHeight(dir, placement, c);
+        if (height == c.height) return choices;
+        LayeredStore.Clock placed = new LayeredStore.Clock(c.on, c.face, c.size, height, c.colour, c.measured,
+            c.date);
+        if (!LayeredStore.writeClock(dir, placed)) return choices;
+        LayeredStore.Choices read = choicesOf(id);
+        return read != null ? read : choices.withClock(placed);
+    }
+
     @Nullable
     private LayeredStore.Choices choicesOf(@NonNull String id) {
         try {
@@ -1161,8 +1408,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private void renderRow() {
         DepthDraft.Values now = mDraft.now();
         boolean showsMake = mMaking && sameFile(mMakeFor, mShown);
-        // The switch stays on from the ask until the make is adopted or turned off.
-        boolean on = live(now) || showsMake;
         LayeredMaking.Shown making = null;
         if (showsMake) {
             LayeredMaking.Make make = mMake;
@@ -1171,7 +1416,24 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             }
             making = LayeredMaking.of(make, null, true, mMissing < 0L ? 0L : mMissing, mAgreed);
         }
-        mRow.show(DepthRow.of(on, mHasPhoto && now != null, making));
+        boolean made = now != null && !now.id.isEmpty() && sameFile(now.photo, mShown);
+        DepthRow row = DepthRow.of(live(now), made, mHasPhoto && now != null, making, mStepHigh);
+        if (row.line == DepthRow.Line.STEP) {
+            mStepHigh = Math.max(mStepHigh, row.stepNumber);
+            mShareHigh = Math.max(mShareHigh, row.share(making.percent));
+        } else {
+            mStepHigh = 0;
+            mShareHigh = 0f;
+        }
+        mRow.show(row);
+        boolean changed = !row.equals(mRowShown);
+        mRowShown = row;
+        if (changed) {
+            mDepthCard.refresh();
+            notifyChanged();
+        } else {
+            mDepthCard.refreshProgress();
+        }
     }
 
     // ---- The live screen ----------------------------------------------------------------------
@@ -1295,6 +1557,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mFrontSeq++;
         mTapSession = null;
         mTapsLoading = false;
+        mTapsUnavailable = false;
         mTapFailure = 0;
         mTapRunning = false;
         mDepthMap = null;
@@ -1326,7 +1589,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 // Read for another visit or another photo: not this front's.
                 if (visit != mVisit || gen != mFrontGen) return;
                 mTapsLoading = false;
-                if (read == null || read.autoPlane == null || read.objects == null) return;
+                if (read == null || read.autoPlane == null || read.objects == null) {
+                    // Without the objects found in the photo a tap has nothing to choose from: say so
+                    // in the choosing bar, never fail silently (pong, 2026-12-10).
+                    mTapsUnavailable = true;
+                    Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
+                        : read.autoPlane == null ? "no subject plane" : "no objects"));
+                    mDepthCard.refresh();
+                    return;
+                }
                 DepthDraft.Values current = mDraft.now();
                 List<LayeredTaps.Tap> saved = read.savedTaps == null
                     ? Collections.<LayeredTaps.Tap>emptyList() : read.savedTaps;

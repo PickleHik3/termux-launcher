@@ -951,8 +951,13 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
-    public void theLockOptionIsOnByDefaultAndSavedWithTheWallpaper() throws IOException {
+    public void theLockOptionIsOffForANewMakeAndSavedWithTheWallpaper() throws IOException {
         File dir = madeFolder(ID);
+        assertFalse("a new make leaves the lock screen alone", LayeredPhotoWallpaper.lockOptionOn(app, ID));
+        // A file from before the option was saved keeps the lock screen it always had.
+        File choices = new File(dir, LayeredStore.CHOICES_FILE);
+        String text = new String(Files.readAllBytes(choices.toPath()), StandardCharsets.UTF_8);
+        Files.write(choices.toPath(), text.replace(",\"lock\":false", "").getBytes(StandardCharsets.UTF_8));
         assertTrue("an old file has the option on", LayeredPhotoWallpaper.lockOptionOn(app, ID));
         assertTrue(LayeredStore.writeLock(dir, false));
         assertFalse(LayeredStore.readChoices(dir).lock);

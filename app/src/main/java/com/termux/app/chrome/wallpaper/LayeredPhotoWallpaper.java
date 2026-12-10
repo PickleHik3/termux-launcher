@@ -853,6 +853,16 @@ public final class LayeredPhotoWallpaper {
         return mWantPlacement;
     }
 
+    /**
+     * Where the wallpaper frame comes from as last synced, whether or not a Layered photo is
+     * wanted: what a photo being made will be placed by. Null before the first sync.
+     */
+    @MainThread
+    @Nullable
+    public LayeredPhotoPictures.Placement syncedPlacement() {
+        return mSyncPlacement;
+    }
+
     // ---- Edit mode's preview (Depth effects): main thread ---------------------------------------
 
     /** The id edit mode shows in place of the stored one; null for none, empty for no Layered photo. */

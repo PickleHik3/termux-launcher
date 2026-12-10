@@ -293,11 +293,29 @@ public final class WallpaperSlots {
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
                                        boolean recordHome, @Nullable String recordLock) {
+        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, false);
+    }
+
+    /**
+     * As {@link #applyPhotoNow(Context, File, int, boolean, String)}; with {@code keepOriginal} a
+     * set that reached Home also keeps {@code picture} as the photo Depth effects is made from
+     * ({@link PhotoOriginals#keepSet}), under the same hold of the wallpaper lock, so another set
+     * landing between the two never leaves this one's photo kept. Every route that sets a chosen
+     * photo on Home passes true. Three pass false on purpose: edit mode's commit keeps its own,
+     * the layered photo's set (LayeredPhotoWallpaper) sets a picture made from the kept one, and
+     * the Home reapply after a retired live wallpaper puts back what is already kept.
+     */
+    @WorkerThread
+    @Nullable
+    public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
+                                       boolean recordHome, @Nullable String recordLock, boolean keepOriginal) {
         WallpaperMutationLock.lock();
         try {
             String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
-            if (error == null && (flags & WallpaperManager.FLAG_SYSTEM) != 0) {
+            boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
+            if (error == null && home) {
                 WallpaperMutationLock.homeSetLanded(ctx);
+                if (keepOriginal) PhotoOriginals.keepSet(ctx, picture, true);
             }
             return error;
         } finally {
@@ -377,7 +395,7 @@ public final class WallpaperSlots {
         }
         Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to the launcher only");
         GeneratedWallpaperApplier.onWorker(() -> {
-            String error = applyAppOnlyNow(app, photo);
+            String error = applyAppOnlyNow(app, photo, true);
             GeneratedWallpaperApplier.post(done, error == null, error);
         });
     }
@@ -392,10 +410,20 @@ public final class WallpaperSlots {
     @WorkerThread
     @Nullable
     public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture) {
+        return applyAppOnlyNow(ctx, picture, false);
+    }
+
+    /** As {@link #applyAppOnlyNow(Context, File)}; {@code keepOriginal} as in {@link #applyPhotoNow}. */
+    @WorkerThread
+    @Nullable
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture, boolean keepOriginal) {
         WallpaperMutationLock.lock();
         try {
             String error = applyAppOnlyLocked(ctx, picture);
-            if (error == null) WallpaperMutationLock.homeSetLanded(ctx);
+            if (error == null) {
+                WallpaperMutationLock.homeSetLanded(ctx);
+                if (keepOriginal) PhotoOriginals.keepSet(ctx, picture, true);
+            }
             return error;
         } finally {
             WallpaperMutationLock.unlock();
@@ -809,7 +837,7 @@ public final class WallpaperSlots {
                 final int wmFlags = photoFlags;
                 Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to " + ManagedWallpaper.targetName(wmFlags));
                 GeneratedWallpaperApplier.onWorker(() -> {
-                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock);
+                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock, true);
                     GeneratedWallpaperApplier.post(done, error == null, error);
                 });
             }

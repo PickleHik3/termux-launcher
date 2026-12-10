@@ -242,6 +242,13 @@ public final class WallpaperBackdropView extends View {
         return mClock;
     }
 
+    /** The clock's home view's height in screen pixels as drawn now; 0 while no clock is placed. */
+    public float clockHomeHeightOnScreen() {
+        WallpaperClockScene clock = mClock;
+        if (clock == null || clock.frameHeight <= 0 || mDest.isEmpty()) return 0f;
+        return clock.homeHeight() * mDest.height() / clock.frameHeight;
+    }
+
     /**
      * The time the clock shows and the hour format it follows. Asks for a draw only when the
      * minute or the format changed: the one draw a minute the clock costs at rest.

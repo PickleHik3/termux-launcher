@@ -174,4 +174,28 @@ public class EditModeControllerTest {
         assertEquals(2, pagesOpened);
         assertFalse("the crop left the overlay", crop.getParent() != null);
     }
+
+    /** A card opened from another card's door: Back goes up to that card, a mode it opened folds first. */
+    @Test public void backGoesUpOneCardFromANestedCard() {
+        final boolean[] mode = {true};
+        Thing inner = new Thing("inner", "inner", ThingIds.HOME, "Inner", () -> null);
+        controller.registerProvider(new ThingProvider() {
+            @Nullable @Override public Thing hitTest(float x, float y) { return null; }
+            @Override public void things(@NonNull List<Thing> out) { out.add(inner); }
+            @Nullable @Override public String backTo(@NonNull Thing thing) {
+                return "inner".equals(thing.id) ? "widget:7" : null;
+            }
+            @Override public boolean back() {
+                if (!mode[0]) return false;
+                mode[0] = false;
+                return true;
+            }
+        });
+        controller.select("inner");
+        ShadowLooper.idleMainLooper();
+        assertTrue(controller.onBack());
+        assertEquals("the mode folds first", "inner", controller.selection().primary());
+        assertTrue(controller.onBack());
+        assertEquals("then up one card", "widget:7", controller.selection().primary());
+    }
 }

@@ -855,7 +855,8 @@ public final class EditModeController {
 
     /**
      * Back, one layer at a time: the pages layer, the wallpaper picker, the Add sheet, the list of
-     * everything, a palette or keyboard the preview buttons raised, then edit mode. Back never closes
+     * everything, a palette or keyboard the preview buttons raised, a mode the selected thing's card
+     * opened ({@link ThingProvider#back}), up one card ({@link ThingProvider#backTo}), then edit mode. Back never closes
      * the card: something is always selected. False when edit mode is not open.
      */
     public boolean onBack() {
@@ -889,9 +890,28 @@ public final class EditModeController {
             place();
             return true;
         }
+        ThingProvider selectedProvider = mThings.providerOf(mSelection.primary());
+        if (selectedProvider != null && selectedProvider.back()) return true;
+        String up = backTarget();
+        if (up != null) {
+            // A card opened from another card's door: Back goes up to that card.
+            selectThing(up, false, true);
+            return true;
+        }
         if (hasChanges()) askBeforeLeaving();
         else leave();
         return true;
+    }
+
+    /** The card one level up from the selected thing's ({@link ThingProvider#backTo}), when it is there. */
+    @Nullable
+    private String backTarget() {
+        String primary = mSelection.primary();
+        Thing thing = mThings.find(primary);
+        ThingProvider provider = primary == null ? null : mThings.providerOf(primary);
+        if (thing == null || provider == null) return null;
+        String up = provider.backTo(thing);
+        return up != null && mThings.find(up) != null ? up : null;
     }
 
     /** The visit's session, for a test. */

@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 
-/** The kept originals: one current, one kept for undo, nothing older. */
+/** The kept original: one at most, replaced by every photo set. */
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner.class)
 public class PhotoOriginalsTest {
 
@@ -50,10 +50,6 @@ public class PhotoOriginalsTest {
         assertFalse(a.equals(b));
         assertEquals(b, store().identity());
 
-        // Undo brings the first original back, and its identity with it.
-        assertTrue(store().restorePrevious());
-        assertEquals(a, store().identity());
-
         store().clear();
         assertEquals("", store().identity());
     }
@@ -69,7 +65,6 @@ public class PhotoOriginalsTest {
 
     @Test public void nothingKeptAtFirst() {
         assertNull(store().current());
-        assertNull(store().previous());
     }
 
     @Test public void adoptKeepsACopyAsCurrent() throws IOException {
@@ -81,43 +76,38 @@ public class PhotoOriginalsTest {
         assertEquals("1", text(o.current()));
     }
 
-    @Test public void theNextPhotoMovesTheCurrentToUndoAndDeletesTheOlder() throws IOException {
+    @Test public void theNextPhotoReplacesTheKeptOne() throws IOException {
         PhotoOriginals o = store();
         o.adopt(pic("one", "1"));
         o.adopt(pic("two", "2"));
         assertEquals("2", text(o.current()));
-        assertEquals("1", text(o.previous()));
-        o.adopt(pic("three", "3"));
-        assertEquals("3", text(o.current()));
-        assertEquals("2", text(o.previous()));
-        // Two originals and their two identities, nothing older.
+        // One original and its identity, nothing older.
         String[] names = new File(tmp.getRoot(), "originals").list();
         java.util.Arrays.sort(names);
-        assertEquals(Arrays.asList("current", "current.id", "previous", "previous.id"), Arrays.asList(names));
+        assertEquals(Arrays.asList("current", "current.id"), Arrays.asList(names));
     }
 
-    @Test public void restorePreviousMakesItCurrent() throws IOException {
-        PhotoOriginals o = store();
-        o.adopt(pic("one", "1"));
-        o.adopt(pic("two", "2"));
-        assertTrue(o.restorePrevious());
-        assertEquals("1", text(o.current()));
-        assertNull(o.previous());
-        assertFalse(o.restorePrevious());
+    @Test public void anOlderBuildsUndoSlotGoesOnTheNextKeep() throws IOException {
+        File dir = new File(tmp.getRoot(), "originals");
+        assertTrue(dir.mkdirs());
+        Files.write(new File(dir, PhotoOriginals.PREVIOUS).toPath(), new byte[] {1});
+        Files.write(new File(dir, PhotoOriginals.PREVIOUS + PhotoOriginals.ID).toPath(), new byte[] {2});
+        assertTrue(store().adopt(pic("one", "1")));
+        String[] names = dir.list();
+        java.util.Arrays.sort(names);
+        assertEquals(Arrays.asList("current", "current.id"), Arrays.asList(names));
     }
 
-    @Test public void failedUndoRenameKeepsCurrentOriginal() throws IOException {
-        PhotoOriginals o = store();
-        o.adopt(pic("one", "1"));
-        o.adopt(pic("two", "2"));
-        String identity = o.identity();
-        PhotoOriginals failing = new PhotoOriginals(new File(tmp.getRoot(), "originals"), (from, to) -> false);
-        assertFalse(failing.restorePrevious());
-        assertEquals("the current original stays", "2", text(o.current()));
-        assertEquals("with its identity", identity, o.identity());
-        assertEquals("and the kept one stays for another try", "1", text(o.previous()));
-        assertTrue(o.restorePrevious());
-        assertEquals("1", text(o.current()));
+    @Test public void aPhotoSetOnHomeIsKeptAndALockOnlySetChangesNothing() throws IOException {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        PhotoOriginals o = PhotoOriginals.of(app);
+        o.clear();
+        PhotoOriginals.keepSet(app, pic("dunes", "D"), true);
+        assertEquals("the photo on screen is the one Depth effects reads", "D", text(o.current()));
+        PhotoOriginals.keepSet(app, pic("lock", "L"), false);
+        assertEquals("a Lock-only set leaves Home's original", "D", text(o.current()));
+        PhotoOriginals.keepSet(app, new File(tmp.getRoot(), "missing"), true);
+        assertNull("a photo that cannot be kept never leaves another photo's", o.current());
     }
 
     @Test public void aMissingSourceChangesNothing() throws IOException {
@@ -127,13 +117,11 @@ public class PhotoOriginalsTest {
         assertEquals("1", text(o.current()));
     }
 
-    @Test public void clearDeletesBoth() throws IOException {
+    @Test public void clearDeletesIt() throws IOException {
         PhotoOriginals o = store();
         o.adopt(pic("one", "1"));
-        o.adopt(pic("two", "2"));
         o.clear();
         assertNull(o.current());
-        assertNull(o.previous());
         assertEquals(0, new File(tmp.getRoot(), "originals").list().length);
     }
 }
