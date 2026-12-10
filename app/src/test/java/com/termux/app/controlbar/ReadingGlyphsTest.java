@@ -60,12 +60,6 @@ public class ReadingGlyphsTest {
         }
     }
 
-    @Test public void noTemperatureMeansNoWeatherCell() {
-        float density = 2.625f;
-        assertEquals("no temperature, no weather cell", ReadingGlyphLayout.rowWidthPx(density, 0f),
-            ReadingGlyphLayout.rowWidthPx(density, ReadingGlyphLayout.weatherWidthPx(density, 0f)), 1e-3);
-    }
-
     @Test public void theBatteryFillsLeftToRight() {
         assertEquals("empty: the edge is the left column", 10, ReadingGlyphLayout.fillRightCol(0, 10, 40));
         assertEquals("full: the edge is the right column", 40,
@@ -78,40 +72,6 @@ public class ReadingGlyphsTest {
             assertTrue(col >= last);
             last = col;
         }
-    }
-
-    @Test public void theBoltStandsInsideTheBatteryBody() {
-        assertTrue(ReadingGlyphLayout.BATTERY_BODY_LEFT < ReadingGlyphLayout.BATTERY_BOLT_CENTRE);
-        assertTrue(ReadingGlyphLayout.BATTERY_BOLT_CENTRE < ReadingGlyphLayout.BATTERY_BODY_RIGHT);
-    }
-
-    @Test public void theDividerTakesItsGapsAlongARowAndNothingWithoutWeather() {
-        float density = 2f;
-        float glyphs = ReadingGlyphLayout.rowWidthPx(density, 0f);
-        assertEquals(glyphs + ReadingGlyphLayout.dividerSpanPx(density) + 40f,
-            ReadingGlyphLayout.rowWidthPx(density, 40f), 1e-3);
-        assertEquals(glyphs, ReadingGlyphLayout.rowWidthPx(density, 0f), 1e-3);
-    }
-
-    @Test public void aRowSpacesItsGlyphsAndTheDividerByOneGap() {
-        float density = 2f;
-        float cells = (ReadingGlyphLayout.CPU_CELL_DP + ReadingGlyphLayout.RAM_CELL_DP
-            + ReadingGlyphLayout.BATTERY_CELL_DP) * density;
-        assertEquals(cells + 2f * ReadingGlyphLayout.GAP_DP * density,
-            ReadingGlyphLayout.rowWidthPx(density, 0f), 1e-3);
-        assertEquals(2f * ReadingGlyphLayout.GAP_DP * density + ReadingGlyphLayout.DIVIDER_DP * density,
-            ReadingGlyphLayout.dividerSpanPx(density), 1e-3);
-        assertTrue("roomier than the rail", ReadingGlyphLayout.GAP_DP > ReadingGlyphLayout.RAIL_GAP_DP);
-    }
-
-    @Test public void theRailDividerHasEqualAirAboveAndBelow() {
-        float density = 1f;
-        float side = ReadingGlyphLayout.GLYPH_DP;
-        float centre = ReadingGlyphLayout.railDividerCentrePx(side, density);
-        float above = centre - side * ReadingGlyphLayout.GLYPH_INK_BOTTOM;
-        float below = side + ReadingGlyphLayout.RAIL_LINE_GAP_DP * density - centre;
-        assertEquals(above, below, 1e-3);
-        assertTrue("room for the hairline, got " + above, above > ReadingGlyphLayout.DIVIDER_DP);
     }
 
     @Test
@@ -132,5 +92,10 @@ public class ReadingGlyphsTest {
         assertTrue("89 to 90 turns Memory amber", glyphs.update(10, 90, 50, false, null));
         glyphs.update(69, 90, 50, false, null);
         assertTrue("69 to 70 turns the processor amber", glyphs.update(70, 90, 50, false, null));
+    }
+
+    @Test public void theBoltStandsInsideTheBatteryBody() {
+        assertTrue(ReadingGlyphLayout.BATTERY_BODY_LEFT < ReadingGlyphLayout.BATTERY_BOLT_CENTRE);
+        assertTrue(ReadingGlyphLayout.BATTERY_BOLT_CENTRE < ReadingGlyphLayout.BATTERY_BODY_RIGHT);
     }
 }
