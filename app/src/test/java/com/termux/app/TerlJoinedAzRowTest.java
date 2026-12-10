@@ -124,7 +124,7 @@ public class TerlJoinedAzRowTest {
 
         assertEquals("the finger is on the letter", letters.indexOf(LETTER),
             (int) (Integer) ReflectionHelpers.getField(joined, "activeLetterIndex"));
-        List<LauncherAppEntry> matches = screen.azMatches().visible();
+        List<LauncherAppEntry> matches = screen.azEngine().azMatches().visible();
         assertFalse("the scrub produced the letter's apps", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
             assertEquals(LETTER, Character.toUpperCase(entry.label.charAt(0)));
@@ -162,7 +162,10 @@ public class TerlJoinedAzRowTest {
         screen.setContentView(R.layout.activity_termux);
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(screen, false);
         assertNotNull(preferences);
-        preferences.setTerlHomeAzEdge("bottom");
+        // An install that had the letters at the bottom: the migration reads it once into Home's layout.
+        preferences.getSharedPreferences().edit()
+            .putString(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE, "bottom")
+            .commit();
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
         SuggestionBarView bar = new SuggestionBarView(screen, null);

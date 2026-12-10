@@ -65,7 +65,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The rail is on a side edge, so {@code PlaceChromePolicy.azRidesAppsRow} is false and
  * {@code AzPreviewTargetPolicy.resolve} sends the matches to the {@code FLOATING_STRIP}
- * ({@code TermuxActivity.syncAzStandaloneStrip}, :7535) rather than into the apps row. Nothing
+ * ({@code AzEngine.syncAzStandaloneStrip}) rather than into the apps row. Nothing
  * along that path had a test: no case anywhere in {@code app/src/test} drives
  * {@code handleAzGestureScrub} on a standalone index, and every case that drives the scrub at all
  * ({@code SuggestionBarPageCommitTest}) seeds pinned items first and puts the row on the bottom.
@@ -216,7 +216,7 @@ public class AzStandaloneStripEmptyPinnedTest {
      * paths rather than a defect in either.
      *
      * <p>The floating strip lives only while the finger is down: the release runs
-     * {@code TermuxActivity.resetAzGestureState} (:8033), which calls {@code clearAzStandaloneStrip}
+     * {@code AzEngine.resetAzGestureState}, which calls {@code clearAzStandaloneStrip}
      * (:8039) unconditionally and {@code clearDrag()} on every FX layer. The apps-row path does the
      * opposite — the matches stay in the row after the lift until the row's own preview timeout
      * puts them away, which is what {@code SuggestionBarPageCommitTest}'s eight-second idle in
@@ -237,7 +237,7 @@ public class AzStandaloneStripEmptyPinnedTest {
         liftFinger(letters, FIRST_LETTER);
 
         assertNull("the band outlived the finger",
-            ReflectionHelpers.getField(screen, "mAzStrip"));
+            ReflectionHelpers.getField(screen.azEngine(), "mAzStrip"));
         assertEquals("the layer that draws the strip is still on screen after the lift",
             View.GONE, screen.findViewById(R.id.apps_bar_az_label_overlay).getVisibility());
     }
@@ -271,13 +271,13 @@ public class AzStandaloneStripEmptyPinnedTest {
 
     /** The three links between a held letter and matches a thumb can see. */
     private void assertMatchesAreOnScreen(SuggestionBarView bar, char letter) {
-        List<LauncherAppEntry> matches = ReflectionHelpers.<com.termux.app.launcher.az.AzStripMatches>callInstanceMethod(screen, "azMatches").visible();
+        List<LauncherAppEntry> matches = screen.azEngine().azMatches().visible();
         assertFalse("the letter '" + letter + "' produced no candidates at all", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
             assertTrue("a candidate that is not the letter's: " + entry.label,
                 Character.toUpperCase(entry.label.charAt(0)) == letter);
 
-        AzFloatingStripPolicy.Strip strip = ReflectionHelpers.getField(screen, "mAzStrip");
+        AzFloatingStripPolicy.Strip strip = ReflectionHelpers.getField(screen.azEngine(), "mAzStrip");
         assertNotNull("the matches were never laid out into a band", strip);
         assertFalse("the band has no slots", strip.isEmpty());
         assertTrue("the band is off screen: " + strip.top + ".." + strip.bottom,
