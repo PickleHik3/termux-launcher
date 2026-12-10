@@ -26,20 +26,10 @@ public final class PageTopInset {
      */
     public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
                                      int homeTopInsetPx, int assistantBarClearPx) {
-        return pageTopInsetPx(page, terminalTopInsetPx, homeTopInsetPx, assistantBarClearPx, 0);
-    }
-
-    /**
-     * As {@link #pageTopInsetPx(PageKind, int, int, int)}, with a Workspace's page also clearing its
-     * own top status bar ({@code workspaceBarClearPx}, 0 while it has none or a keyboard is up):
-     * the Terminal's inset or the bar's, the larger.
-     */
-    public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
-                                     int homeTopInsetPx, int assistantBarClearPx, int workspaceBarClearPx) {
         if (page == PageKind.HOME) return Math.max(0, homeTopInsetPx);
         if (page == PageKind.ASSISTANT)
             return Math.max(Math.max(0, terminalTopInsetPx), Math.max(0, assistantBarClearPx));
-        return Math.max(Math.max(0, terminalTopInsetPx), Math.max(0, workspaceBarClearPx));
+        return Math.max(0, terminalTopInsetPx);
     }
 
     /**

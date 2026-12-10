@@ -37,18 +37,6 @@ public class PageTopInsetTest {
     }
 
     @Test
-    public void aWorkspacesWindowsClearItsOwnTopBarAndHomeKeepsItsOwn() {
-        assertEquals("under its own bar a window starts at the bar's foot", BAR,
-            PageTopInset.pageTopInsetPx(WINDOW, 0, 0, 0, BAR));
-        assertEquals("never above the Terminal's inset", BAR,
-            PageTopInset.pageTopInsetPx(WINDOW, BAR, 0, 0, 30));
-        assertEquals("Home reads only its own inset", 0,
-            PageTopInset.pageTopInsetPx(HOME, 0, 0, 0, BAR));
-        assertEquals("no bar while typing: the Terminal's inset", 0,
-            PageTopInset.pageTopInsetPx(WINDOW, 0, 0, 0, 0));
-    }
-
-    @Test
     public void aSavedTopPlaceWithTerlOffLeavesTheAiPageAtTheTerminalsInset() {
         int clear = PageTopInset.assistantBarClearPx(false, BAR);
         assertEquals(0, clear);

@@ -42281,6 +42281,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setNotificationsOpener(this::openDockNotifications);
+        // The Dock's Keyboard is the keyboard key: the same toggle, the phone's own keyboard included.
+        mControlBar.setKeyboardToggle(() -> {
+            if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+        });
         mControlBar.attachAzRail(this, new AzRailHost());
         // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
@@ -42773,7 +42777,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
             .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
         // A Workspace's windows start under its own bar while it stands (none while typing).
-        mPaneWallController.wall().setWorkspaceBarClearPx(workspaceBar ? barClear : 0);
+        if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBar ? band : 0);
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
         // Only while Terl's control bar (and so its top bar) is installed.
         mPaneWallController.wall().setAssistantBarClearPx(

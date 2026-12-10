@@ -94,6 +94,18 @@ public class ControlBarTest {
         assertEquals(Arrays.asList("split", "new terminal", "search"), calls);
     }
 
+    @Test public void theKeyboardGoesToTheWindowInFrontFirstThenTheKeyboardKey() {
+        bar.setKeyboardToggle(() -> calls.add("keyboard key"));
+        // A shell: the window does not take it, the keyboard key's toggle runs.
+        bar.onTool(ControlBarTool.KEYBOARD);
+        assertEquals(Arrays.asList("desktop keyboard", "keyboard key"), calls);
+        // A Linux app, the Display or the Assistant takes it as its own: nothing else runs.
+        calls.clear();
+        frontTakesKeyboard = true;
+        bar.onTool(ControlBarTool.KEYBOARD);
+        assertEquals(Collections.singletonList("desktop keyboard"), calls);
+    }
+
     @Test public void theWorkspaceMenusSaveRowAsksTheDesktopToSave() {
         bar.onSaveChosen();
         assertEquals(Collections.singletonList("save"), calls);

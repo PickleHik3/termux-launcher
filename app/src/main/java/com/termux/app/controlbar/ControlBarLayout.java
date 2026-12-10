@@ -870,6 +870,9 @@ public final class ControlBarLayout {
         int left = rail && !onLeft ? 0 : edge;
         int right = rail && onLeft ? 0 : edge;
         int top = rail ? side : 0;
+        // The top status bar ends beside a rail, a margin's air short of it.
+        int railRoom = rail ? edge + thickness + side : 0;
+        mBar.setTopBarBeside(onLeft ? railRoom : 0, rail && !onLeft ? railRoom : 0);
         int[] rules = params.getRules();
         boolean same = rules[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0
             && (rules[RelativeLayout.ALIGN_PARENT_TOP] != 0) == rail

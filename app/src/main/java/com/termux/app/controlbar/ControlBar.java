@@ -470,6 +470,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mNotificationsOpener = opener;
     }
 
+    /**
+     * The keyboard key's own toggle (the terminal's: the launcher's keyboard, or the phone's own
+     * when that is chosen), for the Dock's Keyboard when the window in front does not take it.
+     * Null: such a tap does nothing.
+     */
+    @Nullable private Runnable mKeyboardToggle;
+
+    public void setKeyboardToggle(@Nullable Runnable toggle) {
+        mKeyboardToggle = toggle;
+    }
+
     private void openNotifications(@Nullable String key) {
         if (mNotificationsOpener != null) mNotificationsOpener.accept(key);
     }
@@ -2239,6 +2250,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             case NEW_TERMINAL:
                 mDesktop.newTerminal();
                 break;
+            case KEYBOARD:
+                // A Linux app, the Display or the Assistant takes it as its own; a shell, and Home,
+                // get the keyboard key's toggle.
+                if (!mDesktop.toggleFrontKeyboard() && mKeyboardToggle != null) mKeyboardToggle.run();
+                break;
             case MOUSE_MODE:
                 // Workspace Trackpad mode, for every Workspace: v1's Display page is not touched.
                 mDesktop.toggleFrontMouseMode();
@@ -2504,8 +2520,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(density),
             android.view.Gravity.TOP);
         int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * density);
-        params.leftMargin = side;
-        params.rightMargin = side;
+        params.leftMargin = side + mTopBarLeftClearPx;
+        params.rightMargin = side + mTopBarRightClearPx;
         bar.setVisibility(View.GONE);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
@@ -2603,6 +2619,30 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setStatusInDock(inDock);
         // A change of thickness, which the layout hears as it hears the letters' row.
         if (mAzRowListener != null) mAzRowListener.run();
+    }
+
+    /** How far the top status bar keeps off each side beyond its own margin: a rail's room there. */
+    private int mTopBarLeftClearPx;
+    private int mTopBarRightClearPx;
+
+    /**
+     * The top status bar ends beside the rail ({@code leftPx}, {@code rightPx}: the rail's room on
+     * that side, 0 elsewhere), not over it. Compares first: a layout only on a change.
+     */
+    public void setTopBarBeside(int leftPx, int rightPx) {
+        int left = Math.max(0, leftPx);
+        int right = Math.max(0, rightPx);
+        if (left == mTopBarLeftClearPx && right == mTopBarRightClearPx) return;
+        mTopBarLeftClearPx = left;
+        mTopBarRightClearPx = right;
+        TopStatusBarView bar = mTopBar;
+        if (bar == null || !(bar.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
+        android.view.ViewGroup.MarginLayoutParams params =
+            (android.view.ViewGroup.MarginLayoutParams) bar.getLayoutParams();
+        int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * bar.getResources().getDisplayMetrics().density);
+        params.leftMargin = side + left;
+        params.rightMargin = side + right;
+        bar.setLayoutParams(params);
     }
 
     @Nullable private Runnable mTopHeldListener;
