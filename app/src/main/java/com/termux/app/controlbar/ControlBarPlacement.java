@@ -182,12 +182,13 @@ public final class ControlBarPlacement {
      * {@link #thicknessDp(ControlBarForm, Place, boolean, boolean, float)} for the layout in
      * front: {@code layoutDp} is its whole thickness when it is placed on its grid or is empty
      * ({@link DockButtonRows#layoutDp}, 0 for no Dock), NaN when it keeps the fixed rows. A rail
-     * keeps today's rail for every layout.
+     * on its grid is as thick as its columns.
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow, boolean statusInDock, float buttonRowsDp,
                                     float layoutDp) {
-        if (!form.isRail() && !Float.isNaN(layoutDp)) return Math.max(0f, layoutDp);
+        // On its grid, a rail is as thick as the layout's columns, as a row is as tall as its rows.
+        if (!Float.isNaN(layoutDp)) return Math.max(0f, layoutDp);
         return thicknessDp(form, place, azRow, statusInDock, buttonRowsDp);
     }
 

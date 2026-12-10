@@ -478,6 +478,28 @@ public final class DockButtonRows {
     }
 
     /**
+     * As {@link #place}, down a rail: the row is a column from {@code left} to {@code right}, its
+     * lines side by side across it, and its cells run from {@code top} to {@code bottom}.
+     */
+    public void placeDown(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
+                          float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
+                          @NonNull List<RectF> outPills) {
+        DockGrid grid = new DockGrid(top, bottom, cellGapPx, mCells);
+        DockGrid lines = lines(row, left, right, cellGapPx);
+        for (DockItem item : row.itemsOf(page)) {
+            if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
+            DockGrid.Span span = grid.span(item);
+            outItems.add(item);
+            outCells.add(new RectF(lines.from(item.line()), span.from, lines.to(item.line(), item.height()), span.to));
+        }
+        for (DockGroup group : row.trimOf(page).groups()) {
+            if (group.first() < 0 || group.end() > mCells || group.line() < 0 || group.bottom() > row.lines()) continue;
+            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()),
+                lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()), group.lines(), cellGapPx));
+        }
+    }
+
+    /**
      * The dividers of page {@code page} of {@code row}, placed as {@link #place} places its items:
      * each a rule {@code widthPx} wide, centred in the gap before its cell, {@code insetPx} short
      * of its line's top and bottom. Appends; allocates, so it runs on a change.

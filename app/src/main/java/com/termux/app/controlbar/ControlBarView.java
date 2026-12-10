@@ -1414,7 +1414,7 @@ public final class ControlBarView extends View {
 
     /** {@link #placement()} with a keyboard up or down ({@code typing}). */
     DockPlacement.Case placement(boolean typing) {
-        return mKit.form.isRail() ? DockPlacement.Case.UNCHANGED : mButtonRows.placement(typing);
+        return mButtonRows.placement(typing);
     }
 
     /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
@@ -1929,6 +1929,83 @@ public final class ControlBarView extends View {
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
+
+    /**
+     * Places the layout in front down the rail (landscape): each row shown is a column as thick as
+     * its band on the grid, the first row the furthest from the rail's outer side, and its cells run
+     * from the rail's top to its bottom. Buttons stand at their cells as on the grid; the place, the
+     * marks, the pinned apps and an older readings cluster stand in their span as the rail draws them
+     * (along its length); a status item fills its cell. The rail carries no A-Z letters and its rows
+     * do not turn pages: each shows the page in front.
+     */
+    private void placeGridRail(@NonNull ControlBarRows rows, int width, int height) {
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        float cardPad = dp(ControlBarPlacement.PAD_DP);
+        float side = dp(SIDE_PAD_DP);
+        float top = side;
+        float bottom = height - side;
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        com.termux.app.controlbar.dock.DockGrid along =
+            new com.termux.app.controlbar.dock.DockGrid(top, bottom, gap, mButtonRows.cells());
+        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+            && !gridHoldsOwnPlace(grid);
+        float x = cardPad;
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
+            float centre = (x + right) / 2f;
+            float tool = Math.min(dp(TOOL_DP), right - x);
+            int placed = mButtonItems.size();
+            mButtonRows.placeDown(row, DockPages.rowPage(row, mDockPage), x, right, top, bottom, gap,
+                mButtonItems, mButtonCells, mButtonPills);
+            takeToolButtons(placed, mToolCells, mToolOrder);
+            for (com.termux.app.controlbar.dock.DockItem item
+                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(row.itemsOf(0))) {
+                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
+                switch (item.block()) {
+                    case PLACE:
+                        placeLine(rows, RAIL_PLACE, true, centre, tool, span.from, span.to);
+                        break;
+                    case MARKS:
+                        // Beside a Workspace's capsule its pips stand there.
+                        if (capsule) break;
+                        mStripBandFrom = centre - tool / 2f;
+                        mStripBandTo = centre + tool / 2f;
+                        placeLine(rows, RAIL_MARKS, true, centre, tool, span.from, span.to);
+                        break;
+                    case PINNED_APPS:
+                        placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool,
+                            span.from, span.to);
+                        break;
+                    case READINGS:
+                        placeLine(rows, RAIL_READING, true, centre, tool, span.from, span.to);
+                        break;
+                    case AZ:
+                        break;
+                    default:
+                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
+                        if (StatusItemCells.holds(item.block())) {
+                            mStatusItems.sizeLast(item.block(), item.width(), item.height());
+                        }
+                        break;
+                }
+            }
+            x = right;
+        }
+        // The columns' band is where buttons take a press, all along the rail.
+        if (x > cardPad) mButtonsAbove.set(cardPad, top, x, bottom);
+        updateCapsuleRadii();
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+    }
+
+    /** The one-zone lines a rail column places a block as ({@link #placeLine}). */
+    private static final List<ControlBarRows.Zone> RAIL_PLACE = Collections.singletonList(ControlBarRows.Zone.PLACE);
+    private static final List<ControlBarRows.Zone> RAIL_MARKS = Collections.singletonList(ControlBarRows.Zone.MARKS);
+    private static final List<ControlBarRows.Zone> RAIL_TOOLS = Collections.singletonList(ControlBarRows.Zone.TOOLS);
+    private static final List<ControlBarRows.Zone> RAIL_READING = Collections.singletonList(ControlBarRows.Zone.READING);
 
     /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
     private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
@@ -3723,7 +3800,8 @@ public final class ControlBarView extends View {
         DockPlacement.Case placement = placement();
         if (placement == DockPlacement.Case.EMPTY) return;
         if (placement == DockPlacement.Case.CHANGED) {
-            placeGrid(rows, width);
+            if (mKit.form.isRail()) placeGridRail(rows, width, height);
+            else placeGrid(rows, width);
             return;
         }
         List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, mKit.form, mReadingShown,

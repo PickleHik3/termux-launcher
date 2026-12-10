@@ -52,32 +52,8 @@ final class DockPlacement {
                 break;
             }
         }
-        if (!shows) return Case.EMPTY;
-        if (shipped == null) return Case.UNCHANGED;
-        // The derived rows shown in this state, empty ones aside (they draw nothing either way). A
-        // row hidden in this state takes no place, so it neither changes the rows compared nor
-        // parts them.
-        List<DockRow> derived = new ArrayList<>();
-        for (DockRow row : shipped.rows()) {
-            if (row.shows(typing) && hasItems(row) && !row.isAzStrip()) derived.add(row);
-        }
-        List<DockRow> fixed = new ArrayList<>();
-        int first = -1;
-        int last = -1;
-        int index = 0;
-        for (DockRow row : layout.rows()) {
-            if (!row.shows(typing) || !hasItems(row) || row.isAzStrip()) continue;
-            if (!DockButtonRows.isButtonRow(row, shipped)) {
-                fixed.add(row);
-                if (first < 0) first = index;
-                last = index;
-            }
-            index++;
-        }
-        if (!fixed.equals(derived)) return Case.CHANGED;
-        // A user row between two fixed rows has no place in the fixed band.
-        if (!fixed.isEmpty() && last - first + 1 != fixed.size()) return Case.CHANGED;
-        return Case.UNCHANGED;
+        // One Dock (spec dock-defaults-2026-12-10): every layout that shows stands on its grid.
+        return shows ? Case.CHANGED : Case.EMPTY;
     }
 
     /** Whether any page of {@code row} holds an item. */
