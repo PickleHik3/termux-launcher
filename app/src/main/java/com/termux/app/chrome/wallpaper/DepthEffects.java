@@ -485,6 +485,19 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mHost.select(ThingIds.WALLPAPER);
     }
 
+    /** "Clock behind the subject ›": the Clock card, the clock turned on first when it is off. */
+    @MainThread
+    void openClock() {
+        DepthDraft.Values now = mDraft.now();
+        if (now == null || !live(now)) return;
+        if (!now.clock.on) {
+            LayeredStore.Clock c = now.clock;
+            change(now.withClock(new LayeredStore.Clock(true, c.face, c.size, c.height, c.colour, c.measured,
+                c.date)));
+        }
+        mHost.select(ThingIds.CLOCK);
+    }
+
     boolean choosing() {
         return mChoosing;
     }
@@ -824,7 +837,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     @NonNull
     private Thing clockThing() {
-        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.WALLPAPER,
+        // Under Depth effects: the bar's path reads Wallpaper › Depth effects › Clock, as Back goes.
+        return new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.DEPTH,
             mApp.getString(R.string.wallpaper_clock), () -> {
                 WallpaperBackdropView backdrop = mHost.backdrop();
                 Rect box = new Rect();

@@ -93,14 +93,24 @@ final class DepthCards {
             mFrontRow = front;
             root.addView(front, matchWrap());
 
-            mClock = toggle(context, R.string.layered_photo_clock, (b, on) -> {
+            // "Clock behind the subject ›" opens the Clock card; its switch turns the clock on or off.
+            LinearLayout clockRow = new LinearLayout(context);
+            clockRow.setOrientation(LinearLayout.HORIZONTAL);
+            clockRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView clockDoor = door(context, R.string.layered_photo_clock);
+            clockDoor.setOnClickListener(v -> mOwner.openClock());
+            clockRow.addView(clockDoor, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            mClock = toggle(context, 0, (b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (mSetting || now == null) return;
                 LayeredStore.Clock c = now.clock;
                 mOwner.change(now.withClock(new LayeredStore.Clock(on, c.face, c.size, c.height, c.colour,
                     c.measured, c.date)));
             });
-            root.addView(mClock, matchWrap());
+            mClock.setContentDescription(context.getString(R.string.layered_photo_clock));
+            mClock.setPaddingRelative(dp(context, 8), 0, 0, 0);
+            clockRow.addView(mClock, wrap());
+            root.addView(clockRow, matchWrap());
             mTilt = toggle(context, R.string.layered_photo_tilt, (b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (!mSetting && now != null) mOwner.change(now.withTilt(on));
@@ -591,7 +601,7 @@ final class DepthCards {
         android.widget.Switch toggle = new android.widget.Switch(context);
         int ink = EditSurfaceLook.ink(context);
         int accent = EditSurfaceLook.accent(context);
-        toggle.setText(text);
+        if (text != 0) toggle.setText(text);
         toggle.setTextColor(ink);
         toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         toggle.setMinHeight(dp(context, 48));

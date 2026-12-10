@@ -1854,4 +1854,18 @@ public class DepthEffectsTest {
         drain();
         assertTrue(depth.tapsUnavailable());
     }
+
+    /** "Clock behind the subject ›" opens the Clock card, turning a clock that is off on first. */
+    @Test public void theClockRowOpensTheClockCard() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.OFF);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        assertFalse(depth.values().clock.on);
+        depth.openClock();
+        assertTrue("the clock comes on", depth.values().clock.on);
+        assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
+        Thing clock = depth.find(ThingIds.CLOCK);
+        assertNotNull(clock);
+        assertEquals("the clock sits under Depth effects", ThingIds.DEPTH, clock.parentId);
+    }
 }
