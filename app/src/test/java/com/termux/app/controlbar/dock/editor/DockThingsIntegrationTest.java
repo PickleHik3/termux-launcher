@@ -660,7 +660,7 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void theSizeTagReturnsToTheSavedSizeWhenAResizeIsCanceledOrRefused() {
+    public void aResizeCanceledOrRefusedKeepsTheSavedSize() {
         open();
         String b = id(0, 0, 1);
         editMode.select(b);
@@ -669,17 +669,13 @@ public class DockThingsIntegrationTest {
         assertNotNull(corner);
         assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
         things.size(key.left + 2 * CELL + 1f, key.bottom - 2f);
-        assertEquals("2 × 1", things.overlay().sizeTag());
         things.endSize(true);
         assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
-        assertEquals("1 × 1", things.overlay().sizeTag());
         // Over the key in the cell beyond the empty one: refused.
         assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
         things.size(key.left + 3 * CELL + 1f, key.bottom - 2f);
-        assertEquals("3 × 1", things.overlay().sizeTag());
         things.endSize(false);
         assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
-        assertEquals("1 × 1", things.overlay().sizeTag());
     }
 
     @Test
@@ -719,14 +715,6 @@ public class DockThingsIntegrationTest {
     }
 
     @Test
-    public void theSizeTagReadsColumnsThenRows() {
-        open();
-        String b = id(0, 0, 1);
-        editMode.select(b);
-        assertEquals("1 × 1", things.overlay().sizeTag());
-    }
-
-    @Test
     public void aSelectedItemsRingTakesTheShapeTheDockNamesForIt() {
         open();
         String b = id(0, 0, 1);
@@ -739,27 +727,6 @@ public class DockThingsIntegrationTest {
         // This stand-in names no drawn shape: the ring is the cells' rect, its corner no more than half.
         assertEquals(new android.graphics.RectF(item.drawn.left, item.drawn.top, item.drawn.right, item.drawn.bottom), ring);
         assertTrue(overlay.ringRadius(0) <= ring.height() / 2f + 0.01f);
-    }
-
-    @Test
-    public void theSizeTagStaysInTheBoardsDrawnPartAndGoesBelowWhenTheTopHasNoRoom() {
-        open();
-        things.arrange(true, null);
-        String b = id(0, 0, 1);
-        editMode.select(b);
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay.sizeTag());
-        int[] at = new int[2];
-        overlay.getLocationOnScreen(at);
-        Thing.Box item = thing(b).onScreen();
-        float itemTop = item.top - at[1];
-        // The shell's hole starts a little above the item: the stage covers everything over it.
-        layout();
-        things.boardVisible(0f, item.top - 6f, 1000f, 2000f);
-        assertTrue("the tag does not stand over the covered top: " + overlay.tagRect(),
-            overlay.tagRect().top >= item.top - 6f - at[1]);
-        assertTrue("it goes below the item instead: " + overlay.tagRect() + " item " + itemTop + " bounds " + overlay.tagBounds(),
-            overlay.tagRect().top >= itemTop);
     }
 
     // ------------------------------------------------------------------------------ selection after a step

@@ -66,18 +66,11 @@ final class DockEditorOverlay extends View {
     private static final float BIN_HEIGHT_DP = 44f;
     private static final float BIN_GLYPH_DP = 22f;
     private static final float BIN_GAP_DP = 14f;
-    /** The size tag's height and its room either side of the words, dp. */
-    private static final float TAG_HEIGHT_DP = 22f;
-    private static final float TAG_PAD_DP = 8f;
-    /** Arrange's selected key: the corner bracket's arm and stroke, the size words' type and their room on the key, dp (sp for type). */
+    /** Arrange's selected key: the corner bracket's arm, stroke and inset, dp. */
     private static final float BRACKET_ARM_DP = 9f;
     private static final float BRACKET_STROKE_DP = 3f;
     private static final float BRACKET_INSET_DP = 5f;
-    private static final float SIZE_SP = 9f;
-    /** The least size the words shrink to inside a narrow key before they are left out, sp. */
-    private static final float SIZE_MIN_SP = 6f;
-    private static final float SIZE_PAD_DP = 4f;
-    /** How much of a ring's corner radius the bracket and the size words stand in from the ring's edge. */
+    /** How much of a ring's corner radius the bracket stands in from the ring's edge. */
     private static final float CORNER_SHARE = 0.3f;
 
     /**
@@ -155,19 +148,13 @@ final class DockEditorOverlay extends View {
     private final Paint mRefusedStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mRefusedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mBinOverFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mTagFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mTagRim = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mTagText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBinFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBinRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mCornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mSizeText = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** The bracket's two strokes, as {@link Canvas#drawLines} takes them. */
     private final float[] mBracket = new float[8];
     private final float[] mVertex = new float[2];
-    private final RectF mSizeBox = new RectF();
-    private float mSizeWidth;
-    private float mSizeTextPx;
-    private float mSizeTextFloorPx;
     private float mSingleRadius;
     private final int mInk;
     private final int mOnError;
@@ -206,10 +193,6 @@ final class DockEditorOverlay extends View {
     private float mHeldBoxHalf;
 
     /** The size tag's words (columns × rows) for the one selected item, its width, and where it stands. */
-    @Nullable private String mTagLabel;
-    private float mTagTextWidth;
-    private final RectF mTagRect = new RectF();
-    private final RectF mTagBounds = new RectF();
 
     /** A carry under way: the item, where the finger holds it, the lifted ghost, the label and the bin. */
     private boolean mCarrying;
@@ -341,46 +324,12 @@ final class DockEditorOverlay extends View {
         invalidate();
     }
 
-    /** The board's visible part, this view's drawn px (after the transform); none until the shell says. */
-    private final RectF mVisible = new RectF();
-    private boolean mHasVisible;
-    private final float[] mTagCorners = new float[4];
-    /** placeTag's frame, bounds and answer, left, top, right, bottom. */
-    private final float[] mTagFrame = new float[4];
-    private final float[] mTagRoom = new float[4];
-    private final float[] mTagOut = new float[4];
-    /** Every other item's drawn rect on the board, four floats each: the tag keeps off them. */
-    @NonNull private float[] mTagOthers = new float[0];
-    private int mTagOtherCount;
-
-    /** What of the board shows: the shell's hole, in this view's px. The size tag keeps inside it. */
-    void setVisibleBoard(float left, float top, float right, float bottom) {
-        if (mHasVisible && mVisible.left == left && mVisible.top == top && mVisible.right == right
-            && mVisible.bottom == bottom) return;
-        mVisible.set(left, top, right, bottom);
-        mHasVisible = true;
-        invalidate();
-        if (mTagLabel != null) {
-            placeTag();
-            invalidate();
-        }
-    }
-
-    /** The room the tag may stand in, for a test. */
-    @VisibleForTesting @NonNull RectF tagBounds() { return mTagBounds; }
-
-    /** The tag's rect, for a test. */
-    @VisibleForTesting @NonNull RectF tagRect() { return mTagRect; }
-
     private final float[] mMatrixValues = new float[9];
     private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
     private final float[] mTouchPoint = new float[2];
 
     /** The board's drawing transform, for a test. */
     @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
-
-    /** Where the size words were last drawn (empty when left out), for a test. */
-    @VisibleForTesting @NonNull RectF sizeBox() { return mSizeBox; }
 
     /** The selected item's ring, for a test. */
     @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
@@ -417,22 +366,14 @@ final class DockEditorOverlay extends View {
         mRefusedStroke.setColor(error);
         mRefusedFill.setColor(M3.stateLayer(error, M3.STATE_DRAGGED));
         mBinOverFill.setColor(error);
-        mTagFill.setColor(EditSurfaceLook.raisedFill(context));
-        mTagRim.setStyle(Paint.Style.STROKE);
-        mTagRim.setStrokeWidth(EditSurfaceLook.raisedRimPx(context));
-        mTagRim.setColor(EditSurfaceLook.raisedRim(context));
-        mTagText.setColor(onSurface);
-        mTagText.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
-        mTagText.setTextAlign(Paint.Align.CENTER);
+        mBinFill.setColor(EditSurfaceLook.raisedFill(context));
+        mBinRim.setStyle(Paint.Style.STROKE);
+        mBinRim.setStrokeWidth(EditSurfaceLook.raisedRimPx(context));
+        mBinRim.setColor(EditSurfaceLook.raisedRim(context));
         mBracketPaint.setStyle(Paint.Style.STROKE);
         mBracketPaint.setStrokeCap(Paint.Cap.ROUND);
         mBracketPaint.setStrokeWidth(BRACKET_STROKE_DP * mDensity);
         mBracketPaint.setColor(primary);
-        // The scrim is the sheet's raised fill, so the words wear the sheet's ink, not the Dock's.
-        mSizeText.setColor(EditSurfaceLook.ink(context));
-        mSizeTextPx = SIZE_SP * context.getResources().getDisplayMetrics().scaledDensity;
-        mSizeTextFloorPx = SIZE_MIN_SP * context.getResources().getDisplayMetrics().scaledDensity;
-        mSizeText.setTextSize(mSizeTextPx);
         mCornerPaint.setStyle(Paint.Style.FILL);
         mCornerPaint.setColor(primary);
         mCornerPaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
@@ -752,7 +693,6 @@ final class DockEditorOverlay extends View {
         mCellRects.clear();
         mRowHandles.clear();
         mRings.clear();
-        mTagOtherCount = 0;
         mRingRadii.clear();
         mSelectedRowHandle = -1;
         mHasSingle = false;
@@ -801,9 +741,6 @@ final class DockEditorOverlay extends View {
                 RectF cell = rect(item.bounds);
                 cell.inset(mDensity, mDensity);
                 mCellRects.add(cell);
-                if (!item.spot.equals(selection.single())) {
-                    addTagOther(item.drawn);
-                }
                 if (selection.contains(item.spot)) {
                     // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
                     // with that shape's corner; the cells' rect where the Dock names none.
@@ -817,7 +754,6 @@ final class DockEditorOverlay extends View {
                         mSingle.set(selected);
                         mSingleRadius = corner;
                         mHasSingle = true;
-                        setTagLabel(item.width, item.height);
                     }
                 }
             }
@@ -827,8 +763,6 @@ final class DockEditorOverlay extends View {
             if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
         }
         keepApart(geometry);
-        if (!mHasSingle) mTagLabel = null;
-        else placeTag();
         mDots = new float[dots.size()];
         for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
         mPageLine = pageLine;
@@ -849,56 +783,6 @@ final class DockEditorOverlay extends View {
         }
         setContentDescription(pageLine && !mPageText.isEmpty() ? mPageText : null);
         invalidate();
-    }
-
-    /** The size tag reads columns × rows, width first. */
-    private void setTagLabel(int columns, int rows) {
-        mTagLabel = getContext().getString(R.string.dock_editor_size_tag, columns, rows);
-        mTagTextWidth = mTagText.measureText(mTagLabel);
-        if (mSizeText.getTextSize() != mSizeTextPx) mSizeText.setTextSize(mSizeTextPx);
-        mSizeWidth = mSizeText.measureText(mTagLabel);
-    }
-
-    /** Where the tag stands for the selected item's frame: above it, below when there is no room. */
-    private void placeTag() {
-        if (mTagLabel == null) return;
-        mTagBounds.set(0f, 0f, getWidth(), getHeight());
-        if (mBoard && mHasVisible) {
-            // Only the board's visible part is drawn (the stage covers the rest): the tag stays in it.
-            float[] c = mTagCorners;
-            c[0] = mVisible.left;
-            c[1] = mVisible.top;
-            c[2] = mVisible.right;
-            c[3] = mVisible.bottom;
-            mBoardInverse.mapPoints(c);
-            mTagBounds.left = Math.max(mTagBounds.left, Math.min(c[0], c[2]));
-            mTagBounds.top = Math.max(mTagBounds.top, Math.min(c[1], c[3]));
-            mTagBounds.right = Math.min(mTagBounds.right, Math.max(c[0], c[2]));
-            mTagBounds.bottom = Math.min(mTagBounds.bottom, Math.max(c[1], c[3]));
-        }
-        mTagFrame[0] = mSingle.left;
-        mTagFrame[1] = mSingle.top;
-        mTagFrame[2] = mSingle.right;
-        mTagFrame[3] = mSingle.bottom;
-        mTagRoom[0] = mTagBounds.left;
-        mTagRoom[1] = mTagBounds.top;
-        mTagRoom[2] = mTagBounds.right;
-        mTagRoom[3] = mTagBounds.bottom;
-        DockBoardMeter.placeTag(mTagFrame, mTagRoom, WidgetEditChrome.CLEARANCE_DP * mDensity,
-            mTagTextWidth + 2f * TAG_PAD_DP * mDensity, TAG_HEIGHT_DP * mDensity, mTagOthers, mTagOtherCount,
-            mTagOut);
-        mTagRect.set(mTagOut[0], mTagOut[1], mTagOut[2], mTagOut[3]);
-    }
-
-    /** Keeps {@code drawn} (an item other than the selected one) for {@link #placeTag}. */
-    private void addTagOther(@NonNull Box drawn) {
-        int at = 4 * mTagOtherCount;
-        if (at + 4 > mTagOthers.length) mTagOthers = java.util.Arrays.copyOf(mTagOthers, Math.max(16, 2 * (at + 4)));
-        mTagOthers[at] = drawn.left;
-        mTagOthers[at + 1] = drawn.top;
-        mTagOthers[at + 2] = drawn.right;
-        mTagOthers[at + 3] = drawn.bottom;
-        mTagOtherCount++;
     }
 
     /**
@@ -947,12 +831,6 @@ final class DockEditorOverlay extends View {
         return super.performAccessibilityAction(action, arguments);
     }
 
-    @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        placeTag();
-    }
-
     /** The bin while something is carried (this view's coordinates), or null. */
     @VisibleForTesting @Nullable Box binBox() { return mBin; }
 
@@ -961,9 +839,6 @@ final class DockEditorOverlay extends View {
 
     /** Whether something is being carried. */
     @VisibleForTesting boolean carrying() { return mCarrying; }
-
-    /** The size tag's words as drawn, or null with no single item selected. */
-    @VisibleForTesting @Nullable String sizeTag() { return mTagLabel; }
 
     /**
      * The rows' and items' outlines stand {@link com.termux.app.editmode.EditOutlines#NEST_GAP_DP}
@@ -1139,16 +1014,6 @@ final class DockEditorOverlay extends View {
                     CORNER_DOT_DP * mDensity / 2f, mCornerPaint);
             }
         }
-        if (mBoard && mHasSingle && !mCarrying && mTagLabel != null) {
-            // While a corner is pulled the words ride the proposed cells, else the ring.
-            drawSize(canvas, mDragging && mGhost != null ? mGhost : mSingle);
-        } else if (mHasSingle && !mCarrying && mTagLabel != null) {
-            float chip = mTagRect.height() / 2f;
-            canvas.drawRoundRect(mTagRect, chip, chip, mTagFill);
-            canvas.drawRoundRect(mTagRect, chip, chip, mTagRim);
-            canvas.drawText(mTagLabel, mTagRect.centerX(),
-                mTagRect.centerY() - (mTagText.descent() + mTagText.ascent()) / 2f, mTagText);
-        }
         if (mPageLine) {
             float baseline = mPageLineY - (mTextPaint.descent() + mTextPaint.ascent()) / 2f;
             if (!mPageText.isEmpty()) {
@@ -1178,8 +1043,8 @@ final class DockEditorOverlay extends View {
         }
         if (mBinHosted) return;
         float round = mBinRect.height() / 2f;
-        canvas.drawRoundRect(mBinRect, round, round, mOverBin ? mBinOverFill : mTagFill);
-        if (!mOverBin) canvas.drawRoundRect(mBinRect, round, round, mTagRim);
+        canvas.drawRoundRect(mBinRect, round, round, mOverBin ? mBinOverFill : mBinFill);
+        if (!mOverBin) canvas.drawRoundRect(mBinRect, round, round, mBinRim);
         if (mBinGlyph != null) mBinGlyph.draw(canvas);
     }
 
@@ -1241,30 +1106,6 @@ final class DockEditorOverlay extends View {
         mBracket[6] = x;
         mBracket[7] = y - arm;
         canvas.drawLines(mBracket, mBracketPaint);
-    }
-
-    /** The size ("1 × 1") inside {@code frame} at its leading top corner, small, on a faint scrim; left out where it would not fit. */
-    private void drawSize(@NonNull Canvas canvas, @NonNull RectF frame) {
-        mSizeBox.setEmpty();
-        float pad = SIZE_PAD_DP * mDensity;
-        float want = Math.max(pad, CORNER_SHARE * mSingleRadius);
-        // The words shrink to what the key's width leaves, down to a floor; then they are left out.
-        float room = frame.width() - 4f * pad;
-        float px = mSizeTextPx;
-        if (mSizeWidth > room && mSizeWidth > 0f) px = Math.max(mSizeTextPx * room / mSizeWidth, mSizeTextFloorPx);
-        if (px != mSizeText.getTextSize()) mSizeText.setTextSize(px);
-        float height = mSizeText.descent() - mSizeText.ascent() + pad;
-        float width = mSizeText.measureText(mTagLabel) + 2f * pad;
-        // Stands in from the ring's corner, as far as the key's own width leaves room.
-        float inset = Math.min(want, (frame.width() - width) / 2f);
-        if (inset < 0f || height + 2f * inset > frame.height()) return;
-        float left = mGestures.rtl() ? frame.right - inset - width : frame.left + inset;
-        mSizeBox.set(left, frame.top + inset, left + width, frame.top + inset + height);
-        float round = Math.min(pad * 1.5f, height / 2f);
-        canvas.drawRoundRect(mSizeBox, round, round, mTagFill);
-        mSizeText.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(mTagLabel, mSizeBox.centerX(), mSizeBox.centerY() - (mSizeText.descent() + mSizeText.ascent()) / 2f,
-            mSizeText);
     }
 
     private void drawHandle(@NonNull Canvas canvas, @NonNull WidgetEditPolicy.Handle handle, float length,
@@ -1630,8 +1471,6 @@ final class DockEditorOverlay extends View {
                 if (cells != null) cells.bottom = Math.max(cells.top, DockEditorGestures.bottomOf(mGeometry, item, size.height));
                 mGhost = cells;
                 mGhostValid = mController.trialSize(item.spot, size).isOk();
-                setTagLabel(size.width, size.height);
-                placeTag();
                 break;
             }
             case RESIZE_LEFT:
@@ -1645,8 +1484,6 @@ final class DockEditorOverlay extends View {
                 mGhost = span(row, span.first, span.width, item.spot.line, item.height);
                 mGhostValid = DockEdit.resize(mController.layouts(), mController.kind(), item.spot,
                     span.first, span.width).isOk();
-                setTagLabel(span.width, item.height);
-                placeTag();
                 break;
             }
             case MOVE_ROW: {
@@ -1709,14 +1546,6 @@ final class DockEditorOverlay extends View {
 
     private void resetTouch() {
         endCarry();
-        // A resize in flight showed its proposed size on the tag: what is saved shows again.
-        if ((mSize != null || mSpan != null) && mHasSingle) {
-            Item saved = mGeometry.item(mSelection.single());
-            if (saved != null) {
-                setTagLabel(saved.width, saved.height);
-                placeTag();
-            }
-        }
         mHold = DockEditorGestures.Hold.PRESSED;
         mSize = null;
         mCornerTall = false;

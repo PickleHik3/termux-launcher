@@ -3860,7 +3860,6 @@ public final class EditModeController {
         }
     };
     private final int[] mBinAt = new int[2];
-    private final int[] mHoleAt = new int[2];
 
     /** The carried item, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
     @Nullable private TextView mGhostView;
@@ -4969,8 +4968,6 @@ public final class EditModeController {
             // The board is drawn over the Dock where the shell stands it, at every frame of the glide.
             MiniatureMapper map = mMiniature.mapper();
             board.drawBoard(map.scale(), map.pivotX(), map.pivotY(), map.translationX(), map.translationY());
-            overlay.getLocationOnScreen(mHoleAt);
-            board.boardVisible(mHoleAt[0] + left, mHoleAt[1] + top, mHoleAt[0] + right, mHoleAt[1] + bottom);
         }
         if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
         if (mStage != null && mMiniature != null) {
