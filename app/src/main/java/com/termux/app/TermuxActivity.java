@@ -46,7 +46,6 @@ import android.os.Trace;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.text.TextUtils;
-import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -113,11 +112,8 @@ import com.termux.app.settings.LauncherSettings;
 import com.termux.app.settings.SettingsRefreshScreen;
 import com.termux.app.surfaces.SurfaceEditorController;
 import com.termux.app.launcher.animation.LauncherTransitionController;
-import com.termux.app.launcher.az.AzBarFrame;
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.launcher.az.AzFocusWriter;
-import com.termux.app.launcher.az.AzFloatingStripPolicy;
-import com.termux.app.launcher.az.AzScrubGesture;
 import com.termux.app.launcher.az.AzTabPolicy;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.drawer.AppDrawerGestureArbiter;
@@ -14332,9 +14328,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : arrangement().azBarEdge();
     }
 
-
-
-
     /** The air a bar off the dock keeps from the screen, the same the rail and the column keep. */
     private int azBarHostMarginPx() {
         return Math.round(dpToPx(DockLayoutPolicy.DOCK_RAIL_EDGE_MARGIN_DP));
@@ -14538,9 +14531,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.glass().dockSurface(opacity, 0f, 1f, false),
             AzTabPolicy.tabFill(glass, base), base);
     }
-
-
-
 
     /**
      * The material behind every sheet off the dock while it is up, re-read from the dock's own
@@ -15387,34 +15377,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     private float dpToPx(float dp) {
         return dp * getResources().getDisplayMetrics().density;
