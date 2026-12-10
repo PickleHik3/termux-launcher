@@ -42749,7 +42749,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
-     * widget keeps its cell below the bar. Set once per arrangement or place change.
+     * widget keeps its cell below the bar; a Workspace's windows likewise clear its own bar while it stands. Set
+     * once per arrangement, place or keyboard change.
      */
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
@@ -42757,7 +42758,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int band = 0;
         int pageTop = 0;
         android.view.WindowInsets insets = wall.getRootWindowInsets();
-        if (insets != null && mControlBar != null && mControlBar.topHeld()) {
+        boolean homeBar = mControlBar != null && mControlBar.topHeld();
+        boolean workspaceBar = mControlBar != null && mControlBar.workspaceTopShown();
+        if (insets != null && (homeBar || workspaceBar)) {
             int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
             // The status bar as it shows, as the top bar itself reads it (TopStatusBarView.follow).
@@ -42769,13 +42772,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             wall.getLocationInWindow(at);
             pageTop = at[1] + wall.getPaddingTop();
         }
+        int barClear = com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop);
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
-            .homeTopInsetPx(mHomeOwnTopInsetPx, band, pageTop));
+            .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
+        // A Workspace's windows start under its own bar while it stands (none while typing).
+        mPaneWallController.wall().setWorkspaceBarClearPx(workspaceBar ? barClear : 0);
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
         // Only while Terl's control bar (and so its top bar) is installed.
         mPaneWallController.wall().setAssistantBarClearPx(
-            com.termux.app.wall.PageTopInset.assistantBarClearPx(mControlBar != null,
-                com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop)));
+            com.termux.app.wall.PageTopInset.assistantBarClearPx(mControlBar != null, homeBar ? barClear : 0));
     }
 
     /** Where status stands (#492), an install from before the Status row read through its Reading switch. */

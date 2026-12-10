@@ -1295,7 +1295,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** A keyboard is up (the launcher's or the phone's own), or none is: which rows show. */
     public void setTyping(boolean typing) {
+        boolean workspaceShown = workspaceTopShown();
         mView.setTyping(typing);
+        // Status steps aside while typing: the top bar goes, and a Workspace's windows take its room.
+        syncStatusOnScreen();
+        if (workspaceShown != workspaceTopShown() && mTopHeldListener != null) mTopHeldListener.run();
         // A layout on its grid may hold the letters in one keyboard state only.
         syncAzRow();
         // A float taking or giving back Home's focus raises or lowers the keyboard: read it again.
@@ -1377,6 +1381,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mTopReadings;
     /** Whether Home's top row holds anything. */
     private boolean mTopHeld;
+    /** Whether a Workspace's top row holds anything (the layout in front off Home, else Terminal's). */
+    private boolean mWorkspaceTopHeld;
+    /** Whether the top row of the layout in front holds anything, so the top bar may stand. */
+    private boolean mFrontTopHeld;
 
     /**
      * Which status items stand where, read from the layouts: the readings the Dock in front and
@@ -1409,26 +1417,31 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 for (DockItem item : row.itemsOf(0)) homeStatus |= item.isBlock() && item.block().isStatus();
             }
         }
-        List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(home);
+        // The top bar draws the top row of the layout in front: Home's over Home, a Workspace's over
+        // its windows.
+        List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(front);
         java.util.Set<com.termux.app.controlbar.dock.DockBlock> placed = java.util.EnumSet.copyOf(dock);
         boolean topReadings = false;
-        if (mDockKind == DockLayoutKind.HOME) {
-            for (DockItem item : top) {
-                if (!item.isBlock()) continue;
-                placed.add(item.block());
-                topReadings |= item.block().isReading();
-                // The top row is one line: a wide reading there still draws its bars.
-                richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
-            }
+        for (DockItem item : top) {
+            if (!item.isBlock()) continue;
+            placed.add(item.block());
+            topReadings |= item.block().isReading();
+            // The top row is one line: a wide reading there still draws its bars.
+            richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
         }
         syncNotes(front, top);
         boolean dockReadings = false;
         for (com.termux.app.controlbar.dock.DockBlock block : dock) dockReadings |= block.isReading();
         mDockReadings = dockReadings;
         mTopReadings = topReadings;
-        boolean topHeld = !top.isEmpty();
-        boolean topMoved = topHeld != mTopHeld;
+        boolean topHeld = !com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty();
+        // A Workspace's windows start under its bar: the layout in front off Home, else Terminal's.
+        DockLayout workspace = mDockKind == DockLayoutKind.HOME ? dockLayout(DockLayoutKind.TERMINAL) : front;
+        boolean workspaceHeld = !com.termux.app.controlbar.dock.StatusItems.top(workspace).isEmpty();
+        boolean topMoved = topHeld != mTopHeld || workspaceHeld != mWorkspaceTopHeld;
         mTopHeld = topHeld;
+        mWorkspaceTopHeld = workspaceHeld;
+        mFrontTopHeld = !top.isEmpty();
         mReadingsOff.clear();
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
@@ -1441,7 +1454,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         // With no layout read, Home's Dock is the shipped one, which holds its status row.
         setStatusInDock(home == null || homeStatus);
-        if (mTopBar != null) mTopBar.setItems(top, home == null ? DockLayout.DEFAULT_CELLS : home.cells());
+        if (mTopBar != null) mTopBar.setItems(top, front == null ? DockLayout.DEFAULT_CELLS : front.cells());
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
         pushReading();
@@ -1999,7 +2012,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
         mView.setRows(rows);
         syncButtonRows();
-        if (mTopBar != null && rows.home) mTopBar.setRows(rows);
+        if (mTopBar != null) mTopBar.setRows(rows);
         if (homeChanged) {
             syncAzRow();
             showForState();
@@ -2477,7 +2490,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void syncStatusOnScreen() {
         boolean dockShown = mView.getVisibility() == View.VISIBLE;
         if (mTopBar != null) {
-            mTopBar.show(TopStatusBar.shown(mTopHeld, mRows != null && mRows.home, dockShown));
+            mTopBar.show(TopStatusBar.shown(mFrontTopHeld, typing(), dockShown));
         }
         // The readings sample only while a bar that holds one stands.
         boolean onScreen = (mDockReadings && dockShown)
@@ -2540,7 +2553,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         bar.setReadingDetail(mReadingDetail);
         bar.setStatusStyle(mCalm);
         bar.setClockFace(mClockFace);
-        if (mRows != null && mRows.home) bar.setRows(mRows);
+        if (mRows != null) bar.setRows(mRows);
         bar.setDockNotes(mNotes);
         pushReading();
         syncStatusOnScreen();
@@ -2621,7 +2634,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Nullable private Runnable mTopHeldListener;
 
-    /** Told when Home's top row starts or stops holding anything ({@link #topHeld}). */
+    /**
+     * Whether a Workspace's windows start under the top bar: its top row holds anything and no
+     * keyboard is up (status steps aside while typing).
+     */
+    public boolean workspaceTopShown() {
+        return mWorkspaceTopHeld && !typing();
+    }
+
+    /**
+     * Told when Home's top row starts or stops holding anything ({@link #topHeld}), or a
+     * Workspace's bar comes or goes ({@link #workspaceTopShown}).
+     */
     public void setTopHeldListener(@Nullable Runnable listener) {
         mTopHeldListener = listener;
     }

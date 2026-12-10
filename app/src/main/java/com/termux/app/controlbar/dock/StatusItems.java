@@ -82,8 +82,8 @@ public final class StatusItems {
     }
 
     /**
-     * Home's layout as it is always held: with one top row, empty when nothing stands on top, as
-     * its last row. The same layout when it is already so. An empty top row shows nowhere outside
+     * A layout as it is always held: with one top row, empty when nothing stands on top, as its last
+     * row. Every layout has one: Home's stands over Home, a Workspace's over its windows. The same layout when it is already so. An empty top row shows nowhere outside
      * the editor, where it is the board's place to drop a status item.
      */
     @NonNull
@@ -93,6 +93,22 @@ public final class StatusItems {
         for (DockRow row : rows) if (row.isTop()) tops++;
         if (tops == 1 && rows.get(rows.size() - 1).isTop()) return home;
         return withTop(home, top(home));
+    }
+
+    /**
+     * Every layout as it is always held: each with one top row, last ({@link #withTopRow}); a linked
+     * Linux apps follows Terminal's. The same layouts when they already are so.
+     */
+    @NonNull
+    public static DockLayouts withTopRows(@NonNull DockLayouts layouts) {
+        DockLayouts out = layouts;
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            if (kind == DockLayoutKind.LINUX_APPS && out.isLinked()) continue;
+            DockLayout layout = out.of(kind);
+            DockLayout topped = withTopRow(layout);
+            if (topped != layout) out = out.with(kind, topped);
+        }
+        return out;
     }
 
     /**

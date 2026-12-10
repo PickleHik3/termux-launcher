@@ -128,7 +128,7 @@ public class StatusItemsTest {
     }
 
     @Test
-    public void theTopRowHoldsStatusItemsOnlyOnHomeOnly() {
+    public void theTopRowHoldsStatusItemsOnlyOnceInAnyLayout() {
         DockRow button = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.key("esc", 0)));
         DockLayout bad = DockTestKit.layout(DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)), button);
         assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(bad).reason());
@@ -136,10 +136,10 @@ public class StatusItemsTest {
         DockLayout twice = DockTestKit.layout(DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)), clock,
             DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
         assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(twice).reason());
-        // A Workspace's layout has no top row.
+        // A Workspace's layout holds its own top row, drawn over its windows.
         DockLayout terminal = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0)), clock);
         DockLayouts layouts = DockLayouts.linked(DockLayoutDefaults.home(true, false, false), terminal);
-        assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(layouts).reason());
+        assertFalse(DockLimits.check(layouts).isProblem());
     }
 
     @Test

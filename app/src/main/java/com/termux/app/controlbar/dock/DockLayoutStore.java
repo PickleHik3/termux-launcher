@@ -444,14 +444,14 @@ public final class DockLayoutStore {
 
     private static boolean differs(@NonNull DockLayoutKind kind, @NonNull DockLayouts layouts,
                                    @NonNull DockLayouts shipped) {
-        // Home is the same with or without its empty top row: lines read from a file carry none.
-        if (kind == DockLayoutKind.HOME) {
+        // A layout is the same with or without its empty top row: lines read from a file carry none.
+        if (kind != DockLayoutKind.LINUX_APPS) {
             return !StatusItems.withTopRow(layouts.of(kind)).equals(StatusItems.withTopRow(shipped.of(kind)));
         }
-        if (kind != DockLayoutKind.LINUX_APPS) return !layouts.of(kind).equals(shipped.of(kind));
         DockLayout own = layouts.ownLinuxApps();
         DockLayout shippedOwn = shipped.ownLinuxApps();
-        return own == null ? shippedOwn != null : !own.equals(shippedOwn);
+        return own == null ? shippedOwn != null
+            : shippedOwn == null || !StatusItems.withTopRow(own).equals(StatusItems.withTopRow(shippedOwn));
     }
 
     @NonNull
@@ -460,7 +460,7 @@ public final class DockLayoutStore {
             DockLayouts layouts = mShipped.layouts();
             DockLayout home = layouts.of(DockLayoutKind.HOME);
             DockLayout placed = shippedHome(home);
-            return placed == home ? layouts : layouts.with(DockLayoutKind.HOME, placed);
+            return StatusItems.withTopRows(placed == home ? layouts : layouts.with(DockLayoutKind.HOME, placed));
         } catch (RuntimeException e) {
             warn("the shipped layouts could not be derived: " + e);
             return DockLayoutDefaults.shipped(true, false, false);
@@ -518,11 +518,8 @@ public final class DockLayoutStore {
                 DockLayout split = StatusItems.split(stored, shown);
                 if (split != stored) layouts = layouts.with(kind, split);
             }
-            // Home always holds its top row, last: the editor's board drops status items into it.
-            DockLayout home = layouts.of(DockLayoutKind.HOME);
-            DockLayout topped = StatusItems.withTopRow(home);
-            if (topped != home) layouts = layouts.with(DockLayoutKind.HOME, topped);
-            mCurrent = layouts;
+            // Every layout holds its top row, last: the editor's board drops status items into it.
+            mCurrent = StatusItems.withTopRows(layouts);
             mProblems = Collections.emptyList();
         } else {
             mCurrent = shipped;

@@ -4234,6 +4234,20 @@ public final class PaneWallLayout extends ViewGroup
      */
     private int mAssistantBarClearPx;
 
+    /**
+     * How far a Workspace's page starts below the wall's top so its windows clear the Workspace's
+     * own top status bar. 0 while it has none or a keyboard is up (status steps aside then).
+     */
+    private int mWorkspaceBarClearPx;
+
+    /** See {@link #mWorkspaceBarClearPx}. Compares first: a layout only on a change. */
+    public void setWorkspaceBarClearPx(int px) {
+        int inset = Math.max(0, px);
+        if (inset == mWorkspaceBarClearPx) return;
+        mWorkspaceBarClearPx = inset;
+        requestLayout();
+    }
+
     /** See {@link #mAssistantBarClearPx}. Compares first: a layout only on a change. */
     public void setAssistantBarClearPx(int px) {
         int inset = Math.max(0, px);
@@ -4325,7 +4339,7 @@ public final class PaneWallLayout extends ViewGroup
     /** Where {@code child} starts below the wall's top, beyond its frame (PageTopInsets). */
     private int pageTopInsetPx(@NonNull View child) {
         return PageTopInset.pageTopInsetPx(pageKindOf(child), mTerminalTopInsetPx,
-            mHomeTopInsetPx, mAssistantBarClearPx);
+            mHomeTopInsetPx, mAssistantBarClearPx, mWorkspaceBarClearPx);
     }
 
     /** The page {@code child} is registered as, or null for a view that is no page. */

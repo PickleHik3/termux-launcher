@@ -457,9 +457,10 @@ public class DockThingsIntegrationTest {
         int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
         assertFalse(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
         assertEquals(1, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
-        // Workspaces have no top row.
+        // A Workspace holds its own top row, last, over its windows.
         controller().chooseKind(DockLayoutKind.TERMINAL);
-        assertEquals(-1, com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout()));
+        DockLayout terminal = controller().layout();
+        assertEquals(terminal.rows().size() - 1, com.termux.app.controlbar.dock.StatusItems.topIndex(terminal));
     }
 
     /** A tile tapped in the table: once the Dock has laid out its place it flashes there, and it is never selected. */
@@ -862,7 +863,7 @@ public class DockThingsIntegrationTest {
         things.endSwipe(false);
         assertEquals(1, controller().page());
         assertTrue(controller().selection().isEmpty());
-        assertEquals(turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(turning), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
         stage.land();
         // A canceled swipe turns nothing.
         Thing x = thing(id(0, 1, 0));
@@ -899,7 +900,7 @@ public class DockThingsIntegrationTest {
         things.endSwipe(false);
         assertEquals(1, controller().page());
         assertTrue("nothing selected", controller().selection().isEmpty());
-        assertEquals("nothing moved", layout, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals("nothing moved", com.termux.app.controlbar.dock.StatusItems.withTopRow(layout), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test
@@ -1082,7 +1083,7 @@ public class DockThingsIntegrationTest {
         swipeOverlay(at[0], at[1], -300);
         assertEquals("the finger going left brings the next page", 1, controller().page());
         assertTrue("nothing selected", controller().selection().isEmpty());
-        assertEquals("nothing moved", turning, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
+        assertEquals("nothing moved", com.termux.app.controlbar.dock.StatusItems.withTopRow(turning), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
     }
 
     @Test
