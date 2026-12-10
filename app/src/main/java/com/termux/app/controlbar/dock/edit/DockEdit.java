@@ -17,6 +17,7 @@ import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.controlbar.dock.StatusItems;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,7 +72,8 @@ public final class DockEdit {
     public static final String NOT_GROUPED = "That is not in a group.";
     /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
     public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
-    public static final String TOP_ROW_STAYS = "The top row stays at the top.";
+    public static final String TOP_ONE_PAGE = "The top row shows one page.";
+    public static final String TOO_BIG_FOR_TOP = "Only a row one line tall on one page fits on top.";
 
     /** A tall item dropped where its lines run past the row's last line. */
     public static final String TOO_TALL_THERE = "It is too tall to stand there: drop it higher, or make it shorter first.";
@@ -582,7 +584,7 @@ public final class DockEdit {
         Band band = band(layout, upper.row, lower.row);
         if (band == null) return Result.refused(row(layout, upper.row) == null || row(layout, lower.row) == null
             ? NO_ROW : GROUP_ROWS_APART);
-        if (band.row.isTop() || band.row.isAzStrip()) return Result.refused(GROUP_NOT_THERE);
+        if (band.row.isAzStrip()) return Result.refused(GROUP_NOT_THERE);
         if (upper.page < 0 || upper.page >= band.row.pages().size()) return Result.refused(NO_PAGE);
         int lowerLine = band.lineOf(lower.row) + lower.line;
         if (upper.line < 0 || lowerLine >= band.row.lines() || Math.min(from.first, to.first) < 0
@@ -650,7 +652,10 @@ public final class DockEdit {
         DockGroup group = groupAt(layout, spot);
         if (group == null) return Result.refused(NOT_GROUPED);
         DockRow target = row(layout, toRow);
-        if (target == null || target.isTop() || target.isAzStrip()) return Result.refused(target == null ? NO_ROW : NO_ROOM_THERE);
+        // The top row is one line: a group taller than that does not fit there.
+        if (target == null || target.isAzStrip() || (target.isTop() && group.lines() > 1)) {
+            return Result.refused(target == null ? NO_ROW : NO_ROOM_THERE);
+        }
         if (toLine < 0 || toLine >= target.lines() || toFirst < 0 || toFirst + group.width() > layout.cells()) {
             return Result.refused(NO_ROOM_THERE);
         }
@@ -717,7 +722,7 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = spot == null ? null : row(layout, spot.row);
         if (found == null) return Result.refused(NO_ROW);
-        if (found.isTop() || found.isAzStrip()) return Result.refused(NO_DIVIDER_THERE);
+        if (found.isAzStrip()) return Result.refused(NO_DIVIDER_THERE);
         if (spot.page < 0 || spot.page >= found.pages().size()) return Result.refused(NO_PAGE);
         if (spot.line < 0 || spot.line >= found.lines() || spot.first < 1 || spot.first >= layout.cells()) {
             return Result.refused(NO_DIVIDER_THERE);
@@ -869,9 +874,10 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         if (row(layout, row) == null) return Result.refused(NO_ROW);
-        if (layout.rows().get(row).isTop()) return Result.refused(TOP_ROW_STAYS);
         List<DockRow> rows = new ArrayList<>(layout.rows());
-        rows.remove(row);
+        // A layout always holds its top row: removing it leaves nothing on top.
+        if (rows.get(row).isTop()) rows.set(row, DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
+        else rows.remove(row);
         return finish(layouts, kind, layout.withRows(rows), null);
     }
 
@@ -882,7 +888,9 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         if (row(layout, from) == null || row(layout, to) == null) return Result.refused(NO_ROW);
-        if (layout.rows().get(from).isTop() || layout.rows().get(to).isTop()) return Result.refused(TOP_ROW_STAYS);
+        if (from == to) return Result.ok(layouts, null);
+        if (layout.rows().get(to).isTop()) return toTop(layouts, kind, layout, from, null);
+        if (layout.rows().get(from).isTop()) return fromTop(layouts, kind, layout, to, null);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.add(to, rows.remove(from));
         // Rows change places whole: no item leaves a line, and the bands' indexes no longer match
@@ -899,7 +907,10 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
         if (found == null || show == null) return Result.refused(NO_ROW);
-        if (found.isTop() || show == DockRow.Show.TOP) return Result.refused(TOP_ROW_STAYS);
+        if (found.show() == show) return Result.ok(layouts, null);
+        // On top is a place, not a keyboard state: a row goes up, or comes down to the Dock's end.
+        if (show == DockRow.Show.TOP) return toTop(layouts, kind, layout, row, null);
+        if (found.isTop()) return fromTop(layouts, kind, layout, dockEnd(layout), show);
         return finish(layouts, kind, setRow(layout, row, found.withShow(show)), null);
     }
 
@@ -912,8 +923,59 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
         if (found == null) return Result.refused(NO_ROW);
-        if (found.isTop()) return Result.refused(TOP_ROW_STAYS);
+        if (found.isTop()) return Result.refused(TOP_ONE_PAGE);
         return finish(layouts, kind, setRow(layout, row, found.withEveryPage(everyPage)), null);
+    }
+
+    /**
+     * Row {@code from} of the Dock goes on top, whole, with its groups and dividers; the row that
+     * stood there comes down into the Dock where {@code from} was (an empty one just goes). One
+     * row stands on top, and only one a line tall on one page fits there.
+     */
+    @NonNull
+    private static Result toTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
+                                int from, @Nullable Spot spot) {
+        DockRow up = layout.rows().get(from);
+        if (!StatusItems.fitsTop(up)) return Result.refused(TOO_BIG_FOR_TOP);
+        int top = StatusItems.topIndex(layout);
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        DockRow down = top < 0 ? null : rows.get(top);
+        rows.set(from, down == null || isBare(down) ? null : down.withShow(DockRow.Show.ALWAYS));
+        if (top >= 0) rows.set(top, null);
+        rows.removeAll(Collections.singleton((DockRow) null));
+        // The top row is held last (StatusItems.withTopRow).
+        rows.add(up.withShow(DockRow.Show.TOP));
+        return check(layouts.with(kind, layout.withRows(rows)), spot);
+    }
+
+    /**
+     * The top row comes down into the Dock as row {@code to} (showing {@code show}, or in both
+     * keyboard states), and the top is left empty. An empty top row has nothing to bring down.
+     */
+    @NonNull
+    private static Result fromTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
+                                  int to, @Nullable DockRow.Show show) {
+        int top = StatusItems.topIndex(layout);
+        DockRow row = layout.rows().get(top);
+        if (isBare(row)) return Result.refused(NO_ITEM);
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        rows.remove(top);
+        rows.add(Math.min(to, rows.size()), row.withShow(show == null ? DockRow.Show.ALWAYS : show));
+        rows.add(DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
+        return check(layouts.with(kind, layout.withRows(rows)), null);
+    }
+
+    /** Where a row coming down from the top lands: after the Dock's last row, above the A-Z strip. */
+    private static int dockEnd(@NonNull DockLayout layout) {
+        List<DockRow> rows = layout.rows();
+        int end = 0;
+        for (int i = 0; i < rows.size(); i++) if (!rows.get(i).isTop() && !rows.get(i).isAzStrip()) end = i + 1;
+        return end;
+    }
+
+    /** A row with nothing in it: no item and no group or divider. */
+    private static boolean isBare(@NonNull DockRow row) {
+        return row.isEmpty() && !row.hasTrim();
     }
 
     /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */

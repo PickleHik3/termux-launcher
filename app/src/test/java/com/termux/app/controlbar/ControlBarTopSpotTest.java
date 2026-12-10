@@ -66,6 +66,10 @@ public class ControlBarTopSpotTest {
             heard.add("reading " + glyph);
         }
         @Override public void onReading(@Nullable ReadingKind glyph) { heard.add("reading " + glyph); }
+        @Override public void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+            heard.add("act " + act);
+        }
+        @Override public void onTouchedBy(@NonNull ControlBarView view) { heard.add("touched " + (view.topSpot() != null)); }
     };
 
     @NonNull
@@ -274,5 +278,29 @@ public class ControlBarTopSpotTest {
             "[100, 63%]", canvas.texts.toString());
         float middle = bar.getHeight() / 2f;
         for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
+    }
+
+    /** A key on the top row is a key as in the Dock: a tap sends it, and the touch says it began on top. */
+    @Test public void aKeyOnTheTopRowIsTappedAsInTheDock() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        ControlBarView bar = laidOut(activity);
+        showTop(bar, Arrays.asList(
+            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0),
+            DockItem.block(DockBlock.CPU, DockLayout.DEFAULT_CELLS - 1, 1)));
+        bar.setKeyTarget(true);
+        int cells = DockLayout.DEFAULT_CELLS;
+        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), cells)
+            .span(DockItem.block(DockBlock.CPU, 0, 1));
+        float x = (span.from + span.to) / 2f;
+        float y = bar.getHeight() / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        bar.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        bar.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        ShadowLooper.idleMainLooper();
+        assertTrue("the touch began on top: " + heard, heard.contains("touched true"));
+        boolean sent = false;
+        for (String h : heard) sent |= h.startsWith("act ") && h.contains("esc");
+        assertTrue("esc was sent: " + heard, sent);
     }
 }

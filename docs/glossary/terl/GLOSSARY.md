@@ -351,12 +351,13 @@ from a key navigates. The apps row keeps quick reply and page flips, and so do t
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
-**Top row**:
-Home's row at the top of the screen, a row of Home's **Dock layout** that holds **status items**
-only. It shows there while it holds anything and Home is in front; a Workspace has none. On the
-board it is the first row, so an item is dragged between it and the Dock. Replaces the one place
-status stood in (Dock, Top or Hidden) and the Status card that set it. Code: `DockRow.Show.TOP`,
-`StatusItems.withTopRow`, `TopStatusBar`.
+**Top row** (2026-12-10: a Dock row standing on top):
+The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's
+over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one line on one
+page: buttons, pinned apps, tools, **status items**, groups and dividers. A layout has one; a row
+dragged onto it by its handle swaps with it, and it comes down into the Dock the same way. An item
+stands once across the top and the Dock. It is drawn by the Dock's own view standing in the top spot.
+Code: `DockRow.Show.TOP`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.
 _Avoid_: status bar (Android's own bar, or the legacy terminal strip), top bar, status row
 
 ### Windows

@@ -44,12 +44,15 @@ public final class StatusItems {
         }
     }
 
-    /** Whether {@code row} may be the top row: one line, one page, status items only, none an older form. */
+    /**
+     * Whether {@code row} may be the top row: one line on one page, as any Dock row of that size,
+     * with no A-Z strip and no older status form (those load as items before they reach here).
+     */
     public static boolean fitsTop(@NonNull DockRow row) {
-        if (row.lines() != 1 || row.pages().size() != 1) return false;
+        if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip()) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
-            if (block == null || !block.isStatus() || block.isLegacyStatus()) return false;
+            if (block != null && (block == DockBlock.AZ || block.isLegacyStatus())) return false;
         }
         return true;
     }

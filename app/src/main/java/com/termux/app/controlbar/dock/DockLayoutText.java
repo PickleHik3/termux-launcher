@@ -214,7 +214,7 @@ public final class DockLayoutText {
                 DockRow row = layout.rows().get(r);
                 if (row.isTop()) {
                     // The top row is no row of the Dock: its own line, and none while it is empty.
-                    if (!row.isEmpty()) out.put(prefix + TOP, formatPage(row.pages().get(0), row.trim(0), 0, defined, names));
+                    if (!row.isEmpty() || row.hasTrim()) out.put(prefix + TOP, formatPage(row.pages().get(0), row.trim(0), 0, defined, names));
                     continue;
                 }
                 String rowKey = prefix + ROW + number++;

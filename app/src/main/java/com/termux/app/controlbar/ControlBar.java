@@ -936,7 +936,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
-            mView.setLitTool(litTool());
+            ControlBarTool lit = litTool();
+            eachView(view -> view.setLitTool(lit));
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
         }
@@ -1146,7 +1147,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * {@code catalogue} has loaded. The icons are read again now.
      */
     public void setAppIcons(@Nullable AppIcons icons, @Nullable CatalogueLoad catalogue) {
-        mView.setButtonArtSource(icons == null ? null : new DockButtonArt.Source() {
+        mArtSource = icons == null ? null : new DockButtonArt.Source() {
                 @Nullable @Override public Drawable icon(@NonNull String packageName, @Nullable String activity) {
                     return icons.icon(packageName, activity);
                 }
@@ -1158,13 +1159,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 @Nullable @Override public CharSequence label(@NonNull String packageName, @Nullable String activity) {
                     return icons.label(packageName, activity);
                 }
-            },
-            catalogue == null ? null : catalogue::whenLoaded);
+            };
+        mArtCatalogue = catalogue == null ? null : catalogue::whenLoaded;
+        eachView(view -> view.setButtonArtSource(mArtSource, mArtCatalogue));
     }
+
+    /** Where App buttons' icons come from, kept for the top spot when it comes. */
+    @Nullable private DockButtonArt.Source mArtSource;
+    @Nullable private DockButtonArt.Catalogue mArtCatalogue;
 
     /** The launcher's icon artwork changed (an icon pack, an app updated): App buttons read theirs again. */
     public void refreshButtonIcons() {
-        mView.refreshButtonArt();
+        eachView(ControlBarView::refreshButtonArt);
     }
 
     /**
@@ -1173,7 +1179,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * again when the Dock is shown.
      */
     public void onTrimMemory(int level) {
-        mView.trimButtonArt(level);
+        eachView(view -> view.trimButtonArt(level));
     }
 
     /**
@@ -1217,7 +1223,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void onKeyTargetMaybeChanged() {
         // Another terminal may hold the focus now: a press under way never types into it.
-        mView.cancelButtonPress();
+        eachView(ControlBarView::cancelButtonPress);
         syncKeyTarget();
     }
 
@@ -1303,7 +1309,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     private void syncKeyTarget() {
-        mView.setKeyTarget(keysHaveTarget());
+        boolean target = keysHaveTarget();
+        eachView(view -> view.setKeyTarget(target));
     }
 
     /** The Dock layouts as last fed; null until the store is read (no Dock stands). */
@@ -1364,8 +1371,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ExtraKeyModifiers.State state = modifiers == null ? ExtraKeyModifiers.State.OFF
                 : modifiers.state(com.termux.shared.termux.extrakeys.SpecialButton.valueOf(
                     DockAct.MODIFIERS.get(i).toUpperCase(java.util.Locale.ROOT)));
-            mView.setModifierLook(i, state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
-                : state == ExtraKeyModifiers.State.LOCKED ? DockButtonLook.State.LOCKED : null);
+            final int index = i;
+            final DockButtonLook.State look = state == ExtraKeyModifiers.State.ARMED ? DockButtonLook.State.ARMED
+                : state == ExtraKeyModifiers.State.LOCKED ? DockButtonLook.State.LOCKED : null;
+            eachView(view -> view.setModifierLook(index, look));
         }
     }
 
@@ -1483,6 +1492,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             DockButtonRows topRows = DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
                 ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
             if (!topRows.equals(mTopBar.buttonRows())) mTopBar.setButtonRows(topRows);
+            syncTopPinnedApps();
         }
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
@@ -2007,7 +2017,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setFullScreen(mDesktop.frontFullScreen());
         mNavigatingSeen = mDesktop.isNavigating();
         mTrackpadSeen = mDesktop.isTrackpadOn();
-        mView.setLitTool(litTool());
+        ControlBarTool lit = litTool();
+        eachView(view -> view.setLitTool(lit));
         ControlBarFront front = front();
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
@@ -2122,16 +2133,42 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Home's pinned apps or their icons changed. */
     public void refreshPinnedApps() {
+        mView.setPinnedApps(ownPinnedApps());
+        mTopApps = false;
+        syncTopPinnedApps();
+    }
+
+    /** The pinned apps, each icon an own instance: a view sets bounds on it, and the drawer may draw the same one. */
+    @NonNull
+    private List<ControlBarView.PinnedApp> ownPinnedApps() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (ControlBarView.PinnedApp app : mHost.pinnedApps()) {
             Drawable icon = app.icon;
             Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
-            // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
                 app.packageName, app.entry, app.folderId, app.mostUsed));
         }
-        mView.setPinnedApps(apps);
+        return apps;
+    }
+
+    /** Whether the top spot holds the pinned apps now (it is handed them only then). */
+    private boolean mTopApps;
+
+    /**
+     * The top spot is handed the pinned apps only while its row holds them: their art is rendered
+     * per view, so a top row of status items or keys holds no app art at all.
+     */
+    private void syncTopPinnedApps() {
+        ControlBarView top = mTopBar;
+        if (top == null) return;
+        boolean holds = false;
+        for (DockItem item : com.termux.app.controlbar.dock.StatusItems.top(dockLayout(mDockKind))) {
+            holds |= item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
+        }
+        if (holds == mTopApps) return;
+        mTopApps = holds;
+        top.setPinnedApps(holds ? ownPinnedApps() : java.util.Collections.<ControlBarView.PinnedApp>emptyList());
     }
 
     /**
@@ -2579,6 +2616,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mRows != null) bar.setRows(mRows);
         bar.setDockNotes(mNotes);
         if (mSlotGlyphs != null) bar.setReadingGlyphs(mSlotGlyphs);
+        // What its buttons and tools need, as the Dock has it.
+        bar.setButtonArtSource(mArtSource, mArtCatalogue);
+        bar.setKeyTarget(keysHaveTarget());
+        bar.setLitTool(litTool());
+        if (mSwitcher != null) bar.setListEnabled(true);
+        if (mQuickReply != null) bar.setQuickReplyEnabled(true);
+        syncModifiers();
         pushReading();
         syncStatusOnScreen();
     }
@@ -2838,7 +2882,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
-        mView.setListEnabled(true);
+        eachView(view -> view.setListEnabled(true));
     }
 
     /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
@@ -2911,7 +2955,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void attachQuickReply(@NonNull android.app.Activity activity, @NonNull QuickReply.Host host) {
         if (mQuickReply != null) return;
         mQuickReply = new QuickReply(activity, host);
-        mView.setQuickReplyEnabled(true);
+        eachView(view -> view.setQuickReplyEnabled(true));
     }
 
     @Override

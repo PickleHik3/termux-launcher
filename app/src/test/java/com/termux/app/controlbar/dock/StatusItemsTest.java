@@ -129,37 +129,123 @@ public class StatusItemsTest {
     }
 
     @Test
-    public void theTopRowHoldsStatusItemsOnlyOnceInAnyLayout() {
+    public void theTopRowIsAnyOneLineRowOnOnePageAndThereIsOne() {
+        // A button stands on top as in any Dock row.
         DockRow button = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.key("esc", 0)));
-        DockLayout bad = DockTestKit.layout(DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)), button);
-        assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(bad).reason());
+        DockLayout keys = DockTestKit.layout(DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)), button);
+        assertFalse(DockLimits.check(keys).isProblem());
         DockRow clock = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.block(DockBlock.CLOCK, 0, 2)));
         DockLayout twice = DockTestKit.layout(DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)), clock,
             DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
         assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(twice).reason());
+        DockLayout tall = DockTestKit.layout(DockTestKit.always(DockTestKit.key("tab", 0)), clock.withLines(2));
+        assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(tall).reason());
         // A Workspace's layout holds its own top row, drawn over its windows.
         DockLayout terminal = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0)), clock);
         DockLayouts layouts = DockLayouts.linked(DockLayoutDefaults.home(true, false, false), terminal);
         assertFalse(DockLimits.check(layouts).isProblem());
     }
 
+    /** Home's layout: a row of keys, the pinned apps, and the clock on top. */
+    private static DockLayouts withKeysRow() {
+        DockRow top = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.block(DockBlock.CLOCK, 0, 2)));
+        DockLayout home = DockTestKit.layout(
+            DockTestKit.always(DockTestKit.key("esc", 0), DockTestKit.key("tab", 1)),
+            DockTestKit.always(DockTestKit.block(DockBlock.PINNED_APPS, 0, 8)),
+            top);
+        return DockLayouts.linked(home, DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0))));
+    }
+
     @Test
-    public void theTopRowIsNotRemovedMovedOrShownElsewhere() {
-        DockLayouts layouts = DockLayoutDefaults.shipped(true, false, false);
-        DockLayout home = StatusItems.withTopRow(layouts.of(DockLayoutKind.HOME));
-        layouts = layouts.with(DockLayoutKind.HOME, home);
-        int top = StatusItems.topIndex(home);
+    public void aRowDraggedOnTopSwapsWithTheRowThere() {
+        DockLayouts layouts = withKeysRow();
         DockLayoutKind kind = DockLayoutKind.HOME;
-        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOP_ROW_STAYS,
-            com.termux.app.controlbar.dock.edit.DockEdit.removeRow(layouts, kind, top).message());
-        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, top, 0).isOk());
-        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, top).isOk());
-        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, top, DockRow.Show.ALWAYS).isOk());
-        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, 0, DockRow.Show.TOP).isOk());
-        assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.setEveryPage(layouts, kind, top, true).isOk());
+        int top = StatusItems.topIndex(layouts.of(kind));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result up =
+            com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, top);
+        assertTrue(up.message(), up.isOk());
+        DockLayout after = up.layouts().of(kind);
+        assertEquals(Arrays.asList(DockTestKit.key("esc", 0), DockTestKit.key("tab", 1)), StatusItems.top(after));
+        // The clock came down where the keys were, a row that shows in both keyboard states.
+        assertEquals(DockRow.Show.ALWAYS, after.rows().get(0).show());
+        assertEquals(Collections.singletonList(DockBlock.CLOCK), blocks(after.rows().get(0).itemsOf(0)));
+        assertEquals("one top row, held last", after.rows().size() - 1, StatusItems.topIndex(after));
+        assertFalse(DockLimits.check(up.layouts()).isProblem());
+    }
+
+    @Test
+    public void theTopRowComesDownWholeAndLeavesTheTopEmpty() {
+        DockLayouts layouts = withKeysRow();
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        int top = StatusItems.topIndex(layouts.of(kind));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result down =
+            com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, top, 1);
+        assertTrue(down.message(), down.isOk());
+        DockLayout after = down.layouts().of(kind);
+        assertEquals(Collections.singletonList(DockBlock.CLOCK), blocks(after.rows().get(1).itemsOf(0)));
+        assertEquals(DockRow.Show.ALWAYS, after.rows().get(1).show());
+        assertTrue(StatusItems.top(after).isEmpty());
+        assertEquals(after.rows().size() - 1, StatusItems.topIndex(after));
+        // Showing the top row in the Dock brings it down to the Dock's end; showing a row on top takes it up.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result shown =
+            com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, top, DockRow.Show.TYPING);
+        assertTrue(shown.message(), shown.isOk());
+        assertEquals(DockRow.Show.TYPING, shown.layouts().of(kind).rows().get(2).show());
+        com.termux.app.controlbar.dock.edit.DockEdit.Result upAgain =
+            com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, 0, DockRow.Show.TOP);
+        assertTrue(upAgain.message(), upAgain.isOk());
+        assertEquals(2, StatusItems.top(upAgain.layouts().of(kind)).size());
+        // Removing the top row leaves the top empty, still held.
+        com.termux.app.controlbar.dock.edit.DockEdit.Result removed =
+            com.termux.app.controlbar.dock.edit.DockEdit.removeRow(layouts, kind, top);
+        assertTrue(removed.isOk());
+        assertTrue(StatusItems.top(removed.layouts().of(kind)).isEmpty());
+        assertEquals(top, StatusItems.topIndex(removed.layouts().of(kind)));
+    }
+
+    @Test
+    public void onlyARowOneLineOnOnePageGoesOnTop() {
+        DockLayouts layouts = withKeysRow();
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        DockLayout home = layouts.of(kind);
+        java.util.List<DockRow> rows = new java.util.ArrayList<>(home.rows());
+        rows.set(0, rows.get(0).withLines(2));
+        layouts = layouts.with(kind, home.withRows(rows));
+        int top = StatusItems.topIndex(layouts.of(kind));
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOO_BIG_FOR_TOP,
+            com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, top).message());
+        assertEquals(com.termux.app.controlbar.dock.edit.DockEdit.TOP_ONE_PAGE,
+            com.termux.app.controlbar.dock.edit.DockEdit.setEveryPage(layouts, kind, top, true).message());
         assertFalse(com.termux.app.controlbar.dock.edit.DockEdit.addPage(layouts, kind, top).isOk());
-        // The Dock's own rows still move among themselves.
-        assertTrue(com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0, 1).isOk());
+    }
+
+    @Test
+    public void theTopRowTakesGroupsAndDividers() {
+        DockLayouts layouts = withKeysRow();
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        layouts = com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, 0,
+            StatusItems.topIndex(layouts.of(kind))).layouts();
+        int top = StatusItems.topIndex(layouts.of(kind));
+        com.termux.app.controlbar.dock.edit.DockEdit.Result grouped = com.termux.app.controlbar.dock.edit.DockEdit.group(
+            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 0),
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 1));
+        assertTrue(grouped.message(), grouped.isOk());
+        com.termux.app.controlbar.dock.edit.DockEdit.Result divided = com.termux.app.controlbar.dock.edit.DockEdit.toggleDivider(
+            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 1));
+        assertTrue(divided.message(), divided.isOk());
+        assertFalse(DockLimits.check(divided.layouts()).isProblem());
+    }
+
+    @Test
+    public void aButtonStandsOnceAcrossTheTopAndTheDock() {
+        DockRow top = DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(DockTestKit.key("esc", 0)));
+        DockLayout twice = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 3)), top);
+        assertEquals(DockLimits.Reason.BUTTON_TWICE, DockLimits.check(twice).reason());
+        // The Dock's own rows may still repeat a key, one for each keyboard state.
+        DockLayout dock = DockTestKit.layout(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, false, DockTestKit.key("esc", 0)),
+            DockTestKit.row(DockRow.Show.TYPING, false, DockTestKit.key("esc", 0)),
+            DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
+        assertFalse(DockLimits.check(dock).isProblem());
     }
 
     @Test

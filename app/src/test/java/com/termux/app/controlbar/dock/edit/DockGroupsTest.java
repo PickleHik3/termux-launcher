@@ -217,17 +217,18 @@ public class DockGroupsTest {
     }
 
     @Test
-    public void theTopRowTakesNoGroupAndNoDivider() {
+    public void theTopRowTakesGroupsAndDividersAsAnyRow() {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(DockLayout.of(Collections.singletonList(apps)),
             Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2)));
         DockLayouts layouts = DockLayouts.linked(home, DockLayout.of(Collections.<DockRow>emptyList()));
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
-        assertEquals(DockEdit.GROUP_NOT_THERE, refused(DockEdit.group(layouts, DockLayoutKind.HOME,
-            DockEdit.Spot.of(top, 0, 0), DockEdit.Spot.of(top, 0, 3))));
-        assertEquals(DockEdit.NO_DIVIDER_THERE, refused(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME,
-            DockEdit.Spot.of(top, 0, 3))));
+        DockLayouts grouped = ok(DockEdit.group(layouts, DockLayoutKind.HOME,
+            DockEdit.Spot.of(top, 0, 0), DockEdit.Spot.of(top, 0, 3)));
+        assertEquals(1, grouped.of(DockLayoutKind.HOME).rows().get(top).trim(0).groups().size());
+        DockLayouts divided = ok(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(top, 0, 3)));
+        assertEquals(1, divided.of(DockLayoutKind.HOME).rows().get(top).trim(0).dividers().size());
     }
 
     /** An item widened across a divider takes the divider away; the edit is not refused. */

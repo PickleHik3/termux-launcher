@@ -433,7 +433,7 @@ public class DockThingsIntegrationTest {
 
     /** Home's top row is a row of its board: a status item moves onto it and a button is refused there. */
     @Test
-    public void statusItemsMoveOntoTheTopRowAndButtonsDoNot() {
+    public void statusItemsAndButtonsMoveOntoTheTopRow() {
         // The shipped Home holds its status on top; start from one with its status in the Dock.
         store(DockLayouts.linked(com.termux.app.controlbar.dock.StatusItems.withTopRow(
             com.termux.app.controlbar.dock.DockLayoutDefaults.home(true, false, false)),
@@ -451,7 +451,7 @@ public class DockThingsIntegrationTest {
         List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
         assertEquals(1, held.size());
         assertEquals(DockBlock.WEATHER, held.get(0).block());
-        // A button tapped in the table lands in the Dock, and cannot be moved up there.
+        // A button tapped in the table lands in the Dock, and moves up there as any item.
         AddItem esc = tableItem("key:esc");
         assertNotNull(esc);
         String placed = things.place(esc, null);
@@ -459,8 +459,8 @@ public class DockThingsIntegrationTest {
         DockEdit.Spot spot = DockThings.spotOf(placed);
         assertFalse(controller().layout().rows().get(spot.row).isTop());
         int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
-        assertFalse(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
-        assertEquals(1, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
+        assertTrue(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
+        assertEquals(2, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
         // A Workspace holds its own top row, last, over its windows.
         controller().chooseKind(DockLayoutKind.TERMINAL);
         DockLayout terminal = controller().layout();
