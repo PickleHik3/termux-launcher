@@ -58,6 +58,34 @@ public final class LabelRow extends ViewGroup {
         requestLayout();
     }
 
+    /**
+     * The width a segment wants beside its label: every chip as wide as the widest chip's text at
+     * {@code textPx} with {@code sidePx} on each side (at least {@code leastChipPx}), so the chips
+     * stay equal and none shrinks its words. Wider than the room beside the label, the segment goes
+     * under it and shares the full width. {@code paint} is the caller's, kept so a measure makes none.
+     */
+    public static int segmentNaturalPx(@NonNull ViewGroup segment, @NonNull android.graphics.Paint paint,
+                                       float textPx, int sidePx, int leastChipPx) {
+        float widest = 0f;
+        int chips = 0;
+        int margins = 0;
+        paint.setTextSize(textPx);
+        for (int i = 0; i < segment.getChildCount(); i++) {
+            View child = segment.getChildAt(i);
+            if (!(child instanceof android.widget.TextView) || child.getVisibility() == View.GONE) continue;
+            android.widget.TextView chip = (android.widget.TextView) child;
+            paint.setTypeface(chip.getTypeface());
+            widest = Math.max(widest, paint.measureText(String.valueOf(chip.getText())));
+            chips++;
+            if (chip.getLayoutParams() instanceof MarginLayoutParams) {
+                MarginLayoutParams params = (MarginLayoutParams) chip.getLayoutParams();
+                margins += params.leftMargin + params.rightMargin;
+            }
+        }
+        int each = Math.max(leastChipPx, (int) Math.ceil(widest) + 2 * sidePx);
+        return chips * each + margins;
+    }
+
     /** Whether a label {@code labelPx} wide and controls {@code controlsPx} wide share a row of {@code widthPx}. */
     public static boolean fitsOneRow(int labelPx, int controlsPx, int gapPx, int widthPx) {
         return widthPx > 0 && (long) labelPx + gapPx + controlsPx <= widthPx;

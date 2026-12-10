@@ -6298,26 +6298,9 @@ public final class EditModeController {
      * Wider than the room beside the label, the segment goes under it and shares the full width.
      */
     private int segmentNaturalPx(@NonNull ViewGroup segment) {
-        float widest = 0f;
-        int chips = 0;
-        int margins = 0;
-        android.graphics.Paint paint = mSegmentPaint;
-        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
-            segment.getResources().getDisplayMetrics()));
-        for (int i = 0; i < segment.getChildCount(); i++) {
-            View child = segment.getChildAt(i);
-            if (!(child instanceof TextView) || child.getVisibility() == View.GONE) continue;
-            TextView chip = (TextView) child;
-            paint.setTypeface(chip.getTypeface());
-            widest = Math.max(widest, paint.measureText(String.valueOf(chip.getText())));
-            chips++;
-            if (chip.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) chip.getLayoutParams();
-                margins += params.leftMargin + params.rightMargin;
-            }
-        }
-        int each = Math.max(dp(TOUCH_DP), (int) Math.ceil(widest) + 2 * dp(SEGMENT_CHIP_SIDE_DP));
-        return chips * each + margins;
+        return LabelRow.segmentNaturalPx(segment, mSegmentPaint, TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, 14, segment.getResources().getDisplayMetrics()),
+            dp(SEGMENT_CHIP_SIDE_DP), dp(TOUCH_DP));
     }
 
     @NonNull

@@ -3,20 +3,26 @@ package com.termux.app.controlbar.dock.editor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.widget.TextViewCompat;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.termux.app.editmode.LabelRow;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.GraphicsMode;
 
 /** The Dock card's chips shrink to their room at a large font scale, never cut or ellipsized. */
 @RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class DockEditorLookTest {
 
     @Test
@@ -33,5 +39,26 @@ public class DockEditorLookTest {
             // A shrunk word's baseline must not push its chip down out of the row.
             assertFalse(controls.isBaselineAligned());
         }
+    }
+
+    /** At Robolectric's density 1 a px is a dp. The Row card's Shows: four chips at full size, or under the label, never shrunk beside it (pong 12-10). */
+    private static LabelRow showsRow(int widthPx) {
+        Context context = ApplicationProvider.getApplicationContext();
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout controls = DockEditorLook.row(context, card, "Shows", true);
+        for (String word : new String[] {"Always", "Keyboard down", "Typing", "Top"}) {
+            DockEditorLook.chip(context, controls, word, false, v -> { });
+        }
+        LabelRow row = (LabelRow) card.getChildAt(0);
+        card.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return row;
+    }
+
+    @Test
+    public void aSegmentTooWideBesideItsLabelStandsUnderIt() {
+        assertFalse("a phone card's width: the chips go under the label", showsRow(340).oneRow());
+        assertTrue("a wide card keeps them on the label's row", showsRow(4000).oneRow());
     }
 }

@@ -39,6 +39,8 @@ final class DockEditorLook {
     static final int CONTEXT_ROW_DP = 44;
     /** The smallest a segment's words shrink to rather than cut, sp. */
     static final int SEGMENT_MIN_SP = 7;
+    /** The side air a segment chip's words want at full size, dp (EditModeController.SEGMENT_CHIP_SIDE_DP). */
+    static final int SEGMENT_CHIP_SIDE_DP = 12;
     /** The smallest a card chip's word shrinks to when its row is short of room. */
     static final int CHIP_MIN_SP = 9;
 
@@ -174,15 +176,13 @@ final class DockEditorLook {
 
     /**
      * An inline row as edit mode's: the label at the start, the controls at the end. Returns the
-     * controls; {@code segment} makes the chips share the row's width (text shrinking to fit).
+     * controls. {@code segment} makes the chips share their width and the row a {@link
+     * com.termux.app.editmode.LabelRow}: the chips on the label's row where they fit at full size,
+     * under the label at the card's full width where they do not.
      */
     @NonNull
     static LinearLayout row(@NonNull Context context, @NonNull LinearLayout card, @NonNull CharSequence label,
                             boolean segment) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(context, TOUCH_DP + 8));
         TextView head = text(context, label, 15);
         head.setSingleLine(false);
         head.setMaxLines(2);
@@ -191,17 +191,24 @@ final class DockEditorLook {
         controls.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         controls.setTag(segment);
         if (segment) {
-            head.setMaxWidth(dp(context, 96));
-            row.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            com.termux.app.editmode.LabelRow row = new com.termux.app.editmode.LabelRow(context, head,
+                controls, dp(context, 8), dp(context, TOUCH_DP + 8), dp(context, 8), dp(context, 4));
+            android.graphics.Paint paint = new android.graphics.Paint();
+            float textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
+                context.getResources().getDisplayMetrics());
+            row.setNatural(() -> com.termux.app.editmode.LabelRow.segmentNaturalPx(controls, paint,
+                textPx, dp(context, SEGMENT_CHIP_SIDE_DP), dp(context, TOUCH_DP)));
+            card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
-            LinearLayout.LayoutParams share = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            share.leftMargin = dp(context, 8);
-            row.addView(controls, share);
-        } else {
-            row.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(controls, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+            return controls;
         }
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(context, TOUCH_DP + 8));
+        row.addView(head, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(controls, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(row);
         return controls;
     }
