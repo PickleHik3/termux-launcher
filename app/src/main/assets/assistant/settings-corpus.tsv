@@ -54,7 +54,6 @@ bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fi
 bar.status_place	Status. Shows the indicators and weather in the dock, in a bar at the top, or not at all. People say: move the status to the top; hide the status bar in the dock
 dock.reflection	Reflection. How strongly the dock's apps reflect below them, from off to full. People say: turn off the reflection under the dock; make the dock's reflection stronger
 gestures.dock_swipe	Swipe on the Dock to move. Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. People say: I want to swipe on the dock to switch windows; move between windows from the dock
-home.az_edge	A–Z letters. Where Home's A–Z letters stand: off, or along the left, right or bottom edge. People say: show the alphabet on Home; put the letters on the right
 home.labels	Labels. Shows the names under Home's icons and folders. People say: hide the app names on Home; show the names under the icons; no text under the icons
 home.label_size	Label size. How large the names under Home's icons and folders are. People say: the names on Home are too small; make the icon labels bigger; make the app names smaller
 home.label_shadow	Label shadow. Puts a soft shadow under Home's names, so they read on a light wallpaper. People say: can't read the app names on a light wallpaper; remove the shadow under the labels

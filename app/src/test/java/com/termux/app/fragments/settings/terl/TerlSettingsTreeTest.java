@@ -178,7 +178,6 @@ public class TerlSettingsTreeTest {
 
         List<String> home = keys(TerlSettingsTree.Group.HOME);
         assertFalse(home.contains(UseAsAdapter.ID));
-        assertFalse(home.contains(SettingDeclarations.HOME_AZ_EDGE.id));
         assertFalse(home.contains(SettingDeclarations.MOST_USED_PAGE.id));
         assertFalse(home.contains(TerlSettingsTree.CARD_KEY_PREFIX + "HOME"));
         int drawer = home.indexOf(PAGES + "AppDrawerPreferencesFragment");

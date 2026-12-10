@@ -45,7 +45,6 @@ public class EditModeControlsTest {
         assertNull("the Dock has no Margin of its own (#499)", EditModeControls.cardOf("bar.margin"));
         assertEquals("the one Margin is Global's (#499)",
             EditModeController.Card.GLOBAL, EditModeControls.cardOf("windows.gap"));
-        assertEquals(EditModeController.Card.HOME, EditModeControls.cardOf("home.az_edge"));
         assertEquals(EditModeController.Card.HOME,
             EditModeControls.of(EditSession.Setting.COLUMNS).card);
         assertEquals(EditModeController.Card.WALLPAPER,

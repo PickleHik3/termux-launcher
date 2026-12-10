@@ -153,8 +153,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
         // The reflection's strength is a look value: fresh with the Terl look.
         m.put(SettingDeclarations.DOCK_REFLECTION.id, Fate.FRESH);
-        // Home's A–Z under Terl starts at Terl's default (off), never v1's alphabets.
-        m.put(SettingDeclarations.HOME_AZ_EDGE.id, Fate.FRESH);
         // Home's icons and labels: behaviour of Home's grid with a row in Settings › Home, carried.
         m.put(SettingDeclarations.HOME_LABELS.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_LABEL_SIZE.id, Fate.CARRY);
@@ -209,6 +207,8 @@ public final class TerlUpgradeFates {
         }
         m.put(LeaderChordSettingAdapter.KEY, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.KEY, Fate.CARRY);
+        // Home's A–Z edge retired into the layout's A-Z item; a v1 value never reaches the migration.
+        m.put(TERMUX_APP.KEY_TERL_HOME_AZ_EDGE, Fate.FRESH);
         // The drawer's Remember position and Start in the lower half went with their code.
         m.put("app_launcher_drawer_remember_position", Fate.DROP);
         m.put("app_launcher_drawer_lower_start", Fate.DROP);
