@@ -206,8 +206,8 @@ public class DockThingsIntegrationTest {
         assertEquals(1, replaced.width());
         assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
         // A block wider than the key cannot keep its width; a thing that is not the Dock's is not replaced.
-        AddItem readings = new AddItem(AddItem.KIND_DOCK, "block:readings", "Readings", DockBlock.READINGS);
-        assertFalse(things.canPlace(readings, b));
+        AddItem clock = new AddItem(AddItem.KIND_DOCK, "block:clock", "Clock", DockBlock.CLOCK);
+        assertFalse(things.canPlace(clock, b));
         assertFalse(things.canPlace(esc, "widget:7"));
         AddItem widget = new AddItem(AddItem.KIND_WIDGET, "clock", "Clock", null);
         assertFalse(things.canPlace(widget, null));
@@ -218,7 +218,7 @@ public class DockThingsIntegrationTest {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
             Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.button(DockButton.of(DockAct.key("b")), 1, 2, DockItem.NO_PILL),
+                DockItem.button(DockButton.of(DockAct.key("b")), 1, 2),
                 DockItem.button(DockButton.of(DockAct.key("c")), 4)))));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
     }
@@ -316,13 +316,10 @@ public class DockThingsIntegrationTest {
         // Terminal in front, Terminal edited: no Home status entries.
         open();
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         // Home edited while Terminal stays in front: Home's catalogue, Status as one item (placed, so not offered).
         controller().chooseKind(DockLayoutKind.HOME);
         assertEquals(DockLayoutKind.TERMINAL, front);
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         things.attach(null);
         // Home in front, Terminal edited: Terminal's catalogue again, though Home is in front.
         front = DockLayoutKind.HOME;
@@ -330,11 +327,9 @@ public class DockThingsIntegrationTest {
         assertEquals(DockLayoutKind.HOME, controller().kind());
         // The shipped Home row already holds its one Status, and the pieces are never offered apart.
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.STATUS));
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertEquals(DockLayoutKind.HOME, front);
         assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.READINGS));
     }
 
     /** The table: the blocks first, then every catalogue button under its section, each one placeable, none a door. */

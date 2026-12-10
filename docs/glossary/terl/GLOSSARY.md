@@ -333,8 +333,7 @@ One part of status the Dock editor places like a button: the Place chip, the Win
 Memory, GPU, Battery, Weather, Notifications, Text size, Clock and Now playing. Each stands once, in
 a cell of the **Dock** or of the **top row**, and is offered in the Layout tab's table while it is
 not placed. A reading draws in its own cell and opens the **status popover**; Text size switches
-the terminal's text size; a layout saved with the older one-piece Status or readings cluster reads
-as items in the same cells. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
+the terminal's text size. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
 _Avoid_: status block, status piece, reading slot (the older cluster)
 
 **Status look**:

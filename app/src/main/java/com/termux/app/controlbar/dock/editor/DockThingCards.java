@@ -17,7 +17,6 @@ import com.termux.R;
 import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -129,7 +128,7 @@ final class DockThingCards {
     static boolean hasForm(@NonNull DockItem item) {
         if (!item.isBlock()) return true;
         DockBlock block = item.block();
-        return block == DockBlock.PINNED_APPS || block == DockBlock.STATUS || block == DockBlock.READINGS
+        return block == DockBlock.PINNED_APPS
             // A clock two rows tall wears a face, picked in its form.
             || (block == DockBlock.CLOCK && item.height() > 1);
     }
@@ -195,7 +194,7 @@ final class DockThingCards {
         int width = item.width();
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
             context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
-            width > StatusPieces.minCells(item),
+            width > item.block().minCells(),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
             () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);

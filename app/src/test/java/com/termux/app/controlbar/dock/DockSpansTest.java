@@ -35,11 +35,12 @@ public class DockSpansTest {
     private static DockLayouts tall() {
         DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2);
         List<DockItem> page1 = Arrays.asList(apps,
-            key("esc", 6, 1, 1), key("tab", 7, 1, 1),
-            key("up", 6).withLine(1), key("down", 7, 1, 2).withLine(1), key("left", 8, 1, 2).withLine(1),
-            key("enter", 9, 1, DockItem.NO_PILL).withLine(1).withHeight(1));
+            key("esc", 6, 1), key("tab", 7, 1),
+            key("up", 6).withLine(1), key("down", 7, 1).withLine(1), key("left", 8, 1).withLine(1),
+            key("enter", 9, 1).withLine(1).withHeight(1));
         List<DockItem> page2 = Arrays.asList(key("f1", 0).withHeight(2), key("f2", 1).withLine(1));
-        DockRow band = new DockRow(Arrays.asList(page1, page2), DockRow.Show.ALWAYS, false, 2);
+        DockRow band = TestGroups.grouped(new DockRow(Arrays.asList(page1, page2), DockRow.Show.ALWAYS, false, 2),
+            0, TestGroups.group(0, 6, 2), TestGroups.group(1, 7, 2));
         DockLayout home = DockLayout.of(Collections.singletonList(band));
         return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("esc", 0))))));
@@ -170,9 +171,10 @@ public class DockSpansTest {
 
     @Test
     public void twoRowsJoinIntoABandAndSplitBackWhereNothingCrosses() {
-        DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0, 1, 1), key("tab", 1, 1, 1)));
-        DockRow lower = new DockRow(Arrays.asList(Arrays.asList(key("up", 0, 1, 1)),
-            Collections.singletonList(key("f1", 0))), DockRow.Show.ALWAYS, false);
+        DockRow upper = TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, false,
+            Arrays.asList(key("esc", 0, 1), key("tab", 1, 1))), 0, TestGroups.group(0, 0, 2));
+        DockRow lower = TestGroups.grouped(new DockRow(Arrays.asList(Arrays.asList(key("up", 0, 1)),
+            Collections.singletonList(key("f1", 0))), DockRow.Show.ALWAYS, false), 0, TestGroups.group(0, 0, 1));
         assertTrue(upper.joinsWith(lower));
         assertFalse(upper.joinsWith(lower.withShow(DockRow.Show.TYPING)));
         DockRow band = upper.joinedWith(lower);
@@ -244,7 +246,7 @@ public class DockSpansTest {
 
     /** Terminal: a band of three lines, a tall button from line 2 down beside a button above it. */
     private static DockLayouts tallFromLineTwo() {
-        DockItem tall = DockItem.button(DockButton.of(DockAct.key("tab")), 3, 2, DockItem.NO_PILL).withLine(1).withHeight(2);
+        DockItem tall = DockItem.button(DockButton.of(DockAct.key("tab")), 3, 2).withLine(1).withHeight(2);
         DockRow band = new DockRow(Collections.singletonList(Arrays.asList(key("esc", 3), tall)),
             DockRow.Show.ALWAYS, false).withLines(3);
         return DockLayouts.linked(DockLayoutDefaults.home(false, false, false),

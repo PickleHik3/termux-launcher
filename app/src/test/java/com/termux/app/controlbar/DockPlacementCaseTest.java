@@ -70,7 +70,7 @@ public class DockPlacementCaseTest {
         // The place chip moved to the right end of the status row.
         List<DockItem> status = new ArrayList<>();
         status.add(DockItem.block(DockBlock.MARKS, 0, 6));
-        status.add(DockItem.block(DockBlock.READINGS, 6, 2));
+        status.add(DockItem.block(DockBlock.CPU, 6, 2));
         status.add(DockItem.block(DockBlock.PLACE, 8, 2));
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(0, DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status));

@@ -175,7 +175,7 @@ public final class DockExtraKeysImport {
             int cell = leftover / 2;
             List<DockItem> items = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
-                items.add(DockItem.button(buttons.get(start + i), cell, width, DockItem.NO_PILL));
+                items.add(DockItem.button(buttons.get(start + i), cell, width));
                 cell += width;
             }
             segments.add(items);

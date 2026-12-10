@@ -652,7 +652,7 @@ public final class DockEditorCards {
             default: break;
         }
         if (entry.block == DockBlock.PINNED_APPS) return context.getString(R.string.dock_quick_apps_row);
-        if (entry.block == DockBlock.STATUS || entry.block == DockBlock.PLACE) {
+        if (entry.block == DockBlock.PLACE) {
             return context.getString(R.string.dock_quick_status);
         }
         if (entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION) {
@@ -678,8 +678,6 @@ public final class DockEditorCards {
             case TEXT_SIZE: return context.getString(R.string.dock_item_text_size);
             case CLOCK: return context.getString(R.string.dock_item_clock);
             case MEDIA: return context.getString(R.string.dock_item_media);
-            case READINGS: return context.getString(R.string.dock_editor_block_readings);
-            case STATUS: return context.getString(R.string.dock_quick_status);
             default: return context.getString(R.string.dock_editor_block_search);
         }
     }

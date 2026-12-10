@@ -1321,7 +1321,7 @@ public class DockEditorControllerTest {
     private void storeBlockAndButtonRow() {
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 0, 2)))
-            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2, DockItem.NO_PILL)));
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2)));
         storeTerminal(row);
     }
 
@@ -1569,7 +1569,7 @@ public class DockEditorControllerTest {
     @Test
     public void replaceKeepsThePlaceAndWidth() {
         storeTerminal(row(DockRow.Show.ALWAYS, false,
-            DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2, DockItem.NO_PILL)));
+            DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2)));
         controller.open();
         assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 2), DockButton.of(DockAct.key("tab")), null));
         DockItem placed = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0);
@@ -1582,7 +1582,7 @@ public class DockEditorControllerTest {
     @Test
     public void replacingAButtonWithABlockGivesTheBlockItsPlace() {
         storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0),
-            DockItem.button(DockButton.of(DockAct.key("tab")), 3, 3, DockItem.NO_PILL)));
+            DockItem.button(DockButton.of(DockAct.key("tab")), 3, 3)));
         controller.open();
         assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 3), null, com.termux.app.controlbar.dock.DockBlock.MARKS));
         DockItem placed = null;
@@ -1594,7 +1594,7 @@ public class DockEditorControllerTest {
     @Test
     public void replaceBlockOnSplitLowerLineKeepsItsCell() {
         // A saved band of two lines nothing crosses: esc on line 1, the Marks under it on line 2.
-        DockItem esc = DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2, DockItem.NO_PILL);
+        DockItem esc = DockItem.button(DockButton.of(DockAct.key("esc")), 2, 2);
         DockItem marks = DockItem.block(com.termux.app.controlbar.dock.DockBlock.MARKS, 2, 2).withLine(1);
         storeTerminalBand(esc, marks);
         controller.open();

@@ -38,7 +38,7 @@ public class DockGroupsTest {
     }
 
     private static DockItem wide(String name, int first, int width) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first, width, DockItem.NO_PILL);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first, width);
     }
 
     /**
@@ -205,15 +205,6 @@ public class DockGroupsTest {
             spot(0, 9, 0)));
         DockLayouts narrow = ok(DockEdit.setCells(trimmed, T, 8));
         assertTrue(rows(narrow).get(0).trim(0).isEmpty());
-    }
-
-    @Test
-    public void aSavedPillLoadsAsAOneRowGroup() {
-        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.key("a")), 2, 1, 1),
-            DockItem.button(DockButton.of(DockAct.key("b")), 3, 2, 1), key("c", 6)));
-        assertEquals(Collections.singletonList(new DockGroup(0, 2, 1, 3)), row.trim(0).groups());
-        for (DockItem item : row.itemsOf(0)) assertEquals(DockItem.NO_PILL, item.pill());
     }
 
     @Test

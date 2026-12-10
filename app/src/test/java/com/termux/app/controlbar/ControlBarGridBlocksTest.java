@@ -82,8 +82,8 @@ public class ControlBarGridBlocksTest {
         return ControlBarView.SIDE_PAD_DP + cell * CELL;
     }
 
-    private static DockItem tool(@NonNull ControlBarTool tool, int first, int pill) {
-        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first, 1, pill);
+    private static DockItem tool(@NonNull ControlBarTool tool, int first) {
+        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first, 1);
     }
 
     private static DockItem key(@NonNull String name, int first) {
@@ -144,7 +144,7 @@ public class ControlBarGridBlocksTest {
         // Home's chip opens the Workspace list: a node and a tap while the list is on.
         view.setListEnabled(true);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.READINGS, 0, 3),
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.CPU, 0, 3),
             DockItem.block(DockBlock.MARKS, 3, 5), DockItem.block(DockBlock.PLACE, 8, 2)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
@@ -158,10 +158,7 @@ public class ControlBarGridBlocksTest {
         assertTrue(chip.right <= cellFrom(10) + 0.5f);
         assertEquals(4f + 18f, chip.centerY(), 0.5f);
         assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(chip.centerX(), chip.centerY()));
-        // The readings at their span's end, the marks between them.
-        RectF reading = view.zoneBounds(ControlBarRows.Zone.READING);
-        assertTrue(reading.right <= cellFrom(3) + 0.5f);
-        assertEquals(ControlBarView.READING_NODE, view.virtualViewAt(reading.centerX(), reading.centerY()));
+        // The marks between the reading and the chip.
         RectF mark = view.zoneBounds(ControlBarRows.Zone.MARKS);
         assertFalse(mark.isEmpty());
         assertTrue(mark.left >= cellFrom(3) - 0.5f && mark.right <= cellFrom(8) + 0.5f);
@@ -173,8 +170,8 @@ public class ControlBarGridBlocksTest {
         pins(9);
         List<DockRow> rows = new ArrayList<>();
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
-        rows.add(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
-            key("tab", 6), tool(ControlBarTool.NAVIGATION, 8, 1), tool(ControlBarTool.SEARCH, 9, 1)));
+        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
+            key("tab", 6), tool(ControlBarTool.NAVIGATION, 8), tool(ControlBarTool.SEARCH, 9)), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 8, 2)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.deckShown());
@@ -205,7 +202,7 @@ public class ControlBarGridBlocksTest {
     @Test public void marksRemovedLeaveNoMarksAndTheirRoomTakesNoMarkTouch() {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PLACE, 0, 2),
-            DockItem.block(DockBlock.READINGS, 7, 3)));
+            DockItem.block(DockBlock.CPU, 7, 3)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 1));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -245,7 +242,7 @@ public class ControlBarGridBlocksTest {
     @Test public void searchMovedIntoAKeyRowKeepsItsSlideUpToTheAzRail() {
         view.setAzEnabled(true);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.ALWAYS, key("esc", 0), tool(ControlBarTool.SEARCH, 1, DockItem.NO_PILL)));
+        rows.add(row(DockRow.Show.ALWAYS, key("esc", 0), tool(ControlBarTool.SEARCH, 1)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -266,8 +263,8 @@ public class ControlBarGridBlocksTest {
 
     @Test public void aPillHoldingABlockIsDrawnBehindIt() {
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 8, 1),
-            tool(ControlBarTool.SEARCH, 8, 1), key("esc", 9)));
+        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 8),
+            tool(ControlBarTool.SEARCH, 8), key("esc", 9)), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 9)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonPills.size());
@@ -372,7 +369,7 @@ public class ControlBarGridBlocksTest {
     private RectF showSquareReel() {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PLACE, 0, 1),
-            DockItem.block(DockBlock.READINGS, 5, 5)));
+            DockItem.block(DockBlock.CPU, 5, 5)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -459,9 +456,9 @@ public class ControlBarGridBlocksTest {
         DockLayout shipped = DockLayoutDefaults.home(true, false, false);
         // A row swap under a finger on a tool: Search at cell 1, then Navigation there.
         List<DockRow> first = Collections.singletonList(row(DockRow.Show.ALWAYS, key("esc", 0),
-            tool(ControlBarTool.SEARCH, 1, DockItem.NO_PILL)));
+            tool(ControlBarTool.SEARCH, 1)));
         List<DockRow> second = Collections.singletonList(row(DockRow.Show.ALWAYS, key("tab", 0),
-            tool(ControlBarTool.NAVIGATION, 1, DockItem.NO_PILL)));
+            tool(ControlBarTool.NAVIGATION, 1)));
         show(first, shipped, ControlBarFront.home(1, 0));
         RectF tool = new RectF(view.zoneBounds(ControlBarRows.Zone.SEARCH));
         long t = SystemClock.uptimeMillis();

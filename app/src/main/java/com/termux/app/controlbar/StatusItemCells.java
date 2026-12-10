@@ -29,10 +29,9 @@ final class StatusItemCells {
     @NonNull private final List<Cell> mCells = new ArrayList<>();
     private int mCount;
 
-    /** Whether {@code block} is drawn here: a status item that is neither the place chip nor the marks, nor an older form. */
+    /** Whether {@code block} is drawn here: a status item that is neither the place chip nor the marks. */
     static boolean holds(@Nullable DockBlock block) {
-        return block != null && block.isStatus() && block != DockBlock.PLACE && block != DockBlock.MARKS
-            && !block.isLegacyStatus();
+        return block != null && block.isStatus() && block != DockBlock.PLACE && block != DockBlock.MARKS;
     }
 
     /** The popover page a tap on {@code block} opens; null for an item with none. */
