@@ -131,7 +131,7 @@ Under Terl the word means the **control bar** (see the Terl glossary); this sens
 and older docs.
 Not the same as the Layout editor's restore tray, which holds elements that are put away.
 _Avoid_: taskbar, nav bar, hotseat
-_ADR 0030 (accepted, not yet built): the dock's rows belong to a **side** and travel with it, riding the keyboard's top; the glass slab stays with the shared stack and only blends. Floating follows the same rule with its own card geometry._
+_ADR 0030 (partly built): the dock's rows belong to a **side** and slide across with it. Their height still comes from each side's card lift and drop (`SideCards`) rather than the keyboard's top in the scene, and each side wears its own glass card that travels with it._
 
 **Dock design**:
 Which of the dock's variants dresses it, held by the layout (so on both halves unless Home holds a
@@ -157,7 +157,7 @@ _Avoid_: launcher shortcut, system tile, anchored tile
 **Dock rows**:
 The one adapter that writes the dock's accessory views (the pinned-apps row, the A–Z index, the extra keys and the bands under the keyboard) from the applied DockLayout, and announces which Elements are on screen. Not the rows themselves.
 _Avoid_: dock controller, row visibility code
-_ADR 0030 (accepted, not yet built): the stack's writer places each side's row host from the scene, and both sides' rows stay laid out and dressed at all times; a landing only switches touch and focus._
+_ADR 0030: the stack's writer places each side's row host from the scene, and both sides' rows stay laid out and dressed at all times; a landing between Home and the Terminal moves no row._
 
 **Drawer tile**:
 The **Dock item** that opens the app drawer, with any **Dock design**. Until 2026-10-23 the
@@ -242,7 +242,7 @@ Launcher UI that opens over a page and closes again: the app drawer, the command
 help, the widget editor. While a layer is open it takes Back and the keys first, over the
 **display window** as over a terminal window; what it does not take reaches the page below.
 _Avoid_: overlay (a **keyboard mode** value), popup, modal
-_ADR 0028 (accepted, not yet built): open layers live in the sheets **window layer**. Do not call a window layer plain "layer"._
+_ADR 0028: the drawer, palette, sheets and menus open in the sheets **window layer**; help opens in the notices layer. Do not call a window layer plain "layer"._
 
 **Linux window**:
 One app window shown as its own **window** in the **Terminal**'s row under **Wayland Display**,
@@ -299,7 +299,7 @@ every page. One layout dresses both halves, minimal only for windows; a Home pag
 only when Home holds a **Home layout**.
 _Avoid_: place (the retired word for Home, Terminal and Display as three pages), screen, tab
 _ADR 0015 (proposed): a page is a Home page, the Terminal page or a Display page, and each follows **Global** or detaches its own look values._
-_ADR 0030 (accepted, not yet built): every Home page and every window (terminal, display, Assistant) is a page of one contract and names its **side**; a window is a page of the Terminal._
+_ADR 0030: every Home page and every window (terminal, display, Assistant, Linux window) is a page of one contract (`page/Page`) and names its **side**; a window is a page of the Terminal._
 
 **Page bar**:
 The glass pill above the dock on Home: one glyph per page in the wall's order (a stacked glyph with
@@ -377,7 +377,7 @@ _Avoid_: tab (for a window), terminal (for a pane), column (Niri's word; in pros
 **Side**:
 Home or the Terminal: the two halves of the **wall** seen from the seam. A side owns the rows its pages share (Home: the apps row, the A–Z row, the search field and Home's own extra-keys bar; the Terminal: the extra keys, the minimal-layout tab and the **window chips**) and travels with them across a crossing. Every **page** names its side.
 _Avoid_: half (the pre-0030 word), place, "its page" for a shared row
-_ADR 0030 (accepted, not yet built): the app as built still lays rows out per page and swaps them at the landing._
+_ADR 0030: across Home and the Terminal a landing moves no row; within one side a landing may still move rows when the two pages' layouts differ._
 
 **Side lane**:
 The part of the **bottom stack** that only one **side** uses: a row only Home's layout has stands in Home's lane and a row only the Terminal's has in the Terminal's, while a row both show in the same place belongs to the shared stack.
@@ -556,7 +556,7 @@ A look value one page holds instead of the wall's: a **Cell** in the page's row 
 (`look.<property>@<page id>`, or `look.<property>.<element>@<page id>` for one element). Reset at
 that cell deletes it (ADR 0017).
 _Avoid_: half value, per-page setting
-_ADR 0031 (accepted, not yet built): goes; no look value is held for a page or a kind of page._
+_Retired by ADR 0031: no look value is held for a page or a kind of page (the per-page key code is still there, unused)._
 
 **Page transition**:
 How pages move past each other on the wall: Slide, Depth, Fade or Stack, one setting for
@@ -570,7 +570,7 @@ Terminal or Display pages, the kind of the page in front | <page name>) and **Wh
 rows read and write. Before ADR 0017 there was one chip, **Global | <page name>**, on four cards.
 _Avoid_: Global | <page name> as the scope chip's label (the old chip). **Global** is the Appearance
 editor's card for the look every surface wears (developer, 2026-11-03).
-_ADR 0031 (accepted, not yet built): goes, with the Applies to row that replaced it; no card chooses a page._
+_Retired by ADR 0031, with the Applies to row that replaced it; no card chooses a page._
 
 **Still**:
 What a cell shows while its page is not live: the page's last picture, else a card with the page's
@@ -597,13 +597,12 @@ everything around the panes, the chrome's glass included; the panes' own darknes
 Opacity. Home's pages have none. Under Terl, edit mode's Wallpaper card labels the row "Wallpaper
 tint"; the legibility meter's one-tap action is still "Dim wallpaper". Both set this dim.
 _Avoid_: background dim, wallpaper opacity, Dim behind windows
-_ADR 0031 (accepted, not yet built): as built the Home card sets a dim for Home's pages, the Terminal's pages read a wall-wide one that no card sets, and chrome glass does not show it._
 
 **Widgets** (the surface):
 The glass of the widget cards on a Home page. It holds no look of its own: it wears **Global**'s
 while Glass widgets is on, and each widget only chooses Card or **Bare**.
 _Avoid_: widget glass (in prose)
-_ADR 0031 (accepted, not yet built): as built it is a surface with look values of its own._
+_No card writes a Widgets look value any more; the read path still honours one if the store holds it._
 
 **Workspace** (the page kind):
 A page that is one split layout of terminal and Linux app panes, where a window was. Its place on
@@ -628,7 +627,7 @@ Discard drop the draft, Done saves it once, and a look set from outside while th
 (`launcherctl look`) shows at once and survives both. Every door to it is named Appearance and
 opens on that door's object.
 _Avoid_: Edit Home & looks, Edit look (the doors' old names), surface editor, look editor, Look page, Layout page (the 2026-10-24 merge removed the pages), style editor
-_ADR 0031 (accepted, not yet built): as built the editor edits the half the frame shows, marks an own value with a coloured dot and resets it from the card's menu._
+_ADR 0031: an own value is marked by the **reset arrow**. The code still tracks which half the frame shows (`HalfLook`), but that no longer changes what is written._
 
 **Corner tab**:
 The small control strip revealed by holding a page's corner. On a Home page it carries Appearance,
@@ -679,7 +678,6 @@ The mark of an **own value** and the way back to **Global**: at a row's end it r
 in a surface card's header that surface, and in the Global card's header every surface, after
 asking once.
 _Avoid_: source dot (the earlier coloured mark), Reset this row
-_ADR 0031 (accepted, not yet built)._
 
 **Restore tray**:
 Retired with the layout canvas. Hidden bars now wait as cards in the stack beside the editor's

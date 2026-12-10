@@ -128,7 +128,7 @@ Opacity and Blur and otherwise follow **Global**; the Widgets and the Sheets hol
 own; the terminal has its own background (ADR 0031). AGENTS.md's "Hit every surface" uses the word
 more broadly, for every path a change has to cover.
 _Avoid_: panel, layer, widget (for the Widgets element say "the Widgets surface")
-_ADR 0031 (accepted, not yet built): as built every element holds every look property, per kind of page._
+_ADR 0031: no look value is held per kind of page. Every element can still store its own Tint, Grain, Depth, Corners and Rim (`LookGrid`'s per-element cells), though the Dock, Status bar and Keyboard cards offer only Opacity and Frost._
 _Under Terl: the surfaces are the **control bar**, the keyboard, **windows** (every kind wears one card), the sheets (search, the drawer, Overview, menus, notices) and the Home widgets._
 
 **Terminal engine**:
@@ -274,12 +274,12 @@ A **Hold** that keeps a window from drawing until the first frame is right: the 
 gate, the first-draw gate. A gate's **Backstop** is short, because a gate that stays shut is a
 black home screen.
 _Avoid_: block, freeze
-The window's first frame after a relaunch is a gate on the frame pipeline: the relaunch reveal holds it for the surface it carried, with frame-count and time backstops. The first-draw gate waits through the **First-layout helper**. _ADR 0028 (partly built): the keyboard reveal gate and close correction are deleted in step 3, after which nothing else cancels a draw._
+The window's first frame after a relaunch is a gate on the frame pipeline: the relaunch reveal holds it for the surface it carried, with frame-count and time backstops. The first-draw gate waits through the **First-layout helper**. _ADR 0028: the keyboard reveal gate and close correction are gone (37811b0142); the keyboard shows on the frame it is asked for, and the relaunch hold is the only draw the pipeline cancels._
 
 **Glass service**:
 The one registry every glass surface joins. An entry names its element (the look cells it reads), the view it draws in, the kind it wants and a budget priority (dock, then floats, then widgets); the service owns the granted kind, the layers, refresh, commit order and release. There are four kinds: **Wallpaper** (the stored pre-blurred frame), **Snapshot**, **Live**, and **Compositor** (the keyboard's frost over the X11 screen on the display window, falling back to Wallpaper). A surface keeps one picture for its life, and its kind changes only on a policy event (the Live blur switch, battery saver, a memory trim, a slot freeing).
 _Avoid_: backdrop service (the 0021 name), blur manager
-_ADR 0029 (accepted, partly built): the registry, its four kinds, the Live core and the commit as the frame table's last step are built (`com.termux.app.glass`), and the commit walks the entries back to front by window layer. The dock, floats, widgets, pane slabs and the tab, the panels (drawer, palette, sheet, menus) and the keyboard's Compositor frost have joined: panels pay from the same eight Live slots, a slab is aimed in the commit and nobody pushes it, and the Compositor falls back to Wallpaper on a policy event or a failure. The bars and the foot join in later steps._
+_ADR 0029 (accepted, partly built): the registry, its four kinds, the Live core and the commit as the frame table's last step are built (`com.termux.app.glass`), and the commit walks the entries back to front by window layer. The dock, floats, widgets, pane slabs and the tab, the panels (drawer, palette, sheet, menus) and the keyboard's Compositor frost have joined: panels pay from the same eight Live slots, a slab is aimed in the commit and nobody pushes it, and the Compositor falls back to Wallpaper on a policy event or a failure. The bars have joined too (`BarGlassView`); the foot has not._
 
 **Global**:
 The look every glass surface wears until it holds an **own value**: one value for each look
@@ -317,7 +317,6 @@ The glass every surface wears, set on the Global card. Its slider has five
 stops: Clear, Mist, Tint, Solid and Custom. A surface's own slider moves the Look to Custom by
 itself; Custom is never a gate. One Look covers every page and both orientations (ADR 0031).
 _Avoid_: theme (the light, dark and black scheme is separate), preset, skin
-_ADR 0031 (accepted, not yet built): as built Home and the Terminal each hold a Look of their own (ADR 0013)._
 _Under Terl: chosen from a filmstrip of named Looks swiped one at a time, full size on the live desktop: the shipped Looks, and Custom at the end, which sets Opacity and Blur for every surface and keeps its values while other Looks are tried. Picking any Look puts every surface on it, asking first if one holds an **own value**. There is no five-stop slider._
 
 **Material palette**:
@@ -333,7 +332,7 @@ status bar, the dock or the keyboard. A surface without one **follows** Global. 
 Global clears it; the **reset arrow** does.
 _Avoid_: cell (the look grid's earlier word; a **Cell** is a page's stretch of the wall), override,
 detached value
-_ADR 0031 (accepted, not yet built): as built a value is a cell of the look grid, keyed `look.<property>[.<element>][@kind:<kind>]`, read element on the kind, element everywhere, every element (the "all glass" scope, shown as Global since #482) on the kind, then Global; every element has a cell for every property._
+_ADR 0031: a value is read for the element, then **Global**, then the shipped default (`LookGrid.resolve`). Keys may still carry `@kind:`, parsed only so the appearance reset can delete them._
 _Under Terl: only the **control bar**, the keyboard and **windows** may hold one; the sheets and the Home widgets always wear the Look. It is cleared by Follow Global on its dot, by picking any Look after Terl asks, or by `follow` in **terl.conf**._
 
 **Page glass declaration**:
@@ -384,7 +383,7 @@ chips, the dock strip's titles, Home's app labels). Each is drawn at its own siz
 surface's own size stays an offset: pane zoom and the terminal font setting, Home's label size.
 100% is every install's sizes as they were (`text_size_percent`, unset until moved).
 _Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch), Text size (in edit mode)
-_ADR 0031 (accepted, not yet built): as built the slider sits on the Terminal card under the name Font size._
+_In the Appearance editor the slider sits on the Terminal card under the name Font size._
 
 **Tint amount**:
 What Look › Custom's Tint slider sets since phase B: how much accent colour is mixed into the
