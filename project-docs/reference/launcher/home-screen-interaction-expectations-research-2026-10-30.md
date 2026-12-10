@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-30 · **Branch:** `v2-redesign` · Reference. Claims I could not trace to a primary source are marked
 **(unverified)**; claims inferred from reading code rather than stated by a document are marked **(reasoned)**. The tables describe
-the three platforms in their own words; the sections about this launcher use `docs/GLOSSARY.md` (open layer, Start in, App menu,
+the three platforms in their own words; the sections about this launcher use `GLOSSARY.md` (open layer, Start in, App menu,
 Home page, Appearance editor, home press).
 
 **Decisions** taken from this note (the grilling round of 2026-10-30) are in

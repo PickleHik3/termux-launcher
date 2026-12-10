@@ -1936,7 +1936,7 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * Whether the launcher is in minimal mode (CONTEXT.md). One flag for every place, remembered
+     * Whether the launcher is in minimal mode (GLOSSARY.md). One flag for every place, remembered
      * until it is turned off: paging to another place never leaves the mode, since the mode is
      * not any place's. It does not overwrite the keyboard memory: a place simply comes back with
      * the keyboard down while the mode is on, and turning it off brings back what the place

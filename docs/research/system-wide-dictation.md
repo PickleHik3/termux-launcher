@@ -36,7 +36,7 @@ Method: Android claims are read from the AOSP source on `android.googlesource.co
 
 **Other relevant facts.**
 - The app already declares one `AccessibilityService`, `LockAccessibilityService` (`AndroidManifest.xml:388-397`), and ships Shizuku (`:400-402`).
-- Glossary/ADRs: `docs/GLOSSARY.md:615-671` (Voice input, Dictation, Dictate key, dictation card). No ADR in `docs/adr/` covers voice. The product stance that the on-device engine is the default once a speech model is installed is in `docs/en/Voice_Input.md` (intro).
+- Glossary/ADRs: `GLOSSARY.md:615-671` (Voice input, Dictation, Dictate key, dictation card). No ADR in `docs/adr/` covers voice. The product stance that the on-device engine is the default once a speech model is installed is in `docs/en/Voice_Input.md` (intro).
 
 ## 2. What Android offers
 

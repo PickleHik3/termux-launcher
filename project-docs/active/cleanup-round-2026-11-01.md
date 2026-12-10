@@ -1,7 +1,7 @@
 # Cleanup round: holds, watchdogs, dual mechanisms and globals
 
 Grilled 2026-11-01. Findings and anchors are in `code-health-review-2026-11-01.md` (the review);
-this file is the plan. Terms: **Hold**, **Backstop**, **Gate** (`docs/GLOSSARY.md`, Look and
+this file is the plan. Terms: **Hold**, **Backstop**, **Gate** (`GLOSSARY.md`, Look and
 motion).
 
 ## Scope and gate

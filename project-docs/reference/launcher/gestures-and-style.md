@@ -3,7 +3,7 @@
 The full behaviour of the border drag, Home's swipe and the seam, the keyboard and status swipes,
 the status bar on Home, minimal mode and the chrome Style, as built (Home floats, the bar on Home
 and the palette gesture as agreed in `project-docs/active/wall-rework-2026-10-17.md`).
-`docs/GLOSSARY.md` holds the short definitions and points here. Keep the two in step: a change in
+`GLOSSARY.md` holds the short definitions and points here. Keep the two in step: a change in
 behaviour updates this file, and the glossary only if the short definition stops being true.
 
 ## Border drag

@@ -3,7 +3,7 @@
 Home and the Workspace share one layout, one status bar and one dock, so the swipe between the
 halves moves the page and nothing else. Decided by the developer in a grilling session on
 2026-10-21; the decision record is ADR 0009 (`docs/adr/0009-one-chrome-across-the-wall.md`), the
-vocabulary is in `docs/GLOSSARY.md` (**Dock design**, **Home layout**, **Search field**, **Drawer
+vocabulary is in `GLOSSARY.md` (**Dock design**, **Home layout**, **Search field**, **Drawer
 tile**). It changes the dock-design work in [`home-dock-styles-2026-10-20.md`](home-dock-styles-2026-10-20.md).
 
 ## Decisions

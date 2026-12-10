@@ -87,7 +87,7 @@ the app.
 
 - **Tiling**: a Linux app's window keeps its own swipes and the Workspace moves by the **border
   hold**; the terminal's "body swipe" and **row swipe** exist for terminals only
-  (`docs/GLOSSARY.md:36-44`, `:748-760`). So a finger inside a Linux window is the window's.
+  (`GLOSSARY.md:36-44`, `:748-760`). So a finger inside a Linux window is the window's.
 - **Edge gestures**: a full-screen Linux window gives the launcher a finger that starts at the
   bottom edge to reveal extra keys (`LinuxWindowsController.java:2503-2529`).
 - **Focus and pane**: every first finger focuses the window and tells the pane host
@@ -100,7 +100,7 @@ the app.
   window has none of it, so there is no clash there.
 - **Workspace Trackpad mode** (decided, not built): one cursor over every window, moved by a finger
   anywhere, with Linux windows then getting pointer events; the bar, keyboard, border holds and
-  gaps stay direct (`docs/GLOSSARY.md:919-926`;
+  gaps stay direct (`GLOSSARY.md:919-926`;
   `project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md:371-460`). It claims the same
   touches as Touch mode while on.
 - Arbitration is by **who owns the touch-down**: the activity's carry first, then the view's
