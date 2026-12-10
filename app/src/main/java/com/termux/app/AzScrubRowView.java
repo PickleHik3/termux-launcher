@@ -487,8 +487,24 @@ public final class AzScrubRowView extends AppCompatTextView {
             && waveStrength > 0.01f
             && (activeTouchAlong >= 0f || lockedInlineLetter != null);
 
+        // Too few cells for every letter at a readable pitch: every few letters stand with a dot
+        // between, and the letters near the finger fan out to the pitch that reads (AzFold).
+        float readPitch = baseTextSize * 0.75f;
+        int fold = com.termux.app.launcher.az.AzFold.group(trackLength, visibleLetters.length, readPitch);
+        boolean folded = fold > 1;
+        boolean touching = folded && waveStrength > 0.01f && activeTouchAlong >= 0f;
+        float fingerSlot = touching ? anchorAlong / Math.max(1f, slot) - 0.5f : 0f;
+        float fanGain = touching ? clamp01(waveStrength) : 0f;
         for (int i = 0; i < visibleLetters.length; i++) {
             float along = letterCenterAlongPx(i);
+            float glyphAlpha = 1f;
+            if (folded) {
+                float offset = i - fingerSlot;
+                float fan = touching ? com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 0f;
+                glyphAlpha = com.termux.app.launcher.az.AzFold.standsAtRest(i, fold) ? 1f : fan;
+                if (glyphAlpha <= 0.02f) continue;
+                if (touching) along += com.termux.app.launcher.az.AzFold.shiftPx(offset, slot, readPitch * 1.2f) * fanGain;
+            }
             float distance = Math.abs(along - anchorAlong) / Math.max(1f, slot);
             float envelope = ScrubWave.envelope(distance);
             float waveLift = ScrubWave.lift(envelope) * waveAmplitude;
@@ -544,8 +560,32 @@ public final class AzScrubRowView extends AppCompatTextView {
                 }
             }
             letterOutlinePaint.setColor(outlineBase);
+            if (glyphAlpha < 1f) {
+                letterOutlinePaint.setAlpha(Math.round(Color.alpha(letterOutlinePaint.getColor()) * glyphAlpha));
+                letterPaint.setAlpha(Math.round(Color.alpha(letterPaint.getColor()) * glyphAlpha));
+            }
             canvas.drawText(glyph, x, baseline, letterOutlinePaint);
             canvas.drawText(glyph, x, baseline, letterPaint);
+        }
+        if (folded) drawFoldDots(canvas, fold, slot, baseColor, baseTextSize, readPitch, touching, fingerSlot, fanGain);
+    }
+
+    /** The dots standing for the folded letters between the standing ones, each easing out as the fan opens over it. */
+    private void drawFoldDots(Canvas canvas, int fold, float slot, int baseColor, float baseTextSize,
+                              float readPitch, boolean touching, float fingerSlot, float fanGain) {
+        letterPaint.setTextSize(baseTextSize);
+        applyLetterWeight(0f, false);
+        for (int i = 0; i < visibleLetters.length; i += fold) {
+            float dot = com.termux.app.launcher.az.AzFold.dotAfter(i, fold, visibleLetters.length);
+            if (Float.isNaN(dot)) continue;
+            float offset = dot - fingerSlot;
+            float alpha = touching ? 1f - com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 1f;
+            if (alpha <= 0.02f) continue;
+            float along = slot * (dot + 0.5f);
+            if (touching) along += com.termux.app.launcher.az.AzFold.shiftPx(offset, slot, readPitch * 1.2f) * fanGain;
+            letterPaint.setColor(baseColor);
+            letterPaint.setAlpha(Math.round(Color.alpha(baseColor) * alpha * 0.8f));
+            canvas.drawText("\u00B7", letterDrawX(along, 0f), letterDrawBaseline(along, 0f), letterPaint);
         }
     }
 

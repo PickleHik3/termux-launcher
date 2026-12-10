@@ -14382,6 +14382,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wantHost = lettersShown && edge != PlaceLayout.Edge.BOTTOM;
         // Under Terl at the bottom, the letters are a row of the bar's card (its own view).
         boolean joined = terlAzJoinsBar();
+        // Beside a rail the item runs down its column: the bar is docked on the rail's side, and
+        // the fan opens away from it.
+        if (joined && !wantHost && !tabShown && mControlBar != null && mControlBar.azItemVertical()) {
+            edge = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
+                mPreferences == null ? null : mPreferences.getTerlBarRailSide())
+                == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
+                ? PlaceLayout.Edge.LEFT : PlaceLayout.Edge.RIGHT;
+        }
         // Riding a row that is itself off the dock, the index is one of two bars on a shared
         // plank: its own capsule goes, the plank's glass is the one sheet under both of them.
         boolean onPlank = wantHost && mDock.offDockPlankElements(layout, edge).contains(Element.AZ);
@@ -19755,11 +19763,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private ResolvedArrangement underControlBar(@NonNull ResolvedArrangement arrangement) {
         if (mControlBar == null || mPreferences == null) return arrangement;
-        // Home's A–Z is Terl's own (home.az_edge, off by default), never v1's stored alphabets. At
-        // the bottom it is a row of the bar's card, not a row of the stack.
+        // Home's A–Z is the Dock layout's, never v1's stored alphabets: an item of the bar's card
+        // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
-        return arrangement.underControlBar(false,
-            terlAzJoinsBar() ? null : com.termux.app.place.TerlHomeAz.edgeOf(azPlace()));
+        return arrangement.underControlBar(false, terlAzJoinsBar() ? null : azSideEdge(azPlace()));
     }
 
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
@@ -19770,23 +19777,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
     }
 
+    /** The side column's edge for a layout place ({@code left} or {@code right}); null for any other. */
+    @Nullable
+    private static PlaceLayout.Edge azSideEdge(@NonNull String place) {
+        if (com.termux.app.controlbar.dock.AzEdgeMigration.LEFT.equals(place)) return PlaceLayout.Edge.LEFT;
+        if (com.termux.app.controlbar.dock.AzEdgeMigration.RIGHT.equals(place)) return PlaceLayout.Edge.RIGHT;
+        return null;
+    }
+
     /**
-     * Whether Home's A–Z joins the control bar's glass as a row of its card (Terl decisions
-     * 2026-11-28): Terl's A–Z stands at the bottom and the bar is a row there (portrait). Beside a
-     * rail the letters stay a row of the stack.
+     * Whether Home's A–Z is an item of the control bar's card: the layout holds it in the Dock (an
+     * item in any row, a column of the rail in landscape), not on a side of Home. The letters' view
+     * exists with the bar (installAzJoinedRow); the bar draws it over the item's cells.
      */
     private boolean terlAzJoinsBar() {
-        // The joined row exists only with the bar (installAzJoinedRow). A Home Dock layout on its
-        // grid, or one holding an A–Z strip, places the letters itself (ADR 0051), whatever
-        // home.az_edge says; the bar shows them exactly where the layout shows its A–Z row.
-        // A strip on a side of Home stands in the side column whatever the bar does.
-        PlaceLayout.Edge place = com.termux.app.place.TerlHomeAz.edgeOf(azPlace());
-        return mPreferences != null && mAzJoinedRowView != null
-            && place != PlaceLayout.Edge.LEFT && place != PlaceLayout.Edge.RIGHT
-            && ((mControlBar != null && mControlBar.azFollowsGrid()) || place == PlaceLayout.Edge.BOTTOM)
-            // The bar is a rail in landscape (ControlBarForm.of); read from the orientation, which
-            // the arrangement is resolved for, not from the bar's form, which a rotation sets later.
-            && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
+        return mPreferences != null && mAzJoinedRowView != null && azSideEdge(azPlace()) == null;
     }
 
     /**
@@ -19801,12 +19806,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         row.setVisibility(View.GONE);
         android.widget.RelativeLayout.LayoutParams params = new android.widget.RelativeLayout.LayoutParams(
             0, Math.round(com.termux.app.controlbar.ControlBarPlacement.AZ_ROW_DP * density));
+        // The bar sizes and places it over the item's cells (ControlBar#syncAzRowPosition); it is
+        // laid out at the bar's foot and moved from there.
         params.addRule(android.widget.RelativeLayout.ALIGN_LEFT, R.id.control_bar);
-        params.addRule(android.widget.RelativeLayout.ALIGN_RIGHT, R.id.control_bar);
         params.addRule(android.widget.RelativeLayout.ALIGN_BOTTOM, R.id.control_bar);
-        int side = Math.round(com.termux.app.controlbar.ControlBarView.SIDE_PAD_DP * density);
-        params.leftMargin = side;
-        params.rightMargin = side;
         params.bottomMargin = Math.round(com.termux.app.controlbar.ControlBarPlacement.PAD_DP * density);
         host.addView(row, host.indexOfChild(bottomStack), params);
         mAzJoinedRowView = row;

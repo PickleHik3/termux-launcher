@@ -1,8 +1,10 @@
 package com.termux.app.controlbar;
 
 import android.content.Context;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -902,24 +904,62 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncAzRow();
     }
 
-    /**
-     * How far the letters' view stands from where it is laid out (the card's foot), so it covers the
-     * strip's row wherever that stands in the grid; 0 when the strip is the last row, as it was.
-     */
-    private float azRowOffsetPx() {
-        float top = mView.azRowTopPx();
-        if (top < 0f || mView.getHeight() <= 0) return 0f;
-        float density = mView.getResources().getDisplayMetrics().density;
-        float footTop = mView.getHeight() - ControlBarPlacement.PAD_DP * density - mView.azBandPx();
-        return top - footTop;
+    /** Whether the letters' view stands over the item's cells: asked, placed, and the bar showing. */
+    private int azRowVisibility() {
+        if (!azRowAsked() || mView.azItem().isEmpty()) return View.GONE;
+        return mView.getVisibility() == View.VISIBLE ? View.VISIBLE
+            : mUnderSheet && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
     }
 
-    /** The strip's row was placed: the letters' view follows it. Written only when it moved. */
+    /** The size the letters' view was last asked for, px; written (and laid out) only when it changed. */
+    private int mAzRowW = -1;
+    private int mAzRowH = -1;
+    private boolean mAzRowSizePosted;
+
+    /**
+     * The item was placed: the letters' view stands over its cells, shows or hides with the bar,
+     * and moves with it. Position is written only when it moved; the size, which needs a layout
+     * of its own, is posted once when it changes (never from inside the bar's own layout).
+     */
     private void syncAzRowPosition() {
-        View row = mAzRow;
+        final View row = mAzRow;
         if (row == null) return;
-        float ty = mView.getTranslationY() + azRowOffsetPx();
+        int visibility = azRowVisibility();
+        if (row.getVisibility() != visibility) row.setVisibility(visibility);
+        RectF item = mView.azItem();
+        if (item.isEmpty()) {
+            // Not placed (or giving way): the view rides with the bar, hidden.
+            if (row.getTranslationY() != mView.getTranslationY()) row.setTranslationY(mView.getTranslationY());
+            return;
+        }
+        int w = Math.round(item.width());
+        int h = Math.round(item.height());
+        if ((w != mAzRowW || h != mAzRowH) && !mAzRowSizePosted) {
+            mAzRowSizePosted = true;
+            mView.post(() -> {
+                mAzRowSizePosted = false;
+                RectF at = mView.azItem();
+                ViewGroup.LayoutParams params = row.getLayoutParams();
+                if (at.isEmpty() || params == null) return;
+                mAzRowW = Math.round(at.width());
+                mAzRowH = Math.round(at.height());
+                if (params.width != mAzRowW || params.height != mAzRowH) {
+                    params.width = mAzRowW;
+                    params.height = mAzRowH;
+                    row.setLayoutParams(params);
+                }
+            });
+        }
+        float density = mView.getResources().getDisplayMetrics().density;
+        float foot = mView.getHeight() - ControlBarPlacement.PAD_DP * density - h;
+        float ty = mView.getTranslationY() + item.top - foot;
         if (row.getTranslationY() != ty) row.setTranslationY(ty);
+        if (row.getTranslationX() != item.left) row.setTranslationX(item.left);
+    }
+
+    /** Whether the item runs down a rail's column (its letters turn with it). */
+    public boolean azItemVertical() {
+        return mView.azItemVertical();
     }
 
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
@@ -989,8 +1029,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Whether the bar is asked to carry Home's A–Z as a row of its card: Home is in front and its
-     * layout shows the A–Z strip, where the letters stand. A rail still does not
-     * ({@link ControlBarPlacement#carriesAzRow}).
+     * layout shows the A–Z item, where the letters stand (a rail too: they run down its column).
      */
     public boolean azRowAsked() {
         return azRowAsked(mView.placedTyping());
@@ -1036,15 +1075,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean carried = carriesAzRow();
         float density = mView.getResources().getDisplayMetrics().density;
         mView.setAzBandPx(carried ? Math.round(ControlBarPlacement.AZ_ROW_DP * density) : 0);
-        View row = mAzRow;
-        if (row != null) {
-            int visibility = !carried ? View.GONE
-                : mView.getVisibility() == View.VISIBLE ? View.VISIBLE
-                : mUnderSheet && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
-            if (row.getVisibility() != visibility) row.setVisibility(visibility);
-            float ty = mView.getTranslationY() + azRowOffsetPx();
-            if (row.getTranslationY() != ty) row.setTranslationY(ty);
-        }
+        syncAzRowPosition();
         boolean follows = azFollowsGrid();
         if (follows != mAzFollowsGridSeen) {
             mAzFollowsGridSeen = follows;
@@ -1080,10 +1111,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard raised or lowered the bar under an open folder popup: it stays over the bar.
         followFolder();
         // Home's letters, a row of the card, move with it.
-        if (mAzRow != null) {
-            float rowTy = ty + azRowOffsetPx();
-            if (mAzRow.getTranslationY() != rowTy) mAzRow.setTranslationY(rowTy);
-        }
+        syncAzRowPosition();
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
     }
