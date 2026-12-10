@@ -47,13 +47,28 @@ public class DockEditorLookTest {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         LinearLayout controls = DockEditorLook.row(context, card, "Shows", true);
-        for (String word : new String[] {"Always", "Keyboard down", "Typing", "Top"}) {
+        for (String word : new String[] {"Always", "Keyboard down", "Typing", "On top"}) {
             DockEditorLook.chip(context, controls, word, false, v -> { });
         }
         LabelRow row = (LabelRow) card.getChildAt(0);
         card.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         return row;
+    }
+
+    /** Beside the label a segment's chips stay equal, as wide as the widest. */
+    @Test
+    public void aSegmentBesideItsLabelKeepsItsChipsEqual() {
+        LabelRow row = showsRow(4000);
+        assertTrue(row.oneRow());
+        LinearLayout controls = null;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            if (row.getChildAt(i) instanceof LinearLayout) controls = (LinearLayout) row.getChildAt(i);
+        }
+        int first = controls.getChildAt(0).getMeasuredWidth();
+        for (int i = 1; i < controls.getChildCount(); i++) {
+            assertTrue(Math.abs(controls.getChildAt(i).getMeasuredWidth() - first) <= 1);
+        }
     }
 
     @Test
@@ -73,8 +88,10 @@ public class DockEditorLookTest {
         assertTrue(controls != null && controls.getChildCount() == 4);
         for (int i = 0; i < controls.getChildCount(); i++) {
             TextView chip = (TextView) controls.getChildAt(i);
+            // Measured at the chips' full 14 sp, so a chip autosize shrank still fails.
             android.graphics.Paint paint = new android.graphics.Paint(chip.getPaint());
-            paint.setTextSize(chip.getTextSize());
+            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14,
+                chip.getResources().getDisplayMetrics()));
             float needs = paint.measureText(chip.getText().toString()) + chip.getPaddingLeft() + chip.getPaddingRight();
             assertTrue(chip.getText() + " needs " + needs + " has " + chip.getMeasuredWidth(),
                 chip.getMeasuredWidth() + 0.5f >= needs);

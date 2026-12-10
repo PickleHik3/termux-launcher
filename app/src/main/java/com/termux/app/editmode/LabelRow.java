@@ -62,7 +62,7 @@ public final class LabelRow extends ViewGroup {
      * The width a segment wants beside its label: every chip as wide as the widest chip's text at
      * {@code textPx} with {@code sidePx} on each side (at least {@code leastChipPx}), so the chips
      * stay equal and none shrinks its words. Wider than the room beside the label, the segment goes
-     * under it and shares the full width. {@code paint} is the caller's, kept so a measure makes none.
+     * under it and its chips share the full width by their words' widths. {@code paint} is the caller's, kept so a measure makes none.
      */
     public static int segmentNaturalPx(@NonNull ViewGroup segment, @NonNull android.graphics.Paint paint,
                                        float textPx, int sidePx, int leastChipPx) {
@@ -91,6 +91,29 @@ public final class LabelRow extends ViewGroup {
         return widthPx > 0 && (long) labelPx + gapPx + controlsPx <= widthPx;
     }
 
+    /**
+     * How a segment's chips share their width: equally on the label's row (each as wide as the
+     * widest, which {@link #segmentNaturalPx} gave room for), and under the label by their words'
+     * widths, so a long word keeps its size beside short ones. Only weights change, read by the
+     * segment's own measure that follows, so nothing is requested again.
+     */
+    private void shareBy(boolean words) {
+        if (!(mControls instanceof android.widget.LinearLayout)) return;
+        android.widget.LinearLayout segment = (android.widget.LinearLayout) mControls;
+        for (int i = 0; i < segment.getChildCount(); i++) {
+            View child = segment.getChildAt(i);
+            if (!(child instanceof android.widget.TextView)
+                || !(child.getLayoutParams() instanceof android.widget.LinearLayout.LayoutParams)) continue;
+            android.widget.LinearLayout.LayoutParams params = (android.widget.LinearLayout.LayoutParams) child.getLayoutParams();
+            if (params.width != 0 || params.weight <= 0f) continue;
+            android.widget.TextView chip = (android.widget.TextView) child;
+            params.weight = words
+                ? Math.max(1f, chip.getPaint().measureText(String.valueOf(chip.getText()))
+                    + chip.getPaddingLeft() + chip.getPaddingRight())
+                : 1f;
+        }
+    }
+
     /** Whether the controls stand on the label's row, as last measured. */
     public boolean oneRow() {
         return mOneRow;
@@ -107,6 +130,7 @@ public final class LabelRow extends ViewGroup {
         mOneRow = !bounded || fitsOneRow(mLabel.getMeasuredWidth(), controlsWidth, mGapPx, inner);
         int width;
         int height;
+        if (mNatural != null) shareBy(!mOneRow);
         if (mOneRow) {
             if (mNatural != null) {
                 mControls.measure(MeasureSpec.makeMeasureSpec(controlsWidth, MeasureSpec.EXACTLY), free);

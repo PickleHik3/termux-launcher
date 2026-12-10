@@ -240,11 +240,9 @@ final class DockEditorLook {
         chip.setContentDescription(label);
         chip.setOnClickListener(click);
         dressChip(chip, chosen);
-        // Segment chips share the row by their words' widths, not equally, so a long word
-        // ("Keyboard down") is not shrunk while a short one has room to spare.
-        float share = chip.getPaint().measureText(label.toString()) + 2f * dp(context, side);
+        // Segment chips share the row: LabelRow decides how (equal beside the label, by word under it).
         LinearLayout.LayoutParams params = segment
-            ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), Math.max(1f, share))
+            ? new LinearLayout.LayoutParams(0, dp(context, TOUCH_DP), 1f)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(context, TOUCH_DP));
         params.rightMargin = dp(context, 4);
         // A word shrinks to its room, at any font scale; segment chips may shrink further.
