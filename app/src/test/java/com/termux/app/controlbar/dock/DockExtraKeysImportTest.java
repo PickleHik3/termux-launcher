@@ -31,7 +31,7 @@ public class DockExtraKeysImportTest {
     }
 
     private static DockLayouts shipped() {
-        return DockLayoutDefaults.shipped(true, false, false);
+        return DockLayoutDefaults.shipped(false, false, false);
     }
 
     private static DockLayout terminal(DockExtraKeysImport.Result result) {
@@ -295,7 +295,9 @@ public class DockExtraKeysImportTest {
 
     @Test
     public void linkedLinuxAppsStaysLinkedAndHomeIsUntouched() throws Exception {
-        DockLayouts before = shipped();
+        // The shipped Linux apps is its own layout, so link it by hand.
+        DockLayouts own = shipped();
+        DockLayouts before = DockLayouts.linked(own.of(DockLayoutKind.HOME), own.of(DockLayoutKind.TERMINAL));
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(before, info(STOCK), null);
         assertTrue(result.layouts().isLinked());
         assertEquals(before.of(DockLayoutKind.HOME), result.layouts().of(DockLayoutKind.HOME));

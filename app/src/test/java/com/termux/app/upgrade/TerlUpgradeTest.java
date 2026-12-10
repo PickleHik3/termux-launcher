@@ -100,7 +100,7 @@ public class TerlUpgradeTest {
 
         store.edit().remove(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE)
             .putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, true).commit();
-        assertEquals(TERMUX_APP.TERL_BAR_STATUS_DOCK, prefs.getTerlBarStatusPlace());
+        assertEquals(TERMUX_APP.TERL_BAR_STATUS_TOP, prefs.getTerlBarStatusPlace());
 
         // A chosen place wins over the old switch.
         store.edit().putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.TERL_BAR_STATUS_TOP)

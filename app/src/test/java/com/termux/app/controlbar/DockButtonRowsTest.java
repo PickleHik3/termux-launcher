@@ -74,40 +74,6 @@ public class DockButtonRowsTest {
     }
 
     @Test
-    public void homeWithoutPinnedAppsKeepsOneCopyOfItsTools() {
-        com.termux.app.controlbar.dock.DockLayouts derived = com.termux.app.controlbar.dock.DockShippedLayouts
-            .derive(true, false, "drawer,navigation,search", null, null);
-        DockLayout home = derived.of(DockLayoutKind.HOME);
-        boolean blockless = false;
-        for (DockRow row : home.rows()) if (!row.holdsBlock() && !row.itemsOf(0).isEmpty()) blockless = true;
-        assertTrue("the derived Home holds a row of tools alone", blockless);
-        DockButtonRows rows = DockButtonRows.of(home, home);
-        assertSame(DockButtonRows.NONE, rows);
-        assertEquals(0f, rows.heightDp(false), 0f);
-        assertEquals(0f, rows.heightDp(true), 0f);
-        // The user's Home that keeps it and adds a key row draws the key row alone.
-        List<DockRow> list = new ArrayList<>(home.rows());
-        list.add(keyRow(DockRow.Show.TYPING));
-        DockButtonRows mine = DockButtonRows.of(DockLayout.of(list), home);
-        assertEquals(0, mine.count(false));
-        assertEquals(1, mine.count(true));
-        assertEquals(44f, mine.heightDp(true), 0f);
-    }
-
-    @Test
-    public void anEmptyDerivedRowAddsNothing() {
-        com.termux.app.controlbar.dock.DockLayouts derived =
-            com.termux.app.controlbar.dock.DockShippedLayouts.derive(false, false, "-", "-", "-");
-        for (DockLayoutKind kind : DockLayoutKind.values()) {
-            DockButtonRows rows = DockButtonRows.of(derived.of(kind), derived.of(kind));
-            assertEquals(0f, rows.heightDp(false), 0f);
-            assertEquals(0f, rows.heightDp(true), 0f);
-        }
-        DockRow empty = DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList());
-        assertFalse(DockButtonRows.isButtonRow(empty, null));
-    }
-
-    @Test
     public void aUserRowOfKeysAndToolsIsDrawn() {
         // esc tab (new mouse): two keys and a pill of two tools, under Terminal's shipped row.
         DockLayout terminal = DockLayoutDefaults.terminal();

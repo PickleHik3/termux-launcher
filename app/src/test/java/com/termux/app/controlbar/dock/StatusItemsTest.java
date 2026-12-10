@@ -37,7 +37,7 @@ public class StatusItemsTest {
         DockLayout old = home(DockTestKit.block(DockBlock.STATUS, 0, 10));
         List<DockItem> items = StatusItems.split(old, StatusItems.SHIPPED_READINGS).rows().get(0).itemsOf(0);
         assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY,
-            DockBlock.WEATHER, DockBlock.BATTERY), blocks(items));
+            DockBlock.WEATHER), blocks(items));
         // Nothing overlaps and nothing leaves the row; the readings end where the Status ended.
         int end = 0;
         for (DockItem item : items) {
@@ -51,6 +51,7 @@ public class StatusItemsTest {
     @Test
     public void aReadingsClusterBecomesOneCellPerReadingShownAtItsEnd() {
         DockLayout old = home(DockTestKit.block(DockBlock.PLACE, 0, 2), DockTestKit.block(DockBlock.READINGS, 5, 5));
+        // An older cluster carries the user's Battery, though Battery no longer ships.
         List<DockItem> items = StatusItems.split(old, Arrays.asList(DockBlock.CPU, DockBlock.BATTERY))
             .rows().get(0).itemsOf(0);
         assertEquals(Arrays.asList(DockTestKit.block(DockBlock.PLACE, 0, 2), DockTestKit.block(DockBlock.CPU, 8, 1),
@@ -59,9 +60,9 @@ public class StatusItemsTest {
 
     @Test
     public void aClusterTooNarrowForItsReadingsDropsNowPlayingThenTheFirstOnes() {
-        DockLayout old = home(DockTestKit.block(DockBlock.READINGS, 7, 3));
+        DockLayout old = home(DockTestKit.block(DockBlock.READINGS, 8, 2));
         List<DockItem> items = StatusItems.split(old, ALL).rows().get(0).itemsOf(0);
-        assertEquals(Arrays.asList(DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY), blocks(items));
+        assertEquals(Arrays.asList(DockBlock.WEATHER, DockBlock.BATTERY), blocks(items));
         assertEquals(10, items.get(items.size() - 1).end());
     }
 

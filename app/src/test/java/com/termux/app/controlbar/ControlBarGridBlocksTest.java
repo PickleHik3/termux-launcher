@@ -217,7 +217,8 @@ public class ControlBarGridBlocksTest {
     @Test public void theTerminalLayoutHoldingTheDeckShowsPinsWithTheirDots() {
         pins(3, "app1");
         view.setQuickReplyEnabled(true);
-        DockLayout terminal = DockLayoutDefaults.terminal();
+        // A Workspace row holding the place chip (the Terminal only set's), the pins in the row under it.
+        DockLayout terminal = DockLayoutDefaults.terminalOnlyRow();
         List<DockRow> rows = new ArrayList<>(terminal.rows());
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
         show(rows, terminal, ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
@@ -273,47 +274,6 @@ public class ControlBarGridBlocksTest {
         RectF pill = view.mButtonPills.get(0);
         assertEquals(cellFrom(0), pill.left, 0.5f);
         assertEquals(cellFrom(9), pill.right, 0.5f);
-    }
-
-    /**
-     * Home's shipped rows moved onto the grid unchanged (only a row's page mark differs): the grid
-     * stands every part within this many px of the fixed rows' (its cells are not the fixed rows'
-     * packing). Measured 2026-12-03 at 388 px, mdpi: 14.2 px, the first mark (the marks start at
-     * their span, not after the chip's own width) and Navigation and Search (a cell of the row
-     * across, the row's height down, not a 40 px tool square).
-     */
-    private static final float GRID_TOLERANCE_PX = 15f;
-
-    @Test public void homesShippedRowsOnTheGridStayCloseToTheFixedRows() {
-        pins(4);
-        DockLayout shipped = DockLayoutDefaults.home(true, false, false);
-        show(new ArrayList<>(shipped.rows()), shipped, ControlBarFront.home(3, 0));
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
-        RectF[] fixed = parts();
-        List<DockRow> rows = new ArrayList<>();
-        DockRow status = shipped.rows().get(0);
-        rows.add(DockRow.of(status.show(), false, status.itemsOf(0)));
-        rows.add(shipped.rows().get(1));
-        show(rows, shipped, ControlBarFront.home(3, 0));
-        assertEquals(DockPlacement.Case.CHANGED, view.placement());
-        // The same thickness: one owner of the rows' heights.
-        assertEquals(ControlBarPlacement.HOME_HEIGHT_DP, view.layoutDp(false), 0f);
-        RectF[] grid = parts();
-        float worst = 0f;
-        String[] names = {"chip", "reading", "first mark", "first pin", "navigation", "search"};
-        StringBuilder report = new StringBuilder();
-        for (int i = 0; i < fixed.length; i++) {
-            // On the grid the chip fills its cells, the marks start at theirs and each reading
-            // stands in a cell of its own: none is the fixed rows' status line.
-            if (i <= 2) continue;
-            float d = Math.max(Math.max(Math.abs(fixed[i].left - grid[i].left), Math.abs(fixed[i].right - grid[i].right)),
-                Math.max(Math.abs(fixed[i].top - grid[i].top), Math.abs(fixed[i].bottom - grid[i].bottom)));
-            report.append(names[i]).append(' ').append(fixed[i]).append(" -> ").append(grid[i])
-                .append(" d=").append(d).append('\n');
-            worst = Math.max(worst, d);
-        }
-        System.out.println("grid vs fixed rows:\n" + report + "worst " + worst);
-        assertTrue(report.toString(), worst <= GRID_TOLERANCE_PX);
     }
 
     /**

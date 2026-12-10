@@ -482,7 +482,16 @@ public class ControlBarEditorStageTest {
      */
     @Test
     public void everyToolCarriesTheShapeTheDockDrawsForIt() {
-        DockLayout home = DockLayoutDefaults.home(true, true, false);
+        // The shipped Home holds no pill, so the apps row is set by hand: the drawer, the apps, one pill of two.
+        DockLayout shipped = DockLayoutDefaults.home(true, true, false);
+        List<DockItem> held = new ArrayList<>();
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))), 0));
+        held.add(DockItem.block(DockBlock.PINNED_APPS, 1, 7));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))), 8, 1, 1));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 9, 1, 1));
+        List<DockRow> heldRows = new ArrayList<>(shipped.rows());
+        heldRows.set(1, DockRow.of(DockRow.Show.ALWAYS, true, held));
+        DockLayout home = shipped.withRows(heldRows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();

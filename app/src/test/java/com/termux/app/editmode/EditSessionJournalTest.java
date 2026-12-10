@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -42,7 +44,10 @@ public class EditSessionJournalTest {
     }
 
     private static final class Dock {
-        final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        // The Terminal as one row with room to add keys: the shipped rows fill their cells.
+        final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false).with(T, DockLayout.of(java.util.Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, java.util.Collections.singletonList(
+                DockItem.button(DockButton.of(DockAct.key("home")), 0))))));
         DockLayouts live = shipped;
         boolean refuse;
         final DockEditSession session = new DockEditSession(shipped, shipped,

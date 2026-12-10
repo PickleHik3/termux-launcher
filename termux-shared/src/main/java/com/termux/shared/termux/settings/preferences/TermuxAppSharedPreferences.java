@@ -1202,7 +1202,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 || TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)
                 ? place : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK;
         }
-        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK
+        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_TOP
             : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
         if (mSharedPreferences != null) {
             mSharedPreferences.edit()

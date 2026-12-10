@@ -30,7 +30,7 @@ public final class StatusItems {
 
     /** The readings a shipped row holds after the chip and the marks. */
     static final List<DockBlock> SHIPPED_READINGS = Collections.unmodifiableList(java.util.Arrays.asList(
-        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY));
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER));
 
     /** The item that shows {@code kind}, as the bar's reading slot names its readings. */
     @NonNull
@@ -190,16 +190,20 @@ public final class StatusItems {
     }
 
     /**
-     * The readings an older cluster becomes: the shipped four that are in {@code shown}, in the
-     * shipped order. Now playing showed only while something played and is two cells wide, so it
+     * The readings an older cluster becomes: the four it could carry that are in {@code shown}, in
+     * the order it shipped them. Now playing showed only while something played and is two cells wide, so it
      * is left on the table.
      */
     @NonNull
     private static List<DockBlock> carried(@NonNull List<DockBlock> shown) {
-        List<DockBlock> out = new ArrayList<>(SHIPPED_READINGS.size());
-        for (DockBlock block : SHIPPED_READINGS) if (shown.contains(block)) out.add(block);
+        List<DockBlock> out = new ArrayList<>(CLUSTER_READINGS.size());
+        for (DockBlock block : CLUSTER_READINGS) if (shown.contains(block)) out.add(block);
         return out;
     }
+
+    /** The four readings an older cluster could carry, in the order it shipped them: a user's Battery stays theirs. */
+    private static final List<DockBlock> CLUSTER_READINGS = Collections.unmodifiableList(java.util.Arrays.asList(
+        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY));
 
     private static int cells(@NonNull List<DockBlock> blocks) {
         int cells = 0;

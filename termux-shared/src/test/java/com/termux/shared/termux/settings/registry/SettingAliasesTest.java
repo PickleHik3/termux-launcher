@@ -32,11 +32,11 @@ public class SettingAliasesTest {
     }
 
     @Test
-    public void onAFreshInstallTheAliasFollowsTheOldSwitchAndLandsInTheDock() {
+    public void onAFreshInstallTheAliasFollowsTheOldSwitchAndLandsOnTop() {
         store.putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, false);
         assertEquals("false", registry.get("bar.reading"));
         registry.set("bar.reading", "true");
-        assertEquals("dock", registry.get("bar.status_place"));
+        assertEquals("top", registry.get("bar.status_place"));
     }
 
     @Test

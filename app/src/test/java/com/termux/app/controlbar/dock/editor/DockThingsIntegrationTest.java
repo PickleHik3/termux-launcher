@@ -434,19 +434,23 @@ public class DockThingsIntegrationTest {
     /** Home's top row is a row of its board: a status item moves onto it and a button is refused there. */
     @Test
     public void statusItemsMoveOntoTheTopRowAndButtonsDoNot() {
-        open();
+        // The shipped Home holds its status on top; start from one with its status in the Dock.
+        store(DockLayouts.linked(com.termux.app.controlbar.dock.StatusItems.withTopRow(
+            com.termux.app.controlbar.dock.DockLayoutDefaults.home(true, false, false)),
+            keys("a", "b", null, "c")));
+        openAsStored();
         things.arrange(true, null);
         controller().chooseKind(DockLayoutKind.HOME);
         DockLayout home = controller().layout();
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         assertEquals("held last", home.rows().size() - 1, top);
         assertTrue(com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty());
-        DockEdit.Spot battery = DockEdit.Spot.of(0, 0, 9);
-        assertEquals(DockBlock.BATTERY, controller().itemAt(battery).block());
-        assertTrue(controller().move(battery, new DockEditorGestures.Drop(top, 0, 9)));
+        DockEdit.Spot weather = DockEdit.Spot.of(0, 0, 9);
+        assertEquals(DockBlock.WEATHER, controller().itemAt(weather).block());
+        assertTrue(controller().move(weather, new DockEditorGestures.Drop(top, 0, 9)));
         List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
         assertEquals(1, held.size());
-        assertEquals(DockBlock.BATTERY, held.get(0).block());
+        assertEquals(DockBlock.WEATHER, held.get(0).block());
         // A button tapped in the table lands in the Dock, and cannot be moved up there.
         AddItem esc = tableItem("key:esc");
         assertNotNull(esc);

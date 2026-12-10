@@ -10,6 +10,8 @@ import androidx.annotation.NonNull;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -25,7 +27,10 @@ public class DockEditSessionTest {
 
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
-    private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+    /** The shipped sets with the Terminal as one row with room to add keys: the shipped rows fill theirs. */
+    private final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false).with(T, DockLayout.of(java.util.Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, java.util.Collections.singletonList(
+                DockItem.button(DockButton.of(DockAct.key("home")), 0))))));
     private final List<DockLayouts> saved = new ArrayList<>();
     private boolean refuse;
     private DockLayouts live = shipped;
