@@ -656,4 +656,22 @@ public class DockEditTest {
             }
         }
     }
+
+    @Test
+    public void theAppsRowsAzSwitchSeesAnAzItemThatSharesARow() {
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockRow shared = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
+            DockItem.block(DockBlock.PINNED_APPS, 0, cells - 3),
+            DockItem.block(DockBlock.AZ, cells - 3, 3)));
+        DockLayouts layouts = DockLayouts.linked(layout(shared), DockLayoutDefaults.terminal());
+        DockLayoutKind home = DockLayoutKind.HOME;
+        assertTrue(DockEdit.hasAzStrip(layouts.of(home), 0));
+        // Turning it on with one standing changes nothing; turning it off takes the item away.
+        DockEdit.Result on = DockEdit.setAzStrip(layouts, home, 0, true);
+        assertTrue(on.isOk());
+        assertEquals(layouts.of(home), on.layouts().of(home));
+        DockLayouts off = ok(DockEdit.setAzStrip(layouts, home, 0, false));
+        assertFalse(DockEdit.hasAzStrip(off.of(home), 0));
+        assertTrue(off.of(home).rows().get(0).holds(DockBlock.PINNED_APPS));
+    }
 }

@@ -1046,16 +1046,20 @@ public final class DockEdit {
         return row.isEmpty() && !row.hasTrim();
     }
 
-    /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */
+    /**
+     * Whether the layout holds the A-Z anywhere: a row of its own, an item beside others, or the
+     * side row. The Apps row's A–Z option reads this, so it is on wherever the letters stand.
+     */
     public static boolean hasAzStrip(@NonNull DockLayout layout, int appsRow) {
-        int under = appsRow + 1;
-        return appsRow >= 0 && under < layout.rows().size() && layout.rows().get(under).holdsOnlyAz();
+        if (appsRow < 0) return false;
+        for (DockRow row : layout.rows()) if (row.holds(DockBlock.AZ)) return true;
+        return false;
     }
 
     /**
-     * The Apps row's A–Z option: on puts the A-Z strip right under row {@code appsRow} (a strip
-     * standing anywhere else moves there), shown as that row is; off takes the strip under it away.
-     * Refused when the row holds no Pinned apps.
+     * The Apps row's A–Z option: on puts an A-Z strip right under row {@code appsRow}, shown as
+     * that row is, and is a no-op when the layout already holds one anywhere (one A-Z per layout);
+     * off takes every A-Z in the layout away. Refused when the row holds no Pinned apps.
      */
     @NonNull
     public static Result setAzStrip(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, int appsRow,
@@ -1068,16 +1072,30 @@ public final class DockEdit {
         if (hasAzStrip(layout, appsRow) == on) return Result.ok(layouts, null);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         if (on) {
-            int index = appsRow;
-            for (int i = rows.size() - 1; i >= 0; i--) {
-                if (!rows.get(i).holdsOnlyAz()) continue;
-                rows.remove(i);
-                if (i < index) index--;
-            }
-            rows.add(index + 1, DockRow.of(apps.show(), true,
+            rows.add(appsRow + 1, DockRow.of(apps.show(), true,
                 Collections.singletonList(DockItem.block(DockBlock.AZ, 0, layout.cells()))));
         } else {
-            rows.remove(appsRow + 1);
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                DockRow row = rows.get(i);
+                if (!row.holds(DockBlock.AZ)) continue;
+                if (row.holdsOnlyAz()) {
+                    rows.remove(i);
+                    continue;
+                }
+                DockRow kept = row;
+                for (int page = 0; page < row.pageCount(); page++) {
+                    List<DockItem> items = new ArrayList<>(row.itemsOf(page));
+                    boolean changed = false;
+                    for (int k = items.size() - 1; k >= 0; k--) {
+                        if (items.get(k).block() == DockBlock.AZ) {
+                            items.remove(k);
+                            changed = true;
+                        }
+                    }
+                    if (changed) kept = kept.withPage(page, items);
+                }
+                rows.set(i, kept);
+            }
         }
         return check(layouts.with(kind, layout.withRows(rows)), null);
     }
