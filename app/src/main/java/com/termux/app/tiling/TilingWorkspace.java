@@ -24,6 +24,12 @@ public final class TilingWorkspace {
     @Nullable String savedId;
     @Nullable TilingWindow focused;
     int number;
+    /**
+     * Whether this is the Display place (ADR 0055): a stop of its own that stands among the
+     * Workspaces, moves like one and is named Display, never numbered. The stack keeps it while it
+     * is empty and opens no window into it.
+     */
+    boolean display;
     /** Who it is across renumbering and copies of the stack; never 0. See {@link #uid()}. */
     long uid = nextUid();
 
@@ -90,6 +96,11 @@ public final class TilingWorkspace {
     @Nullable
     public TilingWindow focusedWindow() {
         return focused;
+    }
+
+    /** Whether this is the Display place rather than a Workspace. */
+    public boolean isDisplayPlace() {
+        return display;
     }
 
     public boolean isEmpty() {

@@ -127,12 +127,73 @@ public final class TilingStack {
     }
 
     /**
-     * How many Workspaces the user can move between: those holding windows, or 1 when none does
-     * (Workspace 1, empty, with the add button). The empty one waiting at the end is not among
-     * them; a window opened into it makes it one.
+     * How many Workspaces the user can move between, the Display place counted among them: those
+     * holding windows. The empty one waiting at the end is not among them (a window opened into it
+     * makes it one) unless none holds windows: then it is Workspace 1, empty, with the add button.
      */
     public int reachableCount() {
-        return Math.max(1, workspaces.size() - 1);
+        int beforeWaiting = workspaces.size() - 1;
+        for (int i = 0; i < beforeWaiting; i++) if (!workspaces.get(i).isEmpty()) return beforeWaiting;
+        return beforeWaiting + 1;
+    }
+
+    // ---- the Display place (ADR 0055) ------------------------------------------------------------
+
+    /** The Display place's number (its level), or 0 when there is none: none until the user adds it. */
+    public int displayPlaceNumber() {
+        for (int i = 0; i < workspaces.size(); i++) if (workspaces.get(i).display) return i + 1;
+        return 0;
+    }
+
+    /** Whether {@code number} is the Display place. */
+    public boolean isDisplayPlace(int number) {
+        TilingWorkspace workspace = workspace(number);
+        return workspace != null && workspace.display;
+    }
+
+    /**
+     * The number Workspace {@code number} is shown with: the Display place takes none, so the
+     * Workspaces after it keep theirs. 0 for the Display place itself.
+     */
+    public int shownNumber(int number) {
+        int display = displayPlaceNumber();
+        if (display == 0 || number < display) return number;
+        return number == display ? 0 : number - 1;
+    }
+
+    /** The number of the Workspace shown as 1 (the first that is not the Display place): home's Workspace. */
+    public int workspaceOneNumber() {
+        return displayPlaceNumber() == 1 ? 2 : 1;
+    }
+
+    /**
+     * Adds the Display place at {@code number}, the Workspaces from there on moving one down;
+     * a number past the last Workspace puts it just before the waiting one. The place in front
+     * stays. Its number, or 0 when there is one already.
+     */
+    public int addDisplayPlace(int number) {
+        if (displayPlaceNumber() != 0) return 0;
+        int at = Math.max(1, Math.min(number, workspaces.size()));
+        TilingWorkspace front = current >= 0 && current < workspaces.size() ? workspaces.get(current) : null;
+        TilingWorkspace place = new TilingWorkspace();
+        place.display = true;
+        workspaces.add(at - 1, place);
+        if (front != null) current = workspaces.indexOf(front);
+        normalize();
+        return displayPlaceNumber();
+    }
+
+    /**
+     * Takes the Display place away; nothing closes: a window it holds stays where it stood, in an
+     * ordinary Workspace. In front, the view lands as when a Workspace goes ({@link #normalize}).
+     * False when there is none.
+     */
+    public boolean removeDisplayPlace() {
+        int number = displayPlaceNumber();
+        if (number == 0) return false;
+        workspaces.get(number - 1).display = false;
+        normalize();
+        return true;
     }
 
     /**
@@ -251,6 +312,8 @@ public final class TilingStack {
      */
     public long open(@NonNull WindowSpec spec) {
         if (current < 0) current = workspaces.size() - 1;
+        // The Display place holds no window of its own yet: one opened there starts a Workspace.
+        else if (workspaces.get(current).display) setCurrent(workspaces.size() - 1);
         return openIn(current(), spec, false);
     }
 
@@ -307,7 +370,7 @@ public final class TilingStack {
      */
     public boolean moveWindow(long id, @NonNull Place place) {
         TilingWindow window = window(id);
-        if (window == null) return false;
+        if (window == null || (!place.isHome() && isDisplayPlace(place.workspaceNumber()))) return false;
         TilingWorkspace target = place.isHome() ? null : workspaceOrWaiting(place.workspaceNumber());
         if (target != null && target.windows().contains(window)) return false;
         detach(window);
@@ -670,8 +733,9 @@ public final class TilingStack {
     /** The home press: goes to Home, or to Workspace 1 when there is no Home. */
     public boolean home() {
         if (homeFloats.isEmpty()) {
-            if (current == 0) return false;
-            setCurrent(0);
+            int one = workspaceOneNumber() - 1;
+            if (current == one) return false;
+            setCurrent(one);
             return true;
         }
         if (current < 0) return false;
@@ -685,6 +749,7 @@ public final class TilingStack {
      */
     public boolean homePress(@Nullable HomePlacePolicy.StartIn startIn) {
         Place target = HomePlacePolicy.homePress(startIn, !homeFloats.isEmpty(), homePage);
+        if (!target.isHome()) target = Place.workspace(workspaceOneNumber());
         return !target.equals(current()) && goTo(target);
     }
 
@@ -734,7 +799,7 @@ public final class TilingStack {
     /** Names Workspace {@code number}; a blank name clears it. The name stays as numbers change. */
     public boolean renameWorkspace(int number, @Nullable String name) {
         TilingWorkspace workspace = workspace(number);
-        if (workspace == null) return false;
+        if (workspace == null || workspace.display) return false;
         String trimmed = name == null ? "" : name.trim();
         workspace.name = trimmed.isEmpty() ? null : trimmed;
         return true;
@@ -746,7 +811,7 @@ public final class TilingStack {
      */
     public boolean setSavedId(int number, @Nullable String id) {
         TilingWorkspace workspace = workspace(number);
-        if (workspace == null) return false;
+        if (workspace == null || workspace.display) return false;
         workspace.savedId = id;
         return true;
     }
@@ -977,9 +1042,8 @@ public final class TilingStack {
                 stack.current = Math.max(0, number - 1);
             }
             stack.normalize();
-            // A save that left the empty Workspace at the end in front comes back on the last with windows.
-            if (stack.current >= 0 && stack.workspaces.size() > 1 && stack.current == stack.workspaces.size() - 1)
-                stack.current = stack.workspaces.size() - 2;
+            // A save that left the empty Workspace at the end in front comes back on the last place reachable.
+            if (stack.current >= stack.reachableCount()) stack.current = stack.reachableCount() - 1;
             return stack;
         } catch (SavedFormException e) {
             throw e;
@@ -996,7 +1060,7 @@ public final class TilingStack {
     @Nullable
     public JSONObject workspaceToJson(int number) {
         TilingWorkspace workspace = workspace(number);
-        if (workspace == null || workspace.isEmpty()) return null;
+        if (workspace == null || workspace.isEmpty() || workspace.display) return null;
         try {
             return workspaceJson(workspace);
         } catch (JSONException e) {
@@ -1028,6 +1092,7 @@ public final class TilingStack {
         if (workspace.isEmpty()) return ids;
         // A copy of a Workspace is a Workspace of its own, whatever the saved form named.
         workspace.uid = TilingWorkspace.nextUid();
+        workspace.display = false;
         int at = workspaces.size() - 1;
         workspaces.add(at, workspace);
         // The waiting Workspace in front is now the added one's place: the copy is in front.
@@ -1045,11 +1110,19 @@ public final class TilingStack {
         TilingWorkspace front = current >= 0 && current < workspaces.size() ? workspaces.get(current) : null;
         int frontIndex = current;
         List<TilingWorkspace> old = new ArrayList<>(workspaces);
-        TilingWorkspace waiting = !workspaces.isEmpty() && workspaces.get(workspaces.size() - 1).isEmpty()
-            ? workspaces.get(workspaces.size() - 1) : new TilingWorkspace();
+        TilingWorkspace last = workspaces.isEmpty() ? null : workspaces.get(workspaces.size() - 1);
+        TilingWorkspace waiting = last != null && last.isEmpty() && !last.display ? last : new TilingWorkspace();
         List<TilingWorkspace> kept = new ArrayList<>();
+        boolean displayKept = false;
         for (int i = 0; i < workspaces.size(); i++) {
             TilingWorkspace workspace = workspaces.get(i);
+            // One Display place at most, kept while empty; a second is an ordinary Workspace.
+            if (workspace.display && displayKept) workspace.display = false;
+            if (workspace.display) {
+                displayKept = true;
+                kept.add(workspace);
+                continue;
+            }
             if (workspace.isEmpty()) continue;
             kept.add(workspace);
         }
@@ -1095,7 +1168,8 @@ public final class TilingStack {
     @NonNull
     private TilingWorkspace workspaceOrWaiting(int number) {
         TilingWorkspace workspace = workspace(number);
-        return workspace != null ? workspace : workspaces.get(workspaces.size() - 1);
+        // The Display place opens no window into itself yet: it goes to the waiting Workspace.
+        return workspace != null && !workspace.display ? workspace : workspaces.get(workspaces.size() - 1);
     }
 
     /** Where {@link #attachTo} puts a tile: last, or just after the focused window's tile. */
@@ -1331,6 +1405,7 @@ public final class TilingStack {
     private static JSONObject workspaceJson(@NonNull TilingWorkspace workspace) throws JSONException {
         JSONObject json = new JSONObject();
         json.put("uid", workspace.uid);
+        if (workspace.display) json.put("display", true);
         if (workspace.name != null) json.put("name", workspace.name);
         if (workspace.savedId != null) json.put("savedId", workspace.savedId);
         json.put("layout", workspace.layout.key);
@@ -1386,6 +1461,7 @@ public final class TilingStack {
             workspace.uid = uid;
             TilingWorkspace.noteUid(uid);
         }
+        workspace.display = object.optBoolean("display", false);
         workspace.name = object.has("name") ? object.optString("name", null) : null;
         workspace.savedId = object.has("savedId") ? object.optString("savedId", null) : null;
         String layoutKey = object.optString("layout", null);
