@@ -1620,7 +1620,7 @@ public class DockEditorControllerTest {
         controller.open();
         DockLayout home = controller.layout();
         int rows = home.rows().size();
-        assertTrue("the A-Z strip is the bottom row", home.rows().get(rows - 1).isAzStrip());
+        assertTrue("the A-Z strip is the bottom row", home.rows().get(rows - 1).holdsOnlyAz());
         DockEdit.Spot apps = null;
         for (int r = 0; r < rows; r++) {
             for (DockItem item : home.itemsOf(r, 0)) {
@@ -1633,11 +1633,11 @@ public class DockEditorControllerTest {
         List<DockRow> after = stored.of(DockLayoutKind.HOME).rows();
         assertEquals(rows + 1, after.size());
         assertTrue("the new line goes under the Pinned apps", after.get(apps.row + 1).isEmpty());
-        assertTrue("and above the A-Z strip", after.get(rows).isAzStrip());
+        assertTrue("and above the A-Z strip", after.get(rows).holdsOnlyAz());
         assertTrue(controller.canSetHeight(apps, 2));
         assertTrue(controller.setHeight(apps, 2));
         assertEquals(2, controller.itemAt(apps).height());
-        assertTrue(stored.of(DockLayoutKind.HOME).rows().get(rows - 1).isAzStrip());
+        assertTrue(stored.of(DockLayoutKind.HOME).rows().get(rows - 1).holdsOnlyAz());
     }
 
     @Test

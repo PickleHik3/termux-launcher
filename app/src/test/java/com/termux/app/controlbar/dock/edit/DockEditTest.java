@@ -131,9 +131,10 @@ public class DockEditTest {
 
     @Test
     public void addABlockTheModelRefusesPassesTheModelsWords() {
-        // The A-Z strip is a row of its own, and a layout holds one.
+        // A layout holds one A-Z item.
         DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
-        String message = refused(DockEdit.add(withStrip, T, 0, 0, DockBlock.AZ));
+        DockLayouts room = ok(DockEdit.addRow(withStrip, T, 1, DockRow.Show.ALWAYS));
+        String message = refused(DockEdit.add(room, T, 2, 0, DockBlock.AZ));
         assertTrue(message, message.contains("A-Z"));
         // The Pinned apps block twice at once.
         DockLayouts withApps = ok(DockEdit.add(base(), T, 0, 0, DockBlock.PINNED_APPS));
@@ -141,22 +142,37 @@ public class DockEditTest {
     }
 
     @Test
-    public void theStripIsAddedAsARowOfItsOwnBeforeTheTopRowAndMovesLikeOne() {
-        DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
-        List<DockRow> rows = withStrip.of(T).rows();
-        int at = -1;
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).isAzStrip()) at = i;
-        assertTrue(at >= 0);
-        assertEquals(DockRow.Show.ALWAYS, rows.get(at).show());
-        // Its Show applies: a side of Home, and back.
-        DockLayouts left = ok(DockEdit.setShow(withStrip, T, at, DockRow.Show.LEFT));
-        assertTrue(left.of(T).rows().get(at).isSide());
-        ok(DockEdit.setShow(left, T, at, DockRow.Show.ALWAYS));
-        // It stands in the Dock or beside Home, never on top.
-        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.setShow(withStrip, T, at, DockRow.Show.TOP)));
+    public void theAzItemIsAddedLikeAnyBlockAndSharesItsRow() {
+        DockLayouts withAz = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        DockRow row = withAz.of(T).rows().get(0);
+        assertTrue(row.holds(DockBlock.AZ));
+        // It takes the fold's least width, wherever the row has room, beside the row's own items.
+        for (DockItem item : row.itemsOf(0)) {
+            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.minCells(), item.width());
+        }
         // The table offers it until the layout holds one.
         assertTrue(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
-        assertFalse(DockPickerCatalogue.addable(withStrip.of(T), T, DockBlock.AZ));
+        assertFalse(DockPickerCatalogue.addable(withAz.of(T), T, DockBlock.AZ));
+        // It is never narrower than the fold's least, and grows by cells like any block.
+        DockItem az = null;
+        for (DockItem item : row.itemsOf(0)) if (item.block() == DockBlock.AZ) az = item;
+        assertNotNull(az);
+        refused(DockEdit.resize(withAz, T, spot(0, 0, az.first()), az.first(), az.width() - 1));
+    }
+
+    @Test
+    public void theAzItemOfItsOwnRowTakesTheRowsShowAndNeverStandsOnTop() {
+        // A row of nothing but the item: a side of Home is a Show it may take, and back.
+        DockLayouts layouts = ok(DockEdit.addRow(base(), T, 1, DockRow.Show.ALWAYS));
+        layouts = ok(DockEdit.add(layouts, T, 2, 0, DockBlock.AZ));
+        DockLayouts left = ok(DockEdit.setShow(layouts, T, 2, DockRow.Show.LEFT));
+        assertTrue(left.of(T).rows().get(2).isSide());
+        ok(DockEdit.setShow(left, T, 2, DockRow.Show.ALWAYS));
+        // It stands in the Dock or beside Home, never on top.
+        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.setShow(layouts, T, 2, DockRow.Show.TOP)));
+        // Beside others the row is no side column.
+        DockLayouts shared = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        refused(DockEdit.setShow(shared, T, 0, DockRow.Show.LEFT));
     }
 
     @Test
@@ -629,7 +645,6 @@ public class DockEditTest {
     @Test
     public void everyBlockIsAddedAtItsOwnSmallestWidthAndNoNarrower() {
         for (DockBlock block : DockBlock.values()) {
-            if (block == DockBlock.AZ) continue; // a row of its own, not a cell of one
             DockLayouts layouts = ok(DockEdit.addRow(base(), T, 1, DockRow.Show.TYPING));
             DockEdit.Result added = DockEdit.add(layouts, T, 2, 0, block);
             DockLayouts next = ok(added);

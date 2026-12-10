@@ -12,9 +12,9 @@ import java.util.List;
  * {@code home.az_edge} into it (spec az-engine-2026-12-10). Pure: a layout and a stored edge in,
  * the layout out.
  *
- * <p>The strip is a row of one A-Z item. Its row is shown in the Dock ({@code bottom}), or stands
- * on Home's {@code left} or {@code right} edge ({@link DockRow.Show#LEFT}, {@link DockRow.Show#RIGHT});
- * a layout without the row has {@code off}.
+ * <p>The A-Z item stands in a Dock row ({@code bottom}: any row, among other items or alone), or its
+ * row, holding only it, stands on Home's {@code left} or {@code right} edge ({@link DockRow.Show#LEFT},
+ * {@link DockRow.Show#RIGHT}); a layout without the item has {@code off}.
  */
 public final class AzEdgeMigration {
 
@@ -25,11 +25,17 @@ public final class AzEdgeMigration {
 
     private AzEdgeMigration() {}
 
+    /** The value a chip writes: one of the four; anything else is {@link #OFF}. */
+    @NonNull
+    public static String valueOf(@Nullable String chip) {
+        return LEFT.equals(chip) || RIGHT.equals(chip) || BOTTOM.equals(chip) ? chip : OFF;
+    }
+
     /** Where {@code layout}'s strip stands: {@link #LEFT}, {@link #RIGHT}, {@link #BOTTOM} or {@link #OFF}. */
     @NonNull
     public static String placeOf(@NonNull DockLayout layout) {
         for (DockRow row : layout.rows()) {
-            if (!row.isAzStrip()) continue;
+            if (!row.holds(DockBlock.AZ)) continue;
             if (row.show() == DockRow.Show.LEFT) return LEFT;
             if (row.show() == DockRow.Show.RIGHT) return RIGHT;
             return BOTTOM;
@@ -59,7 +65,14 @@ public final class AzEdgeMigration {
         // Already there: the row keeps the place the user gave it in the editor.
         if (placeOf(home).equals(edge)) return home;
         List<DockRow> rows = new ArrayList<>(home.rows());
-        for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).isAzStrip()) rows.remove(i);
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            if (rows.get(i).holdsOnlyAz()) rows.remove(i);
+            else if (rows.get(i).holds(DockBlock.AZ)) {
+                DockRow left = withoutAzItem(rows.get(i));
+                if (left.isEmpty() && !left.hasTrim()) rows.remove(i);
+                else rows.set(i, left);
+            }
+        }
         DockRow.Show show = LEFT.equals(edge) ? DockRow.Show.LEFT
             : RIGHT.equals(edge) ? DockRow.Show.RIGHT
             : BOTTOM.equals(edge) ? DockRow.Show.ALWAYS : null;
@@ -70,5 +83,26 @@ public final class AzEdgeMigration {
                 Collections.singletonList(DockItem.block(DockBlock.AZ, 0, home.cells()))));
         }
         return home.withRows(rows);
+    }
+
+    /** {@code row} without its A-Z item and without any group that touched it. */
+    @NonNull
+    private static DockRow withoutAzItem(@NonNull DockRow row) {
+        DockRow out = row;
+        for (int page = 0; page < row.pages().size(); page++) {
+            List<DockItem> kept = new ArrayList<>();
+            DockItem gone = null;
+            for (DockItem item : row.itemsOf(page)) {
+                if (item.block() == DockBlock.AZ) gone = item;
+                else kept.add(item);
+            }
+            if (gone == null) continue;
+            out = out.withPage(page, kept);
+            DockTrim trim = out.trim(page);
+            List<DockGroup> groups = new ArrayList<>();
+            for (DockGroup group : trim.groups()) if (!group.touches(gone)) groups.add(group);
+            if (groups.size() != trim.groups().size()) out = out.withTrim(page, trim.withGroups(groups));
+        }
+        return out;
     }
 }

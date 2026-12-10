@@ -216,9 +216,9 @@
     <string name="dock_refusal_outside">It does not fit in the row.</string>
     <string name="dock_refusal_overlap">Two things would share a cell.</string>
     <string name="dock_refusal_bad_act">That cannot be stored. Keys are one word; text and labels are one line.</string>
-    <string name="dock_refusal_side_row">Only the A-Z strip can stand beside Home, on one side.</string>
-    <string name="dock_refusal_az_not_on_top">The A-Z strip stands in the Dock or beside Home, not on top.</string>
-    <string name="dock_refusal_az_twice">The A-Z strip is already in this layout.</string>
+    <string name="dock_refusal_side_row">Only the A-Z letters can stand beside Home, on one side.</string>
+    <string name="dock_refusal_az_not_on_top">The A-Z letters stand in the Dock or beside Home, not on top.</string>
+    <string name="dock_refusal_az_twice">The A-Z letters are already in this layout.</string>
     <string name="dock_refusal_already_own">Linux apps already has its own arrangement.</string>
     <string name="dock_refusal_bad_lines">A row is at least one line tall.</string>
     <string name="dock_refusal_bad_name">A button\'s name uses lower case letters, digits, _ and -, and is not a block\'s name.</string>
@@ -227,7 +227,6 @@
     <string name="dock_refusal_changed_elsewhere">The Dock was changed elsewhere. The editor now shows it.</string>
     <string name="dock_refusal_not_saved">The Dock could not be saved. Nothing was changed.</string>
     <string name="dock_refusal_nothing_to_undo">There is nothing to undo.</string>
-    <string name="dock_refusal_az_alone">The A-Z strip is a row of its own, on one page.</string>
     <string name="dock_refusal_block_twice">That block would show twice at once. Keep it in one row.</string>
     <string name="dock_refusal_top_row">The top row is one line on one page.</string>
     <string name="dock_refusal_top_one_page">The top row shows one page.</string>
@@ -260,7 +259,7 @@
     <string name="dock_quick_text">Text</string>
     <string name="dock_quick_app">App shortcut</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
-    <string name="dock_apps_az">A–Z strip</string>
+    <string name="dock_apps_az">A–Z row</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
     <string name="dock_editor_wider">Make wider</string>
     <string name="dock_editor_narrower">Make narrower</string>

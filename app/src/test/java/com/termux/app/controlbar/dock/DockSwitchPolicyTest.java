@@ -119,7 +119,7 @@ public class DockSwitchPolicyTest {
         DockLayout gone = store.current().of(DockLayoutKind.HOME);
         assertEquals(edited.of(DockLayoutKind.HOME).rows().size(), gone.rows().size());
         for (DockRow row : gone.rows()) {
-            assertFalse(row.isAzStrip());
+            assertFalse(row.holdsOnlyAz());
             for (DockItem item : row.itemsOf(0)) {
                 assertTrue(item.isBlock() || !item.button().tap().value().equals("drawer"));
             }

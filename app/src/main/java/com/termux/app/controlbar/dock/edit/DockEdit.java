@@ -243,23 +243,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(DockRefusal.NO_LAYOUT);
-        if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItem(layouts, kind, row, page, block.addCells(), DockItem.block(block, 0, block.addCells()));
-    }
-
-    /**
-     * The A-Z strip is a row of its own, so adding it adds that row at the Dock's end, shown in both
-     * keyboard states, on every page. A layout holds one strip.
-     */
-    @NonNull
-    private static Result addAzRow(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
-        DockLayout layout = layouts.of(kind);
-        for (DockRow row : layout.rows()) if (row.holds(DockBlock.AZ)) return Result.refused(DockRefusal.BLOCK_TWICE_HERE);
-        List<DockRow> rows = new ArrayList<>(layout.rows());
-        int at = dockEnd(layout);
-        rows.add(Math.min(at, rows.size()), DockRow.of(DockRow.Show.ALWAYS, true,
-            Collections.singletonList(DockItem.block(DockBlock.AZ, 0, layout.cells()))));
-        return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
     @NonNull
@@ -303,7 +287,6 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null || at == null) return Result.refused(DockRefusal.NO_LAYOUT);
-        if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItemAt(layouts, kind, at, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
 
@@ -403,7 +386,7 @@ public final class DockEdit {
         DockRow band = rows.get(spot.row);
         while (band.lines() < item.line() + height) {
             int below = spot.row + 1;
-            if (below >= rows.size() || rows.get(below).isAzStrip()) return Result.refused(DockRefusal.NO_ROW_UNDER);
+            if (below >= rows.size() || rows.get(below).holdsOnlyAz()) return Result.refused(DockRefusal.NO_ROW_UNDER);
             // An empty row turns nothing, so only its Show must match; it takes the band's marks.
             DockRow under = rows.get(below);
             if (!band.joinsWith(under) && !(under.isEmpty() && under.show() == band.show())) {
@@ -610,7 +593,7 @@ public final class DockEdit {
         Band band = band(layout, upper.row, lower.row);
         if (band == null) return Result.refused(row(layout, upper.row) == null || row(layout, lower.row) == null
             ? DockRefusal.NO_ROW : DockRefusal.GROUP_ROWS_APART);
-        if (band.row.isAzStrip()) return Result.refused(DockRefusal.GROUP_NOT_THERE);
+        if (band.row.holdsOnlyAz()) return Result.refused(DockRefusal.GROUP_NOT_THERE);
         if (upper.page < 0 || upper.page >= band.row.pages().size()) return Result.refused(DockRefusal.NO_PAGE);
         int lowerLine = band.lineOf(lower.row) + lower.line;
         if (upper.line < 0 || lowerLine >= band.row.lines() || Math.min(from.first, to.first) < 0
@@ -679,7 +662,7 @@ public final class DockEdit {
         if (group == null) return Result.refused(DockRefusal.NOT_GROUPED);
         DockRow target = row(layout, toRow);
         // The top row is one line: a group taller than that does not fit there.
-        if (target == null || target.isAzStrip() || (target.isTop() && group.lines() > 1)) {
+        if (target == null || target.holdsOnlyAz() || (target.isTop() && group.lines() > 1)) {
             return Result.refused(target == null ? DockRefusal.NO_ROW : DockRefusal.NO_ROOM_THERE);
         }
         if (toLine < 0 || toLine >= target.lines() || toFirst < 0 || toFirst + group.width() > layout.cells()) {
@@ -748,7 +731,7 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow found = spot == null ? null : row(layout, spot.row);
         if (found == null) return Result.refused(DockRefusal.NO_ROW);
-        if (found.isAzStrip()) return Result.refused(DockRefusal.NO_DIVIDER_THERE);
+        if (found.holdsOnlyAz()) return Result.refused(DockRefusal.NO_DIVIDER_THERE);
         if (spot.page < 0 || spot.page >= found.pages().size()) return Result.refused(DockRefusal.NO_PAGE);
         if (spot.line < 0 || spot.line >= found.lines() || spot.first < 1 || spot.first >= layout.cells()) {
             return Result.refused(DockRefusal.NO_DIVIDER_THERE);
@@ -794,10 +777,10 @@ public final class DockEdit {
         List<DockRow> rows = new ArrayList<>(layout.rows());
         DockRow band = rows.get(from);
         int[] lines = new int[to - from + 1];
-        if (to > from && (band.isTop() || band.isAzStrip())) return null;
+        if (to > from && (band.isTop() || band.holdsOnlyAz())) return null;
         for (int r = from + 1; r <= to; r++) {
             DockRow under = rows.get(from + 1);
-            if (under.isTop() || under.isAzStrip() || under.show() != band.show()) return null;
+            if (under.isTop() || under.holdsOnlyAz() || under.show() != band.show()) return null;
             if (!band.joinsWith(under)) {
                 if (band.isEmpty() && !band.hasTrim()) band = band.withEveryPage(under.everyPage());
                 else if (!(under.isEmpty() && !under.hasTrim())) return null;
@@ -1066,7 +1049,7 @@ public final class DockEdit {
     /** Whether the row right under row {@code appsRow} is the A-Z strip: the Apps row's A–Z option is on. */
     public static boolean hasAzStrip(@NonNull DockLayout layout, int appsRow) {
         int under = appsRow + 1;
-        return appsRow >= 0 && under < layout.rows().size() && layout.rows().get(under).isAzStrip();
+        return appsRow >= 0 && under < layout.rows().size() && layout.rows().get(under).holdsOnlyAz();
     }
 
     /**
@@ -1087,7 +1070,7 @@ public final class DockEdit {
         if (on) {
             int index = appsRow;
             for (int i = rows.size() - 1; i >= 0; i--) {
-                if (!rows.get(i).isAzStrip()) continue;
+                if (!rows.get(i).holdsOnlyAz()) continue;
                 rows.remove(i);
                 if (i < index) index--;
             }

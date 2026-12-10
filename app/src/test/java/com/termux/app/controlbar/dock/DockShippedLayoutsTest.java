@@ -114,7 +114,7 @@ public class DockShippedLayoutsTest {
         DockLayout home = DockShippedLayouts.derive(false, StatusPlacement.HIDDEN, true, true).of(DockLayoutKind.HOME);
         assertEquals(Arrays.asList(id(ControlBarTool.DRAWER) + "@0*1", "apps@1*8", id(ControlBarTool.SEARCH) + "@9*1"),
             itemsOf(home.rows().get(0)));
-        assertTrue(home.rows().get(1).isAzStrip());
+        assertTrue(home.rows().get(1).holdsOnlyAz());
     }
 
     @Test

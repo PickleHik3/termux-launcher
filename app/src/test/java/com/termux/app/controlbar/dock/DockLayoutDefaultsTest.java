@@ -125,7 +125,7 @@ public class DockLayoutDefaultsTest {
         assertEquals(1, items.get(1).first());
         assertEquals(ControlBarToolOrder.id(ControlBarTool.SEARCH), items.get(2).button().tap().value());
         assertEquals(DockLayout.DEFAULT_CELLS - 1, items.get(2).first());
-        assertTrue(home.rows().get(2).isAzStrip());
+        assertTrue(home.rows().get(2).holdsOnlyAz());
         assertEquals(DockRow.Show.ALWAYS, home.rows().get(2).show());
     }
 
@@ -180,7 +180,7 @@ public class DockLayoutDefaultsTest {
         shipped.add(DockLayoutDefaults.home(true, true, true));
         shipped.add(DockLayoutDefaults.home(false, false, false));
         for (DockLayout layout : shipped) {
-            for (DockRow row : layout.rows()) assertTrue(row.toString(), row.holdsBlock() || row.isAzStrip());
+            for (DockRow row : layout.rows()) assertTrue(row.toString(), row.holdsBlock() || row.holdsOnlyAz());
         }
     }
 

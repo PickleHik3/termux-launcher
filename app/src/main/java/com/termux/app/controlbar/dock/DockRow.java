@@ -288,14 +288,15 @@ public final class DockRow {
      * row of its own (the A-Z strip, {@link DockBlock#countsAsRow()}) does not.
      */
     public boolean countsAsRow() {
-        return !isAzStrip() || DockBlock.AZ.countsAsRow();
+        return !holdsOnlyAz() || DockBlock.AZ.countsAsRow();
     }
 
     /**
-     * Whether this is the A-Z strip: a row of one page holding only the A-Z block. It is not
-     * counted toward the row limit.
+     * Whether this row holds nothing but the A-Z item: one line, one page, that item alone. Such a
+     * row is the letters' thin band and is not counted toward the row limit; a row where the item
+     * shares its line with others is an ordinary row.
      */
-    public boolean isAzStrip() {
+    public boolean holdsOnlyAz() {
         if (mLines != 1 || mPages.size() != 1 || mPages.get(0).size() != 1) return false;
         return mPages.get(0).get(0).block() == DockBlock.AZ;
     }

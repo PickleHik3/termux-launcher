@@ -20,7 +20,7 @@ public class AzEdgeMigrationTest {
     }
 
     private static DockRow strip(DockLayout layout) {
-        for (DockRow row : layout.rows()) if (row.isAzStrip()) return row;
+        for (DockRow row : layout.rows()) if (row.holdsOnlyAz()) return row;
         return null;
     }
 
@@ -29,7 +29,7 @@ public class AzEdgeMigrationTest {
         DockLayout out = AzEdgeMigration.migrate(plain(), "bottom");
         assertEquals(AzEdgeMigration.BOTTOM, AzEdgeMigration.placeOf(out));
         assertEquals(DockRow.Show.ALWAYS, strip(out).show());
-        assertFalse(out.rows().get(out.rows().size() - 1).isAzStrip() && out.rows().get(out.rows().size() - 1).isTop());
+        assertFalse(out.rows().get(out.rows().size() - 1).holdsOnlyAz() && out.rows().get(out.rows().size() - 1).isTop());
     }
 
     @Test
@@ -81,5 +81,39 @@ public class AzEdgeMigrationTest {
         // And read back as the same layout.
         DockLayoutText.Result back = DockLayoutText.parse(lines);
         assertEquals(with.of(DockLayoutKind.HOME), back.layouts().of(DockLayoutKind.HOME));
+    }
+
+    @Test
+    public void anAzItemSharingARowStandsAtTheBottomAndMovesOffItWithoutLosingItsNeighbours() {
+        // The item beside others in the Dock's first row: the place is "bottom" (it stands in the Dock).
+        DockLayout base = plain();
+        DockRow first = base.rows().get(0);
+        java.util.List<DockItem> items = new ArrayList<>(first.itemsOf(0));
+        DockItem free = null;
+        for (int cell = 0; cell + DockBlock.AZ.minCells() <= base.cells() && free == null; cell++) {
+            if (DockCells.firstFreeRun(items, base.cells(), DockBlock.AZ.minCells(), 0, null) == cell) {
+                free = DockItem.block(DockBlock.AZ, cell, DockBlock.AZ.minCells());
+            }
+        }
+        if (free == null) return; // the shipped Home has no free run in its first row
+        items.add(free);
+        List<DockRow> rows = new ArrayList<>(base.rows());
+        rows.set(0, first.withPage(0, items));
+        DockLayout shared = base.withRows(rows);
+        assertEquals(AzEdgeMigration.BOTTOM, AzEdgeMigration.placeOf(shared));
+        // The chip's "left" takes the item out of its row and stands the side row: neighbours stay.
+        DockLayout left = AzEdgeMigration.place(shared, "left");
+        assertEquals(AzEdgeMigration.LEFT, AzEdgeMigration.placeOf(left));
+        assertEquals(first.itemsOf(0).size(), left.rows().get(0).itemsOf(0).size());
+        // "off" takes it away altogether.
+        assertEquals(AzEdgeMigration.OFF, AzEdgeMigration.placeOf(AzEdgeMigration.place(shared, "off")));
+    }
+
+    @Test
+    public void aChipValueIsOneOfTheFourAndAnythingElseIsOff() {
+        assertEquals("left", AzEdgeMigration.valueOf("left"));
+        assertEquals("bottom", AzEdgeMigration.valueOf("bottom"));
+        assertEquals("off", AzEdgeMigration.valueOf("top"));
+        assertEquals("off", AzEdgeMigration.valueOf(null));
     }
 }

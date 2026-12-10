@@ -542,7 +542,7 @@ public class DockLayoutStoreTest {
         // The strip moved up a row in the editor: placing it at the bottom again leaves it there.
         List<DockRow> rows = new ArrayList<>(home.rows());
         int at = -1;
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).isAzStrip()) at = i;
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).holdsOnlyAz()) at = i;
         assertTrue(at > 0);
         rows.add(0, rows.remove(at));
         assertNull(store.update(store.current().with(DockLayoutKind.HOME, home.withRows(rows))));

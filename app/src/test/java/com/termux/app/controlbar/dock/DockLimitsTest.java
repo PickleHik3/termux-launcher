@@ -220,15 +220,19 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void theAzBlockMustBeTheOnlyItemOfAOnePageRow() {
-        DockLayout mixed = layout(always(block(DockBlock.AZ, 0, 8), key("a", 8)));
-        assertEquals(DockLimits.Reason.AZ_NOT_ALONE, DockLimits.check(mixed).reason());
-        DockRow paged = row(DockRow.Show.ALWAYS, false, key("a", 0))
-            .withPage(1, Collections.singletonList(block(DockBlock.AZ, 0, 10)));
-        assertEquals(DockLimits.Reason.AZ_NOT_ALONE, DockLimits.check(layout(paged)).reason());
-        // The dedicated strip is fine and is not a counted row.
+    public void theAzItemStandsInAnyRowAmongOthersAndAnAzRowOfItsOwnIsNotCounted() {
+        // Among others, on a page of its own row, on a later page: an item like any other.
+        assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 6), key("a", 6)))).isProblem());
+        assertFalse(DockLimits.check(layout(always(block(DockBlock.AZ, 0, 10)))).isProblem());
+        // Narrower than the fold's least it is refused, as any block narrower than its least.
+        DockLimits.Problem narrow = DockLimits.check(layout(always(block(DockBlock.AZ, 0, 2))));
+        assertEquals(DockLimits.Reason.BAD_WIDTH, narrow.reason());
+        // The dedicated row is fine and is not a counted row.
         assertFalse(DockLimits.check(layout(always(block(DockBlock.PINNED_APPS, 0, 10)),
             always(block(DockBlock.AZ, 0, 10)))).isProblem());
+        // A row sharing its line with the item is counted like any row.
+        assertTrue(always(block(DockBlock.AZ, 0, 6), key("a", 6)).countsAsRow());
+        assertFalse(always(block(DockBlock.AZ, 0, 6)).countsAsRow());
         List<DockRow> rows = new ArrayList<>();
         for (int i = 0; i < DockLimits.MAX_ROWS_TYPING - 1; i++) rows.add(row(DockRow.Show.ALWAYS, false, key("a", 0)));
         rows.add(always(block(DockBlock.PINNED_APPS, 0, 10)));
@@ -341,7 +345,7 @@ public class DockLimitsTest {
         assertEquals("The Pinned apps must be at least 3 cells wide.",
             check(layout(always(block(DockBlock.PINNED_APPS, 0, 1)))).message());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
-        assertEquals(1, DockBlock.AZ.minCells());
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.minCells());
         for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
     }
 }

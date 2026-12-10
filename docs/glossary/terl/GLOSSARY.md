@@ -32,15 +32,21 @@ by hand. leader+T flips it for the Workspace in front. Code: `BayPlacement`, `Ti
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
 **A–Z index**:
-An item of the **Dock** like the others, and the one place letters and the fan of apps live. It stands
-where its row stands: in a Dock row (it joins the card at the foot), or on Home's left or right edge
-(the row's Show says which). It is added from the Layout tab's table, moved and shown like any row,
-and never stands on the top row or counts toward the Dock's row limit. A finger on a letter fans
-its apps beside the thumb on the floating strip, and letting go on one opens it. Pressing the
-**control bar**'s search and sliding up raises the same A–Z over the Dock on the thumb's side. TalkBack
-meets the strip as one adjustable control: scroll steps through the letters, activating opens the
-letter's first app. Where it stands is the Dock layout's to say; the old `home.az_edge` setting was
-read once into the layout and is not read again (ADR 0051, 2026-12-10).
+An item of the **Dock** like any other, placed in any row among its neighbours and given a width in
+cells (three at the least), added from the Layout tab's table, moved, carried and resized like a
+button. The Dock draws the letters in the item's own cells and owns its touch; a row holding only
+the item is a thin band that does not count toward the Dock's row limit. With too few cells for all
+the letters the item **folds** them: every few letters stand with a dot between, and the letters
+near the thumb fan out to a readable size as it slides. A finger on a letter fans its apps beside
+the thumb on the floating strip, and letting go on one opens it; on the landscape rail the item
+turns with its column and the fan opens away from the rail. A row holding only the item may stand on
+Home's left or right edge instead (its Show says which), grouped toward the bottom of the screen
+for the thumb. It never stands on the top row. Pressing the **control bar**'s search and sliding up
+raises the same A–Z over the Dock on the thumb's side. TalkBack meets the item as one adjustable
+control ("Alphabet"): scroll steps through the letters, activating opens the letter's first app. The
+Dock layout says where it stands; the old `home.az_edge` setting is read once into the layout and
+not read again (ADR 0051, 2026-12-10 and 2026-12-11). Code: `AzEngine`, `AzFold`.
+_Avoid_: A-Z strip, alphabet bar (the old whole-row form), side Alphabets row
 
 **Bay**:
 One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the
