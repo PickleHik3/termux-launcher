@@ -36,7 +36,7 @@ public class DockEditTest {
     }
 
     private static DockItem key(String name, int first, int width) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first, width, DockItem.NO_PILL);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first, width);
     }
 
     private static DockLayout layout(DockRow... rows) {

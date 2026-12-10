@@ -56,6 +56,8 @@ public final class AzEdgeMigration {
      */
     @NonNull
     public static DockLayout place(@NonNull DockLayout home, @Nullable String edge) {
+        // Already there: the row keeps the place the user gave it in the editor.
+        if (placeOf(home).equals(edge)) return home;
         List<DockRow> rows = new ArrayList<>(home.rows());
         for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i).isAzStrip()) rows.remove(i);
         DockRow.Show show = LEFT.equals(edge) ? DockRow.Show.LEFT

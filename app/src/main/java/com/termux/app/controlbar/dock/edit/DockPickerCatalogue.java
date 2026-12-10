@@ -183,14 +183,11 @@ public final class DockPickerCatalogue {
     }
 
     /**
-     * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: not the A-Z
-     * strip (an option of the Apps row) nor an older form of status, and each only while the layout
-     * holds none of it.
+     * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: each only
+     * while the layout holds none of it.
      */
     static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block) {
-        // The older forms of status are only read. The A-Z strip is an item like the rest: its own row.
-        if (block.isLegacyStatus()) return false;
         return editing == null || !placed(editing, block);
     }
 

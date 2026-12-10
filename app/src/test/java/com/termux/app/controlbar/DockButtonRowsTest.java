@@ -127,9 +127,9 @@ public class DockButtonRowsTest {
         assertTrue(pills.isEmpty());
 
         // A wide button spans its cells; a pill is one run from its first member to its last.
-        DockRow wide = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2, 1),
-            DockItem.button(DockButton.of(DockAct.key("tab")), 2, 1, 1)));
+        DockRow wide = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 2, 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 3));
         items.clear();
         cells.clear();
         rows.place(wide, 0, 0f, 400f, 0f, 44f, 0f, items, cells, pills);

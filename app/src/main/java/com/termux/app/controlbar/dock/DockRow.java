@@ -5,9 +5,7 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -76,8 +74,7 @@ public final class DockRow {
 
     /**
      * {@code trims} holds each page's groups and dividers, page by page; a page past its end has
-     * none. An item that still carries a pill number (the saved format before groups) gives its
-     * pill to the page as a one-line group and stands under no number after.
+     * none.
      */
     public DockRow(@NonNull List<List<DockItem>> pages, @NonNull List<DockTrim> trims, @NonNull Show show,
                    boolean everyPage, int lines) {
@@ -87,7 +84,7 @@ public final class DockRow {
             List<DockItem> sorted = new ArrayList<>(pages.get(p));
             Collections.sort(sorted, BY_FIRST_CELL);
             DockTrim trim = p < trims.size() && trims.get(p) != null ? trims.get(p) : DockTrim.NONE;
-            ownTrims.add(trim.plus(pillsAsGroups(sorted)));
+            ownTrims.add(trim);
             own.add(Collections.unmodifiableList(sorted));
         }
         if (own.isEmpty()) {
@@ -105,26 +102,6 @@ public final class DockRow {
     @NonNull
     public static DockRow of(@NonNull Show show, boolean everyPage, @NonNull List<DockItem> items) {
         return new DockRow(Collections.singletonList(items), show, everyPage);
-    }
-
-    /**
-     * The groups the pill numbers in {@code sorted} stand for, one per number over the cells its
-     * items cover; the numbers are taken off the items in place.
-     */
-    @NonNull
-    private static DockTrim pillsAsGroups(@NonNull List<DockItem> sorted) {
-        Map<Integer, DockGroup> byPill = null;
-        for (int i = 0; i < sorted.size(); i++) {
-            DockItem item = sorted.get(i);
-            if (item.pill() == DockItem.NO_PILL) continue;
-            if (byPill == null) byPill = new HashMap<>();
-            DockGroup group = byPill.get(item.pill());
-            byPill.put(item.pill(), group == null
-                ? new DockGroup(item.line(), item.first(), item.height(), item.width()) : group.grownOver(item));
-            sorted.set(i, item.withPill(DockItem.NO_PILL));
-        }
-        if (byPill == null) return DockTrim.NONE;
-        return DockTrim.of(new ArrayList<>(byPill.values()), Collections.<DockDivider>emptyList());
     }
 
     /** Every page, at least one; the row's own pages even when {@link #everyPage()} ignores them. */

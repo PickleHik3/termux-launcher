@@ -487,10 +487,10 @@ public class ControlBarEditorStageTest {
         List<DockItem> held = new ArrayList<>();
         held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))), 0));
         held.add(DockItem.block(DockBlock.PINNED_APPS, 1, 7));
-        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))), 8, 1, 1));
-        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 9, 1, 1));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))), 8, 1));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 9, 1));
         List<DockRow> heldRows = new ArrayList<>(shipped.rows());
-        heldRows.set(1, DockRow.of(DockRow.Show.ALWAYS, true, held));
+        heldRows.set(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, held), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 8, 2)));
         DockLayout home = shipped.withRows(heldRows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
         stage.show(DockLayoutKind.HOME, false, 0);
@@ -559,13 +559,13 @@ public class ControlBarEditorStageTest {
         }
     }
 
-    /** A Workspaces block of its own is ringed by the reel's rect and corner; Readings on their own by their pill. */
+    /** A Workspaces block of its own is ringed by the reel's rect and corner. */
     @Test
-    public void theWorkspacesReelAndTheReadingsCarryTheShapesTheDockDraws() {
+    public void theWorkspacesReelCarriesTheShapeTheDockDraws() {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(false, false, false).rows());
         List<DockItem> blocks = new ArrayList<>();
         blocks.add(DockItem.block(DockBlock.PLACE, 0, 2));
-        blocks.add(DockItem.block(DockBlock.READINGS, 4, 3));
+        blocks.add(DockItem.block(DockBlock.CPU, 4, 3));
         rows.add(0, DockRow.of(DockRow.Show.ALWAYS, true, blocks));
         DockLayout home = DockLayoutDefaults.home(false, false, false).withRows(rows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
@@ -578,11 +578,6 @@ public class ControlBarEditorStageTest {
         assertFalse("the reel is drawn", reel.isEmpty());
         reel.offset(dx, dy);
         assertShape("workspaces", reel, view.mReelDrawer.cornerPx(), geometry.item(DockEdit.Spot.of(0, 0, 0)));
-        RectF reading = new RectF(view.mReading);
-        assertFalse("the readings are drawn", reading.isEmpty());
-        reading.offset(dx, dy);
-        assertShape("readings", reading, view.mReadingDrawer.pillCornerPx(view.mReading),
-            geometry.item(DockEdit.Spot.of(0, 0, 4)));
     }
 
     private static void assertShape(@NonNull String what, @NonNull RectF want, float corner,
@@ -662,10 +657,10 @@ public class ControlBarEditorStageTest {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
         List<DockItem> keys = new ArrayList<>();
         keys.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), 1, 1, 1));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2, 1, 1));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4, 2, 0));
-        rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, keys));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), 1, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2, 1));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4, 2));
+        rows.add(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, keys), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 1, 2)));
         DockLayouts layouts = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
         front(Place.home(0), layouts);
         stage.show(DockLayoutKind.HOME, false, 0);

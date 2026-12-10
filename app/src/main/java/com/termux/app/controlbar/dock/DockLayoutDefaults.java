@@ -20,13 +20,12 @@ import java.util.List;
  */
 public final class DockLayoutDefaults {
 
-    /** The place chip's width in cells; the Status item's chip takes the same ({@link StatusPieces}). */
+    /** The place chip's width in cells. */
     static final int CHIP_CELLS = 2;
-    /** Navigation, Search and Keyboard: one pill of three buttons at the end of a Workspace's row. */
+    /** Navigation, Search and Keyboard: one group of three buttons at the end of a Workspace's row. */
     private static final int TOOL_PILL_CELLS = 3;
     /** A Workspace's window marks beside the place chip, Terminal only (Linux apps gives one to Mouse mode). */
     private static final int MARKS_CELLS = 4;
-    private static final int TOOL_PILL = 1;
 
     private DockLayoutDefaults() {}
 
@@ -63,23 +62,23 @@ public final class DockLayoutDefaults {
     @NonNull
     public static DockLayout terminal() {
         List<DockItem> items = new ArrayList<>();
-        items.add(tool(ControlBarTool.NEW_TERMINAL, 0, DockItem.NO_PILL));
+        items.add(tool(ControlBarTool.NEW_TERMINAL, 0));
         int pill = DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS;
         items.add(DockItem.block(DockBlock.PINNED_APPS, 1, pill - 1));
         addToolPill(items, pill);
-        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
+        return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
     }
 
     /** The Home screen set's Linux apps: as {@link #terminal}, with Mouse mode after New window. */
     @NonNull
     public static DockLayout linuxApps() {
         List<DockItem> items = new ArrayList<>();
-        items.add(tool(ControlBarTool.NEW_TERMINAL, 0, DockItem.NO_PILL));
-        items.add(tool(ControlBarTool.MOUSE_MODE, 1, DockItem.NO_PILL));
+        items.add(tool(ControlBarTool.NEW_TERMINAL, 0));
+        items.add(tool(ControlBarTool.MOUSE_MODE, 1));
         int pill = DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS;
         items.add(DockItem.block(DockBlock.PINNED_APPS, 2, pill - 2));
         addToolPill(items, pill);
-        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
+        return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
     }
 
     /** The Terminal only set's Workspace: the place chip, the window marks, New window, the tool pill. */
@@ -88,9 +87,9 @@ public final class DockLayoutDefaults {
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, MARKS_CELLS));
-        items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + MARKS_CELLS, DockItem.NO_PILL));
+        items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + MARKS_CELLS));
         addToolPill(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS);
-        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
+        return DockLayout.of(Collections.singletonList(toolRow(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS)));
     }
 
     /** The Terminal only set's Linux apps: as {@link #terminalOnlyRow}, one mark cell given to Mouse mode. */
@@ -100,10 +99,10 @@ public final class DockLayoutDefaults {
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
         int marks = MARKS_CELLS - 1;
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, marks));
-        items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + marks, DockItem.NO_PILL));
-        items.add(tool(ControlBarTool.MOUSE_MODE, CHIP_CELLS + marks + 1, DockItem.NO_PILL));
+        items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + marks));
+        items.add(tool(ControlBarTool.MOUSE_MODE, CHIP_CELLS + marks + 1));
         addToolPill(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS);
-        return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
+        return DockLayout.of(Collections.singletonList(toolRow(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS)));
     }
 
     /**
@@ -125,11 +124,11 @@ public final class DockLayoutDefaults {
         List<DockItem> apps = new ArrayList<>();
         int first = 0;
         if (drawerTool) {
-            apps.add(tool(ControlBarTool.DRAWER, first, DockItem.NO_PILL));
+            apps.add(tool(ControlBarTool.DRAWER, first));
             first++;
         }
         apps.add(DockItem.block(DockBlock.PINNED_APPS, first, cells - 1 - first));
-        apps.add(tool(ControlBarTool.SEARCH, cells - 1, DockItem.NO_PILL));
+        apps.add(tool(ControlBarTool.SEARCH, cells - 1));
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, apps));
         if (azCarried) {
             rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
@@ -183,33 +182,23 @@ public final class DockLayoutDefaults {
         return items;
     }
 
-    /**
-     * {@code home} with the shipped status row put back as its first row, the shipped position;
-     * the same layout when it already holds a status block or the rows are at their limit. Used
-     * once for layouts saved before the status row lived in Home's layout under every place.
-     */
-    @NonNull
-    public static DockLayout withStatusRow(@NonNull DockLayout home) {
-        for (DockRow row : home.rows()) {
-            for (List<DockItem> page : row.pages()) {
-                for (DockItem item : page) if (item.isBlock() && item.block().isStatus()) return home;
-            }
-        }
-        List<DockRow> rows = new ArrayList<>(home.rows().size() + 1);
-        rows.add(statusRow(home.cells()));
-        rows.addAll(home.rows());
-        return home.withRows(rows);
-    }
-
-    /** Navigation, Search and Keyboard as one pill from {@code first}. */
+    /** Navigation, Search and Keyboard from {@code first}; {@link #toolRow} groups them. */
     private static void addToolPill(@NonNull List<DockItem> items, int first) {
-        items.add(tool(ControlBarTool.NAVIGATION, first, TOOL_PILL));
-        items.add(tool(ControlBarTool.SEARCH, first + 1, TOOL_PILL));
-        items.add(tool(ControlBarTool.KEYBOARD, first + 2, TOOL_PILL));
+        items.add(tool(ControlBarTool.NAVIGATION, first));
+        items.add(tool(ControlBarTool.SEARCH, first + 1));
+        items.add(tool(ControlBarTool.KEYBOARD, first + 2));
+    }
+
+    /** A row shown always and on every page holding {@code items}, the three tools from {@code first} on one group's plate. */
+    @NonNull
+    private static DockRow toolRow(@NonNull List<DockItem> items, int first) {
+        DockTrim trim = DockTrim.of(Collections.singletonList(new DockGroup(0, first, 1, TOOL_PILL_CELLS)),
+            Collections.<DockDivider>emptyList());
+        return new DockRow(Collections.singletonList(items), Collections.singletonList(trim), DockRow.Show.ALWAYS, true, 1);
     }
 
     @NonNull
-    private static DockItem tool(@NonNull ControlBarTool tool, int first, int pill) {
-        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first, 1, pill);
+    private static DockItem tool(@NonNull ControlBarTool tool, int first) {
+        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first, 1);
     }
 }

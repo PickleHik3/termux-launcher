@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockDivider;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockGrid;
-import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -336,7 +335,7 @@ public final class DockButtonRows {
             if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
             for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx;
         }
-        for (DockItem item : StatusPieces.expandAll(row.itemsOf(0))) {
+        for (DockItem item : row.itemsOf(0)) {
             if (!item.isBlock() || item.first() < 0 || item.end() > mCells || item.width() < 1) continue;
             if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
             // The place chip stays whole (the marks give way first); any other block keeps one glyph's room.

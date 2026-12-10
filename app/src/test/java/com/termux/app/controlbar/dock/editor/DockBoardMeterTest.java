@@ -37,7 +37,7 @@ public class DockBoardMeterTest {
     @Test
     public void aWideItemTakesEveryCellItSpans() {
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.READINGS, 0, 3)))));
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 3)))));
         assertEquals(layout.cells() - 3, DockBoardMeter.freeCells(layout, false, 0));
     }
 }

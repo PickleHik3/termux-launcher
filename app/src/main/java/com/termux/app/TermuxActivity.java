@@ -18523,8 +18523,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setAzEdge(@NonNull String edge) {
                 // The letters are bare on Home under Terl: nothing here gives them glass. The layout
                 // store tells the listener, which resolves Home's arrangement again.
-                com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
-                    .placeAz(com.termux.app.place.TerlHomeAz.valueOf(edge));
+                String place = com.termux.app.place.TerlHomeAz.valueOf(edge);
+                String refused = com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this)
+                    .placeAz(place);
+                if (refused != null) {
+                    Logger.logWarn(LOG_TAG, "The A-Z strip could not move: " + refused);
+                    return;
+                }
+                // The old setting follows, so a voice command naming this place again is no stale
+                // repeat and reading it back tells the truth; its listener finds the strip there.
+                if (mPreferences != null) mPreferences.setTerlHomeAzEdge(place);
             }
 
             @Override public void onEmptyTap(@Nullable Runnable tap) {
@@ -20400,11 +20408,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             terlAzJoinsBar() ? null : com.termux.app.place.TerlHomeAz.edgeOf(azPlace()));
     }
 
-    /**
-     * Whether Home's A–Z joins the control bar's glass as a row of its card (Terl decisions
-     * 2026-11-28): Terl's A–Z stands at the bottom and the bar is a row there (portrait). Beside a
-     * rail the letters stay a row of the stack.
-     */
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
     @NonNull
     private String azPlace() {
@@ -20413,9 +20416,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
     }
 
-    /** {@link #azPlace()} as last told, so Home's arrangement is resolved again only for a change. */
-    @Nullable private String mAzPlaceSeen;
-
+    /**
+     * Whether Home's A–Z joins the control bar's glass as a row of its card (Terl decisions
+     * 2026-11-28): Terl's A–Z stands at the bottom and the bar is a row there (portrait). Beside a
+     * rail the letters stay a row of the stack.
+     */
     private boolean terlAzJoinsBar() {
         // The joined row exists only with the bar (installAzJoinedRow). A Home Dock layout on its
         // grid, or one holding an A–Z strip, places the letters itself (ADR 0051), whatever
@@ -42335,19 +42340,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the modifiers' shared state, which armed and locked modifier buttons show.
         com.termux.app.controlbar.dock.DockLayoutStore dockLayouts =
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
+        // Seeded from the store: the first move of the strip in this activity's life is a change too.
+        com.termux.app.controlbar.dock.AzPlaceWatch azWatch =
+            new com.termux.app.controlbar.dock.AzPlaceWatch(dockLayouts.current());
         mDockLayoutsListener = layouts -> {
             if (mControlBar != null) {
                 mControlBar.setDockLayouts(layouts);
             }
             // The strip moved (its row added, moved or given a side): Home's arrangement follows.
-            String place = com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
-                layouts.of(com.termux.app.controlbar.dock.DockLayoutKind.HOME));
-            if (mAzPlaceSeen != null && !place.equals(mAzPlaceSeen)) {
+            if (azWatch.moved(layouts)) {
                 mHomeArrangement = null;
                 syncPlaceLayout();
                 if (mChrome != null) mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
             }
-            mAzPlaceSeen = place;
         };
         dockLayouts.addListener(mDockLayoutsListener);
         mControlBar.setAppIcons(new com.termux.app.controlbar.ControlBar.AppIcons() {

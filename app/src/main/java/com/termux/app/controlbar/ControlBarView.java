@@ -573,8 +573,6 @@ public final class ControlBarView extends View {
     private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
-    /** What the grid's readings span has room for ({@link ReadingFit}). */
-    private final ReadingFit mReadingFit = new ReadingFit();
     @NonNull private String mWeatherMeasured = "";
     /**
      * The reading pill's row length its cell was last placed with, px; NaN until placed. The one
@@ -596,8 +594,6 @@ public final class ControlBarView extends View {
     private float mCornerPx;
     /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
     private float mPillGapPx;
-    /** The room of the line holding the reading, between its ends' gaps, px; 0 before a placement. */
-    private float mReadingLineRoomPx;
     /** A Workspace's capsules: the gap they keep from the card's edge, their height, their corner (-1: a pill). */
     private float mCapsuleGapPx;
     private float mCapsuleHeightPx;
@@ -1286,9 +1282,6 @@ public final class ControlBarView extends View {
             mWeatherMeasured = weather;
             mWeatherTextPx = weather.isEmpty() ? 0f : readingTextWidth(weather);
         }
-        // The fit has the weather out (it had no width when the grid was placed): a text arriving
-        // is room to decide again, which the pill's length measured through that fit cannot see.
-        if (weatherMoved && !mReadingFit.weather && !Float.isNaN(mReadingPlacedPx)) place();
         // Placed again once when the pill's length moved: the temperature's text, or a reading
         // switched off or back on (Calm's line holds only the readings that are on).
         // The set of readings on changing is room to decide again whatever the width says: the old fit
@@ -1738,8 +1731,6 @@ public final class ControlBarView extends View {
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
     private final RectF mStageShape = new RectF();
-    /** Scratch for one piece of a Status item's drawn shape. */
-    private final RectF mStagePiece = new RectF();
 
     /**
      * The shape the Dock draws {@code item} as at rest (it spans {@code from} to {@code to} along its
@@ -1772,22 +1763,7 @@ public final class ControlBarView extends View {
     private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
         com.termux.app.controlbar.dock.DockBlock block = item.block();
         if (block.isStatus() && mStatusReserved) return -1f;
-        if (block != com.termux.app.controlbar.dock.DockBlock.STATUS) {
-            return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
-        }
-        float corner = -1f;
-        for (com.termux.app.controlbar.dock.DockItem piece : com.termux.app.controlbar.dock.StatusPieces.expand(item)) {
-            float r = pieceShape(piece.block(), false, mStagePiece);
-            if (r < 0f) continue;
-            if (corner < 0f) {
-                out.set(mStagePiece);
-                corner = r;
-            } else {
-                out.union(mStagePiece);
-                corner = Math.min(corner, r);
-            }
-        }
-        return corner;
+        return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
     }
 
     /** One block's drawn shape as placed ({@code own}: a Place block of its own, the reel); -1 when it draws nothing. */
@@ -1812,10 +1788,6 @@ public final class ControlBarView extends View {
                     out.set(mCapsule.capsule);
                     corner = mCapsule.capsuleCornerPx();
                 }
-                break;
-            case READINGS:
-                out.set(mReading);
-                corner = mReadingDrawer.pillCornerPx(mReading);
                 break;
             case MARKS:
                 if (home && mStrip.count() > 0) {
@@ -1964,11 +1936,8 @@ public final class ControlBarView extends View {
             takeToolButtons(placed, mToolCells, mToolOrder);
             com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
             mStatusRun.reset();
-            // A Status item is drawn as its pieces in its cells (the stage keeps it one item); a list
-            // is made only for a row holding one, once per placing.
             List<com.termux.app.controlbar.dock.DockItem> own = row.itemsOf(0);
-            for (com.termux.app.controlbar.dock.DockItem item
-                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(own)) {
+            for (com.termux.app.controlbar.dock.DockItem item : own) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
                     || item.lineEnd() > row.lines()) {
                     continue;
@@ -1984,19 +1953,13 @@ public final class ControlBarView extends View {
                     continue;
                 }
                 float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
-                // The status row's items stand by their content, one gap apart, as the top bar
-                // lays them (StatusRun): the marks and the readings start after what came before.
-                // The badge and the chip stand from their span's start, as in the top bar.
-                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS
-                    || item.block() == com.termux.app.controlbar.dock.DockBlock.READINGS;
+                // The marks stand by their content, one gap apart, after what came before
+                // (StatusRun); the badge and the chip stand from their span's start.
+                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
                 float from = packs
                     ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
                     : span.from;
-                // Only a Place block of its own is the reel: a Status's chip piece keeps its pill (the
-                // pieces come back from expandAll as new items, the rest as the very items of the row).
-                boolean reel = item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE
-                    && containsItem(own, item);
-                if (reel) {
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
                     placeReel(rows, item, from, span.to, blockTop, blockBottom);
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
@@ -2058,8 +2021,7 @@ public final class ControlBarView extends View {
             mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(RAIL_CELL_MIN_DP),
                 mButtonItems, mButtonCells, mButtonPills);
             takeToolButtons(placed, mToolCells, mToolOrder, true);
-            for (com.termux.app.controlbar.dock.DockItem item
-                    : com.termux.app.controlbar.dock.StatusPieces.expandAll(row.itemsOf(0))) {
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
                 switch (item.block()) {
@@ -2076,9 +2038,6 @@ public final class ControlBarView extends View {
                     case PINNED_APPS:
                         placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool,
                             span.from, span.to);
-                        break;
-                    case READINGS:
-                        placeLine(rows, RAIL_READING, true, centre, tool, span.from, span.to);
                         break;
                     case AZ:
                         break;
@@ -2102,7 +2061,6 @@ public final class ControlBarView extends View {
     private static final List<ControlBarRows.Zone> RAIL_PLACE = Collections.singletonList(ControlBarRows.Zone.PLACE);
     private static final List<ControlBarRows.Zone> RAIL_MARKS = Collections.singletonList(ControlBarRows.Zone.MARKS);
     private static final List<ControlBarRows.Zone> RAIL_TOOLS = Collections.singletonList(ControlBarRows.Zone.TOOLS);
-    private static final List<ControlBarRows.Zone> RAIL_READING = Collections.singletonList(ControlBarRows.Zone.READING);
 
     /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
     private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
@@ -2114,8 +2072,6 @@ public final class ControlBarView extends View {
                 if (capsule || mStrip.count() <= 0) return Float.NaN;
                 // A folded item ends at its "+n".
                 return mMarksMore.isEmpty() ? mStripStart + mStrip.packedLength() : mMarksMore.right;
-            case READINGS:
-                return mReading.isEmpty() ? Float.NaN : mReading.right;
             default:
                 return Float.NaN;
         }
@@ -2145,30 +2101,6 @@ public final class ControlBarView extends View {
                     mPlace.unfitBadge();
                 }
                 break;
-            case READINGS: {
-                mReadingLineRoomPx = room;
-                // The span is the readings' whole room: what does not fit it whole gives way (ReadingFit).
-                boolean wantValues = valuesWantedIn();
-                if (wantValues) mValueTextPx = valueTextWidth();
-                float density = dp(1f);
-                mReadingFit.decide(room, density, ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx),
-                    wantValues ? ReadingDetail.valuePx(true, density, mValueTextPx) : 0f,
-                    dp(ReadingPill.END_PAD_DP), mGlyphs == null || mGlyphs.cpuOn(),
-                    mGlyphs == null || mGlyphs.ramOn(), mGlyphs == null || mGlyphs.batteryOn());
-                mReadingDrawer.setFit(mReadingFit.cpu, mReadingFit.ram, mReadingFit.battery);
-                // Calm draws its own line, so it is fitted by its own widths, not the glyphs'.
-                if (mGlyphs != null && mReadingDrawer.calm() && !mKit.form.isRail()) {
-                    mReadingDrawer.fitCalm(mGlyphs, mWeatherTextPx, room, dp(ReadingPill.END_PAD_DP));
-                }
-                mValuesShown = wantValues && mReadingFit.values;
-                mReadingDrawer.setValuePx(valuePx());
-                if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
-                mReadingPlacedPx = readingRowLength(mReadingValue);
-                float length = Math.min(room, mReadingPlacedPx);
-                mReading.set(to - length, centre - badge / 2f, to, centre + badge / 2f);
-                mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, bottom - top, badge);
-                break;
-            }
             case MARKS: {
                 // Where a Workspace's capsule shows, its pips stand there and the strip's geometry
                 // is the capsule's (placeCapsule), in whichever order the rows come: this span is
@@ -2286,12 +2218,6 @@ public final class ControlBarView extends View {
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) return true;
             }
         }
-        return false;
-    }
-
-    private static boolean containsItem(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
-                                        @NonNull com.termux.app.controlbar.dock.DockItem item) {
-        for (int i = 0; i < items.size(); i++) if (items.get(i) == item) return true;
         return false;
     }
 
@@ -2463,18 +2389,6 @@ public final class ControlBarView extends View {
 
     private static boolean holdsBlock(@NonNull com.termux.app.controlbar.dock.DockRow row,
                                       @NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        // A Status stands for each piece it shows: the bar draws them (placeGrid).
-        int piece = com.termux.app.controlbar.dock.StatusPieces.pieceOf(block);
-        if (piece != 0) {
-            for (java.util.List<com.termux.app.controlbar.dock.DockItem> page : row.pages()) {
-                for (com.termux.app.controlbar.dock.DockItem item : page) {
-                    if (item.block() == com.termux.app.controlbar.dock.DockBlock.STATUS
-                        && com.termux.app.controlbar.dock.StatusPieces.has(item.pieces(), piece)) {
-                        return true;
-                    }
-                }
-            }
-        }
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             if (item.isBlock() && item.block() == block) return true;
         }
@@ -2925,10 +2839,6 @@ public final class ControlBarView extends View {
         return ReadingDetail.valuePx(mValuesShown, dp(1f), mValueTextPx);
     }
 
-    /** Whether values are wanted and could stand along a grid span's row (the span's room decides in {@link ReadingFit}). */
-    private boolean valuesWantedIn() {
-        return mValuesWanted && !mKit.form.isRail() && mReadingShown && glyphsShown() && !mReadingDrawer.calm();
-    }
 
     /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
     private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
@@ -2941,14 +2851,6 @@ public final class ControlBarView extends View {
         return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
     }
 
-    /** The widest value ({@link ReadingDetail#WIDEST}) at the reading's size, in tabular figures. */
-    private float valueTextWidth() {
-        String was = mKit.text.getFontFeatureSettings();
-        mKit.text.setFontFeatureSettings(ReadingDetail.TABULAR);
-        float width = readingTextWidth(ReadingDetail.WIDEST);
-        mKit.text.setFontFeatureSettings(was);
-        return width;
-    }
 
     /** Whether the pill shows the glyph cluster now. */
     private boolean glyphsShown() {
@@ -3835,7 +3737,6 @@ public final class ControlBarView extends View {
         mCapsuleGapPx = 0f;
         mCapsuleRadiusPx = -1f;
         mPillGapPx = 0f;
-        mReadingLineRoomPx = 0f;
         mTools.setLitInset(0f);
         mButtonItems.clear();
         mArtBesideItems.clear();
@@ -4077,16 +3978,11 @@ public final class ControlBarView extends View {
     private float readingPillWidthPx(float designPx, float t) {
         float density = dp(1f);
         return ReadingSpread.pillWidthPx(designPx, density,
-            ReadingGlyphLayout.weatherWidthPx(density, fitWeatherPx()), t, dp(ReadingPill.END_PAD_DP),
-            valuePx(), mGlyphs == null || (mGlyphs.cpuOn() && mReadingFit.cpu),
-            mGlyphs == null || (mGlyphs.ramOn() && mReadingFit.ram),
-            mGlyphs == null || (mGlyphs.batteryOn() && mReadingFit.battery));
+            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), t, dp(ReadingPill.END_PAD_DP),
+            valuePx(), mGlyphs == null || mGlyphs.cpuOn(), mGlyphs == null || mGlyphs.ramOn(),
+            mGlyphs == null || mGlyphs.batteryOn());
     }
 
-    /** The weather text's width as the placed span shows it: 0 when the span has no room for it. */
-    private float fitWeatherPx() {
-        return mReadingFit.weather ? mWeatherTextPx : 0f;
-    }
 
     /**
      * Where the readings stand at rest: spread out (0) on Home when its pill takes no more than its
@@ -4097,7 +3993,7 @@ public final class ControlBarView extends View {
         boolean home = rows != null && rows.home && mKit.form == ControlBarForm.TWO_ROWS;
         if (!home) return 1f;
         return ReadingSpread.restT(true, readingPillWidthPx(designPx, 0f),
-            mReadingLineRoomPx > 0f ? mReadingLineRoomPx : getWidth() - 2f * dp(SIDE_PAD_DP));
+            getWidth() - 2f * dp(SIDE_PAD_DP));
     }
 
     private float readingRestT() {
@@ -4557,7 +4453,7 @@ public final class ControlBarView extends View {
                 mCarried, mPillChrome, mPillLitInk);
             if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
         }
-        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, fitWeatherPx(), mReading,
+        mReadingDrawer.drawReading(canvas, mReadingValue, mGlyphs, mWeatherTextPx, mReading,
             readingRestT());
         int items = mStatusItems.count();
         if (items > 0) {

@@ -103,8 +103,8 @@ and Send pane to Workspace are number buttons, 1 to 15.
 The blocks a layout holds grow from the place chip, the marks and one readings cluster to one
 item per part of status: `cpu`, `memory`, `gpu`, `battery`, `weather`, `notifications`,
 `text_size`, `clock` and `media` beside `chip` and `marks`. A reading is one cell wide at least,
-the clock and Now playing two. `status` and `readings` are still read and never written: they
-load as items in the same cells, the marks giving up cells so the shipped four readings fit. The
+the clock and Now playing two. `status` and `readings` are gone (2026-12-10): every Dock saved
+before the new default sets is replaced by them once, so no saved line holds either word. The
 saved format (`bar.format = 3`) gains Home's top row as a line of its own
 (`bar.home.top = . . clock*2 battery`, absent while the row is empty), so the Dock's rows keep
 their numbers: one page, one line, status items only, held in the model as the layout's last row. An unchanged

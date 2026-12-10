@@ -315,9 +315,6 @@ public final class DockLayoutText {
     @NonNull
     private static String tokenOf(@NonNull DockItem item, @NonNull Set<String> defined, @Nullable Names names) {
         DockBlock block = item.block();
-        if (block == DockBlock.STATUS) {
-            return item.hasPieceCells() ? StatusPieces.widthsToken(item) : StatusPieces.token(item.pieces());
-        }
         if (block != null) return block.id();
         DockButton button = item.button();
         if (button.name() != null) return button.name();
@@ -670,7 +667,7 @@ public final class DockLayoutText {
                     // A button a user named "divider" before the word meant one keeps the word.
                     dividers.add(new DockDivider(line, cell));
                 } else {
-                    DockItem item = readItem(key, token, cell, DockItem.NO_PILL);
+                    DockItem item = readItem(key, token, cell);
                     if (item == null) {
                         ok = false;
                     } else {
@@ -688,7 +685,7 @@ public final class DockLayoutText {
         }
 
         @Nullable
-        private DockItem readItem(@NonNull String key, @NonNull String token, int cell, int pill) {
+        private DockItem readItem(@NonNull String key, @NonNull String token, int cell) {
             int width = 1;
             int height = 1;
             String name = token;
@@ -717,20 +714,10 @@ public final class DockLayoutText {
             }
             String lower = name.toLowerCase(Locale.ROOT);
             DockBlock block = DockBlock.ofId(lower);
-            if (block != null) return DockItem.block(block, cell, width, pill).withHeight(height);
-            if (lower.startsWith(StatusPieces.TOKEN_PREFIX)) {
-                int pieces = StatusPieces.parse(lower.substring(StatusPieces.TOKEN_PREFIX.length()));
-                if (pieces <= 0) {
-                    problem(key, "\"" + name + "\": status: is followed by its pieces, like status:chip+readings.");
-                    return null;
-                }
-                DockItem status = DockItem.block(DockBlock.STATUS, cell, width, pill).withHeight(height).withPieces(pieces);
-                int[] cells = StatusPieces.parseCells(lower.substring(StatusPieces.TOKEN_PREFIX.length()));
-                return cells == null ? status : status.withPieceCells(cells[0], cells[1], cells[2]);
-            }
+            if (block != null) return DockItem.block(block, cell, width).withHeight(height);
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);
-            return button == null ? null : DockItem.button(button, cell, width, pill).withHeight(height);
+            return button == null ? null : DockItem.button(button, cell, width).withHeight(height);
         }
 
         private int parseCount(@NonNull String digits) {

@@ -109,7 +109,9 @@ final class DockFeed {
     @NonNull private final List<ControlBarView> mViews = new ArrayList<>(2);
     @NonNull private final List<Slot<?>> mSlots = new ArrayList<>();
 
-    // Declared in the order a view takes them at attach.
+    // A view takes these at attach in the order declared here, then the slots the constructor
+    // makes (inks, tint, keyTarget, litTool, reading). The whole attach is one call: no frame
+    // falls between two slots.
     final Slot<ReadingDetails> readingDetails = slot(ControlBarView::setReadingDetails);
     final Slot<DockWeather> dockWeather = slot(ControlBarView::setDockWeather);
     /** The top spot draws the top row as the Dock draws any row; the Dock's own rows are its form's. */

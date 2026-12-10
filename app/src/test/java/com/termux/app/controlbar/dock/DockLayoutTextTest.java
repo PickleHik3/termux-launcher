@@ -122,26 +122,30 @@ public class DockLayoutTextTest {
         DockButton field = new DockButton(DockAct.textField(), null, "Type", "typing");
         DockButton spare = new DockButton(DockAct.text("unused", false), null, null, "spare");
         List<DockItem> first = new ArrayList<>(Arrays.asList(
-            DockItem.block(DockBlock.PLACE, 0, 2, 0),
-            DockItem.block(DockBlock.MARKS, 2, 2, 1),
-            DockItem.block(DockBlock.READINGS, 4, 2, 1)));
-        DockRow top = new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true);
+            DockItem.block(DockBlock.PLACE, 0, 2),
+            DockItem.block(DockBlock.MARKS, 2, 2),
+            DockItem.block(DockBlock.CPU, 4, 2)));
+        DockRow top = TestGroups.grouped(new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true),
+            0, TestGroups.group(0, 2, 4));
         List<DockItem> keys = Arrays.asList(
             DockTestKit.key("esc", 0), DockTestKit.key("tab", 1), DockTestKit.key("ctrl+c", 2),
             DockItem.button(DockButton.of(DockAct.modifier("alt")), 4),
-            DockItem.button(DockButton.of(DockAct.modifier("fn")), 5, 1, 1),
-            DockItem.button(DockButton.of(DockAct.action("window_menu")), 6, 1, 1),
+            DockItem.button(DockButton.of(DockAct.modifier("fn")), 5, 1),
+            DockItem.button(DockButton.of(DockAct.action("window_menu")), 6, 1),
             DockItem.button(DockButton.of(DockAct.action("mouse_mode")), 7),
-            DockItem.button(DockButton.of(DockAct.action("keyboard")), 8, 2, 2),
+            DockItem.button(DockButton.of(DockAct.action("keyboard")), 8, 2),
             DockItem.button(DockButton.of(DockAct.action("app.command_palette")), 11));
         DockRow keyRow = new DockRow(Arrays.asList(keys, Arrays.asList(
             DockTestKit.key("f1", 0), DockTestKit.key("f2", 1), DockTestKit.key("f5", 2)),
             Collections.<DockItem>emptyList(),
-            Arrays.asList(DockTestKit.key("pgup", 9))), DockRow.Show.KEYBOARD_DOWN, false);
+            Arrays.asList(DockTestKit.key("pgup", 9))), DockRow.Show.KEYBOARD_DOWN, false)
+            .withTrim(0, DockTrim.of(Arrays.asList(TestGroups.group(0, 5, 2), TestGroups.group(0, 8, 2)),
+                Collections.<DockDivider>emptyList()));
         DockRow named = DockRow.of(DockRow.Show.TYPING, false, Arrays.asList(
-            DockItem.button(gs, 0, 2, 0), DockItem.button(quoted, 2), DockItem.button(labelled, 3),
-            DockItem.button(palette, 4, 1, 1), DockItem.button(browser, 5, 2, 1),
-            DockItem.button(ctrl, 7), DockItem.button(field, 8, 2, 0)));
+            DockItem.button(gs, 0, 2), DockItem.button(quoted, 2), DockItem.button(labelled, 3),
+            DockItem.button(palette, 4, 1), DockItem.button(browser, 5, 2),
+            DockItem.button(ctrl, 7), DockItem.button(field, 8, 2)));
+        named = TestGroups.grouped(named, 0, TestGroups.group(0, 4, 3));
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
             DockItem.button(DockButton.of(DockAct.app("com.termux", "com.termux.app.TermuxActivity")), 0),
             DockItem.button(DockButton.of(DockAct.textField()), 2),

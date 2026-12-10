@@ -87,7 +87,7 @@ public class DockLayoutsTest {
     public void redefiningButtonUpdatesAllPlacements() {
         DockButton old = DockButton.of(DockAct.key("tab")).withName("a");
         DockButton next = DockButton.of(DockAct.key("f5")).withName("a");
-        DockLayout home = layout(always(DockItem.button(old, 2, 2, 0)));
+        DockLayout home = layout(always(DockItem.button(old, 2, 2)));
         java.util.Map<String, DockButton> defined = new java.util.LinkedHashMap<>();
         defined.put("a", old);
         DockLayouts layouts = new DockLayouts(home, home, home, defined).withButton(next);

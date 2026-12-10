@@ -205,47 +205,6 @@ final class ReadingDrawer {
         mCalmValues = values;
     }
 
-    /**
-     * Which readings a grid span has room for ({@link ReadingFit}).
-     * The Calm line reads {@link #fitCalm}'s answer instead, which this resets.
-     */
-    void setFit(boolean cpu, boolean ram, boolean battery) {
-        mFitCpu = cpu;
-        mFitRam = ram;
-        mFitBattery = battery;
-        mFitWeather = true;
-    }
-
-    /**
-     * Decides which readings the Calm line keeps in {@code roomPx} (its own widths, not the
-     * Expressive glyphs'): the weather gives way first, then the battery, the memory and the
-     * processor, as {@link ReadingFit} orders them. What is dropped is neither drawn nor a target.
-     */
-    void fitCalm(@NonNull ReadingGlyphs glyphs, float weatherTextPx, float roomPx, float padPx) {
-        mFitCpu = true;
-        mFitRam = true;
-        mFitBattery = true;
-        mFitWeather = true;
-        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
-        mFitWeather = false;
-        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
-        mFitBattery = false;
-        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
-        mFitRam = false;
-        if (calmFits(glyphs, weatherTextPx, roomPx, padPx)) return;
-        mFitCpu = false;
-    }
-
-    private boolean calmFits(@NonNull ReadingGlyphs glyphs, float weatherTextPx, float roomPx, float padPx) {
-        return calmWidthPx(glyphs, weatherTextPx) + 2f * padPx <= roomPx;
-    }
-
-    private boolean mFitWeather = true;
-
-    private boolean mFitCpu = true;
-    private boolean mFitRam = true;
-    private boolean mFitBattery = true;
-
     boolean calm() {
         return mCalm;
     }
@@ -258,13 +217,13 @@ final class ReadingDrawer {
 
     private void calmLayout(@NonNull ReadingGlyphs glyphs, float weatherTextPx) {
         float density = dp(1f);
-        float battery = glyphs.batteryOn() && mFitBattery
+        float battery = glyphs.batteryOn()
             ? CalmStatusLayout.glyphCellPx(density, readingTextWidth(WIDEST_BATTERY), true) : 0f;
-        float tail = !mFitWeather ? 0f : glyphs.media() ? CalmStatusLayout.glyphCellPx(density, 0f, true)
+        float tail = glyphs.media() ? CalmStatusLayout.glyphCellPx(density, 0f, true)
             : CalmStatusLayout.glyphCellPx(density, weatherTextPx, weatherTextPx > 0f);
         mCalmBatteryPx = battery;
         mCalmTailPx = tail;
-        CalmStatusLayout.layout(mCalmLine, density, glyphs.cpuOn() && mFitCpu, glyphs.ramOn() && mFitRam,
+        CalmStatusLayout.layout(mCalmLine, density, glyphs.cpuOn(), glyphs.ramOn(),
             battery, tail);
     }
 
@@ -400,9 +359,9 @@ final class ReadingDrawer {
         boolean rail = mKit.form.isRail();
         float glyphsWidth = ReadingGlyphLayout.glyphsWidthPx(density);
         float valuePx = rail ? 0f : mValuePx;
-        boolean cpuOn = glyphs.cpuOn() && mFitCpu;
-        boolean ramOn = glyphs.ramOn() && mFitRam;
-        boolean batteryOn = glyphs.batteryOn() && mFitBattery;
+        boolean cpuOn = glyphs.cpuOn();
+        boolean ramOn = glyphs.ramOn();
+        boolean batteryOn = glyphs.batteryOn();
         // Along a row a reading switched off takes no room; down the rail its place stays empty.
         ReadingSpread.layout(mSpread, density, weatherPx, mSpreadT, valuePx, cpuOn, ramOn, batteryOn);
         float lineWidth = rail ? glyphsWidth : mSpread[ReadingSpread.LINE_WIDTH];
@@ -520,13 +479,13 @@ final class ReadingDrawer {
         mHitTailRight = Float.NaN;
         // The tail opens the tab of what it shows: what is playing, or the weather.
         mHitTail = ReadingGlyphHit.tailKind(glyphs.media());
-        if (glyphs.cpuOn() && mFitCpu) {
+        if (glyphs.cpuOn()) {
             float left = x + line[CalmStatusLayout.CPU_LEFT];
             mHitCpuX = left;
             mHitCpuRight = left + meter;
             drawMeter(canvas, CalmStatusLayout.caption(mCalmValues, mCpuCaption, glyphs.cpuText()), left, meter, captionTop, barTop, thick, glyphs.cpu());
         }
-        if (glyphs.ramOn() && mFitRam) {
+        if (glyphs.ramOn()) {
             float left = x + line[CalmStatusLayout.RAM_LEFT];
             mHitRamX = left;
             mHitRamRight = left + meter;
@@ -545,7 +504,7 @@ final class ReadingDrawer {
         float glyph = dp(CalmStatusLayout.GLYPH_DP);
         float glyphGap = dp(CalmStatusLayout.GLYPH_GAP_DP);
         float textTop = cy - textHeight() / 2f;
-        if (glyphs.batteryOn() && mFitBattery) {
+        if (glyphs.batteryOn()) {
             float left = x + line[CalmStatusLayout.BATTERY_LEFT];
             mHitBatteryX = left;
             mHitBatteryRight = left + mCalmBatteryPx;
