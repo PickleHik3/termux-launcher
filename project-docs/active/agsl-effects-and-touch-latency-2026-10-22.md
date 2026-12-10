@@ -20,7 +20,7 @@ Read first:
   and the tap model.
 
 Terms: **Commit**, **Echo**, **Event effect** and **Ambient effect** are in
-[`GLOSSARY.md`](../../GLOSSARY.md).
+[`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md).
 
 ## Decisions
 

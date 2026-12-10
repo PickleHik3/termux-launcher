@@ -12,7 +12,7 @@ import com.termux.app.place.PlaceLayout.RowPlacement;
 import org.junit.Test;
 
 /**
- * Minimal mode (GLOSSARY.md): the layout its variant starts from (what it puts away, what it
+ * Minimal mode (Classic glossary): the layout its variant starts from (what it puts away, what it
  * leaves), and what it does to the keyboard a place remembers. What it shows afterwards is its own layout, tested with {@link PlaceLayoutStoreTest}.
  */
 public class MinimalModeTest {

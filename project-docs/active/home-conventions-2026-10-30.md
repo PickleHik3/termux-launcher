@@ -3,7 +3,7 @@
 Decisions from the grilling round of 2026-10-30 over
 `project-docs/reference/launcher/home-screen-interaction-expectations-research-2026-10-30.md`
 (the note cites the sources; this file holds only what was decided). Vocabulary as in
-`GLOSSARY.md`: **open layer**, **Start in**, **App menu**, **Home page**, **Appearance editor**,
+`GLOSSARY-MAP.md`: **open layer**, **Start in**, **App menu**, **Home page**, **Appearance editor**,
 **home press**. It extends `launcher-idiom-2026-10-23.md`: the Launcher3 way for conventions every
 launcher shares, a sheet where this launcher has more to show.
 

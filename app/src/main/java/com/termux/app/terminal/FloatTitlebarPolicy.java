@@ -14,7 +14,7 @@ import com.termux.app.chrome.OnGlass;
  * What a float's titlebar offers and what its buttons do to the float's shape. Pure, so the button
  * set, the slot arithmetic and Maximise's memory are asserted without a window to float.
  *
- * <p>The titlebar is the one floating-pane design (GLOSSARY.md, "Titlebar"): a strip along
+ * <p>The titlebar is the one floating-pane design (Terl glossary, "Titlebar"): a strip along
  * the float's top carrying the drag handle and the buttons. The host declares which buttons it
  * offers by whether it has somewhere for Minimise to go; Maximise and Close are always there. Dock
  * is not on the strip: it is in the menu a long press on the handle opens ({@link #handleMenu}),

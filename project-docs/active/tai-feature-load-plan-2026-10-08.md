@@ -2,7 +2,7 @@
 
 Status: designed with the developer on 2026-10-08 (three rounds, confirmed). Both steps go on one
 feature branch, `feat/tai-feature-plan`, which is opened as a PR when step 2 is done. Terms are from
-`GLOSSARY.md` (Local AI): feature, feature load plan, feature check, feature group, GPU verdict,
+`GLOSSARY-MAP.md` (Local AI): feature, feature load plan, feature check, feature group, GPU verdict,
 speculative decoding.
 
 ## Why

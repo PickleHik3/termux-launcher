@@ -3,7 +3,7 @@ package com.termux.app.place;
 import androidx.annotation.NonNull;
 
 /**
- * Minimal mode (GLOSSARY.md): a second saved layout ({@link LayoutVariant#MINIMAL}, edited in the
+ * Minimal mode (Classic glossary): a second saved layout ({@link LayoutVariant#MINIMAL}, edited in the
  * Layout editor while it is on), which starts with nothing but the place's own content. It is one
  * preference for the whole launcher rather than a state of a place: paging to another place never
  * leaves it, and only the corner tab's minimal button turns it on or off. It changes what the

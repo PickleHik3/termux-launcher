@@ -3,7 +3,7 @@
 Rule 11 of `project-docs/active/home-conventions-2026-10-30.md`: every custom gesture has a tap
 path (a button, menu item, key or palette action that does the same) and a visible cue (a pill,
 handle, hint, dots). This lists each gesture the launcher recognises, where, and which of the two
-is missing. Names follow `GLOSSARY.md`; behaviour is in `gestures-and-style.md` beside this file.
+is missing. Names follow `GLOSSARY-MAP.md`; behaviour is in `gestures-and-style.md` beside this file.
 
 **How to read it.** File:line cites were read at `f1abe06e8`. "none" means the search found nothing
 and the docs name nothing. "unverified" means the recogniser or the cue was not opened; those rows
