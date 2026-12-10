@@ -181,7 +181,7 @@ caller frames on `kbd-move-ask` would pin it (not done: research only).
 **Page-model leftovers**
 
 - **I-9. The keyboard swipe** has no Workspace caller under Terl (no hit in `tiling/`, `controlbar/`); the handle and peek card are the only door there, and on Home the swipe is the
-  palette gesture (`TA:30046-30075`). `docs/GLOSSARY.md:271-280` still calls it "the one way to the keyboard in the Terminal". The swipe (v1 wall), the handle and the keyboard key are three
+  palette gesture (`TA:30046-30075`). `GLOSSARY.md:271-280` still calls it "the one way to the keyboard in the Terminal". The swipe (v1 wall), the handle and the keyboard key are three
   doors with different kept-down rules.
 - **I-10. Home arrival hides, Workspace arrival does not restore.** Workspace -> Home hides unless Home asks (E10); Home -> Workspace brings nothing back. Workspace (up) -> Home -> Workspace returns without the keyboard.
 - **I-11. WALL_PAGE hides are INSTANT** (`KeyboardMoveRoute.java:59`) while the same keyboard slides when hidden by Back, the handle or a close (USER_EVENT/KEYBOARD_ACTION). Going to Home under Terl snaps it away (`TA:41563`).
@@ -258,4 +258,4 @@ Each is one decision, phrased as what the user sees.
  - B. Leave it: it appears and goes in place, taps raise it.
  - C. A Floating keyboard is not raised by taps at all, only by the key.
 
-Also for the grill, not a question: the glossary entry "Keyboard swipe" (`docs/GLOSSARY.md:271-280`) and the tiling spec's kept-down text still describe a swipe Workspaces no longer have (I-9).
+Also for the grill, not a question: the glossary entry "Keyboard swipe" (`GLOSSARY.md:271-280`) and the tiling spec's kept-down text still describe a swipe Workspaces no longer have (I-9).

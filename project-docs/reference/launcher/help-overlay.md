@@ -255,7 +255,7 @@ as a topic on Display.
 Superseded by the topic catalogue (fourth pass): Status bar → `status`; A widget → `widget`;
 Empty space → `empty`. Corner tab has no catalogue entry, as on Display. The catalogue enum stays
 `PaneWallPage.WIDGETS`; the copy itself already says Home, not Widgets (`ab869d92`), matching
-`CONTEXT.md`'s place name.
+`GLOSSARY.md`'s place name.
 
 #### Home topic catalogue (`help_topic_…`, verbatim from `strings.xml`)
 

@@ -18,7 +18,7 @@ Sections 4 and 5 are the proposal a builder implements next.
 | HDR | `project-docs/active/terl-window-header-2026-11-29.md` |
 | SURF | `docs/research/terl-surfaces-2026-11-27.md` (secondary; not repeated unless re-checked) |
 
-Words follow `docs/GLOSSARY.md` and A31 §6: **Global** (not Base), **Look** (the preset), **own value**.
+Words follow `GLOSSARY.md` and A31 §6: **Global** (not Base), **Look** (the preset), **own value**.
 
 ---
 

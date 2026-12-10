@@ -20484,7 +20484,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return side == null ? home : home.asSideBarDock(side);
     }
 
-    /** Whether the launcher is in minimal mode (CONTEXT.md), as its memory says. */
+    /** Whether the launcher is in minimal mode (GLOSSARY.md), as its memory says. */
     private boolean isMinimalMode() {
         PlaceLayoutStore store = placeLayoutStore();
         return store != null && store.isMinimal();
@@ -31277,7 +31277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // ---- Minimal mode ------------------------------------------------------------------------
 
     /**
-     * Turns minimal mode (CONTEXT.md) on or off for the whole launcher, from the corner tab of
+     * Turns minimal mode (GLOSSARY.md) on or off for the whole launcher, from the corner tab of
      * whichever place is on screen: the only door in or out, so the mode never ends on its own.
      * Minimal mode is a second saved layout and nothing more: on, the place's keyboard memory is
      * kept as it was, the keyboard goes away and the chrome is arranged by the minimal layout;

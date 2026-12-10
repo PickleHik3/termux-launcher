@@ -40,7 +40,7 @@ handling, CI matrix). Each edition has its own package and prefix, so name the p
 
 The developer is the maintainer, who uses the launcher daily. **Pong** is their phone and the
 device of record. Every other name (a place, surface, gesture, edition) is in
-[`docs/GLOSSARY.md`](docs/GLOSSARY.md); look it up before naming it in code, a commit or a string.
+[`GLOSSARY.md`](GLOSSARY.md); look it up before naming it in code, a commit or a string.
 
 ## The five ways to hurt yourself
 

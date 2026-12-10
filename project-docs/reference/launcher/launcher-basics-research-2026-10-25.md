@@ -439,4 +439,4 @@ Our side (this worktree): `app/src/main/java/com/termux/app/launcher/` (`drawer/
 `widget/HomeFolderPolicy`, `widget/WidgetPaneController`, `popup/AppMenuPlan`, `home/HomePageEdits`,
 `home/HomeActionsSheetPolicy`, `home/HomeSettings`, `data/LauncherAppDataProvider`),
 `app/src/main/java/com/termux/app/SuggestionBarView.java`, `app/src/main/java/com/termux/app/TermuxActivity.java`,
-`docs/GLOSSARY.md`.
+`GLOSSARY.md`.

@@ -157,7 +157,7 @@ tree (not worth it when 2033 exists).
 
 ### 2.3 Where the launcher knows a pane is not visible
 
-Names follow `docs/GLOSSARY.md` (Home pages, Terminal page, Workspace, window, Overview, Switcher,
+Names follow `GLOSSARY.md` (Home pages, Terminal page, Workspace, window, Overview, Switcher,
 Pane, Home float).
 
 | Situation | What knows it | Counted today by `updateKittyAnimationVisibility`? |

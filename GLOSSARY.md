@@ -5,8 +5,8 @@ editors, widgets, voice, local AI) and the words the project uses about itself (
 the seams). AGENTS.md carries the rules; this carries the names. Terms are alphabetical within
 each section. `_Avoid_` lines list the words not to use for a term.
 
-Related: [`CONTEXT.md`](../CONTEXT.md) (a pointer to this file), [`docs/adr/`](adr/) (decisions),
-[`project-docs/README.md`](../project-docs/README.md) (developer specs and research).
+Related: [`docs/adr/`](docs/adr/) (decisions),
+[`project-docs/README.md`](project-docs/README.md) (developer specs and research).
 
 ## Language
 

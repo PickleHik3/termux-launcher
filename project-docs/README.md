@@ -3,7 +3,7 @@
 Developer specs, research and records: why things are the way they are, what is in flight, and what
 is left. User guides live in [`../docs/en/`](../docs/en/), decisions in
 [`../docs/adr/`](../docs/adr/), agent docs in [`../docs/agents/`](../docs/agents/), and the words the
-project uses in [`../docs/GLOSSARY.md`](../docs/GLOSSARY.md). Ephemeral agent scratch (working notes,
+project uses in [`../GLOSSARY.md`](../GLOSSARY.md). Ephemeral agent scratch (working notes,
 todo checklists, research dumps) does not belong here (see AGENTS.md).
 
 Three rules keep this directory from rotting:

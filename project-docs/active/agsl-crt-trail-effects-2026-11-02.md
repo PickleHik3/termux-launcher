@@ -42,7 +42,7 @@ Builds on [`agsl-effects-and-touch-latency-2026-10-22.md`](agsl-effects-and-touc
 and amends two of its decisions (see "Amendments"). Everything here is built-in AGSL picked in
 settings (its decision 4); nothing reads user shader files.
 
-Terms: **Event effect**, **Ambient effect** as in [`docs/GLOSSARY.md`](../../docs/GLOSSARY.md).
+Terms: **Event effect**, **Ambient effect** as in [`GLOSSARY.md`](../../GLOSSARY.md).
 **Screen**: the rect inside a pane's bezel the CRT draws on (`RetroUniforms.screen*`). **Chrome**:
 the Workspace bars the effect also covers (`chrome/ChromeRetroEffect.java`), drawn flat.
 

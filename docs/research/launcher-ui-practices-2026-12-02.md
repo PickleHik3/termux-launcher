@@ -27,7 +27,7 @@ does it hold, and what do Android, Material and Launcher3 say a launcher should 
   line numbers will drift. **Not verified:** the Material 3 motion token page (m3.material.io is a
   script-rendered page and returned no text), so Material duration and easing numbers below are marked
   unverified. Nothing was run on a device; "Terl does" is read from the code on `v2-redesign` (b5c364317).
-- Repo handoffs and decisions: `docs/GLOSSARY.md`, `docs/research/dock-implementation-2026-12-02.md`
+- Repo handoffs and decisions: `GLOSSARY.md`, `docs/research/dock-implementation-2026-12-02.md`
   (cited as the dock note), `git log` around a94f52344 (launcher basics: one palette, keyboard over app
   windows, Terl dock/Home/folder basics) and the glass merge 6420b3915.
 
@@ -111,7 +111,7 @@ reduced motion.
 
 ## 2. Each point against Terl and the norms
 
-Terms follow `docs/GLOSSARY.md`: the page's "dock" is Terl's **Dock** (control bar), its "taskbar" is the
+Terms follow `GLOSSARY.md`: the page's "dock" is Terl's **Dock** (control bar), its "taskbar" is the
 bar's Workspace row, "app library" is the **Default drawer** Categories section.
 
 ### P1 Page swipe rotation

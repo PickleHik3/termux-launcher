@@ -61,7 +61,7 @@ The miniature is a preview with large targets, not a place for fine work.
 ## The cards
 
 Every control the build has today stays unless this section says otherwise. Names follow
-`docs/GLOSSARY.md`; renames below were chosen by the developer in the prototype rounds.
+`GLOSSARY.md`; renames below were chosen by the developer in the prototype rounds.
 
 **Global** (tabs: Look | Shape | Colour | Reading)
 - Look: the Look tiles and their ask line ("Use everywhere"); Custom look's Opacity, Blur, Tint;

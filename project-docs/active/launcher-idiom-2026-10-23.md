@@ -3,7 +3,7 @@
 Decisions from the grilling round of 2026-10-23 over
 `project-docs/reference/launcher/lawnchair-16-idiom-comparison-2026-10-23.md`. The reference
 is Lawnchair 16 / AOSP Launcher3, because that is what thumbs are trained on. Vocabulary as in
-`docs/GLOSSARY.md`: **App menu**, **Dock item**, **Drawer tile**, **Dock**, **Home float**,
+`GLOSSARY.md`: **App menu**, **Dock item**, **Drawer tile**, **Dock**, **Home float**,
 **Home layout**, **Page**, **Crossing**.
 
 ## The principle

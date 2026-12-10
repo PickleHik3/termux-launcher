@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The arithmetic of a <b>Home float</b> (docs/GLOSSARY.md): a window of the current session drawn
+ * The arithmetic of a <b>Home float</b> (GLOSSARY.md): a window of the current session drawn
  * floating over one Home page instead of in the Terminal's row. Pure, so the room it is born into,
  * which page shows it, its memory of each orientation and the chip it is tucked into read as
  * arithmetic without a window to float.
