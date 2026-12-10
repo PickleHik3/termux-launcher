@@ -54,8 +54,12 @@ public class PagesSheetTest {
         @Override public boolean homePagesShown() { return true; }
         @NonNull @Override public StackAxis axis() { return StackAxis.BELOW; }
         @Override public boolean goTo(@NonNull Place place) { return true; }
-        @Override public boolean isHomePage(int page) { return page == 0; }
-        @Override public void setHomePage(int page) { }
+        /** Home page 1 is home; any other Home page and Workspace 1 offer it. */
+        @Override public boolean offersHome(@NonNull Place place) {
+            return place.isHome() ? place.homePage() != 0 : place.workspaceNumber() == 1;
+        }
+        final java.util.List<Place> homes = new java.util.ArrayList<>();
+        @Override public void setHome(@NonNull Place place) { homes.add(place); }
         @Override public void renameHomePage(int page, @NonNull Runnable done) { }
         long renamed;
         @Override public void renameWorkspace(long uid, @NonNull Runnable done) { renamed = uid; }
@@ -323,6 +327,22 @@ public class PagesSheetTest {
         sheet.carryOut(named, com.termux.app.wall.PageCardMenuPolicy.Action.RENAME);
 
         assertEquals("the host is asked for the Workspace the menu named", uid, host.renamed);
+    }
+
+    /** Developer 12-10: Workspace 1 can be made home from its card; only while it is still number 1. */
+    @Test public void setAsHomeOnWorkspaceOneMakesItHomeOnlyWhileItIsNumberOne() {
+        StackHost host = new StackHost();
+        PagesSheet sheet = sheetOver(host);
+        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        sheet.carryOut(sheet.named(workspace(1), "A"), com.termux.app.wall.PageCardMenuPolicy.Action.SET_HOME);
+        assertEquals(java.util.Collections.singletonList(Place.workspace(1)), host.homes);
+        // The menu named Workspace 1, which closed while it was open; B slid into number 1.
+        host.homes.clear();
+        PagesSheet.Named first = sheet.named(workspace(1), "A");
+        host.stack.close(a);
+        sheet.carryOut(first, com.termux.app.wall.PageCardMenuPolicy.Action.SET_HOME);
+        assertTrue("another Workspace in its number is not made home", host.homes.isEmpty());
     }
 
     @Test public void undoRemovalKeepsHomeFloatMinimised() {

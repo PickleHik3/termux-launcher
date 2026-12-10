@@ -156,10 +156,12 @@ public class TerlSettingsTreeTest {
             groupLinking(PAGES + "BackupRestorePreferencesFragment"));
     }
 
-    /** Start in (ADR 0051 §6) heads Home's page, so it goes with Home's rows under Use as Terminal. */
+    /** Developer 12-10: home is chosen in Overview ("Set as home"); Settings has no Start in row. */
     @Test
-    public void startInHeadsHomesPage() {
-        assertEquals(com.termux.app.settings.StartInAdapter.ID, keys(TerlSettingsTree.Group.HOME).get(0));
+    public void homeIsChosenInOverviewNotOnHomesPage() {
+        for (TerlSettingsTree.Group group : TerlSettingsTree.Group.values()) {
+            org.junit.Assert.assertFalse(group.name(), keys(group).contains(com.termux.app.settings.StartInAdapter.ID));
+        }
     }
 
     /** The rows that moved in the 2026-12-03 reorganisation stand where it put them, in order. */

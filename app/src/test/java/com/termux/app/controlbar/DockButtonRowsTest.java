@@ -194,4 +194,28 @@ public class DockButtonRowsTest {
         assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, 1), false));
         assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, -1), false));
     }
+
+    /** Developer 12-10: on a short rail the place chip stays whole and the window marks give way. */
+    @Test
+    public void aShortRailKeepsTheChipWholeAndEachButtonsGlyphWhileTheMarksGive() {
+        com.termux.app.controlbar.dock.DockLayout terminal = com.termux.app.controlbar.dock.DockLayoutDefaults
+            .sets(true, StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        DockButtonRows rows = DockButtonRows.of(terminal, ControlBarPlacement.Place.WORKSPACE);
+        com.termux.app.controlbar.dock.DockRow row = null;
+        for (com.termux.app.controlbar.dock.DockRow each : terminal.rows()) if (!each.isTop()) row = each;
+        org.junit.Assert.assertNotNull(row);
+        // A 200 px column, no gaps, a glyph's room 28 px: the chip's two cells keep 56, the four
+        // buttons 28 each, the marks share the 32 left.
+        com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, 28f);
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            float length = grid.span(item).length();
+            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
+                assertEquals(56f, length, 0.01f);
+            } else if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS) {
+                assertEquals(32f, length, 0.01f);
+            } else if (!item.isBlock()) {
+                assertEquals(28f * item.width(), length, 0.01f);
+            }
+        }
+    }
 }

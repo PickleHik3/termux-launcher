@@ -92,10 +92,6 @@
         <item>Below Home</item>
         <item>Beside Home</item>
     </string-array>
-    <string-array name="terl_settings_start_in_labels">
-        <item>Home</item>
-        <item>Workspace</item>
-    </string-array>
     <string-array name="terl_settings_input_method_labels">
         <item>Terl\'s</item>
         <item>Your phone\'s</item>

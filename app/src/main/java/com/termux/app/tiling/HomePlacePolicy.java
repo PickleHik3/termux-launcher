@@ -83,4 +83,33 @@ public final class HomePlacePolicy {
                                 @NonNull Place current) {
         return !homePress(startIn, hasHome, homePage).equals(current);
     }
+
+    /** Whether {@code place} is home now: the place the Home button lands on ({@link #homePress}). */
+    public static boolean isHome(@NonNull Place place, @Nullable StartIn startIn, boolean hasHome, int homePage) {
+        return homePress(startIn, hasHome, homePage).equals(place);
+    }
+
+    /**
+     * What "Set as home" on {@code place}'s card in Overview writes to Start in: Home for a Home
+     * page (which also becomes the page set as home), Workspace for Workspace 1. Null where no card
+     * offers it: another Workspace, and every place without a Home page (Workspace 1 is home there).
+     */
+    @Nullable
+    public static StartIn choose(@NonNull Place place, boolean hasHome) {
+        if (!hasHome) return null;
+        if (place.isHome()) return StartIn.HOME;
+        return place.workspaceNumber() == 1 ? StartIn.WORKSPACE : null;
+    }
+
+    /** Whether {@code place}'s card offers "Set as home": it could be home and is not yet. */
+    public static boolean offersHome(@NonNull Place place, @Nullable StartIn startIn, boolean hasHome,
+                                     int homePage) {
+        return choose(place, hasHome) != null && !isHome(place, startIn, hasHome, homePage);
+    }
+
+    /** The stored word for {@code startIn}, as the preference holds it. */
+    @NonNull
+    public static String stored(@NonNull StartIn startIn) {
+        return startIn == StartIn.WORKSPACE ? "workspace" : "home";
+    }
 }

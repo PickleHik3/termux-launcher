@@ -92,11 +92,13 @@ public class StackOverviewTest {
             @Nullable @Override public String titleOf(long windowId) { return mTitles.get(windowId); }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
-            @Override public boolean isHomePage(int page) { return page == mHomePage; }
+            @Override public boolean offersHome(@NonNull Place place) {
+                return place.isHome() ? place.homePage() != mHomePage : false;
+            }
             @Override public int pageContents(int page) { return page == mFullPage ? 2 : 0; }
-            @Override public void setHomePage(int page) {
-                mAsked.add("set home " + page);
-                mHomePage = page;
+            @Override public void setHome(@NonNull Place place) {
+                mAsked.add("set home " + place.homePage());
+                mHomePage = place.homePage();
             }
             @Override public void renamePage(int page, @NonNull Runnable onChanged) {
                 mAsked.add("rename page " + page);

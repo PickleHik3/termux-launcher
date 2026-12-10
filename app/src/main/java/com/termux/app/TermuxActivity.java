@@ -38559,15 +38559,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public int cutoutClearPx(int cutoutPx) { return terlCutoutClearPx(cutoutPx); }
 
         // Home page cards' menu: the classic Overview's own page actions, by the page's index.
-        @Override public boolean isHomePage(int page) {
-            int id = homePageId(page);
-            com.termux.app.wall.WallPages.Page home = wallPages().home();
-            return id >= 0 && home != null && home.id == id;
+        @Override public boolean offersHome(@NonNull com.termux.app.tiling.Place place) {
+            return offersHomePlace(place);
         }
         @Override public int pageContents(int page) { return homePageContents(homePageId(page)); }
-        @Override public void setHomePage(int page) {
-            int id = homePageId(page);
-            if (id >= 0) setHomeByPageId(id);
+        @Override public void setHome(@NonNull com.termux.app.tiling.Place place) {
+            setHomePlace(place);
         }
         @Override public void renamePage(int page, @NonNull Runnable onChanged) {
             int id = homePageId(page);
@@ -39172,6 +39169,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void overviewSetHome(@NonNull com.termux.app.overview.OverviewModel.Card card) {
         if (card.kind != com.termux.app.page.PageKind.HOME) return;
         setHomeByPageId(card.target.pageId);
+    }
+
+    /** The Home page set as home, by its index from 0; 0 when none is. */
+    private int homePageIndex() {
+        com.termux.app.wall.WallPages.Page home = wallPages().home();
+        java.util.List<com.termux.app.wall.WallPages.Page> homes = wallPages().homePages();
+        for (int i = 0; home != null && i < homes.size(); i++) if (homes.get(i).id == home.id) return i;
+        return 0;
+    }
+
+    /** Whether Overview offers "Set as home" on {@code place}'s card ({@link com.termux.app.tiling.HomePlacePolicy#offersHome}). */
+    private boolean offersHomePlace(@NonNull com.termux.app.tiling.Place place) {
+        return com.termux.app.tiling.HomePlacePolicy.offersHome(place, terlStartIn(), useAs().showsHomePage(),
+            homePageIndex());
+    }
+
+    /**
+     * Overview's "Set as home": a Home page becomes the page set as home and Start in Home, or
+     * Workspace 1 becomes home (Start in Workspace). Written as Settings wrote it, so the old
+     * launcher's Start in is not carried over the choice; the desktop hears it through the store.
+     */
+    private void setHomePlace(@NonNull com.termux.app.tiling.Place place) {
+        com.termux.app.tiling.HomePlacePolicy.StartIn choice =
+            com.termux.app.tiling.HomePlacePolicy.choose(place, useAs().showsHomePage());
+        if (choice == null) return;
+        if (place.isHome()) {
+            int id = homePageId(place.homePage());
+            if (id < 0) return;
+            setHomeByPageId(id);
+        }
+        com.termux.app.settings.StartInAdapter.over(this).write(com.termux.app.tiling.HomePlacePolicy.stored(choice));
     }
 
     private void setHomeByPageId(int pageId) {
@@ -41765,14 +41793,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return mTilingDesktop.goTo(place);
         }
-        @Override public boolean isHomePage(int page) {
-            com.termux.app.wall.WallPages.Page home = wallPages().home();
-            int id = homePageId(page);
-            return id >= 0 && home != null && home.id == id;
+        @Override public boolean offersHome(@NonNull com.termux.app.tiling.Place place) {
+            return offersHomePlace(place);
         }
-        @Override public void setHomePage(int page) {
-            int id = homePageId(page);
-            if (id >= 0) setHomeByPageId(id);
+        @Override public void setHome(@NonNull com.termux.app.tiling.Place place) {
+            setHomePlace(place);
         }
         @Override public void renameHomePage(int page, @NonNull Runnable done) {
             int id = homePageId(page);

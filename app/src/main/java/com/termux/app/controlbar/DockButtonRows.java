@@ -323,8 +323,8 @@ public final class DockButtonRows {
 
     /**
      * Where page {@code page} of {@code row}'s cells land down a rail column from {@code top} to
-     * {@code bottom} ({@link DockGrid#squeezed}): a button's cells keep a glyph's room
-     * ({@code minCellPx}) each, any other block one glyph's room across all its cells, and the app
+     * {@code bottom} ({@link DockGrid#squeezed}): a button's cells and the place chip's keep a glyph's
+     * room ({@code minCellPx}) each, any other block one glyph's room across all its cells, and the app
      * deck, the window marks and empty cells give what a short rail lacks. The blocks are read as
      * the rail draws them: the first page's, a Status item as its pieces.
      */
@@ -339,7 +339,9 @@ public final class DockButtonRows {
         for (DockItem item : StatusPieces.expandAll(row.itemsOf(0))) {
             if (!item.isBlock() || item.first() < 0 || item.end() > mCells || item.width() < 1) continue;
             if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
-            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx / item.width();
+            // The place chip stays whole (the marks give way first); any other block keeps one glyph's room.
+            float least = item.block() == DockBlock.PLACE ? minCellPx : minCellPx / item.width();
+            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = least;
         }
         return DockGrid.squeezed(top, bottom, cellGapPx, min);
     }

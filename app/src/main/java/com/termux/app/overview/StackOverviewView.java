@@ -75,6 +75,12 @@ final class StackOverviewView extends FrameLayout {
         }
         /** Home page {@code page}'s menu row {@code action} was chosen. */
         default void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {}
+        /** Whether Workspace {@code place}'s row offers "Set as home" (Workspace 1, not home now). */
+        default boolean offersHome(@NonNull Place place) { return false; }
+        /** A Workspace's row that offers it was held: its menu opens over {@code row}. */
+        default void onWorkspaceHeld(@NonNull Place place, @NonNull View row) {}
+        /** "Set as home" was chosen for {@code place} (TalkBack's action on the row). */
+        default void onSetHome(@NonNull Place place) {}
         /**
          * Window {@code windowId}'s card let go over row {@code row} (-1 for none) and over window
          * {@code onCard}'s card ({@link TilingStack#NO_WINDOW} for none).
@@ -479,6 +485,7 @@ final class StackOverviewView extends FrameLayout {
         int pad = res(R.dimen.overview_stack_row_padding);
         block.setPadding(pad, pad, pad, pad);
         String label = rowLabel(context, row);
+        boolean offersHome = !row.waiting && !row.isHome() && mListener.offersHome(row.place);
         if (!row.waiting) {
             // The whole row goes to its place (round 3: only its label did); its cards keep their own.
             block.setClickable(true);
@@ -486,6 +493,19 @@ final class StackOverviewView extends FrameLayout {
             block.setContentDescription(context.getString(R.string.overview_stack_go_to, label));
             block.setOnClickListener(v -> mListener.onPlace(row.place));
             block.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+            // Workspace 1 can be home: a hold on its row offers it, as a Home page's card does.
+            if (offersHome) {
+                block.setOnLongClickListener(v -> {
+                    mListener.onWorkspaceHeld(row.place, v);
+                    return true;
+                });
+                ViewCompat.addAccessibilityAction(block,
+                    context.getString(pageActionLabel(PageCardMenuPolicy.Action.SET_HOME)),
+                    (AccessibilityViewCommand) (v, arguments) -> {
+                        mListener.onSetHome(row.place);
+                        return true;
+                    });
+            }
         } else {
             block.setContentDescription(label);
         }
@@ -527,6 +547,13 @@ final class StackOverviewView extends FrameLayout {
                 scroller.setFillViewport(true);
                 cards.setOnClickListener(v -> mListener.onPlace(row.place));
                 cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+                // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
+                if (offersHome) {
+                    cards.setOnLongClickListener(v -> {
+                        mListener.onWorkspaceHeld(row.place, block);
+                        return true;
+                    });
+                }
                 cards.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             scroller.addView(cards);

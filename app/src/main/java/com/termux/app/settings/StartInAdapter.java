@@ -52,7 +52,8 @@ public final class StartInAdapter implements SettingAdapter {
         Arrays.asList(TERMUX_APP.LAUNCHER_START_IN_HOME, TERMUX_APP.LAUNCHER_START_IN_TERMINAL),
         Arrays.asList(TERMUX_APP.LAUNCHER_START_IN_HOME, TERMUX_APP.LAUNCHER_START_IN_TERMINAL),
         TERMUX_APP.DEFAULT_LAUNCHER_START_IN, false, SettingRefresh.LISTENER)
-        .described("Start in", "Where the launcher opens and where the Home button takes you.")
+        .described("Home", "Where the launcher opens and where the Home button takes you: a Home page or "
+            + "Workspace 1. Chosen in Overview: hold its card and pick Set as home.")
         .saidAs("open on my terminal", "make the workspace my home screen",
             "home button should go to my terminal");
 
