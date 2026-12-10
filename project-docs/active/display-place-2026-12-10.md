@@ -1,6 +1,6 @@
 # The Display place (2026-12-10)
 
-Status: decided (the developer, 2026-12-10). ADR 0055. Slice 1 built (branch `feat/display-place`); slices 2 and 3 not built.
+Status: decided (the developer, 2026-12-10). ADR 0055. Slice 1 built (merged 045e3caea5); slices 2 and 3 built (branch `feat/display-place-fill`).
 
 ## What it is
 
@@ -35,6 +35,8 @@ has one until they add it: without it, Linux apps open as they do today.
    opens that app here. Never a blank screen.
 10. **Removing it** (its card's menu): a Wayland app filling it becomes an ordinary Linux window in
     the Workspace in front; nothing closes. With X11 the display window comes back on the next open.
+    (Built: the X11 display window goes to the Workspace in front at once, as a Wayland app does,
+    because closing the display window stops the display and its apps.)
 
 ## Still to settle while building
 
@@ -56,9 +58,29 @@ has one until they add it: without it, Linux apps open as they do today.
   app it holds goes to the Workspace in front instead.
 - Adding it from the pages view is an Undo step; removing it is not (nothing is lost).
 
+## How slices 2 and 3 are built
+
+- **One window, filling the place.** The place holds at most one window, shown at the room's full
+  size with no title bar (as a maximised window stands, the bar still shown; `ShownLayout.maximisedOf`
+  owns it, so the landing frame predicts the same), and it is not split, floated or put away: the X11 display's
+  window, or the first Linux app opened. Its Dock is the Linux apps layout, because the window in
+  front is a Linux one; mouse mode and the keyboard swap live in the window's content, not its
+  title bar, so they stay.
+- **What goes in.** X11: opening the display (a Linux app's launch, the empty place's icons) puts
+  the display window in the place and goes there; adding the place while a display window is open
+  elsewhere moves it in. Wayland: a Linux app the user opens fills an empty place; the next ones
+  open as today. A window already open elsewhere never moves in by itself, and nothing else can be
+  joined to, sent to or dropped on the place.
+- **What comes out.** Closing the window leaves the place empty and in front, showing the apps to
+  open; Send to takes it to a Workspace and empties the place. Removing the place sends its window
+  to the Workspace in front (with the place itself or Home in front, the one last in front; Workspace 1 when there is none), as an ordinary window, and the
+  view goes with it when the place was in front. This holds for X11 too: the display window shows
+  at once in that Workspace rather than waiting for the next open, so nothing the user was looking
+  at disappears.
+
 ## Slices
 
 1. The place: in the stack and the saved desktop, added from the pages view's +, dragged, removed,
    swiped to, its card in both Overviews, the empty place with the apps to open.
-2. X11 Display shows in it.
-3. Wayland: the first app fills it, the next ones are windows, an emptied place takes the next.
+2. X11 Display shows in it (built).
+3. Wayland: the first app fills it, the next ones are windows, an emptied place takes the next (built).

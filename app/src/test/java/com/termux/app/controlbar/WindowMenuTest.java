@@ -320,4 +320,26 @@ public class WindowMenuTest {
     public void anUnknownWindowHasNoCard() {
         assertNull(WindowMenu.subjectOf(stack(), 99L, false));
     }
+
+    @Test
+    public void theDisplayPlacesWindowIsNeitherSplitFloatedNorPutAwayButCanBeSentToANewWorkspace() {
+        TilingStack stack = stack();
+        stack.open(SHELL);
+        stack.addDisplayPlace(2);
+        long app = stack.openInDisplayPlace(APP);
+
+        WindowMenu.Subject card = WindowMenu.subjectOf(stack, app, false);
+
+        for (WindowMenu.Row row : card.actions) {
+            boolean refused = row.action == Action.SPLIT_BESIDE || row.action == Action.SPLIT_STACKED
+                || row.action == Action.MINIMISE || row.action == Action.FLOAT_AND_PIN;
+            if (refused) assertFalse(row.action.toString(), row.enabled);
+        }
+        for (WindowMenu.Row row : card.states) {
+            assertEquals(row.state.toString(), row.state == State.TILED || row.state == State.FULL_SCREEN, row.enabled);
+        }
+        WindowMenu.Row fresh = card.sendTo.get(card.sendTo.size() - 1);
+        assertTrue(fresh.newWorkspace);
+        assertTrue(fresh.enabled);
+    }
 }

@@ -126,7 +126,9 @@ one more stop by the moves through the stack (up and down Below Home, sideways B
 row in Overview and a card in the pages view, both removed from their menu. It is named Display and
 never numbered: the Workspaces keep the numbers they are shown with around it, so Workspace 1 (home's
 Workspace) is the first Workspace, never the Display place. One at most, none until the user adds
-it. Empty, it shows "Open a Linux app" and the installed Linux apps. In code a `TilingWorkspace`
+it. It holds one window at most, full size and with no title bar: the X11 display, or under
+Wayland the first Linux app opened while it is empty. Empty, it shows "Open a Linux app" and the
+installed Linux apps. Removed, its window goes to the Workspace in front. In code a `TilingWorkspace`
 whose `isDisplayPlace()`, kept while empty; `TilingStack.shownNumber` names the others.
 Spec: `project-docs/active/display-place-2026-12-10.md`.
 _Avoid_: Display page, Display Workspace, Workspace 0

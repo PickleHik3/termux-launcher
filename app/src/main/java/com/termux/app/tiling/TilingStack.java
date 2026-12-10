@@ -191,14 +191,76 @@ public final class TilingStack {
     }
 
     /**
-     * Takes the Display place away; nothing closes: a window it holds stays where it stood, in an
-     * ordinary Workspace. In front, the view lands as when a Workspace goes ({@link #normalize}).
-     * False when there is none.
+     * Takes the Display place away; nothing closes: the window it holds goes, as an ordinary
+     * window, to the Workspace in front (with the place or Home in front, the one last in front;
+     * else Workspace 1), and the view goes with it when the place was in front. False when there
+     * is none.
      */
     public boolean removeDisplayPlace() {
         int number = displayPlaceNumber();
         if (number == 0) return false;
-        workspaces.get(number - 1).display = false;
+        TilingWorkspace place = workspaces.get(number - 1);
+        boolean inFront = current == number - 1;
+        // The Workspace in front, else (the place in front, or Home) the one last in front.
+        TilingWorkspace home = current >= 0 && !inFront ? workspaces.get(current) : null;
+        for (TilingWorkspace workspace : home != null ? Collections.<TilingWorkspace>emptyList() : visited) {
+            if (workspace != place && workspaces.contains(workspace)) {
+                home = workspace;
+                break;
+            }
+        }
+        place.display = false;
+        if (!place.isEmpty()) {
+            if (home == null) home = workspaces.get(number == 1 ? 1 : 0);
+            for (TilingWindow window : new ArrayList<>(place.windows())) {
+                removeFrom(place, window);
+                window.fullScreen = false;
+                attachTo(home, window, window.floating, LAST);
+            }
+        }
+        if (inFront && home != null) current = workspaces.indexOf(home);
+        normalize();
+        return true;
+    }
+
+    /** The Display place's window (it holds one at most), or null when it is empty or there is none. */
+    @Nullable
+    public TilingWindow displayPlaceWindow() {
+        TilingWorkspace place = workspace(displayPlaceNumber());
+        if (place == null) return null;
+        for (TilingWindow window : place.windows()) return window;
+        return null;
+    }
+
+    /**
+     * Opens {@code spec} as the Display place's one window, filling it, and goes there. Only into an
+     * empty place: {@link #NO_WINDOW} when there is none or it holds a window already.
+     */
+    public long openInDisplayPlace(@NonNull WindowSpec spec) {
+        int number = displayPlaceNumber();
+        TilingWorkspace place = workspace(number);
+        if (place == null || !place.isEmpty()) return NO_WINDOW;
+        TilingWindow window = new TilingWindow(nextId++, spec.kind, spec.name, spec.workingDirectory,
+            spec.appId);
+        attachTo(place, window, false, LAST);
+        setCurrent(number - 1);
+        normalize();
+        return window.id();
+    }
+
+    /**
+     * Moves window {@code id} into the empty Display place, as its one window; the place in front
+     * does not change. False when there is no empty place or no such window.
+     */
+    public boolean moveIntoDisplayPlace(long id) {
+        TilingWorkspace place = workspace(displayPlaceNumber());
+        TilingWindow window = window(id);
+        if (place == null || window == null || !place.isEmpty()) return false;
+        detach(window);
+        window.minimised = false;
+        window.maximised = false;
+        window.fullScreen = false;
+        attachTo(place, window, false, LAST);
         normalize();
         return true;
     }
@@ -319,7 +381,7 @@ public final class TilingStack {
      */
     public long open(@NonNull WindowSpec spec) {
         if (current < 0) current = workspaces.size() - 1;
-        // The Display place holds no window of its own yet: one opened there starts a Workspace.
+        // The Display place holds its one window: another opened there starts a Workspace.
         else if (workspaces.get(current).display) setCurrent(workspaces.size() - 1);
         return openIn(current(), spec, false);
     }
@@ -395,6 +457,8 @@ public final class TilingStack {
         if (window == null || place == null || place.isHome() || window.floating == floating)
             return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
+        // The Display place's window fills it: it does not float.
+        if (workspace.display) return false;
         TilingWindow focused = workspace.focused;
         removeFrom(workspace, window);
         window.minimised = false;
@@ -493,6 +557,8 @@ public final class TilingStack {
         TilingWindow window = window(id);
         Place place = placeOf(id);
         if (window == null || place == null || window.minimised == minimised) return false;
+        // The Display place's window is the place: it is not put away.
+        if (minimised && !place.isHome() && isDisplayPlace(place.workspaceNumber())) return false;
         if (!minimised) {
             window.minimised = false;
             TileGroup tabs = tabGroupOf(place, window);
@@ -1176,7 +1242,7 @@ public final class TilingStack {
     @NonNull
     private TilingWorkspace workspaceOrWaiting(int number) {
         TilingWorkspace workspace = workspace(number);
-        // The Display place opens no window into itself yet: it goes to the waiting Workspace.
+        // Only openInDisplayPlace puts a window in the Display place: others go to the waiting Workspace.
         return workspace != null && !workspace.display ? workspace : workspaces.get(workspaces.size() - 1);
     }
 
@@ -1284,6 +1350,8 @@ public final class TilingStack {
         if (window == null || target == null || targetPlace == null || targetPlace.isHome()
             || target.floating || target.minimised) return false;
         TilingWorkspace workspace = workspaces.get(targetPlace.workspaceNumber() - 1);
+        // The Display place holds one window: nothing joins it.
+        if (workspace.display) return false;
         TileGroup group = workspace.groups.get(groupIndexOf(workspace, target));
         int joined = group.windows.size() + (group.windows.contains(window) ? 0 : 1);
         if (mode == TileGroup.Mode.STACK && joined > MAX_STACKED) return false;
