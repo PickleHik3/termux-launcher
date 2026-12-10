@@ -216,7 +216,7 @@ public class DockCardsSweepTest extends SweepBase {
                 DockItem.button(DockButton.of(DockAct.key("b")), 1),
                 DockItem.button(DockButton.of(DockAct.key("c")), 3))),
             DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
-                DockItem.block(com.termux.app.controlbar.dock.DockBlock.READINGS, 0, 2),
+                DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 2),
                 DockItem.button(DockButton.of(DockAct.key("d")), 4)))));
     }
 

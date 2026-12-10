@@ -107,7 +107,6 @@
     <string name="dock_editor_block_az">A–Z</string>
     <string name="dock_editor_block_place">Place chip</string>
     <string name="dock_editor_block_marks">Window marks</string>
-    <string name="dock_editor_block_readings">Readings</string>
     <string name="dock_item_cpu">CPU</string>
     <string name="dock_item_memory">Memory</string>
     <string name="dock_item_gpu">GPU</string>

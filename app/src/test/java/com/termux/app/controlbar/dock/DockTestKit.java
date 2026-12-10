@@ -14,8 +14,8 @@ final class DockTestKit {
         return DockItem.button(DockButton.of(DockAct.key(name)), first);
     }
 
-    static DockItem key(String name, int first, int width, int pill) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first, width, pill);
+    static DockItem key(String name, int first, int width) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first, width);
     }
 
     static DockItem block(DockBlock block, int first, int width) {

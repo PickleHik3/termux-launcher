@@ -62,38 +62,11 @@ public class DockLayoutStoreTest {
         return layout.withRows(rows);
     }
 
-    /** The Home layout a Dock edit saved before the format line: status Top, so no status blocks. */
-    private DockLayoutStore storeOverLegacyHome(DockLayout home) {
-        return storeOverLegacyHome(home, StatusPlacement.TOP);
-    }
-
-    private DockLayoutStore storeOverLegacyHome(DockLayout home, String place) {
-        DockLayouts layouts = DockLayoutDefaults.shipped(false, false, false)
-            .with(DockLayoutKind.HOME, home);
-        Map<String, String> lines = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : DockLayoutText.format(layouts, DockNames.INSTANCE).entrySet()) {
-            if (entry.getKey().startsWith("bar.home") || entry.getKey().startsWith("bar.button.")) {
-                lines.put(entry.getKey(), entry.getValue());
-            }
-        }
-        file.clear();
-        file.putAll(lines);
-        return new DockLayoutStore(storage, placed(place), Runnable::run);
-    }
-
     private static DockShippedLayouts.Source placed(String place) {
         return new DockShippedLayouts.Source() {
             @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
             @Override public String statusPlace() { return place; }
         };
-    }
-
-    private static DockLayout sixCells(DockLayout layout) {
-        List<DockRow> rows = new ArrayList<>();
-        rows.add(DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
-            DockItem.block(DockBlock.PINNED_APPS, 0, 6))));
-        rows.addAll(layout.rows().subList(layout.rows().size() - 1, layout.rows().size()));
-        return DockLayout.of(rows).withCells(6);
     }
 
     /** A source that owes the new sets until told they were adopted, as the device's does. */
@@ -172,31 +145,6 @@ public class DockLayoutStoreTest {
         assertTrue(kept.isStored(DockLayoutKind.TERMINAL));
     }
 
-    @Test
-    public void migratesSixCellHome() {
-        DockLayout edited = sixCells(withSecondRow(DockLayoutDefaults.home(false, false, false)));
-        assertEquals(6, edited.cells());
-        DockLayoutStore store = storeOverLegacyHome(edited);
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertFalse(DockLimits.check(store.current()).isProblem());
-        // Status stood on top and the oldest lines held no row for it: the shipped items are its top row.
-        assertEquals(DockLayoutDefaults.statusRow(6).itemsOf(0), StatusItems.top(home));
-        assertTrue(home.rows().get(home.rows().size() - 1).isTop());
-        assertEquals(edited.rows(), home.rows().subList(0, home.rows().size() - 1));
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        DockLayout again = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
-            .current().of(DockLayoutKind.HOME);
-        assertEquals(home, again);
-    }
-
-    /** A Home saved with the one-piece Status across its first row, over the apps row. */
-    private static DockLayout olderHome() {
-        List<DockRow> rows = new ArrayList<>();
-        rows.add(DockTestKit.row(DockRow.Show.KEYBOARD_DOWN, true, DockTestKit.block(DockBlock.STATUS, 0, 10)));
-        rows.addAll(DockLayoutDefaults.home(false, false, false).rows());
-        return DockLayoutDefaults.home(false, false, false).withRows(rows);
-    }
-
     private static List<DockBlock> blocksOf(List<DockItem> items) {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) out.add(item.block());
@@ -208,73 +156,6 @@ public class DockLayoutStoreTest {
     /** An older saved status row's items: its Battery is the user's and stays, though Battery no longer ships. */
     private static final List<DockBlock> CARRIED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
         DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY);
-
-    @Test
-    public void anOlderStatusOnTopBecomesTheTopRowsItemsOnce() {
-        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.TOP);
-        file.put(DockLayoutStore.FORMAT_KEY, "2");
-        store = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run);
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertEquals(CARRIED_ITEMS, blocksOf(StatusItems.top(home)));
-        // The Dock keeps its apps row alone; the top row is held last.
-        assertEquals(2, home.rows().size());
-        assertTrue(home.rows().get(1).isTop());
-        assertFalse(DockLimits.check(store.current()).isProblem());
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        int before = writes;
-        assertEquals(home, new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
-            .current().of(DockLayoutKind.HOME));
-        assertEquals(before, writes);
-    }
-
-    @Test
-    public void anOlderStatusInTheDockStaysThereAsItems() {
-        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.DOCK);
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertEquals(CARRIED_ITEMS, blocksOf(home.rows().get(0).itemsOf(0)));
-        assertEquals(Collections.<DockItem>emptyList(), StatusItems.top(home));
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        // Written as items: the older form is only read.
-        assertEquals("chip*2 marks*4 cpu memory weather battery", file.get("bar.home.row.1"));
-    }
-
-    @Test
-    public void anOlderHiddenStatusLeavesItsItemsOnTheTable() {
-        DockLayoutStore store = storeOverLegacyHome(olderHome(), StatusPlacement.HIDDEN);
-        DockLayout home = store.current().of(DockLayoutKind.HOME);
-        assertFalse(holdsStatus(home));
-        // The next start reads the same: nothing comes back.
-        assertFalse(holdsStatus(new DockLayoutStore(storage, placed(StatusPlacement.HIDDEN), Runnable::run)
-            .current().of(DockLayoutKind.HOME)));
-    }
-
-    @Test
-    public void aReadingSwitchedOffBeforeIsNotPlaced() {
-        storeOverLegacyHome(olderHome(), StatusPlacement.DOCK);
-        file.remove(DockLayoutStore.FORMAT_KEY);
-        file.put("bar.home.row.1", "status*10");
-        DockLayoutStore store = new DockLayoutStore(storage, new DockShippedLayouts.Source() {
-            @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(false, false, false); }
-            @Override public String statusPlace() { return StatusPlacement.DOCK; }
-            @Override public List<DockBlock> readingsShown() {
-                return java.util.Arrays.asList(DockBlock.MEMORY, DockBlock.WEATHER);
-            }
-        }, Runnable::run);
-        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.MEMORY, DockBlock.WEATHER),
-            blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
-    }
-
-    @Test
-    public void withThePlaceUnknownNothingIsMarkedAndItIsTriedAgain() {
-        DockLayoutStore store = storeOverLegacyHome(olderHome(), null);
-        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
-        // Read as items meanwhile, in the Dock where the older row stood.
-        assertEquals(CARRIED_ITEMS, blocksOf(store.current().of(DockLayoutKind.HOME).rows().get(0).itemsOf(0)));
-        DockLayout later = new DockLayoutStore(storage, placed(StatusPlacement.TOP), Runnable::run)
-            .current().of(DockLayoutKind.HOME);
-        assertEquals(CARRIED_ITEMS, blocksOf(StatusItems.top(later)));
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-    }
 
     /** With nothing stored, the shipped Home follows the place status stood in and the readings left on. */
     @Test
@@ -303,24 +184,6 @@ public class DockLayoutStoreTest {
                 assertTrue("cells " + cells + " " + item, item.width() >= item.block().minCells());
             }
         }
-    }
-
-    @Test
-    public void preservesLegacyEmptyDock() {
-        DockLayout empty = withSecondRow(DockLayoutDefaults.home(false, false, false));
-        DockLayoutStore store = storeOverLegacyHome(empty, StatusPlacement.DOCK);
-        assertFalse(holdsStatus(store.current().of(DockLayoutKind.HOME)));
-        assertEquals(DockLayoutStore.FORMAT, file.get(DockLayoutStore.FORMAT_KEY));
-        DockLayoutStore unknown = storeOverLegacyHome(empty, null);
-        assertFalse(holdsStatus(unknown.current().of(DockLayoutKind.HOME)));
-        assertNull(file.get(DockLayoutStore.FORMAT_KEY));
-    }
-
-    private static boolean holdsStatus(DockLayout home) {
-        for (DockRow row : home.rows()) {
-            for (DockItem item : row.itemsOf(0)) if (item.isBlock() && item.block().isStatus()) return true;
-        }
-        return false;
     }
 
     @Test

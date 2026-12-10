@@ -153,14 +153,13 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             lines = new LinkedHashMap<>();
         }
-        String format = lines.remove(FORMAT_KEY);
+        lines.remove(FORMAT_KEY);
         if (newSetsDue(shipped)) {
             // Every Dock becomes its new set once (spec dock-defaults-2026-12-10): the saved ones go.
             // Marked done only once they went: a failed write tries again at the next start.
             try {
                 if (!lines.isEmpty()) storage.write(new LinkedHashMap<String, String>());
                 lines = new LinkedHashMap<>();
-                format = FORMAT;
                 shipped.newSetsAdopted();
             } catch (RuntimeException e) {
                 warn("the saved layouts could not be replaced by the new sets: " + e);
@@ -170,45 +169,10 @@ public final class DockLayoutStore {
         mCurrent = StatusItems.withTopRows(DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
         mSwitches = switchesNow();
         rebuild();
-        if (!FORMAT.equals(format) && !lines.isEmpty()) migrate(format == null);
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
             warn("the settings the shipped layouts follow cannot be watched: " + e);
-        }
-    }
-
-    /**
-     * The one-time step for lines saved in an older form. Status stood in one place then
-     * ({@code bar.status_place}); now each item has its own. A stored Home layout whose status
-     * stood on top gets it as its top row, in the same cells; one whose status was hidden loses the
-     * items (the table offers them). The oldest lines dropped the row while it stood elsewhere:
-     * on top they get the shipped row there. The lines are then saved marked. Nothing is marked
-     * when the place cannot be told, and a failure leaves the lines as they were: it is tried
-     * again at the next start.
-     */
-    private void migrate(boolean rowDropped) {
-        try {
-            String place = mShipped.statusPlace();
-            if (place == null) return;
-            DockLayouts layouts = mCurrent;
-            if (mProblems.isEmpty() && isStored(DockLayoutKind.HOME)) {
-                boolean top = StatusPlacement.TOP.equals(StatusPlacement.of(place));
-                boolean hidden = StatusPlacement.HIDDEN.equals(StatusPlacement.of(place));
-                DockLayout home = layouts.of(DockLayoutKind.HOME);
-                DockLayout fixed = StatusItems.placed(home, top, hidden);
-                if (fixed == home && rowDropped && top && StatusItems.top(home).isEmpty() && lacksStatus(home)) {
-                    fixed = StatusItems.withTop(home, shownOnly(DockLayoutDefaults.statusRow(home.cells()).itemsOf(0)));
-                }
-                // Stored again even when nothing moved: an older cluster is written as its items.
-                if (store(layouts.with(DockLayoutKind.HOME, fixed)) == null && FORMAT.equals(mMarker)) return;
-            }
-            Map<String, String> marked = new LinkedHashMap<>(mLines);
-            marked.put(FORMAT_KEY, FORMAT);
-            mStorage.write(marked);
-            mMarker = FORMAT;
-        } catch (RuntimeException e) {
-            warn("the saved layouts could not be brought forward: " + e);
         }
     }
 
@@ -219,18 +183,6 @@ public final class DockLayoutStore {
         } catch (RuntimeException e) {
             return false;
         }
-    }
-
-    /** The marker last written with the lines; null until a save. */
-    @Nullable private String mMarker;
-
-    private static boolean lacksStatus(@NonNull DockLayout home) {
-        for (DockRow row : home.rows()) {
-            for (List<DockItem> page : row.pages()) {
-                for (DockItem item : page) if (item.isBlock() && item.block().isStatus()) return false;
-            }
-        }
-        return true;
     }
 
     /** The readings the older switches left on ({@link DockShippedLayouts.Source#readingsShown}); every one when they cannot be told. */
@@ -493,7 +445,6 @@ public final class DockLayoutStore {
             Map<String, String> marked = new LinkedHashMap<>(next);
             if (!marked.isEmpty()) marked.put(FORMAT_KEY, FORMAT);
             mStorage.write(marked);
-            mMarker = FORMAT;
         } catch (RuntimeException e) {
             warn("the layouts could not be written: " + e);
             return "The layouts could not be saved.";
@@ -524,13 +475,6 @@ public final class DockLayoutStore {
         }
         DockLayouts layouts = read.layouts();
         if (read.ok() && layouts != null) {
-            // Older lines hold a one-piece Status or a readings cluster: read as their items.
-            List<DockBlock> shown = readingsShown();
-            for (DockLayoutKind kind : DockLayoutKind.values()) {
-                DockLayout stored = layouts.of(kind);
-                DockLayout split = StatusItems.split(stored, shown);
-                if (split != stored) layouts = layouts.with(kind, split);
-            }
             // Every layout holds its top row, last: the editor's board drops status items into it.
             mCurrent = StatusItems.withTopRows(layouts);
             mProblems = Collections.emptyList();

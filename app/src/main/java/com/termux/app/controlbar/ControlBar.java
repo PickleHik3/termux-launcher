@@ -2701,7 +2701,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mReadings != null) mReadings.onStats(stats, nowMs);
     }
 
-    /** The weather's larger forms as last answered, for a top bar that comes later. */
     /** The last answer and the hour its next hours were read at: a later hour reads them again. */
     @Nullable private com.termux.app.statusbar.WeatherController.Weather mWeather;
     private int mWeatherHour = -1;

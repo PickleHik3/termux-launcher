@@ -93,7 +93,7 @@ public class DockLimitsTest {
 
     @Test
     public void anItemMustBeAtLeastOneCellWide() {
-        DockLimits.Problem problem = check(layout(always(key("a", 0, 0, 0))));
+        DockLimits.Problem problem = check(layout(always(key("a", 0, 0))));
         assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
         assertEquals(0, problem.row());
         assertEquals(0, problem.page());
@@ -115,7 +115,7 @@ public class DockLimitsTest {
     @Test
     public void itemsInARowMustNotOverlap() {
         assertFalse(check(layout(always(key("a", 0), key("b", 1)))).isProblem());
-        DockLimits.Problem problem = check(layout(always(key("a", 0, 2, 0), key("b", 1))));
+        DockLimits.Problem problem = check(layout(always(key("a", 0, 2), key("b", 1))));
         assertEquals(DockLimits.Reason.ITEMS_OVERLAP, problem.reason());
         assertEquals(1, problem.item());
         assertEquals(DockLimits.Reason.ITEMS_OVERLAP, check(layout(always(key("a", 3), key("b", 3)))).reason());
@@ -197,7 +197,7 @@ public class DockLimitsTest {
 
     @Test
     public void checkReturnsTheFirstProblemAndAllListsEveryOne() {
-        DockLayout layout = layout(always(key("a", 0, 1, 0), key("b", 0, 1, 0)))
+        DockLayout layout = layout(always(key("a", 0, 1), key("b", 0, 1)))
             .withCells(DockLayout.MAX_CELLS + 1).withRowHeightDp(1);
         List<DockLimits.Problem> all = DockLimits.all(layout);
         assertEquals(3, all.size());

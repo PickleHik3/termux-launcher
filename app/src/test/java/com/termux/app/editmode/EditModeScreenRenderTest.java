@@ -289,7 +289,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         return com.termux.app.controlbar.dock.DockLayout.of(java.util.Arrays.asList(
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.READINGS, 4, 4))),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4, 4))),
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
                     com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(

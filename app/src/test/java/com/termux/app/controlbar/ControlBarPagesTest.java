@@ -300,7 +300,7 @@ public class ControlBarPagesTest {
     public void aPressThatCatchesASettlingTurnHitsTheToolOnThePageThatArrived() {
         DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("tab", 0)))
             .withPage(1, Collections.singletonList(DockItem.button(
-                DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0, 1, DockItem.NO_PILL)));
+                DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0, 1)));
         show(Arrays.asList(stays(), tools));
         RectF tab = cellOf("tab");
         event(MotionEvent.ACTION_DOWN, tab.centerX(), tab.centerY(), 0);

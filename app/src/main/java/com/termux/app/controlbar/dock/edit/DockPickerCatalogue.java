@@ -189,8 +189,8 @@ public final class DockPickerCatalogue {
      */
     private static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block) {
-        // The A-Z strip follows its own switch, and the older forms of status are only read.
-        if (block == DockBlock.AZ || block.isLegacyStatus()) return false;
+        // The A-Z strip follows its own switch.
+        if (block == DockBlock.AZ) return false;
         return editing == null || !placed(editing, block);
     }
 

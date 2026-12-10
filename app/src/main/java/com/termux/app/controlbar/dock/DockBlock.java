@@ -34,20 +34,8 @@ public enum DockBlock {
     /** The time. */
     CLOCK("clock", 2),
     /** What is playing. */
-    MEDIA("media", 2),
-    /**
-     * The readings as one cluster, as layouts held them before each reading was an item: read
-     * only, and turned into the items it showed in the same cells ({@link StatusItems#split}).
-     */
-    READINGS("readings", 2),
-    /**
-     * Status as one item, as layouts held it on 2026-12-07: read only, and turned into its items
-     * in the same cells ({@link StatusItems#split}).
-     */
-    STATUS("status", 2);
+    MEDIA("media", 2);
 
-    /** The width a newly added Status takes: room for the chip, the marks and the readings. */
-    static final int STATUS_ADD_CELLS = 6;
     /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
     static final int PLACE_ADD_CELLS = 2;
 
@@ -67,17 +55,9 @@ public enum DockBlock {
         return mMinCells;
     }
 
-    /** The width the block takes when it is added: its least, but Status gets room for every piece. */
+    /** The width the block takes when it is added: its least, but the place chip gets the wide reel. */
     public int addCells() {
-        return this == STATUS ? STATUS_ADD_CELLS : this == PLACE ? PLACE_ADD_CELLS : mMinCells;
-    }
-
-    /**
-     * Whether the block is one of status's pieces stored on its own (the chip, the marks, the
-     * readings), as layouts held them before Status was one item.
-     */
-    public boolean isStatusPiece() {
-        return this == PLACE || this == MARKS || this == READINGS;
+        return this == PLACE ? PLACE_ADD_CELLS : mMinCells;
     }
 
     /**
@@ -85,18 +65,13 @@ public enum DockBlock {
      * mark, the text size, the clock): each stands once, in the Dock or in the top row.
      */
     public boolean isStatus() {
-        return this == PLACE || this == MARKS || this == READINGS || this == STATUS || isReading()
+        return this == PLACE || this == MARKS || isReading()
             || this == NOTIFICATIONS || this == TEXT_SIZE || this == CLOCK;
     }
 
     /** Whether the block shows a reading a source feeds: the processor, memory, graphics, battery, weather or what plays. */
     public boolean isReading() {
         return this == CPU || this == MEMORY || this == GPU || this == BATTERY || this == WEATHER || this == MEDIA;
-    }
-
-    /** Whether the block is an older layout's form of several status items, kept only to be read ({@link StatusItems#split}). */
-    public boolean isLegacyStatus() {
-        return this == READINGS || this == STATUS;
     }
 
     /** The name in a row line. */

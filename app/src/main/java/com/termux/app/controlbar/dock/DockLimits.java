@@ -50,8 +50,8 @@ public final class DockLimits {
         /** A row is less than one line tall. */
         BAD_LINES,
         /**
-         * A block spans more lines than it may ({@link #mostLines}): one for the marks, the old
-         * readings cluster and the A-Z strip, three for a sized item.
+         * A block spans more lines than it may ({@link #mostLines}): one for the marks and the A-Z
+         * strip, three for a sized item.
          */
         ONE_LINE,
         /** An item reaches before the first cell or past the last. */
@@ -175,9 +175,6 @@ public final class DockLimits {
                     return "At most " + MAX_ROWS_TYPING + " rows can show while typing.";
                 case BAD_WIDTH: {
                     DockBlock block = DockBlock.ofId(mName);
-                    if (block == DockBlock.STATUS) {
-                        return "The Status must be wide enough for the pieces it shows.";
-                    }
                     if (block != null) {
                         return "The " + blockTitle(mName) + " must be at least " + block.minCells() + " cells wide.";
                     }
@@ -436,14 +433,11 @@ public final class DockLimits {
                     for (DockItem item : row.itemsOf(page)) {
                         DockBlock block = item.block();
                         if (block == null) continue;
-                        // Status stands for each piece it shows: a separate one beside it is twice.
-                        for (DockBlock each : StatusPieces.standsFor(item)) {
-                            Integer earlier = first.get(each);
-                            if (earlier == null) {
-                                first.put(each, r);
-                            } else if (reported.add(each)) {
-                                out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, each.id(), earlier));
-                            }
+                        Integer earlier = first.get(block);
+                        if (earlier == null) {
+                            first.put(block, r);
+                        } else if (reported.add(block)) {
+                            out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, block.id(), earlier));
                         }
                     }
                 }
@@ -461,8 +455,6 @@ public final class DockLimits {
             case AZ: return "A-Z strip";
             case PLACE: return "place chip";
             case MARKS: return "marks";
-            case READINGS: return "readings";
-            case STATUS: return "Status";
             case CPU: return "CPU";
             case MEMORY: return "memory";
             case GPU: return "GPU";
@@ -519,7 +511,7 @@ public final class DockLimits {
             DockBlock narrow = item.block();
             if (item.width() < 1 || item.height() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
-            } else if (narrow != null && item.width() < StatusPieces.minCells(item)) {
+            } else if (narrow != null && item.width() < narrow.minCells()) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));

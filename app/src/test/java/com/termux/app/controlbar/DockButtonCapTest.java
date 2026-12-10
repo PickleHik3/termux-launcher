@@ -71,7 +71,7 @@ public class DockButtonCapTest {
     public void theCapFillIsTheInkAtTheSharedFaintAlpha() {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
-        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("home")), 0, 2, 0));
+        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("home")), 0, 2));
         List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
         drawer.prepare(items, cells);
         List<RectF> rects = new ArrayList<>();
@@ -99,7 +99,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         DockButton button = DockButton.of(DockAct.text("x", false)).withLabel("");
-        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1, 0));
+        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1));
         drawer.prepare(items, Collections.singletonList(new RectF(0f, 0f, 120f, 88f)));
         CharSequence drawn = drawer.legendText(0);
         assertNotNull(drawn);
@@ -122,7 +122,7 @@ public class DockButtonCapTest {
             icons.put(MAIL, new android.graphics.drawable.ColorDrawable(0xFF336699));
             field(art, "mIcons", icons);
         }
-        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, 2, 0));
+        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, 2));
         List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
         drawer.prepare(items, cells);
         List<RectF> rects = new ArrayList<>();
@@ -176,7 +176,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         List<DockItem> items = Collections.singletonList(DockItem.button(
-            DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0, 1, 0));
+            DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0, 1));
         RectF cell = new RectF(0f, 50f, 120f, 50f + 56f * DENSITY);
         List<RectF> cells = Collections.singletonList(cell);
         drawer.prepare(items, cells);
@@ -206,7 +206,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         DockButton button = DockButton.of(DockAct.text("x", false)).withLabel("JumpJump");
-        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1, 0));
+        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1));
         float cellWidth = 56f;
         drawer.prepare(items, Collections.singletonList(new RectF(0f, 0f, cellWidth, 88f)));
         android.text.Layout line = drawer.legendLine(0);

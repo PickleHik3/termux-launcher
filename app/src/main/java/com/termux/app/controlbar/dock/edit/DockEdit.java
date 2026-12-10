@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.StatusPieces;
 import com.termux.app.controlbar.dock.DockButtonNaming;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockCells;
@@ -544,7 +543,7 @@ public final class DockEdit {
         if (at < 0) return Result.refused(NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = items.get(at);
-        int least = item.isBlock() ? StatusPieces.minCells(item) : DEFAULT_BUTTON_WIDTH;
+        int least = item.isBlock() ? item.block().minCells() : DEFAULT_BUTTON_WIDTH;
         if (width < least) {
             return Result.refused(item.isBlock()
                 ? "The " + blockName(item.block()) + " must be at least " + least + " cells wide."
@@ -833,8 +832,7 @@ public final class DockEdit {
             DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
             base = named.layouts;
             // Only a block gets here: its width carries over, up to what a button takes in a block's place.
-            template = DockItem.button(named.button, 0, Math.min(old.width(), REPLACING_BUTTON_MAX_WIDTH),
-                DockItem.NO_PILL);
+            template = DockItem.button(named.button, 0, Math.min(old.width(), REPLACING_BUTTON_MAX_WIDTH));
         } else {
             int width = Math.max(block.minCells(), old.width());
             template = DockItem.block(block, 0, width);
@@ -1187,8 +1185,6 @@ public final class DockEdit {
             case AZ: return "A-Z strip";
             case PLACE: return "place chip";
             case MARKS: return "marks";
-            case READINGS: return "readings";
-            case STATUS: return "Status";
             case CPU: return "CPU";
             case MEMORY: return "memory";
             case GPU: return "GPU";
