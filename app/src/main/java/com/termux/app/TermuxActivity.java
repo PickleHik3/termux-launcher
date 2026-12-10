@@ -14131,7 +14131,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         };
         if (mAzScrubRowView != null) {
             mAzScrubRowView.setScrubCallback(mAzScrubCallback);
+            mAzScrubRowView.setLetterChosenListener(this::openFirstAppOf);
         }
+    }
+
+    /** TalkBack activated the strip on a letter: its first app opens. */
+    private void openFirstAppOf(char letter) {
+        if (mSuggestionBarView == null) return;
+        com.termux.app.launcher.az.AzStripMatches matches = azMatches();
+        if (!matches.preview(letter, AzFloatingStripPolicy.MAX_SLOTS)) return;
+        List<com.termux.app.launcher.model.LauncherAppEntry> first = matches.visible();
+        if (!first.isEmpty()) mSuggestionBarView.launchAzStripEntry(first.get(0));
+        matches.clear();
     }
 
     private boolean isLauncherHomeIntent(@Nullable Intent intent) {
@@ -14407,10 +14418,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (next != mAzScrubRowView) {
                 // The scrub follows the bar rather than being wired to each of them: one gesture,
                 // one callback, and no second bar left listening on an edge nobody is looking at.
-                if (mAzScrubRowView != null) mAzScrubRowView.setScrubCallback(null);
+                if (mAzScrubRowView != null) {
+                    mAzScrubRowView.setScrubCallback(null);
+                    mAzScrubRowView.setLetterChosenListener(null);
+                }
                 resetAzGestureState(true);
                 mAzScrubRowView = next;
                 next.setScrubCallback(mAzScrubCallback);
+                next.setLetterChosenListener(this::openFirstAppOf);
                 next.setBarEdge(edge);
                 syncAzScrubLettersAndTint();
             } else {

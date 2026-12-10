@@ -134,6 +134,33 @@ public class ControlBarGridPlacementTest {
         assertEquals(Collections.singletonList("key ESC"), sent);
     }
 
+    /**
+     * The strip stands where its row stands (spec az-engine-2026-12-10): between two rows it takes
+     * a band there, the rows under it move down by it, and the letters' view is laid over it.
+     */
+    @Test
+    public void anAzStripStandsWhereItsRowStandsNotAlwaysAtTheFoot() {
+        View row = new View(activity);
+        bar.setAzRow(row);
+        float density = activity.getResources().getDisplayMetrics().density;
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        show(new ArrayList<>(rows));
+        float appsTopWithout = view.zoneBounds(ControlBarRows.Zone.SEARCH).top;
+        int topRow = 0;
+        while (topRow < rows.size() && rows.get(topRow).isTop()) topRow++;
+        rows.add(topRow, DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+        show(rows);
+        assertTrue(bar.azRowAsked());
+        float band = ControlBarPlacement.AZ_ROW_DP * density;
+        // The strip is the first row: it stands at the padding, and the apps row moved down by it.
+        assertEquals(ControlBarPlacement.PAD_DP * density, view.azRowTopPx(), 1f);
+        assertEquals(appsTopWithout + band, view.zoneBounds(ControlBarRows.Zone.SEARCH).top, 2f);
+        // The letters' view follows the row: laid out at the foot, it is moved up to the strip.
+        float footTop = view.getHeight() - ControlBarPlacement.PAD_DP * density - band;
+        assertEquals(view.azRowTopPx() - footTop, row.getTranslationY(), 1f);
+    }
+
     @Test
     public void searchMovedIntoAKeyRowIsTheSearchTool() {
         List<DockItem> items = new ArrayList<>();

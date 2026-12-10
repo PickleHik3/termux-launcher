@@ -912,7 +912,28 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void setAzRow(@Nullable View row) {
         mAzRow = row;
+        mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         syncAzRow();
+    }
+
+    /**
+     * How far the letters' view stands from where it is laid out (the card's foot), so it covers the
+     * strip's row wherever that stands in the grid; 0 when the strip is the last row, as it was.
+     */
+    private float azRowOffsetPx() {
+        float top = mView.azRowTopPx();
+        if (top < 0f || mView.getHeight() <= 0) return 0f;
+        float density = mView.getResources().getDisplayMetrics().density;
+        float footTop = mView.getHeight() - ControlBarPlacement.PAD_DP * density - mView.azBandPx();
+        return top - footTop;
+    }
+
+    /** The strip's row was placed: the letters' view follows it. Written only when it moved. */
+    private void syncAzRowPosition() {
+        View row = mAzRow;
+        if (row == null) return;
+        float ty = mView.getTranslationY() + azRowOffsetPx();
+        if (row.getTranslationY() != ty) row.setTranslationY(ty);
     }
 
     /** Who lays the bar out again when it takes the letters' row or gives it back. */
@@ -1036,7 +1057,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 : mView.getVisibility() == View.VISIBLE ? View.VISIBLE
                 : mUnderSheet && mView.getVisibility() == View.INVISIBLE ? View.INVISIBLE : View.GONE;
             if (row.getVisibility() != visibility) row.setVisibility(visibility);
-            float ty = mView.getTranslationY();
+            float ty = mView.getTranslationY() + azRowOffsetPx();
             if (row.getTranslationY() != ty) row.setTranslationY(ty);
         }
         boolean follows = azFollowsGrid();
@@ -1074,7 +1095,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The keyboard raised or lowered the bar under an open folder popup: it stays over the bar.
         followFolder();
         // Home's letters, a row of the card, move with it.
-        if (mAzRow != null && mAzRow.getTranslationY() != ty) mAzRow.setTranslationY(ty);
+        if (mAzRow != null) {
+            float rowTy = ty + azRowOffsetPx();
+            if (mAzRow.getTranslationY() != rowTy) mAzRow.setTranslationY(rowTy);
+        }
         // Its glass samples the wallpaper where it is drawn; a transform alone redraws nothing.
         mView.invalidate();
     }

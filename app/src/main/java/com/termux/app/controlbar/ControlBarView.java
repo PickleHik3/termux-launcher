@@ -1905,10 +1905,17 @@ public final class ControlBarView extends View {
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            // The A–Z row is the letters' own view at the card's bottom: its height stays there.
-            // Staged for the editor it stands in its order, its band empty (the letters are the
-            // activity's view, not the bar's).
-            if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            // The A–Z strip stands where its row stands: a band of its own height, the letters
+            // being the engine's own view laid over it (azRowTopPx). Staged for the editor the
+            // board draws the letters itself, in the row's own band.
+            if (!staged && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) {
+                if (mAzBandPx > 0) {
+                    mAzRowTopPx = y;
+                    y += mAzBandPx;
+                    mAzRowLast = i == grid.size() - 1;
+                }
+                continue;
+            }
             float bottom = y + gridRowPx(typing, i);
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
@@ -1973,7 +1980,9 @@ public final class ControlBarView extends View {
             }
             y = bottom;
         }
-        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, y);
+        // The press band is the rows' own: a strip at the foot is not one of them.
+        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, mAzRowLast ? y - mAzBandPx : y);
+        if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
@@ -2180,6 +2189,10 @@ public final class ControlBarView extends View {
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
                 settleDeck();
+                break;
+            case AZ:
+                // Staged for the editor: the board shows the letters in the strip's band.
+                if (mButtonRows.staged()) mAzStage.set(from, top, to, bottom);
                 break;
             default:
                 // A status item of its own stands in its cells; anything else has no place here.
@@ -3808,6 +3821,9 @@ public final class ControlBarView extends View {
         mButtonPressed = -1;
         mButtonsBand.setEmpty();
         mStageRowRects.clear();
+        mAzStage.setEmpty();
+        mAzRowTopPx = -1f;
+        mAzRowLast = false;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
         // Every layout stands on its grid; an empty one places nothing (no room).
@@ -4438,6 +4454,44 @@ public final class ControlBarView extends View {
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mButtonArt, mButtonPressed);
         drawTurning(canvas);
+        drawAzStage(canvas);
+    }
+
+    /** The A–Z strip's band on the editor's board, view px; empty when the layout is not staged or holds none. */
+    private final RectF mAzStage = new RectF();
+    /** The strip's row top where the grid placed it, view px; -1 when the letters are not a row of the card. */
+    private float mAzRowTopPx = -1f;
+    /** Whether the strip is the last row of the grid, so the rows' press band stops above it. */
+    private boolean mAzRowLast;
+    @Nullable private Paint mAzStagePaint;
+
+    /** Who is told the strip's row was placed (the letters' view follows it). */
+    @Nullable private Runnable mAzPlaced;
+
+    void setAzPlacedListener(@Nullable Runnable listener) {
+        mAzPlaced = listener;
+    }
+
+    /** Where the strip's row stands in the card, px from the view's top; -1 when it is not carried. */
+    float azRowTopPx() {
+        return mAzRowTopPx;
+    }
+
+    /** The strip as the editor's board draws it: the letters in the band, a miniature of the real strip. */
+    private void drawAzStage(@NonNull Canvas canvas) {
+        if (mAzStage.isEmpty()) return;
+        if (mAzStagePaint == null) {
+            mAzStagePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mAzStagePaint.setTextAlign(Paint.Align.CENTER);
+        }
+        Paint paint = mAzStagePaint;
+        paint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 200));
+        paint.setTextSize(Math.min(mAzStage.height() * 0.62f, dp(12f)));
+        float slot = mAzStage.width() / 26f;
+        float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
+        for (int i = 0; i < 26; i++) {
+            canvas.drawText(String.valueOf((char) ('A' + i)), mAzStage.left + slot * (i + 0.5f), base, paint);
+        }
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
