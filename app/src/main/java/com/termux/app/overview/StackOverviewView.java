@@ -485,6 +485,7 @@ final class StackOverviewView extends FrameLayout {
         int pad = res(R.dimen.overview_stack_row_padding);
         block.setPadding(pad, pad, pad, pad);
         String label = rowLabel(context, row);
+        boolean offersHome = !row.waiting && !row.isHome() && mListener.offersHome(row.place);
         if (!row.waiting) {
             // The whole row goes to its place (round 3: only its label did); its cards keep their own.
             block.setClickable(true);
@@ -493,7 +494,7 @@ final class StackOverviewView extends FrameLayout {
             block.setOnClickListener(v -> mListener.onPlace(row.place));
             block.setOnTouchListener((v, event) -> touchedRow(row.place, event));
             // Workspace 1 can be home: a hold on its row offers it, as a Home page's card does.
-            if (!row.isHome() && mListener.offersHome(row.place)) {
+            if (offersHome) {
                 block.setOnLongClickListener(v -> {
                     mListener.onWorkspaceHeld(row.place, v);
                     return true;
@@ -546,6 +547,13 @@ final class StackOverviewView extends FrameLayout {
                 scroller.setFillViewport(true);
                 cards.setOnClickListener(v -> mListener.onPlace(row.place));
                 cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+                // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
+                if (offersHome) {
+                    cards.setOnLongClickListener(v -> {
+                        mListener.onWorkspaceHeld(row.place, block);
+                        return true;
+                    });
+                }
                 cards.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             }
             scroller.addView(cards);
