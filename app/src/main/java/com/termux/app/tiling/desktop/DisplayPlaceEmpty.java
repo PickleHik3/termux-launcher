@@ -38,8 +38,8 @@ final class DisplayPlaceEmpty extends FrameLayout {
     private static final float ICON_DP = 48f;
 
     @NonNull private final IconFlow mFlow;
-    /** The apps the icons stand for, by id, as last built; null before the first. */
-    @Nullable private List<String> mShownIds;
+    /** The apps the icons stand for (id, label and icon), as last built; null before the first. */
+    @Nullable private List<Object> mShown;
 
     DisplayPlaceEmpty(@NonNull Context context) {
         super(context);
@@ -65,25 +65,29 @@ final class DisplayPlaceEmpty extends FrameLayout {
         flowParams.topMargin = Math.round(16f * density);
         column.addView(mFlow, flowParams);
 
+        // Only the line and the icons take touches: the page's empty room stays the page's (edit
+        // mode's wallpaper tap, the stack's swipes). It scrolls when the apps outgrow the page.
         ScrollView scroller = new ScrollView(context);
-        scroller.setFillViewport(true);
         scroller.setVerticalScrollBarEnabled(false);
         scroller.setOverScrollMode(OVER_SCROLL_NEVER);
-        FrameLayout centre = new FrameLayout(context);
-        centre.addView(column, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        scroller.addView(centre, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        scroller.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        addView(scroller, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        addView(scroller, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
     }
 
     /** Reads the installed Linux apps again; the icons are built anew only when they changed. */
     void refresh() {
         List<LauncherAppEntry> apps = linuxApps();
-        List<String> ids = new ArrayList<>(apps.size());
-        for (LauncherAppEntry app : apps) ids.add(app.stableIdLower);
-        if (ids.equals(mShownIds)) return;
-        mShownIds = ids;
+        // An icon pack or a renamed app is a new entry: the icons follow it.
+        List<Object> shown = new ArrayList<>(apps.size() * 3);
+        for (LauncherAppEntry app : apps) {
+            shown.add(app.stableIdLower);
+            shown.add(app.label);
+            shown.add(System.identityHashCode(app.icon));
+        }
+        if (shown.equals(mShown)) return;
+        mShown = shown;
         mFlow.removeAllViews();
         for (LauncherAppEntry app : apps) mFlow.addView(cell(app));
     }

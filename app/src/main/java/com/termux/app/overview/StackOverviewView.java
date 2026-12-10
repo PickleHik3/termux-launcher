@@ -513,10 +513,6 @@ final class StackOverviewView extends FrameLayout {
                     });
             }
             if (offersHome) {
-                block.setOnLongClickListener(v -> {
-                    mListener.onWorkspaceHeld(row.place, v);
-                    return true;
-                });
                 ViewCompat.addAccessibilityAction(block,
                     context.getString(pageActionLabel(PageCardMenuPolicy.Action.SET_HOME)),
                     (AccessibilityViewCommand) (v, arguments) -> {

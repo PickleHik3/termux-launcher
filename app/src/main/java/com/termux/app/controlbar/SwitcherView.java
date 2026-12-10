@@ -175,11 +175,12 @@ final class SwitcherView extends FrameLayout {
                 face = new Face(mHome, context.getString(R.string.overview_stack_home), null);
             } else if (row.waiting) {
                 face = new Face(mAdd, context.getString(R.string.switcher_new_workspace), null);
+            } else if (row.display) {
+                face = new Face(glyph(context, R.drawable.ic_ms_desktop_windows), faceText(context, row), null);
             } else {
                 Drawable kind = row.frontKind == null ? null
                     : glyph(context, WindowCard.kindIcon(row.frontKind));
-                String number = String.valueOf(row.place.workspaceNumber());
-                face = new Face(null, row.name == null ? number : number + " " + row.name, kind);
+                face = new Face(null, faceText(context, row), kind);
             }
             float glyphs = (face.lead != null ? glyph + glyphGap : 0f) + (face.trail != null ? glyph + glyphGap : 0f);
             float room = Math.max(0f, SwitcherMap.maxContentPx(mDensity) - glyphs);
@@ -389,6 +390,17 @@ final class SwitcherView extends FrameLayout {
         mRect.inset(half, half);
         canvas.drawRoundRect(mRect, r - half, r - half, mDashed);
         mRect.inset(-half, -half);
+    }
+
+    /**
+     * A Workspace pill's words: the number it is shown with and its name; the Display place's name
+     * (ADR 0055), as it takes no number.
+     */
+    @NonNull
+    static String faceText(@NonNull Context context, @NonNull StackOverviewModel.Row row) {
+        if (row.display) return context.getString(R.string.display_place_name);
+        String number = String.valueOf(row.shownNumber);
+        return row.name == null ? number : number + " " + row.name;
     }
 
     /** A place's name, as the Overview reads it. */

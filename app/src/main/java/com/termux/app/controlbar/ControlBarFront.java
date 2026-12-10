@@ -148,6 +148,8 @@ public final class ControlBarFront {
     @NonNull final List<Workspace> workspaces;
     /** The folded windows' tabs while the keyboard is up (#487); empty otherwise and on Home. */
     @NonNull final List<FoldTab> foldTabs;
+    /** The Display place's level (ADR 0055), 0 for none or on Home: the bar names the others by it. */
+    final int displayLevel;
 
     private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
                             @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId) {
@@ -181,6 +183,16 @@ public final class ControlBarFront {
                             @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays,
                             boolean aiPage, boolean aiFront, @NonNull List<Workspace> workspaces,
                             @NonNull List<FoldTab> foldTabs) {
+        this(home, homePageCount, homePage, workspaceNumber, mainKind, windows, focusedId, workspaceName, bays,
+            aiPage, aiFront, workspaces, foldTabs, 0);
+    }
+
+    private ControlBarFront(boolean home, int homePageCount, int homePage, int workspaceNumber,
+                            @Nullable WindowKind mainKind, @NonNull List<Window> windows, long focusedId,
+                            @Nullable String workspaceName, @NonNull List<com.termux.app.tiling.Bays.Shape> bays,
+                            boolean aiPage, boolean aiFront, @NonNull List<Workspace> workspaces,
+                            @NonNull List<FoldTab> foldTabs, int displayLevel) {
+        this.displayLevel = home ? 0 : Math.max(0, displayLevel);
         this.workspaces = home ? Collections.<Workspace>emptyList()
             : Collections.unmodifiableList(new ArrayList<>(workspaces));
         this.foldTabs = home ? Collections.<FoldTab>emptyList()
@@ -230,7 +242,7 @@ public final class ControlBarFront {
     public ControlBarFront named(@Nullable String name) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, name, bays, false, false, workspaces, foldTabs);
+            focusedId, name, bays, false, false, workspaces, foldTabs, displayLevel);
     }
 
     /** This Workspace front with its bays' shapes ({@link com.termux.app.tiling.Bays#shapes}); Home keeps none. */
@@ -238,7 +250,7 @@ public final class ControlBarFront {
     public ControlBarFront withBays(@NonNull List<com.termux.app.tiling.Bays.Shape> shapes) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, workspaceName, shapes, false, false, workspaces, foldTabs);
+            focusedId, workspaceName, shapes, false, false, workspaces, foldTabs, displayLevel);
     }
 
     /**
@@ -249,7 +261,7 @@ public final class ControlBarFront {
     public ControlBarFront withWorkspaces(@NonNull List<Workspace> all) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, workspaceName, bays, false, false, all, foldTabs);
+            focusedId, workspaceName, bays, false, false, all, foldTabs, displayLevel);
     }
 
     /** This Workspace front with its folded windows' tabs (#487); Home keeps none. */
@@ -257,6 +269,14 @@ public final class ControlBarFront {
     public ControlBarFront withFoldTabs(@NonNull List<FoldTab> tabs) {
         if (home) return this;
         return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
-            focusedId, workspaceName, bays, false, false, workspaces, tabs);
+            focusedId, workspaceName, bays, false, false, workspaces, tabs, displayLevel);
+    }
+
+    /** This Workspace front told where the Display place stands ({@code level}, 0 for none); Home keeps none. */
+    @NonNull
+    public ControlBarFront withDisplayLevel(int level) {
+        if (home) return this;
+        return new ControlBarFront(false, homePageCount, homePage, workspaceNumber, mainKind, windows,
+            focusedId, workspaceName, bays, false, false, workspaces, foldTabs, level);
     }
 }

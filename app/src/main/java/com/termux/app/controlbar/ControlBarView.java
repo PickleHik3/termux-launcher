@@ -2217,7 +2217,7 @@ public final class ControlBarView extends View {
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
         int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
-        mReelDrawer.setStations(first, count);
+        mReelDrawer.setStations(first, count, rows.displayLevel);
         mReel.setCount(count);
         int level = rows.home ? 0 : rows.workspaceNumber;
         // The reel follows the launcher only when its place changed: a pass in between (a layout

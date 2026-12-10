@@ -1169,7 +1169,8 @@ public final class TilingStack {
             int at = workspaces.indexOf(old.get(i));
             if (at >= 0 && !old.get(i).isEmpty()) return at;
         }
-        return 0;
+        // No window anywhere: Workspace 1 with its add button, never the Display place.
+        return workspaceOneNumber() - 1;
     }
 
     @NonNull

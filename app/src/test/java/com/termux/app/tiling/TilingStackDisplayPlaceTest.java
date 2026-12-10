@@ -253,4 +253,21 @@ public class TilingStackDisplayPlaceTest {
         assertEquals(null, stack.workspaceToJson(1));
         assertNotEquals(0, stack.workspace(2).uid());
     }
+
+    @Test
+    public void closingTheLastWindowLandsOnWorkspaceOneNotTheDisplay() {
+        TilingStack first = TilingStack.firstStart(0, "/home");
+        first.addDisplayPlace(1);
+        first.goTo(Place.workspace(2));
+        first.close(first.workspace(2).windows().get(0).id());
+        assertEquals(Place.workspace(2), first.current());
+        assertFalse(first.isDisplayPlace(2));
+
+        TilingStack last = TilingStack.firstStart(0, "/home");
+        last.addDisplayPlace(2);
+        last.goTo(Place.workspace(1));
+        last.close(last.workspace(1).windows().get(0).id());
+        assertEquals(Place.workspace(2), last.current());
+        assertFalse(last.isDisplayPlace(last.current().workspaceNumber()));
+    }
 }

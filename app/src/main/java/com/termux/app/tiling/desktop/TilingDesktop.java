@@ -589,6 +589,16 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mStack.workspaceCount();
     }
 
+    /** The Display place's number (its level), 0 for none ({@link TilingStack#displayPlaceNumber}). */
+    public int displayPlaceNumber() {
+        return mStack.displayPlaceNumber();
+    }
+
+    /** The number Workspace {@code number} is shown with ({@link TilingStack#shownNumber}): no copy of the stack. */
+    public int shownNumber(int number) {
+        return mStack.shownNumber(number);
+    }
+
     /** Whether Workspace {@code number} holds a window; with {@code terminal}, a terminal window. */
     public boolean workspaceHolds(int number, boolean terminal) {
         TilingWorkspace workspace = mStack.workspace(number);

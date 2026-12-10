@@ -39202,7 +39202,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.tiling.Place shownPlace(@NonNull com.termux.app.tiling.Place place) {
         if (place.isHome() || mTilingDesktop == null) return place;
-        int shown = mTilingDesktop.snapshot().shownNumber(place.workspaceNumber());
+        int shown = mTilingDesktop.shownNumber(place.workspaceNumber());
         return shown <= 0 ? null : com.termux.app.tiling.Place.workspace(shown);
     }
 

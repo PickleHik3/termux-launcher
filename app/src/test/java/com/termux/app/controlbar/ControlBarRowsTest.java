@@ -236,18 +236,40 @@ public class ControlBarRowsTest {
 
     @Test
     public void aWorkspaceAfterTheDisplayPlaceShowsItsOwnNumberAndTheDisplayNone() {
-        // Workspace 1, the Display place (level 2, left out of the list), Workspace 2 at level 3.
-        List<ControlBarFront.Workspace> all = Arrays.asList(
-            new ControlBarFront.Workspace(1, com.termux.app.terminal.WindowStateMark.NONE, 1),
-            new ControlBarFront.Workspace(3, com.termux.app.terminal.WindowStateMark.NONE, 2));
+        // Workspace 1, the Display place at level 2, Workspace 2 at level 3.
         ControlBarRows after = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
-            Collections.<ControlBarFront.Window>emptyList(), -1).withWorkspaces(all));
+            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
+        ControlBarRows before = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
         ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.DISPLAY,
-            Collections.<ControlBarFront.Window>emptyList(), -1).named("Display").withWorkspaces(all));
+            Collections.<ControlBarFront.Window>emptyList(), -1).named("Display").withDisplayLevel(2));
 
         assertEquals(2, after.shownNumber());
         assertEquals(3, after.workspaceNumber);
+        assertEquals(1, before.shownNumber());
         assertEquals(0, display.shownNumber());
+        assertTrue(display.isDisplayPlace());
+        assertFalse(after.isDisplayPlace());
         assertEquals("Display", display.placeName);
+    }
+
+    @Test
+    public void theDisplayInFrontWithNoWorkspaceListedShowsNoNumber() {
+        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.DISPLAY,
+            Collections.<ControlBarFront.Window>emptyList(), -1)
+            .withWorkspaces(Collections.<ControlBarFront.Workspace>emptyList()).withDisplayLevel(1));
+
+        assertEquals(0, display.shownNumber());
+        assertTrue(display.isDisplayPlace());
+        assertEquals(1, ControlBarRows.shown(2, 1));
+    }
+
+    @Test
+    public void theDisplayLevelSurvivesTheToolWithers() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
+            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
+
+        assertEquals(2, rows.withToolsOnly(ControlBarTool.NEW_TERMINAL).shownNumber());
+        assertEquals(2, rows.withToolFirst(ControlBarTool.NEW_TERMINAL).shownNumber());
     }
 }
