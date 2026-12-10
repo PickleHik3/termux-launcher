@@ -161,6 +161,13 @@ public final class TilingStack {
         return number == display ? 0 : number - 1;
     }
 
+    /** The number (level) of the Workspace shown as {@code shown}; the inverse of {@link #shownNumber}. 0 for none below 1. */
+    public int numberShownAs(int shown) {
+        if (shown < 1) return 0;
+        int display = displayPlaceNumber();
+        return display == 0 || shown < display ? shown : shown + 1;
+    }
+
     /** The number of the Workspace shown as 1 (the first that is not the Display place): home's Workspace. */
     public int workspaceOneNumber() {
         return displayPlaceNumber() == 1 ? 2 : 1;

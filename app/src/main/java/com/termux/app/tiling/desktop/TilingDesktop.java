@@ -102,7 +102,7 @@ import java.util.concurrent.Executors;
  * when the launcher pauses; a restart reads it back: a shell still running reattaches by its
  * handle, and one that is gone opens again in its saved directory.
  */
-public final class TilingDesktop implements TilingDesktopView.Listener {
+public final class TilingDesktop implements TilingDesktopView.Listener, com.termux.app.tiling.DisplayPlaceEdit {
 
     /** What the desktop needs from the activity. */
     public interface Host {
@@ -445,6 +445,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         mStack.joinLog = this::logJoin;
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
+        // Home's Workspace is the one shown as 1, under the Display place when that stands first.
+        if (coldStart != null && !coldStart.isHome()) coldStart = Place.workspace(mStack.workspaceOneNumber());
         if (coldStart != null) mStack.goTo(coldStart);
         if (hasHome) syncHomePages();
         mView = new TilingDesktopView(context, this, hasHome);
@@ -872,6 +874,40 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         return true;
     }
 
+    @Override
+    public int addDisplayPlace(int number) {
+        if (mDestroyed) return 0;
+        int before = currentLevel();
+        long last = lastWorkspaceUid();
+        int at = mStack.addDisplayPlace(number);
+        if (at == 0) return 0;
+        followLastWorkspace(last);
+        afterRearrange(before);
+        return at;
+    }
+
+    @Override
+    public boolean removeDisplayPlace() {
+        if (mDestroyed) return false;
+        int before = currentLevel();
+        long last = lastWorkspaceUid();
+        if (!mStack.removeDisplayPlace()) return false;
+        followLastWorkspace(last);
+        afterRearrange(before);
+        return true;
+    }
+
+    /** Who {@link #mLastWorkspace} names, so it follows that Workspace as places come and go; 0 for none. */
+    private long lastWorkspaceUid() {
+        TilingWorkspace last = mStack.workspace(mLastWorkspace);
+        return last == null ? 0 : last.uid();
+    }
+
+    private void followLastWorkspace(long uid) {
+        int now = uid == 0 ? 0 : mStack.numberOfUid(uid);
+        if (now > 0) mLastWorkspace = now;
+    }
+
     /**
      * Window {@code windowId} joins {@code targetId}'s tile as a tab, wherever either stands
      * ({@link TilingStack#joinTab}). False when nothing changed.
@@ -987,7 +1023,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         }
         out.add(WindowMove.of(window.isFloat() ? WindowMove.Kind.TILE : WindowMove.Kind.FLOAT));
         for (int number = 1; number <= mStack.workspaceCount(); number++) {
-            if (number != place.workspaceNumber()) out.add(WindowMove.toWorkspace(number));
+            // No window goes to the Display place yet (ADR 0055, slice 1).
+            if (number != place.workspaceNumber() && !mStack.isDisplayPlace(number))
+                out.add(WindowMove.toWorkspace(number, mStack.shownNumber(number)));
         }
         return out;
     }
@@ -1512,6 +1550,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     @Nullable
     public String frontName() {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        if (workspace != null && workspace.isDisplayPlace())
+            return mView.getContext().getString(com.termux.R.string.display_place_name);
         return workspace == null ? null : workspace.name();
     }
 
@@ -2191,13 +2231,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
     public boolean onTool(@Nullable String tool) {
         // A number past the Workspaces there are, or a send with no window, is declined, not
         // taken silently: the caller says so (#439).
-        int go = TilingInput.workspaceToGo(tool);
+        // N is the Workspace shown as N: the Display place standing before it takes no number.
+        int go = mStack.numberShownAs(TilingInput.workspaceToGo(tool));
         if (go != 0) {
             if (go > mStack.reachableCount()) return false;
             goTo(Place.workspace(go));
             return true;
         }
-        int send = TilingInput.workspaceToSendTo(tool);
+        int send = mStack.numberShownAs(TilingInput.workspaceToSendTo(tool));
         if (send != 0) return sendFrontWindowTo(send);
         // Pane N of the row in mark order, a hidden tab shown (2026-11-29); past the last, nothing.
         int pane = TilingInput.paneToGo(tool);
@@ -3399,8 +3440,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
         int liveCentre = liveCentre();
         // The view slides between the Workspaces with windows: the empty one waiting at the end is out of reach.
         mView.setLevelBounds(mHasHome ? 0 : 1, mStack.reachableCount(), mStack.lastOccupiedWorkspace());
-        TilingWorkspace one = mStack.workspace(1);
-        mView.setWorkspaceOneEmpty(one != null && one.isEmpty());
+        int oneNumber = mStack.workspaceOneNumber();
+        TilingWorkspace one = mStack.workspace(oneNumber);
+        mView.setWorkspaceOne(oneNumber, one != null && one.isEmpty());
+        mView.setDisplayLevel(mStack.displayPlaceNumber());
         // Live window residency: the places that hold views are the centre's ring with its band
         // and dwell, worked out here, at a render, never per frame.
         mResidency.begin(android.os.SystemClock.uptimeMillis(), liveCentre, new HashSet<>(mLandingLevels));

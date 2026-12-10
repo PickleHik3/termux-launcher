@@ -23,12 +23,13 @@ public final class TilingLivePolicy {
     }
 
     /**
-     * Whether the page at {@code level} offers the add-terminal button: only Workspace 1, the one
-     * right under Home, and only while it is empty. Any other Workspace that empties goes, and the
-     * view lands elsewhere ({@link TilingStack}).
+     * Whether the page at {@code level} offers the add-terminal button: only Workspace 1 (at
+     * {@code workspaceOneLevel}: right under Home, or under the Display place standing there), and
+     * only while it is empty. Any other Workspace that empties goes, and the view lands elsewhere
+     * ({@link TilingStack}).
      */
-    public static boolean showsNewTerminal(int level, boolean empty) {
-        return empty && level == 1;
+    public static boolean showsNewTerminal(int level, int workspaceOneLevel, boolean empty) {
+        return empty && level >= 1 && level == workspaceOneLevel;
     }
 
     /** Where the place at {@code level} stands, in px below the screen's top, at {@code position}. */

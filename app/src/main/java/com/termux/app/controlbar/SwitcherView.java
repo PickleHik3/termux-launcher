@@ -396,7 +396,8 @@ final class SwitcherView extends FrameLayout {
     static String label(@NonNull Context context, @NonNull StackOverviewModel.Row row) {
         if (row.isHome()) return context.getString(R.string.overview_stack_home);
         if (row.waiting) return context.getString(R.string.overview_stack_new_workspace);
-        int number = row.place.workspaceNumber();
+        if (row.display) return context.getString(R.string.display_place_name);
+        int number = row.shownNumber;
         return row.name != null
             ? context.getString(R.string.overview_stack_workspace_named, number, row.name)
             : context.getString(R.string.overview_stack_workspace, number);

@@ -233,4 +233,21 @@ public class ControlBarRowsTest {
             first.tools.size());
         assertTrue(first.withToolFirst(ControlBarTool.WINDOW_MENU) == first);
     }
+
+    @Test
+    public void aWorkspaceAfterTheDisplayPlaceShowsItsOwnNumberAndTheDisplayNone() {
+        // Workspace 1, the Display place (level 2, left out of the list), Workspace 2 at level 3.
+        List<ControlBarFront.Workspace> all = Arrays.asList(
+            new ControlBarFront.Workspace(1, com.termux.app.terminal.WindowStateMark.NONE, 1),
+            new ControlBarFront.Workspace(3, com.termux.app.terminal.WindowStateMark.NONE, 2));
+        ControlBarRows after = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
+            Collections.<ControlBarFront.Window>emptyList(), -1).withWorkspaces(all));
+        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.DISPLAY,
+            Collections.<ControlBarFront.Window>emptyList(), -1).named("Display").withWorkspaces(all));
+
+        assertEquals(2, after.shownNumber());
+        assertEquals(3, after.workspaceNumber);
+        assertEquals(0, display.shownNumber());
+        assertEquals("Display", display.placeName);
+    }
 }

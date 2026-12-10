@@ -318,8 +318,38 @@ public final class StackOverview {
         rebuild();
     }
 
-    /** A held Workspace row's menu: Set as home, the one row a Workspace's row has. */
+    /** Who adds and takes away the Display place (the tiling desktop); null: its row has no menu. */
+    public void setDisplayPlaceEdit(@Nullable com.termux.app.tiling.DisplayPlaceEdit display) {
+        mDisplay = display;
+    }
+
+    @Nullable private com.termux.app.tiling.DisplayPlaceEdit mDisplay;
+
+    /** The Display place's menu: Remove. Nothing closes as it goes, so nothing is asked. */
+    private void showDisplayMenu(@NonNull View anchor) {
+        if (mDisplay == null) return;
+        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
+        popup.getMenu().add(android.view.Menu.NONE, 0, 0,
+            StackOverviewView.pageActionLabel(PageCardMenuPolicy.Action.REMOVE));
+        popup.setOnMenuItemClickListener(item -> {
+            removeDisplayPlace();
+            return true;
+        });
+        popup.show();
+    }
+
+    private void removeDisplayPlace() {
+        com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+        if (display == null || !display.removeDisplayPlace()) return;
+        rebuild();
+    }
+
+    /** A held Workspace row's menu: Set as home, the one row a Workspace's row has; the Display's: Remove. */
     private void showWorkspaceMenu(@NonNull Place place, @NonNull View anchor) {
+        if (!place.isHome() && mHost.stack().isDisplayPlace(place.workspaceNumber())) {
+            showDisplayMenu(anchor);
+            return;
+        }
         if (!mHost.offersHome(place)) return;
         android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
         popup.getMenu().add(android.view.Menu.NONE, 0, 0,
@@ -486,6 +516,10 @@ public final class StackOverview {
 
         @Override public void onSetHome(@NonNull Place place) {
             setHome(place);
+        }
+
+        @Override public void onRemoveDisplayPlace() {
+            removeDisplayPlace();
         }
 
         @Override public void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {

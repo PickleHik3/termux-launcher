@@ -4140,11 +4140,11 @@ public final class ControlBarView extends View {
         float[] numbers;
         if (front < 0) {
             // Not listed (a front the desktop has not told of): the front's number alone.
-            numbers = new float[] {numberLength(rows.workspaceNumber, vertical)};
+            numbers = new float[] {numberLength(rows.shownNumber(), vertical)};
             front = 0;
         } else {
             numbers = new float[count];
-            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).number, vertical);
+            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).shown, vertical);
         }
         float more = rows.hiddenPips > 0 ? (vertical ? textHeight()
             : mKit.text.measureText(WorkspaceCapsuleDrawer.moreLabel(rows.hiddenPips))) : 0f;
@@ -6025,12 +6025,15 @@ public final class ControlBarView extends View {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home) return context.getString(R.string.workspace_list_home);
         // The reel says where the Workspace stands among those there are.
-        if (mReelOn) {
-            return context.getString(R.string.control_bar_reel_workspace, rows.workspaceNumber,
-                Math.max(rows.workspaceNumber, mListener.placeLast()));
+        int shown = rows.shownNumber();
+        // The reel says where the Workspace stands among those there are; the Display says its name.
+        if (mReelOn && shown > 0) {
+            int last = shown;
+            for (ControlBarFront.Workspace workspace : rows.workspaces) last = Math.max(last, workspace.shown);
+            return context.getString(R.string.control_bar_reel_workspace, shown, last);
         }
         if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName;
-        return context.getString(R.string.workspace_list_unnamed, rows.workspaceNumber);
+        return context.getString(R.string.workspace_list_unnamed, shown);
     }
 
     /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
@@ -6229,7 +6232,7 @@ public final class ControlBarView extends View {
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
             int index = id - WORKSPACE_BASE;
             if (index >= mCapsule.cells.size()) return null;
-            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.numberOf(index));
+            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.shownOf(index));
             com.termux.app.terminal.WindowStateMark state = mCapsule.stateOf(index);
             if (state == com.termux.app.terminal.WindowStateMark.NONE) return name;
             return context.getString(R.string.window_state_spoken, name, context.getString(

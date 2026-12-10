@@ -70,9 +70,18 @@ public final class WindowMenu {
         public final boolean lit;
         /** Whether a tap does anything; a part that cannot act is drawn quiet and takes no tap. */
         public final boolean enabled;
+        /** On a Workspace's chip: the number it is shown with (the Display place takes none); else 0. */
+        public final int shownNumber;
 
         private Row(@NonNull Action action, @Nullable State state, @Nullable Place place, @Nullable String name,
                     boolean newWorkspace, boolean here, boolean lit, boolean enabled) {
+            this(action, state, place, name, newWorkspace, here, lit, enabled,
+                place == null || place.isHome() ? 0 : place.workspaceNumber());
+        }
+
+        private Row(@NonNull Action action, @Nullable State state, @Nullable Place place, @Nullable String name,
+                    boolean newWorkspace, boolean here, boolean lit, boolean enabled, int shownNumber) {
+            this.shownNumber = shownNumber;
             this.action = action;
             this.state = state;
             this.place = place;
@@ -110,18 +119,26 @@ public final class WindowMenu {
             return new Row(Action.MOVE, null, place, name, newWorkspace, here, false, enabled && !here);
         }
 
+        /** {@link #move}, the Workspace named by the number it is shown with. */
+        @NonNull
+        static Row move(@NonNull Place place, @Nullable String name, boolean newWorkspace, boolean here,
+                        boolean enabled, int shownNumber) {
+            return new Row(Action.MOVE, null, place, name, newWorkspace, here, false, enabled && !here,
+                shownNumber);
+        }
+
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Row)) return false;
             Row that = (Row) other;
             return action == that.action && state == that.state && Objects.equals(place, that.place)
                 && Objects.equals(name, that.name) && newWorkspace == that.newWorkspace && here == that.here
-                && lit == that.lit && enabled == that.enabled;
+                && lit == that.lit && enabled == that.enabled && shownNumber == that.shownNumber;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(action, state, place, name, newWorkspace, here, lit, enabled);
+            return Objects.hash(action, state, place, name, newWorkspace, here, lit, enabled, shownNumber);
         }
 
         @Override
@@ -281,13 +298,16 @@ public final class WindowMenu {
         int count = stack.workspaceCount();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = stack.workspace(number);
-            if (workspace == null || number == count && workspace.isEmpty()) continue;
-            chips.add(Row.move(Place.workspace(number), workspace.name(), false, workspace == own, true));
+            // No window is sent to the Display place yet (ADR 0055, slice 1).
+            if (workspace == null || number == count && workspace.isEmpty() || workspace.isDisplayPlace()) continue;
+            chips.add(Row.move(Place.workspace(number), workspace.name(), false, workspace == own, true,
+                stack.shownNumber(number)));
         }
         if (stack.homePageCount() > 0 && !place.isHome())
             chips.add(Row.move(Place.home(stack.homePage()), null, false, false, true));
         boolean alone = own != null && own.windows().size() <= 1;
-        chips.add(Row.move(Place.workspace(Math.max(1, count)), null, true, false, !alone));
+        chips.add(Row.move(Place.workspace(Math.max(1, count)), null, true, false, !alone,
+            stack.shownNumber(Math.max(1, count))));
         return chips;
     }
 }

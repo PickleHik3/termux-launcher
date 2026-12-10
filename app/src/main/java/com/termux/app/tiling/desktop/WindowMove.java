@@ -34,10 +34,17 @@ public final class WindowMove {
     @NonNull public final Kind kind;
     /** The Workspace {@link Kind#TO_WORKSPACE} goes to; 0 for the others. */
     public final int workspace;
+    /** The number that Workspace is shown with (the Display place takes none); 0 for the others. */
+    private final int mShown;
 
     private WindowMove(@NonNull Kind kind, int workspace) {
+        this(kind, workspace, workspace);
+    }
+
+    private WindowMove(@NonNull Kind kind, int workspace, int shown) {
         this.kind = kind;
         this.workspace = workspace;
+        mShown = shown;
     }
 
     @NonNull
@@ -50,17 +57,23 @@ public final class WindowMove {
         return new WindowMove(Kind.TO_WORKSPACE, number);
     }
 
+    /** To Workspace {@code number}, named by the number it is shown with, {@code shown}. */
+    @NonNull
+    public static WindowMove toWorkspace(int number, int shown) {
+        return new WindowMove(Kind.TO_WORKSPACE, number, shown);
+    }
+
     /** The action's name in the screen reader's menu: "Move left", "Make wider", "Move to Workspace 2". */
     @NonNull
     public String label(@NonNull Resources res) {
-        return kind == Kind.TO_WORKSPACE ? res.getString(R.string.window_move_to_workspace, workspace)
+        return kind == Kind.TO_WORKSPACE ? res.getString(R.string.window_move_to_workspace, mShown)
             : res.getString(labelOf(kind));
     }
 
     /** What is said once it is done: "Moved left", "Wider", "Moved to Workspace 2". */
     @NonNull
     public String done(@NonNull Resources res) {
-        return kind == Kind.TO_WORKSPACE ? res.getString(R.string.window_moved_to_workspace, workspace)
+        return kind == Kind.TO_WORKSPACE ? res.getString(R.string.window_moved_to_workspace, mShown)
             : res.getString(doneOf(kind));
     }
 

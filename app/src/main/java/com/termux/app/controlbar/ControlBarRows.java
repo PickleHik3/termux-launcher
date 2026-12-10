@@ -342,6 +342,17 @@ public final class ControlBarRows {
         return !home && !foldTabs.isEmpty();
     }
 
+    /**
+     * The number the Workspace in front is shown with (ADR 0055: the Display place standing before
+     * it takes none); 0 on Home and for the Display place, which the Workspaces list leaves out.
+     */
+    public int shownNumber() {
+        if (home) return 0;
+        for (ControlBarFront.Workspace workspace : workspaces) if (workspace.number == workspaceNumber) return workspace.shown;
+        // Not listed: the Display place (named, no number), or a front the desktop has not told of.
+        return workspaces.isEmpty() ? workspaceNumber : 0;
+    }
+
     /** The index in {@link #workspaces} of the Workspace in front, or -1 when it is not listed. */
     public int frontWorkspaceIndex() {
         for (int i = 0; i < workspaces.size(); i++) if (workspaces.get(i).number == workspaceNumber) return i;

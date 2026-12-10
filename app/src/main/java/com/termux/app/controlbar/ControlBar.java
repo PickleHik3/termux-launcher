@@ -379,11 +379,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 : com.termux.app.terminal.WindowStateMark.fold(states[number], mark);
         }
         List<ControlBarFront.Workspace> out = new ArrayList<>(count);
+        TilingStack stack = desktop.snapshot();
         for (int number = 1; number <= count; number++) {
-            // The waiting (empty) Workspace shows only while it is the one in front.
+            // The waiting (empty) Workspace shows only while it is the one in front; the Display
+            // place is no Workspace and never shows.
             if (number != frontNumber && !desktop.workspaceHolds(number, false)) continue;
+            int shown = stack.shownNumber(number);
+            if (shown <= 0) continue;
             out.add(new ControlBarFront.Workspace(number, states[number] == null
-                ? com.termux.app.terminal.WindowStateMark.NONE : states[number]));
+                ? com.termux.app.terminal.WindowStateMark.NONE : states[number], shown));
         }
         return out;
     }
@@ -2182,9 +2186,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mDesktop.windowMark(window.id())));
         }
         TilingWindow main = mDesktop.frontMainWindow();
-        return ControlBarFront.workspace(place.workspaceNumber(), main == null ? null : main.kind(),
+        List<ControlBarFront.Workspace> workspaces = mDesktop.workspaces();
+        // The Workspaces list leaves out only the Display place: its badge wears the Display's glyph.
+        boolean display = true;
+        for (ControlBarFront.Workspace workspace : workspaces)
+            if (workspace.number == place.workspaceNumber()) display = false;
+        com.termux.app.tiling.WindowKind badge = main != null ? main.kind()
+            : display ? com.termux.app.tiling.WindowKind.DISPLAY : null;
+        return ControlBarFront.workspace(place.workspaceNumber(), badge,
             windows, mDesktop.frontFocusedWindowId()).named(mDesktop.frontName()).withBays(mDesktop.frontBays())
-            .withWorkspaces(mDesktop.workspaces()).withFoldTabs(mDesktop.frontFoldTabs());
+            .withWorkspaces(workspaces).withFoldTabs(mDesktop.frontFoldTabs());
     }
 
     /** Home as it stands, in front or not: its pages and the page in front. */
@@ -3303,8 +3314,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         android.content.Context context = mView.getContext();
         if (front.isHome()) return context.getString(com.termux.R.string.workspace_list_home);
         String name = mDesktop.frontName();
-        return name != null && !name.trim().isEmpty() ? name
-            : context.getString(com.termux.R.string.workspace_list_unnamed, front.workspaceNumber());
+        if (name != null && !name.trim().isEmpty()) return name;
+        int shown = front.workspaceNumber();
+        for (ControlBarFront.Workspace workspace : mDesktop.workspaces())
+            if (workspace.number == front.workspaceNumber()) shown = workspace.shown;
+        return context.getString(com.termux.R.string.workspace_list_unnamed, shown);
     }
 
     @Override

@@ -47,6 +47,20 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
+    public void aShownNumberNamesTheWorkspaceThatShowsIt() {
+        TilingStack stack = twoWorkspaces();
+        stack.addDisplayPlace(2);
+
+        assertEquals(1, stack.numberShownAs(1));
+        assertEquals(3, stack.numberShownAs(2));
+        assertEquals(0, stack.numberShownAs(0));
+        for (int number = 1; number <= 4; number++) {
+            if (stack.isDisplayPlace(number)) continue;
+            assertEquals(number, stack.numberShownAs(stack.shownNumber(number)));
+        }
+    }
+
+    @Test
     public void thereIsOneDisplayPlaceAtMost() {
         TilingStack stack = twoWorkspaces();
         stack.addDisplayPlace(1);

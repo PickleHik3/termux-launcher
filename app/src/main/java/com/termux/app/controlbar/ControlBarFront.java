@@ -67,22 +67,29 @@ public final class ControlBarFront {
         public final int number;
         /** The most urgent state any of its windows wears (#488); a number alone shows it. */
         @NonNull public final WindowStateMark state;
+        /** The number it is shown with: the Display place standing before it takes none (ADR 0055). */
+        public final int shown;
 
         public Workspace(int number, @NonNull WindowStateMark state) {
+            this(number, state, number);
+        }
+
+        public Workspace(int number, @NonNull WindowStateMark state, int shown) {
             this.number = number;
             this.state = state;
+            this.shown = shown;
         }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof Workspace)) return false;
             Workspace that = (Workspace) other;
-            return number == that.number && state == that.state;
+            return number == that.number && state == that.state && shown == that.shown;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(number, state);
+            return java.util.Objects.hash(number, state, shown);
         }
     }
 

@@ -2198,10 +2198,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     private boolean mWorkspaceOneEmpty;
+    /** The level of the Workspace shown as 1: 1, or 2 under the Display place standing first. */
+    private int mWorkspaceOneLevel = 1;
+    /** The Display place's level (ADR 0055), 0 when there is none. */
+    private int mDisplayLevel;
 
-    /** Whether Workspace 1 holds no window of any kind (tiles, Floats, minimised): only then its page offers the add button. */
-    void setWorkspaceOneEmpty(boolean empty) {
+    /**
+     * Where Workspace 1 stands and whether it holds no window of any kind (tiles, Floats,
+     * minimised): only then its page offers the add button.
+     */
+    void setWorkspaceOne(int level, boolean empty) {
+        mWorkspaceOneLevel = level;
         mWorkspaceOneEmpty = empty;
+    }
+
+    /** The Display place's level, 0 for none: its page shows the empty place's Linux apps. */
+    void setDisplayLevel(int level) {
+        mDisplayLevel = level;
     }
 
     /**
@@ -3772,8 +3785,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     post(TilingDesktopView.this::notifyRest);
                 }
             }
-            showNewTerminal(TilingLivePolicy.showsNewTerminal(mLevel,
+            showNewTerminal(TilingLivePolicy.showsNewTerminal(mLevel, mWorkspaceOneLevel,
                 mWorkspaceOneEmpty && layout.placements.isEmpty()));
+            showDisplayPlace(mDisplayLevel > 0 && mLevel == mDisplayLevel && layout.placements.isEmpty());
             return dropped;
         }
 
@@ -3945,6 +3959,23 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             });
             mStripSpring = motion;
             motion.start();
+        }
+
+        /** The empty Display place's line and Linux apps, made the first time this page is the place. */
+        @Nullable private DisplayPlaceEmpty mDisplayEmpty;
+
+        private void showDisplayPlace(boolean show) {
+            if (!show) {
+                if (mDisplayEmpty != null && mDisplayEmpty.getVisibility() != GONE) mDisplayEmpty.setVisibility(GONE);
+                return;
+            }
+            if (mDisplayEmpty == null) {
+                mDisplayEmpty = new DisplayPlaceEmpty(getContext());
+                addView(mDisplayEmpty, indexOfChild(mFloatHost), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            mDisplayEmpty.refresh();
+            if (mDisplayEmpty.getVisibility() != VISIBLE) mDisplayEmpty.setVisibility(VISIBLE);
         }
 
         private void showNewTerminal(boolean show) {
