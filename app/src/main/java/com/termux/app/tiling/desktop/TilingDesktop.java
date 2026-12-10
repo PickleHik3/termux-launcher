@@ -896,7 +896,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (display != null) mStack.moveIntoDisplayPlace(display.id());
         followLastWorkspace(last);
         afterRearrange(before);
-        return at;
+        // Moving the display in may have emptied a Workspace before the place: its number now.
+        return mStack.displayPlaceNumber();
     }
 
     @Override
@@ -1034,9 +1035,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 }
             }
         }
-        out.add(WindowMove.of(window.isFloat() ? WindowMove.Kind.TILE : WindowMove.Kind.FLOAT));
+        // The Display place's window fills it and does not float (ADR 0055).
+        if (!mStack.isDisplayPlace(place.workspaceNumber()))
+            out.add(WindowMove.of(window.isFloat() ? WindowMove.Kind.TILE : WindowMove.Kind.FLOAT));
         for (int number = 1; number <= mStack.workspaceCount(); number++) {
-            // No window goes to the Display place yet (ADR 0055, slice 1).
+            // Only the place's own window goes to the Display place (ADR 0055).
             if (number != place.workspaceNumber() && !mStack.isDisplayPlace(number))
                 out.add(WindowMove.toWorkspace(number, mStack.shownNumber(number)));
         }
@@ -1209,7 +1212,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
         TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
-        if (workspace == null || window == null || window.isFloat() || window.isMinimised()) {
+        // The Display place's window is not split: a new terminal opens as from the place (a new Workspace).
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()
+            || workspace.isDisplayPlace()) {
             openTerminal();
             return;
         }
@@ -1235,7 +1240,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         long focused = workspace == null ? TilingStack.NO_WINDOW : mStack.focusedWindowId();
         TilingWindow window = focused == TilingStack.NO_WINDOW ? null : mStack.window(focused);
-        if (workspace == null || window == null || window.isFloat() || window.isMinimised()) return false;
+        if (workspace == null || window == null || window.isFloat() || window.isMinimised()
+            || workspace.isDisplayPlace()) return false;
         if (mView.isResizingGap()) endDragOnChange();
         Bays.Metrics metrics = metrics();
         Bays.State before = baysOf(workspace, metrics);
@@ -2088,7 +2094,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         TilingWindow existing = mStack.firstOfKind(WindowKind.DISPLAY);
         if (existing != null) {
-            mStack.moveIntoDisplayPlace(existing.id());
+            if (mStack.moveIntoDisplayPlace(existing.id())) {
+                // It moved to another place (and may have emptied the one in front): the view goes there.
+                mStack.focusWindow(existing.id());
+                placeChanged();
+                return;
+            }
             goToWindow(existing.id());
             return;
         }
@@ -3515,8 +3526,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             float scroll = Float.isNaN(slid) ? arranged.scroll : slid;
             // Full screen, maximised (#425: the focused window alone over the room, the bar still
             // shown) and the keyboard's fold, as the landing frame's plan reads them too.
-            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused,
-                fills ? state.focused : maximisedOf(workspace),
+            ShownLayout.Shown shownNow = ShownLayout.of(arranged, scroll, state.focused, maximisedOf(workspace),
                 fullScreen != null ? fullScreen.id() : TilingStack.NO_WINDOW, room);
             ScrollingLayoutPolicy.Layout layout = shownNow.row;
             ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;

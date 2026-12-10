@@ -149,4 +149,25 @@ public class TilingStackDisplayPlaceFillTest {
         assertEquals(id, read.displayPlaceWindow().id());
         assertEquals(Place.workspace(2), read.current());
     }
+
+    @Test
+    public void itsWindowDoesNotFloatOrGoAway() {
+        TilingStack stack = withPlace();
+        long id = stack.openInDisplayPlace(WindowSpec.display());
+
+        assertFalse(stack.setFloat(id, true));
+        assertFalse(stack.setMinimised(id, true));
+        assertEquals(id, stack.displayPlaceWindow().id());
+        assertTrue(stack.setFullScreen(id, true));
+    }
+
+    @Test
+    public void itsWindowIsShownFillingThePlaceByWhatEveryPageReads() {
+        TilingStack stack = withPlace();
+        long id = stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+
+        // One owner for the render and the landing frame's plan alike.
+        assertEquals(id, ShownLayout.maximisedOf(stack.workspace(2)));
+        assertEquals(TilingStack.NO_WINDOW, ShownLayout.maximisedOf(stack.workspace(1)));
+    }
 }

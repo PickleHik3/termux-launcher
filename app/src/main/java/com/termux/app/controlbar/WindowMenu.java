@@ -266,18 +266,22 @@ public final class WindowMenu {
         boolean maximised = window.isMaximised();
         boolean fullScreen = window.isFullScreen();
         State state = stateOf(floating, maximised, fullScreen);
+        // The Display place's window fills it (ADR 0055): it is neither split, floated, put away nor
+        // maximised; full screen still is.
+        boolean inPlace = workspace != null && workspace.isDisplayPlace();
 
         // A Home page's windows are all Floats: the other states need a Workspace.
         List<Row> states = new ArrayList<>();
         for (State each : State.values())
-            states.add(Row.state(each, each == state, workspace != null || each == State.FLOATING));
+            states.add(Row.state(each, each == state, inPlace ? each == State.TILED || each == State.FULL_SCREEN
+                : workspace != null || each == State.FLOATING));
 
-        boolean tile = workspace != null && !floating && !minimised && !fullScreen;
+        boolean tile = workspace != null && !floating && !minimised && !fullScreen && !inPlace;
         List<Row> actions = new ArrayList<>();
         actions.add(Row.of(Action.SPLIT_BESIDE, tile));
         actions.add(Row.of(Action.SPLIT_STACKED, tile));
-        actions.add(Row.of(minimised ? Action.RESTORE : Action.MINIMISE));
-        boolean pinnable = !minimised && !fullScreen && (floating || workspace != null);
+        actions.add(minimised ? Row.of(Action.RESTORE) : Row.of(Action.MINIMISE, !inPlace));
+        boolean pinnable = !minimised && !fullScreen && !inPlace && (floating || workspace != null);
         actions.add(floating ? Row.pin(window.isPinned() ? Action.UNPIN : Action.PIN, window.isPinned(), pinnable)
             : Row.pin(Action.FLOAT_AND_PIN, false, pinnable));
         // A Linux app keeps its own scale (its DPI slider), as before the card.
@@ -298,14 +302,15 @@ public final class WindowMenu {
         int count = stack.workspaceCount();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = stack.workspace(number);
-            // No window is sent to the Display place yet (ADR 0055, slice 1).
+            // Only the place's own window goes to the Display place (ADR 0055).
             if (workspace == null || number == count && workspace.isEmpty() || workspace.isDisplayPlace()) continue;
             chips.add(Row.move(Place.workspace(number), workspace.name(), false, workspace == own, true,
                 stack.shownNumber(number)));
         }
         if (stack.homePageCount() > 0 && !place.isHome())
             chips.add(Row.move(Place.home(stack.homePage()), null, false, false, true));
-        boolean alone = own != null && own.windows().size() <= 1;
+        // New does nothing for a window alone in its Workspace; the Display place's window it takes out.
+        boolean alone = own != null && own.windows().size() <= 1 && !own.isDisplayPlace();
         chips.add(Row.move(Place.workspace(Math.max(1, count)), null, true, false, !alone,
             stack.shownNumber(Math.max(1, count))));
         return chips;

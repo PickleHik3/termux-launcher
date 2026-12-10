@@ -106,11 +106,13 @@ public final class ShownLayout {
     }
 
     /**
-     * {@code workspace}'s focused window when it is maximised (#425): it alone fills the room.
-     * {@link TilingStack#NO_WINDOW} otherwise; a maximised window not in focus stands in its tile.
+     * {@code workspace}'s focused window when it is maximised (#425): it alone fills the room; the
+     * Display place's one window always does (ADR 0055). {@link TilingStack#NO_WINDOW} otherwise;
+     * a maximised window not in focus stands in its tile.
      */
     public static long maximisedOf(@NonNull TilingWorkspace workspace) {
         TilingWindow focused = workspace.focusedWindow();
+        if (workspace.isDisplayPlace()) return focused == null ? TilingStack.NO_WINDOW : focused.id();
         return focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()
             ? focused.id() : TilingStack.NO_WINDOW;
     }

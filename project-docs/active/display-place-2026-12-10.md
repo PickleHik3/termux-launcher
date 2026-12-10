@@ -35,6 +35,8 @@ has one until they add it: without it, Linux apps open as they do today.
    opens that app here. Never a blank screen.
 10. **Removing it** (its card's menu): a Wayland app filling it becomes an ordinary Linux window in
     the Workspace in front; nothing closes. With X11 the display window comes back on the next open.
+    (Built: the X11 display window goes to the Workspace in front at once, as a Wayland app does,
+    because closing the display window stops the display and its apps.)
 
 ## Still to settle while building
 
@@ -59,7 +61,8 @@ has one until they add it: without it, Linux apps open as they do today.
 ## How slices 2 and 3 are built
 
 - **One window, filling the place.** The place holds at most one window, shown at the room's full
-  size with no title bar (as a maximised window stands, the bar still shown): the X11 display's
+  size with no title bar (as a maximised window stands, the bar still shown; `ShownLayout.maximisedOf`
+  owns it, so the landing frame predicts the same), and it is not split, floated or put away: the X11 display's
   window, or the first Linux app opened. Its Dock is the Linux apps layout, because the window in
   front is a Linux one; mouse mode and the keyboard swap live in the window's content, not its
   title bar, so they stay.

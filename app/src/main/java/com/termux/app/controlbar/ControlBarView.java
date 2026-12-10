@@ -969,6 +969,13 @@ public final class ControlBarView extends View {
         return mRows;
     }
 
+    /** The places the reel lists changed with the rows unchanged (Home in front): the bar places them again. */
+    void placesChanged() {
+        if (mRows == null) return;
+        place();
+        invalidate();
+    }
+
     /**
      * Home's page in front changed in the same pill: its thumb travels there on the emphasized
      * curve, or cross-fades with animation off or reduced motion (#485). A new pill (Home came,

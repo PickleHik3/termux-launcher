@@ -1986,7 +1986,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
         mKeyFront = front;
         syncKeyTarget();
+        // The reel's stations (the places there are, the Display place among them) change on Home too,
+        // where the rows hold none of them: the bar places them again when they do.
+        boolean stationsMoved = stationsMoved();
         if (rows.equals(mRows)) {
+            if (stationsMoved) mView.placesChanged();
             // Focus moved between a terminal and a Linux app: the layout in front may change.
             syncButtonRows();
             // Full screen or navigation mode came or went: their hints may come or go (round 3).
@@ -3390,6 +3394,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mMenuOpen = false;
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
         });
+    }
+
+    /** The reel's stations as last placed. */
+    @NonNull private final ReelStations mStations = new ReelStations();
+
+    /** Whether the places the reel lists changed since this was last asked. */
+    private boolean stationsMoved() {
+        return mStations.moved(mDesktop.placeFirst(), mDesktop.placeLast(), mDesktop.displayLevel());
     }
 
     /** A hold on the bar away from what has a hold of its own: Overview. */

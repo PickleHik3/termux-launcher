@@ -457,6 +457,8 @@ public final class TilingStack {
         if (window == null || place == null || place.isHome() || window.floating == floating)
             return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
+        // The Display place's window fills it: it does not float.
+        if (workspace.display) return false;
         TilingWindow focused = workspace.focused;
         removeFrom(workspace, window);
         window.minimised = false;
@@ -555,6 +557,8 @@ public final class TilingStack {
         TilingWindow window = window(id);
         Place place = placeOf(id);
         if (window == null || place == null || window.minimised == minimised) return false;
+        // The Display place's window is the place: it is not put away.
+        if (minimised && !place.isHome() && isDisplayPlace(place.workspaceNumber())) return false;
         if (!minimised) {
             window.minimised = false;
             TileGroup tabs = tabGroupOf(place, window);
