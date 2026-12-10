@@ -26,7 +26,7 @@ public final class DockBoardMeter {
     public static int lines(@NonNull DockLayout layout, boolean typing) {
         int lines = 0;
         for (DockRow row : layout.rowsShown(typing)) {
-            if (!row.isAzStrip()) lines += Math.max(1, row.lines());
+            if (row.countsAsRow()) lines += Math.max(1, row.lines());
         }
         return lines;
     }

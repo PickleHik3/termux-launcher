@@ -10,6 +10,8 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.os.Bundle;
+import com.termux.R;
 import android.view.MotionEvent;
 import android.view.HapticFeedbackConstants;
 import android.view.ViewConfiguration;
@@ -129,7 +131,7 @@ public final class AzScrubRowView extends AppCompatTextView {
     /** Touchable dead space beside the letters, on the side the bar stands on. */
     private int chinPaddingPx;
     /**
-     * Which face of the bar the matches are on, as {@code AzPreviewTargetPolicy.Side}: false is the
+     * Which face of the bar the matches are on, as the fan's side: false is the
      * away face, where the pinned apps row has always been, and true the face against the screen's
      * rim, which is where the row stands once the user orders it outside the letters.
      */
@@ -275,7 +277,7 @@ public final class AzScrubRowView extends AppCompatTextView {
      * Which side of the letters the matches fill, so the overshoot that picks one of them is
      * measured towards the band it is picking from rather than always off the bar's away face.
      *
-     * @param outward {@code AzPreviewTargetPolicy.Side#isOutward()} for the place on screen
+     * @param outward whether the fan opens towards the bar for the place on screen
      */
     public void setPreviewTrackOutward(boolean outward) {
         if (previewTrackOutward == outward)
@@ -568,6 +570,65 @@ public final class AzScrubRowView extends AppCompatTextView {
      */
     public void setLetterHapticTicksSuspended(boolean suspended) {
         letterTicksSuspended = suspended;
+    }
+
+    // ---------------------------------------------------------------- TalkBack: one adjustable node
+
+    /** Who opens a letter's first app when TalkBack activates the strip. */
+    public interface LetterChosenListener {
+        void onLetterChosen(char letter);
+    }
+
+    @Nullable private LetterChosenListener letterChosenListener;
+    /** The letter TalkBack is on: an index into {@link #visibleLetters}, never the pinned-apps mark. */
+    private int a11yLetterIndex = 1;
+
+    public void setLetterChosenListener(@Nullable LetterChosenListener listener) {
+        letterChosenListener = listener;
+    }
+
+    /** The letter TalkBack is on, or 0 when there are none. */
+    private char a11yLetter() {
+        if (visibleLetters.length < 2) return 0;
+        a11yLetterIndex = Math.max(1, Math.min(visibleLetters.length - 1, a11yLetterIndex));
+        return visibleLetters[a11yLetterIndex];
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName(android.widget.SeekBar.class.getName());
+        info.setContentDescription(getContext().getString(R.string.az_strip_description));
+        char letter = a11yLetter();
+        if (letter != 0 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            info.setStateDescription(String.valueOf(letter));
+        }
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,
+            getContext().getString(R.string.az_strip_open_first)));
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, @Nullable Bundle arguments) {
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+            int step = action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1;
+            int next = a11yLetterIndex + step;
+            if (next < 1 || next >= visibleLetters.length) return false;
+            a11yLetterIndex = next;
+            sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SELECTED);
+            announceForAccessibility(String.valueOf(a11yLetter()));
+            return true;
+        }
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) {
+            char letter = a11yLetter();
+            if (letter == 0 || letterChosenListener == null) return false;
+            letterChosenListener.onLetterChosen(letter);
+            return true;
+        }
+        return super.performAccessibilityAction(action, arguments);
     }
 
     public void setVisibleLetters(@NonNull Set<Character> letters) {

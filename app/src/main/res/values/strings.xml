@@ -4188,4 +4188,6 @@
     <string name="stats_hw_mhz_of">%1$d/%2$d MHz</string>
     <string name="stats_hw_ghz">%1$s GHz</string>
     <string name="stats_hw_temp">%1$d°</string>
+    <string name="az_strip_description">Alphabet</string>
+    <string name="az_strip_open_first">Open the first app</string>
 </resources>

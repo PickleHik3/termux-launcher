@@ -131,12 +131,32 @@ public class DockEditTest {
 
     @Test
     public void addABlockTheModelRefusesPassesTheModelsWords() {
-        // The A-Z strip is a row of its own.
-        String message = refused(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        // The A-Z strip is a row of its own, and a layout holds one.
+        DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        String message = refused(DockEdit.add(withStrip, T, 0, 0, DockBlock.AZ));
         assertTrue(message, message.contains("A-Z"));
         // The Pinned apps block twice at once.
         DockLayouts withApps = ok(DockEdit.add(base(), T, 0, 0, DockBlock.PINNED_APPS));
         assertTrue(refused(DockEdit.add(withApps, T, 1, 0, DockBlock.PINNED_APPS)).contains("Pinned apps"));
+    }
+
+    @Test
+    public void theStripIsAddedAsARowOfItsOwnBeforeTheTopRowAndMovesLikeOne() {
+        DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        List<DockRow> rows = withStrip.of(T).rows();
+        int at = -1;
+        for (int i = 0; i < rows.size(); i++) if (rows.get(i).isAzStrip()) at = i;
+        assertTrue(at >= 0);
+        assertEquals(DockRow.Show.ALWAYS, rows.get(at).show());
+        // Its Show applies: a side of Home, and back.
+        DockLayouts left = ok(DockEdit.setShow(withStrip, T, at, DockRow.Show.LEFT));
+        assertTrue(left.of(T).rows().get(at).isSide());
+        ok(DockEdit.setShow(left, T, at, DockRow.Show.ALWAYS));
+        // It stands in the Dock or beside Home, never on top.
+        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.setShow(withStrip, T, at, DockRow.Show.TOP)));
+        // The table offers it until the layout holds one.
+        assertTrue(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
+        assertFalse(DockPickerCatalogue.addable(withStrip.of(T), T, DockBlock.AZ));
     }
 
     @Test
@@ -244,12 +264,12 @@ public class DockEditTest {
     }
 
     @Test
-    public void removingPinnedAppsFromUnderTheAzStripIsRefused() {
+    public void theStripNeedsNoPinnedApps() {
         DockLayout home = DockLayoutDefaults.home(false, false, true);
         DockLayouts layouts = DockLayouts.linked(home, term(base()));
-        // Row 0 is the apps row, row 1 the strip.
+        // Row 0 is the apps row, row 1 the strip: the fan is the floating strip, not the apps row.
         DockEdit.Spot apps = spot(0, 0, 0);
-        assertTrue(refused(DockEdit.remove(layouts, DockLayoutKind.HOME, apps)).contains("A-Z"));
+        ok(DockEdit.remove(layouts, DockLayoutKind.HOME, apps));
     }
 
     // ---- rows and pages ----
@@ -609,7 +629,7 @@ public class DockEditTest {
     @Test
     public void everyBlockIsAddedAtItsOwnSmallestWidthAndNoNarrower() {
         for (DockBlock block : DockBlock.values()) {
-            if (block == DockBlock.AZ) continue;
+            if (block == DockBlock.AZ) continue; // a row of its own, not a cell of one
             DockLayouts layouts = ok(DockEdit.addRow(base(), T, 1, DockRow.Show.TYPING));
             DockEdit.Result added = DockEdit.add(layouts, T, 2, 0, block);
             DockLayouts next = ok(added);

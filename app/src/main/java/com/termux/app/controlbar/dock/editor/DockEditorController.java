@@ -315,7 +315,7 @@ public final class DockEditorController {
      */
     public int rowsShown() {
         int lines = 0;
-        for (DockRow row : layout().rowsShown(mTyping)) if (!row.isAzStrip()) lines += Math.max(1, row.lines());
+        for (DockRow row : layout().rowsShown(mTyping)) if (row.countsAsRow()) lines += Math.max(1, row.lines());
         return lines;
     }
 

@@ -32,9 +32,15 @@ by hand. leader+T flips it for the Workspace in front. Code: `BayPlacement`, `Ti
 _Avoid_: auto layout, dwindle (the retired layout), tiling mode
 
 **A–Z index**:
-On Home it stands along the left, right or bottom edge (at the bottom it joins the bar's card). In
-every place, pressing the **control bar**'s search and sliding up raises an A–Z rail on the thumb's
-side; a letter fans its apps beside the thumb, and letting go on one opens it.
+An item of the **Dock** like the others, and the one place letters and the fan of apps live. It stands
+where its row stands: in a Dock row (it joins the card at the foot), or on Home's left or right edge
+(the row's Show says which). It is added from the Layout tab's table, moved and shown like any row,
+and never stands on the top row or counts toward the Dock's row limit. A finger on a letter fans
+its apps beside the thumb on the floating strip, and letting go on one opens it. Pressing the
+**control bar**'s search and sliding up raises the same A–Z over the Dock on the thumb's side. TalkBack
+meets the strip as one adjustable control: scroll steps through the letters, activating opens the
+letter's first app. Where it stands is the Dock layout's to say; the old `home.az_edge` setting was
+read once into the layout and is not read again (ADR 0051, 2026-12-10).
 
 **Bay**:
 One phone-sized group of **windows** inside a **Workspace**. A Workspace is a row of bays and the

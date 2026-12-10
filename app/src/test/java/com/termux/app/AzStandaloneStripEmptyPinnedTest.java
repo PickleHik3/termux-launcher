@@ -163,8 +163,6 @@ public class AzStandaloneStripEmptyPinnedTest {
     public void aFingerOnALetterWithAnEmptyRailShowsTheMatches() {
         SuggestionBarView bar = standaloneIndex(0);
         AzScrubRowView letters = wireTheScrub();
-        assertTrue("the arrangement must take the standalone strip path",
-            (Boolean) ReflectionHelpers.callInstanceMethod(screen, "isAzIndexStandalone"));
 
         touchLetter(letters, FIRST_LETTER);
 
@@ -273,7 +271,7 @@ public class AzStandaloneStripEmptyPinnedTest {
 
     /** The three links between a held letter and matches a thumb can see. */
     private void assertMatchesAreOnScreen(SuggestionBarView bar, char letter) {
-        List<LauncherAppEntry> matches = bar.azStripVisibleEntries();
+        List<LauncherAppEntry> matches = ReflectionHelpers.<com.termux.app.launcher.az.AzStripMatches>callInstanceMethod(screen, "azMatches").visible();
         assertFalse("the letter '" + letter + "' produced no candidates at all", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
             assertTrue("a candidate that is not the letter's: " + entry.label,

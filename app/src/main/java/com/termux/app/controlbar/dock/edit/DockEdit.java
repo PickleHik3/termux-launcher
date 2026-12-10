@@ -72,6 +72,8 @@ public final class DockEdit {
     public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
     public static final String TOP_ONE_PAGE = "The top row shows one page.";
     public static final String TOO_BIG_FOR_TOP = "Only a row one line tall on one page fits on top.";
+    public static final String BLOCK_TWICE_HERE = "The A-Z strip is already in this layout.";
+    public static final String AZ_NOT_ON_TOP = "The A-Z strip stands in the Dock or beside Home, not on top.";
     public static final String PINS_NOT_ON_TOP = "The pinned apps are too tall for the top row.";
 
     /** A tall item dropped where its lines run past the row's last line. */
@@ -233,7 +235,23 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null) return Result.refused(NO_LAYOUT);
+        if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItem(layouts, kind, row, page, block.addCells(), DockItem.block(block, 0, block.addCells()));
+    }
+
+    /**
+     * The A-Z strip is a row of its own, so adding it adds that row at the Dock's end, shown in both
+     * keyboard states, on every page. A layout holds one strip.
+     */
+    @NonNull
+    private static Result addAzRow(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
+        DockLayout layout = layouts.of(kind);
+        for (DockRow row : layout.rows()) if (row.holds(DockBlock.AZ)) return Result.refused(BLOCK_TWICE_HERE);
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        int at = dockEnd(layout);
+        rows.add(Math.min(at, rows.size()), DockRow.of(DockRow.Show.ALWAYS, true,
+            Collections.singletonList(DockItem.block(DockBlock.AZ, 0, layout.cells()))));
+        return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
     @NonNull
@@ -277,6 +295,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         if (block == null || at == null) return Result.refused(NO_LAYOUT);
+        if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItemAt(layouts, kind, at, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
 
@@ -935,6 +954,7 @@ public final class DockEdit {
                                 int from, @Nullable Spot spot) {
         DockRow up = layout.rows().get(from);
         if (up.holds(DockBlock.PINNED_APPS)) return Result.refused(PINS_NOT_ON_TOP);
+        if (up.holds(DockBlock.AZ)) return Result.refused(AZ_NOT_ON_TOP);
         if (!StatusItems.fitsTop(up)) return Result.refused(TOO_BIG_FOR_TOP);
         int top = StatusItems.topIndex(layout);
         List<DockRow> rows = new ArrayList<>(layout.rows());
