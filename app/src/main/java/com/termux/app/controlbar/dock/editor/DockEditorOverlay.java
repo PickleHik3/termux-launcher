@@ -1443,7 +1443,7 @@ final class DockEditorOverlay extends View {
                         drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
                     com.termux.app.controlbar.dock.edit.DockEdit.Result trial = mController.trialMove(item.spot, drop);
                     mGhostValid = trial.isOk();
-                    mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), String.valueOf(trial.message()));
+                    mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), trial);
                 }
                 sayWhileCarrying(mDrop != null && !mGhostValid ? mCarryWords : null);
                 hostGhost(false);

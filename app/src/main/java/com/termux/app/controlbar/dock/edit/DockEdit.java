@@ -15,6 +15,7 @@ import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
+import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.StatusItems;
 
@@ -51,39 +52,30 @@ public final class DockEdit {
     /** The widest a button replacing a block comes out: a block's least width is two or three cells, never a stretched button. */
     static final int REPLACING_BUTTON_MAX_WIDTH = 2;
 
-    static final String LINKED = "Linux apps follows Terminal. Unlink it first to change it on its own.";
-    private static final String NO_LAYOUT = "There is nothing to change.";
-    private static final String NO_ROW = "That row is not there.";
-    private static final String NO_PAGE = "That page is not there.";
-    private static final String NO_ITEM = "There is nothing in that place.";
+    static final String LINKED = DockRefusal.LINKED.english;
     /** The refusal when an edit would leave a block on a later page, where its row stops turning and hides it. */
-    public static final String BLOCK_FIRST_PAGE = "Blocks go on the first page.";
-    private static final String NO_ROOM = "There is no room for it in that row: make a cell free or use another page.";
-    private static final String NO_ROOM_THERE = "There is no room there: drop it on free cells, or on something as wide to swap places.";
-    private static final String NO_ROOM_WIDTH = "There is no room to make it that wide.";
+    public static final String BLOCK_FIRST_PAGE = DockRefusal.BLOCK_FIRST_PAGE.english;
     /** {@link #move}'s line for "where it was": its own line in its row, the first line in another. */
     public static final int KEEP_LINE = -1;
     /** Why rows that show or turn apart take no group across them. */
-    public static final String GROUP_ROWS_APART = "A group's rows must show together.";
-    public static final String GROUP_NOT_THERE = "That row takes no group.";
-    public static final String GROUPS_OVERLAP = "Groups cannot overlap.";
-    public static final String GROUP_TOO_SMALL = "Drag across two cells or more to make a group.";
-    public static final String NOT_GROUPED = "That is not in a group.";
-    public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
-    public static final String TOP_ONE_PAGE = "The top row shows one page.";
-    public static final String TOO_BIG_FOR_TOP = "Only a row one line tall on one page fits on top.";
-    public static final String BLOCK_TWICE_HERE = "The A-Z strip is already in this layout.";
-    public static final String AZ_NOT_ON_TOP = "The A-Z strip stands in the Dock or beside Home, not on top.";
-    public static final String PINS_NOT_ON_TOP = "The pinned apps are too tall for the top row.";
+    public static final String GROUP_ROWS_APART = DockRefusal.GROUP_ROWS_APART.english;
+    public static final String GROUP_NOT_THERE = DockRefusal.GROUP_NOT_THERE.english;
+    public static final String GROUPS_OVERLAP = DockRefusal.GROUPS_OVERLAP.english;
+    public static final String GROUP_TOO_SMALL = DockRefusal.GROUP_TOO_SMALL.english;
+    public static final String NOT_GROUPED = DockRefusal.NOT_GROUPED.english;
+    public static final String NO_DIVIDER_THERE = DockRefusal.NO_DIVIDER_THERE.english;
+    public static final String TOP_ONE_PAGE = DockRefusal.TOP_ONE_PAGE.english;
+    public static final String TOO_BIG_FOR_TOP = DockRefusal.TOO_BIG_FOR_TOP.english;
+    public static final String BLOCK_TWICE_HERE = DockRefusal.BLOCK_TWICE_HERE.english;
+    public static final String AZ_NOT_ON_TOP = DockRefusal.AZ_NOT_ON_TOP.english;
+    public static final String PINS_NOT_ON_TOP = DockRefusal.PINS_NOT_ON_TOP.english;
 
     /** A tall item dropped where its lines run past the row's last line. */
-    public static final String TOO_TALL_THERE = "It is too tall to stand there: drop it higher, or make it shorter first.";
-    private static final String NO_ROOM_HEIGHT = "There is no room to make it that tall.";
-    private static final String ONE_ROW_LEAST = "It must be at least one row tall.";
+    public static final String TOO_TALL_THERE = DockRefusal.TOO_TALL_THERE.english;
     /** Stretching down past the last row. */
-    public static final String NO_ROW_UNDER = "There is no row under it: add a row first.";
+    public static final String NO_ROW_UNDER = DockRefusal.NO_ROW_UNDER.english;
     /** Stretching down into a row that shows or turns differently. */
-    public static final String ROWS_SHOW_APART = "It can reach only into a row that shows and turns like its own.";
+    public static final String ROWS_SHOW_APART = DockRefusal.ROWS_SHOW_APART.english;
 
     private static final Comparator<DockItem> BY_FIRST_CELL = new Comparator<DockItem>() {
         @Override
@@ -158,26 +150,31 @@ public final class DockEdit {
         }
     }
 
+    private static final Object[] NO_ARGS = new Object[0];
+
     /** The new layouts, or a refusal. */
     public static final class Result {
         @Nullable private final DockLayouts mLayouts;
-        @Nullable private final String mMessage;
+        @Nullable private final DockRefusal mReason;
+        @NonNull private final Object[] mArgs;
         @Nullable private final Spot mSpot;
 
-        private Result(@Nullable DockLayouts layouts, @Nullable String message, @Nullable Spot spot) {
+        private Result(@Nullable DockLayouts layouts, @Nullable DockRefusal reason, @NonNull Object[] args,
+                       @Nullable Spot spot) {
             mLayouts = layouts;
-            mMessage = message;
+            mReason = reason;
+            mArgs = args;
             mSpot = spot;
         }
 
         @NonNull
         static Result ok(@NonNull DockLayouts layouts, @Nullable Spot spot) {
-            return new Result(layouts, null, spot);
+            return new Result(layouts, null, NO_ARGS, spot);
         }
 
         @NonNull
-        public static Result refused(@NonNull String message) {
-            return new Result(null, message, null);
+        public static Result refused(@NonNull DockRefusal reason, @NonNull Object... args) {
+            return new Result(null, reason, args, null);
         }
 
         public boolean isOk() {
@@ -193,7 +190,19 @@ public final class DockEdit {
         /** The plain-words refusal; null when it worked. */
         @Nullable
         public String message() {
-            return mMessage;
+            return mReason == null ? null : mReason.say(mArgs);
+        }
+
+        /** Why it was refused; null when it worked. */
+        @Nullable
+        public DockRefusal reason() {
+            return mReason;
+        }
+
+        /** What {@link #reason()} names: the block's title, a number; empty for most. */
+        @NonNull
+        public Object[] args() {
+            return mArgs.clone();
         }
 
         /** Where the added, moved or resized item now is, for the screen to select; else null. */
@@ -213,7 +222,7 @@ public final class DockEdit {
      */
     @NonNull
     public static Result whole(@Nullable DockLayouts next) {
-        if (next == null) return Result.refused(NO_LAYOUT);
+        if (next == null) return Result.refused(DockRefusal.NO_LAYOUT);
         return check(next, null);
     }
 
@@ -223,7 +232,7 @@ public final class DockEdit {
                              @Nullable DockButton button) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (button == null) return Result.refused(NO_LAYOUT);
+        if (button == null) return Result.refused(DockRefusal.NO_LAYOUT);
         DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
         return addItem(named.layouts, kind, row, page, DEFAULT_BUTTON_WIDTH, DockItem.button(named.button, 0));
     }
@@ -234,7 +243,7 @@ public final class DockEdit {
                              @Nullable DockBlock block) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (block == null) return Result.refused(NO_LAYOUT);
+        if (block == null) return Result.refused(DockRefusal.NO_LAYOUT);
         if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItem(layouts, kind, row, page, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
@@ -246,7 +255,7 @@ public final class DockEdit {
     @NonNull
     private static Result addAzRow(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind) {
         DockLayout layout = layouts.of(kind);
-        for (DockRow row : layout.rows()) if (row.holds(DockBlock.AZ)) return Result.refused(BLOCK_TWICE_HERE);
+        for (DockRow row : layout.rows()) if (row.holds(DockBlock.AZ)) return Result.refused(DockRefusal.BLOCK_TWICE_HERE);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         int at = dockEnd(layout);
         rows.add(Math.min(at, rows.size()), DockRow.of(DockRow.Show.ALWAYS, true,
@@ -259,9 +268,9 @@ public final class DockEdit {
                                   int width, @NonNull DockItem template) {
         DockLayout layout = layouts.of(kind);
         List<DockItem> items = pageOf(layout, row, page);
-        if (items == null) return Result.refused(row(layout, row) == null ? NO_ROW : NO_PAGE);
+        if (items == null) return Result.refused(row(layout, row) == null ? DockRefusal.NO_ROW : DockRefusal.NO_PAGE);
         // The first-page rule is named before "no room": a full later page would hide the real reason.
-        if (template.isBlock() && page > 0) return Result.refused(BLOCK_FIRST_PAGE);
+        if (template.isBlock() && page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         // The first line of the band with room, top to bottom.
         int lines = layout.rows().get(row).lines();
         for (int line = 0; line < Math.max(1, lines); line++) {
@@ -271,7 +280,7 @@ public final class DockEdit {
             next.add(template.withFirst(first).withWidth(width).withLine(line));
             return finish(layouts, kind, setPage(layout, row, page, next), Spot.of(row, page, first, line));
         }
-        return Result.refused(NO_ROOM);
+        return Result.refused(DockRefusal.NO_ROOM);
     }
 
     /**
@@ -283,7 +292,7 @@ public final class DockEdit {
                                @Nullable DockButton button) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (button == null || at == null) return Result.refused(NO_LAYOUT);
+        if (button == null || at == null) return Result.refused(DockRefusal.NO_LAYOUT);
         DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
         return addItemAt(named.layouts, kind, at, DEFAULT_BUTTON_WIDTH, DockItem.button(named.button, 0));
     }
@@ -294,7 +303,7 @@ public final class DockEdit {
                                @Nullable DockBlock block) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (block == null || at == null) return Result.refused(NO_LAYOUT);
+        if (block == null || at == null) return Result.refused(DockRefusal.NO_LAYOUT);
         if (block == DockBlock.AZ) return addAzRow(layouts, kind);
         return addItemAt(layouts, kind, at, block.addCells(), DockItem.block(block, 0, block.addCells()));
     }
@@ -305,13 +314,13 @@ public final class DockEdit {
                                    int width, @NonNull DockItem template) {
         DockLayout layout = layouts.of(kind);
         List<DockItem> items = pageOf(layout, at.row, at.page);
-        if (items == null) return Result.refused(row(layout, at.row) == null ? NO_ROW : NO_PAGE);
-        if (template.isBlock() && at.page > 0) return Result.refused(BLOCK_FIRST_PAGE);
-        if (at.line < 0 || at.line >= layout.rows().get(at.row).lines()) return Result.refused(NO_ROOM_THERE);
+        if (items == null) return Result.refused(row(layout, at.row) == null ? DockRefusal.NO_ROW : DockRefusal.NO_PAGE);
+        if (template.isBlock() && at.page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
+        if (at.line < 0 || at.line >= layout.rows().get(at.row).lines()) return Result.refused(DockRefusal.NO_ROOM_THERE);
         int first = Math.max(0, Math.min(at.first, layout.cells() - width));
         DockItem placed = template.withFirst(first).withWidth(width).withLine(at.line);
-        if (placed.end() > layout.cells() || !placed.covers(at.line, at.first)) return Result.refused(NO_ROOM_THERE);
-        if (!DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
+        if (placed.end() > layout.cells() || !placed.covers(at.line, at.first)) return Result.refused(DockRefusal.NO_ROOM_THERE);
+        if (!DockCells.fits(items, placed, null)) return Result.refused(DockRefusal.NO_ROOM_THERE);
         List<DockItem> next = new ArrayList<>(items);
         next.add(placed);
         return finish(layouts, kind, setPage(layout, at.row, at.page, next), Spot.of(at.row, at.page, first, at.line));
@@ -327,7 +336,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> next = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         next.remove(at);
         return finish(layouts, kind, setPage(layout, spot.row, spot.page, next), null);
@@ -343,13 +352,13 @@ public final class DockEdit {
                                    @Nullable List<Spot> spots) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (spots == null || spots.isEmpty()) return Result.refused(NO_ITEM);
+        if (spots == null || spots.isEmpty()) return Result.refused(DockRefusal.NO_ITEM);
         DockLayout layout = layouts.of(kind);
         // Row -> page -> the items that go, all resolved against the layout before the change.
         java.util.TreeMap<Integer, java.util.Map<Integer, Set<DockItem>>> going = new java.util.TreeMap<>();
         for (Spot spot : spots) {
             int at = indexOf(layout, spot);
-            if (at < 0) return Result.refused(NO_ITEM);
+            if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
             DockItem item = pageOf(layout, spot.row, spot.page).get(at);
             java.util.Map<Integer, Set<DockItem>> pages = going.get(spot.row);
             if (pages == null) going.put(spot.row, pages = new java.util.HashMap<>());
@@ -382,24 +391,24 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         DockItem item = pageOf(layout, spot.row, spot.page).get(at);
-        if (height < 1) return Result.refused(ONE_ROW_LEAST);
+        if (height < 1) return Result.refused(DockRefusal.ONE_ROW_LEAST);
         // A button has no block: it grows until no row is under it, as the loop below finds.
         int most = item.isBlock() ? DockLimits.mostLines(item.block()) : Integer.MAX_VALUE;
         if (height > most) {
-            return Result.refused(most <= 1 ? "The " + blockName(item.block()) + " is one row tall."
-                : "The " + blockName(item.block()) + " is at most " + most + " rows tall.");
+            return most <= 1 ? Result.refused(DockRefusal.ONE_ROW_TALL, blockName(item.block()))
+                : Result.refused(DockRefusal.MOST_ROWS_TALL, blockName(item.block()), most);
         }
         List<DockRow> rows = new ArrayList<>(layout.rows());
         DockRow band = rows.get(spot.row);
         while (band.lines() < item.line() + height) {
             int below = spot.row + 1;
-            if (below >= rows.size() || rows.get(below).isAzStrip()) return Result.refused(NO_ROW_UNDER);
+            if (below >= rows.size() || rows.get(below).isAzStrip()) return Result.refused(DockRefusal.NO_ROW_UNDER);
             // An empty row turns nothing, so only its Show must match; it takes the band's marks.
             DockRow under = rows.get(below);
             if (!band.joinsWith(under) && !(under.isEmpty() && under.show() == band.show())) {
-                return Result.refused(ROWS_SHOW_APART);
+                return Result.refused(DockRefusal.ROWS_SHOW_APART);
             }
             band = band.joinedWith(rows.remove(below));
         }
@@ -407,7 +416,7 @@ public final class DockEdit {
         int index = items.indexOf(item);
         DockItem taller = item.withHeight(height);
         for (int i = 0; i < items.size(); i++) {
-            if (i != index && items.get(i).overlaps(taller)) return Result.refused(NO_ROOM_HEIGHT);
+            if (i != index && items.get(i).overlaps(taller)) return Result.refused(DockRefusal.NO_ROOM_HEIGHT);
         }
         items.set(index, taller);
         rows.set(spot.row, healed(band.withPage(spot.page, items), spot.page, layout.cells()));
@@ -477,7 +486,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> source = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = source.get(at);
         boolean samePage = spot.row == toRow && spot.page == toPage;
@@ -486,17 +495,17 @@ public final class DockEdit {
             target = source;
         } else {
             List<DockItem> there = pageOf(layout, toRow, toPage);
-            if (there == null) return Result.refused(row(layout, toRow) == null ? NO_ROW : NO_PAGE);
+            if (there == null) return Result.refused(row(layout, toRow) == null ? DockRefusal.NO_ROW : DockRefusal.NO_PAGE);
             target = new ArrayList<>(there);
         }
         // A block carried from the first page to a later one is refused for that, before any room is weighed.
-        if (item.isBlock() && spot.page == 0 && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
+        if (item.isBlock() && spot.page == 0 && toPage > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         int width = item.width();
-        if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(NO_ROOM_THERE);
+        if (toFirst < 0 || (long) toFirst + width > layout.cells()) return Result.refused(DockRefusal.NO_ROOM_THERE);
         // It keeps its height and lands on the line asked for, all its lines inside the row.
         DockItem landed = landing(item, spot, toRow, toFirst, toLine);
         toLine = landed.line();
-        if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(TOO_TALL_THERE);
+        if (landed.lineEnd() > layout.rows().get(toRow).lines()) return Result.refused(DockRefusal.TOO_TALL_THERE);
         int hit = -1;
         int hits = 0;
         for (int i = 0; i < target.size(); i++) {
@@ -526,7 +535,7 @@ public final class DockEdit {
             next = setPage(layout, spot.row, spot.page, source);
             if (!samePage) next = setPage(next, toRow, toPage, target);
         } else {
-            return Result.refused(NO_ROOM_THERE);
+            return Result.refused(DockRefusal.NO_ROOM_THERE);
         }
         return finish(layouts, kind, next, Spot.of(toRow, toPage, toFirst, toLine));
     }
@@ -559,22 +568,22 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem item = items.get(at);
         int least = item.isBlock() ? item.block().minCells() : DEFAULT_BUTTON_WIDTH;
         if (width < least) {
-            return Result.refused(item.isBlock()
-                ? "The " + blockName(item.block()) + " must be at least " + least + " cells wide."
-                : "A button must be at least one cell wide.");
+            return item.isBlock()
+                ? Result.refused(DockRefusal.BLOCK_WIDTH, blockName(item.block()), least)
+                : Result.refused(DockRefusal.BUTTON_WIDTH);
         }
         if (first < 0 || (long) first + width > layout.cells()) {
-            return Result.refused("It cannot be wider than the row: the row has " + layout.cells() + " cells.");
+            return Result.refused(DockRefusal.ROW_WIDTH, layout.cells());
         }
         DockItem resized = item.withFirst(first).withWidth(width);
         for (int i = 0; i < items.size(); i++) {
             if (i == at) continue;
-            if (items.get(i).overlaps(resized)) return Result.refused(NO_ROOM_WIDTH);
+            if (items.get(i).overlaps(resized)) return Result.refused(DockRefusal.NO_ROOM_WIDTH);
         }
         items.set(at, resized);
         return finish(layouts, kind, setPage(layout, spot.row, spot.page, items),
@@ -593,21 +602,21 @@ public final class DockEdit {
                                @Nullable Spot to) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (from == null || to == null) return Result.refused(NO_ITEM);
+        if (from == null || to == null) return Result.refused(DockRefusal.NO_ITEM);
         // Rows on different pages turn apart.
-        if (from.page != to.page) return Result.refused(GROUP_ROWS_APART);
+        if (from.page != to.page) return Result.refused(DockRefusal.GROUP_ROWS_APART);
         DockLayout layout = layouts.of(kind);
         Spot upper = from.row < to.row || (from.row == to.row && from.line <= to.line) ? from : to;
         Spot lower = upper == from ? to : from;
         Band band = band(layout, upper.row, lower.row);
         if (band == null) return Result.refused(row(layout, upper.row) == null || row(layout, lower.row) == null
-            ? NO_ROW : GROUP_ROWS_APART);
-        if (band.row.isAzStrip()) return Result.refused(GROUP_NOT_THERE);
-        if (upper.page < 0 || upper.page >= band.row.pages().size()) return Result.refused(NO_PAGE);
+            ? DockRefusal.NO_ROW : DockRefusal.GROUP_ROWS_APART);
+        if (band.row.isAzStrip()) return Result.refused(DockRefusal.GROUP_NOT_THERE);
+        if (upper.page < 0 || upper.page >= band.row.pages().size()) return Result.refused(DockRefusal.NO_PAGE);
         int lowerLine = band.lineOf(lower.row) + lower.line;
         if (upper.line < 0 || lowerLine >= band.row.lines() || Math.min(from.first, to.first) < 0
             || Math.max(from.first, to.first) >= layout.cells()) {
-            return Result.refused(NO_ITEM);
+            return Result.refused(DockRefusal.NO_ITEM);
         }
         DockGroup group = DockGroup.between(upper.line, from.first, lowerLine, to.first);
         List<DockItem> items = band.row.pages().get(upper.page);
@@ -616,12 +625,12 @@ public final class DockEdit {
             for (DockItem item : items) if (group.touches(item) && !group.holds(item)) group = group.grownOver(item);
             if (group.equals(before)) break;
         }
-        if (group.lines() * group.width() < 2) return Result.refused(GROUP_TOO_SMALL);
+        if (group.lines() * group.width() < 2) return Result.refused(DockRefusal.GROUP_TOO_SMALL);
         DockTrim trim = band.row.trim(upper.page);
         List<DockGroup> groups = new ArrayList<>();
         for (DockGroup other : trim.groups()) {
             if (group.covers(other)) continue;
-            if (group.overlaps(other)) return Result.refused(GROUPS_OVERLAP);
+            if (group.overlaps(other)) return Result.refused(DockRefusal.GROUPS_OVERLAP);
             groups.add(other);
         }
         groups.add(group);
@@ -639,7 +648,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockGroup group = groupAt(layout, spot);
-        if (group == null) return Result.refused(NOT_GROUPED);
+        if (group == null) return Result.refused(DockRefusal.NOT_GROUPED);
         DockRow found = layout.rows().get(spot.row);
         DockTrim trim = found.trim(spot.page);
         List<DockGroup> groups = new ArrayList<>(trim.groups());
@@ -668,25 +677,25 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockGroup group = groupAt(layout, spot);
-        if (group == null) return Result.refused(NOT_GROUPED);
+        if (group == null) return Result.refused(DockRefusal.NOT_GROUPED);
         DockRow target = row(layout, toRow);
         // The top row is one line: a group taller than that does not fit there.
         if (target == null || target.isAzStrip() || (target.isTop() && group.lines() > 1)) {
-            return Result.refused(target == null ? NO_ROW : NO_ROOM_THERE);
+            return Result.refused(target == null ? DockRefusal.NO_ROW : DockRefusal.NO_ROOM_THERE);
         }
         if (toLine < 0 || toLine >= target.lines() || toFirst < 0 || toFirst + group.width() > layout.cells()) {
-            return Result.refused(NO_ROOM_THERE);
+            return Result.refused(DockRefusal.NO_ROOM_THERE);
         }
         // The rows under the target that the plate reaches into join it first; the source's place follows.
         int last = toRow;
         int reach = target.lines() - toLine;
         while (reach < group.lines()) {
             last++;
-            if (last >= layout.rows().size()) return Result.refused(NO_ROW_UNDER);
+            if (last >= layout.rows().size()) return Result.refused(DockRefusal.NO_ROW_UNDER);
             reach += layout.rows().get(last).lines();
         }
         Band band = band(layout, toRow, last);
-        if (band == null) return Result.refused(ROWS_SHOW_APART);
+        if (band == null) return Result.refused(DockRefusal.ROWS_SHOW_APART);
         int joinedRows = last - toRow;
         int fromRow = spot.row;
         int fromLineShift = 0;
@@ -702,7 +711,7 @@ public final class DockEdit {
         int page = spot.page;
         int toPage = fromRow == toRow ? page : rows.get(toRow).everyPage() ? 0 : page;
         if (toPage >= rows.get(toRow).pages().size() || (source.everyPage() != rows.get(toRow).everyPage() && page != 0)) {
-            return Result.refused(NO_PAGE);
+            return Result.refused(DockRefusal.NO_PAGE);
         }
         DockGroup placed = old.at(toLine, toFirst);
         if (fromRow == toRow && placed.equals(old)) return Result.ok(layouts, spot);
@@ -716,10 +725,10 @@ public final class DockEdit {
         rows.set(fromRow, source);
         DockRow onto = rows.get(toRow);
         List<DockItem> there = new ArrayList<>(onto.pages().get(toPage));
-        for (DockItem item : there) if (placed.touches(item)) return Result.refused(NO_ROOM_THERE);
-        for (DockGroup other : onto.trim(toPage).groups()) if (placed.overlaps(other)) return Result.refused(GROUPS_OVERLAP);
+        for (DockItem item : there) if (placed.touches(item)) return Result.refused(DockRefusal.NO_ROOM_THERE);
+        for (DockGroup other : onto.trim(toPage).groups()) if (placed.overlaps(other)) return Result.refused(DockRefusal.GROUPS_OVERLAP);
         for (DockItem item : carried) {
-            if (item.isBlock() && toPage > 0) return Result.refused(BLOCK_FIRST_PAGE);
+            if (item.isBlock() && toPage > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
             there.add(item.withLine(item.line() - old.line() + toLine).withFirst(item.first() - old.first() + toFirst));
         }
         List<DockGroup> groups = new ArrayList<>(onto.trim(toPage).groups());
@@ -739,15 +748,15 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow found = spot == null ? null : row(layout, spot.row);
-        if (found == null) return Result.refused(NO_ROW);
-        if (found.isAzStrip()) return Result.refused(NO_DIVIDER_THERE);
-        if (spot.page < 0 || spot.page >= found.pages().size()) return Result.refused(NO_PAGE);
+        if (found == null) return Result.refused(DockRefusal.NO_ROW);
+        if (found.isAzStrip()) return Result.refused(DockRefusal.NO_DIVIDER_THERE);
+        if (spot.page < 0 || spot.page >= found.pages().size()) return Result.refused(DockRefusal.NO_PAGE);
         if (spot.line < 0 || spot.line >= found.lines() || spot.first < 1 || spot.first >= layout.cells()) {
-            return Result.refused(NO_DIVIDER_THERE);
+            return Result.refused(DockRefusal.NO_DIVIDER_THERE);
         }
         // Inside one item there is no line to stand on.
         DockItem left = found.itemAt(spot.page, spot.line, spot.first - 1);
-        if (left != null && left == found.itemAt(spot.page, spot.line, spot.first)) return Result.refused(NO_DIVIDER_THERE);
+        if (left != null && left == found.itemAt(spot.page, spot.line, spot.first)) return Result.refused(DockRefusal.NO_DIVIDER_THERE);
         DockTrim trim = found.trim(spot.page);
         List<DockDivider> dividers = new ArrayList<>(trim.dividers());
         DockDivider divider = new DockDivider(spot.line, spot.first);
@@ -811,13 +820,13 @@ public final class DockEdit {
                                    @Nullable DockButton button) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if (button == null) return Result.refused(NO_LAYOUT);
+        if (button == null) return Result.refused(DockRefusal.NO_LAYOUT);
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem old = items.get(at);
-        if (old.isBlock()) return Result.refused("A block has no tap to change.");
+        if (old.isBlock()) return Result.refused(DockRefusal.BLOCK_TAP);
         DockButtonNaming.Named named = DockButtonNaming.named(layouts, button);
         items.set(at, old.withButton(named.button));
         DockLayout next = setPage(named.layouts.of(kind), spot.row, spot.page, items);
@@ -837,14 +846,14 @@ public final class DockEdit {
                                  @Nullable DockButton button, @Nullable DockBlock block) {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
-        if ((button == null) == (block == null)) return Result.refused(NO_LAYOUT);
+        if ((button == null) == (block == null)) return Result.refused(DockRefusal.NO_LAYOUT);
         DockLayout layout = layouts.of(kind);
         int at = indexOf(layout, spot);
-        if (at < 0) return Result.refused(NO_ITEM);
+        if (at < 0) return Result.refused(DockRefusal.NO_ITEM);
         List<DockItem> items = new ArrayList<>(pageOf(layout, spot.row, spot.page));
         DockItem old = items.get(at);
         if (button != null && !old.isBlock()) return setButton(layouts, kind, Spot.at(spot.row, spot.page, old), button);
-        if (block != null && spot.page > 0) return Result.refused(BLOCK_FIRST_PAGE);
+        if (block != null && spot.page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         DockLayouts base = layouts;
         DockItem template;
         if (button != null) {
@@ -859,7 +868,7 @@ public final class DockEdit {
         int first = Math.max(0, Math.min(old.first(), layout.cells() - template.width()));
         DockItem placed = template.withFirst(first).withLine(old.line());
         items.remove(at);
-        if (placed.end() > layout.cells() || !DockCells.fits(items, placed, null)) return Result.refused(NO_ROOM_THERE);
+        if (placed.end() > layout.cells() || !DockCells.fits(items, placed, null)) return Result.refused(DockRefusal.NO_ROOM_THERE);
         items.add(placed);
         return finish(base, kind, setPage(base.of(kind), spot.row, spot.page, items),
             Spot.of(spot.row, spot.page, first, old.line()));
@@ -879,7 +888,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
-        if (afterRow < -1 || afterRow >= layout.rows().size() || show == null) return Result.refused(NO_ROW);
+        if (afterRow < -1 || afterRow >= layout.rows().size() || show == null) return Result.refused(DockRefusal.NO_ROW);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.add(afterRow + 1, DockRow.of(show, false, Collections.<DockItem>emptyList()));
         return finish(layouts, kind, layout.withRows(rows), Spot.of(afterRow + 1, 0, 0));
@@ -890,7 +899,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
-        if (row(layout, row) == null) return Result.refused(NO_ROW);
+        if (row(layout, row) == null) return Result.refused(DockRefusal.NO_ROW);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         // A layout always holds its top row: removing it leaves nothing on top.
         if (rows.get(row).isTop()) rows.set(row, DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList()));
@@ -904,7 +913,7 @@ public final class DockEdit {
         Result guard = guard(layouts, kind);
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
-        if (row(layout, from) == null || row(layout, to) == null) return Result.refused(NO_ROW);
+        if (row(layout, from) == null || row(layout, to) == null) return Result.refused(DockRefusal.NO_ROW);
         if (from == to) return Result.ok(layouts, null);
         if (layout.rows().get(to).isTop()) return toTop(layouts, kind, layout, from, null);
         if (layout.rows().get(from).isTop()) return fromTop(layouts, kind, layout, to, null);
@@ -923,7 +932,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
-        if (found == null || show == null) return Result.refused(NO_ROW);
+        if (found == null || show == null) return Result.refused(DockRefusal.NO_ROW);
         if (found.show() == show) return Result.ok(layouts, null);
         // On top is a place, not a keyboard state: a row goes up, or comes down to the Dock's end.
         if (show == DockRow.Show.TOP) return toTop(layouts, kind, layout, row, null);
@@ -939,8 +948,8 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
-        if (found == null) return Result.refused(NO_ROW);
-        if (found.isTop()) return Result.refused(TOP_ONE_PAGE);
+        if (found == null) return Result.refused(DockRefusal.NO_ROW);
+        if (found.isTop()) return Result.refused(DockRefusal.TOP_ONE_PAGE);
         return finish(layouts, kind, setRow(layout, row, found.withEveryPage(everyPage)), null);
     }
 
@@ -953,9 +962,9 @@ public final class DockEdit {
     private static Result toTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
                                 int from, @Nullable Spot spot) {
         DockRow up = layout.rows().get(from);
-        if (up.holds(DockBlock.PINNED_APPS)) return Result.refused(PINS_NOT_ON_TOP);
-        if (up.holds(DockBlock.AZ)) return Result.refused(AZ_NOT_ON_TOP);
-        if (!StatusItems.fitsTop(up)) return Result.refused(TOO_BIG_FOR_TOP);
+        if (up.holds(DockBlock.PINNED_APPS)) return Result.refused(DockRefusal.PINS_NOT_ON_TOP);
+        if (up.holds(DockBlock.AZ)) return Result.refused(DockRefusal.AZ_NOT_ON_TOP);
+        if (!StatusItems.fitsTop(up)) return Result.refused(DockRefusal.TOO_BIG_FOR_TOP);
         int top = StatusItems.topIndex(layout);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         DockRow down = top < 0 ? null : rows.get(top);
@@ -976,7 +985,7 @@ public final class DockEdit {
                                   int to, @Nullable DockRow.Show show) {
         int top = StatusItems.topIndex(layout);
         DockRow row = layout.rows().get(top);
-        if (isBare(row)) return Result.refused(NO_ITEM);
+        if (isBare(row)) return Result.refused(DockRefusal.NO_ITEM);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         rows.remove(top);
         rows.add(Math.min(to, rows.size()), row.withShow(show == null ? DockRow.Show.ALWAYS : show));
@@ -1074,7 +1083,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow apps = row(layout, appsRow);
-        if (apps == null || !apps.holds(DockBlock.PINNED_APPS)) return Result.refused(NO_ROW);
+        if (apps == null || !apps.holds(DockBlock.PINNED_APPS)) return Result.refused(DockRefusal.NO_ROW);
         if (hasAzStrip(layout, appsRow) == on) return Result.ok(layouts, null);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         if (on) {
@@ -1099,7 +1108,7 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
-        if (found == null) return Result.refused(NO_ROW);
+        if (found == null) return Result.refused(DockRefusal.NO_ROW);
         List<List<DockItem>> pages = new ArrayList<>(found.pages());
         pages.add(Collections.<DockItem>emptyList());
         return finish(layouts, kind, setRow(layout, row, found.withPages(pages)),
@@ -1113,9 +1122,9 @@ public final class DockEdit {
         if (guard != null) return guard;
         DockLayout layout = layouts.of(kind);
         DockRow found = row(layout, row);
-        if (found == null) return Result.refused(NO_ROW);
-        if (page < 0 || page >= found.pages().size()) return Result.refused(NO_PAGE);
-        if (found.pages().size() < 2) return Result.refused("A row keeps at least one page.");
+        if (found == null) return Result.refused(DockRefusal.NO_ROW);
+        if (page < 0 || page >= found.pages().size()) return Result.refused(DockRefusal.NO_PAGE);
+        if (found.pages().size() < 2) return Result.refused(DockRefusal.ONE_PAGE);
         return finish(layouts, kind, setRow(layout, row, found.withoutPage(page)), null);
     }
 
@@ -1134,8 +1143,7 @@ public final class DockEdit {
                 for (List<DockItem> page : layout.rows().get(r).pages()) {
                     for (DockItem item : page) {
                         if (item.end() > cells) {
-                            return Result.refused("Row " + (r + 1) + " has something that would not fit in " + cells
-                                + " cells: move or shrink it first.");
+                            return Result.refused(DockRefusal.CELLS_FIT, r + 1, cells);
                         }
                     }
                 }
@@ -1161,16 +1169,16 @@ public final class DockEdit {
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */
     @NonNull
     public static Result link(@Nullable DockLayouts layouts) {
-        if (layouts == null) return Result.refused(NO_LAYOUT);
-        if (layouts.isLinked()) return Result.refused("Linux apps already follows Terminal.");
+        if (layouts == null) return Result.refused(DockRefusal.NO_LAYOUT);
+        if (layouts.isLinked()) return Result.refused(DockRefusal.ALREADY_LINKED);
         return Result.ok(layouts.link(), null);
     }
 
     /** Linux apps gets a copy of Terminal's arrangement to change on its own. */
     @NonNull
     public static Result unlink(@Nullable DockLayouts layouts) {
-        if (layouts == null) return Result.refused(NO_LAYOUT);
-        if (!layouts.isLinked()) return Result.refused("Linux apps already has its own arrangement.");
+        if (layouts == null) return Result.refused(DockRefusal.NO_LAYOUT);
+        if (!layouts.isLinked()) return Result.refused(DockRefusal.ALREADY_OWN);
         return Result.ok(layouts.split(), null);
     }
 
@@ -1181,7 +1189,7 @@ public final class DockEdit {
     @NonNull
     public static Result reset(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
                                @Nullable DockLayouts shipped) {
-        if (layouts == null || kind == null || shipped == null) return Result.refused(NO_LAYOUT);
+        if (layouts == null || kind == null || shipped == null) return Result.refused(DockRefusal.NO_LAYOUT);
         DockLayouts next = layouts;
         for (DockButton button : shipped.buttons().values()) {
             if (!button.equals(next.buttons().get(button.name()))) next = next.withButton(button);
@@ -1205,8 +1213,8 @@ public final class DockEdit {
 
     @Nullable
     private static Result guard(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind) {
-        if (layouts == null || kind == null) return Result.refused(NO_LAYOUT);
-        if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return Result.refused(LINKED);
+        if (layouts == null || kind == null) return Result.refused(DockRefusal.NO_LAYOUT);
+        if (kind == DockLayoutKind.LINUX_APPS && layouts.isLinked()) return Result.refused(DockRefusal.LINKED);
         return null;
     }
 
@@ -1216,7 +1224,7 @@ public final class DockEdit {
         // One rule for every edit (add, drop, move, swap, resize, group): a block makes its row stay on every
         // page, so no block may sit on a page after the first. Checked on the layout the edit would produce,
         // and only when it is the edit that breaks it, so a Dock already carrying one can still be mended.
-        if (blocksAfterFirstPage(next) > blocksAfterFirstPage(base.of(kind))) return Result.refused(BLOCK_FIRST_PAGE);
+        if (blocksAfterFirstPage(next) > blocksAfterFirstPage(base.of(kind))) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
         List<List<DockRow>> parts = settledParts(base.of(kind), next);
         if (parts == null) return check(base.with(kind, next), spot);
         List<DockRow> rows = new ArrayList<>();
@@ -1242,7 +1250,7 @@ public final class DockEdit {
     @NonNull
     private static Result check(@NonNull DockLayouts next, @Nullable Spot spot) {
         DockLimits.Problem problem = DockLimits.check(next);
-        if (problem.isProblem()) return Result.refused(problem.message());
+        if (problem.isProblem()) return Result.refused(problem.refusal(), problem.args());
         return Result.ok(next, spot);
     }
 
