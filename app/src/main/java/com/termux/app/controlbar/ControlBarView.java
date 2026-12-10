@@ -627,8 +627,13 @@ public final class ControlBarView extends View {
     private int mSavedRunPage;
     /** The match Enter opens, lit; -1 for none. */
     private int mSearchFocus = -1;
-    /** The rows a Workspace front really has while its tools row shows search matches instead. */
-    @Nullable private ControlBarRows mSearchBaseRows;
+    /**
+     * Whether a Dock with no app deck may give its row to the terminal's app search matches: a
+     * shell's Dock (Terminal's layout) is in front, where the typed word is the shell's.
+     */
+    private boolean mMatchesMayGiveWay;
+    /** Whether the matches now stand in such a row ({@link #giveWayRow}), its own items set aside. */
+    private boolean mSearchGivesWay;
     /** How many pins the apps run of the last placement fitted; 0 until one has been placed. */
     private int mPinFit;
     /** The matches the rail's run holds at once (a rail has no page to turn). */
@@ -1839,6 +1844,7 @@ public final class ControlBarView extends View {
             && !gridHoldsOwnPlace(grid);
         float y = cardPad;
         boolean staged = mButtonRows.staged();
+        int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             // The A–Z row is the letters' own view at the card's bottom: its height stays there.
@@ -1847,6 +1853,14 @@ public final class ControlBarView extends View {
             if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
+            if (i == givesWay) {
+                // The terminal's app search matches stand in its band, across every cell; the Dock
+                // keeps its height, so nothing above it moves.
+                placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
+                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density));
+                y = bottom;
+                continue;
+            }
             int placed = mButtonItems.size();
             placeRow(row, left, right, y, bottom, gap);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
@@ -1925,12 +1939,19 @@ public final class ControlBarView extends View {
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
         float x = cardPad;
+        int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
             if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
             float centre = (x + right) / 2f;
             float tool = Math.min(dp(TOOL_DP), right - x);
+            if (i == givesWay) {
+                // The matches run down the column the whole rail long, as the pins would.
+                placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool, top, bottom);
+                x = right;
+                continue;
+            }
             int placed = mButtonItems.size();
             int page = DockPages.rowPage(row, mDockPage);
             // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
@@ -2880,10 +2901,34 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /** Whether the apps area can show the terminal's app search matches: the pins' place is on this bar. */
+    /**
+     * Whether the apps area can show the terminal's app search matches: the app deck, wherever the
+     * layout put it, or on a shell's Dock with none the row nearest the keyboard, which gives way.
+     */
     boolean canShowSearchResults() {
-        // The pins' place is the app deck on the grid, wherever the layout put it, or nowhere.
-        return gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS);
+        if (gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        return mMatchesMayGiveWay && placement() == DockPlacement.Case.CHANGED
+            && giveWayRow(placedTyping()) >= 0;
+    }
+
+    /** See {@link #mMatchesMayGiveWay}. */
+    void setMatchesMayGiveWay(boolean may) {
+        mMatchesMayGiveWay = may;
+    }
+
+    /**
+     * The grid row that gives way to the matches while {@code typing}: the Dock's last row (the
+     * nearest the keyboard, the outermost column on a rail), never the top row or the A-Z strip;
+     * -1 when there is none.
+     */
+    private int giveWayRow(boolean typing) {
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        for (int i = grid.size() - 1; i >= 0; i--) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            if (row.isTop() || holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            return i;
+        }
+        return -1;
     }
 
     /** How many matches the apps area holds at once: the deck's page, or the rail's run. */
@@ -2905,10 +2950,9 @@ public final class ControlBarView extends View {
             if (!mSearchShown) {
                 if (mDrop.active()) endDrop();
                 mBasePinned = mPinned;
-                // A Workspace's tools row is replaced by the apps row: the same row, other cells.
-                if (mRows != null && !mRows.tools.contains(ControlBarTool.PINNED_APPS)) {
-                    mSearchBaseRows = mRows;
-                    mRows = mRows.withToolsOnly(ControlBarTool.PINNED_APPS);
+                // A Dock with no deck gives its row to the matches: the same band, the deck's cells.
+                if (!gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) {
+                    mSearchGivesWay = true;
                     mPinFit = 0;
                 }
                 mSavedAppPage = mAppPage;
@@ -2934,9 +2978,8 @@ public final class ControlBarView extends View {
         mSearchFocus = -1;
         List<PinnedApp> base = mBasePinned;
         mBasePinned = Collections.emptyList();
-        if (mSearchBaseRows != null) {
-            mRows = mSearchBaseRows;
-            mSearchBaseRows = null;
+        if (mSearchGivesWay) {
+            mSearchGivesWay = false;
             mPinFit = 0;
         }
         mAppPage = mSavedAppPage;

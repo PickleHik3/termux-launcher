@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -355,6 +356,36 @@ public class ControlBarViewTest {
             }
         }
         return n == 0 ? null : new float[] {sumX / n, sumY / n};
+    }
+
+    /** The Terminal only set's Workspace Dock (no app deck), typing in a shell. */
+    private void terminalOnlyDockTyping() {
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
+        view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(true,
+            StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL),
+            ControlBarPlacement.Place.WORKSPACE));
+        view.setTyping(true);
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, 120);
+    }
+
+    @Test public void aShellsDockWithNoDeckGivesItsRowToTheMatchesAndTakesItBack() {
+        terminalOnlyDockTyping();
+        assertFalse("not a shell's Dock: nowhere to show them", view.canShowSearchResults());
+        view.setMatchesMayGiveWay(true);
+        assertTrue(view.canShowSearchResults());
+        float before = view.layoutDp(true);
+        assertNull("no app cell before", firstAppCell(388, 120));
+        int shown = view.setSearchResults(Arrays.asList(new ControlBarView.PinnedApp(null, "Chat", "chat.pkg"),
+            new ControlBarView.PinnedApp(null, "Phone", "phone.pkg")), 0);
+        assertEquals(2, shown);
+        assertTrue(view.searchShown());
+        assertNotNull("the matches stand in the row", firstAppCell(388, 120));
+        assertEquals("the Dock keeps its height", before, view.layoutDp(true), 0.001f);
+        view.setSearchResults(null, -1);
+        assertFalse(view.searchShown());
+        assertNull("the row's own items are back", firstAppCell(388, 120));
     }
 
     @Test public void aBadgedPinOpensQuickReplyInEachHomeForm() {

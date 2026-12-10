@@ -1349,6 +1349,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncStatusItems();
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        // A shell's Dock with no app deck gives its row to the typed app search's matches.
+        mView.setMatchesMayGiveWay(mDockKind == DockLayoutKind.TERMINAL);
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
         sDockPages[mDockKind.ordinal()] = page;

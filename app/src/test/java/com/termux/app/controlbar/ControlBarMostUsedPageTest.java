@@ -207,7 +207,8 @@ public class ControlBarMostUsedPageTest {
         view.layout(0, 0, WIDTH, HEIGHT);
     }
 
-    @Test public void aWorkspaceTerminalFrontSwapsItsToolsForMatchesAndGetsThemBack() {
+    /** A Workspace Dock with a deck: the matches take the deck's place, the tools beside it stay. */
+    @Test public void aWorkspaceTerminalFrontShowsMatchesInItsDeckAndGetsThePinsBack() {
         ControlBarRows rows = workspace(1, new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL));
         DockTestRows.setRows(view, rows);
         laidOut();
@@ -215,8 +216,7 @@ public class ControlBarMostUsedPageTest {
         view.setSearchResults(found(3), 0);
         assertTrue(view.searchShown());
         assertEquals(3, view.pinnedAppCount());
-        assertFalse("tools are replaced while matches show",
-            view.rows().tools.contains(ControlBarTool.NEW_TERMINAL));
+        assertEquals("the rows stand as they were", rows, view.rows());
         view.setSearchResults(null, -1);
         assertFalse(view.searchShown());
         assertEquals(rows, view.rows());
