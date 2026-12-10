@@ -1296,8 +1296,9 @@ final class ReadingDrawer {
 
     /**
      * One line: the glyph and its value side by side, the pair a size larger from two cells (the
-     * weather), shrunk together where the cell is a little narrow, the number without its "%" where
-     * even that does not fit, and the glyph alone where nothing does ({@link GlyphLineFit}); never the glyph over the value, which is the
+     * weather), shrunk together where the cell is a little narrow, the number without its "%"
+     * where even that does not fit, and the glyph alone where nothing does ({@link GlyphLineFit});
+     * never the glyph over the value, which is the
      * two-line form's. Minimal keeps its meter for the processor, memory and graphics and a
      * filling battery without a number.
      */
@@ -1321,16 +1322,18 @@ final class ReadingDrawer {
         }
         int end = text.length();
         float textWidth = readingTextWidth(text) * scale;
+        float fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
         int bare = GlyphLineFit.bareEnd(text);
-        if (bare < end) {
+        if (fit == GlyphLineFit.GLYPH_ALONE && bare < end) {
             float bareWidth = readingTextWidth(text, bare) * scale;
-            if (GlyphLineFit.dropsUnit(glyph + gap + textWidth, glyph + gap + bareWidth, cell.width(), mKit.density)) {
+            if (GlyphLineFit.dropsUnit(glyph + gap + textWidth, glyph + gap + bareWidth, cell.width(),
+                    mKit.density)) {
                 end = bare;
                 textWidth = bareWidth;
+                fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
             }
         }
         float textHeight = textHeight() * scale;
-        float fit = GlyphLineFit.scale(glyph + gap + textWidth, cell.width(), mKit.density);
         if (fit == GlyphLineFit.GLYPH_ALONE) {
             drawItemGlyph(canvas, block, cx, cy, size, glyphs);
             return;

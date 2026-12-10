@@ -49,8 +49,10 @@ public class GlyphLineFitTest {
     @Test public void theUnitGoesBeforeTheNumber() {
         float room = 100f - 2f * GlyphLineFit.EDGE_DP * DENSITY;
         float least = room / GlyphLineFit.LEAST_SCALE;
-        assertFalse("a whole that shrinks to fit keeps its unit", GlyphLineFit.dropsUnit(least, least * 0.8f, 100f, DENSITY));
-        assertTrue("a whole too wide even shrunk drops it", GlyphLineFit.dropsUnit(least * 1.1f, least * 0.9f, 100f, DENSITY));
+        assertFalse("a whole that shrinks to fit keeps its unit",
+            GlyphLineFit.dropsUnit(least, least * 0.8f, 100f, DENSITY));
+        assertTrue("a whole too wide even shrunk drops it",
+            GlyphLineFit.dropsUnit(least * 1.1f, least * 0.9f, 100f, DENSITY));
         assertFalse("where the number does not fit either the glyph stands alone",
             GlyphLineFit.dropsUnit(least * 1.3f, least * 1.1f, 100f, DENSITY));
     }

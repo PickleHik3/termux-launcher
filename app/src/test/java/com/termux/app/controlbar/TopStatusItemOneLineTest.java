@@ -104,7 +104,8 @@ public class TopStatusItemOneLineTest {
             bar.setReadingGlyphs(glyphs);
             Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
             bar.draw(canvas);
-            assertEquals("each reading drew its number at " + value, 3, canvas.texts.size());
+            assertEquals("each reading drew its whole number at " + value,
+                Arrays.asList(value + "%", value + "%", "31°"), canvas.texts);
             for (int i = 0; i < canvas.texts.size(); i++) {
                 float off = canvas.middles.get(i) - middle;
                 if (Math.abs(off) > 1.5f) stacked.add(canvas.texts.get(i) + " (" + off + "px off the line)");
