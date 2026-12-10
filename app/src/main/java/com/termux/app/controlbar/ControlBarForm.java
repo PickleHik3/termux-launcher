@@ -3,8 +3,8 @@ package com.termux.app.controlbar;
 /**
  * The control bar's shape for the screen and what the user is doing (#427, ADR 0038): two rows in
  * portrait, one row while typing and always under the Terminal launcher mode, and a rail down one
- * side in landscape. Which zones each shape holds is {@link ControlBarRows#lines}; how thick it is,
- * {@link ControlBarPlacement#thicknessDp}.
+ * side in landscape. What each shape holds is the Dock layout's, placed on its grid ({@link DockButtonRows}); how
+ * thick it is, {@link ControlBarPlacement#thicknessDp}.
  */
 public enum ControlBarForm {
     /** Portrait at rest: where you are on top, the tools below. */

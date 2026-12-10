@@ -92,7 +92,7 @@ public class ControlBarEditorStageTest {
     private void front(@NonNull Place front, @NonNull DockLayouts layouts) {
         place = front;
         bar.onFrontChanged();
-        bar.setDockLayouts(layouts, shipped);
+        bar.setDockLayouts(layouts);
         lay();
     }
 
@@ -265,17 +265,17 @@ public class ControlBarEditorStageTest {
     }
 
     @Test
-    public void anUnchangedLayoutIsOnTheGridWhileShownAndFixedAfterClear() {
+    public void aLayoutIsStagedWhileShownAndStandsAsBeforeAfterClear() {
         front(Place.home(0), shipped);
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         stage.clear();
         lay();
         assertFalse(view.staged());
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
-        assertSame(DockButtonRows.NONE, view.buttonRows());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
+        assertFalse(view.buttonRows().staged());
         // Calling it again with nothing shown does nothing.
         stage.clear();
         assertFalse(view.staged());
@@ -355,7 +355,7 @@ public class ControlBarEditorStageTest {
         assertTrue(view.staged());
         root.removeView(view);
         assertFalse(view.staged());
-        assertEquals(DockPlacement.Case.UNCHANGED, view.placement());
+        assertEquals(DockPlacement.Case.CHANGED, view.placement());
     }
 
     @Test
@@ -411,7 +411,7 @@ public class ControlBarEditorStageTest {
         DockLayout home = homeWithKeys().of(DockLayoutKind.HOME);
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(1, keys("esc", "tab", "f1"));
-        bar.setDockLayouts(DockLayouts.linked(home.withRows(rows), DockLayoutDefaults.terminal()), shipped);
+        bar.setDockLayouts(DockLayouts.linked(home.withRows(rows), DockLayoutDefaults.terminal()));
         lay();
         assertEquals(1, told[0]);
         assertNotNull(stage.geometry().item(DockEdit.Spot.of(1, 0, 2)));

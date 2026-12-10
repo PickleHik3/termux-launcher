@@ -16,21 +16,16 @@ import java.util.List;
  * room both phases read, {@link ControlBarPlacement#thicknessDp}) and the view's placement share.
  *
  * <ul>
- *   <li>{@link Case#UNCHANGED}: the layout's fixed rows (those holding a block or equal to a row
- *   the settings derive) are exactly the derived rows, in order and next to each other, with the
- *   user's button rows only above or under them. The fixed rows keep their own placement. The A–Z
- *   strip is no fixed row: the letters stand in their own band under the card whichever way the
- *   rows are placed, so turning it on or off never changes how the rest is drawn.</li>
- *   <li>{@link Case#CHANGED}: anything else. Every row is placed on the layout's grid, top to
- *   bottom, each item at its cells.</li>
- *   <li>{@link Case#EMPTY}: no row shows in the keyboard state asked. No Dock: no room, nothing
- *   drawn, no touch.</li>
+ *   <li>{@link Case#CHANGED}: every row shown is placed on the layout's grid, top to bottom, each
+ *   item at its cells. The A–Z strip is a row of it like any other; Home's letters stand in
+ *   their own band under the card where the layout shows it.</li>
+ *   <li>{@link Case#EMPTY}: no row shows in the keyboard state asked, or there is no layout. No
+ *   Dock: no room, nothing drawn, no touch.</li>
  * </ul>
  */
 final class DockPlacement {
 
     enum Case {
-        UNCHANGED,
         CHANGED,
         EMPTY
     }
@@ -38,13 +33,12 @@ final class DockPlacement {
     private DockPlacement() {}
 
     /**
-     * The case of {@code layout} while {@code typing} (or with the keyboard down), where
-     * {@code shipped} is the layout of the same kind the settings derive today. No layout, or no
-     * derived one to compare against, is today's Dock: {@link Case#UNCHANGED}.
+     * The case of {@code layout} while {@code typing} (or with the keyboard down): no layout, or no
+     * row shown with an item, is {@link Case#EMPTY}.
      */
     @NonNull
-    static Case caseOf(@Nullable DockLayout layout, @Nullable DockLayout shipped, boolean typing) {
-        if (layout == null) return Case.UNCHANGED;
+    static Case caseOf(@Nullable DockLayout layout, boolean typing) {
+        if (layout == null) return Case.EMPTY;
         boolean shows = false;
         for (DockRow row : layout.rows()) {
             if (row.shows(typing) && hasItems(row)) {
@@ -52,7 +46,6 @@ final class DockPlacement {
                 break;
             }
         }
-        // One Dock (spec dock-defaults-2026-12-10): every layout that shows stands on its grid.
         return shows ? Case.CHANGED : Case.EMPTY;
     }
 
@@ -64,7 +57,7 @@ final class DockPlacement {
 
     /**
      * One row's height on the grid, dp: a row of buttons takes the layout's row height; a row
-     * holding a block takes that block's own height as the fixed rows give it (the app deck the
+     * holding a block takes that block's own height (the app deck the
      * Home app row's, the A–Z strip its letters' row, the place chip, marks, readings and search
      * field the status row's), the tallest when it holds several.
      */

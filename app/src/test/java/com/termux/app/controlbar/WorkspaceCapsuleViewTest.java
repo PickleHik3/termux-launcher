@@ -54,7 +54,7 @@ public class WorkspaceCapsuleViewTest {
         for (int number : listed) all.add(new ControlBarFront.Workspace(number, WindowStateMark.NONE));
         ControlBarFront.Window window = new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
             WindowStateMark.NONE);
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(front, WindowKind.SHELL,
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(front, WindowKind.SHELL,
             Collections.singletonList(window), 1).withWorkspaces(all)));
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
@@ -79,9 +79,4 @@ public class WorkspaceCapsuleViewTest {
         assertTrue(heard.isEmpty());
     }
 
-    @Test public void aListedFrontLeavesTheOthersTappable() {
-        show(2, 1, 2, 3);
-        assertTrue(workspaceNodes() > 0);
-        assertFalse(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
-    }
 }

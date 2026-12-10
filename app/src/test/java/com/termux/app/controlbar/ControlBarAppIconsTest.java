@@ -101,7 +101,7 @@ public class ControlBarAppIconsTest {
         rows.add(DockRow.of(show, true, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app(MAIL)), 0))));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
     }
 
@@ -251,7 +251,7 @@ public class ControlBarAppIconsTest {
         items.add(DockItem.button(DockButton.of(appAct), 2));
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
 
         DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
@@ -328,7 +328,7 @@ public class ControlBarAppIconsTest {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         rows.add(row);
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
         DockButtonArt art = ((ControlBarView) bar.view()).buttonArt();
         assertTrue("page two's icon was asked for: " + asked, asked.contains("org.example.b"));
@@ -417,7 +417,7 @@ public class ControlBarAppIconsTest {
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app(MAIL)), 0))));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         View view = bar.view();
         int height = ((ControlBarView) view).morphBoundsPx();
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
@@ -440,7 +440,7 @@ public class ControlBarAppIconsTest {
         for (int i = 0; i < apps.length; i++) items.add(DockItem.button(DockButton.of(apps[i]), i));
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), null);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
     }
 

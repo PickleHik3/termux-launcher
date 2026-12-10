@@ -206,7 +206,7 @@ final class ReadingDrawer {
     }
 
     /**
-     * Which readings a grid span has room for ({@link ReadingFit}); all of them on the fixed rows.
+     * Which readings a grid span has room for ({@link ReadingFit}).
      * The Calm line reads {@link #fitCalm}'s answer instead, which this resets.
      */
     void setFit(boolean cpu, boolean ram, boolean battery) {

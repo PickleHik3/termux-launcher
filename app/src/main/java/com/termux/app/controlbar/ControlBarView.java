@@ -57,12 +57,10 @@ import java.util.Set;
 
 /**
  * The control bar on screen (#424, #427): one glass card, drawn by hand so a change of front
- * redraws it without laying anything out. In its {@link ControlBarForm#TWO_ROWS} form the top row
- * holds the place badge, the marks ({@link MarkStrip}) and the reading slot (a placeholder until
- * #428), the bottom row the tools for what is in front (on Home the pinned apps, as many as fit),
- * then navigation mode and search. {@link ControlBarForm#ONE_ROW} holds the badge, the tools,
- * navigation and search in one row; {@link ControlBarForm#RAIL} the same zones top to bottom
- * ({@link ControlBarRows#lines}).
+ * redraws it without laying anything out. The Dock layout in front is placed on its grid
+ * ({@link DockButtonRows}): each row shown from the card's padding down, or each as a column down
+ * a {@link ControlBarForm#RAIL}; its blocks (the place badge, the marks ({@link MarkStrip}), the
+ * readings, the pinned apps) and buttons stand at their cells.
  *
  * <p>The cells are placed when the form, the rows, the pinned apps or the size change
  * ({@link #place}), never in {@link #onDraw}. The controller ({@link ControlBar}) decides what is shown and what a
@@ -413,7 +411,7 @@ public final class ControlBarView extends View {
     @NonNull private final Listener mListener;
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
-    /** The Dock layout's button rows (ADR 0051), drawn beside the shipped rows. */
+    /** The button drawer for the layout's buttons on the grid (ADR 0051). */
     @NonNull final DockButtonDrawer mButtonDrawer;
     @NonNull private final MarkDrawer mMarks;
     /** A Workspace's window pips (#486). */
@@ -522,7 +520,7 @@ public final class ControlBarView extends View {
     private float mValueTextPx;
     /** The temperature's width at the reading's size, measured when its text changes. */
     private float mWeatherTextPx;
-    /** What the grid's readings span has room for ({@link ReadingFit}); everything on the fixed rows. */
+    /** What the grid's readings span has room for ({@link ReadingFit}). */
     private final ReadingFit mReadingFit = new ReadingFit();
     @NonNull private String mWeatherMeasured = "";
     /**
@@ -1333,11 +1331,8 @@ public final class ControlBarView extends View {
     /** The rows' dividers as placed, beside the pills. */
     @NonNull final List<RectF> mButtonDividers = new ArrayList<>();
     @NonNull private final List<RectF> mTurnDividers = new ArrayList<>();
-    /** The bands the button rows stand in, above and under the shipped rows, px; empty when none. */
-    @NonNull final RectF mButtonsAbove = new RectF();
-    @NonNull final RectF mButtonsBelow = new RectF();
-    /** Where Home's top row's band starts (its padding included), px: under the rows above it, or 0. */
-    private float mTopRowTopPx;
+    /** The band the layout's rows stand in on the grid (a rail's columns, all along it), px; empty when none. */
+    @NonNull final RectF mButtonsBand = new RectF();
     /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
     private boolean mDownOnButtons;
     /** The press on a Dock button under way, or null ({@link DockButtonPress}). */
@@ -1396,12 +1391,7 @@ public final class ControlBarView extends View {
         return mTyping;
     }
 
-    /** What the button rows add to the bar's thickness while {@code typing}, dp. */
-    float buttonRowsDp(boolean typing) {
-        return mButtonRows.heightDp(typing);
-    }
-
-    /** The layout's whole thickness on its grid or empty, dp; NaN for the fixed rows ({@link DockButtonRows#layoutDp}). */
+    /** The layout's whole thickness on its grid, dp; 0 when empty ({@link DockButtonRows#layoutDp}). */
     float layoutDp(boolean typing) {
         return mButtonRows.layoutDp(typing);
     }
@@ -1821,20 +1811,6 @@ public final class ControlBarView extends View {
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 
-    /** What the button rows shown add to the room, dp ({@link #placedTyping}). */
-    private float shownButtonRowsDp() {
-        return buttonRowsDp(placedTyping());
-    }
-
-    /**
-     * Whether Home's top row stands folded away in this form (the keyboard, the phone's keyboard or
-     * the palette): the rows above the shipped band then stand under it, over the app row, so they
-     * are inside the folded room and the app row keeps its place.
-     */
-    private boolean homeTopRowFolded() {
-        return homePlaced() && mForm != ControlBarForm.TWO_ROWS;
-    }
-
     /**
      * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
      * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
@@ -1925,7 +1901,7 @@ public final class ControlBarView extends View {
             }
             y = bottom;
         }
-        if (!grid.isEmpty()) mButtonsAbove.set(left, cardPad, right, y);
+        if (!grid.isEmpty()) mButtonsBand.set(left, cardPad, right, y);
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
@@ -1996,7 +1972,7 @@ public final class ControlBarView extends View {
             x = right;
         }
         // The columns' band is where buttons take a press, all along the rail.
-        if (x > cardPad) mButtonsAbove.set(cardPad, top, x, bottom);
+        if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
@@ -2146,7 +2122,7 @@ public final class ControlBarView extends View {
                 k++;
                 continue;
             }
-            // As tall as a tool across its row, as the fixed rows' tools are; its cells along it.
+            // As tall as a tool across its row; its cells along it.
             RectF cell = mButtonCells.remove(k);
             float half = Math.min(dp(TOOL_DP), cell.height()) / 2f;
             float centre = cell.centerY();
@@ -2364,16 +2340,6 @@ public final class ControlBarView extends View {
             if (item.isBlock() && item.block() == block) return true;
         }
         return false;
-    }
-
-    /** Whether the layout in front says where Home's letters stand ({@link DockButtonRows#azOwned}). */
-    boolean layoutOwnsAz() {
-        return !mButtonRows.staged() && mButtonRows.azOwned();
-    }
-
-    /** Whether the layout in front shows its A–Z strip while {@code typing}. */
-    boolean layoutShowsAz(boolean typing) {
-        return mButtonRows.azStripShown(typing);
     }
 
     /** Whether the layout placed now stands on its grid and holds {@code block}. */
@@ -2796,27 +2762,7 @@ public final class ControlBarView extends View {
     }
 
     private boolean onButtonRows(float y) {
-        return (!mButtonsAbove.isEmpty() && y >= mButtonsAbove.top && y < mButtonsAbove.bottom)
-            || (!mButtonsBelow.isEmpty() && y >= mButtonsBelow.top && y < mButtonsBelow.bottom);
-    }
-
-    /**
-     * Places the button rows of one band from {@code top} down, between the card's sides, and
-     * returns where the band ends.
-     */
-    private float placeButtonBand(@NonNull List<com.termux.app.controlbar.dock.DockRow> rows, float top,
-                                  float left, float right, @NonNull RectF band) {
-        if (rows.isEmpty()) return top;
-        float gap = dp(DockButtonRows.ROW_GAP_DP);
-        float y = top;
-        for (com.termux.app.controlbar.dock.DockRow r : rows) {
-            // A band of buttons is its lines tall (DockBands), as the measure pass counts it.
-            float row = dp(mButtonRows.buttonRowDp(r));
-            placeRow(r, left, right, y, y + row, dp(DockButtonRows.CELL_GAP_DP));
-            y += row + gap;
-        }
-        band.set(left, top, right, y);
-        return y;
+        return !mButtonsBand.isEmpty() && y >= mButtonsBand.top && y < mButtonsBand.bottom;
     }
 
     /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
@@ -2843,40 +2789,6 @@ public final class ControlBarView extends View {
     /** Whether values are wanted and could stand along a grid span's row (the span's room decides in {@link ReadingFit}). */
     private boolean valuesWantedIn() {
         return mValuesWanted && !mKit.form.isRail() && mReadingShown && glyphsShown() && !mReadingDrawer.calm();
-    }
-
-    /**
-     * Decides whether the values stand ({@link ReadingDetail#showValues}): along a row, on the line
-     * holding the reading, when the pill with values at its compact spread fits what the line's
-     * other zones and its filling zone's wanted length leave.
-     */
-    private boolean valuesFit(@NonNull ControlBarRows rows, @NonNull List<List<ControlBarRows.Zone>> lines,
-                              float linePx) {
-        if (!mValuesWanted || mKit.form.isRail() || !mReadingShown || !glyphsShown()
-            || mReadingDrawer.calm()) return false;
-        mValueTextPx = valueTextWidth();
-        float density = dp(1f);
-        float design = dp(mKit.form == ControlBarForm.TWO_ROWS ? READING_WIDTH_DP : READING_COMPACT_DP);
-        float pill = ReadingSpread.pillWidthPx(design, density,
-            ReadingGlyphLayout.weatherWidthPx(density, mWeatherTextPx), 1f, dp(ReadingPill.END_PAD_DP),
-            ReadingDetail.valuePx(true, density, mValueTextPx), mGlyphs);
-        float tool = dp(TOOL_DP);
-        for (List<ControlBarRows.Zone> line : lines) {
-            if (!line.contains(ControlBarRows.Zone.READING)) continue;
-            int fill = line.lastIndexOf(ControlBarRows.Zone.TOOLS);
-            if (fill < 0) fill = line.lastIndexOf(ControlBarRows.Zone.MARKS);
-            float others = 0f;
-            float fillWant = 0f;
-            for (int i = 0; i < line.size(); i++) {
-                ControlBarRows.Zone zone = line.get(i);
-                if (zone == ControlBarRows.Zone.READING) continue;
-                if (i == fill) fillWant = fillWantPx(rows, zone, tool);
-                else others += zoneLength(rows, zone, false, tool);
-            }
-            return ReadingDetail.showValues(true, false, pill,
-                ReadingDetail.roomPx(linePx, others, fillWant, line.size(), dp(INNER_GAP_DP)));
-        }
-        return false;
     }
 
     /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
@@ -2955,20 +2867,8 @@ public final class ControlBarView extends View {
 
     /** Whether the apps area can show the terminal's app search matches: the pins' place is on this bar. */
     boolean canShowSearchResults() {
-        // On its grid the pins' place is the app deck, wherever the layout put it, or nowhere.
-        if (placement() == DockPlacement.Case.CHANGED) {
-            return gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS);
-        }
-        return mSearchBaseRows != null || (mRows != null
-            && (mRows.tools.contains(ControlBarTool.PINNED_APPS) || terminalFront(mRows)));
-    }
-
-    /**
-     * A Workspace whose focused window is a terminal: there the typed word is a shell's, and the
-     * tools row can give way to the matches. A Linux window takes the keys itself.
-     */
-    private static boolean terminalFront(@NonNull ControlBarRows rows) {
-        return !rows.home && !rows.folded() && !rows.tools.contains(ControlBarTool.MOUSE_MODE);
+        // The pins' place is the app deck on the grid, wherever the layout put it, or nowhere.
+        return gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS);
     }
 
     /** How many matches the apps area holds at once: the deck's page, or the rail's run. */
@@ -3309,7 +3209,7 @@ public final class ControlBarView extends View {
         ControlBarMorph.State before = mMorphState;
         mMorphState = state;
         mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
-            shownButtonRowsDp(), layoutDp(placedTyping())) * mKit.density);
+            layoutDp(placedTyping())) * mKit.density);
         // The palette's px stand above the room as they are: the palette's own number.
         int target = mRoomPx + (state.holdsPalette() && mPalettePx > 0f
             ? Math.round(mPalettePx) + paletteClearPx() : 0);
@@ -3407,40 +3307,18 @@ public final class ControlBarView extends View {
     /** Both rows' room on Home, px: the fold's open end and the box Home's cells stand in. */
     private int twoRowsRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.HOME,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, shownButtonRowsDp(),
-            layoutDp(placedTyping())) * mKit.density);
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, layoutDp(placedTyping())) * mKit.density);
     }
 
     /** The app row's room on Home, px: the fold's folded end. */
     private int appRowRoomPx() {
         return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.KEYBOARD_UP,
-            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, shownButtonRowsDp(),
-            layoutDp(placedTyping())) * mKit.density);
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, layoutDp(placedTyping())) * mKit.density);
     }
 
     /** Whether the cells stand in Home's two rows (the top row there, or folded away). */
     private boolean homePlaced() {
         return mRows != null && mRows.home && mKit.form == ControlBarForm.TWO_ROWS;
-    }
-
-    /**
-     * How far the top row is folded as drawn: the fold on Home's rows; folded under the palette,
-     * which stands in the keyboard's row; 0 anywhere else (a Workspace has no fold).
-     */
-    private float drawnFold() {
-        // A layout on its grid has no fold: its blocks stand in any row, and the room morphs.
-        if (!homePlaced() || placement() == DockPlacement.Case.CHANGED) return 0f;
-        if (mMorphState == ControlBarMorph.State.PALETTE_OPEN) return 1f;
-        return mFold;
-    }
-
-    /**
-     * Whether the top row takes touches: everywhere but Home's keyboard row, where it has folded
-     * away. Touches read the settled form, never a fold mid-way.
-     */
-    private boolean topRowLive() {
-        if (!homePlaced() || placement() == DockPlacement.Case.CHANGED) return true;
-        return mForm == ControlBarForm.TWO_ROWS && mMorphState != ControlBarMorph.State.PALETTE_OPEN;
     }
 
     /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
@@ -3790,174 +3668,14 @@ public final class ControlBarView extends View {
         mTurnDotsY = 0f;
         // The cells are placed again: no plate stays on whatever lands under an old index.
         mButtonPressed = -1;
-        mButtonsAbove.setEmpty();
-        mButtonsBelow.setEmpty();
+        mButtonsBand.setEmpty();
         mStageRowRects.clear();
-        mTopRowTopPx = 0f;
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
-        // A layout the user changed stands on its grid; an empty one places nothing (no room).
-        DockPlacement.Case placement = placement();
-        if (placement == DockPlacement.Case.EMPTY) return;
-        if (placement == DockPlacement.Case.CHANGED) {
-            if (mKit.form.isRail()) placeGridRail(rows, width, height);
-            else placeGrid(rows, width);
-            return;
-        }
-        List<List<ControlBarRows.Zone>> lines = ControlBarRows.lines(rows, mKit.form, mReadingShown,
-            mStatusInDock);
-        // Rows share the height between the card's padding, each zone on its row's centre; Home's
-        // A–Z letters, when they are a row of the card, take the band above the bottom padding.
-        float cardPad = dp(ControlBarPlacement.PAD_DP);
-        float side = dp(SIDE_PAD_DP);
-        // Two rows are Placement's own heights (the bar is laid out to their sum), Home's app row
-        // alone among them (status out of the dock); one row is the room.
-        boolean tall = mKit.form == ControlBarForm.TWO_ROWS;
-        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows.home);
-        // The layout's button rows stand above and under the shipped rows (none on a rail yet);
-        // the shipped rows keep their own heights between them.
-        boolean buttons = !mKit.form.isRail();
-        float aboveButtons = buttons ? dp(mButtonRows.aboveDp(placedTyping())) : 0f;
-        float belowButtons = buttons ? dp(mButtonRows.belowDp(placedTyping())) : 0f;
-        float shared = Math.max(0f, height - mAzBandPx - 2 * cardPad - aboveButtons - belowButtons)
-            / lines.size();
-        if (!mKit.form.isRail()) {
-            // Only the top row holds the badge and the reading (one line in every form), so one gap.
-            for (List<ControlBarRows.Zone> line : lines) {
-                if (!lineHasPills(line)) continue;
-                float row = lineRowPx(line, tall, place, shared);
-                mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, row, dp(BADGE_HEIGHT_DP));
-                if (line.contains(ControlBarRows.Zone.READING)) {
-                    mReadingLineRoomPx = width - endGapPx(rows, line, false, cardPad, row)
-                        - endGapPx(rows, line, true, cardPad, row);
-                }
-            }
-        }
-        updateCapsuleRadii();
-        mReadingFit.reset();
-        mReadingDrawer.setFit(true, true, true);
-        // Values or glyphs, decided before the reading's cell is measured: values only where they fit.
-        mValuesShown = valuesFit(rows, lines, mReadingLineRoomPx > 0f ? mReadingLineRoomPx
-            : width - 2f * side);
-        mReadingDrawer.setValuePx(valuePx());
-        if (mGlyphs != null && mReadingShown) mGlyphs.setValues(mValuesShown || mReadingDrawer.calm());
-        mReadingPlacedPx = readingRowLength(mReadingValue);
-        if (mKit.form.isRail()) {
-            // One line down the rail, from its top to its bottom.
-            float pad = dp(SIDE_PAD_DP);
-            // The rail's inner breadth, between its padding: the band its window pips stand in.
-            float inner = Math.max(0f, width - 2 * dp(ControlBarPlacement.PAD_DP));
-            float tool = Math.min(dp(TOOL_DP), inner);
-            mStripBandFrom = (width - inner) / 2f;
-            mStripBandTo = mStripBandFrom + inner;
-            for (List<ControlBarRows.Zone> line : lines) {
-                placeLine(rows, line, true, width / 2f, tool, pad, height - pad);
-            }
-            return;
-        }
-        // Home's folded top row keeps the top of its two rows; the rows above the shipped band
-        // stand under it then, so they show inside the folded room (homeTopRowFolded).
-        boolean aboveUnderTopRow = homeTopRowFolded();
-        float top = aboveUnderTopRow ? cardPad : placeButtonBand(mButtonRows.above(placedTyping()),
-            cardPad, side, width - side, mButtonsAbove);
-        mTopRowTopPx = top - cardPad;
-        for (int i = 0; i < lines.size(); i++) {
-            boolean bottomRow = tall && lines.get(i).contains(ControlBarRows.Zone.TOOLS);
-            if (bottomRow && aboveUnderTopRow) {
-                top = placeButtonBand(mButtonRows.above(placedTyping()), top, side, width - side,
-                    mButtonsAbove);
-                aboveUnderTopRow = false;
-            }
-            float row = lineRowPx(lines.get(i), tall, place, shared);
-            if (lines.get(i).contains(ControlBarRows.Zone.MARKS)) {
-                mStripBandFrom = top;
-                mStripBandTo = top + row;
-            }
-            if (bottomRow && deckForm(rows)) {
-                placeDeckLine(rows, lines.get(i), top, top + row, side, width - side);
-            } else if (bottomRow) {
-                placeCapsuleLine(rows, lines.get(i), top + row / 2f, side, width - side, row, cardPad);
-            } else {
-                // Each end stands as far from the card's side as its zone does from the top.
-                placeLine(rows, lines.get(i), false, top + row / 2f, dp(TOOL_DP),
-                    endGapPx(rows, lines.get(i), false, cardPad, row), width - endGapPx(rows, lines.get(i), true, cardPad, row));
-            }
-            top += row;
-        }
-        if (buttons) placeButtonBand(mButtonRows.below(placedTyping()), top, side, width - side, mButtonsBelow);
-        // A tool's button in a row beside the fixed rows is the tool's own cell too, after the
-        // fixed rows' tools, so theirs keep their order.
-        takeToolButtons(0, mToolCells, mToolOrder);
-        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
-    }
-
-    /**
-     * Places a Workspace's bottom row as two matched capsules on one centre line ({@link
-     * WorkspaceRow}): the window's tools in the left one, in their stored order, and move and
-     * search in the right one. Tools the row has no room for are left out, the window's menu last.
-     */
-    private void placeCapsuleLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
-                                  float centre, float start, float end, float rowPx, float cardPadPx) {
-        List<ControlBarTool> left = new ArrayList<>(rows.tools.size());
-        for (ControlBarTool each : rows.tools) if (each != ControlBarTool.PINNED_APPS) left.add(each);
-        int right = 0;
-        for (ControlBarRows.Zone zone : zones) {
-            if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) right++;
-        }
-        WorkspaceRow.Plan plan = WorkspaceRow.plan(start, end, left.size(), right, mKit.density);
-        while (left.size() > plan.leftCount) {
-            int drop = left.size() - 1;
-            while (drop > 0 && left.get(drop) == ControlBarTool.WINDOW_MENU) drop--;
-            left.remove(drop);
-        }
-        float half = plan.targetPx / 2f;
-        for (int i = 0; i < left.size(); i++) {
-            float x = plan.leftCellStart(i);
-            mToolCells.add(new RectF(x, centre - half, x + plan.targetPx, centre + half));
-            mToolOrder.add(left.get(i));
-        }
-        int slot = 0;
-        for (ControlBarRows.Zone zone : zones) {
-            if (zone != ControlBarRows.Zone.NAVIGATION && zone != ControlBarRows.Zone.SEARCH) continue;
-            float x = plan.rightCellStart(slot++);
-            mToolCells.add(new RectF(x, centre - half, x + plan.targetPx, centre + half));
-            mToolOrder.add(zone == ControlBarRows.Zone.NAVIGATION ? ControlBarTool.NAVIGATION
-                : ControlBarTool.SEARCH);
-        }
-        if (plan.leftCount > 0) mWorkspaceLeft.set(plan.leftStart, centre - half, plan.leftEnd, centre + half);
-        if (plan.rightCount > 0) mWorkspaceRight.set(plan.rightStart, centre - half, plan.rightEnd, centre + half);
-        mTools.setLitInset(dp(WORKSPACE_LIT_INSET_DP));
-        mCapsuleGapPx = ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, plan.targetPx);
-        mCapsuleHeightPx = plan.targetPx;
-        updateCapsuleRadii();
-    }
-
-    /** The height of {@code line}'s row: Placement's own in two rows, else the shared room. */
-    private float lineRowPx(@NonNull List<ControlBarRows.Zone> line, boolean tall,
-                            @NonNull ControlBarPlacement.Place place, float sharedPx) {
-        if (!tall) return sharedPx;
-        return dp(line.contains(ControlBarRows.Zone.TOOLS) ? ControlBarPlacement.bottomRowDp(place)
-            : ControlBarPlacement.topRowDp(place));
-    }
-
-    private static boolean lineHasPills(@NonNull List<ControlBarRows.Zone> line) {
-        return line.contains(ControlBarRows.Zone.PLACE) || line.contains(ControlBarRows.Zone.READING);
-    }
-
-    /**
-     * How far {@code line}'s first (or last) zone stands from the card's edge, px: its side's inset
-     * and, for a pill, its top's: a part centred in its row keeps one gap to both. A tools row
-     * ({@link ControlBarRows.Zone#TOOLS} in two rows) has its own deck or capsules, and any other
-     * zone keeps the side pad.
-     */
-    private float endGapPx(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> line,
-                           boolean last, float cardPadPx, float rowPx) {
-        ControlBarRows.Zone zone = line.get(last ? line.size() - 1 : 0);
-        if (zone != ControlBarRows.Zone.PLACE && zone != ControlBarRows.Zone.READING) return dp(SIDE_PAD_DP);
-        // A Workspace's place zone is its capsule, as tall as a tool, not the badge.
-        float across = zone == ControlBarRows.Zone.PLACE && !rows.home ? dp(TOOL_DP)
-            : zoneAcrossPx(zone, dp(TOOL_DP));
-        return ControlBarPlacement.edgeGapPx(cardPadPx, rowPx, across);
+        // Every layout stands on its grid; an empty one places nothing (no room).
+        if (placement() == DockPlacement.Case.EMPTY) return;
+        if (mKit.form.isRail()) placeGridRail(rows, width, height);
+        else placeGrid(rows, width);
     }
 
     /** The corner the card's top is drawn with at rest, px. */
@@ -4010,38 +3728,6 @@ public final class ControlBarView extends View {
         mDeck.followCorner(bottomCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
     }
 
-    /** Whether the two rows' bottom row is Home's App deck: on Home, holding the pinned apps. */
-    private static boolean deckForm(@NonNull ControlBarRows rows) {
-        return rows.home && rows.tools.contains(ControlBarTool.PINNED_APPS);
-    }
-
-    /**
-     * Places Home's bottom row as the App deck ({@link AppDeckLayout}): Home's other tools from
-     * the start, the tools pill (move, search) at the end, the deck between. Every glyph stands on
-     * the icons' centre line, above the rail's band.
-     */
-    private void placeDeckLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
-                               float rowTop, float rowBottom, float start, float end) {
-        float tool = dp(TOOL_DP);
-        float gap = dp(INNER_GAP_DP);
-        int leading = 0;
-        for (ControlBarTool each : rows.tools) if (each != ControlBarTool.PINNED_APPS) leading++;
-        int pillCells = 0;
-        for (ControlBarRows.Zone zone : zones) {
-            if (zone == ControlBarRows.Zone.NAVIGATION || zone == ControlBarRows.Zone.SEARCH) pillCells++;
-        }
-        boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
-        mDeck.place(start, end, rowTop, rowBottom, tool, gap, pillCells, leading, mPinCount,
-            mKit.density, mAppsPerPage, carryHoldsDeck() ? 0 : mPinned.size() - mPinCount);
-        followDeckPage(onMostUsed);
-        followDeckCorner();
-        // An app carried in from outside over a short deck opens one more cell to land in.
-        if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
-        float cy = mDeck.iconCentreY;
-        placeDeckTools(rows, zones, cy, tool);
-        settleDeck();
-    }
-
     /**
      * The page in front after the deck was placed again ({@link AppDeckLayout.Geometry#followPage}):
      * the Most-used page keeps its place when capacity moves it. {@link #mAppPage} is the one page
@@ -4072,29 +3758,6 @@ public final class ControlBarView extends View {
             mAccess.invalidateRoot();
         }
     };
-
-    /** Home's leading tools and the tools pill's glyphs in the deck just placed. */
-    private void placeDeckTools(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
-                                float cy, float tool) {
-        // Home's other tools (the drawer) stand in the spread's first cells, centred in them.
-        int leadingCell = 0;
-        for (ControlBarTool each : rows.tools) {
-            if (each == ControlBarTool.PINNED_APPS) continue;
-            float at = mDeck.leadingLeft(leadingCell++) + (mDeck.targetPx - tool) / 2f;
-            mToolCells.add(new RectF(at, cy - tool / 2f, at + tool, cy + tool / 2f));
-            mToolOrder.add(each);
-        }
-        float cell = mDeck.pillLeft + dp(AppDeckLayout.PILL_PAD_DP);
-        // The pill's glyphs stand on the capsule's own centre, not the deck icons' line above the rail.
-        float pillCy = mDeck.pillCentreY();
-        for (ControlBarRows.Zone zone : zones) {
-            if (zone != ControlBarRows.Zone.NAVIGATION && zone != ControlBarRows.Zone.SEARCH) continue;
-            mToolCells.add(new RectF(cell, pillCy - tool / 2f, cell + tool, pillCy + tool / 2f));
-            mToolOrder.add(zone == ControlBarRows.Zone.NAVIGATION ? ControlBarTool.NAVIGATION
-                : ControlBarTool.SEARCH);
-            cell += tool;
-        }
-    }
 
     /**
      * The deck just placed is shown: its page held to its pages (a carry's Most-used page aside),
@@ -4305,7 +3968,7 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * Places one line's zones in their order ({@link ControlBarRows#lines}) from {@code start} to
+     * Places one line's zones in their order from {@code start} to
      * {@code end} along it, on {@code centre} across it: the zones before the line's filling zone
      * (the marks, or the front's tools) packed from the start, the ones after it from the end, and
      * the filling zone between them.
@@ -4607,21 +4270,7 @@ public final class ControlBarView extends View {
         // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
         mButtonDrawer.drawPills(canvas, mButtonPills);
         mButtonDrawer.drawDividers(canvas, mButtonDividers);
-        // Home's top row folds away over the keyboard: it fades as its height collapses, by its
-        // alpha alone, and is not drawn once folded.
-        float alpha = ControlBarFold.topRowAlpha(drawnFold());
-        if (alpha > 0f) {
-            int layer = -1;
-            if (alpha < 1f) {
-                float above = mTopRowTopPx;
-                layer = canvas.saveLayerAlpha(0f, above, getWidth(),
-                    above + dp(ControlBarPlacement.PAD_DP
-                        + ControlBarPlacement.topRowDp(ControlBarPlacement.Place.of(rows.home))),
-                    Math.round(alpha * 255f));
-            }
-            drawTopRow(canvas, rows);
-            if (layer >= 0) canvas.restoreToCount(layer);
-        }
+        drawTopRow(canvas, rows);
         if (mDeckShown) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             int armed = mDrop.armed();
@@ -4837,18 +4486,17 @@ public final class ControlBarView extends View {
             return true;
         }
         // A press on a button row is the rows' alone (the button under it, or nothing between
-        // buttons) and never falls through to the bar's other gestures; one on the old band is not.
+        // buttons) and never falls through to the bar's other gestures; one beside them falls through.
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            // On a changed layout's grid the band holds blocks too: only a button takes the press.
-            // A tool's cell there is the tool's, with its gestures, in either placement.
+            // The grid's band holds blocks too: only a button takes the press.
+            // A tool's cell there is the tool's, with its gestures.
             // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it
             // but on a tool, which keeps its own gestures.
             // A swipe still settling is caught where it is, as the deck's is, before the press is
             // tested: a tool of a turning row rejoins the cells only once the settle is placed.
             if (mTurning) settleNow();
             mDownOnTurning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
-            mDownOnButtons = mDownOnTurning || onButtonRows(y) && (hit(mButtonCells, x, y) >= 0
-                || (placement() != DockPlacement.Case.CHANGED && hit(mToolCells, x, y) < 0));
+            mDownOnButtons = mDownOnTurning || onButtonRows(y) && hit(mButtonCells, x, y) >= 0;
             if (mDownOnButtons) {
                 mDownX = x;
                 mDownY = y;
@@ -4926,20 +4574,19 @@ public final class ControlBarView extends View {
                 mDownTime = event.getEventTime();
                 mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
                     && y >= mDeck.deckTop && y <= mDeck.deckBottom;
-                boolean topRow = topRowLive();
-                if (topRow && mStrip.count() > 0 && inStripBand(x, y)
+                if (mStrip.count() > 0 && inStripBand(x, y)
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
                     // A Workspace's mark holds for its window's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && !mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
+                } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
                     // The "+n" after a Dock item's window marks: the Switcher lists them all.
                     mTouch = TOUCH_MARKS_MORE;
-                } else if (topRow && onMarkRow(x, y)) {
+                } else if (onMarkRow(x, y)) {
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && (mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
+                } else if ((mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
                     mTouch = TOUCH_WORKSPACE;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
@@ -4977,14 +4624,14 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_READING;
                     mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) {
+                } else if (!mReading.isEmpty() && mReading.contains(x, y)) {
                     mItemTouched = null;
                     mTouch = TOUCH_READING;
                     // The glyph under the finger is the popover's tab (#494).
                     mReadingGlyph = ReadingDrawer.glyphsShown(mReadingValue, mGlyphs)
                         ? mReadingDrawer.glyphAt(x, y) : null;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
-                } else if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
+                } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
                     // Home's badge too: its tap opens the Workspace list (review of round 3). The
                     // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
                     // own, its hold and its tap on the front station are the badge's.
@@ -5631,12 +5278,9 @@ public final class ControlBarView extends View {
         if (!deckTakes()) return false;
         getLocationOnScreen(mDropAt);
         float y = rawY - mDropAt[1] - contentTopPx();
-        // On a changed layout's grid the deck may share its row with keys or blocks: only its own
-        // span along the row takes the app. The fixed rows' deck spans the row, beside it included.
-        if (placement() == DockPlacement.Case.CHANGED) {
-            float x = rawX - mDropAt[0];
-            if (x < mDeck.deckLeft || x > mDeck.deckRight) return false;
-        }
+        // The deck may share its row with keys or blocks: only its own span along the row takes the app.
+        float x = rawX - mDropAt[0];
+        if (x < mDeck.deckLeft || x > mDeck.deckRight) return false;
         return DockDropPolicy.carriedOverRow(y, mDeck.deckTop, mDeck.deckBottom, mKit.density);
     }
 
@@ -6390,20 +6034,17 @@ public final class ControlBarView extends View {
 
     /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
     int virtualViewAt(float x, float y) {
-        boolean topRow = topRowLive();
-        if (topRow) {
-            if (mCapsule.ellipsisAt(x, y)) return WORKSPACES_MORE_NODE;
-            for (int i = 0; i < mCapsule.cells.size(); i++) {
-                if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
-            }
+        if (mCapsule.ellipsisAt(x, y)) return WORKSPACES_MORE_NODE;
+        for (int i = 0; i < mCapsule.cells.size(); i++) {
+            if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
         }
-        if (topRow && mStrip.count() > 0 && inStripBand(x, y)) {
+        if (mStrip.count() > 0 && inStripBand(x, y)) {
             int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
             if (mark >= 0) return mark;
         }
         // The capsule's own node: what is left of it once its pips and numbers have answered.
-        if (topRow && (badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
-        if (topRow && !mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
+        if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
+        if (!mReading.isEmpty() && mReading.contains(x, y)) return READING_NODE;
         int button = hit(mButtonCells, x, y);
         if (button >= 0 && button < NODE_SPAN) return BUTTON_BASE + button;
         int tool = hit(mToolCells, x, y);
@@ -6711,18 +6352,16 @@ public final class ControlBarView extends View {
         protected void getVisibleVirtualViews(List<Integer> ids) {
             // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
             if (mStaged) return;
-            // Home's top row folded away over the keyboard has no nodes.
-            boolean topRow = topRowLive();
-            if (topRow) for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
-            if (topRow) for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
-            if (topRow && mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
+            for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
+            for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
+            if (mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
             for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
             for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
             for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
             if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
             if (deckNodeShown()) ids.add(DECK_NODE);
-            if (topRow && !mReading.isEmpty()) ids.add(READING_NODE);
-            if (topRow && (badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
+            if (!mReading.isEmpty()) ids.add(READING_NODE);
+            if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
         }
 
         @Override

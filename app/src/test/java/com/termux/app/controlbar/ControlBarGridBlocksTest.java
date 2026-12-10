@@ -111,7 +111,7 @@ public class ControlBarGridBlocksTest {
     /** Shows {@code rows} as the layout over {@code shipped}, for {@code front}, laid out at its room. */
     private void show(@NonNull List<DockRow> rows, @NonNull DockLayout shipped, @NonNull ControlBarFront front) {
         ControlBarRows bar = ControlBarRows.of(front);
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows), shipped,
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.of(bar.home)));
         view.setRows(bar);
         lay();
@@ -277,10 +277,10 @@ public class ControlBarGridBlocksTest {
     }
 
     /**
-     * Home's Dock is as deep above the status pill as under the app deck, on the fixed rows and on
-     * the grid, square (Docked) or not (Floating): the top row is the pill and the deck's inset.
+     * Home's Dock is as deep under the app deck as the card's padding and the deck's inset, square
+     * (Docked) or not (Floating).
      */
-    @Test public void homesStatusPillAndAppDeckKeepEvenPadding() {
+    @Test public void homesAppDeckKeepsItsPaddingUnderIt() {
         pins(4);
         DockLayout shipped = DockLayoutDefaults.home(true, false, false);
         List<DockRow> grid = new ArrayList<>();
@@ -289,19 +289,11 @@ public class ControlBarGridBlocksTest {
         grid.add(shipped.rows().get(1));
         for (boolean flush : new boolean[] {true, false}) {
             view.setFlush(flush);
-            for (boolean onGrid : new boolean[] {false, true}) {
-                show(onGrid ? grid : new ArrayList<>(shipped.rows()), shipped, ControlBarFront.home(3, 0));
-                assertEquals(onGrid ? DockPlacement.Case.CHANGED : DockPlacement.Case.UNCHANGED, view.placement());
-                RectF pill = view.zoneBounds(ControlBarRows.Zone.PLACE);
-                float above = pill.top;
-                float under = view.getHeight() - view.deckGeometry().deckBottom;
-                String where = (flush ? "docked" : "floating") + (onGrid ? " grid" : " fixed rows")
-                    + ": above " + above + " under " + under;
-                System.out.println("even padding " + where);
-                assertEquals(where, ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
-                // On the grid the chip fills its cells' height: only the fixed rows draw the pill.
-                if (!onGrid) assertEquals(where, under, above, 0.01f);
-            }
+            show(grid, shipped, ControlBarFront.home(3, 0));
+            assertEquals(DockPlacement.Case.CHANGED, view.placement());
+            float under = view.getHeight() - view.deckGeometry().deckBottom;
+            assertEquals((flush ? "docked" : "floating") + ": under " + under,
+                ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
         }
     }
 
@@ -474,7 +466,7 @@ public class ControlBarGridBlocksTest {
         RectF tool = new RectF(view.zoneBounds(ControlBarRows.Zone.SEARCH));
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, tool.centerX(), tool.centerY(), 0));
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(second), shipped));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(second)));
         lay();
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, tool.centerX(), tool.centerY(), 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
@@ -488,7 +480,7 @@ public class ControlBarGridBlocksTest {
         RectF pin = new RectF(view.zoneBounds(ControlBarRows.Zone.TOOLS));
         t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, pin.centerX(), pin.centerY(), 0));
-        view.setButtonRows(DockButtonRows.of(DockLayout.of(Collections.<DockRow>emptyList()), shipped));
+        view.setButtonRows(DockButtonRows.of(DockLayout.of(Collections.<DockRow>emptyList())));
         assertEquals(DockPlacement.Case.EMPTY, view.placement());
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS);
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, pin.centerX(), pin.centerY(), 0));

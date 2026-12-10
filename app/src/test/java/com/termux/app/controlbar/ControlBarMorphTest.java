@@ -206,21 +206,22 @@ public class ControlBarMorphTest {
     }
 
     @Test
-    public void theRoomCarriesTheButtonRowsThroughThePolicy() {
+    public void theRoomCarriesTheLayoutsThicknessThroughThePolicy() {
         for (State state : State.values()) {
             for (Place place : Place.values()) {
-                for (float rows : new float[] {0f, 44f, 132f}) {
-                    assertEquals(ControlBarPlacement.thicknessDp(state.form(), place, false, true, rows),
-                        ControlBarMorph.roomDp(state, place, false, true, rows), 0f);
+                for (float layout : new float[] {0f, 52f, 96f, 140f}) {
+                    assertEquals(ControlBarPlacement.thicknessDp(state.form(), place, false, true, layout),
+                        ControlBarMorph.roomDp(state, place, false, true, layout), 0f);
                 }
+                // No layout to ask: the form's own room.
                 assertEquals(ControlBarMorph.roomDp(state, place, true, false),
-                    ControlBarMorph.roomDp(state, place, true, false, 0f), 0f);
+                    ControlBarMorph.roomDp(state, place, true, false, Float.NaN), 0f);
             }
         }
         // A key row marked keyboard down leaves as the keyboard comes up: one morph between the two.
         ControlBarMorph.Run run = new ControlBarMorph.Run(
-            ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 44f));
-        float typing = ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 0f);
+            ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 96f));
+        float typing = ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false, true, 52f);
         run.retarget(typing, 0L, false);
         assertEquals(96f, run.boundsPx(0L), 0f);
         assertEquals(52f, run.heightAt(ControlBarMorph.DURATION_MS), 0f);

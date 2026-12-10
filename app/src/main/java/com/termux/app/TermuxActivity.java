@@ -14390,7 +14390,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean wantHost = lettersShown && edge != PlaceLayout.Edge.BOTTOM;
         // Under Terl at the bottom, the letters are a row of the bar's card (its own view).
         boolean joined = terlAzJoinsBar();
-        if (mControlBar != null) mControlBar.setAzRowWanted(joined);
         // Riding a row that is itself off the dock, the index is one of two bars on a shared
         // plank: its own capsule goes, the plank's glass is the one sheet under both of them.
         boolean onPlank = wantHost && mDock.offDockPlankElements(layout, edge).contains(Element.AZ);
@@ -42217,8 +42216,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.dock.DockLayoutStore.shared(this);
         mDockLayoutsListener = layouts -> {
             if (mControlBar != null) {
-                mControlBar.setDockLayouts(layouts,
-                    com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this).shipped());
+                mControlBar.setDockLayouts(layouts);
             }
         };
         dockLayouts.addListener(mDockLayoutsListener);
@@ -42250,7 +42248,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, apps::warmAsync);
         // A Dock key on Home goes to the floating terminal holding the focus there.
         mControlBar.setHomeKeyTarget(() -> mPaneController != null && mPaneController.focusedHomeFloat() != null);
-        mControlBar.setDockLayouts(dockLayouts.current(), dockLayouts.shipped());
+        mControlBar.setDockLayouts(dockLayouts.current());
         // Dock buttons send through the old extra-keys strip's sender and open apps as pins do.
         mControlBar.setDockSender(new com.termux.app.controlbar.ControlBar.DockSender() {
             @Override
@@ -42314,8 +42312,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     com.termux.app.controlbar.dock.DockLayoutStore dockStore =
                         com.termux.app.controlbar.dock.DockLayoutStore.shared(TermuxActivity.this);
                     dockStore.refresh();
-                    // The derived layouts may change under a user's own: which rows are buttons follows.
-                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current(), dockStore.shipped());
+                    if (mControlBar != null) mControlBar.setDockLayouts(dockStore.current());
                 });
             }
             if (com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
@@ -42525,7 +42522,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mControlBar == null ? com.termux.app.controlbar.ControlBarPlacement.Place.HOME
                     : mControlBar.place(), false,
                 mControlBar == null || mControlBar.statusInDock(),
-                mControlBar == null ? 0f : mControlBar.buttonRowsDp(keyboardUp)) * density));
+                mControlBar == null ? Float.NaN : mControlBar.layoutDp(keyboardUp)) * density));
     }
 
     /** The control bar's margin in dp: the one Margin ({@code windows.gap}, #499), inside its range. */

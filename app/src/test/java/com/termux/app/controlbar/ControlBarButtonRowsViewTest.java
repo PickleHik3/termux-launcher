@@ -45,7 +45,7 @@ public class ControlBarButtonRowsViewTest {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
     }
 
-    /** A Workspace's bar in one row, given {@code rows} (null: never told of a layout). */
+    /** A Workspace's bar in one row, given {@code rows} (null: never told of a layout, so no Dock). */
     private ControlBarView bar(@Nullable DockButtonRows rows, boolean typing) {
         ControlBarView view = new ControlBarView(activity, new ControlBarView.Listener() {
             @Override public void onMark(int index) { heard.add("mark " + index); }
@@ -66,60 +66,58 @@ public class ControlBarButtonRowsViewTest {
     }
 
     private static DockButtonRows withKeys() {
-        return DockButtonRows.of(DockButtonRowsTest.terminalWithKeys());
+        return DockButtonRows.of(DockButtonRowsTest.terminalWithKeys(), ControlBarPlacement.Place.WORKSPACE);
     }
 
+    /** The Workspace row's height on the grid: the app row holding Pinned apps (76 dp with the card's padding). */
+    private static final float APPS_ROW = 68f;
+
     @Test
-    public void theShippedLayoutIsTheDockAsItWas() {
-        ControlBarView before = bar(null, false);
-        ControlBarView shipped = bar(DockButtonRows.of(DockLayoutDefaults.terminal()), false);
-        assertEquals(52, before.morphBoundsPx());
-        assertEquals(before.morphBoundsPx(), shipped.morphBoundsPx());
-        for (ControlBarRows.Zone zone : ControlBarRows.Zone.values()) {
-            assertEquals(zone.toString(), before.zoneBounds(zone), shipped.zoneBounds(zone));
-        }
+    public void theShippedLayoutStandsOnItsGridAndNoLayoutIsNoDock() {
+        ControlBarView none = bar(null, false);
+        ControlBarView shipped = bar(DockButtonRows.of(DockLayoutDefaults.terminal(),
+            ControlBarPlacement.Place.WORKSPACE), false);
+        assertEquals(0, none.morphBoundsPx());
+        assertEquals(Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW), shipped.morphBoundsPx());
+        // Its tools are the tools' own cells; no button stands in it.
         assertTrue(shipped.mButtonCells.isEmpty());
-        assertEquals(52, bar(null, true).morphBoundsPx());
+        assertEquals(0, bar(null, true).morphBoundsPx());
     }
 
     @Test
     public void aKeyRowMarkedKeyboardDownStandsUnderTheWorkspaceRow() {
-        ControlBarView before = bar(null, false);
         ControlBarView view = bar(withKeys(), false);
-        // The one height policy: the row and its padding, and the key row.
-        assertEquals(52 + 44, view.morphBoundsPx());
+        // The one height policy: the card's padding, the row and the key row.
+        float room = 2 * ControlBarPlacement.PAD_DP + APPS_ROW + 44f;
+        assertEquals(Math.round(room), view.morphBoundsPx());
         assertEquals(Math.round(ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
-            ControlBarPlacement.Place.WORKSPACE, false, true, 44f)), view.morphBoundsPx());
-        // The Workspace row keeps its place and size at the top of the card.
-        for (ControlBarRows.Zone zone : ControlBarRows.Zone.values()) {
-            assertEquals(zone.toString(), before.zoneBounds(zone), view.zoneBounds(zone));
-        }
+            ControlBarPlacement.Place.WORKSPACE, false, true, room)), view.morphBoundsPx());
         // Nine keys over ten cells between the card's sides, each its whole cell and the row's height.
         assertEquals(9, view.mButtonCells.size());
         float side = ControlBarView.SIDE_PAD_DP;
         float cell = (WIDTH - 2 * side) / 10f;
-        float top = ControlBarPlacement.PAD_DP + ControlBarPlacement.ROW_DP;
+        float top = ControlBarPlacement.PAD_DP + APPS_ROW;
         assertEquals(new RectF(side, top, side + cell, top + 44f), view.mButtonCells.get(0));
         assertEquals("left", view.mButtonItems.get(4).button().tap().value());
         assertEquals(side + 5 * cell, view.mButtonCells.get(4).left, 0.01f);
         assertEquals(WIDTH - side, view.mButtonCells.get(8).right, 0.01f);
-        assertEquals(new RectF(side, top, WIDTH - side, top + 44f), view.mButtonsBelow);
-        assertTrue(view.mButtonsAbove.isEmpty());
+        assertEquals(new RectF(side, ControlBarPlacement.PAD_DP, WIDTH - side, top + 44f), view.mButtonsBand);
     }
 
     @Test
     public void typingShowsTheRowMarkedTyping() {
         ControlBarView view = bar(withKeys(), true);
-        assertEquals(52 + 44, view.morphBoundsPx());
+        assertEquals(Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW + 44f), view.morphBoundsPx());
         assertEquals(3, view.mButtonCells.size());
         assertEquals("f1", view.mButtonItems.get(0).button().tap().value());
         // A layout whose only key row is marked keyboard down has none while typing.
         java.util.List<com.termux.app.controlbar.dock.DockRow> rows =
             new ArrayList<>(DockLayoutDefaults.terminal().rows());
         rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
-        DockButtonRows downOnly = DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows));
+        DockButtonRows downOnly = DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows),
+            ControlBarPlacement.Place.WORKSPACE);
         ControlBarView typing = bar(downOnly, true);
-        assertEquals(52, typing.morphBoundsPx());
+        assertEquals(Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW), typing.morphBoundsPx());
         assertTrue(typing.mButtonCells.isEmpty());
     }
 
@@ -128,14 +126,18 @@ public class ControlBarButtonRowsViewTest {
         java.util.List<com.termux.app.controlbar.dock.DockRow> rows =
             new ArrayList<>(DockLayoutDefaults.terminal().rows());
         rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
-        ControlBarView view = bar(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows)), false);
-        assertEquals(96, view.morphBoundsPx());
+        ControlBarView view = bar(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(rows),
+            ControlBarPlacement.Place.WORKSPACE), false);
+        int down = Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW + 44f);
+        int up = Math.round(2 * ControlBarPlacement.PAD_DP + APPS_ROW);
+        assertEquals(down, view.morphBoundsPx());
         view.setTyping(true);
         // Detached, the morph lands at once: the room the layout keeps for typing.
-        assertEquals(52, view.morphBoundsPx());
-        view.setButtonRows(DockButtonRows.NONE);
+        assertEquals(up, view.morphBoundsPx());
         view.setTyping(false);
-        assertEquals(52, view.morphBoundsPx());
+        assertEquals(down, view.morphBoundsPx());
+        view.setButtonRows(DockButtonRows.NONE);
+        assertEquals(0, view.morphBoundsPx());
     }
 
     @Test
@@ -161,15 +163,14 @@ public class ControlBarButtonRowsViewTest {
     /**
      * Review P1: Home kept its keyboard-down rows while its room was the typing rows'. With a
      * keyboard up (the launcher's folds Home's top row; the phone's stands Home on the same one
-     * row, folded) the rows marked typing are placed, drawn and hit inside the room the policy
-     * keeps, and the keyboard-down row is gone; on dismissal they swap back. The app row keeps its
-     * place: the rows under it are as tall in both states.
+     * row, folded) the rows marked typing are placed, drawn and hit inside the room the layout
+     * keeps, and the keyboard-down row is gone; on dismissal they swap back.
      */
     @Test
     public void homeSwapsRowsAtKeyboardRest() {
         java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new ArrayList<>();
-        // A typing row before the status row (above the shipped band), then Home's rows, then a key
-        // row with the keyboard down and an F-key row while typing.
+        // A typing row first, then Home's rows, then a key row with the keyboard down and an F-key
+        // row while typing.
         rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
             true, Arrays.asList(DockButtonRowsTest.key("pgup", 0), DockButtonRowsTest.key("pgdn", 1))));
         rows.addAll(DockLayoutDefaults.home(true, false, false).rows());
@@ -189,33 +190,27 @@ public class ControlBarButtonRowsViewTest {
         view.setForm(ControlBarForm.TWO_ROWS);
         view.setButtonRows(buttons);
         view.setTyping(false);
-        int down = Math.round(ControlBarPlacement.HOME_HEIGHT_DP) + 44;
+        int down = Math.round(buttons.layoutDp(false));
         assertEquals(down, view.morphBoundsPx());
         lay(view, down);
         assertEquals(9, view.mButtonCells.size());
         assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
-        assertTrue(view.mButtonsAbove.isEmpty());
         assertInside(view);
-        float appRowBottom = view.getHeight() - (view.contentTopPx() + view.mButtonsBelow.top);
 
         // A keyboard comes up: the layout tells the typing state, then the one row; the fold lands.
         view.setTyping(true);
         view.setForm(ControlBarForm.ONE_ROW);
         view.setFold(1f);
-        int typing = Math.round(StatusPlacement.homeDockThicknessDp(false)) + 2 * 44;
+        int typing = Math.round(buttons.layoutDp(true));
         assertEquals(Math.round(ControlBarPlacement.thicknessDp(ControlBarForm.ONE_ROW,
-            ControlBarPlacement.Place.HOME, false, true, buttons.heightDp(true))), typing);
+            ControlBarPlacement.Place.HOME, false, true, buttons.layoutDp(true))), typing);
         assertEquals(typing, view.morphBoundsPx());
         lay(view, typing);
         List<String> shown = new ArrayList<>();
         for (com.termux.app.controlbar.dock.DockItem item : view.mButtonItems) shown.add(item.button().tap().value());
         assertEquals(Arrays.asList("pgup", "pgdn", "f1", "f2", "f3"), shown);
-        assertFalse(view.mButtonsAbove.isEmpty());
-        assertFalse(view.mButtonsBelow.isEmpty());
+        assertFalse(view.mButtonsBand.isEmpty());
         assertInside(view);
-        // The typing row above stands right over the app row, under the folded top row.
-        assertEquals(44f, view.mButtonsAbove.height(), 0.01f);
-        assertEquals(appRowBottom, view.getHeight() - (view.contentTopPx() + view.mButtonsBelow.top), 0.01f);
 
         // Dismissed: the keyboard-down rows come back in Home's two rows.
         view.setForm(ControlBarForm.TWO_ROWS);
@@ -224,7 +219,6 @@ public class ControlBarButtonRowsViewTest {
         assertEquals(down, view.morphBoundsPx());
         lay(view, down);
         assertEquals(9, view.mButtonCells.size());
-        assertTrue(view.mButtonsAbove.isEmpty());
         assertInside(view);
     }
 
@@ -234,14 +228,14 @@ public class ControlBarButtonRowsViewTest {
         view.layout(0, 0, WIDTH, height);
     }
 
-    /** Every placed cell and both hit bands stand inside the view's room, in its coordinates. */
+    /** Every placed cell and the hit band stand inside the view's room, in its coordinates. */
     private static void assertInside(@NonNull ControlBarView view) {
         float top = view.contentTopPx();
         for (RectF cell : view.mButtonCells) {
             assertTrue(cell + " at " + top, cell.top + top >= -0.01f && cell.bottom + top <= view.getHeight() + 0.01f);
         }
-        for (RectF band : new RectF[] {view.mButtonsAbove, view.mButtonsBelow}) {
-            if (band.isEmpty()) continue;
+        RectF band = view.mButtonsBand;
+        if (!band.isEmpty()) {
             assertTrue(band + " at " + top, band.top + top >= -0.01f && band.bottom + top <= view.getHeight() + 0.01f);
         }
     }
@@ -252,7 +246,7 @@ public class ControlBarButtonRowsViewTest {
         view.setModifierLook(0, DockButtonLook.State.ARMED);
         view.setModifierLook(1, DockButtonLook.State.LOCKED);
         view.setKeyTarget(false);
-        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(WIDTH, 96,
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(WIDTH, 128,
             android.graphics.Bitmap.Config.ARGB_8888);
         view.draw(new android.graphics.Canvas(bitmap));
         bitmap.recycle();

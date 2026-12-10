@@ -84,24 +84,17 @@ public final class ControlBarMorph {
     /** {@link #roomDp(State, ControlBarPlacement.Place, boolean)} with status's place (#492). */
     public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
                                boolean azRow, boolean statusInDock) {
-        return roomDp(state, place, azRow, statusInDock, 0f);
+        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock);
     }
 
     /**
-     * {@link #roomDp(State, ControlBarPlacement.Place, boolean, boolean)} with the Dock layout's
-     * button rows shown ({@code buttonRowsDp}): a change of them morphs like any other change of
-     * the room.
+     * {@link #roomDp(State, ControlBarPlacement.Place, boolean, boolean)} for the layout in front:
+     * {@code layoutDp} is its whole thickness on its grid ({@link DockButtonRows#layoutDp}, 0 for
+     * no Dock); a change of it morphs like any other change of the room.
      */
     public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
-                               boolean azRow, boolean statusInDock, float buttonRowsDp) {
-        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock, buttonRowsDp);
-    }
-
-    /** {@link #roomDp(State, ControlBarPlacement.Place, boolean, boolean, float)} for a layout on its grid or empty ({@code layoutDp}, NaN for the fixed rows). */
-    public static float roomDp(@NonNull State state, @NonNull ControlBarPlacement.Place place,
-                               boolean azRow, boolean statusInDock, float buttonRowsDp, float layoutDp) {
-        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock, buttonRowsDp,
-            layoutDp);
+                               boolean azRow, boolean statusInDock, float layoutDp) {
+        return ControlBarPlacement.thicknessDp(state.form(), place, azRow, statusInDock, layoutDp);
     }
 
     /**

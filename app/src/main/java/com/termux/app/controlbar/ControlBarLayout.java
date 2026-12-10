@@ -1019,18 +1019,17 @@ public final class ControlBarLayout {
 
     /**
      * {@link #thicknessPx(ControlBarForm)} with a keyboard up or down ({@code typing}): the Dock
-     * layout's rows shown in that state count ({@link ControlBar#buttonRowsDp}).
+     * layout's rows shown in that state count ({@link ControlBar#layoutDp}).
      */
     private int thicknessPx(@NonNull ControlBarForm form, boolean typing) {
         ControlBarPlacement.Place place = mBar.place();
-        float buttons = mBar.buttonRowsDp(typing);
         float layout = mBar.layoutDp(typing);
         // A row's room is the morph's (one owner with the outline the bar draws); a rail's its width.
         ControlBarMorph.State state = ControlBarMorph.State.of(form, place, false);
         if (state != null) return px(ControlBarMorph.roomDp(state, place, mBar.azRowAsked(typing),
-            mBar.statusInDock(), buttons, layout));
+            mBar.statusInDock(), layout));
         return px(ControlBarPlacement.thicknessDp(form, place, mBar.azRowAsked(typing), mBar.statusInDock(),
-            buttons, layout));
+            layout));
     }
 
     /**

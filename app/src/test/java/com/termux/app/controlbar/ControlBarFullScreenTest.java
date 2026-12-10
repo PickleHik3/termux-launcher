@@ -50,6 +50,7 @@ public class ControlBarFullScreenTest {
     @Before public void setUp() {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(bar);
         bar.setFullScreenHost(new ControlBar.FullScreenHost() {
             @Override public void onFullScreenChanged(boolean full) { changes.add(full); }
             @Override public boolean reducedMotion() { return true; }
@@ -348,10 +349,10 @@ public class ControlBarFullScreenTest {
         assertEquals("one row under it", ControlBarForm.ONE_ROW, bar.form());
         float density = activity.getResources().getDisplayMetrics().density;
         assertEquals("its bounds are its row and the palette",
-            Math.round(ControlBarPlacement.ONE_ROW_DP * density) + 600, bar.view().getHeight());
+            Math.round(bar.layoutDp(bar.typing()) * density) + 600, bar.view().getHeight());
         assertEquals("the windows keep their size", height, workspaces.getHeight());
         assertEquals("the palette's part stands above the row",
-            bar.view().getHeight() - Math.round(ControlBarPlacement.ONE_ROW_DP * density),
+            bar.view().getHeight() - Math.round(bar.layoutDp(bar.typing()) * density),
             bar.rowTopPx(), 0.5f);
 
         bar.setPalette(420f);

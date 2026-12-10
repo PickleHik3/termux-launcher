@@ -846,8 +846,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The letters' row the activity lends the bar, laid out over its bottom band; null for none. */
     @Nullable private View mAzRow;
-    /** Whether Home's A–Z stands at the bottom, where it joins the bar. */
-    private boolean mAzRowWanted;
     /** {@link #azRowAsked} as last told, so the layout hears only a change. */
     private boolean mAzRowAskedSeen;
     /** The place as last told: a change of place is a change of thickness, which the layout hears. */
@@ -864,13 +862,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void setAzRow(@Nullable View row) {
         mAzRow = row;
-        syncAzRow();
-    }
-
-    /** Home's A–Z stands at the bottom (it joins the bar on Home), or does not. */
-    public void setAzRowWanted(boolean wanted) {
-        if (mAzRowWanted == wanted) return;
-        mAzRowWanted = wanted;
         syncAzRow();
     }
 
@@ -940,8 +931,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether the bar is asked to carry Home's A–Z as a row of its card: the letters stand at the
-     * bottom, Home is in front and there is a row to carry. A rail still does not
+     * Whether the bar is asked to carry Home's A–Z as a row of its card: Home is in front and its
+     * layout shows the A–Z strip, where the letters stand. A rail still does not
      * ({@link ControlBarPlacement#carriesAzRow}).
      */
     public boolean azRowAsked() {
@@ -956,26 +947,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRow == null || !homeInFront()) return false;
         // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
         if (mStageKind != null) return false;
-        // The A–Z setting decides only where no layout holds an A–Z strip; a layout that does, or
-        // one on its grid, carries the letters exactly where it shows its strip, whatever the
+        // The layout carries the letters exactly where it shows its strip, whatever the A–Z
         // setting says; an empty one none.
-        if (mView.placement(typing) == DockPlacement.Case.UNCHANGED && !mView.layoutOwnsAz()) {
-            return mAzRowWanted;
-        }
         return mView.placement(typing) == DockPlacement.Case.CHANGED
-            ? mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ, typing) : mView.layoutShowsAz(typing);
+            && mView.gridShows(com.termux.app.controlbar.dock.DockBlock.AZ, typing);
     }
 
     /**
-     * Whether Home's letters follow the Dock layout rather than the A–Z setting: Home is in front
-     * and its layout is placed on its grid, or it or the derived layout holds an A–Z strip. The
-     * activity then joins the letters to the bar and stands the setting's own bars aside
+     * Whether Home's letters follow the Dock layout rather than the A–Z setting: whenever Home is
+     * in front, its layout is placed on its grid. The activity then joins the letters to the bar and stands the setting's own bars aside
      * ({@link #setAzOwnerListener}).
      */
     public boolean azFollowsGrid() {
         // A preview for the Dock editor does not move the letters' owner: Home's arrangement stays.
         if (mStageKind != null) return mAzFollowsGridSeen;
-        return homeInFront() && (mView.placement() != DockPlacement.Case.UNCHANGED || mView.layoutOwnsAz());
+        return homeInFront();
     }
 
     /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
@@ -1271,10 +1257,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setKeyTarget(keysHaveTarget());
     }
 
-    /** The Dock layouts as last fed; null until the store is read (the shipped Dock stands). */
+    /** The Dock layouts as last fed; null until the store is read (no Dock stands). */
     @Nullable private DockLayouts mDockLayouts;
-    /** The layouts the settings derive today, beside them: a row equal to one of these is not a button row. */
-    @Nullable private DockLayouts mShippedLayouts;
     /** Which layout the window in front takes. */
     @NonNull private DockLayoutKind mDockKind = DockLayoutKind.HOME;
     /** The modifiers' shared state the button rows draw (read only). */
@@ -1283,13 +1267,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The Dock layouts changed (or were read): the button rows of the layout in front are drawn and
-     * counted in the bar's height. Null keeps the shipped Dock. {@code shipped} is what the settings
-     * derive today ({@code DockLayoutStore.shipped()}): a row equal to one of its rows stays with
-     * the shipped band.
+     * counted in the bar's height. Null is no Dock until they are read.
      */
-    public void setDockLayouts(@Nullable DockLayouts layouts, @Nullable DockLayouts shipped) {
+    public void setDockLayouts(@Nullable DockLayouts layouts) {
         mDockLayouts = layouts;
-        mShippedLayouts = shipped;
         syncButtonRows();
     }
 
@@ -1311,14 +1292,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.typing();
     }
 
-    /** What the layout's button rows add to the bar's thickness while {@code typing}, dp. */
-    public float buttonRowsDp(boolean typing) {
-        return mView.buttonRowsDp(typing);
-    }
-
     /**
-     * The layout in front's whole thickness while {@code typing} when it is placed on its grid or
-     * empty, dp (0: no Dock); NaN when it keeps the fixed rows ({@link DockButtonRows#layoutDp}).
+     * The layout in front's whole thickness on its grid while {@code typing}, dp (0: no Dock)
+     * ({@link DockButtonRows#layoutDp}).
      */
     public float layoutDp(boolean typing) {
         return mView.layoutDp(typing);
@@ -1352,18 +1328,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return;
         }
         DockLayouts layouts = mDockLayouts;
-        DockLayouts shippedLayouts = mShippedLayouts;
         DockLayout layout = null;
-        DockLayout shipped = null;
         try {
             if (layouts != null) layout = layouts.of(mDockKind);
-            if (shippedLayouts != null) shipped = shippedLayouts.of(mDockKind);
         } catch (RuntimeException e) {
-            // A layout that cannot be read leaves the shipped Dock.
+            // A layout that cannot be read leaves no Dock.
             layout = null;
         }
         syncStatusItems();
-        DockButtonRows rows = DockButtonRows.of(layout, shipped,
+        DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // The kind's kept page, unless the layout no longer has it (then its first, kept so).
         int page = DockPages.pageOf(sDockPages[mDockKind.ordinal()], rows.pages());
@@ -1847,7 +1820,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         cancelRaise();
         float height = mView.getHeight() > 0 ? mView.getHeight()
             : ControlBarPlacement.thicknessDp(mView.form(), place(), false, mView.statusInDock(),
-                mView.buttonRowsDp(mView.typing()), mView.layoutDp(mView.typing()))
+                mView.layoutDp(mView.typing()))
                 * mView.getResources().getDisplayMetrics().density;
         boolean reduced = mFullScreenHost != null && mFullScreenHost.reducedMotion();
         // A rail is a column at a side: it comes in place, there is no height to rise from.

@@ -86,7 +86,7 @@ public class ControlBarDeckCarryTest {
             apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
         }
         view.setPinnedApps(apps);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         activity.setContentView(view, new ViewGroup.LayoutParams(WIDTH, HEIGHT));
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));

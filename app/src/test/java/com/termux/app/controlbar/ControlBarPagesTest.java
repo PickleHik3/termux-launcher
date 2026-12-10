@@ -90,7 +90,7 @@ public class ControlBarPagesTest {
     private void show(@NonNull List<DockRow> rows) {
         DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         bar.onFrontChanged();
-        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()), shipped);
+        bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
         lay();
     }
 

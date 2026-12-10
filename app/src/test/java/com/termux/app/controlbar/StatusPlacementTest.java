@@ -70,14 +70,6 @@ public class StatusPlacementTest {
     /** In Top or Hidden, Home's dock is its app row alone: one 68 dp row in its padding (#492). */
     @Test
     public void withoutStatusHomesDockIsItsAppRowAlone() {
-        java.util.List<java.util.List<ControlBarRows.Zone>> two =
-            ControlBarRows.lines(ControlBarForm.TWO_ROWS, true, true, true);
-        java.util.List<java.util.List<ControlBarRows.Zone>> one =
-            ControlBarRows.lines(ControlBarForm.TWO_ROWS, true, true, false);
-        assertEquals(2, two.size());
-        assertEquals(1, one.size());
-        assertEquals(two.get(1), one.get(0));
-        assertFalse(one.get(0).contains(ControlBarRows.Zone.MARKS));
         assertEquals(ControlBarPlacement.HOME_HEIGHT_DP, ControlBarPlacement.thicknessDp(
             ControlBarForm.TWO_ROWS, ControlBarPlacement.Place.HOME, false, true), 0f);
         assertEquals(2 * ControlBarPlacement.PAD_DP + 68f, ControlBarPlacement.thicknessDp(
@@ -85,7 +77,5 @@ public class StatusPlacementTest {
         // A Workspace and the Workspace's rows are untouched by status's place.
         assertEquals(ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, ControlBarPlacement.Place.WORKSPACE),
             ControlBarPlacement.thicknessDp(ControlBarForm.TWO_ROWS, ControlBarPlacement.Place.WORKSPACE, false, false), 0f);
-        assertEquals(ControlBarRows.lines(ControlBarForm.TWO_ROWS, true, false),
-            ControlBarRows.lines(ControlBarForm.TWO_ROWS, true, false, false));
     }
 }

@@ -164,37 +164,20 @@ public final class ControlBarPlacement {
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
                                     boolean azRow, boolean statusInDock) {
-        return thicknessDp(form, place, azRow, statusInDock, 0f);
+        return rowsDp(form, place, azRow, statusInDock);
     }
 
     /**
-     * {@link #thicknessDp(ControlBarForm, Place, boolean, boolean)} with the Dock layout's button
-     * rows shown ({@code buttonRowsDp}, {@link DockButtonRows#heightDp}): a row's form grows by
-     * them; a rail shows none yet and keeps its width. The one owner of the Dock's height: the
-     * morph, the layout and the pages' room all read it here.
+     * {@link #thicknessDp(ControlBarForm, Place, boolean, boolean)} for the layout in front:
+     * {@code layoutDp} is its whole thickness on its grid ({@link DockButtonRows#layoutDp}, 0 for
+     * no Dock), a rail's included (as thick as its columns); NaN answers the form's own number,
+     * for a caller with no layout to ask. The one owner of the Dock's height: the morph, the
+     * layout and the pages' room all read it here.
      */
     public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
-                                    boolean azRow, boolean statusInDock, float buttonRowsDp) {
-        return rowsDp(form, place, azRow, statusInDock) + buttonRowsDp(form, buttonRowsDp);
-    }
-
-    /**
-     * {@link #thicknessDp(ControlBarForm, Place, boolean, boolean, float)} for the layout in
-     * front: {@code layoutDp} is its whole thickness when it is placed on its grid or is empty
-     * ({@link DockButtonRows#layoutDp}, 0 for no Dock), NaN when it keeps the fixed rows. A rail
-     * on its grid is as thick as its columns.
-     */
-    public static float thicknessDp(@NonNull ControlBarForm form, @NonNull Place place,
-                                    boolean azRow, boolean statusInDock, float buttonRowsDp,
-                                    float layoutDp) {
-        // On its grid, a rail is as thick as the layout's columns, as a row is as tall as its rows.
+                                    boolean azRow, boolean statusInDock, float layoutDp) {
         if (!Float.isNaN(layoutDp)) return Math.max(0f, layoutDp);
-        return thicknessDp(form, place, azRow, statusInDock, buttonRowsDp);
-    }
-
-    /** What button rows {@code buttonRowsDp} tall add to {@code form}: nothing on a rail. */
-    public static float buttonRowsDp(@NonNull ControlBarForm form, float buttonRowsDp) {
-        return form.isRail() ? 0f : Math.max(0f, buttonRowsDp);
+        return thicknessDp(form, place, azRow, statusInDock);
     }
 
     private static float rowsDp(@NonNull ControlBarForm form, @NonNull Place place,

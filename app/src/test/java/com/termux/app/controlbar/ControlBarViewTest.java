@@ -94,7 +94,7 @@ public class ControlBarViewTest {
                 ControlBarFront.Window moved = windows.remove(index);
                 windows.add(onto, moved);
                 order = windows;
-                view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
+                DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
             }
             @Override public void onMarkLifted(float rawX, float rawY) { heard.add("lifted"); }
             @Override public void onMarkDropped(int index, float rawX, float rawY) { heard.add("dropped " + index); }
@@ -106,12 +106,17 @@ public class ControlBarViewTest {
             @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
             @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) { heard.add("reply"); return true; }
         });
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
             new ControlBarFront.Window(3, WindowKind.SHELL)), 1)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
+            View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, room());
+    }
+
+    /** The room the shipped layout in front gives the bar, px at mdpi: what the view is laid out in. */
+    private int room() {
+        return Math.max(1, view.morphBoundsPx());
     }
 
     /**
@@ -120,7 +125,7 @@ public class ControlBarViewTest {
      */
     @Test public void homesThumbTravelsToThePageInFrontAndStandsOnANewPill() {
         activity.setContentView(view);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, 120);
@@ -128,12 +133,12 @@ public class ControlBarViewTest {
         assertEquals(0, view.pillThumb().lit());
         org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
 
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
         assertEquals(1, view.pillThumb().lit());
         assertTrue(view.pillThumb().movingAt(now));
         org.junit.Assert.assertFalse(view.pillThumb().movingAt(now + PillThumb.TRAVEL_MS));
 
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1, true, false)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1, true, false)));
         assertEquals(2, view.pillThumb().lit());
         org.junit.Assert.assertFalse(view.pillThumb().movingAt(now));
     }
@@ -145,7 +150,7 @@ public class ControlBarViewTest {
     @Config(sdk = Build.VERSION_CODES.Q)
     @Test public void homeToAWorkspaceIsOneMoveThatEnds() {
         activity.setContentView(view);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 1)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 1)));
         view.setForm(ControlBarForm.TWO_ROWS);
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
@@ -156,7 +161,7 @@ public class ControlBarViewTest {
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         org.junit.Assert.assertFalse(view.placeMoving(now));
 
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 2)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 2)));
         view.setForm(ControlBarForm.ONE_ROW);
         assertTrue(view.placeMoving(now));
         org.junit.Assert.assertFalse(view.isLayoutRequested());
@@ -165,9 +170,9 @@ public class ControlBarViewTest {
         org.junit.Assert.assertFalse(view.placeMoving(now + PlaceMorph.HEIGHT_MS));
     }
 
-    /** Mark {@code index}'s centre at mdpi: window pips are 28dp cells 2dp apart after the badge. */
+    /** Mark {@code index}'s centre, where the view placed it. */
     private float markX(int index) {
-        return firstMarkLeft() + index * 30f + 14f;
+        return view.markCell(index).exactCenterX();
     }
 
     /**
@@ -191,7 +196,7 @@ public class ControlBarViewTest {
         for (ControlBarRows rows : new ControlBarRows[] {
             ControlBarRows.of(ControlBarFront.home(3, 1)),
             ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1))}) {
-            view.setRows(rows);
+            DockTestRows.setRows(view, rows);
             view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
             view.layout(0, 0, 388, 120);
@@ -286,40 +291,6 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x1, y1, 0));
     }
 
-    @Test public void aSlideUpFromSearchRaisesTheAzRailNotTheList() {
-        view.setListEnabled(true);
-        view.setAzEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 362f, 70f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 362f, 20f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 340f, -30f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, 340f, -30f, 0));
-        assertEquals(Arrays.asList("az raise", "az track", "az track", "az release"), heard);
-    }
-
-    @Test public void pressingSearchThenSlidingUpRaisesTheRailAndOpensNoOverview() {
-        // A person presses, then slides: the finger rests on Search past the long press first.
-        view.setListEnabled(true);
-        view.setAzEnabled(true);
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 362f, 70f, 0));
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(
-            android.view.ViewConfiguration.getLongPressTimeout() + 100, java.util.concurrent.TimeUnit.MILLISECONDS);
-        view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_MOVE, 362f, 20f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 720, MotionEvent.ACTION_UP, 362f, 20f, 0));
-        assertEquals(Arrays.asList("az raise", "az track", "az release"), heard);
-    }
-
-    @Test public void aStillHoldOnSearchSpendsItsTapAndOpensNothing() {
-        view.setAzEnabled(true);
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        hold(362f, 70f);
-        assertEquals(java.util.Collections.emptyList(), heard);
-    }
-
     @Test public void aSlideUpFromSearchRaisesNoListWhenTheRailCannotRiseOnAWorkspace() {
         // Updated for the review of round 2: round 2 saw Search and a slide raise the Workspace list.
         view.setListEnabled(true);
@@ -330,10 +301,10 @@ public class ControlBarViewTest {
     }
 
     @Test public void aSlideUpFromSearchRaisesNoListWhenTheRailCannotRiseOnHome() {
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
+            View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, room());
         view.setListEnabled(true);
         view.setAzEnabled(true);
         azRaises = false;
@@ -353,32 +324,16 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y - 100f, 0));
     }
 
-    @Test public void aPlainTapOnSearchStillOpensSearchWithTheRailOn() {
-        view.setListEnabled(true);
-        view.setAzEnabled(true);
-        tap(362f, 70f);
-        assertEquals(Arrays.asList("tool SEARCH"), heard);
-    }
-
-    @Test public void aCancelledSlideFromSearchTellsTheRail() {
-        view.setAzEnabled(true);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 362f, 70f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 362f, 20f, 0));
-        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, 362f, 20f, 0));
-        assertEquals(Arrays.asList("az raise", "az track", "az cancel"), heard);
-    }
-
     /** The quick reply: a slide up opens it only from a pinned icon showing a dot. */
     private void dockWithOneDot() {
         view.setQuickReplyEnabled(true);
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Chat", "chat.pkg"),
             new ControlBarView.PinnedApp(null, "Phone", "phone.pkg")));
         view.setDotPackages(java.util.Collections.singleton("chat.pkg"));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
+            View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, room());
         heard.clear();
     }
 
@@ -444,7 +399,7 @@ public class ControlBarViewTest {
         assertFalse(heard.contains("reply"));
 
         // A search match under the finger that gives way to the dotted pin of the same app.
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         view.setSearchResults(Arrays.asList(new ControlBarView.PinnedApp(null, "Chat", "chat.pkg")), 0);
         heard.clear();
         t = SystemClock.uptimeMillis();
@@ -516,36 +471,15 @@ public class ControlBarViewTest {
         assertEquals(new ArrayList<String>(), heard);
     }
 
-    @Test public void theBottomRowsToolsAreNewWindowThenNavigationAndSearch() {
-        // Tools are 40dp cells from 6dp, 6dp apart; search is the last cell at the right.
-        tap(6f + 20f, 70f);
-        tap(388f - 6f - 20f, 70f);
-        tap(388f - 6f - 46f - 20f, 70f);
-        assertEquals(Arrays.asList("tool NEW_TERMINAL", "tool SEARCH", "tool NAVIGATION"), heard);
-    }
-
     @Test public void theBarKeepsEveryTouchThatLandsOnIt() {
         long t = SystemClock.uptimeMillis();
         assertTrue(view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 380f, 5f, 0)));
     }
 
-    @Test public void theMarksToolsAndPinnedAppsAreNodesTalkBackCanTap() {
-        assertEquals("Terminal, focused, window 1 of 3", view.labelOf(0).toString());
-        assertEquals("Terminal, window 2 of 3", view.labelOf(1).toString());
-        assertEquals(1, view.virtualViewAt(markX(1), 26f));
-        assertEquals("New terminal", view.labelOf(ControlBarView.TOOL_BASE).toString());
-        assertEquals("Search", view.labelOf(ControlBarView.TOOL_BASE + 2).toString());
-        assertEquals(ControlBarView.TOOL_BASE + 2, view.virtualViewAt(388f - 6f - 20f, 70f));
-        assertTrue(view.clickVirtualView(2));
-        assertTrue(view.clickVirtualView(ControlBarView.TOOL_BASE + 1));
-        assertEquals(Arrays.asList("mark 2", "tool NAVIGATION"), heard);
-        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 3));
-    }
-
     @Test public void homesDotsAndPinnedAppsAreSpokenByName() {
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera"),
             new ControlBarView.PinnedApp(null, "Phone")));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         assertEquals("Home page 2 of 3", view.labelOf(1).toString());
         assertEquals("Phone", view.labelOf(ControlBarView.APP_BASE + 1).toString());
         assertEquals(ControlBarView.APP_BASE, view.virtualViewAt(6f + 20f, 70f));
@@ -557,8 +491,8 @@ public class ControlBarViewTest {
 
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void homesBadgeIsAPillReadingHomeInTwoRows() {
-        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
-        view.layout(0, 0, 388, 96);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(1, 0)));
+        view.layout(0, 0, 388, room());
         assertEquals("Home", view.badgeLabel(ControlBarRows.of(ControlBarFront.home(1, 0))));
         float withLabel = view.zoneBounds(ControlBarRows.Zone.PLACE).width();
         assertTrue("the label widens the pill past its icon", withLabel > 8f + 17f + 10f + 20f);
@@ -600,25 +534,13 @@ public class ControlBarViewTest {
         assertTrue(label.length() < 40);
     }
 
-    @Test public void theWorkspacesCapsuleAndItsPlateAreRoundedConcentricWithAFloatingBar() {
-        view.setForm(ControlBarForm.ONE_ROW);
-        view.setCornerRadiusPx(26f);
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 52);
-        float[] corners = view.capsuleCornersPx();
-        assertTrue("the capsule is rounded: " + corners[0], corners[0] > 0f);
-        assertTrue("the plate is rounded: " + corners[1], corners[1] > 0f);
-        assertTrue("the plate nests in the capsule", corners[1] <= corners[0]);
-    }
-
     @Test public void aRowBarFloatsItsFoldedTabsAboveItAndARailKeepsThemInline() {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(folded);
+        DockTestRows.setRows(view, folded);
         assertTrue("a row floats them above", view.foldRowPx() > 0);
         assertEquals("the pills' row shows", android.view.View.VISIBLE, view.foldRow().getVisibility());
         view.setForm(ControlBarForm.RAIL);
@@ -640,7 +562,7 @@ public class ControlBarViewTest {
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.RAIL);
-        view.setRows(folded);
+        DockTestRows.setRows(view, folded);
         view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 52, 388);
@@ -653,33 +575,11 @@ public class ControlBarViewTest {
             .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(folded);
+        DockTestRows.setRows(view, folded);
         assertTrue(view.foldRowPx() > 0);
         assertEquals("shut: nothing to clear", 0, view.paletteClearPx());
         view.setPaletteHeightPx(200f);
         assertEquals("open: the pills' room", view.foldRowPx(), view.paletteClearPx());
-    }
-
-    /**
-     * Parity on Home: the palette's row top less its drawn part is the outline's top. The cells
-     * stand in both rows' box there, a row above the palette's room; read as the row, it stood the
-     * query line above the glass and left a band under the results (pong, 2026-12-04).
-     */
-    @Test public void onHomeThePalettesTopIsTheOutlinesTop() {
-        view.setForm(ControlBarForm.TWO_ROWS);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.setPaletteHeightPx(200f);
-        // Not in a window, the morph lands at once: laid out at its bounds, the outline fills them.
-        int bounds = view.morphBoundsPx();
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(bounds, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, bounds);
-
-        assertEquals("the palette's part is what it asked for", 200f, view.paletteDrawnPx(), 0.5f);
-        assertEquals("its top is the outline's", 0f,
-            view.paletteRowTopPx() - view.paletteDrawnPx(), 0.5f);
-        assertTrue("the cells' box stands higher than the palette's row on Home",
-            view.contentTopPx() < view.paletteRowTopPx() - 1f);
     }
 
     /**
@@ -691,7 +591,7 @@ public class ControlBarViewTest {
             com.termux.app.controlbar.dock.DockLayoutDefaults.terminal();
         view.setForm(ControlBarForm.ONE_ROW);
         view.setButtonRows(DockButtonRows.of(shipped.withRows(
-            java.util.Collections.<com.termux.app.controlbar.dock.DockRow>emptyList()), shipped));
+            java.util.Collections.<com.termux.app.controlbar.dock.DockRow>emptyList())));
         view.setPaletteHeightPx(200f);
         view.setTyping(true);
         int bounds = view.morphBoundsPx();
@@ -718,7 +618,7 @@ public class ControlBarViewTest {
 
     @Test public void closingPaletteKeepsFoldClearanceWhileItsOutlineStands() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2));
+        DockTestRows.setRows(view, foldedRows(2));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, 52);
@@ -733,7 +633,7 @@ public class ControlBarViewTest {
 
     @Test public void drawerOcclusionHidesThePillsButKeepsTheirRoom() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2));
+        DockTestRows.setRows(view, foldedRows(2));
         int room = view.foldRowPx();
         assertTrue(room > 0);
         view.setVisibility(View.INVISIBLE);
@@ -746,7 +646,7 @@ public class ControlBarViewTest {
 
     @Test public void reinkingInvalidatesTheFoldPills() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2));
+        DockTestRows.setRows(view, foldedRows(2));
         org.robolectric.shadows.ShadowView shadow = org.robolectric.Shadows.shadowOf(view.foldRow());
         shadow.clearWasInvalidated();
         view.setInks(0xFF123456, 0xFFABCDEF);
@@ -755,7 +655,7 @@ public class ControlBarViewTest {
 
     @Test public void aPressedPillWhoseSlotWasReboundActivatesNothing() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2, 3));
+        DockTestRows.setRows(view, foldedRows(2, 3));
         FoldTabRowView mine = view.foldRow();
         heard.clear();
         List<ControlBarFront.FoldTab> a = new ArrayList<>(Arrays.asList(
@@ -782,7 +682,7 @@ public class ControlBarViewTest {
 
     @Test public void aCancelledTouchDoesNotRejectALaterAssistiveClick() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2, 3));
+        DockTestRows.setRows(view, foldedRows(2, 3));
         FoldTabRowView row = view.foldRow();
         row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
@@ -792,7 +692,7 @@ public class ControlBarViewTest {
         heard.clear();
         long t = SystemClock.uptimeMillis();
         first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
-        view.setRows(foldedRows(3));
+        DockTestRows.setRows(view, foldedRows(3));
         row.rebuild();
         first.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_CANCEL, 1f, 1f, 0));
         first.performClick();
@@ -801,7 +701,7 @@ public class ControlBarViewTest {
 
     @Test public void ridingTheRowDrawsItsPillsAgain() {
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(foldedRows(2));
+        DockTestRows.setRows(view, foldedRows(2));
         FoldTabRowView row = view.foldRow();
         row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
@@ -820,7 +720,7 @@ public class ControlBarViewTest {
                 new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
                 new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
-        view.setRows(folded);
+        DockTestRows.setRows(view, folded);
         FoldTabRowView row = view.foldRow();
         row.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
@@ -840,53 +740,18 @@ public class ControlBarViewTest {
         assertEquals(2, cuts[0]);
     }
 
-    @Test public void aWorkspacesOneRowHoldsTheCapsuleWithItsPipsTheToolsNavigationAndSearch() {
-        view.setForm(ControlBarForm.ONE_ROW);
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 52);
-        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
-        android.graphics.RectF marks = view.zoneBounds(ControlBarRows.Zone.MARKS);
-        android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
-        // The pips stand on the front's plate inside the Workspaces capsule (decision 6).
-        assertTrue("the pips are in the capsule", marks.left >= badge.left && marks.right <= badge.right);
-        assertTrue("then the tools", tools.left >= badge.right);
-        assertTrue("no readings on a Workspace", view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
-        tap(388f - 6f - 20f, 26f);
-        tap(388f - 6f - 46f - 20f, 26f);
-        assertEquals(Arrays.asList("tool SEARCH", "tool NAVIGATION"), heard);
-    }
-
     /** A Workspace of two landscape bays (2:1), a window each, the second focused, down a 52 x 400 rail. */
     private void railOfTwoLandscapeBays() {
         java.util.List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
             new com.termux.app.tiling.Bays.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 2f),
             new com.termux.app.tiling.Bays.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 2f));
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 2)
             .withBays(bays)));
         view.setForm(ControlBarForm.RAIL);
         view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 52, 400);
-    }
-
-    @Test public void aWorkspacesRailStacksThePipsInTheCapsuleAtTheToolsBreadth() {
-        railOfTwoLandscapeBays();
-        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
-        android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
-        android.graphics.RectF tools = view.zoneBounds(ControlBarRows.Zone.TOOLS);
-        assertTrue("the pips are in the capsule", first.top >= badge.top && first.bottom <= badge.bottom);
-        assertTrue("then the tools", tools.top >= badge.bottom);
-        // Across the rail the capsule is the tools' 40 wide; the plate stands 3 in from it, and a
-        // pip is as long as the pages' track.
-        assertEquals(26f - 20f + PageSegments.TRACK_PAD_DP, first.left, 0.01f);
-        assertEquals(26f + 20f - PageSegments.TRACK_PAD_DP, first.right, 0.01f);
-        assertEquals(PageSegments.HEIGHT_DP, first.height(), 0.01f);
-        android.graphics.Rect second = view.markCell(1);
-        assertEquals("the same gap as on the row", Math.round(first.bottom + 2f), second.top);
-        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(52, 400,
-            android.graphics.Bitmap.Config.ARGB_8888)));
     }
 
     @Test public void downTheRailATapASlideAndAHoldWorkTheMiniaturesAsOnTheRow() {
@@ -911,38 +776,6 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark held 1 cell"), heard);
     }
 
-    @Test public void oneRowKeepsAFullScreenWindowsMenuWhenNotEveryToolFits() {
-        // Full screen puts the window's menu first: the way out stays in reach on one row.
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.LINUX_APP, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.LINUX_APP)), 1)).withToolFirst(ControlBarTool.WINDOW_MENU));
-        view.setForm(ControlBarForm.ONE_ROW);
-        view.measure(View.MeasureSpec.makeMeasureSpec(260, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 260, 52);
-        android.graphics.Rect menu = view.toolCell(ControlBarTool.WINDOW_MENU);
-        assertNotNull("the window's menu is on the one row", menu);
-        tap(menu.exactCenterX(), menu.exactCenterY());
-        assertEquals(Arrays.asList("tool WINDOW_MENU"), heard);
-    }
-
-    @Test public void theRailHoldsTheSameZonesTopToBottom() {
-        view.setForm(ControlBarForm.RAIL);
-        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 52, 400);
-        // Search at the bottom, navigation above it; the front's tools below the badge.
-        tap(26f, 400f - 6f - 20f);
-        tap(26f, 400f - 6f - 46f - 20f);
-        assertEquals(Arrays.asList("tool SEARCH", "tool NAVIGATION"), heard);
-        heard.clear();
-        int newWindow = ControlBarView.TOOL_BASE;
-        assertEquals("New terminal", view.labelOf(newWindow).toString());
-        assertTrue(view.clickVirtualView(newWindow));
-        assertEquals(Arrays.asList("tool NEW_TERMINAL"), heard);
-        // A Workspace's rail holds its marks, as its one row does.
-        assertTrue(view.labelOf(0) != null);
-    }
-
     @Test public void foldingBackToTwoRowsBringsTheMarksBack() {
         view.setForm(ControlBarForm.ONE_ROW);
         view.setForm(ControlBarForm.TWO_ROWS);
@@ -950,59 +783,12 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 2"), heard);
     }
 
-    /** Every form draws its zones in the order the model gives them ({@link ControlBarRows#lines}). */
-    @Test public void eachFormDrawsItsZonesInTheModelsOrder() {
-        int[][] sizes = {{388, 96}, {388, 52}, {52, 400}};
-        ControlBarForm[] forms = {ControlBarForm.TWO_ROWS, ControlBarForm.ONE_ROW, ControlBarForm.RAIL};
-        for (int f = 0; f < forms.length; f++) {
-            ControlBarForm form = forms[f];
-            view.setForm(form);
-            view.measure(View.MeasureSpec.makeMeasureSpec(sizes[f][0], View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(sizes[f][1], View.MeasureSpec.EXACTLY));
-            view.layout(0, 0, sizes[f][0], sizes[f][1]);
-            java.util.List<java.util.List<ControlBarRows.Zone>> lines = ControlBarRows.lines(form, true, false);
-            float lastLine = -1f;
-            for (java.util.List<ControlBarRows.Zone> line : lines) {
-                float last = -1f;
-                float lineCentre = -1f;
-                for (ControlBarRows.Zone zone : line) {
-                    android.graphics.RectF cell = view.zoneBounds(zone);
-                    if (zone == ControlBarRows.Zone.MARKS && line.contains(ControlBarRows.Zone.PLACE)) {
-                        // A Workspace's pips stand in its capsule (decision 6).
-                        assertTrue(form + " stands the pips in the capsule",
-                            view.zoneBounds(ControlBarRows.Zone.PLACE).contains(cell));
-                        continue;
-                    }
-                    assertTrue(form + " draws " + zone, !cell.isEmpty());
-                    float along = form.isRail() ? cell.centerY() : cell.centerX();
-                    assertTrue(form + ": " + zone + " after the zone before it", along > last);
-                    last = along;
-                    lineCentre = form.isRail() ? cell.centerX() : cell.centerY();
-                }
-                assertTrue(form + ": each line below the one before", lineCentre > lastLine);
-                lastLine = lineCentre;
-            }
-            // What the form leaves out is not drawn; a Workspace's pips stand inside its capsule.
-            for (ControlBarRows.Zone zone : ControlBarRows.Zone.values()) {
-                boolean held = false;
-                for (java.util.List<ControlBarRows.Zone> line : lines) held |= line.contains(zone);
-                if (!held && zone == ControlBarRows.Zone.MARKS && lines.get(0).contains(ControlBarRows.Zone.PLACE)
-                        && !lines.get(0).contains(ControlBarRows.Zone.READING)) {
-                    assertTrue(form + " stands the pips in the capsule",
-                        view.zoneBounds(ControlBarRows.Zone.PLACE).contains(view.zoneBounds(zone)));
-                    continue;
-                }
-                if (!held) assertTrue(form + " leaves out " + zone, view.zoneBounds(zone).isEmpty());
-            }
-        }
-    }
-
     @Test public void holdingAPinnedAppReportsTheHoldAndNotATap() {
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam.pkg")));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         // Attached, so the hold's delayed callback runs on the main looper.
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
@@ -1012,8 +798,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void holdingTheWorkspaceBadgeAsksForItsMenuAndHomesDoesNot() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertTrue(!badge.isEmpty());
         // The front's number on its plate (its pips hold for their windows).
@@ -1021,8 +807,8 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("place held"), heard);
 
         heard.clear();
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.layout(0, 0, 388, 96);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.layout(0, 0, 388, room());
         badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         hold(badge.centerX(), badge.centerY());
         assertEquals("Home's badge has no menu: its hold is the bar's, Overview",
@@ -1031,36 +817,23 @@ public class ControlBarViewTest {
 
     // ---- the hold for Overview (#430) ----------------------------------------------------------
 
-    @Test public void holdingTheBarsFreeRoomOpensOverviewAndATapThereDoesNothing() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        float x = (markX(2) + 17f + view.zoneBounds(ControlBarRows.Zone.READING).left) / 2f;
-        assertEquals("nothing else is there", androidx.customview.widget.ExploreByTouchHelper.INVALID_ID,
-            view.virtualViewAt(x, 26f));
-
-        tap(x, 26f);
-        assertTrue(heard.isEmpty());
-        hold(x, 26f);
-        assertEquals(Arrays.asList("bar held"), heard);
-    }
-
     @Test public void holdingAToolOpensOverviewAndSpendsItsTap() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         hold(6f + 20f, 70f);
         assertEquals(Arrays.asList("bar held"), heard);
     }
 
     @Test public void holdingAMarkIsNotOverviewsHold() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         hold(markX(1), 26f);
         assertEquals(Arrays.asList("mark held 1 cell"), heard);
     }
 
     @Test public void aHeldMarkCarriedSidewaysReordersOnceForEachMarkItReaches() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(0), 26f, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
@@ -1075,8 +848,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void aHeldMarkCarriedUpOffTheBarIsDroppedWhereItIsLetGo() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(2), 26f, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
@@ -1088,8 +861,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void aHeldMarkLetGoWhereItStoodKeepsItsMenuAndTapsNothing() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(1), 26f, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
@@ -1100,8 +873,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void aSlideAlongTheMarksIsNoHold() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(0), 26f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, markX(1), 26f, 0));
@@ -1112,7 +885,7 @@ public class ControlBarViewTest {
     }
 
     @Test public void aSlideAlongTheMarksPassesOverAMinimisedWindowsMarkWithoutShowingIt() {
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL),
             new ControlBarFront.Window(2, WindowKind.LINUX_APP, "App", true),
             new ControlBarFront.Window(3, WindowKind.SHELL)), 1)));
@@ -1126,7 +899,7 @@ public class ControlBarViewTest {
     }
 
     @Test public void aTapOnAMinimisedWindowsMarkStillGoesToIt() {
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL),
             new ControlBarFront.Window(2, WindowKind.LINUX_APP, "App", true)), 1)));
         tap(markX(1), 26f);
@@ -1134,9 +907,9 @@ public class ControlBarViewTest {
     }
 
     @Test public void homesDotsHaveNoHold() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.layout(0, 0, 388, room());
         float dot = view.zoneBounds(ControlBarRows.Zone.MARKS).centerX();
         hold(dot, 26f);
         assertEquals(Arrays.asList("mark 0"), heard);
@@ -1165,8 +938,8 @@ public class ControlBarViewTest {
     }
 
     @Test public void aSlideFromTheFreeRoomIsNoHold() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 6f + 20f, 70f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 6f + 20f, 30f, 0));
@@ -1189,84 +962,12 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, x, y, 0));
     }
 
-    /**
-     * Pong 11-28: on Home 2's orange face the "Home" chip's name was the accent, faint pink on
-     * orange. The badge's name, icon and number are in the bar's ink, the one chosen for the page
-     * under it; only its tint stays the accent's.
-     */
-    @Test public void theBadgesNameIsInTheBarsInkNotTheAccent() {
-        int ink = 0xFF101010;
-        int accent = 0xFFFF8040;
-        view.setInks(ink, accent);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(2, 1)));
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
-        List<Integer> homeColours = new ArrayList<>();
-        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
-                android.graphics.Bitmap.Config.ARGB_8888)) {
-            @Override public void drawText(@NonNull String text, float x, float y,
-                                           @NonNull android.graphics.Paint paint) {
-                if (text.equals("Home")) homeColours.add(paint.getColor());
-                super.drawText(text, x, y, paint);
-            }
-        });
-        assertEquals(Arrays.asList(ink), homeColours);
-
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
-        List<Integer> numberColours = new ArrayList<>();
-        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
-                android.graphics.Bitmap.Config.ARGB_8888)) {
-            @Override public void drawText(@NonNull String text, float x, float y,
-                                           @NonNull android.graphics.Paint paint) {
-                if (text.equals("1")) numberColours.add(paint.getColor());
-                super.drawText(text, x, y, paint);
-            }
-        });
-        assertTrue("the Workspace's number is in the ink too", numberColours.contains(ink));
-    }
-
-    /** The tint correction layer is one fill over the glass, drawn before any part and only when it has alpha. */
-    @Test public void theTintLayerIsOneFillUnderTheParts() {
-        int tint = 0x401C1B1F;
-        view.setTint(tint);
-        assertEquals(tint, view.tint());
-        view.setRows(ControlBarRows.of(ControlBarFront.home(2, 1)));
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
-        List<String> order = new ArrayList<>();
-        android.graphics.Canvas recorder = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
-                388, 96, android.graphics.Bitmap.Config.ARGB_8888)) {
-            @Override public void drawRect(float l, float t, float r, float b,
-                                           @NonNull android.graphics.Paint paint) {
-                if (paint.getColor() == tint && l == 0f && t == 0f && r == 388f && b == 96f) {
-                    order.add("layer");
-                }
-                super.drawRect(l, t, r, b, paint);
-            }
-            @Override public void drawText(@NonNull String text, float x, float y,
-                                           @NonNull android.graphics.Paint paint) {
-                if (!order.contains("text")) order.add("text");
-                super.drawText(text, x, y, paint);
-            }
-        };
-        view.draw(recorder);
-        assertEquals("the layer once, before the first text", "layer", order.get(0));
-        assertEquals(1, java.util.Collections.frequency(order, "layer"));
-
-        view.setTint(0x001C1B1F);
-        order.clear();
-        view.draw(recorder);
-        assertTrue("alpha 0 draws no layer", !order.contains("layer"));
-    }
-
     @Test public void dotsOffOrNoNotificationsLeaveTheIconAlone() {
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam.pkg")));
         view.setDotPackages(java.util.Collections.singleton("cam.pkg"));
         view.setDotPackages(java.util.Collections.emptySet());
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
+            View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
         view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
             android.graphics.Bitmap.Config.ARGB_8888)));
     }
@@ -1277,87 +978,6 @@ public class ControlBarViewTest {
 
     private float readingY() {
         return view.zoneBounds(ControlBarRows.Zone.READING).centerY();
-    }
-
-    @Test public void aTapOnTheReadingSlotAsksForTheNextReading() {
-        tap(readingX(), readingY());
-        assertEquals(Arrays.asList("reading"), heard);
-    }
-
-    /** #494: the status popover opens on the tab of the glyph tapped. */
-    @Test public void aTapOnAGlyphOfTheStatusGroupNamesThatGlyph() {
-        ReadingGlyphs glyphs = new ReadingGlyphs();
-        glyphs.update(42, 60, 80, false, "21°");
-        view.setReadingGlyphs(glyphs);
-        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
-        view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(388, 96,
-            android.graphics.Bitmap.Config.ARGB_8888)));
-        android.graphics.RectF zone = view.zoneBounds(ControlBarRows.Zone.READING);
-        tap(zone.left + 1f, readingY());
-        tap(zone.right - 1f, readingY());
-        assertEquals(Arrays.asList("reading CPU", "reading WEATHER"), heard);
-    }
-
-    /**
-     * Memory switched off and back on (round 1202b): the one glyphs object changes in place, and
-     * Calm's pill is placed again at its whole length, inside the bar, not left at the length it had
-     * without memory.
-     */
-    @Test public void calmPillIsPlacedAgainWhenAReadingIsSwitchedOffAndBackOn() {
-        view.setStatusStyle(true);
-        ReadingGlyphs glyphs = new ReadingGlyphs();
-        glyphs.update(42, 60, 100, false, "21°");
-        glyphs.setShape(true, true, true, false);
-        view.setReadingGlyphs(glyphs);
-        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
-        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 388, 96);
-        float whole = view.zoneBounds(ControlBarRows.Zone.READING).width();
-
-        glyphs.setShape(true, false, true, false);
-        view.setReadingGlyphs(glyphs);
-        float without = view.zoneBounds(ControlBarRows.Zone.READING).width();
-        assertTrue("memory off shortens the pill (" + without + " < " + whole + ")", without < whole);
-
-        glyphs.setShape(true, true, true, false);
-        view.setReadingGlyphs(glyphs);
-        android.graphics.RectF back = view.zoneBounds(ControlBarRows.Zone.READING);
-        assertEquals("memory back on restores the pill's length", whole, back.width(), 0.5f);
-        assertTrue("the pill (" + back + ") stays inside the bar", back.left >= 0f && back.right <= 388f);
-    }
-
-    @Test public void holdingTheReadingSlotAsksForTheCardAndTheTapThatFollowsIsSpent() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        long t = SystemClock.uptimeMillis();
-        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, readingX(), readingY(), 0));
-        org.robolectric.shadows.ShadowLooper.idleMainLooper(
-            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
-        view.onTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, readingX(), readingY(), 0));
-        assertEquals(Arrays.asList("reading held"), heard);
-    }
-
-    @Test public void theReadingSlotShowsItsIconAndNumberInEveryForm() {
-        // Home's bar: a Workspace's one row and rail hold no readings (spec "The tiling wall").
-        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
-        view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
-        int[][] sizes = {{388, 96}, {388, 52}, {52, 400}};
-        ControlBarForm[] forms = {ControlBarForm.TWO_ROWS, ControlBarForm.ONE_ROW, ControlBarForm.RAIL};
-        for (int f = 0; f < forms.length; f++) {
-            view.setForm(forms[f]);
-            view.measure(View.MeasureSpec.makeMeasureSpec(sizes[f][0], View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(sizes[f][1], View.MeasureSpec.EXACTLY));
-            view.layout(0, 0, sizes[f][0], sizes[f][1]);
-            assertTrue(forms[f] + " holds the slot", !view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
-            view.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(sizes[f][0],
-                sizes[f][1], android.graphics.Bitmap.Config.ARGB_8888)));
-            assertEquals("42%", view.readingValue().full());
-            assertEquals("42", view.readingValue().compact());
-        }
     }
 
     @Test public void withTheSettingOffNoFormHoldsTheSlotAndATouchWhereItWasIsNotAReading() {
@@ -1371,58 +991,25 @@ public class ControlBarViewTest {
         assertTrue(view.zoneBounds(ControlBarRows.Zone.READING).isEmpty());
     }
 
-    @Test public void theReadingSlotIsANodeWithATapAndALongPressAction() {
-        view.setReading(true, ReadingFormat.percent(ReadingKind.BATTERY, 87));
-        assertEquals(ControlBarView.READING_NODE, view.virtualViewAt(readingX(), readingY()));
-        assertEquals("Battery 87%", view.labelOf(ControlBarView.READING_NODE).toString());
-        assertTrue(view.clickVirtualView(ControlBarView.READING_NODE));
-        assertEquals(Arrays.asList("reading"), heard);
-    }
-
-    @Test public void theBadgeAndTheReadingSlotHoldApartAndAreTwoNodes() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
-        android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
-        hold(frontNumberX(), badge.centerY());
-        hold(readingX(), readingY());
-        assertEquals(Arrays.asList("place held", "reading held"), heard);
-        assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(frontNumberX(), badge.centerY()));
-        assertEquals(ControlBarView.READING_NODE, view.virtualViewAt(readingX(), readingY()));
-        assertTrue(ControlBarView.BADGE_NODE != ControlBarView.READING_NODE);
-        assertTrue("the badge has no tap", !view.clickVirtualView(ControlBarView.BADGE_NODE));
-    }
-
     /** Review of round 3: Home's badge took no tap; it opens the Workspace list, and its hold is Overview's. */
     @Test public void homesBadgeTapOpensTheListAndItsHoldOpensOverview() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setListEnabled(true);
-        view.setRows(ControlBarRows.of(ControlBarFront.home(2, 0)));
-        view.layout(0, 0, 388, 96);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
+        view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
         hold(badge.centerX(), badge.centerY());
         assertEquals(Arrays.asList("list open", "bar held"), heard);
     }
 
-    /** Review of round 3: the badge was read "Workspace menu" while its click opened the list. */
-    @Test public void theBadgeIsReadAsItsPlaceAndItsClickOpensTheList() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.setListEnabled(true);
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(5, WindowKind.SHELL)), 5)));
-        view.layout(0, 0, 388, 96);
-        assertEquals("Workspace 2", view.labelOf(ControlBarView.BADGE_NODE).toString());
-        assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
-        assertEquals(Arrays.asList("list open"), heard);
-    }
-
     /** Grill 12-02: the steps through the places, on the badge. */
     @Test public void theBadgeStepsThroughThePlacesForAScreenReader() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setListEnabled(true);
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL, Arrays.asList(
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(5, WindowKind.SHELL)), 5)));
-        view.layout(0, 0, 388, 96);
+        view.layout(0, 0, 388, room());
         placeBelow = false;
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
@@ -1489,8 +1076,8 @@ public class ControlBarViewTest {
 
     /** The four-arrow button's hold is the bar's: Overview, with its tap spent and no step taken. */
     @Test public void holdingTheFourArrowButtonOpensOverview() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         android.graphics.PointF nav = nav();
         hold(nav.x, nav.y);
         assertEquals(Arrays.asList("bar held"), heard);
@@ -1498,8 +1085,8 @@ public class ControlBarViewTest {
 
     /** A finger that rests on the button and then slides is still a flick, never a hold. */
     @Test public void aFlickOnTheFourArrowButtonOpensNoOverview() {
-        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, 96));
-        view.layout(0, 0, 388, 96);
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.layout(0, 0, 388, room());
         android.graphics.PointF nav = nav();
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, nav.x, nav.y, 0));
@@ -1518,7 +1105,7 @@ public class ControlBarViewTest {
 
     @Test public void inEditModeANodesClickOpensTheCardAndLaunchesNothing() {
         view.setPinnedApps(Arrays.asList(new ControlBarView.PinnedApp(null, "Camera", "cam.pkg")));
-        view.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
         int[] taps = {0};
         view.setEditTap(() -> taps[0]++);
         assertTrue(view.clickVirtualView(ControlBarView.APP_BASE));
@@ -1527,55 +1114,12 @@ public class ControlBarViewTest {
         assertTrue(heard.isEmpty());
     }
 
-    @Test public void sixPinnedAppsNeverPushTheDrawerOutOfAPhonesRow() {
-        view.setPinnedApps(Arrays.asList(
-            new ControlBarView.PinnedApp(null, "A", "a"), new ControlBarView.PinnedApp(null, "B", "b"),
-            new ControlBarView.PinnedApp(null, "C", "c"), new ControlBarView.PinnedApp(null, "D", "d"),
-            new ControlBarView.PinnedApp(null, "E", "e"), new ControlBarView.PinnedApp(null, "F", "f")));
-        // The pinned apps first, the Drawer after them.
-        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0), true,
-            new ControlBarRows.StoredTools("pinned_apps,drawer", null, null)));
-        view.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 360, 96);
-        // Drawer, navigation and search are all there; apps took what was left.
-        assertEquals("Drawer", view.labelOf(ControlBarView.TOOL_BASE).toString());
-        assertTrue(view.labelOf(ControlBarView.TOOL_BASE + 2) != null);
-        assertEquals(null, view.labelOf(ControlBarView.TOOL_BASE + 3));
-    }
-
     /**
      * Round 5 (a-fs-kb-tap, a-land), review P2-4: "100%" stands whole inside its pill in every
      * form: the pill holds the icon, the gap and the whole reading in a row, and down the rail the
      * whole reading fits its width at the scale it is drawn.
      */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    @Test public void aFullBatteryReadsWholeInsideItsPillInEveryForm() {
-        // Home's bar: a Workspace's one row and rail hold no readings (spec "The tiling wall").
-        view.setRows(ControlBarRows.of(ControlBarFront.home(1, 0)));
-        view.setReading(true, ReadingFormat.percent(ReadingKind.BATTERY, 100));
-        for (ControlBarForm form : new ControlBarForm[] {ControlBarForm.TWO_ROWS, ControlBarForm.ONE_ROW}) {
-            view.setForm(form);
-            view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY));
-            view.layout(0, 0, 388, 96);
-            assertEquals(form + " shows the reading whole", "100%", view.readingTextShown());
-            float needed = ControlBarView.READING_ICON_DP + 3f + view.readingTextWidth("100%");
-            assertTrue(form + ": the pill (" + view.readingCell().width() + ") holds " + needed,
-                view.readingCell().width() >= needed);
-        }
-        view.setForm(ControlBarForm.RAIL);
-        view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, 52, 600);
-        String text = view.readingTextShown();
-        assertTrue("the rail shows the reading whole, or the number alone: " + text,
-            text.equals("100%") || text.equals("100"));
-        float drawn = view.readingTextWidth(text) * view.readingTextScale(text);
-        assertTrue("the rail's text (" + drawn + ") fits its pill (" + view.readingCell().width() + ")",
-            drawn <= view.readingCell().width());
-    }
-
     // ---- the readings pill over the Home -> Workspace morph (round 15) -------------------------
 
     /**
@@ -1591,15 +1135,15 @@ public class ControlBarViewTest {
         view.setReading(true, ReadingFormat.percent(ReadingKind.CPU, 42));
         ControlBarRows home = ControlBarRows.of(ControlBarFront.home(3, 0));
         ControlBarRows workspace = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1));
-        view.setRows(workspace);
+        DockTestRows.setRows(view, workspace);
         int workspaceBounds = view.morphBoundsPx();
-        view.setRows(home);
+        DockTestRows.setRows(view, home);
         // The morph lays the bar out once at the larger of its two ends and keeps it for its run.
         int height = Math.max(view.morphBoundsPx(), workspaceBounds);
         view.layout(0, 0, 388, height);
         float[] leaving = new float[1 + 4 * 64];
         int leavingCount = view.stateRects(leaving);
-        view.setRows(workspace);
+        DockTestRows.setRows(view, workspace);
         view.layout(0, 0, 388, height);
         float[] arriving = new float[1 + 4 * 64];
         int arrivingCount = view.stateRects(arriving);

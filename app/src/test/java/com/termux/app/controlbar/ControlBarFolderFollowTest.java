@@ -51,6 +51,7 @@ public class ControlBarFolderFollowTest {
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(bar);
         bar.setDeckHost(deckHost);
         view = (ControlBarView) bar.view();
         List<ControlBarView.PinnedApp> pins = new ArrayList<>();

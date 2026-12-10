@@ -121,19 +121,6 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aWorkspacesRailHoldsWhatItsOneRowHoldsFromTopToBottom() {
-        assertEquals(ControlBarRows.lines(ControlBarForm.ONE_ROW, true, false),
-            ControlBarRows.lines(ControlBarForm.RAIL, true, false));
-        // The window pips stand in the Workspaces capsule (the place), not a row of their own.
-        assertTrue(ControlBarRows.lines(ControlBarForm.RAIL, true, false).get(0)
-            .contains(ControlBarRows.Zone.PLACE));
-        assertFalse(ControlBarRows.lines(ControlBarForm.RAIL, true, false).get(0)
-            .contains(ControlBarRows.Zone.MARKS));
-        assertFalse("Home's rail is unchanged", ControlBarRows.lines(ControlBarForm.RAIL, true, true).get(0)
-            .contains(ControlBarRows.Zone.MARKS));
-    }
-
-    @Test
     public void aWorkspacesPipsFollowItsBaysAndPointAtTheirTiles() {
         com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
