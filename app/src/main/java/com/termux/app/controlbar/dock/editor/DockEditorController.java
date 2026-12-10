@@ -747,10 +747,11 @@ public final class DockEditorController {
     public boolean moveRow(int from, int to) {
         if (from == to) return true;
         boolean itemsSelected = !mSelection.items.isEmpty();
-        boolean done = step(DockEdit.moveRow(layouts(), mKind, from, to), null, movedRow(from, to));
+        IntUnaryOperator rows = DockEdit.rowsAfterMove(layout(), from, to);
+        boolean done = step(DockEdit.moveRow(layouts(), mKind, from, to), null, rows);
         if (done && !itemsSelected) {
-            // Moving a row by its handle leaves that row selected.
-            mSelection = Selection.row(to);
+            // Moving a row by its handle leaves that row selected, wherever it went.
+            mSelection = Selection.row(rows.applyAsInt(from));
             refresh();
         }
         return done;
@@ -1457,7 +1458,9 @@ public final class DockEditorController {
     /** The Row card's "Shows". */
     public void setShow(@NonNull DockRow.Show show) {
         if (mSelection.row < 0) return;
-        step(DockEdit.setShow(layouts(), mKind, mSelection.row, show), null);
+        // Going on top or coming down moves the row: the selection follows it.
+        step(DockEdit.setShow(layouts(), mKind, mSelection.row, show), null,
+            DockEdit.rowsAfterShow(layout(), mSelection.row, show));
     }
 
     /** The Row card's "On every page". */
@@ -1654,16 +1657,6 @@ public final class DockEditorController {
     /** Row {@code removed} went: later rows moved up one. */
     private static IntUnaryOperator removedRow(int removed) {
         return row -> row == removed ? -1 : row > removed ? row - 1 : row;
-    }
-
-    /** Row {@code from} moved to {@code to}: the rows between shifted the other way. */
-    private static IntUnaryOperator movedRow(int from, int to) {
-        return row -> {
-            if (row == from) return to;
-            if (from < to && row > from && row <= to) return row - 1;
-            if (from > to && row >= to && row < from) return row + 1;
-            return row;
-        };
     }
 
     /** The selection with its row indexes mapped; gone when a row it names is. */

@@ -965,6 +965,62 @@ public final class DockEdit {
         return check(layouts.with(kind, layout.withRows(rows)), null);
     }
 
+    /**
+     * Where each row index of {@code layout} goes when {@link #moveRow} moves row {@code from} to
+     * {@code to} (-1: gone), so a selection follows its row. A move onto or off the top swaps.
+     */
+    @NonNull
+    public static java.util.function.IntUnaryOperator rowsAfterMove(@NonNull DockLayout layout, int from, int to) {
+        int size = layout.rows().size();
+        if (from < 0 || to < 0 || from >= size || to >= size || from == to) return row -> row;
+        if (layout.rows().get(to).isTop()) return rowsAfterTop(layout, from);
+        if (layout.rows().get(from).isTop()) return rowsAfterDown(layout, to);
+        return row -> {
+            if (row == from) return to;
+            if (from < to && row > from && row <= to) return row - 1;
+            if (from > to && row >= to && row < from) return row + 1;
+            return row;
+        };
+    }
+
+    /** Where each row index goes when {@link #setShow} gives row {@code row} {@code show} (-1: gone). */
+    @NonNull
+    public static java.util.function.IntUnaryOperator rowsAfterShow(@NonNull DockLayout layout, int row,
+                                                                     @NonNull DockRow.Show show) {
+        if (row < 0 || row >= layout.rows().size() || layout.rows().get(row).show() == show) return r -> r;
+        if (show == DockRow.Show.TOP) return rowsAfterTop(layout, row);
+        if (layout.rows().get(row).isTop()) return rowsAfterDown(layout, dockEnd(layout));
+        return r -> r;
+    }
+
+    /** {@link #toTop}'s indexes: a swap with the top row, or, when that is bare, the row going last and the top gone. */
+    @NonNull
+    private static java.util.function.IntUnaryOperator rowsAfterTop(@NonNull DockLayout layout, int from) {
+        int top = StatusItems.topIndex(layout);
+        int last = layout.rows().size() - 1;
+        if (top >= 0 && !isBare(layout.rows().get(top))) {
+            return row -> row == from ? top : row == top ? from : row;
+        }
+        return row -> {
+            if (row == from) return top >= 0 ? last - 1 : last;
+            if (row == top) return -1;
+            int shift = (row > from ? 1 : 0) + (top >= 0 && row > top ? 1 : 0);
+            return row - shift;
+        };
+    }
+
+    /** {@link #fromTop}'s indexes: the top row lands at {@code to}, and a new empty top row goes last. */
+    @NonNull
+    private static java.util.function.IntUnaryOperator rowsAfterDown(@NonNull DockLayout layout, int to) {
+        int top = StatusItems.topIndex(layout);
+        int at = Math.min(to, layout.rows().size() - 1);
+        return row -> {
+            if (row == top) return at;
+            int left = row > top ? row - 1 : row;
+            return left >= at ? left + 1 : left;
+        };
+    }
+
     /** Where a row coming down from the top lands: after the Dock's last row, above the A-Z strip. */
     private static int dockEnd(@NonNull DockLayout layout) {
         List<DockRow> rows = layout.rows();

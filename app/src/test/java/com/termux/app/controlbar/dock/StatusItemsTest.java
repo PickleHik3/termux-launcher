@@ -203,6 +203,50 @@ public class StatusItemsTest {
         assertEquals(top, StatusItems.topIndex(removed.layouts().of(kind)));
     }
 
+    /** The row maps the editor follows its selection by say where each row went, for every move on and off the top. */
+    @Test
+    public void theRowMapsMatchWhereRowsWentOnAndOffTheTop() {
+        DockLayoutKind kind = DockLayoutKind.HOME;
+        DockLayouts full = withKeysRow();
+        DockLayouts bare = com.termux.app.controlbar.dock.edit.DockEdit.removeRow(full, kind,
+            StatusItems.topIndex(full.of(kind))).layouts();
+        for (DockLayouts layouts : Arrays.asList(full, bare)) {
+            DockLayout before = layouts.of(kind);
+            int top = StatusItems.topIndex(before);
+            for (int from = 0; from < before.rows().size(); from++) {
+                for (int to = 0; to < before.rows().size(); to++) {
+                    com.termux.app.controlbar.dock.edit.DockEdit.Result moved =
+                        com.termux.app.controlbar.dock.edit.DockEdit.moveRow(layouts, kind, from, to);
+                    if (moved.isOk()) {
+                        assertRowsWent(before, moved.layouts().of(kind),
+                            com.termux.app.controlbar.dock.edit.DockEdit.rowsAfterMove(before, from, to));
+                    }
+                }
+                for (DockRow.Show show : DockRow.Show.values()) {
+                    com.termux.app.controlbar.dock.edit.DockEdit.Result shown =
+                        com.termux.app.controlbar.dock.edit.DockEdit.setShow(layouts, kind, from, show);
+                    if (shown.isOk()) {
+                        assertRowsWent(before, shown.layouts().of(kind),
+                            com.termux.app.controlbar.dock.edit.DockEdit.rowsAfterShow(before, from, show));
+                    }
+                }
+            }
+            assertTrue(top >= 0);
+        }
+    }
+
+    private static void assertRowsWent(DockLayout before, DockLayout after, java.util.function.IntUnaryOperator map) {
+        for (int r = 0; r < before.rows().size(); r++) {
+            int to = map.applyAsInt(r);
+            DockRow was = before.rows().get(r);
+            if (to < 0) {
+                assertTrue("only a bare row goes: " + r, was.isEmpty());
+                continue;
+            }
+            assertEquals("row " + r + " -> " + to, was.pages(), after.rows().get(to).pages());
+        }
+    }
+
     @Test
     public void onlyARowOneLineOnOnePageGoesOnTop() {
         DockLayouts layouts = withKeysRow();
