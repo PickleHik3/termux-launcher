@@ -93,8 +93,10 @@ device checks](docs/agents/testing.md), [releasing](docs/agents/releasing.md),
 for Linux programs, proot-distro), the [privileged lane rules](docs/agents/privileged-lane.md)
 before touching `privileged/`, and for GitHub issues on `PickleHik3/termux-launcher` the [issue
 tracker](docs/agents/issue-tracker.md) and [triage labels](docs/agents/triage-labels.md). Domain
-terms and ADRs: [domain.md](docs/agents/domain.md). `inapp-keyboard/` is vendored
-Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes in `inapp-keyboard/UPSTREAM.md`.
+terms and ADRs: [domain.md](docs/agents/domain.md). Where an engineering skill says `main`, read
+the branch the table under "Branches, commits and PRs" names (`v2-redesign` for features).
+`inapp-keyboard/` is vendored Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes
+in `inapp-keyboard/UPSTREAM.md`.
 
 ## Building and verifying
 
