@@ -77,19 +77,7 @@ public final class DockAddEntries {
     /** The glyph a block's tile wears. */
     @androidx.annotation.DrawableRes
     static int blockGlyph(@androidx.annotation.NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        switch (block) {
-            case MARKS: return com.termux.R.drawable.ic_ms_more_horiz;
-            case CPU: return com.termux.R.drawable.ic_reading_cpu_outline;
-            case GPU: return com.termux.R.drawable.ic_ms_speed;
-            case MEMORY: return com.termux.R.drawable.ic_reading_ram_outline;
-            case BATTERY: return com.termux.R.drawable.ic_reading_battery_outline;
-            case WEATHER: return com.termux.R.drawable.ic_reading_cloud;
-            case NOTIFICATIONS: return com.termux.R.drawable.ic_rl_bell;
-            case TEXT_SIZE: return com.termux.R.drawable.ic_dk_font_size_toggle;
-            case CLOCK: return com.termux.R.drawable.ic_ms_schedule;
-            case MEDIA: return com.termux.R.drawable.ic_ms_music_note;
-            default: return com.termux.R.drawable.ic_rl_home;
-        }
+        return block.glyphRes();
     }
 
     /** An entry's glyph in the surface's ink; null for a key, which reads by its words. */
