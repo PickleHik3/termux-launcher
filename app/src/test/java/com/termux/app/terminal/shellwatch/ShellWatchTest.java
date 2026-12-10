@@ -164,7 +164,6 @@ public class ShellWatchTest {
 
         source.onScreen = PID;
         watch.onScreenChanged();
-        ticker.advance(1L);
 
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
     }
@@ -220,7 +219,6 @@ public class ShellWatchTest {
 
         source.onScreen = PID;
         watch.onScreenChanged();
-        ticker.advance(1L);
 
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
     }
@@ -246,8 +244,8 @@ public class ShellWatchTest {
     @Test
     public void aProgressErrorAsks() {
         shell.progressError = true;
-        watch.onScreenChanged();
-        ticker.advance(1L);
+        watch.lookSoon();
+        ticker.advance(ShellWatch.LOOK_DELAY_MS);
 
         assertEquals(WindowStateMark.ATTENTION, watch.mark(PID));
     }
@@ -257,8 +255,8 @@ public class ShellWatchTest {
         watch.bell(PID);
         source.shells.clear();
 
-        watch.onScreenChanged();
-        ticker.advance(1L);
+        watch.lookSoon();
+        ticker.advance(ShellWatch.LOOK_DELAY_MS);
 
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
         assertFalse(watch.owns(PID));

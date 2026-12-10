@@ -110,6 +110,11 @@ public final class ShellWatch {
 
     /** The shells the source listed at the last look; a miss asks the source again. */
     private final Set<Integer> mOwned = new HashSet<>();
+    /**
+     * Shells asked about since the last look that are not the desktop's (a Home float's), so their
+     * output, which arrives on every screen update, does not list the desktop's shells each time.
+     */
+    private final Set<Integer> mNotOwned = new HashSet<>();
 
     private final Runnable mLook = this::look;
     private final Runnable mWake = this::look;
@@ -179,11 +184,18 @@ public final class ShellWatch {
         mTicker.post(mLook, LOOK_DELAY_MS);
     }
 
-    /** The shell on screen, or the list of shells, may have changed: look now. */
+    /**
+     * The shell on screen may have changed (focus moved, the launcher came to the front): what it
+     * asked for and a finish are acknowledged at once. Cheap, so the desktop may say it after every
+     * render; the shells themselves are read at the next look.
+     */
     public void onScreenChanged() {
-        mTicker.cancel(mLook);
-        mLookPending = true;
-        mTicker.post(mLook, 0L);
+        int onScreen = mSource.onScreenPid();
+        if (owns(onScreen)) {
+            mPhases.markSeen(onScreen);
+            mMarks.clear(onScreen);
+        }
+        flushMarks();
     }
 
     /** A new foreground reading arrived. */
@@ -223,8 +235,11 @@ public final class ShellWatch {
     public boolean owns(int pid) {
         if (pid <= 0) return false;
         if (mOwned.contains(pid)) return true;
+        if (mNotOwned.contains(pid)) return false;
         remember(mSource.shells());
-        return mOwned.contains(pid);
+        if (mOwned.contains(pid)) return true;
+        mNotOwned.add(pid);
+        return false;
     }
 
     // ---- the look -------------------------------------------------------------------------------
@@ -351,6 +366,7 @@ public final class ShellWatch {
 
     private void remember(@NonNull List<Shell> shells) {
         mOwned.clear();
+        mNotOwned.clear();
         for (Shell shell : shells) {
             if (shell.pid() > 0) mOwned.add(shell.pid());
         }

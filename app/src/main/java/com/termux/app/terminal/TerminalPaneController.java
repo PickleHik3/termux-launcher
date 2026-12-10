@@ -4920,7 +4920,7 @@ public class TerminalPaneController {
             // Counted as a split, as a window's floats are: a float is never a lone bare pane.
             Object key = leaf.isLinux() ? leaf : leaf.session;
             PaneBorderStyle.Decision border = PaneBorderStyle.decide(2, focused,
-                !leaf.isLinux() && mPaneAttention.isSet(leaf.session.getPid()), palette);
+                !leaf.isLinux() && paneAsks(leaf.session.getPid()), palette);
             frame.setPaneShape(radiusPx, glassShape);
             frame.setRimStrokePx(paneBorderStrokePx(glassShape, true, density));
             frame.setBezelFill(bezelFill());
@@ -7003,7 +7003,7 @@ public class TerminalPaneController {
             boolean floating = floatingSessions.contains(paneSession);
             boolean glassShape = paneGlassActive();
             PaneBorderStyle.Decision border = PaneBorderStyle.decide(paneCount,
-                paneSession == activeSession, mPaneAttention.isSet(paneSession.getPid()), palette);
+                paneSession == activeSession, paneAsks(paneSession.getPid()), palette);
             // A lone plain pane wearing the shared rim carries no border and no clip of its own:
             // the terminal host draws the same rim around this one frame and rounds the corners,
             // and pads the arc's clearance itself (TermuxActivity.applyPaneHostCornerPadding). So
@@ -7125,7 +7125,7 @@ public class TerminalPaneController {
             PaneContentFrame frame = frameOf(leaf);
             if (frame == null) continue;
             PaneBorderStyle.Decision border = PaneBorderStyle.decide(paneCount, leaf == w.active,
-                mPaneAttention.isSet(leaf.session.getPid()), palette);
+                paneAsks(leaf.session.getPid()), palette);
             boolean bare = !split && !stacked && !glassShape
                 && border.kind == PaneBorderStyle.Kind.RIM;
             dressPaneFrame(frame, leaf.session, border, bare, glassShape, density);
@@ -7246,6 +7246,7 @@ public class TerminalPaneController {
     public void setPaneFinished(@NonNull TerminalSession pane, boolean on) {
         int id = pane.getPid();
         if (id < 1) return;
+        if (mShellMarks != null && mShellMarks.programReported(id, on)) return;
         if (on && pane == getActiveSession() && mHost.isTerminalPlaceOnScreen()) return;
         mPaneAttention.setFinished(id, on);
     }
@@ -7254,7 +7255,9 @@ public class TerminalPaneController {
     @NonNull
     public WindowStateMark paneMark(@NonNull TerminalSession pane) {
         int id = pane.getPid();
-        return id < 1 ? WindowStateMark.NONE : mPaneAttention.mark(id);
+        if (id < 1) return WindowStateMark.NONE;
+        WindowStateMark owned = mShellMarks == null ? null : mShellMarks.markOf(id);
+        return owned != null ? owned : mPaneAttention.mark(id);
     }
 
     /**
@@ -7265,6 +7268,35 @@ public class TerminalPaneController {
     public void acknowledgePane(@NonNull TerminalSession pane) {
         int id = pane.getPid();
         if (id > 0) mPaneAttention.clear(id);
+    }
+
+    /**
+     * Where a desktop shell's mark lives (Shell watch). The panes' own store keeps v1 windows'
+     * marks until v1 retires (#444); a shell the port does not own falls back to it.
+     */
+    public interface ShellMarks {
+        /** {@code pid}'s mark when the port owns the shell, else null. */
+        @Nullable WindowStateMark markOf(int pid);
+
+        /** Takes a program's own report for a shell it owns; false leaves it to the panes. */
+        boolean programReported(int pid, boolean finished);
+    }
+
+    @Nullable private ShellMarks mShellMarks;
+
+    public void setShellMarks(@Nullable ShellMarks shellMarks) {
+        mShellMarks = shellMarks;
+    }
+
+    /** A shell's mark moved in {@link ShellMarks}: the rims are dressed again. */
+    public void repaintShellMarks() {
+        repaintAttentionBorders();
+    }
+
+    /** Whether {@code pid}'s pane asks for the user, wherever its mark lives. */
+    private boolean paneAsks(int pid) {
+        WindowStateMark owned = mShellMarks == null ? null : mShellMarks.markOf(pid);
+        return owned != null ? owned == WindowStateMark.ATTENTION : mPaneAttention.isSet(pid);
     }
 
     /** Told after any pane's state mark changed (#488); null for none. Main thread. */

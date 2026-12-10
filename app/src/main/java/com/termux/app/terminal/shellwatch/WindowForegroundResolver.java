@@ -38,7 +38,7 @@ import java.util.Set;
  * as its interpreter, not itself: the kernel rewrites argv to put {@code node} or {@code python}
  * first. {@link #unwrapInterpreter} recovers the intended name from the script path that follows.
  */
-public final class WindowForegroundResolver {
+public final class WindowForegroundResolver implements ShellWatch.Foreground {
 
     /** What a pane's foreground currently is. */
     public static final class ForegroundInfo {
@@ -194,7 +194,7 @@ public final class WindowForegroundResolver {
         mListener = listener;
     }
 
-    @Nullable
+    @Nullable @Override
     public ForegroundInfo get(int pid) {
         return mCache.get(pid);
     }
@@ -204,6 +204,7 @@ public final class WindowForegroundResolver {
      * throttle window has not elapsed. On completion, on the main thread, the listener fires only
      * if any cached entry changed.
      */
+    @Override
     public void refresh(@NonNull List<Integer> pids, long nowMs) {
         if (pids.isEmpty()) return;
         // A backend that dies mid-call never completes its future, and the flag it left set would
