@@ -240,8 +240,29 @@ final class WeatherLayoutPlanner {
                 numeric, size(role), ink));
         }
 
+        /**
+         * The hero's size, at most {@code sizeDp}, at which {@code text} measured at that size fits
+         * {@code room}. A width measured at one size and scaled to another can come out a pixel
+         * short of the drawn one (advances round at each size), and the view ellipsizes against
+         * the box: "14°" drew as "1…" on pong at font scale 1.3.
+         */
+        float heroFit(@NonNull String text, float sizeDp, float room) {
+            float size = sizeDp;
+            for (int i = 0; i < 4; i++) {
+                float w = heroWidth(text, size);
+                if (w <= room + WidgetLayoutPlan.EPSILON) return size;
+                size *= room / w * 0.995f;
+            }
+            return size;
+        }
+
+        /** The hero's width at {@code sizeDp}, measured at that size. */
+        float heroWidth(@NonNull String text, float sizeDp) {
+            return measure.widthDp(text, Role.HERO, true, sizeDp);
+        }
+
         void hero(@NonNull String text, float left, float top, float sizeDp, float room) {
-            float w = Math.min(heroRatio(text) * sizeDp, room);
+            float w = Math.min(heroWidth(text, sizeDp), room);
             parts.add(Part.text("temp", new Box(left, top, w, WidgetTokens.heroLineDp(sizeDp)),
                 text, Role.HERO, true, sizeDp, Ink.STRONG));
         }
@@ -326,7 +347,8 @@ final class WeatherLayoutPlanner {
                 parts.add(Part.glyph("glyph", new Box(cx - side / 2f, glyph.top, side, side), m.glyph,
                     ink(m.tone)));
             }
-            float heroWidth = Math.min(heroRatio(m.temp) * size, inner.width);
+            size = heroFit(m.temp, size, inner.width);
+            float heroWidth = heroWidth(m.temp, size);
             hero(m.temp, cx - heroWidth / 2f, hero.top, size, inner.width);
             if (m.hasRange() && range.kept) {
                 textCentered("range", words.range(m.high, m.low), Role.LABEL, true, Ink.SOFT, cx,
@@ -354,7 +376,8 @@ final class WeatherLayoutPlanner {
             now.add(hero);
             float size = fit(now, inner.height, heroMin(), heroMax);
             place(now, inner.top + (inner.height - stackHeight(now, size)) / 2f, size);
-            float heroWidth = Math.min(heroRatio(m.temp) * size, nowRoom);
+            size = heroFit(m.temp, size, nowRoom);
+            float heroWidth = heroWidth(m.temp, size);
             float glyphSide = glyph.kept ? glyph.height(size) : 0f;
             float nowWidth = Math.max(heroWidth, glyphSide);
             float cx = inner.left + nowWidth / 2f;
@@ -450,7 +473,8 @@ final class WeatherLayoutPlanner {
             place(rows, box.top, size);
 
             Row hero = rows.get(lines.indexOf(heroLine));
-            float heroWidth = Math.min(heroRatio * size, box.width);
+            size = heroFit(m.temp, size, box.width);
+            float heroWidth = heroWidth(m.temp, size);
             hero(m.temp, box.left, hero.top, size, box.width);
             float side = WidgetTokens.heroLineDp(size) * GLYPH_BESIDE_HERO;
             float glyphLeft = box.left + heroWidth + GAP_M;

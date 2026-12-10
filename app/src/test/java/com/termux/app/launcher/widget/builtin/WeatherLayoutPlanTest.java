@@ -62,6 +62,10 @@ public class WeatherLayoutPlanTest {
     // ----- content --------------------------------------------------------------------------
 
     @NonNull private static WeatherWidgetModel typical() {
+        return typical("21°");
+    }
+
+    @NonNull private static WeatherWidgetModel typical(@NonNull String temp) {
         List<WeatherWidgetModel.Hour> hours = new ArrayList<>();
         int[] temps = { 22, 23, 23, 22, 20 };
         for (int i = 0; i < temps.length; i++) {
@@ -184,6 +188,45 @@ public class WeatherLayoutPlanTest {
     }
 
     // ----- tokens ---------------------------------------------------------------------------
+
+    /**
+     * Pong's density, and advances rounded up to whole pixels at each size, as a real font's are:
+     * a width measured at one size and scaled to another can come out a pixel short.
+     */
+    private static final float PONG_DENSITY = 2.625f;
+    private static final WidgetLayoutPlan.Measure WHOLE_PIXELS = (text, role, numeric, size) -> {
+        float px = 0f;
+        for (int i = 0; i < text.length(); i++) {
+            px += (float) Math.ceil(MEASURE.widthDp(text.substring(i, i + 1), role, numeric, size)
+                * PONG_DENSITY);
+        }
+        return px / PONG_DENSITY;
+    };
+
+    /** Pong 12-10: at font scale 1.3 the 2×2's "14°" drew as "1…", its box a pixel short of it. */
+    @Test public void theTemperaturesBoxHoldsItAtTheSizeItIsDrawnAt() {
+        List<String> failures = new ArrayList<>();
+        for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
+            for (float[] size : sizes(span)) {
+                for (float scale : FONT_SCALES) {
+                    for (String temp : new String[] { "14°", "9°", "21°", "-12°", "104°" }) {
+                        WeatherWidgetModel model = typical(temp);
+                        WidgetLayoutPlan plan = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, WHOLE_PIXELS);
+                        Part hero = plan.part("temp");
+                        if (hero == null) continue;
+                        float needs = WHOLE_PIXELS.widthDp(hero.text, hero.role, true, hero.sizeDp);
+                        // The view ellipsizes against the box plus half a pixel.
+                        if (hero.box.width * PONG_DENSITY + 0.5f < needs * PONG_DENSITY) {
+                            failures.add(span + " " + size[0] + "x" + size[1] + " @" + scale + " "
+                                + temp + ": box " + hero.box.width + " < " + needs);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
 
     @Test public void theInsetIsTwelveOnOneRowAndAtOneByOneAndSixteenOnTwoRows() {
         assertEquals(12f, design(BuiltinWidgetSpan.ONE_BY_ONE, typical()).inset.left, 0f);
