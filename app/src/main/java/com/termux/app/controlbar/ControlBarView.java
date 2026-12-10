@@ -1521,7 +1521,7 @@ public final class ControlBarView extends View {
      * stay in Home's two rows (the fold animates them) while the rows marked typing swap in.
      */
     boolean placedTyping() {
-        // The top spot stands only with no keyboard up (TopStatusBar.shown).
+        // The top spot shows its one row, keyboard up or down.
         return mTopSpot == null && mTyping;
     }
 

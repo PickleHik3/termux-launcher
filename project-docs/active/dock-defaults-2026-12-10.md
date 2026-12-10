@@ -41,7 +41,8 @@ Launcher). Grid of 10 cells; the numbers are cells.
   Home pages' marks; a Home-screen Workspace: the place and its window marks), then CPU, Memory and
   Weather. No clock, battery or GPU by default.
 - On the Dock, the same items stand in a row over the Dock row, shown only with the keyboard down.
-- While typing the status steps aside, wherever it stands; the Dock row stays above the keyboard.
+- While typing, status in the Dock steps aside; the top bar stays, and a Workspace's windows give
+  the keyboard their bottom (developer, 12-10). The Dock row stays above the keyboard.
 
 ## Changing Use as, and existing installs
 

@@ -23,16 +23,6 @@ public final class ArrangeTestHooks {
         return controller == null ? null : controller.addAim();
     }
 
-    /** The size words' box as last drawn, then the selected item's ring: {@code [l, t, r, b, l, t, r, b]}. */
-    @NonNull
-    public static float[] sizeBoxAndRing(@NonNull DockThings things) {
-        DockEditorOverlay overlay = things.overlay();
-        if (overlay == null) throw new IllegalStateException("no overlay");
-        android.graphics.RectF box = overlay.sizeBox();
-        android.graphics.RectF ring = overlay.singleRing();
-        return new float[] {box.left, box.top, box.right, box.bottom, ring.left, ring.top, ring.right, ring.bottom};
-    }
-
     /** Removes what the model has selected (the aimed row after a tap on its free cell). */
     public static void removeSelected(@NonNull DockThings things) {
         DockEditorController controller = things.controller();

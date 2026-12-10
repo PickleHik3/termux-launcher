@@ -1219,14 +1219,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public void boardVisible(float left, float top, float right, float bottom) {
-        DockEditorOverlay overlay = mOverlay;
-        if (overlay == null) return;
-        origin();
-        overlay.setVisibleBoard(left - mAt[0], top - mAt[1], right - mAt[0], bottom - mAt[1]);
-    }
-
-    @Override
     public boolean typingShown() {
         DockEditorController controller = mController;
         return controller != null && controller.isOpen() && controller.typing();

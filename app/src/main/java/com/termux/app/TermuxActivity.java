@@ -42888,8 +42888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int barClear = com.termux.app.controlbar.ControlBarPlacement.homeTopInsetPx(0, band, pageTop);
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
             .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
-        // A Workspace's windows start under its own bar, keyboard up or down: the bar steps aside
-        // while typing, the windows' room stays.
+        // A Workspace's windows start under its own bar, keyboard up or down.
         if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBar ? band : 0);
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
         // Only while Terl's control bar (and so its top bar) is installed.

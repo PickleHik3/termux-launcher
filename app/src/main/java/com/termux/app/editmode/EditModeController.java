@@ -3860,7 +3860,6 @@ public final class EditModeController {
         }
     };
     private final int[] mBinAt = new int[2];
-    private final int[] mHoleAt = new int[2];
 
     /** The carried item, above the stage: the Dock's own drawing is under it and ends at the board's hole. */
     @Nullable private TextView mGhostView;
@@ -4969,8 +4968,6 @@ public final class EditModeController {
             // The board is drawn over the Dock where the shell stands it, at every frame of the glide.
             MiniatureMapper map = mMiniature.mapper();
             board.drawBoard(map.scale(), map.pivotX(), map.pivotY(), map.translationX(), map.translationY());
-            overlay.getLocationOnScreen(mHoleAt);
-            board.boardVisible(mHoleAt[0] + left, mHoleAt[1] + top, mHoleAt[0] + right, mHoleAt[1] + bottom);
         }
         if (mStage != null) mStage.setHole(left, top, right, bottom, to.radiusPx);
         if (mStage != null && mMiniature != null) {
@@ -6298,26 +6295,9 @@ public final class EditModeController {
      * Wider than the room beside the label, the segment goes under it and shares the full width.
      */
     private int segmentNaturalPx(@NonNull ViewGroup segment) {
-        float widest = 0f;
-        int chips = 0;
-        int margins = 0;
-        android.graphics.Paint paint = mSegmentPaint;
-        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
-            segment.getResources().getDisplayMetrics()));
-        for (int i = 0; i < segment.getChildCount(); i++) {
-            View child = segment.getChildAt(i);
-            if (!(child instanceof TextView) || child.getVisibility() == View.GONE) continue;
-            TextView chip = (TextView) child;
-            paint.setTypeface(chip.getTypeface());
-            widest = Math.max(widest, paint.measureText(String.valueOf(chip.getText())));
-            chips++;
-            if (chip.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) chip.getLayoutParams();
-                margins += params.leftMargin + params.rightMargin;
-            }
-        }
-        int each = Math.max(dp(TOUCH_DP), (int) Math.ceil(widest) + 2 * dp(SEGMENT_CHIP_SIDE_DP));
-        return chips * each + margins;
+        return LabelRow.segmentNaturalPx(segment, mSegmentPaint, TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP, 14, segment.getResources().getDisplayMetrics()),
+            dp(SEGMENT_CHIP_SIDE_DP), dp(TOUCH_DP));
     }
 
     @NonNull

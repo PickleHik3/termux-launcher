@@ -162,10 +162,6 @@ public interface DockBoard {
     /** One step of the Rows stepper: an empty row at the bottom, or the empty bottom row goes. */
     default void stepRows(int by) { }
 
-    /** The part of the board that shows (the shell's hole), screen px; what is drawn outside it is covered. */
-    default void boardVisible(float left, float top, float right, float bottom) {
-    }
-
     /** Back's step when the Dock holds it (its picking sheet, a form or a question); false when not. */
     default boolean dockBack() {
         return false;

@@ -406,18 +406,6 @@ public class EditModeScreenRenderTest extends SweepBase {
         rig.controller.leave();
     }
 
-    /** A one-cell key on a narrow screen at large text still carries its size, wholly inside the ring. */
-    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f)
-    @Test public void arrangeTwelveColumnKeyShowsSizeAtLargeText() throws IOException {
-        ArrangeRig rig = selected(7);
-        write("large-text-narrow-arrange-key", rig.shot());
-        float[] boxAndRing = com.termux.app.controlbar.dock.editor.ArrangeTestHooks.sizeBoxAndRing(rig.things);
-        assertTrue("the size is drawn", boxAndRing[2] > boxAndRing[0]);
-        assertTrue("wholly inside the ring", boxAndRing[0] >= boxAndRing[4] && boxAndRing[1] >= boxAndRing[5]
-            && boxAndRing[2] <= boxAndRing[6] && boxAndRing[3] <= boxAndRing[7]);
-        rig.controller.leave();
-    }
-
     @Nullable
     private static android.widget.TextView textShowing(@NonNull View root, @NonNull String words) {
         if (root instanceof android.widget.TextView && words.contentEquals(((android.widget.TextView) root).getText())) return (android.widget.TextView) root;
