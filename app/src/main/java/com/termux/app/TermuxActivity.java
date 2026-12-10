@@ -17323,16 +17323,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
         }
         @Override public int topBarsBottomOnScreen() {
-            int bottom = mLastStatusBarInsetTop;
-            // The top bar (Home's or a Workspace's), by the band its own placement gives it.
+            // The status bar and Home's top bar are in the window's terms: the window's place on
+            // the screen is added, for a window that does not start at the screen's top.
             View root = findViewById(R.id.activity_termux_root_view);
-            if (root != null) bottom = Math.max(bottom, topBarBandPx(root));
+            int[] at = new int[2];
+            int windowTop = 0;
+            if (root != null) {
+                root.getRootView().getLocationOnScreen(at);
+                windowTop = at[1];
+            }
+            int bottom = windowTop + mLastStatusBarInsetTop;
+            // The wallpaper clock is Home's: Home's top bar, by the band its own placement gives it.
+            boolean homeBar = mControlBar != null && mControlBar.topHeld();
+            if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar));
             // The bars of the top edge's stack: the window bar, the pinned-apps plank, the A-Z bar.
             View stack = findViewById(R.id.place_edge_stack_top);
             if (stack instanceof ViewGroup && stack.isShown()) {
                 ViewGroup bands = (ViewGroup) stack;
                 int screen = stack.getRootView().getHeight();
-                int[] at = new int[2];
                 int[] scratch = new int[2];
                 for (int i = 0; i < bands.getChildCount(); i++) {
                     View band = bands.getChildAt(i);
@@ -17340,7 +17348,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // The laid-out origin, as the wallpaper's clock box is read: edit mode draws the
                     // screen as a scaled miniature, and the clock's drag is in the unscaled screen's terms.
                     com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(band, at, scratch);
-                    if (at[1] < screen / 2) bottom = Math.max(bottom, at[1] + band.getHeight());
+                    if (at[1] < windowTop + screen / 2) bottom = Math.max(bottom, at[1] + band.getHeight());
                 }
             }
             return bottom;
@@ -42884,17 +42892,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mHomeOwnTopInsetPx;
 
     /**
-     * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
-     * widget keeps its cell below the bar; a Workspace's windows likewise clear its own bar while it stands. Set
-     * once per arrangement, place or keyboard change.
-     */
-    /**
      * How far down the window the top bar's band reaches, the status bar and cutout above it
-     * included; 0 while no top bar is held. Home's pages and a Workspace's windows start under
-     * it, and a dragged wallpaper clock stops under it.
+     * included; 0 when {@code held} is false or the window has no insets yet. Home's pages and a
+     * Workspace's windows start under it, and a dragged wallpaper clock stops under Home's.
      */
-    private int topBarBandPx(@NonNull View anyView) {
-        boolean held = mControlBar != null && (mControlBar.topHeld() || mControlBar.workspaceTopHeld());
+    private int topBarBandPx(@NonNull View anyView, boolean held) {
         android.view.WindowInsets insets = anyView.getRootWindowInsets();
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
@@ -42906,12 +42908,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             statusBar, cutout, getResources().getDisplayMetrics().density);
     }
 
+    /**
+     * Home's top inset: its own, and while the top row holds anything down to the top status bar's band, so every
+     * widget keeps its cell below the bar; a Workspace's windows likewise clear its own bar while it stands. Set
+     * once per arrangement, place or keyboard change.
+     */
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
         View wall = mPaneWallController.wall();
         boolean homeBar = mControlBar != null && mControlBar.topHeld();
         boolean workspaceBar = mControlBar != null && mControlBar.workspaceTopHeld();
-        int band = topBarBandPx(wall);
+        int band = topBarBandPx(wall, homeBar || workspaceBar);
         int pageTop = 0;
         if (band > 0) {
             int[] at = new int[2];
