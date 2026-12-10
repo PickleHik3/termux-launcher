@@ -640,7 +640,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     private ControlBarView anchor() {
         ControlBarView touched = mTouched;
-        return touched != null && touched.isAttachedToWindow() ? touched : mView;
+        // A hidden top spot is still attached: only one on screen anchors.
+        return touched != null && touched.isShown() ? touched : mView;
     }
 
     @Override
@@ -1492,7 +1493,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             DockButtonRows topRows = DockButtonRows.of(com.termux.app.controlbar.dock.StatusItems.topAsDock(front),
                 ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
             if (!topRows.equals(mTopBar.buttonRows())) mTopBar.setButtonRows(topRows);
-            syncTopPinnedApps();
         }
         // The top bar came or went: Home's pages start under it.
         if (topMoved && mTopHeldListener != null) mTopHeldListener.run();
@@ -2133,42 +2133,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Home's pinned apps or their icons changed. */
     public void refreshPinnedApps() {
-        mView.setPinnedApps(ownPinnedApps());
-        mTopApps = false;
-        syncTopPinnedApps();
-    }
-
-    /** The pinned apps, each icon an own instance: a view sets bounds on it, and the drawer may draw the same one. */
-    @NonNull
-    private List<ControlBarView.PinnedApp> ownPinnedApps() {
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (ControlBarView.PinnedApp app : mHost.pinnedApps()) {
             Drawable icon = app.icon;
             Drawable.ConstantState state = icon == null ? null : icon.getConstantState();
+            // An own instance: the bar sets bounds on it, and the drawer may draw the same one.
             apps.add(new ControlBarView.PinnedApp(
                 state != null ? state.newDrawable(mView.getResources()) : icon, app.label,
                 app.packageName, app.entry, app.folderId, app.mostUsed));
         }
-        return apps;
-    }
-
-    /** Whether the top spot holds the pinned apps now (it is handed them only then). */
-    private boolean mTopApps;
-
-    /**
-     * The top spot is handed the pinned apps only while its row holds them: their art is rendered
-     * per view, so a top row of status items or keys holds no app art at all.
-     */
-    private void syncTopPinnedApps() {
-        ControlBarView top = mTopBar;
-        if (top == null) return;
-        boolean holds = false;
-        for (DockItem item : com.termux.app.controlbar.dock.StatusItems.top(dockLayout(mDockKind))) {
-            holds |= item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS;
-        }
-        if (holds == mTopApps) return;
-        mTopApps = holds;
-        top.setPinnedApps(holds ? ownPinnedApps() : java.util.Collections.<ControlBarView.PinnedApp>emptyList());
+        mView.setPinnedApps(apps);
     }
 
     /**
@@ -2194,12 +2168,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** A crossing's frame: the ink {@code ink}, blended between the two pages' (ADR 0029 section 8). */
     public void showInk(int ink) {
-        eachView(view -> view.setInk(ink));
+        // Per frame of a crossing: called on each view directly, no step object made.
+        mView.setInk(ink);
+        if (mTopBar != null) mTopBar.setInk(ink);
     }
 
     /** A crossing's frame: the tint layer {@code tint} over the glass, blended on the ink's share. */
     public void showTint(int tint) {
         mView.setTint(tint);
+        if (mTopBar != null) mTopBar.setTint(tint);
     }
 
     /** A view's size changed: dressed again, the peek card's glass only if its own size is new. */
@@ -2937,7 +2914,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onListHeldOpen() {
-        if (mSwitcher != null) mSwitcher.openHeld(anchor(), anchor().form().isRail());
+        // The Switcher stands above the bar it opens from: from the Dock, whichever bar was held.
+        if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
         if (isSwitcherOpen()) sheetOpened();
     }
 
@@ -3143,8 +3121,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         long before = mMenuWindow;
         if (before >= 0 && before != window) cardShown(before, false);
         mMenuWindow = window;
+        ControlBarView from = anchor();
+        if (!below && from != mView) {
+            // Nothing stands above the top spot: the menu hangs under the cell, on screen.
+            int[] at = new int[2];
+            from.getLocationOnScreen(at);
+            rect = new android.graphics.Rect(rect);
+            rect.offset(at[0], at[1]);
+            below = true;
+        }
         boolean shown = below ? mWindowMenu.showBelow(mView, rect, subject, nameOf(window))
-            : mWindowMenu.show(anchor(), rect, anchor().form().isRail(), subject, nameOf(window));
+            : mWindowMenu.show(from, rect, from.form().isRail(), subject, nameOf(window));
         if (!shown) {
             mMenuWindow = -1L;
             return;

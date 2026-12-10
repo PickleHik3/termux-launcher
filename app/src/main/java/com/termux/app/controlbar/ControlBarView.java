@@ -1877,6 +1877,15 @@ public final class ControlBarView extends View {
      * out over the card ({@link #setAzBandPx}). The rows' band is where buttons take a press; a
      * press beside them falls through to the blocks.
      */
+    /**
+     * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
+     * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
+     */
+    private float gridRowPx(boolean typing, int index) {
+        float px = dp(mButtonRows.gridRowDp(typing, index));
+        return mTopSpot != null && getHeight() > 0 ? Math.min(px, getHeight()) : px;
+    }
+
     private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
@@ -1900,7 +1909,7 @@ public final class ControlBarView extends View {
             // Staged for the editor it stands in its order, its band empty (the letters are the
             // activity's view, not the bar's).
             if (!mButtonRows.staged() && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
-            float bottom = y + dp(mButtonRows.gridRowDp(typing, i));
+            float bottom = y + gridRowPx(typing, i);
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
@@ -3289,6 +3298,8 @@ public final class ControlBarView extends View {
     /** The state the bar shows now; null for a rail or before its rows are read. */
     @Nullable
     ControlBarMorph.State morphState() {
+        // The top spot is a capsule of its own height: no room to morph, its row centred in it.
+        if (mTopSpot != null) return null;
         ControlBarRows rows = mRows;
         // Before the front is read there is no place: the layout's thickness stands.
         if (rows == null) return null;
@@ -3803,7 +3814,7 @@ public final class ControlBarView extends View {
         if (placement() == DockPlacement.Case.EMPTY) return;
         if (mTopSpot != null) {
             // One row, centred in the capsule, from one end pad to the other.
-            float row = mButtonRows.gridRows(false).isEmpty() ? 0f : dp(mButtonRows.gridRowDp(false, 0));
+            float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
             placeGrid(rows, width, Math.max(0f, (height - row) / 2f), TopStatusBar.endPadPx(height, mKit.density));
         } else if (mKit.form.isRail()) {
             placeGridRail(rows, width, height);

@@ -43,6 +43,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -303,4 +304,30 @@ public class ControlBarTopSpotTest {
         for (String h : heard) sent |= h.startsWith("act ") && h.contains("esc");
         assertTrue("esc was sent: " + heard, sent);
     }
+
+    /**
+     * A Workspace's top row stands centred in the capsule and inside it, as Home's does: the top
+     * spot has no Dock room to stand in (review of 12-10).
+     */
+    @Test public void aWorkspacesTopRowStandsCentredInTheCapsule() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        // A Workspace's reading on top.
+        ControlBarView workspace = laidOut(activity);
+        DockItem cpu = DockItem.block(DockBlock.CPU, 0, 1);
+        DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
+        workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
+            Collections.<ControlBarFront.Window>emptyList(), -1L)));
+        workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
+        float pad = TopStatusBar.endPadPx(workspace.getHeight(), activity.getResources().getDisplayMetrics().density);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
+            DockLayout.DEFAULT_CELLS).span(cpu);
+        float x = (span.from + span.to) / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        workspace.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, workspace.getHeight() / 2f, 0));
+        android.graphics.Rect cell = workspace.readingCell();
+        assertTrue("inside the capsule: " + cell, cell.top >= 0 && cell.bottom <= workspace.getHeight());
+        assertEquals("centred: " + cell, workspace.getHeight() / 2f, cell.exactCenterY(), 1.5f);
+        workspace.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_CANCEL, x, 0, 0));
+    }
+
 }

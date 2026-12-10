@@ -52,7 +52,11 @@ public final class StatusItems {
         if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip()) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
-            if (block != null && (block == DockBlock.AZ || block.isLegacyStatus())) return false;
+            // The pinned apps' deck is taller than the top's line (its icons and page dots).
+            if (block != null && (block == DockBlock.AZ || block == DockBlock.PINNED_APPS
+                || block.isLegacyStatus())) {
+                return false;
+            }
         }
         return true;
     }

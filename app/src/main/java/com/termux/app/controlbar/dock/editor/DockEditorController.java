@@ -1266,7 +1266,7 @@ public final class DockEditorController {
         if (preferred >= 0 && preferred < all.size()
             && (all.get(preferred).shows(mTyping) || all.get(preferred).isTop())) rows.add(preferred);
         for (int i = 0; i < all.size(); i++) if (all.get(i).shows(mTyping) && i != preferred) rows.add(i);
-        // The top row takes what the Dock's rows have no room for; only a status item fits it.
+        // The top row takes what the Dock's rows have no room for, as any row of one line.
         for (int i = 0; i < all.size(); i++) if (mBoard && all.get(i).isTop() && i != preferred) rows.add(i);
         if (rows.isEmpty()) {
             say(Say.NO_ROW_SHOWS);

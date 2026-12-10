@@ -354,7 +354,7 @@ _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-naviga
 **Top row** (2026-12-10: a Dock row standing on top):
 The row of a **Dock layout** that stands at the top of the screen, under Android's status bar: Home's
 over Home, Terminal's over a Workspace's windows. It is a Dock row like any other, one line on one
-page: buttons, pinned apps, tools, **status items**, groups and dividers. A layout has one; a row
+page: buttons, tools, **status items**, groups and dividers (the pinned apps are too tall for it). A layout has one; a row
 dragged onto it by its handle swaps with it, and it comes down into the Dock the same way. An item
 stands once across the top and the Dock. It is drawn by the Dock's own view standing in the top spot.
 Code: `DockRow.Show.TOP`, `StatusItems.topAsDock`, `ControlBarView.topSpot`, `TopSpot`.

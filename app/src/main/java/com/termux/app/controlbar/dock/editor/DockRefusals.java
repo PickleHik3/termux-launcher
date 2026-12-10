@@ -64,6 +64,7 @@ public final class DockRefusals {
         {"That button already stands in the Dock.", R.string.dock_refusal_button_twice},
         {DockEdit.TOP_ONE_PAGE, R.string.dock_refusal_top_one_page},
         {DockEdit.TOO_BIG_FOR_TOP, R.string.dock_refusal_too_big_for_top},
+        {DockEdit.PINS_NOT_ON_TOP, R.string.dock_refusal_pins_not_on_top},
         {DockEdit.TOO_TALL_THERE, R.string.dock_refusal_too_tall_there},
         {DockEdit.ROWS_SHOW_APART, R.string.dock_refusal_rows_show_apart},
         {DockEdit.NO_ROW_UNDER, R.string.dock_refusal_no_row_under},

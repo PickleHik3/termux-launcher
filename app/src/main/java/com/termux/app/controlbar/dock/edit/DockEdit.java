@@ -70,10 +70,10 @@ public final class DockEdit {
     public static final String GROUPS_OVERLAP = "Groups cannot overlap.";
     public static final String GROUP_TOO_SMALL = "Drag across two cells or more to make a group.";
     public static final String NOT_GROUPED = "That is not in a group.";
-    /** Home's top row is one row at the top of the screen: it is not removed, moved or shown elsewhere. */
     public static final String NO_DIVIDER_THERE = "A divider goes on the line between two cells.";
     public static final String TOP_ONE_PAGE = "The top row shows one page.";
     public static final String TOO_BIG_FOR_TOP = "Only a row one line tall on one page fits on top.";
+    public static final String PINS_NOT_ON_TOP = "The pinned apps are too tall for the top row.";
 
     /** A tall item dropped where its lines run past the row's last line. */
     public static final String TOO_TALL_THERE = "It is too tall to stand there: drop it higher, or make it shorter first.";
@@ -936,6 +936,7 @@ public final class DockEdit {
     private static Result toTop(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull DockLayout layout,
                                 int from, @Nullable Spot spot) {
         DockRow up = layout.rows().get(from);
+        if (up.holds(DockBlock.PINNED_APPS)) return Result.refused(PINS_NOT_ON_TOP);
         if (!StatusItems.fitsTop(up)) return Result.refused(TOO_BIG_FOR_TOP);
         int top = StatusItems.topIndex(layout);
         List<DockRow> rows = new ArrayList<>(layout.rows());
@@ -1021,11 +1022,14 @@ public final class DockEdit {
         };
     }
 
-    /** Where a row coming down from the top lands: after the Dock's last row, above the A-Z strip. */
+    /**
+     * Where a row coming down from the top lands: after the Dock's last row, the A-Z strip
+     * included, so it never comes between the Apps row and its strip ({@link #hasAzStrip}).
+     */
     private static int dockEnd(@NonNull DockLayout layout) {
         List<DockRow> rows = layout.rows();
         int end = 0;
-        for (int i = 0; i < rows.size(); i++) if (!rows.get(i).isTop() && !rows.get(i).isAzStrip()) end = i + 1;
+        for (int i = 0; i < rows.size(); i++) if (!rows.get(i).isTop()) end = i + 1;
         return end;
     }
 
