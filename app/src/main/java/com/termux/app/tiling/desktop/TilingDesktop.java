@@ -3370,6 +3370,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
      */
     private void render() {
         if (mDestroyed) return;
+        // A listener the pass calls can ask for another (the top bar's band): it runs after this one.
+        if (mRendering) {
+            mRenderAgain = true;
+            return;
+        }
+        mRendering = true;
+        try {
+            do {
+                mRenderAgain = false;
+                renderOnce();
+            } while (mRenderAgain && !mDestroyed);
+        } finally {
+            mRendering = false;
+        }
+    }
+
+    private boolean mRendering;
+    private boolean mRenderAgain;
+
+    private void renderOnce() {
         // A page moved on Home tells no one: its Floats follow it here.
         syncHomePages();
         syncHomePage();
@@ -4352,7 +4372,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener {
 
     /**
      * Where the Workspace's own top status bar's band ends, px from the window's top
-     * (ControlBarPlacement.statusTopBandPx); 0 while no bar stands (none, or a keyboard is up).
+     * (ControlBarPlacement.statusTopBandPx); 0 when its top row holds nothing. It stays while a
+     * keyboard is up and the bar steps aside: the windows' room does not move with the keyboard.
      */
     private int mTopBarBandPx;
 

@@ -67,13 +67,19 @@ public final class DockShippedLayouts {
         }
 
         /**
-         * The one-time step for the new default Docks (spec dock-defaults-2026-12-10): status moves to
-         * the top, unless it was hidden, and the Drawer item goes. Returns true only the first time on
-         * this install: the store then drops every saved layout, so each Dock is the new set. The
-         * default has no step.
+         * Whether this install still owes the one-time step for the new default Docks (spec
+         * dock-defaults-2026-12-10): the store then drops every saved layout, so each Dock is the
+         * new set, and calls {@link #newSetsAdopted} once that held. The default owes none.
          */
-        default boolean adoptNewSets() {
+        default boolean newSetsDue() {
             return false;
+        }
+
+        /**
+         * The step's settings half, called once the saved layouts are gone: status moves to the
+         * top, unless it was hidden, the Drawer item goes, and the step is marked done.
+         */
+        default void newSetsAdopted() {
         }
     }
 
@@ -83,7 +89,7 @@ public final class DockShippedLayouts {
         TERMUX_APP.KEY_TERL_DRAWER_TOOL, TERMUX_APP.KEY_TERL_HOME_AZ_EDGE)));
 
     /**
-     * Which install's new default Docks were adopted ({@link Source#adoptNewSets}); raised only for
+     * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
      * another one-time replacement of every Dock.
      */
     static final int NEW_SETS = 1;
@@ -129,18 +135,26 @@ public final class DockShippedLayouts {
         }
 
         @Override
-        public boolean adoptNewSets() {
-            SharedPreferences file = mApp.getSharedPreferences(
-                TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE);
-            if (file.getInt(TERMUX_APP.KEY_TERL_DOCK_SETS, 0) >= NEW_SETS) return false;
+        public boolean newSetsDue() {
+            return file().getInt(TERMUX_APP.KEY_TERL_DOCK_SETS, 0) < NEW_SETS;
+        }
+
+        @Override
+        public void newSetsAdopted() {
+            SharedPreferences file = file();
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
-            if (preferences == null) return false;
+            if (preferences == null) return;
             if (!StatusPlacement.HIDDEN.equals(StatusPlacement.of(preferences.getTerlBarStatusPlace()))) {
                 preferences.setTerlBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
             }
             preferences.setTerlDrawerToolShown(false);
             file.edit().putInt(TERMUX_APP.KEY_TERL_DOCK_SETS, NEW_SETS).apply();
-            return true;
+        }
+
+        @NonNull
+        private SharedPreferences file() {
+            return mApp.getSharedPreferences(
+                TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE);
         }
 
         @Nullable

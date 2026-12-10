@@ -154,12 +154,14 @@ public final class DockLayoutStore {
             lines = new LinkedHashMap<>();
         }
         String format = lines.remove(FORMAT_KEY);
-        if (adoptNewSets(shipped) && !lines.isEmpty()) {
+        if (newSetsDue(shipped)) {
             // Every Dock becomes its new set once (spec dock-defaults-2026-12-10): the saved ones go.
+            // Marked done only once they went: a failed write tries again at the next start.
             try {
-                storage.write(new LinkedHashMap<String, String>());
+                if (!lines.isEmpty()) storage.write(new LinkedHashMap<String, String>());
                 lines = new LinkedHashMap<>();
                 format = FORMAT;
+                shipped.newSetsAdopted();
             } catch (RuntimeException e) {
                 warn("the saved layouts could not be replaced by the new sets: " + e);
             }
@@ -210,10 +212,10 @@ public final class DockLayoutStore {
         }
     }
 
-    /** The source's one-time step for the new default Docks; false when it fails. */
-    private static boolean adoptNewSets(@NonNull DockShippedLayouts.Source shipped) {
+    /** Whether the source owes the one-time step for the new default Docks; false when it cannot tell. */
+    private static boolean newSetsDue(@NonNull DockShippedLayouts.Source shipped) {
         try {
-            return shipped.adoptNewSets();
+            return shipped.newSetsDue();
         } catch (RuntimeException e) {
             return false;
         }

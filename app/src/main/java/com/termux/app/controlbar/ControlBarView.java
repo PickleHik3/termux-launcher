@@ -1922,8 +1922,6 @@ public final class ControlBarView extends View {
         float top = side;
         float bottom = height - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
-        com.termux.app.controlbar.dock.DockGrid along =
-            new com.termux.app.controlbar.dock.DockGrid(top, bottom, gap, mButtonRows.cells());
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
         float x = cardPad;
@@ -1934,9 +1932,13 @@ public final class ControlBarView extends View {
             float centre = (x + right) / 2f;
             float tool = Math.min(dp(TOOL_DP), right - x);
             int placed = mButtonItems.size();
-            mButtonRows.placeDown(row, DockPages.rowPage(row, mDockPage), x, right, top, bottom, gap,
+            int page = DockPages.rowPage(row, mDockPage);
+            // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
+            com.termux.app.controlbar.dock.DockGrid along =
+                mButtonRows.railGrid(row, page, top, bottom, gap, dp(TOOL_DP));
+            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(TOOL_DP),
                 mButtonItems, mButtonCells, mButtonPills);
-            takeToolButtons(placed, mToolCells, mToolOrder);
+            takeToolButtons(placed, mToolCells, mToolOrder, true);
             for (com.termux.app.controlbar.dock.DockItem item
                     : com.termux.app.controlbar.dock.StatusPieces.expandAll(row.itemsOf(0))) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
@@ -2112,6 +2114,12 @@ public final class ControlBarView extends View {
      * {@code order}, left to right: a tool's button is the tool's own cell, with every gesture it has.
      */
     private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order) {
+        takeToolButtons(from, cells, order, false);
+    }
+
+    /** As above; {@code down}: a rail column's cells, narrowed across the column rather than the row. */
+    private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order,
+                                 boolean down) {
         for (int k = from; k < mButtonItems.size(); ) {
             com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(k).button();
             com.termux.app.controlbar.dock.DockAct act = button.tap();
@@ -2122,12 +2130,19 @@ public final class ControlBarView extends View {
                 k++;
                 continue;
             }
-            // As tall as a tool across its row; its cells along it.
+            // As thick as a tool across its row (or a rail's column); its cells along it.
             RectF cell = mButtonCells.remove(k);
-            float half = Math.min(dp(TOOL_DP), cell.height()) / 2f;
-            float centre = cell.centerY();
-            cell.top = centre - half;
-            cell.bottom = centre + half;
+            if (down) {
+                float half = Math.min(dp(TOOL_DP), cell.width()) / 2f;
+                float centre = cell.centerX();
+                cell.left = centre - half;
+                cell.right = centre + half;
+            } else {
+                float half = Math.min(dp(TOOL_DP), cell.height()) / 2f;
+                float centre = cell.centerY();
+                cell.top = centre - half;
+                cell.bottom = centre + half;
+            }
             cells.add(cell);
             order.add(each);
             // A Label is the tool cell's face; the gestures stay the tool's.

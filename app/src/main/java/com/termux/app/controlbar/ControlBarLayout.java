@@ -590,8 +590,8 @@ public final class ControlBarLayout {
         syncKeyboardPeek();
         ridePeek(mStackTranslationPx);
         int inset = 0;
-        if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + px(
-            ControlBarPlacement.thicknessDp(form, mBar.place()));
+        // The rail is as wide as its columns: the same number apply() sized it by.
+        if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + thicknessPx(form);
         boolean left = form.isRail() && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
         // Full screen is a Workspace's: Home's pages keep what the bar keeps.
         mLauncher.pagesBesideBar(left ? inset : 0, left ? 0 : inset);

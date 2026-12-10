@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockDivider;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockGrid;
 import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
@@ -302,9 +303,9 @@ public final class DockButtonRows {
      * lines side by side across it, and its cells run from {@code top} to {@code bottom}.
      */
     public void placeDown(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
-                          float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
-                          @NonNull List<RectF> outPills) {
-        DockGrid grid = new DockGrid(top, bottom, cellGapPx, mCells);
+                          float cellGapPx, float minCellPx, @NonNull List<DockItem> outItems,
+                          @NonNull List<RectF> outCells, @NonNull List<RectF> outPills) {
+        DockGrid grid = railGrid(row, page, top, bottom, cellGapPx, minCellPx);
         DockGrid lines = lines(row, left, right, cellGapPx);
         for (DockItem item : row.itemsOf(page)) {
             if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
@@ -317,6 +318,27 @@ public final class DockButtonRows {
             outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()),
                 lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()), group.lines(), cellGapPx));
         }
+    }
+
+    /**
+     * Where page {@code page} of {@code row}'s cells land down a rail column from {@code top} to
+     * {@code bottom}: each at least {@code minCellPx} long (a glyph's room) while the app deck, or
+     * else the window marks, gives what a short rail lacks ({@link DockGrid#squeezed}).
+     */
+    @NonNull
+    public DockGrid railGrid(@NonNull DockRow row, int page, float top, float bottom, float cellGapPx,
+                             float minCellPx) {
+        DockItem gives = null;
+        for (DockItem item : row.itemsOf(page)) {
+            if (!item.isBlock()) continue;
+            if (item.block() == DockBlock.PINNED_APPS) {
+                gives = item;
+                break;
+            }
+            if (item.block() == DockBlock.MARKS && gives == null) gives = item;
+        }
+        return gives == null ? new DockGrid(top, bottom, cellGapPx, mCells)
+            : DockGrid.squeezed(top, bottom, cellGapPx, mCells, minCellPx, gives.first(), gives.width());
     }
 
     /**

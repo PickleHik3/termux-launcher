@@ -458,7 +458,44 @@ public class ControlBarFullScreenTest {
         assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
     }
 
-    private final class LayoutHost implements ControlBarLayout.Host {
+    /** Review 12-10: the top bar steps aside while typing; the windows' room under it stays put. */
+    @Test public void theWindowsKeepTheirRoomUnderTheTopBarWhileTyping() {
+        // Status at the top, as it ships.
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
+        final int[] told = {0};
+        bar.setTopHeldListener(() -> told[0]++);
+        assertTrue("the shipped Workspace Dock has a top row", bar.workspaceTopHeld());
+        assertTrue(bar.workspaceTopShown());
+        bar.setTyping(true);
+        assertFalse("the bar steps aside", bar.workspaceTopShown());
+        assertTrue("the room stays", bar.workspaceTopHeld());
+        bar.setTyping(false);
+        assertTrue(bar.workspaceTopShown());
+        assertTrue(bar.workspaceTopHeld());
+        assertEquals("told each time the bar came or went", 2, told[0]);
+    }
+
+    /** Review 12-10: the rail is as wide as its columns, and the pages beside it keep off all of it. */
+    @Config(qualifiers = "land")
+    @Test public void thePagesBesideTheRailKeepOffItsWholeWidth() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        final int[] beside = {-1, -1};
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public void pagesBesideBar(int leftPx, int rightPx) {
+                beside[0] = leftPx;
+                beside[1] = rightPx;
+            }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        layout.sync();
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.view().getLayoutParams();
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals(0, beside[0]);
+        assertEquals(params.rightMargin + params.width, beside[1]);
+    }
+
+    private class LayoutHost implements ControlBarLayout.Host {
         @Override public int keptBottomPx() { return 48; }
         @Override public int keyboardDownLaidOutPx() { return 0; }
         @Override public boolean launcherKeyboardShown() { return false; }

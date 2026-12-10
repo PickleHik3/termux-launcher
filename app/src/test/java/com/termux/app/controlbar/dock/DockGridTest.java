@@ -85,4 +85,27 @@ public class DockGridTest {
         }
         assertTrue(grid.span(0, 10).to <= 20f + DELTA);
     }
+
+    @Test
+    public void aShortRailColumnKeepsEachGlyphsRoomAndTheDeckGives() {
+        // 10 cells in 300 px with no gaps: 30 px each, short of a 40 px glyph. The deck, cells 1..6,
+        // gives: the other four keep 40 px and the deck shares the 140 px left.
+        DockGrid grid = DockGrid.squeezed(0f, 300f, 0f, 10, 40f, 1, 6);
+        // New window, then the deck, then the pill's three tools: 40 px each.
+        assertEquals(0f, grid.from(0), 0.001f);
+        assertEquals(40f, grid.to(0, 1), 0.001f);
+        assertEquals(40f, grid.from(1), 0.001f);
+        assertEquals(180f, grid.to(1, 6), 0.001f);
+        assertEquals(180f, grid.from(7), 0.001f);
+        assertEquals(300f, grid.to(7, 3), 0.001f);
+        assertEquals(40f, grid.span(9, 1).length(), 0.001f);
+    }
+
+    @Test
+    public void aSqueezedGridIsEvenWhenTheCellsAreLongEnoughOrNothingGives() {
+        assertEquals(new DockGrid(0f, 600f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 600f, 4f, 10, 40f, 1, 6).span(7, 3));
+        assertEquals(new DockGrid(0f, 300f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 300f, 4f, 10, 40f, -1, 0).span(7, 3));
+        // The others alone would not fit: every cell shrinks as one.
+        assertEquals(new DockGrid(0f, 100f, 0f, 10).span(7, 3), DockGrid.squeezed(0f, 100f, 0f, 10, 40f, 1, 6).span(7, 3));
+    }
 }

@@ -1436,7 +1436,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mReadings.setRich(richHistory, richHardware);
             mReadings.setItems(dockReadings || topReadings);
         }
-        // With no layout read, Home's Dock is the shipped one, which holds its status row.
+        // With no layout read there is no Dock: status reads as in the Dock, so the top bar asks nothing.
         setStatusInDock(home == null || homeStatus);
         if (mTopBar != null) mTopBar.setItems(top, front == null ? DockLayout.DEFAULT_CELLS : front.cells());
         // The top bar came or went: Home's pages start under it.
@@ -2653,6 +2653,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public boolean workspaceTopShown() {
         return mWorkspaceTopHeld && !typing();
+    }
+
+    /**
+     * Whether a Workspace's windows keep room under the top bar: its top row holds anything,
+     * keyboard up or down. The room stays as the bar steps aside, so no window moves with the keyboard.
+     */
+    public boolean workspaceTopHeld() {
+        return mWorkspaceTopHeld;
     }
 
     /**

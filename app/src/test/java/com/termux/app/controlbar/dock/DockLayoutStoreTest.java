@@ -96,6 +96,82 @@ public class DockLayoutStoreTest {
         return DockLayout.of(rows).withCells(6);
     }
 
+    /** A source that owes the new sets until told they were adopted, as the device's does. */
+    private final class Adopting implements DockShippedLayouts.Source {
+        boolean due = true;
+        int adopted;
+        boolean dueThrows;
+
+        @Override public DockLayouts layouts() { return DockLayoutDefaults.shipped(statusInDock, false, false); }
+        @Override public boolean newSetsDue() {
+            if (dueThrows) throw new IllegalStateException("prefs");
+            return due;
+        }
+        @Override public void newSetsAdopted() {
+            adopted++;
+            due = false;
+        }
+    }
+
+    @Test
+    public void theNewSetsReplaceEverySavedDockOnceAndALaterEditStays() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        assertTrue(before.isStored(DockLayoutKind.TERMINAL));
+        Adopting source = new Adopting();
+        DockLayoutStore adopted = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertFalse(adopted.isStored(DockLayoutKind.TERMINAL));
+        assertEquals(held(source.layouts()), adopted.current());
+        assertTrue(file.isEmpty());
+        // An edit after it is the user's: the next start keeps it.
+        adopted.update(adopted.current().with(DockLayoutKind.TERMINAL, withSecondRow(adopted.current().of(DockLayoutKind.TERMINAL))));
+        DockLayoutStore next = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertTrue(next.isStored(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aFreshInstallAdoptsWithNothingToDrop() {
+        Adopting source = new Adopting();
+        new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertEquals(0, writes);
+    }
+
+    @Test
+    public void aFailedWriteLeavesTheStepOwedForTheNextStart() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        final boolean[] fail = {true};
+        DockLayoutStore.Storage failing = new DockLayoutStore.Storage() {
+            @Override public Map<String, String> read() { return storage.read(); }
+            @Override public void write(Map<String, String> lines) {
+                if (fail[0]) throw new IllegalStateException("disk full");
+                storage.write(lines);
+            }
+        };
+        Adopting source = new Adopting();
+        new DockLayoutStore(failing, source, Runnable::run);
+        assertEquals("not marked", 0, source.adopted);
+        assertTrue(source.due);
+        fail[0] = false;
+        DockLayoutStore again = new DockLayoutStore(failing, source, Runnable::run);
+        assertEquals(1, source.adopted);
+        assertFalse(again.isStored(DockLayoutKind.TERMINAL));
+    }
+
+    @Test
+    public void aSourceThatCannotTellDropsNothing() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        Adopting source = new Adopting();
+        source.dueThrows = true;
+        DockLayoutStore kept = new DockLayoutStore(storage, source, Runnable::run);
+        assertEquals(0, source.adopted);
+        assertTrue(kept.isStored(DockLayoutKind.TERMINAL));
+    }
+
     @Test
     public void migratesSixCellHome() {
         DockLayout edited = sixCells(withSecondRow(DockLayoutDefaults.home(false, false, false)));
