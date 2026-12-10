@@ -32,10 +32,10 @@ public final class AppDeckLayout {
     /** The air inside the tools pill before its first glyph and after its last, in dp. */
     public static final float PILL_PAD_DP = 4f;
     /** The thin divider between the apps and the tools pill, its width and its inset from the deck's top and bottom, dp. */
-    public static final float DIVIDER_DP = ReadingGlyphLayout.DIVIDER_DP;
-    public static final float DIVIDER_INSET_DP = ReadingGlyphLayout.DIVIDER_INSET_DP;
-    /** The divider's share of the ink, of 255: the status pill's hairline. */
-    public static final int DIVIDER_ALPHA = ReadingGlyphLayout.DIVIDER_ALPHA;
+    public static final float DIVIDER_DP = 1f;
+    public static final float DIVIDER_INSET_DP = 7f;
+    /** The divider's share of the ink, of 255. */
+    public static final int DIVIDER_ALPHA = 64;
     /** The deck's bottom band, where the rail stands, in dp; the icons sit centred above it. */
     public static final float RAIL_BAND_DP = 17f;
     /** One rail segment and the air between two, in dp. */

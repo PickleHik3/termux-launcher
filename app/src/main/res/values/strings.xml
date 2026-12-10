@@ -1273,7 +1273,6 @@
     <string name="control_bar_tool_search">Search</string>
     <string name="control_bar_tool_drawer">Drawer</string>
     <string name="control_bar_reading">%1$s %2$s</string>
-    <string name="control_bar_reading_none">Reading</string>
     <string name="control_bar_reading_cpu">CPU</string>
     <string name="control_bar_reading_ram">Memory</string>
     <!-- The Calm status pill's captions over the processor and memory meters. -->
@@ -1285,7 +1284,6 @@
     <string name="control_bar_reading_media">Media</string>
     <string name="status_popover_media_position">Position</string>
     <string name="control_bar_reading_charging">Charging</string>
-    <string name="control_bar_reading_card">Readings</string>
     <string name="control_bar_top_status">Home pages and status</string>
     <string name="control_bar_reading_no_media">Nothing playing</string>
     <string name="window_menu_description">Window card for %1$s</string>

@@ -4302,8 +4302,8 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * For tests: the room's height in {@code out[0]}, then in the room's coordinates the reading
-     * every part drawContent draws (tools, pinned apps, badge,
+     * For tests: the room's height in {@code out[0]}, then in the room's coordinates every part
+     * drawContent draws (tools, pinned apps, badge,
      * Workspace capsules, Home's deck and tools pill), 4 floats each; the count of rects written.
      * Empty ones are skipped.
      */
@@ -4762,7 +4762,6 @@ public final class ControlBarView extends View {
                 } else if (touch == TOUCH_READING) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     if (mItemTouched != null) tapItem(mItemTouched, x, y);
-                    else mListener.onReading(this, mReadingGlyph);
                 } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
                     // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
                 } else if (touch == TOUCH_BADGE && mListEnabled) {
@@ -4904,7 +4903,7 @@ public final class ControlBarView extends View {
         if (mTouch == TOUCH_READING) {
             mTouch = TOUCH_NONE;
             // The clock, the notifications mark and the text size have no popover.
-            if (mItemTouched != null && mReadingGlyph == null) return;
+            if (mReadingGlyph == null) return;
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             mListener.onReadingHeld(this, readingCell(), mReadingGlyph);
             return;
@@ -5034,7 +5033,7 @@ public final class ControlBarView extends View {
         return item != null && StatusItemCells.kindOf(item.block) != null;
     }
 
-    /** The reading slot's pill in view coordinates, whole pixels. */
+    /** The status item last touched, in view coordinates and whole pixels: where its readings card stands. */
     @NonNull
     Rect readingCell() {
         int top = Math.round(contentTopPx());
