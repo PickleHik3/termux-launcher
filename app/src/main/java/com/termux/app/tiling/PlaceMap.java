@@ -14,8 +14,9 @@ import java.util.List;
  * placed Below Home start the next line, one a line; placed Beside Home, Workspace 1 ends Home's
  * line and the rest stand below it, one a line.
  *
- * <p>Pure. Overview draws its lines from it and the stack's steps read it, so what a person sees
- * in Overview is where a swipe takes them.
+ * <p>Pure. Overview draws its lines from it. The desktop's slides and steps come from
+ * {@link StackAxis}, which answers by level; {@code PlaceMapTest} holds the two to the same lines,
+ * so what a person sees in Overview is where a swipe or a key takes them.
  */
 public final class PlaceMap {
 

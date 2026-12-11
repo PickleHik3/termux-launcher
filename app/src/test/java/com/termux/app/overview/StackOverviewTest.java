@@ -770,6 +770,23 @@ public class StackOverviewTest {
         assertNull("the emptied Workspace went", sideOrNull("Workspace 3"));
     }
 
+    /** Beside Home, Workspace 1's block shares Home's pinned line and still takes a drop. */
+    @Test public void besideHomeACardDroppedOnWorkspaceOneMovesThere() {
+        mAxis = com.termux.app.tiling.StackAxis.BESIDE;
+        mController.open();
+        idle();
+        View one = (View) side("Workspace 1").getParent();
+        if (one.getParent().getParent() instanceof android.widget.HorizontalScrollView) {
+            ((android.widget.HorizontalScrollView) one.getParent().getParent()).scrollTo(one.getLeft(), 0);
+        }
+        idle();
+
+        drag(card(mThird), one, side("Workspace 1"));
+
+        assertEquals(Collections.singletonList("move " + mThird + " Workspace 1"), mAsked);
+        assertEquals(Place.workspace(1), mStack.placeOf(mThird));
+    }
+
     @Test public void draggingACardOntoHomesRowMakesItAFloatOfTheHomePageInFront() {
         mController.open();
         idle();

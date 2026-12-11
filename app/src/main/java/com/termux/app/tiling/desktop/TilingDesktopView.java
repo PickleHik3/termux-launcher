@@ -3032,6 +3032,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** One place toward {@code edge}: a room's width along the strip, or the next Workspace. */
     private void movePlace(@NonNull NavigationEdgePan.Edge edge) {
+        // Each dwell is a step of its own: a sideways one does not keep a later downward one on Home's line.
+        mBesideLane = LANE_NONE;
         int level = Math.round(mPosition);
         Page page = mPages.get(level);
         switch (edge) {

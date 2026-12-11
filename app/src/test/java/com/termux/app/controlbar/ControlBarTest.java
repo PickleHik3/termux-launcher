@@ -156,8 +156,8 @@ public class ControlBarTest {
 
         @Override public void saveFront() { calls.add("save"); }
         @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return bays; }
-        @Override public boolean renameFrontBay(int bay, @Nullable String name) { calls.add("name window " + bay + " " + name); return true; }
-        @Override public boolean closeFrontBay(int bay) { calls.add("close window " + bay); return true; }
+        @Override public boolean renameFrontBay(long pane, @Nullable String name) { calls.add("name window " + pane + " " + name); return true; }
+        @Override public boolean closeFrontBay(long pane) { calls.add("close window " + pane); return true; }
     }
 
     /** The front's windows (the code's bays); none unless a test sets them. */
@@ -246,7 +246,7 @@ public class ControlBarTest {
         assertEquals(Arrays.asList(WindowMenu.Action.RENAME, WindowMenu.Action.CLOSE),
             Arrays.asList(actions.get(0).action, actions.get(1).action));
         bar.onMarkAction(0, actions.get(1));
-        assertEquals(Collections.singletonList("close window 0"), calls);
+        assertEquals("by its lead pane, not its place in the row", Collections.singletonList("close window " + w[1]), calls);
     }
 
     @Test public void aHeldMarkFocusesItsWindowFirst() {

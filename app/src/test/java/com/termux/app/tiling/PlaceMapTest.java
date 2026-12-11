@@ -41,4 +41,30 @@ public class PlaceMapTest {
         assertEquals(-1, PlaceMap.of(1, 1, false, StackAxis.BELOW).lineOf(Place.workspace(4)));
         assertEquals("[[H0]]", PlaceMap.of(1, 0, false, StackAxis.BESIDE).lines().toString());
     }
+
+    /** The desktop's slides and keys ({@link StackAxis}) stand the places on the lines Overview draws. */
+    @Test
+    public void theDesktopAndOverviewAgreeOnEveryLine() {
+        for (StackAxis axis : StackAxis.values()) {
+            PlaceMap map = PlaceMap.of(1, 3, true, axis);
+            for (int a = 0; a <= 3; a++) {
+                Place pa = a == 0 ? Place.home(0) : Place.workspace(a);
+                for (int b = 0; b <= 3; b++) {
+                    Place pb = b == 0 ? Place.home(0) : Place.workspace(b);
+                    boolean sameRow = axis.offsetYPx(a, 0f, 800) == axis.offsetYPx(b, 0f, 800);
+                    assertEquals(axis + " " + pa + " and " + pb, map.shareLine(pa, pb), sameRow);
+                    if (!sameRow) {
+                        assertEquals(axis + " line order", map.lineOf(pa) < map.lineOf(pb),
+                            axis.offsetYPx(a, 0f, 800) < axis.offsetYPx(b, 0f, 800));
+                    }
+                }
+                if (a < 3) {
+                    Place next = Place.workspace(a + 1);
+                    boolean across = map.shareLine(pa, next);
+                    assertEquals(axis + " right from " + pa, across ? 1 : 0, axis.stepOf(Bays.RIGHT, a));
+                    assertEquals(axis + " down from " + pa, across ? 0 : 1, axis.stepOf(Bays.DOWN, a));
+                }
+            }
+        }
+    }
 }

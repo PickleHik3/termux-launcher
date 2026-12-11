@@ -1171,8 +1171,9 @@ final class StackOverviewView extends FrameLayout {
         boolean inPinned = contains(mPinned, rawX, rawY);
         for (int r = 0; (inRows || inPinned) && r < mRows.size(); r++) {
             RowViews views = mRows.get(r);
-            // Home's pinned row counts where it stands; the others only inside the scroll's room.
-            boolean pinned = views.block.getParent() == mPinned;
+            // Home's pinned line counts where it stands (Beside, Workspace 1's block shares it);
+            // the others only inside the scroll's room.
+            boolean pinned = lineOf(views.block).getParent() == mPinned;
             if (pinned ? !inPinned : !inRows) continue;
             if (!contains(views.block, rawX, rawY)) continue;
             row = r;

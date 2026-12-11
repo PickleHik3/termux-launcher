@@ -1454,10 +1454,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Names window {@code bay} of the Workspace in front (in user words a window; the code's bay),
      * blank to clear it; its Dock mark and Overview card say it. False when there is no such window.
      */
-    public boolean renameFrontBay(int bay, @Nullable String name) {
+    public boolean renameFrontBay(long pane, @Nullable String name) {
         TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         Bays.State state = workspace == null ? null : mBays.get(workspace);
-        if (state == null || bay < 0 || bay >= state.bays.size()) return false;
+        int bay = state == null ? -1 : bayHolding(Bays.shapes(state, metrics()), pane);
+        if (bay < 0 || bay >= state.bays.size()) return false;
         Bays.State next = Bays.named(state, bay, name);
         mBays.put(workspace, next);
         focusChanged();
@@ -1469,11 +1470,30 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Closes every pane of window {@code bay} of the Workspace in front, each as its own Close does
      * (a running program asks first). False when there is no such window.
      */
-    public boolean closeFrontBay(int bay) {
+    public boolean closeFrontBay(long pane) {
         List<Bays.Shape> bays = frontBays();
-        if (mDestroyed || bay < 0 || bay >= bays.size()) return false;
-        for (long id : bays.get(bay).ids) closeWindowAsked(id);
+        int bay = mDestroyed ? -1 : bayHolding(bays, pane);
+        if (bay < 0) return false;
+        // A window's leaf is its tab group's active tab: every tab of the group goes with it.
+        TilingWorkspace workspace = mStack.workspace(currentLevel());
+        java.util.LinkedHashSet<Long> panes = new java.util.LinkedHashSet<>();
+        for (long id : bays.get(bay).ids) {
+            panes.add(id);
+            if (workspace == null) continue;
+            for (TileGroup group : workspace.groups()) {
+                boolean holds = false;
+                for (TilingWindow w : group.windows()) holds |= w.id() == id;
+                if (holds) for (TilingWindow w : group.windows()) panes.add(w.id());
+            }
+        }
+        for (long id : panes) closeWindowAsked(id);
         return true;
+    }
+
+    /** The index in {@code bays} of the window holding {@code pane}, or -1. */
+    private static int bayHolding(@NonNull List<Bays.Shape> bays, long pane) {
+        for (int i = 0; i < bays.size(); i++) if (bays.get(i).holds(pane)) return i;
+        return -1;
     }
 
     // ---- Floats (#421) ---------------------------------------------------------------------------

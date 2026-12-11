@@ -31524,6 +31524,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Home pill takes the pose of the keyboard's end, whatever progress last reached it.
         com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
         if (pillLayer != null) pillLayer.keyboardDock().onKeyboardSettled();
+        // A Dock window's rename field stands clear of the Dock where the keyboard left it.
+        if (mRenameCoordinator != null && mRenameCoordinator.isActive()) mRenameCoordinator.reposition();
     }
 
     // ---- The keyboard's one move (#490, controlbar/KeyboardMove) ---------------------------------

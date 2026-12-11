@@ -3288,6 +3288,33 @@ public class TilingDesktopTest {
         assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
     }
 
+    /** A window closed from its Dock mark takes every tab of its tab groups, not only the tab in front. */
+    @Test public void closingAWindowTakesEveryTabOfIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertEquals(3, desktop.stack().workspace(1).windows().size());
+        float[] from = centreOf(frame(desktop, 3));
+        float[] one = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        carry(from[0], from[1], one[0], one[1]);
+        desktop.toggleNavigation();
+        idle();
+        assertEquals("a tab group and a pane", 2, desktop.stack().workspace(1).groups().size());
+        List<com.termux.app.tiling.Bays.Shape> bays = desktop.frontBays();
+        assertEquals(1, bays.size());
+
+        assertTrue(desktop.closeFrontBay(bays.get(0).lead));
+        idle();
+
+        for (long id = 1; id <= 3; id++) assertNull("pane " + id + " closed", desktop.stack().placeOf(id));
+        assertFalse("no window holds that pane any more", desktop.closeFrontBay(bays.get(0).lead));
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
