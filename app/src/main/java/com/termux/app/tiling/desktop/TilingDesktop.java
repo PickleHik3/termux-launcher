@@ -903,8 +903,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Bays.State targetState = target == null ? Bays.State.EMPTY : baysOf(target, metrics);
         // Each pane's other tabs, read before anything moves.
         long[] leaves = moving.windows();
+        // Each pane's tab group in order (the pane itself, the shown tab, among them), read before anything moves.
         List<List<Long>> tabs = new ArrayList<>(leaves.length);
-        for (long leaf : leaves) tabs.add(otherTabsOf(source, leaf));
+        for (long leaf : leaves) tabs.add(tabOrderOf(source, leaf));
+        long lit = Bays.shapes(sourceState, metrics).get(bay).lead;
         int before = currentLevel();
         long first = TilingStack.NO_WINDOW;
         for (int i = 0; i < leaves.length; i++) {
@@ -912,12 +914,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Place to = first == TilingStack.NO_WINDOW ? place : mStack.placeOf(first);
             if (to == null || !mStack.moveWindow(leaves[i], to)) continue;
             if (first == TilingStack.NO_WINDOW) first = leaves[i];
-            for (long tab : tabs.get(i)) {
-                Place at = mStack.placeOf(first);
-                if (at != null && mStack.moveWindow(tab, at)) mStack.joinTab(tab, leaves[i]);
+            // Its tabs join it in their order: those before it each just before it, those after in a chain.
+            List<Long> order = tabs.get(i);
+            int at = order.indexOf(leaves[i]);
+            for (int t = 0; t < at; t++) mStack.joinTab(order.get(t), leaves[i], true);
+            long previous = leaves[i];
+            for (int t = at + 1; t < order.size(); t++) {
+                if (mStack.joinTab(order.get(t), previous, false)) previous = order.get(t);
             }
+            // The tab it showed is shown again.
+            mStack.focusInWorkspace(leaves[i]);
         }
         if (first == TilingStack.NO_WINDOW) return false;
+        // The pane the window had lit is lit there.
+        if (lit != TilingStack.NO_WINDOW) mStack.focusInWorkspace(lit);
         Place landed = mStack.placeOf(first);
         TilingWorkspace arrived = landed == null ? null : mStack.workspace(landed.workspaceNumber());
         if (arrived != null) {
@@ -938,18 +948,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return pane;
     }
 
-    /** The other tabs of {@code pane}'s tab group in {@code workspace}; empty for a pane without tabs. */
+    /** {@code pane}'s tab group in {@code workspace} in order, {@code pane} among them; {@code pane} alone without tabs. */
     @NonNull
-    private static List<Long> otherTabsOf(@NonNull TilingWorkspace workspace, long pane) {
-        List<Long> others = new ArrayList<>();
+    private static List<Long> tabOrderOf(@NonNull TilingWorkspace workspace, long pane) {
         for (TileGroup group : workspace.groups()) {
             if (group.mode() != TileGroup.Mode.TABS) continue;
+            List<Long> order = new ArrayList<>();
             boolean holds = false;
-            for (TilingWindow w : group.windows()) holds |= w.id() == pane;
-            if (!holds) continue;
-            for (TilingWindow w : group.windows()) if (w.id() != pane) others.add(w.id());
+            for (TilingWindow w : group.windows()) {
+                order.add(w.id());
+                holds |= w.id() == pane;
+            }
+            if (holds) return order;
         }
-        return others;
+        List<Long> alone = new ArrayList<>(1);
+        alone.add(pane);
+        return alone;
     }
 
     /**

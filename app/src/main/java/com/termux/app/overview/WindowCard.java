@@ -51,8 +51,8 @@ public final class WindowCard extends FrameLayout {
     @Nullable private WindowShapeView mShape;
     /** A window's title bar along the card's top (Overview's windows); null for a card without one. */
     @Nullable private TextView mTitleBar;
-    /** The title bar's height, in px. */
-    private final int mTitleHeight;
+    /** The title bar's height, in px: {@link #TITLE_BAR_DP}, or its text's line where a large font needs more. */
+    private int mTitleHeight;
 
     public WindowCard(@NonNull Context context, int ink, int accent, boolean compact) {
         super(context);
@@ -155,6 +155,7 @@ public final class WindowCard extends FrameLayout {
             strip.setColor((mInk & 0x00FFFFFF) | (TITLE_BAR_ALPHA << 24));
             bar.setBackground(strip);
             bar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            mTitleHeight = Math.max(mTitleHeight, bar.getLineHeight() + Math.round(2f * r.getDisplayMetrics().density));
             addView(bar, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, mTitleHeight, Gravity.TOP));
             mTitleBar = bar;
             for (int i = 0; i < getChildCount(); i++) {

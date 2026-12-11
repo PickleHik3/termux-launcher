@@ -34,6 +34,8 @@ final class WindowShapeView extends View {
     private final int mInk;
     private final int mAccent;
     @Nullable private Bays.Shape mShape;
+    /** The pane count a window past three panes shows, made when the shape is set. */
+    @NonNull private String mCount = "";
     private long mLit = Bays.NONE;
     private boolean mFitted;
 
@@ -53,6 +55,7 @@ final class WindowShapeView extends View {
     void setShape(@NonNull Bays.Shape shape, long lit) {
         mShape = shape;
         mLit = lit;
+        mCount = Integer.toString(shape.ids.length);
         if (mRects.length < shape.ids.length * 4) mRects = new float[shape.ids.length * 4];
         mFitted = false;
         invalidate();
@@ -85,7 +88,7 @@ final class WindowShapeView extends View {
             mText.setColor(mInk);
             mText.setTextSize(Math.min(getHeight() * 0.42f, 22f * mDensity));
             float baseline = getHeight() / 2f - (mText.descent() + mText.ascent()) / 2f;
-            canvas.drawText(Integer.toString(shape.ids.length), getWidth() / 2f, baseline, mText);
+            canvas.drawText(mCount, getWidth() / 2f, baseline, mText);
             return;
         }
         if (!mFitted) {

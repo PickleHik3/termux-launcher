@@ -1404,6 +1404,18 @@ public final class TilingStack {
         return true;
     }
 
+    /**
+     * Focuses window {@code id} within its own Workspace, its tab shown, without going there: the
+     * place in front stays. False on Home or for no such window.
+     */
+    public boolean focusInWorkspace(long id) {
+        TilingWindow window = window(id);
+        Place place = placeOf(id);
+        if (window == null || place == null || place.isHome()) return false;
+        focusIn(workspaces.get(place.workspaceNumber() - 1), window);
+        return true;
+    }
+
     private static void focusIn(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
         // Full screen belongs to the window in focus: focus moving on ends it.
         if (workspace.focused != null && workspace.focused != window) workspace.focused.fullScreen = false;

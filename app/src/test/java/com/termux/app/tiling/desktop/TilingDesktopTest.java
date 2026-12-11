@@ -3343,6 +3343,42 @@ public class TilingDesktopTest {
         assertFalse("never to Home", desktop.moveBay(split.lead, Place.home(0)));
     }
 
+    /** A window carried whole keeps its tabs in order, the tab each showed, and its lit pane. */
+    @Test public void aWholeWindowKeepsItsTabsAndItsLitPane() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        com.termux.app.tiling.Bays.Shape split = desktop.frontBays().get(1);
+        long top = split.ids[0];
+        long bottom = split.ids[1];
+        // Two more tabs with the bottom pane: [bottom, t1, t2], bottom shown; the top pane lit.
+        long t1 = desktop.stack().openIn(Place.workspace(1), com.termux.app.tiling.WindowSpec.shell("/t1"), false);
+        long t2 = desktop.stack().openIn(Place.workspace(1), com.termux.app.tiling.WindowSpec.shell("/t2"), false);
+        assertTrue(desktop.joinTab(t1, bottom));
+        assertTrue(desktop.joinTab(t2, t1));
+        idle();
+        assertTrue(desktop.focusWindow(bottom));
+        assertTrue(desktop.focusWindow(top));
+        idle();
+        assertEquals(2, desktop.frontBays().get(1).ids.length);
+
+        assertTrue(desktop.moveBay(top, Place.workspace(2)));
+        idle();
+
+        com.termux.app.tiling.TilingWorkspace two = desktop.stack().workspace(2);
+        TileGroup tabs = null;
+        for (TileGroup group : two.groups()) if (group.windows().size() == 3) tabs = group;
+        assertNotNull("the tab group came whole", tabs);
+        assertEquals(Arrays.asList(bottom, t1, t2), Arrays.asList(tabs.windows().get(0).id(),
+            tabs.windows().get(1).id(), tabs.windows().get(2).id()));
+        assertEquals("the tab it showed", bottom, tabs.active().id());
+        assertEquals("the lit pane", top, two.focusedWindow().id());
+        assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
