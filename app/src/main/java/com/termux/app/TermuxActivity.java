@@ -16735,6 +16735,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomeHoldMenu.show(root, rawX, rawY);
     }
 
+    /**
+     * Whether Home's widget picker is up under Terl, where Back's page tail does not reach Home's
+     * own Back (#434): it is one of the bar's sheets in the Back order (SHEET).
+     */
+    private boolean terlWidgetPickerOpen() {
+        return isTerlDesktopOn() && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen();
+    }
+
+    /** Puts Home's widget picker away under Terl; false when it was not up. */
+    private boolean closeTerlWidgetPicker() {
+        return terlWidgetPickerOpen() && mWidgetPaneController.closePicker();
+    }
+
     /** Puts the Home hold menu away; false when it was not open. */
     private boolean closeHomeHoldMenu() {
         return mHomeHoldMenu != null && mHomeHoldMenu.close();
@@ -24639,16 +24652,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // before edit mode's own.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet())
+                return closeHomeHoldMenu() || closeTerlWidgetPicker()
+                    || (mControlBar != null && mControlBar.closeSheet())
                     || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
+                    || terlWidgetPickerOpen()
                     || (mControlBar != null && mControlBar.isSheetOpen())
                     || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
+                if (terlWidgetPickerOpen()) mWidgetPaneController.closePickerNow();
                 if (mControlBar != null) mControlBar.closeSheet();
                 if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
             }
@@ -33720,6 +33736,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) {
             closeAppDrawerForLinuxLaunch();
             mTilingDesktop.newFloatHere();
+            // Focused with the keyboard up to type into it, as a v1 Home float opens.
+            raiseKeyboardForNewFloat();
             return true;
         }
         if (!canOpenHomeFloat()) return false;
@@ -33733,11 +33751,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
         syncHomeFloatObstructions();
         mSheets.runWithoutNotices(() -> mPaneController.openHomeFloat(shell, page));
-        if (mInAppKeyboard != null && !mInAppKeyboard.isVisible()) {
+        raiseKeyboardForNewFloat();
+        return true;
+    }
+
+    /**
+     * The launcher's keyboard up for a Float just opened to type into, raised as text entry so the
+     * Float's leaving (or Back) puts it down; nothing when it is already up or the phone's own
+     * keyboard is the one in use (the terminal's focus raises that).
+     */
+    private void raiseKeyboardForNewFloat() {
+        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isVisible()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
         }
-        return true;
     }
 
     /** Whether Home can carry a Home float now: split panes on, the wall and its float layer up. */

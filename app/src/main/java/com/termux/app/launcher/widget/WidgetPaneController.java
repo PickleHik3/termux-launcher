@@ -2522,6 +2522,21 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     }
 
+    /** Whether the widget picker is up over Home. */
+    public boolean isPickerOpen() {
+        return pane.picker().isOpen();
+    }
+
+    /** Puts the picker away as Back does; false when it was not up (Terl's Back order, SHEET). */
+    public boolean closePicker() {
+        return pane.onBackPressed();
+    }
+
+    /** Takes the picker off at once, with no motion (an exit that takes every sheet). */
+    public void closePickerNow() {
+        if (pane.picker().isOpen()) pane.picker().closeImmediate();
+    }
+
     /** The package the open picker is narrowed to, or null for every app. */
     @Nullable private String pickerPackageFilter;
 
