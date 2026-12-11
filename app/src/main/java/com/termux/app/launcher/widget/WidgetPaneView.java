@@ -391,6 +391,19 @@ public final class WidgetPaneView extends FrameLayout
         pickerLayer = new PickerLayer(context);
         pickerLayer.addView(picker, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // Out in the sheets layer the picker's top follows this pane's (under the top bar), after
+        // each layout: set only on a change, so it asks for one more layout at most.
+        addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> alignPickerTop());
+    }
+
+    private final int[] paneOnScreen = new int[2];
+    private final int[] layerOnScreen = new int[2];
+
+    private void alignPickerTop() {
+        if (!pickerInSheets()) return;
+        getLocationOnScreen(paneOnScreen);
+        ((View) pickerLayer.getParent()).getLocationOnScreen(layerOnScreen);
+        pickerLayer.alignTop(Math.max(0, paneOnScreen[1] - layerOnScreen[1]));
     }
 
     /**
@@ -408,6 +421,11 @@ public final class WidgetPaneView extends FrameLayout
             // In the pane the pane's own dispatch already gave the carry its part.
             if (getParent() != WidgetPaneView.this && carry != null && takeCarried(event)) return true;
             return super.dispatchTouchEvent(event);
+        }
+
+        /** Starts the picker {@code px} down the layer: where the pane's top stands, so only its foot moves. */
+        void alignTop(int px) {
+            if (getPaddingTop() != px) setPadding(0, px, 0, 0);
         }
 
         /** The cancel an intercepting parent would send the picker's rows. */
@@ -436,6 +454,7 @@ public final class WidgetPaneView extends FrameLayout
         if (old instanceof ViewGroup) ((ViewGroup) old).removeView(pickerLayer);
         ((ViewGroup) found).addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         picker.setDockReservePx(0);
+        alignPickerTop();
     }
 
     private WidgetPickerAdapter.Listener providerListener;
