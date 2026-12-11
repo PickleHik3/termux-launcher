@@ -118,6 +118,17 @@ public class DepthEffectsTest {
             return new DepthEffects.Started(true, nextId, "");
         }
 
+        /** The made Layered photo a photo's first byte answers to: the layers saved for it. */
+        final java.util.Map<Byte, String> savedByMark = new java.util.HashMap<>();
+
+        @Nullable @Override public String saved(@NonNull File photo) {
+            try {
+                return savedByMark.get(Files.readAllBytes(photo.toPath())[0]);
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
         @Override public boolean cancel() {
             cancelled = true;
             return true;
@@ -554,6 +565,56 @@ public class DepthEffectsTest {
         commit(EditWallpaper.Outcome.of(EditWallpaper.Outcome.Kind.KEPT), write);
         assertTrue(writes.calls.isEmpty());
         assertFalse(host.layered.previewing());
+    }
+
+    /** A photo chosen again (a recent one) comes back with the layers made of it, and nothing is made. */
+    @Test public void aPhotoChosenAgainTakesBackItsSavedLayers() throws IOException {
+        made("old", LayeredStore.Front.DEPTH, 0.4f, LayeredStore.Clock.NEW_MAKE);
+        maker.savedByMark.put((byte) 7, "old");
+        open();
+        File again = photo("again.png", (byte) 7);
+        depth.shown(again);
+        drain();
+        DepthDraft.Values now = depth.values();
+        assertNotNull(now);
+        assertTrue("Depth effects is on for it", now.on);
+        assertEquals("old", now.id);
+        assertEquals(again, now.photo);
+        assertEquals("with the front it was left with", 0.4f, now.level, 0f);
+        assertEquals("nothing is made again", 0, maker.starts);
+        assertTrue("the row is the made one's, its switch on", rowSwitch().isChecked());
+
+        // Undo takes Depth effects off again and the photo stays; nothing asks for it a second time.
+        assertTrue(journal.undo());
+        drain();
+        assertFalse(depth.values().on && "old".equals(depth.values().id));
+
+        // A photo never made stays as it is.
+        File fresh = photo("fresh.png", (byte) 8);
+        depth.shown(fresh);
+        drain();
+        assertFalse(rowSwitch().isChecked());
+        assertEquals(0, maker.starts);
+    }
+
+    /** The switch on the wallpaper Home already has takes back its saved layers: no download, no make. */
+    @Test public void theSwitchTakesBackSavedLayersOfTheWallpaperHomeHas() throws IOException {
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        maker.savedByMark.put((byte) 7, "old");
+        env.kept = photo("kept.png", (byte) 7);
+        open();
+        drain();
+        assertFalse(rowSwitch().isChecked());
+        rowSwitch().setChecked(true);
+        drain();
+        assertEquals("nothing is made again", 0, maker.starts);
+        DepthDraft.Values now = depth.values();
+        assertTrue(now.on);
+        assertEquals("old", now.id);
+        assertNull("it is the committed picture's", now.photo);
+        close(true);
+        drain();
+        assertEquals(java.util.Arrays.asList("apply old after 0 set"), writes.calls);
     }
 
     @Test public void firstPhotoPickEnablesDepthInSameVisit() throws IOException {

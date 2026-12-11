@@ -435,6 +435,64 @@ public final class LayeredStore {
         return names;
     }
 
+    /**
+     * The newest made Layered photo under {@code root} whose photo is byte for byte {@code photo},
+     * or null: the layers a photo chosen again takes back, with the choices made over them, in
+     * place of a new make. Reads the photo once per folder holding one of its length: not on the
+     * main thread.
+     */
+    @Nullable
+    public static String madeFromIn(@NonNull File root, @NonNull File photo) {
+        long length = photo.length();
+        if (length <= 0L) return null;
+        File[] dirs = root.listFiles();
+        if (dirs == null) return null;
+        String newest = null;
+        long newestAt = Long.MIN_VALUE;
+        for (File dir : dirs) {
+            if (!dir.isDirectory() || !safeName(dir.getName())) continue;
+            File own = photoIn(dir);
+            if (own == null || own.length() != length) continue;
+            Choices choices = readChoices(dir);
+            if (choices == null || !choices.made || held(dir).size() != 3) continue;
+            if (newest != null && choices.createdAtMs <= newestAt) continue;
+            if (!sameBytes(own, photo)) continue;
+            newest = dir.getName();
+            newestAt = choices.createdAtMs;
+        }
+        return newest;
+    }
+
+    /** True when two files of one length hold the same bytes. */
+    private static boolean sameBytes(@NonNull File a, @NonNull File b) {
+        byte[] one = new byte[1 << 16];
+        byte[] other = new byte[1 << 16];
+        try (java.io.InputStream x = new java.io.FileInputStream(a);
+             java.io.InputStream y = new java.io.FileInputStream(b)) {
+            while (true) {
+                int n = fill(x, one);
+                if (n != fill(y, other)) return false;
+                if (n <= 0) return true;
+                for (int i = 0; i < n; i++) {
+                    if (one[i] != other[i]) return false;
+                }
+            }
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Reads until {@code into} is full or the stream ends; the count read. */
+    private static int fill(@NonNull java.io.InputStream in, @NonNull byte[] into) throws IOException {
+        int at = 0;
+        while (at < into.length) {
+            int n = in.read(into, at, into.length - at);
+            if (n < 0) break;
+            at += n;
+        }
+        return at;
+    }
+
     /** The photo file inside {@code dir} (whatever its extension), or null. */
     @Nullable
     public static File photoIn(@NonNull File dir) {
