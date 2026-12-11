@@ -392,9 +392,13 @@ public final class EditSurfaceLook {
     /** Marks the view that wears it as a panel. */
     private static final class PanelDrawable extends GradientDrawable { }
 
-    /** Whether {@code view} stands as an inset panel (its background is {@link #panel}'s). */
+    /**
+     * Whether {@code view} stands as a card's panel of rows: {@link #panel}'s wash, or its rows'
+     * capsules ({@link com.termux.app.editmode.RowCapsules}).
+     */
     public static boolean isPanel(@NonNull View view) {
-        return view.getBackground() instanceof PanelDrawable;
+        return view.getBackground() instanceof PanelDrawable
+            || com.termux.app.editmode.RowCapsules.dressed(view);
     }
 
     /**

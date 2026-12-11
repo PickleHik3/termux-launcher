@@ -215,17 +215,12 @@ final class DockThingCards {
                                   @NonNull DockThings.EditMode editMode) {
         String chosen = editMode.clockFace();
         if (chosen == null) return;
-        TextView name = DockEditorLook.text(context, context.getString(R.string.dock_clock_face), 15);
-        name.setPadding(0, DockEditorLook.dp(context, EditSurfaceLook.ROW_GAP_DP), 0, DockEditorLook.dp(context, 4));
-        column.addView(name);
         android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout chips = new LinearLayout(context);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         scroll.addView(chips);
-        column.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
         View picked = null;
         for (String key : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .TERL_DOCK_CLOCK_FACES) {
@@ -236,6 +231,8 @@ final class DockThingCards {
                 v -> editMode.setClockFace(key));
             if (key.equals(chosen)) picked = chip;
         }
+        // Eight faces never fit beside the label: they fold into a menu showing the face worn.
+        oneLine(context, column, context.getString(R.string.dock_clock_face), scroll, false);
         // The chosen face is in view when the card opens, however far along the line it is.
         View show = picked;
         if (show != null) scroll.post(() -> scroll.requestChildRectangleOnScreen(chips,
@@ -398,18 +395,45 @@ final class DockThingCards {
                              @NonNull DockThings.EditMode editMode) {
         String form = editMode.form();
         if (form == null) return;
-        TextView name = DockEditorLook.text(context, context.getString(R.string.dock_things_form), 15);
-        name.setPadding(0, DockEditorLook.dp(context, EditSurfaceLook.ROW_GAP_DP), 0, DockEditorLook.dp(context, 4));
-        column.addView(name);
         LinearLayout controls = new LinearLayout(context);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         controls.setTag(Boolean.TRUE);
-        column.addView(controls);
         boolean floating = EditSession.Keyed.DOCK_FLOATING.equals(form);
         DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_docked), !floating,
             v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));
         DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_floating), floating,
             v -> editMode.setForm(EditSession.Keyed.DOCK_FLOATING));
+        oneLine(context, column, context.getString(R.string.dock_things_form), controls, true);
+    }
+
+    /** A segment's chip side padding when it reckons the width it wants beside its label, dp. */
+    private static final int SEGMENT_SIDE_DP = 12;
+
+    /**
+     * {@code label} and its choices {@code controls} as one line, as edit mode's rows have them
+     * ({@link LabelRow}): the choices at the row's end where they fit, folded into a menu showing
+     * the one in force where they do not. A {@code segment}'s chips are as wide as its longest word.
+     */
+    private static void oneLine(@NonNull Context context, @NonNull LinearLayout column,
+                                @NonNull String label, @NonNull View controls, boolean segment) {
+        TextView name = DockEditorLook.text(context, label, 15);
+        name.setSingleLine(false);
+        name.setMaxLines(2);
+        int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
+        com.termux.app.editmode.LabelRow row = new com.termux.app.editmode.LabelRow(context, name, controls,
+            DockEditorLook.dp(context, 12), touch + DockEditorLook.dp(context, 8),
+            DockEditorLook.dp(context, EditSurfaceLook.ROW_GAP_DP), DockEditorLook.dp(context, 4));
+        if (segment && controls instanceof ViewGroup) {
+            android.graphics.Paint paint = new android.graphics.Paint();
+            float textPx = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14,
+                context.getResources().getDisplayMetrics());
+            int side = DockEditorLook.dp(context, SEGMENT_SIDE_DP);
+            row.setNatural(() -> com.termux.app.editmode.LabelRow.segmentNaturalPx((ViewGroup) controls, paint,
+                textPx, side, touch));
+        }
+        com.termux.app.editmode.ChoiceMenu.offer(row, controls);
+        column.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     @NonNull

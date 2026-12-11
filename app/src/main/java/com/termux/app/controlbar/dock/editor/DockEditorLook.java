@@ -219,6 +219,7 @@ final class DockEditorLook {
         chip.setSelected(chosen);
         chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(context, chosen,
             dp(context, TOUCH_DP) / 2f));
+        com.termux.app.editmode.ChoiceMenu.chipShown(chip);
     }
 
     /** A card chip (edit mode's addChip + showChip): ringed, the accent while chosen. */

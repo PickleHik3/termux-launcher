@@ -195,11 +195,30 @@ public final class EditCardTabs {
         return trackInset(density) + Math.round(TRACK_GAP_DP * density);
     }
 
-    /** The rows of one tab stand in one inset panel: a rounded wash with a gap above and below. */
+    /**
+     * The rows of one tab: each its own capsule ({@link RowCapsules}), with air above and below
+     * the run. A view that is not a layout of rows (the Layout tab's scrolling list) stands in one
+     * inset panel, a rounded wash.
+     */
     static void dressPanel(@NonNull View group, float density) {
+        if (group instanceof LinearLayout
+            && ((LinearLayout) group).getOrientation() == LinearLayout.VERTICAL) {
+            RowCapsules.dress((LinearLayout) group);
+            airAround(group, density);
+        } else {
+            dressWash(group, density);
+        }
+    }
+
+    /** One inset panel, a rounded wash with air above and below: the Layout tab's list and Grid box. */
+    static void dressWash(@NonNull View group, float density) {
         group.setBackground(EditSurfaceLook.panel(group.getContext(), PANEL_RADIUS_DP * density));
         int side = Math.round(PANEL_SIDE_DP * density);
         group.setPadding(side, 0, side, 0);
+        airAround(group, density);
+    }
+
+    private static void airAround(@NonNull View group, float density) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.topMargin = Math.round(PANEL_AIR_DP * density);

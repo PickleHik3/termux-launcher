@@ -8,10 +8,12 @@ import androidx.annotation.NonNull;
 
 /**
  * A card's label and its controls (a row of option chips): on one row, the label at the start and
- * the controls at the end, where both fit the card's width; the controls under the label, at the
- * card's full width, where they do not ({@link #fitsOneRow}). The choice is made in measure from
- * the two children's own widths, so a longer translation, a larger font or a narrower card falls
- * back by itself and nothing is requested again.
+ * the controls at the end, where both fit the card's width ({@link #fitsOneRow}). Where they do
+ * not, a row with a {@link ChoiceMenu} shows that in the chips' place, still on the label's row
+ * (every row one line, decided 2026-12-11); one without stands the controls under the label at the
+ * card's full width. The choice is made in measure from the children's own widths, so a longer
+ * translation, a larger font or a narrower card falls back by itself and nothing is requested
+ * again: the one not shown is laid out empty, so it neither draws nor takes a touch.
  */
 public final class LabelRow extends ViewGroup {
 
@@ -22,6 +24,10 @@ public final class LabelRow extends ViewGroup {
     private final int mStackedTopPx;
     private final int mStackedGapPx;
     private boolean mOneRow;
+    /** The menu standing in for the controls where they do not fit, or null. */
+    @androidx.annotation.Nullable private View mMenu;
+    /** Whether the menu stands on the row in the controls' place, as last measured. */
+    private boolean mFolded;
     @androidx.annotation.Nullable private Natural mNatural;
 
     /**
@@ -50,6 +56,22 @@ public final class LabelRow extends ViewGroup {
         mStackedGapPx = stackedGapPx;
         addView(label, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         addView(controls, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /**
+     * Gives the row {@code menu} to show on the label's row where the controls do not fit there,
+     * in place of standing them under the label.
+     */
+    public void setMenu(@NonNull View menu) {
+        if (mMenu != null) removeView(mMenu);
+        mMenu = menu;
+        addView(menu, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        requestLayout();
+    }
+
+    /** Whether the menu stands in the controls' place, as last measured. */
+    public boolean folded() {
+        return mFolded;
     }
 
     /** Gives the controls the width {@code natural} names on one row (see {@link Natural}). */
@@ -128,10 +150,22 @@ public final class LabelRow extends ViewGroup {
         boolean bounded = MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED;
         int inner = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
         mOneRow = !bounded || fitsOneRow(mLabel.getMeasuredWidth(), controlsWidth, mGapPx, inner);
+        mFolded = !mOneRow && mMenu != null;
         int width;
         int height;
-        if (mNatural != null) shareBy(!mOneRow);
-        if (mOneRow) {
+        if (mNatural != null) shareBy(!mOneRow && !mFolded);
+        if (mMenu != null) mMenu.measure(free, free);
+        if (mFolded) {
+            // The menu keeps its words in the room the label leaves, and at least half the row; the
+            // label takes the rest, two lines at most.
+            int menuRoom = Math.max(inner / 2, inner - mGapPx - mLabel.getMeasuredWidth());
+            int menuWidth = Math.max(0, Math.min(mMenu.getMeasuredWidth(), menuRoom));
+            mMenu.measure(MeasureSpec.makeMeasureSpec(menuWidth, MeasureSpec.EXACTLY), free);
+            mLabel.measure(MeasureSpec.makeMeasureSpec(Math.max(0, inner - mGapPx - menuWidth),
+                MeasureSpec.AT_MOST), free);
+            width = inner;
+            height = Math.max(mRowHeightPx, Math.max(mLabel.getMeasuredHeight(), mMenu.getMeasuredHeight()));
+        } else if (mOneRow) {
             if (mNatural != null) {
                 mControls.measure(MeasureSpec.makeMeasureSpec(controlsWidth, MeasureSpec.EXACTLY), free);
             }
@@ -154,7 +188,11 @@ public final class LabelRow extends ViewGroup {
         int right = r - l - getPaddingRight();
         int top = getPaddingTop();
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-        if (!mOneRow) {
+        View shown = mFolded ? mMenu : mControls;
+        // The one not shown is laid out empty: it draws nothing and no touch lands on it.
+        View hidden = mFolded ? mControls : mMenu;
+        if (hidden != null) hidden.layout(0, 0, 0, 0);
+        if (!mOneRow && !mFolded) {
             int y = top + mStackedTopPx;
             mLabel.layout(left, y, right, y + mLabel.getMeasuredHeight());
             y += mLabel.getMeasuredHeight() + mStackedGapPx;
@@ -163,15 +201,15 @@ public final class LabelRow extends ViewGroup {
         }
         int height = b - t - top - getPaddingBottom();
         int labelTop = top + (height - mLabel.getMeasuredHeight()) / 2;
-        int controlsTop = top + (height - mControls.getMeasuredHeight()) / 2;
+        int controlsTop = top + (height - shown.getMeasuredHeight()) / 2;
         int labelWidth = mLabel.getMeasuredWidth();
-        int controlsWidth = mControls.getMeasuredWidth();
+        int controlsWidth = shown.getMeasuredWidth();
         if (rtl) {
-            mControls.layout(left, controlsTop, left + controlsWidth, controlsTop + mControls.getMeasuredHeight());
+            shown.layout(left, controlsTop, left + controlsWidth, controlsTop + shown.getMeasuredHeight());
             mLabel.layout(right - labelWidth, labelTop, right, labelTop + mLabel.getMeasuredHeight());
         } else {
             mLabel.layout(left, labelTop, left + labelWidth, labelTop + mLabel.getMeasuredHeight());
-            mControls.layout(right - controlsWidth, controlsTop, right, controlsTop + mControls.getMeasuredHeight());
+            shown.layout(right - controlsWidth, controlsTop, right, controlsTop + shown.getMeasuredHeight());
         }
     }
 }

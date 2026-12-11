@@ -505,6 +505,8 @@ public abstract class SweepBase {
 
     private static void walk(@NonNull View view, @NonNull List<Ctl> out, @NonNull Map<String, Integer> seen) {
         if (!view.isShown()) return;
+        // A row's menu only taps its own chips, which are swept themselves (RowFoldAndCapsulesTest).
+        if (view instanceof ChoiceMenu) return;
         Ctl ctl = null;
         if (view instanceof SeekBar) {
             ctl = make(view, Kind.SLIDER, String.valueOf(view.getContentDescription()));

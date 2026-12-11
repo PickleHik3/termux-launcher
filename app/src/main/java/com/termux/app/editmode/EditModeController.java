@@ -388,6 +388,8 @@ public final class EditModeController {
     /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
     private static final int SLIDER_HEAD_DP = 24;
     private static final int SLIDER_OVERLAP_DP = 8;
+    /** The air above a slider row's head inside its capsule. */
+    private static final int SLIDER_TOP_DP = 10;
     private static final float DISABLED_ALPHA = 0.38f;
     /** A Look tile's height and the room between two tiles, dp. */
     static final int TILE_HEIGHT_DP = 48;
@@ -1579,7 +1581,9 @@ public final class EditModeController {
         if (keyed.get(EditSession.Keyed.KEYBOARD_FORM) != null) {
             labelled(context, layout, R.string.edit_mode_keyboard_form, keyboardFormRow(context, keyed));
         }
-        layout.addView(rowLabel(context, R.string.edit_mode_keyboard_size));
+        TextView size = sectionLabel(context, R.string.edit_mode_keyboard_size);
+        copyable(size, EditModeControls.idOfTitle(R.string.edit_mode_keyboard_size));
+        layout.addView(size);
         mRows.add(addSliderRow(context, layout,
             EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT), null, null,
             KEYBOARD_HEIGHT_MIN, KEYBOARD_HEIGHT_MAX, 5, R.string.edit_mode_percent,
@@ -2064,6 +2068,7 @@ public final class EditModeController {
         else face.setStroke(dp(1), withAlpha(MaterialColors.getColor(dot.getContext(),
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF), 0x40));
         dot.setBackground(new android.graphics.drawable.InsetDrawable(face, inset));
+        ChoiceMenu.chipShown(dot);
     }
 
     /** A card that scrolls past a share of the screen, or past the room above the keyboard. */
@@ -2116,7 +2121,14 @@ public final class EditModeController {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return scroll;
 
-        card.addView(rowLabel(context, R.string.edit_mode_picture));
+        // Picture: its label over its note and Change, one row.
+        LinearLayout pictureRow = new LinearLayout(context);
+        pictureRow.setOrientation(LinearLayout.VERTICAL);
+        RowCapsules.single(pictureRow);
+        TextView pictureLabel = rowLabel(context, R.string.edit_mode_picture);
+        pictureLabel.setPadding(0, dp(8), 0, 0);
+        pictureRow.addView(pictureLabel);
+        card.addView(pictureRow);
         LinearLayout picture = new LinearLayout(context);
         picture.setOrientation(LinearLayout.HORIZONTAL);
         picture.setGravity(Gravity.CENTER_VERTICAL);
@@ -2127,7 +2139,7 @@ public final class EditModeController {
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
         picture.addView(note, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         picture.addView(action(context, R.string.edit_mode_picture_change, view -> wallpaper.changePicture()));
-        card.addView(picture);
+        pictureRow.addView(picture);
 
         addWallpaperLooks(context, card);
         panelFrom(context, card, 1);
@@ -2663,9 +2675,8 @@ public final class EditModeController {
         // box). The slider's 44 dp box starts SLIDER_OVERLAP_DP up into the head, where it is only
         // air above the thumb, and stands over it, so it keeps every touch.
         FrameLayout box = new FrameLayout(context);
-        // The row's air above, as a labelled row has: the first row clears the panel's edge and a
-        // slider under a row of pills stands as far from it as from another slider.
-        box.setPadding(0, dp(com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP), 0, 0);
+        // Air above the head inside the row's capsule; the slider's touch line holds the air below.
+        box.setPadding(0, dp(SLIDER_TOP_DP), 0, 0);
         box.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout line = new LinearLayout(context);
@@ -3454,7 +3465,7 @@ public final class EditModeController {
         mSubTitle = subTitle;
         column.addView(stripScroll);
         mStripScroll = stripScroll;
-        EditCardTabs.dressPanel(stripScroll, density);
+        EditCardTabs.dressWash(stripScroll, density);
         // The Grid row and Reset go together: an item's form or a sub-page hides the whole line.
         mGridPanel = gridLineWithReset(context, buildGridRow(context));
         column.addView(mGridPanel);
@@ -3753,7 +3764,7 @@ public final class EditModeController {
         setVisible(body, mGridOpen);
         panel.addView(body);
         float density = context.getResources().getDisplayMetrics().density;
-        EditCardTabs.dressPanel(panel, density);
+        EditCardTabs.dressWash(panel, density);
         // Raised with a rim, not the panels' faint wash: the row reads as something to tap, and
         // its unfolded steppers as one box apart from the sheet.
         panel.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
@@ -6312,7 +6323,9 @@ public final class EditModeController {
     @NonNull
     private TextView sectionLabel(@NonNull Context context, int res) {
         TextView label = text(context, res, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
-        label.setPadding(0, dp(16), 0, dp(2));
+        label.setPadding(0, dp(8), 0, 0);
+        // A heading between runs of rows: no capsule of its own.
+        RowCapsules.header(label);
         return label;
     }
 
@@ -6324,10 +6337,15 @@ public final class EditModeController {
     private LabelRow labelled(@NonNull Context context, @NonNull ViewGroup card, int labelRes,
                               @NonNull View controls) {
         TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
+        // Beside a menu on a narrow phone the label takes a second line, never "…".
+        label.setSingleLine(false);
+        label.setMaxLines(2);
         copyable(label, EditModeControls.idOfTitle(labelRes));
         LabelRow row = new LabelRow(context, label, controls, dp(GAP_DP), dp(TOUCH_DP + 8),
             dp(CARD_FIRST_CONTROL_GAP_DP), dp(4));
         if (controls.getTag() == SEGMENT_CONTROLS) row.setNatural(() -> segmentNaturalPx((ViewGroup) controls));
+        // Choices that do not fit beside the label fold into a menu: every row is one line.
+        ChoiceMenu.offer(row, controls);
         card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
@@ -6430,6 +6448,7 @@ public final class EditModeController {
         chip.setSelected(chosen);
         chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(chip.getContext(), chosen,
             dp(TOUCH_DP) / 2f));
+        ChoiceMenu.chipShown(chip);
     }
 
     @NonNull
