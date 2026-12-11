@@ -9952,8 +9952,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
         if (terlKeyboardLook().worn() && !wallpaperStillPossible()) {
             int percent = Math.round(spec.tintAlpha * 100f);
+            // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
+            // picture, not a Blur of 0 chosen, which alone keeps the fill as it is.
             int cover = com.termux.app.look.TerlGlass.fillWithoutLivePercent(true, false,
-                spec.blurRadiusDp, percent);
+                terlKeyboardLook().blurDp(spec.blurRadiusDp), percent);
             if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
         }
         return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
@@ -14011,7 +14013,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The App menu's Widgets: the picker opens on the Home page, as Home's own Add widget
             // opens it, listing only this app's widgets.
             @Override public boolean canOpenWidgets() {
-                return mWidgetPaneController != null && (mTilingDesktop != null || mPaneWallController != null);
+                // No Home pages (Use as Terminal only): no Home to open the picker on.
+                return mWidgetPaneController != null && homePagesShown()
+                    && (mTilingDesktop != null || mPaneWallController != null);
             }
             @Override public void onOpenWidgets(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
