@@ -210,51 +210,55 @@ public class DockGroupsTest {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)));
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(DockLayout.of(Collections.singletonList(apps)),
-            Arrays.asList(DockItem.block(DockBlock.CLOCK, 0, 2 * C), DockItem.block(DockBlock.BATTERY, 3 * C, C)));
+            Arrays.asList(DockItem.block(DockBlock.CLOCK, 0, 2 * C), DockItem.block(DockBlock.BATTERY, 2 * C, C)));
         DockLayouts layouts = DockLayouts.linked(home, DockLayout.of(Collections.<DockRow>emptyList()));
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         DockLayouts grouped = ok(DockEdit.group(layouts, DockLayoutKind.HOME,
             DockEdit.Spot.of(top, 0, 0), DockEdit.Spot.of(top, 0, 3 * C)));
         assertEquals(1, grouped.of(DockLayoutKind.HOME).rows().get(top).trim(0).groups().size());
-        DockLayouts divided = ok(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(top, 0, 3 * C)));
+        DockLayouts divided = ok(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(top, 0, 2 * C)));
         assertEquals(1, divided.of(DockLayoutKind.HOME).rows().get(top).trim(0).dividers().size());
     }
 
-    /** An item widened across a divider takes the divider away; the edit is not refused. */
+    /** An item shrunk off a divider's edge leaves free room there, and the divider goes; the edit is not refused. */
     @Test
-    public void anItemGrownOverADividerRemovesIt() {
-        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 4 * C)));
-        divided = ok(DockEdit.toggleDivider(divided, T, DockEdit.Spot.of(0, 0, 7 * C)));
-        DockLayouts grown = ok(DockEdit.resize(divided, T, DockEdit.Spot.of(0, 0, 2 * C), 2 * C, 4 * C));
-        assertEquals("the one before Down stays", Collections.singletonList(
-            new com.termux.app.controlbar.dock.DockDivider(0, 7 * C)), grown.of(T).rows().get(0).trim(0).dividers());
+    public void anItemShrunkOffADividerRemovesIt() {
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 2, 0)));
+        DockLayouts shrunk = ok(DockEdit.resize(divided, T, spot(0, 2, 0), 3 * C, C));
+        assertTrue("Tab | free room is no divider", rows(shrunk).get(0).trim(0).dividers().isEmpty());
     }
 
-    /** A divider goes only where it stands between two items, the board putting it on an item's edge. */
+    /** A divider goes only between two items: one ending and one starting at it. */
     @Test
     public void aDividerNeedsAnItemOnEachSide() {
-        // Up ends at 4 and Down starts at 7: both edges stand between two items, the room between does not.
-        ok(DockEdit.toggleDivider(base(), T, spot(0, 4, 0)));
-        ok(DockEdit.toggleDivider(base(), T, spot(0, 7, 0)));
-        assertEquals("nothing on either edge there", DockEdit.NO_DIVIDER_THERE,
-            refused(DockEdit.toggleDivider(base(), T, spot(0, 5, 0))));
-        assertEquals("nothing after Down", DockEdit.NO_DIVIDER_THERE,
-            refused(DockEdit.toggleDivider(base(), T, spot(0, 8, 0))));
+        ok(DockEdit.toggleDivider(base(), T, spot(0, 1, 0)));
+        ok(DockEdit.toggleDivider(base(), T, spot(0, 2, 0)));
+        assertEquals("free room after Up", DockEdit.NO_DIVIDER_THERE, refused(DockEdit.toggleDivider(base(), T, spot(0, 4, 0))));
+        assertEquals("free room before Down", DockEdit.NO_DIVIDER_THERE, refused(DockEdit.toggleDivider(base(), T, spot(0, 7, 0))));
+        assertEquals("nothing after Down", DockEdit.NO_DIVIDER_THERE, refused(DockEdit.toggleDivider(base(), T, spot(0, 8, 0))));
         assertEquals("Left stands alone on its line", DockEdit.NO_DIVIDER_THERE,
             refused(DockEdit.toggleDivider(base(), T, spot(1, 1, 0))));
     }
 
-    /** A divider whose neighbour leaves goes by itself (the developer, 2026-12-11). */
+    /** A divider whose neighbour leaves goes by itself, whatever stands further along (the developer, 2026-12-11). */
     @Test
     public void aDividerGoesWhenTheItemBesideItLeaves() {
-        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 7, 0)));
-        divided = ok(DockEdit.toggleDivider(divided, T, spot(0, 1, 0)));
-        DockLayouts gone = ok(DockEdit.remove(divided, T, spot(0, 7, 0)));
-        assertEquals("the one before Down left with it; Esc | Tab stays",
-            Collections.singletonList(new DockDivider(0, C)), rows(gone).get(0).trim(0).dividers());
-        DockLayouts moved = ok(DockEdit.move(divided, T, spot(0, 0, 0), 0, 0, 5 * C));
-        assertEquals("Esc moved off: Tab has nothing on its left", Collections.singletonList(
-            new DockDivider(0, 7 * C)), rows(moved).get(0).trim(0).dividers());
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 1, 0)));
+        divided = ok(DockEdit.toggleDivider(divided, T, spot(0, 2, 0)));
+        assertTrue("both go with Tab", rows(ok(DockEdit.remove(divided, T, spot(0, 1, 0)))).get(0).trim(0).dividers().isEmpty());
+        assertTrue("Tab moved along, Up still to the right: both go",
+            rows(ok(DockEdit.move(divided, T, spot(0, 1, 0), 0, 0, 5 * C))).get(0).trim(0).dividers().isEmpty());
+        assertEquals("Esc moved away: only Esc | Tab goes", Collections.singletonList(new DockDivider(0, 2 * C)),
+            rows(ok(DockEdit.move(divided, T, spot(0, 0, 0), 0, 0, 5 * C))).get(0).trim(0).dividers());
+    }
+
+    /** A group carried by its plate leaves no divider behind by the room it left. */
+    @Test
+    public void aMovedGroupLeavesNoDividerBehind() {
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 2, 0)));
+        DockLayouts grouped = ok(DockEdit.group(divided, T, spot(0, 0, 0), endOf(0, 1, 0)));
+        DockLayouts moved = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 1, 0, 3 * C));
+        assertTrue("Tab | Up went with Tab", rows(moved).get(0).trim(0).dividers().isEmpty());
     }
 
     /** A group its items leave until it holds too little goes by itself (the developer, 2026-12-11). */

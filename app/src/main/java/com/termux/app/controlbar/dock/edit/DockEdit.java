@@ -680,24 +680,22 @@ public final class DockEdit {
     }
 
     /**
-     * Whether {@code divider} stands between two items of {@code items}: one on each side of it on
-     * its line, one of them touching it (the board puts a divider on an item's edge). One that an
-     * item covers, or whose neighbour has left, does not.
+     * Whether {@code divider} stands between two items of {@code items}: one ending at it and one
+     * starting at it on its line, nothing across it. One that an item covers, or with free room on
+     * either side (its neighbour left or moved), does not.
      */
     static boolean standsBetween(@NonNull DockDivider divider, @NonNull List<DockItem> items) {
         int line = divider.line();
         int cell = divider.cell();
         boolean left = false;
         boolean right = false;
-        boolean touched = false;
         for (DockItem item : items) {
             if (line < item.line() || line >= item.lineEnd()) continue;
             if (item.first() < cell && item.end() > cell) return false;
-            if (item.end() <= cell) left = true;
-            if (item.first() >= cell) right = true;
-            if (item.end() == cell || item.first() == cell) touched = true;
+            if (item.end() == cell) left = true;
+            if (item.first() == cell) right = true;
         }
-        return left && right && touched;
+        return left && right;
     }
 
     /** Takes apart the group that covers {@code spot}'s cell; what stood on it stays where it is. */
@@ -781,6 +779,8 @@ public final class DockEdit {
         List<DockGroup> sourceGroups = new ArrayList<>(source.trim(page).groups());
         sourceGroups.remove(old);
         source = source.withPage(page, left).withTrim(page, source.trim(page).withGroups(sourceGroups));
+        // The page it left heals: a divider that stood by a carried item goes with the room it left.
+        source = healed(source, page, DockLayout.UNITS);
         rows.set(fromRow, source);
         DockRow onto = rows.get(toRow);
         List<DockItem> there = new ArrayList<>(onto.pages().get(toPage));
@@ -792,7 +792,8 @@ public final class DockEdit {
         }
         List<DockGroup> groups = new ArrayList<>(onto.trim(toPage).groups());
         groups.add(placed);
-        rows.set(toRow, onto.withPage(toPage, there).withTrim(toPage, onto.trim(toPage).withGroups(groups)));
+        rows.set(toRow, healed(onto.withPage(toPage, there).withTrim(toPage, onto.trim(toPage).withGroups(groups)),
+            toPage, DockLayout.UNITS));
         return finish(layouts.with(kind, layout.withRows(band.rows)), kind, layout.withRows(rows),
             Spot.of(toRow, toPage, toFirst, toLine));
     }
@@ -1182,7 +1183,7 @@ public final class DockEdit {
                             changed = true;
                         }
                     }
-                    if (changed) kept = kept.withPage(page, items);
+                    if (changed) kept = healed(kept.withPage(page, items), page, DockLayout.UNITS);
                 }
                 rows.set(i, kept);
             }

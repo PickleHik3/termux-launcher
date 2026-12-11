@@ -59,7 +59,7 @@ public final class DockLimits {
         /** A pill's items are not touching neighbours, or one pill number is used twice apart. */
         /** A group outside its row, across another group, cutting an item, or in a row that takes none. */
         BAD_GROUP,
-        /** A divider that is not on a line between two cells of its row. */
+        /** A divider outside its row or inside an item. */
         BAD_DIVIDER,
         /** An act that cannot be stored: an empty or multi-word key, text with a line break. */
         BAD_ACT,

@@ -171,6 +171,8 @@ final class DockEditorOverlay extends View {
      * and no dashed outline. The others' outlines show the cells each item takes, its reserved area.
      */
     private final List<Boolean> mCellSelected = new ArrayList<>();
+    /** {@link #boardOutlines}, gathered once per change so a draw allocates nothing. */
+    private final List<RectF> mBoardOutlines = new ArrayList<>();
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
     /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
@@ -780,6 +782,8 @@ final class DockEditorOverlay extends View {
             if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
         }
         keepApart(geometry);
+        mBoardOutlines.clear();
+        for (int i = 0; i < mCellRects.size(); i++) if (!mCellSelected.get(i)) mBoardOutlines.add(mCellRects.get(i));
         mDots = new float[dots.size()];
         for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
         mPageLine = pageLine;
@@ -949,10 +953,7 @@ final class DockEditorOverlay extends View {
 
     /** The dashed outlines the board draws round its items' reserved areas: every item's but a selected one's. */
     @NonNull List<RectF> boardOutlines() {
-        List<RectF> out = new ArrayList<>();
-        if (!mBoard) return out;
-        for (int i = 0; i < mCellRects.size(); i++) if (!mCellSelected.get(i)) out.add(mCellRects.get(i));
-        return out;
+        return mBoard ? mBoardOutlines : java.util.Collections.<RectF>emptyList();
     }
 
     /** The selection's rings as drawn (one per selected item, or the row's). */
@@ -1218,8 +1219,8 @@ final class DockEditorOverlay extends View {
 
     /**
      * A touch while a tool is on, in the board's coordinates. Group: a drag from one cell to
-     * another makes the group of the rectangle between them. Divider: a tap on the line between
-     * two cells puts a divider there or takes it away.
+     * another makes the group of the rectangle between them. Divider: a tap on the edge between
+     * two items puts a divider there or takes it away.
      */
     private boolean onToolTouch(int action, float x, float y) {
         boolean group = mController.tool() == DockEditorController.Tool.GROUP;
