@@ -213,11 +213,46 @@ public class AzFoldTest {
     @Test
     public void aGlyphPushedPastTheItemsEndFadesOut() {
         float track = 120f;
+        // Whole at an end glyph's resting place, half a pitch in.
         assertEquals(1f, AzFold.edgeFade(PITCH * 0.5f, track, PITCH), 0.001f);
+        assertEquals(1f, AzFold.edgeFade(track - PITCH * 0.5f, track, PITCH), 0.001f);
         assertEquals(1f, AzFold.edgeFade(track / 2f, track, PITCH), 0.001f);
-        assertEquals(0.5f, AzFold.edgeFade(0f, track, PITCH), 0.001f);
-        assertEquals(0f, AzFold.edgeFade(-PITCH * 0.5f, track, PITCH), 0.001f);
+        assertEquals(0.5f, AzFold.edgeFade(PITCH * 0.375f, track, PITCH), 0.001f);
+        // Gone before its body reaches the end, so nothing fades over what is beside the item
+        // (pong 2026-12-11: faded letters crossed the Dock's corner).
+        assertEquals(0f, AzFold.edgeFade(PITCH * 0.25f, track, PITCH), 0.001f);
+        assertEquals(0f, AzFold.edgeFade(0f, track, PITCH), 0.001f);
+        assertEquals(0f, AzFold.edgeFade(track, track, PITCH), 0.001f);
         assertEquals(0f, AzFold.edgeFade(track + PITCH, track, PITCH), 0.001f);
+    }
+
+    /**
+     * A dot stands for the letters between two standing ones, so it shows no more than the fainter
+     * of them: pushed off the end with its outer letter, never left behind it (pong 2026-12-11, a
+     * dot after the last letter once the # had gone).
+     */
+    @Test
+    public void aDotFadesWithTheFainterOfItsTwoLetters() {
+        int count = 28;
+        for (int cells = 3; cells <= 7; cells++) {
+            float track = cells * 36f;
+            AzFold.Plan plan = AzFold.plan(track, count, 1, PITCH);
+            if (!plan.folded()) continue;
+            for (float finger = 0f; finger <= count - 1; finger += 0.25f) {
+                for (int i = 0; i < count; i++) {
+                    float dot = plan.dotAlong(i);
+                    if (Float.isNaN(dot)) continue;
+                    int next = i + 1;
+                    while (next < count && !plan.stands(next)) next++;
+                    float fade = plan.dotFade(i, finger, PITCH, 1f);
+                    float left = AzFold.edgeFade(plan.fannedPosOf(i, finger, PITCH, 1f), track, PITCH);
+                    float right = AzFold.edgeFade(plan.fannedPosOf(next, finger, PITCH, 1f), track, PITCH);
+                    float own = AzFold.edgeFade(plan.fannedAt(dot, finger, PITCH, 1f), track, PITCH);
+                    assertEquals(cells + " cells, finger " + finger + ", dot " + i,
+                        Math.min(own, Math.min(left, right)), fade, 0.001f);
+                }
+            }
+        }
     }
 
     @Test
