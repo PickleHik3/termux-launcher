@@ -130,6 +130,41 @@ public class TerlJoinedAzRowTest {
             assertEquals(LETTER, Character.toUpperCase(entry.label.charAt(0)));
     }
 
+    /**
+     * Pong 2026-12-11: the letters as a Dock item parted under the thumb, but no apps fanned beside
+     * it. The scrub must lay the matches out on the floating strip and put the layer that draws
+     * it on screen, as the standalone index does.
+     */
+    @Test
+    public void theJoinedRowFansTheLettersAppsOnScreen() {
+        AzScrubRowView joined = homeWithTheJoinedRow();
+        ReflectionHelpers.callInstanceMethod(screen, "setSuggestionBarView");
+        ReflectionHelpers.callInstanceMethod(screen, "syncAzBarHosts");
+        ReflectionHelpers.callInstanceMethod(screen, "syncAzScrubLettersAndTint");
+        screen.mSuggestionBarView.reload();
+        layoutWindow();
+        idle();
+
+        List<Character> letters = visibleLetters(joined);
+        float along = (letters.indexOf(LETTER) + 0.5f) / letters.size();
+        int[] at = new int[2];
+        joined.getLocationOnScreen(at);
+        dispatchOn(screen.getWindow().getDecorView(), MotionEvent.ACTION_DOWN,
+            at[0] + joined.getWidth() * along, at[1] + joined.getHeight() * 0.5f);
+        idle();
+
+        com.termux.app.launcher.az.AzFloatingStripPolicy.Strip strip =
+            ReflectionHelpers.getField(screen.azEngine(), "mAzStrip");
+        assertNotNull("the matches were never laid out into a band", strip);
+        assertFalse("the band has no slots", strip.isEmpty());
+        assertTrue("the band is off screen: " + strip.top + ".." + strip.bottom,
+            strip.bottom > 0f && strip.top < SCREEN_HEIGHT);
+        View fx = screen.findViewById(R.id.apps_bar_az_label_overlay);
+        assertNotNull(fx);
+        assertEquals("the layer that draws the strip is not on screen",
+            View.VISIBLE, fx.getVisibility());
+    }
+
     /** Review P2: a side column whose band has no height waits for its layout, posting nothing. */
     @Test
     public void aGroupedColumnWaitsForItsBandsLayoutWithoutReposting() {

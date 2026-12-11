@@ -477,7 +477,12 @@ public final class AzScrubGesture {
         boolean applyLockedInline = false;
         char lockedInline = Decision.NO_INLINE_LETTER;
 
-        if (phase == Phase.DOWN) {
+        // A finger still down that the star left idle starts the scrub on the first letter it
+        // reaches, as a touch down there would: on a narrow A–Z item the star is where a thumb
+        // starting at the item's end lands.
+        boolean starting = phase == Phase.DOWN
+            || (phase == Phase.MOVE && mMode == Mode.IDLE && letter != PINNED_APPS_SYMBOL);
+        if (starting) {
             mMode = Mode.AZ_TRACKING;
             mHasLockedSelection = false;
             mHasPreviewAnchor = false;
@@ -568,7 +573,7 @@ public final class AzScrubGesture {
                 track = Track.INLINE_EMPHASIS;
                 applyLockedInline = true;
                 lockedInline = Character.toUpperCase(mLockedLetter);
-            } else if (withinAzFilterBand || phase == Phase.DOWN) {
+            } else if (withinAzFilterBand || starting) {
                 recordPreviewAnchor(letter, selectionIndex);
                 persistPreview = true;
             }

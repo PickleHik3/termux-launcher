@@ -152,6 +152,52 @@ public class AzScrubGestureTest {
         assertEquals(AZ_TOP + 20f, gesture.lastRawY(), 0.001f);
     }
 
+    /**
+     * Pong 2026-12-11: on a narrow A–Z item a thumb that lands on the star and slides onto the
+     * letters parted them but never fanned their apps, because the star's reset left the gesture
+     * idle for the rest of the touch. The first letter it reaches starts the scrub, as a touch
+     * down on that letter would.
+     */
+    @Test
+    public void slidingOffTheStarOntoALetterStartsTheScrub() {
+        down(AzScrubGesture.PINNED_APPS_SYMBOL, 20f);
+        // What the engine does with a pinned reset.
+        gesture.reset();
+        assertFalse(move(AzScrubGesture.PINNED_APPS_SYMBOL, 0, 510f, 20f, 16L).persistPreview);
+
+        Decision decision = move('C', 2, 560f, 20f, 16L);
+
+        assertEquals(Mode.AZ_TRACKING, decision.mode);
+        assertTrue(gesture.isActive());
+        assertTrue(decision.persistPreview);
+        assertEquals('C', decision.previewLetter);
+        assertEquals(2, decision.previewSelectionIndex);
+        assertEquals(Track.WAVE, decision.track);
+
+        Decision next = move('D', 3, 600f, 20f, 16L);
+        assertEquals(Mode.AZ_TRACKING, next.mode);
+        assertEquals('D', next.previewLetter);
+    }
+
+    /** Sliding back onto the star still hands the row back its pinned apps. */
+    @Test
+    public void slidingBackOntoTheStarStillEndsTheScrub() {
+        down('C', 20f);
+        assertTrue(move(AzScrubGesture.PINNED_APPS_SYMBOL, 0, 480f, 20f, 16L).pinnedSymbolReset);
+    }
+
+    /** A release with the gesture idle (the star's reset) launches nothing and starts nothing. */
+    @Test
+    public void aReleaseAfterTheStarDoesNotStartTheScrub() {
+        down(AzScrubGesture.PINNED_APPS_SYMBOL, 20f);
+        gesture.reset();
+
+        Decision decision = up('C', 20f, 16L);
+
+        assertEquals(Mode.IDLE, decision.mode);
+        assertFalse(decision.persistPreview);
+    }
+
     @Test
     public void horizontalScrubKeepsPersistingTheLetterUnderTheFinger() {
         down('B', 20f);
