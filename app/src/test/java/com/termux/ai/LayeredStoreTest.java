@@ -215,4 +215,45 @@ public class LayeredStoreTest {
         assertFalse("Also on the lock screen starts off", made.lock);
         assertFalse("Move with the phone starts off", made.tilt);
     }
+
+    /** A made Layered photo of {@code photo}'s bytes whose choices were last written at {@code at}. */
+    private File madeOf(String id, byte[] photo, long at, boolean made) throws IOException {
+        File dir = folder(id, "depth.png", "subject.png", "background.png");
+        Files.write(new File(dir, "photo.img").toPath(), photo);
+        LayeredStore.writeChoices(dir, new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, made, 1L, true));
+        assertTrue(new File(dir, LayeredStore.CHOICES_FILE).setLastModified(at));
+        return dir;
+    }
+
+    @Test
+    public void aPhotoFindsTheLayersMadeOfItsOwnBytes() throws IOException {
+        byte[] gate = new byte[70_000];
+        for (int i = 0; i < gate.length; i++) gate[i] = (byte) (i * 31);
+        byte[] other = gate.clone();
+        other[69_999] ^= 1;
+        File root = LayeredStore.root(context);
+        File photo = new File(context.getCacheDir(), "picked.png");
+        Files.write(photo.toPath(), gate);
+        assertNull("nothing made yet", LayeredStore.madeFromIn(root, photo, ""));
+
+        madeOf("lold", gate, 10_000L, true);
+        madeOf("lused", gate, 30_000L, true);
+        madeOf("lleft", gate, 20_000L, true);
+        madeOf("lother", other, 40_000L, true);
+        madeOf("lshort", Arrays.copyOf(gate, 100), 50_000L, true);
+        madeOf("lhalf", gate, 60_000L, false);
+        File torn = madeOf("ltorn", gate, 70_000L, true);
+        assertTrue(new File(torn, "background.png").delete());
+        assertEquals("of these very bytes, the one whose choices were written last", "lused",
+            LayeredStore.madeFromIn(root, photo, ""));
+        assertEquals("the wallpaper now wins over a later one", "lold", LayeredStore.madeFromIn(root, photo, "lold"));
+        assertEquals("a preferred one of another photo does not", "lused",
+            LayeredStore.madeFromIn(root, photo, "lother"));
+
+        Files.write(photo.toPath(), other);
+        assertEquals("one byte apart is another photo", "lother", LayeredStore.madeFromIn(root, photo, ""));
+        Files.write(photo.toPath(), new byte[0]);
+        assertNull(LayeredStore.madeFromIn(root, photo, ""));
+        assertNull(LayeredStore.madeFromIn(root, new File(context.getCacheDir(), "gone.png"), ""));
+    }
 }

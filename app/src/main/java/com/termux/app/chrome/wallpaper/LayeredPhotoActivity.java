@@ -1038,6 +1038,8 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         if (after != null) {
             runTap(session, after);
         } else {
+            // It ran nothing: it took a tap back, or the list has no room for another.
+            if (session.draft().full()) mTapFailure = R.string.layered_photo_tap_failed_too_many;
             combine();
             render();
         }

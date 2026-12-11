@@ -124,6 +124,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         /** Starts a make (a retry of {@code retryId} when given). Does file work: not on the main thread. */
         @NonNull @WorkerThread Started start(@Nullable File photo, @Nullable String retryId);
 
+        /**
+         * {@link LayeredStore#madeFromIn}: the Layered photo already made of {@code photo}
+         * ({@code prefer} where it is one of several), or null.
+         */
+        @Nullable @WorkerThread String saved(@NonNull File photo, @NonNull String prefer);
+
         boolean cancel();
 
         boolean isMaking(@NonNull String id);
@@ -255,6 +261,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mPhotoSeq;
     /** The Layered photo on the phone when edit mode opened; empty for none. */
     @NonNull private String mActiveId = "";
+    /** The chosen copies (by path) that took their saved layers back in this visit: each does once. */
+    @NonNull private final java.util.Set<String> mTakenBack = new java.util.HashSet<>();
     /**
      * Each Layered photo of this visit as its folder holds it (its kind of front, its level and
      * taps): the draft can move between them (a make, its Undo), and each keeps its own.
@@ -670,6 +678,39 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return now != null && now.on && !now.id.isEmpty() && sameFile(now.photo, mShown);
     }
 
+    /**
+     * A photo chosen again comes back with the layers made of it before and the choices made over
+     * them (front, clock, tilt), Depth effects on: nothing is made again. A photo never made, or
+     * one whose layers the draft holds already, is left as it is. It happens once per chosen copy:
+     * after that Undo and Redo own it, and the photo shown again by an Undo stays as Undo left it.
+     */
+    @MainThread
+    private void takeSavedFor(@NonNull File tried) {
+        DepthDraft.Values held = mDraft.now();
+        if (held != null && !held.id.isEmpty() && sameFile(held.photo, tried)) return;
+        if (mTakenBack.contains(tried.getPath())) return;
+        final int visit = mVisit;
+        final int seq = mPhotoSeq;
+        final int request = mRequest;
+        final String active = mActiveId;
+        mWallpaper.queue(() -> {
+            String saved = mMaker.saved(tried, active);
+            LayeredStore.Choices choices = saved == null ? null : choicesOf(saved);
+            if (saved == null || choices == null) return;
+            mMain.post(() -> {
+                // Another photo shows by now, or the switch was touched meanwhile: not this one's.
+                if (visit != mVisit || seq != mPhotoSeq || request != mRequest || mMaking) return;
+                DepthDraft.Values now = mDraft.now();
+                if (now == null || (!now.id.isEmpty() && sameFile(now.photo, tried))) return;
+                mTakenBack.add(tried.getPath());
+                mFolders.put(saved, choices);
+                change(DepthDraft.Values.of(true, saved, tried, choices));
+                renderRow();
+                notifyChanged();
+            });
+        });
+    }
+
     @MainThread
     @Override
     public void shown(@Nullable File tried) {
@@ -678,6 +719,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mPhotoSeq++;
         if (tried != null) {
             mHasPhoto = true;
+            takeSavedFor(tried);
         } else {
             final int visit = mVisit;
             final int seq = mPhotoSeq;
@@ -1149,6 +1191,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft.close();
         dropFront();
         mFolders.clear();
+        mTakenBack.clear();
         mMaking = false;
         mRequest++;
         mMake = null;
@@ -1210,10 +1253,27 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         renderRow();
         final int visit = mVisit;
         final int request = mRequest;
+        final File tried = mMakeFor;
+        final String active = mActiveId;
         mWallpaper.queue(() -> {
-            long missing = Math.max(0L, TaiLayeredPhoto.status(mApp).optLong("missingBytes", 0L));
+            // Layers made of this photo before are taken back: no download, no make.
+            File photo = tried != null ? tried : mWallpaper.keptOriginal();
+            String saved = photo == null ? null : mMaker.saved(photo, active);
+            LayeredStore.Choices savedChoices = saved == null ? null : choicesOf(saved);
+            long missing = savedChoices != null ? 0L
+                : Math.max(0L, TaiLayeredPhoto.status(mApp).optLong("missingBytes", 0L));
             mMain.post(() -> {
                 if (visit != mVisit || request != mRequest || !mMaking) return;
+                if (saved != null && savedChoices != null) {
+                    mMaking = false;
+                    mMake = null;
+                    mFolders.put(saved, savedChoices);
+                    if (mDraft.now() != null) change(DepthDraft.Values.of(true, saved, tried, savedChoices));
+                    renderRow();
+                    notifyChanged();
+                    if (live(mDraft.now())) mHost.select(ThingIds.DEPTH);
+                    return;
+                }
                 mMissing = missing;
                 if (missing <= 0L || mAgreed) startMake();
                 else renderRow();
@@ -1618,9 +1678,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                         Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
                             : read.autoPlane == null ? "no subject plane" : "no objects"));
                     }
+                    // A front asked for while this was read (the reset arrow) is made now.
+                    makeFront();
                     mDepthCard.refresh();
                     return;
                 }
+                // A read that failed earlier in the visit and works now: the tool is back.
+                mTapsUnavailable = false;
                 // Over a depth cut with no subject behind it, taps need the objects the make found.
                 // This answer stands for the visit; a read that failed is asked for again.
                 if (read.autoPlane == null && !read.tapFeatures) {
@@ -1989,6 +2053,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     runTap(id, session, after);
                     return;
                 }
+                // It ran nothing: it took a tap back, or the list has no room for another.
+                if (session.draft().full()) mTapFailure = R.string.layered_photo_tap_failed_too_many;
                 DepthDraft.Values latest = mDraft.now();
                 if (latest != null) change(latest.withTaps(session.draft().taps()));
                 mDepthCard.refresh();
@@ -2006,6 +2072,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             @NonNull @Override public Started start(@Nullable File photo, @Nullable String retryId) {
                 LayeredMaker.Started s = LayeredMaker.get(app).start(photo, retryId, Float.NaN, true);
                 return new Started(s.accepted, s.id, s.code);
+            }
+
+            @Nullable @Override public String saved(@NonNull File photo, @NonNull String prefer) {
+                return LayeredStore.madeFromIn(LayeredStore.root(app), photo, prefer);
             }
 
             @Override public boolean cancel() {
