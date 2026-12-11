@@ -2227,10 +2227,10 @@ public final class ControlBarView extends View {
     private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
                            float from, float to, float top, float bottom) {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
-        // The square reel turns the way the places stand: up and down under Below Home, sideways
-        // under Beside Home (and down the landscape rail).
+        // The reel turns up and down, Workspaces standing one under another either way (the
+        // developer, 2026-12-12); only the landscape rail's square one turns sideways.
         mReelDrawer.place(mReelBlock, com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(),
-            mKit.form.isRail() || mListener.placesSideways(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
         mBadge.set(mReelDrawer.rect());
         mPlace.unfitBadge();
         int first = mListener.placeFirst();

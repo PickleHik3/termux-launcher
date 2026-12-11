@@ -5888,7 +5888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Beside, the scene spans the whole strip: Home's pages and then the Workspaces.
             mScene.setPageOffset(mTilingDesktop != null && mStackAxis.sideways()
                 ? com.termux.app.wall.WallCanvas.besidePageFraction(mPaneWallController.rowPosition(),
-                    rowCount, mStackPosition, mStackFirstLevel, mStackLastLevel)
+                    rowCount, homesLinePosition(), mStackFirstLevel, homesLineLastLevel())
                 : com.termux.app.wall.WallParallax.pageFraction(mPaneWallController.rowPosition(), rowCount));
             syncSceneBesidePan(mWallpaperParallaxSparePx);
         }
@@ -6023,6 +6023,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Tells the Starfield pane look whether the wallpaper is the bundled Starfield; from onStart. */
     @Nullable private com.termux.app.terminal.StarSkyFeed.Watch mStarSkyWatch;
 
+    /**
+     * Beside, the stack's position along Home's line: Home's pages, then Workspace 1 at its end.
+     * The Workspaces below Workspace 1 hold the sideways pan where Workspace 1 left it.
+     */
+    private float homesLinePosition() {
+        return Math.min(mStackPosition, Math.max(mStackFirstLevel, 1));
+    }
+
+    /** Beside, the last level on Home's line: Workspace 1 at most ({@link com.termux.app.tiling.PlaceMap}). */
+    private int homesLineLastLevel() {
+        return Math.min(mStackLastLevel, Math.max(mStackFirstLevel, 1));
+    }
+
     /** The scene pan last given, to write it only when it moves. */
     private float mSceneBesidePanPx = Float.NaN;
 
@@ -6041,8 +6054,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         float panPx = com.termux.app.chrome.scene.SceneController.besideScenePanPx(true,
             getResources().getDisplayMetrics().widthPixels, mPaneWallController.rowPosition(),
-            mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), mStackPosition,
-            mStackFirstLevel, mStackLastLevel);
+            mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), homesLinePosition(),
+            mStackFirstLevel, homesLineLastLevel());
         if (panPx == mSceneBesidePanPx) return;
         mSceneBesidePanPx = panPx;
         setScenePanPx(panPx);
@@ -6065,8 +6078,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null && mStackAxis.sideways()) {
             return com.termux.app.wall.WallCanvas.besidePanPx(mWallpaperPanAnchored,
                 mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
-                mPaneWallController.homeRowStop(0), mStackPosition, mStackFirstLevel,
-                mStackLastLevel, mWallpaperPanLeftPx, sparePx);
+                mPaneWallController.homeRowStop(0), homesLinePosition(), mStackFirstLevel,
+                homesLineLastLevel(), mWallpaperPanLeftPx, sparePx);
         }
         return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
             mPaneWallController.rowPosition(), mPaneWallController.rowCount(),

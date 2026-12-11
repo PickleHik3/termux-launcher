@@ -1152,6 +1152,12 @@ public final class Bays {
      */
     public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
                                  @NonNull StackAxis axis) {
+        return neighbour(state, id, direction, metrics, axis, 2);
+    }
+
+    /** {@link #neighbour(State, long, int, Metrics, StackAxis)} on the place at {@code level}, whose edges lead where the axis says there. */
+    public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
+                                 @NonNull StackAxis axis, int level) {
         int b = state.bayOf(id);
         if (b < 0) return NONE;
         Map<Long, Placed> home = homeOf(state, metrics);
@@ -1162,9 +1168,9 @@ public final class Bays {
             if (adjacent(from, p, direction, metrics.gap)) candidates.add(p);
         }
         if (!candidates.isEmpty()) return pick(state.bays.get(b), candidates, direction == DOWN);
-        if (direction == UP || direction == DOWN) return axis.stepOf(direction) != 0 ? EDGE : NONE;
+        if (direction == UP || direction == DOWN) return axis.stepOf(direction, level) != 0 ? EDGE : NONE;
         int next = direction == RIGHT ? b + 1 : b - 1;
-        if (next < 0 || next >= state.bays.size()) return axis.stepOf(direction) != 0 ? EDGE : NONE;
+        if (next < 0 || next >= state.bays.size()) return axis.stepOf(direction, level) != 0 ? EDGE : NONE;
         Box box = null;
         List<Placed> side = new ArrayList<>();
         for (Placed p : home.values()) if (p.bay == next) side.add(p);
@@ -1195,11 +1201,16 @@ public final class Bays {
      * is {@link #EDGE}; under {@link StackAxis#BELOW} it is {@link #NONE}.
      */
     public static long bayStep(@NonNull State state, long id, int step, @NonNull StackAxis axis) {
+        return bayStep(state, id, step, axis, 2);
+    }
+
+    /** {@link #bayStep(State, long, int, StackAxis)} on the place at {@code level}. */
+    public static long bayStep(@NonNull State state, long id, int step, @NonNull StackAxis axis, int level) {
         int b = state.bayOf(id);
         if (b < 0 || step == 0) return NONE;
         int next = b + (step < 0 ? -1 : 1);
         if (next < 0 || next >= state.bays.size()) {
-            return axis.stepOf(step < 0 ? LEFT : RIGHT) != 0 ? EDGE : NONE;
+            return axis.stepOf(step < 0 ? LEFT : RIGHT, level) != 0 ? EDGE : NONE;
         }
         Bay bay = state.bays.get(next);
         // A bay caught empty mid-change steps nowhere rather than failing under the finger.

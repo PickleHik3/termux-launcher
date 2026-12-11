@@ -586,19 +586,23 @@ public class BaysTest {
     }
 
     @Test
-    public void besideSidewaysPastTheFirstAndLastBayLeadsToTheOtherWorkspaces() {
+    public void besideOnlyWorkspaceOnesFirstBayLeadsSidewaysToHome() {
         Bays.State state = open(1, 2, 3, 4);
-        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.LEFT, PHONE, StackAxis.BESIDE));
-        assertEquals(Bays.EDGE, Bays.neighbour(state, 4, Bays.RIGHT, PHONE, StackAxis.BESIDE));
-        assertEquals(Bays.EDGE, Bays.bayStep(state, 4, 1, StackAxis.BESIDE));
-        assertEquals(Bays.EDGE, Bays.bayStep(state, 1, -1, StackAxis.BESIDE));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.LEFT, PHONE, StackAxis.BESIDE, 1));
+        assertEquals(Bays.EDGE, Bays.bayStep(state, 1, -1, StackAxis.BESIDE, 1));
+        assertEquals("nothing right of a Workspace", Bays.NONE, Bays.neighbour(state, 4, Bays.RIGHT, PHONE, StackAxis.BESIDE, 1));
+        assertEquals(Bays.NONE, Bays.bayStep(state, 4, 1, StackAxis.BESIDE, 1));
+        assertEquals("Workspace 2 has nothing to its left", Bays.NONE,
+            Bays.neighbour(state, 1, Bays.LEFT, PHONE, StackAxis.BESIDE, 2));
     }
 
     @Test
-    public void besideUpAndDownHaveNothingToDoPastAWindowEdge() {
+    public void besideUpAndDownGoBetweenWorkspacesButAboveWorkspaceOne() {
         Bays.State state = open(1, 2, 3);
-        assertEquals(Bays.NONE, Bays.neighbour(state, 1, Bays.UP, PHONE, StackAxis.BESIDE));
-        assertEquals(Bays.NONE, Bays.neighbour(state, 2, Bays.DOWN, PHONE, StackAxis.BESIDE));
+        assertEquals("Home is left of Workspace 1, not above", Bays.NONE,
+            Bays.neighbour(state, 1, Bays.UP, PHONE, StackAxis.BESIDE, 1));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 2, Bays.DOWN, PHONE, StackAxis.BESIDE, 1));
+        assertEquals(Bays.EDGE, Bays.neighbour(state, 1, Bays.UP, PHONE, StackAxis.BESIDE, 2));
     }
 
     @Test

@@ -6097,25 +6097,26 @@ public class TilingDesktopTest {
         assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
-        desktop.run(TilingInput.Command.RIGHT);
+        // Workspace 2 stands below Workspace 1 (spec windows-and-workspaces-2026-12-12).
+        desktop.run(TilingInput.Command.DOWN);
         idle();
         assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
             desktop.stack().current());
     }
 
-    @Test public void besideMoveWindowKeysMoveAcrossTheStripsEndOnly() {
+    @Test public void besideMoveWindowKeysMoveDownBetweenWorkspaces() {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         // A new full-screen bay to the right: the focused window is the strip's last (Workspace 1
         // keeps another, so it does not close up and renumber).
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         assertEquals(2, desktop.stack().workspace(1).windows().size());
-        desktop.run(TilingInput.Command.MOVE_DOWN);
-        idle();
-        assertEquals("up and down stay within the Workspace", 2, desktop.stack().workspace(1).windows().size());
         desktop.run(TilingInput.Command.MOVE_RIGHT);
         idle();
-        assertEquals("past the strip's end the window goes to the next Workspace", 2,
+        assertEquals("nothing right of the strip's end", 2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_DOWN);
+        idle();
+        assertEquals("down the window goes to the Workspace below", 2,
             desktop.stack().workspace(2).windows().size());
         assertEquals(Place.workspace(2), desktop.stack().current());
     }

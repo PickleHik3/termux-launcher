@@ -55,6 +55,25 @@ a bay, and a **pane** is one shell or app inside a window.
 - **AI page to Home 1** slides exactly as Home 1 to Home 2 does: the same motion, distance and
   timing.
 
+## As built (feat/split-glyph, 2026-12-12)
+
+- `PlaceMap` (tiling) is the one map: lines of stops (the AI page, Home's pages, Workspaces).
+  Overview's lines come from it. `StackAxis` answers by the stack's position: under Beside, only
+  the step between Home and Workspace 1 runs sideways (`onHomesLine`, `sidewaysBetween`,
+  `stepOf(direction, level)`). Every Workspace below Workspace 1 hangs under it, right of Home.
+- Choices made where the decisions said nothing:
+  - Under Beside, the wallpaper (and a scene) pans sideways along Home's line only. It holds still
+    going down the Workspaces, because Beside keeps no reach below for it.
+  - A drag resting on Workspace 1 picks Home's line or the Workspaces' column by its first step,
+    and keeps that choice until it lets go.
+  - On a Workspace laid out in windows, the Dock gives no mark to a Float or a minimised pane:
+    the marks are the windows. A Workspace without windows keeps a mark per pane.
+  - An Overview card of a split window stands for its pane in front. A tap focuses that pane and a
+    drag carries that pane, not the whole window.
+  - The rename field stands above the Dock, or below it when the Dock is at the top of the screen.
+  - The Dock row shows no number labels yet (see open question 1). A window shows its split, or
+    its kind's glyph, and its name once renamed.
+
 ## Open questions
 
 1. **Labels.** Windows were to be B1, B2…, and the plan also had Workspaces as W1, W2… With

@@ -7,15 +7,14 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 /**
  * Where Terl's Workspaces stand against Home, the one owner of the axis the stack moves along.
- * {@link #BELOW} (the default) stacks the Workspaces under Home, which sits on top with its pages
- * side by side: the stack moves up and down, and sideways moves among one Workspace's windows.
- * {@link #BESIDE} lays Home's pages and every Workspace's windows on one sideways strip: the stack
- * moves sideways, past a Workspace's last window on to the next Workspace, and up and down have
- * nothing to do on a Workspace.
+ * One rule either way (the developer, 2026-12-12, spec windows-and-workspaces; {@link PlaceMap}):
+ * a Workspace's windows go across and Workspaces go down, one under another. {@link #BELOW} (the
+ * default) puts Workspace 1 under Home, so the whole stack moves up and down. {@link #BESIDE} puts
+ * Workspace 1 at the end of Home's line, right of its last page: the one step between Home and
+ * Workspace 1 runs sideways, and every step between Workspaces runs down as Below.
  *
  * <p>Everything that depends on the axis asks here: where a place stands ({@link #offsetXPx},
- * {@link #offsetYPx}), how a pan or a throw moves the stack ({@link #stackPanPx}, {@link
- * #placeVelocity}), what a focus direction does at a Workspace's edge ({@link #stepOf}, read by
+ * {@link #offsetYPx}), how a throw moves the stack ({@link #placeVelocity}), what a focus direction does at a Workspace's edge ({@link #stepOf}, read by
  * {@link Bays#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
  * drifts down ({@link #wallpaperDriftsDown}). Pure: no Android views.
  */
@@ -40,44 +39,60 @@ public enum StackAxis {
         return sideways() ? TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE : TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
     }
 
+    /** How near a whole level the stack counts as resting on it. */
+    private static final float REST = 0.001f;
+
+    /**
+     * Whether the stack at {@code position} stands on Home's line, between Home and Workspace 1:
+     * Beside only, where that one step runs sideways.
+     */
+    public boolean onHomesLine(float position) {
+        return sideways() && position < 1f - REST;
+    }
+
+    /** Whether travel between {@code from} and {@code to} runs sideways: Beside, between Home and Workspace 1. */
+    public boolean sidewaysBetween(float from, float to) {
+        return sideways() && Math.max(from, to) <= 1f + REST;
+    }
+
     /** Where the place at {@code level} stands along x, in px, at {@code position}; 0 when the stack is vertical. */
     public float offsetXPx(int level, float position, int widthPx) {
-        return sideways() ? TilingLivePolicy.offsetPx(level, position, widthPx) : 0f;
+        if (!sideways()) return 0f;
+        // Home is column 0, every Workspace column 1: they hang below Workspace 1.
+        return (Math.min(level, 1) - Math.min(position, 1f)) * widthPx;
     }
 
-    /** Where the place at {@code level} stands along y, in px, at {@code position}; 0 when the stack is sideways. */
+    /** Where the place at {@code level} stands along y, in px, at {@code position}. */
     public float offsetYPx(int level, float position, int heightPx) {
-        return sideways() ? 0f : TilingLivePolicy.offsetPx(level, position, heightPx);
+        if (!sideways()) return TilingLivePolicy.offsetPx(level, position, heightPx);
+        // Home and Workspace 1 share row 0; Workspace n stands n - 1 rows down.
+        return (Math.max(level - 1, 0) - Math.max(position - 1f, 0f)) * heightPx;
     }
 
-    /** How far one place is from the next, in px: the screen's width or height by the axis. */
-    public int extentPx(int widthPx, int heightPx) {
-        return sideways() ? widthPx : heightPx;
-    }
-
-    /**
-     * A drag's {@code dx}, {@code dy} px as places through the stack (toward the later ones when
-     * positive): the part along the axis over {@code extentPx}.
-     */
-    public float stackPanPx(float dx, float dy) {
-        return sideways() ? dx : dy;
+    /** How far one place is from the next between {@code from} and {@code to}, in px: the screen's width or height. */
+    public int extentPx(float from, float to, int widthPx, int heightPx) {
+        return sidewaysBetween(from, to) ? widthPx : heightPx;
     }
 
     /**
-     * The speed a throw of ({@code vx}, {@code vy}) px/s moves the stack at, in places per second:
-     * the stack follows the finger, so it is the speed's opposite over {@code extentPx}.
+     * The speed a throw of ({@code vx}, {@code vy}) px/s moves the stack at from {@code position},
+     * in places per second: the stack follows the finger, so it is the speed's opposite over one
+     * place, along Home's line sideways and down the Workspaces.
      */
-    public float placeVelocity(float vx, float vy, int extentPx) {
-        return extentPx > 0 ? -stackPanPx(vx, vy) / extentPx : 0f;
+    public float placeVelocity(float vx, float vy, float position, int widthPx, int heightPx) {
+        if (onHomesLine(position)) return widthPx > 0 ? -vx / widthPx : 0f;
+        return heightPx > 0 ? -vy / heightPx : 0f;
     }
 
     /**
      * The step through the stack (-1 previous, 1 next, 0 none) a focus {@code direction}
-     * ({@link Bays#LEFT} to {@link Bays#DOWN}) takes past a Workspace's edge: up and down under
-     * {@link #BELOW}, left and right under {@link #BESIDE}. The other pair has nothing to do there.
+     * ({@link Bays#LEFT} to {@link Bays#DOWN}) takes past the edge of the place at {@code level}:
+     * up and down between Workspaces (and Below, Home); Beside, left from Workspace 1 to Home and
+     * right from Home to Workspace 1.
      */
-    public int stepOf(int direction) {
-        if (sideways()) return direction == Bays.LEFT ? -1 : direction == Bays.RIGHT ? 1 : 0;
+    public int stepOf(int direction, int level) {
+        if (sideways() && level <= 0) return direction == Bays.RIGHT ? 1 : 0;
+        if (sideways() && level == 1) return direction == Bays.LEFT ? -1 : direction == Bays.DOWN ? 1 : 0;
         return direction == Bays.UP ? -1 : direction == Bays.DOWN ? 1 : 0;
     }
 
@@ -106,28 +121,19 @@ public enum StackAxis {
 
     /**
      * Whether the wallpaper drifts down as the stack moves, and keeps its reach below the home
-     * view: only under {@link #BELOW}. Beside, the stack pans the picture sideways by the reach to
-     * the right that Home's own pages share ({@code WallCanvas#sidewaysStackPanPx}).
+     * view: only under {@link #BELOW}. Beside, the stack pans the picture sideways along Home's
+     * line by the reach to the right Home's pages share ({@code WallCanvas#besidePanPx}), and it
+     * holds still down the Workspaces.
      */
     public boolean wallpaperDriftsDown() {
         return !sideways();
     }
 
     /**
-     * Whether a dwell at the right edge of a row's end arms a new bay past it rather than moving
-     * on. Below, the right edge has nothing else to lead to. Beside it leads on to the next
-     * Workspace when there is one ({@code nextPlaceExists}), so a new bay is armed only on the last
-     * Workspace.
+     * The release velocity across the strip, which a settle must not see: on Home's line Beside
+     * the drag ignores vertical movement, so a vertical flick is no throw. Elsewhere it keeps both.
      */
-    public boolean rightDwellArmsNewBay(boolean atRowEnd, boolean nextPlaceExists) {
-        return atRowEnd && !(sideways() && nextPlaceExists);
-    }
-
-    /**
-     * The release velocity across the strip, which a settle must not see: Beside the drag ignores
-     * vertical movement, so a vertical flick is no throw. Below keeps both axes.
-     */
-    public float settleCrossVelocity(float vy) {
-        return sideways() ? 0f : vy;
+    public float settleCrossVelocity(float vy, float position) {
+        return onHomesLine(position) ? 0f : vy;
     }
 }

@@ -856,8 +856,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
         mMoveLevel = level;
         ValueAnimator motion;
-        // One place is a screen's height under Below, its width Beside.
-        int extent = mAxis.extentPx(getWidth(), getHeight());
+        // One place is a screen's height, but its width between Home and Workspace 1 Beside.
+        int extent = mAxis.extentPx(mPosition, level, getWidth(), getHeight());
         if (!Float.isNaN(mSettlePlaceVelocity)) {
             // A navigation pan let go: the stack carries on at the finger's speed into its place on
             // the wall's page spring (critically damped, so it lands without a wobble).
@@ -1435,6 +1435,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (!mPointerPanning) {
                 mPointerPanning = true;
                 mPointerPanVelocity = 0f;
+                mBesideLane = LANE_NONE;
                 // A slide still running stops where it is drawn, as under a navigation pan's finger.
                 Page front = mPages.get(Math.round(mPosition));
                 if (front != null) front.stopStrip();
@@ -2321,6 +2322,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     page.stopStrip();
                 }
                 mNav.down(x, y, now);
+                mBesideLane = LANE_NONE;
                 mNavDownX = x;
                 mNavDownY = y;
                 mHandler.removeCallbacks(mLongPress);
@@ -2425,27 +2427,42 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      */
     private boolean panBy(float dx, float dy) {
         boolean moved = false;
-        int extent = mAxis.extentPx(getWidth(), getHeight());
-        // Beside the stack shares the sideways axis with a Workspace's strip: the strip takes the
-        // drag while it can scroll, and what it cannot take runs on into the next or previous
-        // place, which takes its own share as the drag reaches it.
-        float along = mAxis.stackPanPx(dx, dy);
+        int width = getWidth();
+        int height = getHeight();
+        // Beside, the step between Home and Workspace 1 runs sideways and shares the axis with
+        // Workspace 1's strip: the strip takes the drag while it can scroll, and what it cannot take
+        // runs on toward Home. A drag resting on Workspace 1 picks that line or the Workspaces'
+        // column by its first step, and keeps it until it lets go.
+        boolean homesLine = false;
         if (mAxis.sideways()) {
-            along = 0f;
-            if (dx != 0f && extent > 0) {
-                mSidewaysPan.run(mPosition, mFirstLevel, reachLevel(), extent, dx, mStripsPan);
+            if (mAxis.onHomesLine(mPosition)) {
+                homesLine = true;
+            } else if (Math.abs(mPosition - 1f) < SidewaysPan.REST_EPSILON) {
+                if (mBesideLane == LANE_NONE && (dx != 0f || dy != 0f)) {
+                    mBesideLane = Math.abs(dx) >= Math.abs(dy) ? LANE_HOMES_LINE : LANE_WORKSPACES;
+                }
+                homesLine = mBesideLane == LANE_HOMES_LINE;
+            }
+        }
+        if (homesLine) {
+            if (dx != 0f && width > 0) {
+                mSidewaysPan.run(mPosition, mFirstLevel, Math.min(1, reachLevel()), width, dx, mStripsPan);
                 if (mSidewaysPan.position != mPosition) setPosition(mSidewaysPan.position);
                 moved = mSidewaysPan.moved;
             }
+            if (moved) mListener.onNavigationMoved();
+            return moved;
         }
-        if (along != 0f && extent > 0) {
-            float position = Math.max(mFirstLevel, Math.min(reachLevel(), mPosition + along / extent));
+        if (dy != 0f && height > 0) {
+            // Down the Workspaces; Beside, Home is not above Workspace 1.
+            int first = mAxis.sideways() ? Math.max(mFirstLevel, 1) : mFirstLevel;
+            float position = Math.max(first, Math.min(reachLevel(), mPosition + dy / height));
             if (position != mPosition) {
                 setPosition(position);
                 moved = true;
             }
         }
-        if (dx != 0f && !mAxis.sideways()) {
+        if (dx != 0f) {
             int level = Math.round(mPosition);
             Page page = mPages.get(level);
             ScrollingLayoutPolicy.Layout layout = page == null ? null : layoutOf(page);
@@ -2462,6 +2479,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return moved;
     }
 
+    /** Beside, which way a drag resting on Workspace 1 goes: not yet, along Home's line, or down the Workspaces. */
+    private static final int LANE_NONE = 0;
+    private static final int LANE_HOMES_LINE = 1;
+    private static final int LANE_WORKSPACES = 2;
+    private int mBesideLane = LANE_NONE;
+
     /** A slide let go with no throw in it (a tap beside the windows, a carry put back, a cancel). */
     private void settle() {
         settle(0f, 0f);
@@ -2473,6 +2496,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * throws ({@link NavigationSettle#settle}); the moves it starts carry on at the finger's speed.
      */
     private void settle(float vx, float vy) {
+        mBesideLane = LANE_NONE;
         int panned = Math.round(mPosition);
         List<NavigationSettle.Candidate> candidates = new ArrayList<>();
         int height = getHeight();
@@ -2499,20 +2523,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
                 NavigationSettle.Candidate bay = new NavigationSettle.Candidate(level, p.windowId,
                     left + p.left - scroll, top + p.top, left + p.right - scroll, top + p.bottom);
-                // Beside, a bay of a Workspace scrolled on its own can stand outside its viewport.
-                if (mAxis.sideways()) bay = bay.clippedTo(left, left + room.width());
+                // Beside, a bay of Workspace 1 scrolled on its own can stand outside its viewport.
+                if (mAxis.sideways() && level == 1) bay = bay.clippedTo(left, left + room.width());
                 if (bay != null) candidates.add(bay);
             }
         }
         mPanScroll.clear();
         NavigationSettle.Target target = NavigationSettle.settle(candidates, mRoomPx.exactCenterX(),
-            mRoomPx.exactCenterY(), vx, mAxis.settleCrossVelocity(vy), mDensity);
+            mRoomPx.exactCenterY(), vx, mAxis.settleCrossVelocity(vy, mPosition), mDensity);
         if (target == null) {
             mListener.onNavigationReleased();
             return;
         }
         // The stack follows the finger: a finger moving down moves the view toward the places above.
-        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mAxis.extentPx(getWidth(), height));
+        mSettlePlaceVelocity = mAxis.placeVelocity(vx, vy, mPosition, getWidth(), height);
         mSettleStripVelocity = vx;
         mSettleStripLevel = panned;
         try {
@@ -2921,10 +2945,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         long now = SystemClock.uptimeMillis();
         NavigationEdgePan.Edge fired = mEdgePan.step(mCarryX, mCarryY, 0f, mInsetTop, getWidth(),
             getHeight() - mInsetBottom, edgesAllowed(), now);
-        if (fired == NavigationEdgePan.Edge.RIGHT
-            && mAxis.rightDwellArmsNewBay(atRowEnd(), Math.round(mPosition) + 1 <= reachLevel())) {
-            // Nothing to the right: the dwell makes the destination, a new bay past the end. Beside,
-            // the row's end leads on to the next Workspace first, so only the last one arms a bay.
+        if (fired == NavigationEdgePan.Edge.RIGHT && atRowEnd()) {
+            // Nothing to the right (Workspaces stand one under another): the dwell makes the
+            // destination, a new bay past the end.
             mEndBay = true;
             updateDrop();
         } else if (fired != NavigationEdgePan.Edge.NONE) {
@@ -2957,14 +2980,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         // Home is never a drop target: the lowest place a carry reaches is the first Workspace.
         boolean before = level - 1 >= Math.max(mFirstLevel, 1);
         boolean after = level + 1 <= reachLevel();
-        if (mAxis.sideways()) {
-            // Beside, the places are on the row: its ends lead on to the Workspace before or after.
-            if (before) allowed |= NavigationEdgePan.ALLOW_LEFT;
-            if (after) allowed |= NavigationEdgePan.ALLOW_RIGHT;
-        } else {
-            if (before) allowed |= NavigationEdgePan.ALLOW_TOP;
-            if (after) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
-        }
+        // Workspaces stand one under another either way (Home, left of Workspace 1 Beside, takes no carry).
+        if (before) allowed |= NavigationEdgePan.ALLOW_TOP;
+        if (after) allowed |= NavigationEdgePan.ALLOW_BOTTOM;
         return allowed;
     }
 
@@ -3020,8 +3038,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             case LEFT:
             case RIGHT:
                 boolean forward = edge == NavigationEdgePan.Edge.RIGHT;
-                if (mAxis.sideways() && stripEndsAt(level, page, forward)) {
-                    // Beside, the row's end goes on to the next or previous place.
+                if (mAxis.stepOf(forward ? Bays.RIGHT : Bays.LEFT, level) != 0 && stripEndsAt(level, page, forward)) {
+                    // Beside, Workspace 1's start goes on to Home along its line.
                     panBy((level + (forward ? 1 : -1) - mPosition) * getWidth(), 0f);
                     break;
                 }
