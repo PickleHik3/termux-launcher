@@ -675,6 +675,40 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /**
+     * The Layout table's search typed into: the sheet takes the room under the edit bar and the
+     * search stands whole above the keyboard (pong 2026-12-12: the sheet kept its tabs and Status
+     * look and left the search out of sight).
+     */
+    @Test public void theLayoutTablesSearchStandsAboveTheKeyboard() {
+        arrange();
+        android.widget.ScrollView scroll = controller.shelfScroll();
+        assertNotNull(scroll);
+        ViewGroup table = (ViewGroup) scroll.getChildAt(0);
+        // A row over the table as the Status look stands on a phone with the bar's settings.
+        ViewGroup column = (ViewGroup) scroll.getParent();
+        float density = scroll.getResources().getDisplayMetrics().density;
+        column.addView(new View(scroll.getContext()), column.indexOfChild(scroll),
+            new android.widget.LinearLayout.LayoutParams(-1, Math.round(100 * density)));
+        android.widget.EditText search = new android.widget.EditText(scroll.getContext());
+        table.addView(search, 0, new android.widget.LinearLayout.LayoutParams(-1, 60));
+        for (int i = 0; i < 30; i++) {
+            table.addView(new View(scroll.getContext()), new android.widget.LinearLayout.LayoutParams(-1, 80));
+        }
+        ShadowLooper.idleMainLooper();
+        assertTrue(search.requestFocus());
+        int windowHeight = search.getRootView().getHeight();
+        // The keyboard's top just under the sheet's: the least card is all the room there is.
+        int ime = windowHeight - controller.pose().sheetTop - 20;
+        controller.onImeMoved(ime);
+        ShadowLooper.idleMainLooper();
+        android.graphics.Rect seen = new android.graphics.Rect();
+        assertTrue("the search shows", search.getGlobalVisibleRect(seen));
+        assertEquals("the search shows whole", search.getHeight(), seen.height());
+        assertTrue("above the keyboard's top: " + seen.bottom, seen.bottom <= windowHeight - ime);
+        controller.leave();
+    }
+
     @Test public void theHeadsKeyboardButtonShowsTheTypingRowsOnTheBoard() {
         FakeBoard board = arrange();
         View typing = controller.layoutTypingButton();

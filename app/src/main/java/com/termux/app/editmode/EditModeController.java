@@ -4953,16 +4953,23 @@ public final class EditModeController {
     /**
      * The whole height of the card holding the focused field, px, for {@link
      * MiniatureGeometry.Pose#cardTop(MiniatureGeometry.Room, int, int)}; 0 when no field in a card
-     * has focus. The card's chrome around its scroll plus everything the scroll holds; not the
-     * scroll's bottom padding, which keeps the navigation bar clear at rest and none above a keyboard.
+     * has focus. The card's chrome around the outermost scroll holding the field plus everything
+     * that scroll holds; not the scroll's bottom padding, which keeps the navigation bar clear at rest and none
+     * above a keyboard. The Layout tab's table filters as it is searched, so it counts as too tall
+     * and keeps all the room: its search does not move as the results narrow.
      */
     private int focusedCardWholePx(@NonNull FrameLayout overlay) {
         View focus = overlay.findFocus();
         if (!(focus instanceof android.widget.EditText)) return 0;
         View card = focus;
-        while (card.getParent() instanceof View && card.getParent() != overlay) card = (View) card.getParent();
+        ScrollView scroll = null;
+        while (card.getParent() instanceof View && card.getParent() != overlay) {
+            card = (View) card.getParent();
+            if (card instanceof ScrollView) scroll = (ScrollView) card;
+        }
         if (card.getParent() != overlay) return 0;
-        ScrollView scroll = firstScroll(card);
+        if (card == mShelfCard) return Integer.MAX_VALUE;
+        if (scroll == null) scroll = firstScroll(card);
         if (scroll == null || scroll.getChildCount() == 0) return 0;
         return card.getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getChildAt(0).getHeight();
     }
@@ -5074,6 +5081,13 @@ public final class EditModeController {
     @Nullable
     View layoutTypingButton() {
         return mTypingButton;
+    }
+
+    /** The Layout tab's table's scroll (its search and tiles), for a test. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    ScrollView shelfScroll() {
+        return mShelfScroll;
     }
 
     /** The Layout tab's head, for a test. */
