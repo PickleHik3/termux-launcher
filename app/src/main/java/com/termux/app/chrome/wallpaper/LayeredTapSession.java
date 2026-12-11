@@ -132,8 +132,9 @@ final class LayeredTapSession {
      */
     @Nullable
     Run next(@NonNull LayeredTapDraft.Point point) {
-        if (takeBack(point.x, point.y)) {
-            // Nothing runs for it: the draft is told its turn is over.
+        // Nothing runs for a tap that takes one back, nor for one the list has no room for (its
+        // object would be dropped when found): the draft is told its turn is over.
+        if (takeBack(point.x, point.y) || mDraft.full()) {
             mDraft.finished(null);
             return null;
         }

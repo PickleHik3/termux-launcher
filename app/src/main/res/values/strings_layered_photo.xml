@@ -49,7 +49,7 @@
     <string name="layered_photo_more_in_front">More in front</string>
     <string name="layered_photo_front_amount">How much stays in front</string>
 
-    <!-- Tap to choose what is in front, once the photo is made on a phone that finds the subject. -->
+    <!-- Tap to choose what is in front, once the photo is made: over the subject found or the depth cut. -->
     <string name="layered_photo_tap_hint">Tap something to put it in front. Tap anything in front to take it out.</string>
     <string name="layered_photo_tap_undo">Undo last tap</string>
     <string name="layered_photo_tap_reset">Back to what was found</string>

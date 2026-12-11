@@ -1,18 +1,22 @@
 package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.ai.LayeredTaps;
 import com.termux.ai.LayeredTaps.Tap;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The making screen's tap tool driven as the user does: add, add, remove, undo, reset. */
 public class LayeredTapSessionTest {
@@ -186,5 +190,27 @@ public class LayeredTapSessionTest {
         LayeredTapSession.Run back = session.offer(0.5f, 0.1f);
         assertNotNull(back);
         assertTrue("the treeline is out again: a tap on it adds", back.tap.add);
+    }
+
+    @Test
+    public void aTapThatWaitedRunsNothingWhenTheListHasNoRoomLeft() {
+        List<LayeredTaps.Tap> taps = new ArrayList<>();
+        Map<Integer, byte[]> objects = new HashMap<>();
+        // One short of full, each on the horse (already in front): none changes a place to take back.
+        for (int id = 1; id < LayeredTaps.MAX_TAPS; id++) {
+            taps.add(new LayeredTaps.Tap(id, 0.4f, 0.4f, true));
+            objects.put(id, plane(HORSE));
+        }
+        LayeredTapSession session = new LayeredTapSession(plane(HORSE), W, H, objects,
+            new LayeredTapDraft(NONE, taps, LayeredTaps.MAX_TAPS));
+        show(session);
+        LayeredTapSession.Run last = session.offer(0.5f, 0.1f);
+        assertNotNull(last);
+        assertNull(session.offer(0.5f, 0.9f));
+        LayeredTapDraft.Point waiting = session.finish(last, plane(TREES));
+        assertTrue(session.draft().full());
+        assertNull("its object would be dropped: the model is not run for it", session.next(waiting));
+        assertFalse(session.draft().running());
+        assertEquals(LayeredTaps.MAX_TAPS, session.draft().taps().size());
     }
 }

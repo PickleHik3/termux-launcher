@@ -1666,9 +1666,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                         Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
                             : read.autoPlane == null ? "no subject plane" : "no objects"));
                     }
+                    // A front asked for while this was read (the reset arrow) is made now.
+                    makeFront();
                     mDepthCard.refresh();
                     return;
                 }
+                // A read that failed earlier in the visit and works now: the tool is back.
+                mTapsUnavailable = false;
                 // Over a depth cut with no subject behind it, taps need the objects the make found.
                 // This answer stands for the visit; a read that failed is asked for again.
                 if (read.autoPlane == null && !read.tapFeatures) {
@@ -2037,6 +2041,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     runTap(id, session, after);
                     return;
                 }
+                // It ran nothing: it took a tap back, or the list has no room for another.
+                if (session.draft().full()) mTapFailure = R.string.layered_photo_tap_failed_too_many;
                 DepthDraft.Values latest = mDraft.now();
                 if (latest != null) change(latest.withTaps(session.draft().taps()));
                 mDepthCard.refresh();

@@ -29,7 +29,7 @@ import java.util.function.IntConsumer;
  * </ul>
  */
 public final class LayeredTapping {
-    /** The photo has no tap tool: it is not a subject-model front, or it is not made. */
+    /** The photo has no tap tool: it is not made, or its make found no objects to tap. */
     public static final String CODE_NOT_TAPPABLE = "not_tappable";
 
     private LayeredTapping() {}

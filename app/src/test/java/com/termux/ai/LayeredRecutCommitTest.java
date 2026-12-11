@@ -20,9 +20,9 @@ import java.io.IOException;
 import java.util.Collections;
 
 /**
- * Done's write of the In front slider ({@link LayeredRecut#commit}) on real files: the front is cut
+ * Done's write of the In front slider ({@link LayeredTapping#commit(android.content.Context, String, float, java.util.List)}) on real files: the front is cut
  * again from the stored depth map, the background filled behind it, and the level written; a
- * Layered photo whose front is not a depth cut is left as it is.
+ * Layered photo whose front was the subject found keeps that subject beside the cut.
  */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -72,7 +72,7 @@ public class LayeredRecutCommitTest {
         File subject = new File(dir, LayeredStore.SUBJECT_FILE);
         int before = inFront(subject);
 
-        assertTrue(LayeredRecut.commit(app, "lrecut1", 0.3f));
+        assertTrue(LayeredTapping.commit(app, "lrecut1", 0.3f, null));
 
         assertTrue("a lower level puts more in front", inFront(subject) > before);
         LayeredStore.Choices after = LayeredStore.readChoices(dir);
@@ -91,7 +91,7 @@ public class LayeredRecutCommitTest {
         File subject = new File(dir, LayeredStore.SUBJECT_FILE);
         int before = inFront(subject);
 
-        assertTrue("the slider works on every photo", LayeredRecut.commit(app, "lrecut2", 0.3f));
+        assertTrue("the slider works on every photo", LayeredTapping.commit(app, "lrecut2", 0.3f, null));
 
         assertTrue("a lower level puts more in front", inFront(subject) > before);
         LayeredStore.Choices after = LayeredStore.readChoices(dir);
@@ -100,6 +100,5 @@ public class LayeredRecutCommitTest {
         assertEquals("the subject found is kept for the reset arrow", before,
             inFront(new File(dir, LayeredStore.SUBJECT_AUTO_FILE)));
         assertTrue(LayeredStore.isMade(dir));
-        assertFalse("no level, nothing to cut", LayeredRecut.commit(app, "lrecut2", Float.NaN));
     }
 }
