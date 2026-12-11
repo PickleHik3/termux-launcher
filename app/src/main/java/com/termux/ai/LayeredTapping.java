@@ -144,7 +144,8 @@ public final class LayeredTapping {
         }
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
         File photo = LayeredStore.photoIn(dir);
-        if (choices == null || choices.front != LayeredStore.Front.SUBJECT || photo == null) {
+        // Any made photo takes taps: over the subject found, or over a depth cut.
+        if (choices == null || photo == null) {
             return new Outcome(false, CODE_NOT_TAPPABLE, null);
         }
         File features = featuresIn(dir);
@@ -242,15 +243,36 @@ public final class LayeredTapping {
     }
 
     /**
-     * Saves {@code taps} into the made Layered photo {@code id}: its front made again from the
-     * automatic mask and the taps' objects, its background filled behind that front, its choices.
-     * Blocking; never on the main thread.
-     *
-     * @return false when it is not a made subject-model Layered photo, is being made, or a file
-     *         could not be written
+     * Saves {@code taps} into the made Layered photo {@code id}, over the base it has (the subject
+     * found, or its depth cut): {@link #commit(Context, String, float, List)} at the saved base.
      */
     @WorkerThread
     public static boolean commit(@NonNull Context context, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps) {
+        return commit(context, id, KEEP_BASE, taps);
+    }
+
+    /** {@link #commit(Context, String, float, List)}'s level for "the base the photo has now". */
+    public static final float KEEP_BASE = Float.NEGATIVE_INFINITY;
+
+    /** True when {@code dir} holds the objects found in its photo, so a tap runs without the encoder. */
+    public static boolean hasFeatures(@NonNull File dir) {
+        return SamEmbedding.isCurrent(featuresIn(dir));
+    }
+
+    /**
+     * Saves what is in front of the made Layered photo {@code id}: its front made again from the
+     * base and the taps' objects, its background filled behind that front, its choices. The base
+     * is the subject a model found ({@code level} NaN) or the stored depth map cut at {@code level}
+     * (0..1); the found subject is kept beside a front that no longer is it, so it can come back.
+     * Blocking; never on the main thread.
+     *
+     * @param taps the taps over the base; null keeps the saved ones
+     * @return false when it is not a made Layered photo, is being made, has no found subject to go
+     *         back to, or a file could not be written
+     */
+    @WorkerThread
+    public static boolean commit(@NonNull Context context, @NonNull String id, float level,
+                                 @Nullable List<LayeredTaps.Tap> taps) {
         Context app = context.getApplicationContext() == null ? context : context.getApplicationContext();
         if (LayeredMaker.get(app).isMaking(id)) return false;
         File dir;
@@ -260,7 +282,7 @@ public final class LayeredTapping {
             return false;
         }
         LayeredMakePorts ports = new LayeredMakePorts(app);
-        return commitIn(dir, taps, new Io() {
+        return commitIn(dir, level, taps, new Io() {
             @NonNull
             @Override
             public LayeredImages.Gray readGray(@NonNull File file) throws IOException {
@@ -279,27 +301,54 @@ public final class LayeredTapping {
         });
     }
 
-    /** {@link #commit} on plain files. */
+    /** {@link #commit(Context, String, List)} on plain files. */
     static boolean commitIn(@NonNull File dir, @NonNull List<LayeredTaps.Tap> taps, @NonNull Io io) {
+        return commitIn(dir, KEEP_BASE, taps, io);
+    }
+
+    /** {@link #commit(Context, String, float, List)} on plain files. */
+    static boolean commitIn(@NonNull File dir, float asked, @Nullable List<LayeredTaps.Tap> askedTaps,
+                            @NonNull Io io) {
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
         File photo = LayeredStore.photoIn(dir);
-        if (choices == null || choices.front != LayeredStore.Front.SUBJECT || photo == null
-            || !LayeredStore.isMade(dir)) {
-            return false;
+        if (choices == null || photo == null || !LayeredStore.isMade(dir)) return false;
+        List<LayeredTaps.Tap> taps = askedTaps == null ? choices.taps : askedTaps;
+        boolean wasCut = choices.front == LayeredStore.Front.DEPTH;
+        float level = asked == KEEP_BASE ? (wasCut ? choices.level : Float.NaN) : asked;
+        if (asked == KEEP_BASE && wasCut && Float.isNaN(level)) {
+            // An older depth cut saved no level: it was cut where the depth map's own cut is.
+            try {
+                level = LayeredRecut.defaultLevel(io.readGray(new File(dir, LayeredStore.DEPTH_FILE)).pixels);
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                return false;
+            }
         }
-        if (choices.taps.equals(taps)) return true;
+        boolean cut = !Float.isNaN(level);
+        if (cut) level = Math.max(0f, Math.min(1f, level));
+        // The subject found is the base only where the make found one.
+        if (!cut && !choices.foundSubject()) return false;
+        boolean sameBase = cut == wasCut
+            && (!cut || (!Float.isNaN(choices.level) && Math.abs(choices.level - level) < 1e-4f));
+        if (sameBase && choices.taps.equals(taps)) return true;
         File subject = new File(dir, LayeredStore.SUBJECT_FILE);
         File automatic = new File(dir, LayeredStore.SUBJECT_AUTO_FILE);
         File background = new File(dir, LayeredStore.BACKGROUND_FILE);
         File subjectPart = new File(dir, LayeredStore.SUBJECT_FILE + ".part");
         File backgroundPart = new File(dir, LayeredStore.BACKGROUND_FILE + ".part");
         try {
-            if (!automatic.isFile()) {
-                // The first edit: the automatic mask is kept as it was made, for reset and later edits.
+            if (!wasCut && !automatic.isFile()) {
+                // The first edit: the subject found is kept as it was made, for reset and later edits.
                 LayeredImages.Gray made = io.readGray(subject);
                 io.writeGray(automatic, made.pixels, made.width, made.height);
             }
-            LayeredImages.Gray auto = io.readGray(automatic);
+            LayeredImages.Gray auto;
+            if (cut) {
+                LayeredImages.Gray depth = io.readGray(new File(dir, LayeredStore.DEPTH_FILE));
+                auto = new LayeredImages.Gray(LayeredRecut.cut(depth.pixels, depth.width, depth.height, level),
+                    depth.width, depth.height);
+            } else {
+                auto = io.readGray(automatic);
+            }
             List<byte[]> objects = new ArrayList<>();
             for (LayeredTaps.Tap tap : taps) {
                 File file = new File(dir, LayeredTaps.fileName(tap.id));
@@ -315,7 +364,10 @@ public final class LayeredTapping {
             io.writeGray(subjectPart, front, auto.width, auto.height);
             if (!io.fill(photo, empty ? null : subjectPart, backgroundPart)) return false;
             if (!replace(subjectPart, subject) || !replace(backgroundPart, background)) return false;
-            LayeredStore.writeChoices(dir, choices.withTaps(taps, empty));
+            LayeredStore.writeChoices(dir, new LayeredStore.Choices(
+                cut ? LayeredStore.Front.DEPTH : LayeredStore.Front.SUBJECT, choices.model,
+                cut ? level : Float.NaN, empty, choices.made, choices.createdAtMs, choices.hard, choices.clock,
+                choices.tilt, choices.lock, taps));
             dropUnused(dir, taps);
             return true;
         } catch (IOException | RuntimeException | OutOfMemoryError e) {

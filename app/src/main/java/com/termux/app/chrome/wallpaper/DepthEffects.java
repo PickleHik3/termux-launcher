@@ -140,7 +140,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     /** The planes the front is drawn from; the real files in the app, fakes in tests. Worker thread. */
     interface Planes {
-        /** The automatic subject and every tap's object. */
+        /** The subject found (where the make found one) and every tap's object. */
         @Nullable @WorkerThread LayeredPhotoActivity.Loaded taps(@NonNull File dir,
                                                                  @NonNull LayeredStore.Choices choices);
 
@@ -150,11 +150,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
     /** Done's writes to a made Layered photo and the wallpaper; the real ones in the app, fakes in tests. Worker thread. */
     interface Writes {
-        /** {@link LayeredRecut#commit}: the front cut again at {@code level}, the background filled behind it. */
-        @WorkerThread boolean recut(@NonNull Context app, @NonNull String id, float level);
-
-        /** {@link LayeredTapping#commit}: the taps' front and its background. */
-        @WorkerThread boolean taps(@NonNull Context app, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps);
+        /**
+         * {@link LayeredTapping#commit(Context, String, float, List)}: the front made again over its
+         * base with {@code taps}, the background filled behind it. {@code level} is the depth cut's
+         * (0..1), NaN for the subject found, or {@link LayeredTapping#KEEP_BASE}.
+         */
+        @WorkerThread boolean front(@NonNull Context app, @NonNull String id, float level,
+                                    @NonNull List<LayeredTaps.Tap> taps);
 
         /** {@link LayeredPhotoWallpaper#applyNow}: null when it is the wallpaper now, else why not. */
         @WorkerThread @Nullable String apply(@NonNull Context app, @NonNull String id);
@@ -317,6 +319,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mFrontGen;
     @Nullable private LayeredTapSession mTapSession;
     private boolean mTapsLoading;
+    /** The tap tool's planes were read for this photo and it has the slider alone: they are not asked for again. */
+    private boolean mTapsRead;
     /** A plain reason for the last tap that found nothing, or 0. */
     private int mTapFailure;
     private boolean mTapRunning;
@@ -363,13 +367,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Nullable private LayeredPhotoPictures.Front mUnsentFront;
 
     private static final Writes REAL_WRITES = new Writes() {
-        @Override public boolean recut(@NonNull Context app, @NonNull String id, float level) {
-            return LayeredRecut.commit(app, id, level);
-        }
-
-        @Override public boolean taps(@NonNull Context app, @NonNull String id,
-                                      @NonNull List<LayeredTaps.Tap> taps) {
-            return LayeredTapping.commit(app, id, taps);
+        @Override public boolean front(@NonNull Context app, @NonNull String id, float level,
+                                       @NonNull List<LayeredTaps.Tap> taps) {
+            return LayeredTapping.commit(app, id, level, taps);
         }
 
         @Nullable @Override public String apply(@NonNull Context app, @NonNull String id) {
@@ -518,9 +518,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         return mChoosing;
     }
 
-    /** The subject photo's taps cannot be used: the choosing bar says so. */
+    /** The subject found could not be read, so taps cannot be used: the choosing bar says so. */
     boolean tapsUnavailable() {
-        return mTapsUnavailable && frontIs(LayeredStore.Front.SUBJECT);
+        return mTapsUnavailable;
     }
 
     /** "In front ›": the card folds to the choosing bar. */
@@ -563,7 +563,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     @Nullable
     @Override
     public Handle handleAt(float x, float y, @NonNull Selection selection) {
-        if (!mChoosing || !mDepthSelected || !frontIs(LayeredStore.Front.SUBJECT) || !live(mDraft.now())) {
+        // Only where a tap can choose: a photo with the slider alone leaves presses to what stands on it.
+        if (!mChoosing || !mDepthSelected || !(mTapSession != null || mTapsLoading) || !live(mDraft.now())) {
             return null;
         }
         WallpaperBackdropView backdrop = mHost.backdrop();
@@ -596,15 +597,21 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (down && !canceled && !mTravelled && mChoosing) subjectTap(mDownX, mDownY);
     }
 
+    /**
+     * The draft's front stands on a depth cut: the slider gave it a level, or its make found no
+     * subject. Otherwise it stands on the subject found. False while the photo's folder is not read.
+     */
     boolean depthCut() {
-        return frontIs(LayeredStore.Front.DEPTH);
-    }
-
-    /** The draft's Layered photo's front is of {@code kind} (a depth cut, or the subject model's taps). */
-    private boolean frontIs(@NonNull LayeredStore.Front kind) {
         DepthDraft.Values now = mDraft.now();
         LayeredStore.Choices folder = now == null ? null : mFolders.get(now.id);
-        return folder != null && folder.front == kind;
+        return folder != null && (!Float.isNaN(now.level) || !folder.foundSubject());
+    }
+
+    /** The draft's Layered photo keeps a subject its make found: the reset arrow goes back to it. */
+    private boolean foundSubject() {
+        DepthDraft.Values now = mDraft.now();
+        LayeredStore.Choices folder = now == null ? null : mFolders.get(now.id);
+        return folder != null && folder.foundSubject();
     }
 
     /** The level the slider shows: the draft's, or what the depth map gives when it has none; NaN until known. */
@@ -615,7 +622,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     boolean tappable() {
-        return frontIs(LayeredStore.Front.SUBJECT) && mTapSession != null;
+        return mTapSession != null;
     }
 
     int tapFailure() {
@@ -643,13 +650,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft.settle(mSteps);
     }
 
-    /** The reset arrow: back to the subject the make found, at the level it was made with. */
+    /** The reset arrow: back to what the make found, with no taps: its subject, or the depth map's own cut. */
     @MainThread
     void reset() {
         DepthDraft.Values now = mDraft.now();
         if (now == null) return;
         change(now.withTaps(Collections.<LayeredTaps.Tap>emptyList())
-            .withLevel(depthCut() ? DepthDraft.Values.DEFAULT_LEVEL : now.level));
+            .withLevel(foundSubject() ? Float.NaN : DepthDraft.Values.DEFAULT_LEVEL));
     }
 
     // ---- Which photo ---------------------------------------------------------------------------
@@ -718,7 +725,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         int epoch = layered != null && layered.previewing()
             ? LayeredPhotoWallpaper.previewEpoch() : LayersWrite.NO_PREVIEW;
         mDoneTaken = true;
-        return new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, depthCut(), folderTaps, epoch);
+        // The front is written when its taps or what they stand on differ from the folder's.
+        boolean cut = depthCut();
+        boolean baseMoved = folder != null && (cut != (folder.front == LayeredStore.Front.DEPTH)
+            || (cut && !Float.isNaN(now.level) && Float.compare(now.level, folder.level) != 0));
+        return new LayersWrite(mApp, mWrites, mPlanes, now, saved.on, cut, baseMoved, folderTaps, epoch);
     }
 
     /**
@@ -733,13 +744,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         @NonNull private final DepthDraft.Values mNow;
         private final boolean mWasOn;
         private final boolean mDepthCut;
+        /** The draft's base is not the folder's: another level, or the other of cut and subject found. */
+        private final boolean mBaseMoved;
         @NonNull private final List<LayeredTaps.Tap> mFolderTaps;
         /** The preview count when Done began; {@link #NO_PREVIEW} when none was up. */
         private final int mEpoch;
         static final int NO_PREVIEW = -1;
 
         LayersWrite(@NonNull Context app, @NonNull Writes writes, @NonNull Planes planes,
-                    @NonNull DepthDraft.Values now, boolean wasOn, boolean depthCut,
+                    @NonNull DepthDraft.Values now, boolean wasOn, boolean depthCut, boolean baseMoved,
                     @NonNull List<LayeredTaps.Tap> folderTaps, int epoch) {
             mApp = app;
             mWrites = writes;
@@ -747,6 +760,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             mNow = now;
             mWasOn = wasOn;
             mDepthCut = depthCut;
+            mBaseMoved = baseMoved;
             mFolderTaps = folderTaps;
             mEpoch = epoch;
         }
@@ -800,11 +814,15 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 return false;
             }
             boolean ok = true;
-            if (mDepthCut && !Float.isNaN(mNow.level)) {
-                float level = levelToWrite(mNow, mNow.defaultLevel() ? mPlanes.depth(dir) : null);
-                if (!Float.isNaN(level)) ok = mWrites.recut(mApp, id, level);
+            if (mBaseMoved || !mNow.taps.equals(mFolderTaps)) {
+                // One write: the base and the taps over it make one front and one filled background.
+                float level = !mDepthCut ? Float.NaN
+                    : Float.isNaN(mNow.level) ? LayeredTapping.KEEP_BASE
+                    : levelToWrite(mNow, mNow.defaultLevel() ? mPlanes.depth(dir) : null);
+                // No depth map to take the default from: the base stays as it is.
+                if (mDepthCut && Float.isNaN(level)) level = LayeredTapping.KEEP_BASE;
+                ok = mWrites.front(mApp, id, level, mNow.taps);
             }
-            if (ok && !mNow.taps.equals(mFolderTaps)) ok = mWrites.taps(mApp, id, mNow.taps);
             if (ok) ok = LayeredStore.writeClock(dir, mNow.clock);
             if (ok) ok = LayeredStore.writeTilt(dir, mNow.tilt);
             if (ok) ok = LayeredStore.writeLock(dir, mNow.lock);
@@ -1448,12 +1466,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         if (other) {
             if (mDepthSelected) loadFront();
         } else {
-            if (!now.taps.equals(was.taps)) {
+            boolean taps = !now.taps.equals(was.taps);
+            if (taps) {
                 LayeredTapSession session = mTapSession;
                 if (session != null && !session.draft().taps().equals(now.taps)) session.draft().restore(now.taps);
-                combine();
             }
-            if (Float.compare(now.level, was.level) != 0) cutFront();
+            if (taps || Float.compare(now.level, was.level) != 0) makeFront();
         }
         renderRow();
         mDepthCard.refresh();
@@ -1530,21 +1548,21 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     // ---- The front and its outline -------------------------------------------------------------
 
     /**
-     * Loads what the draft's Layered photo's front is drawn from, once per photo, off the main
-     * thread; when it is loaded already, its outline is drawn again.
+     * Loads what the draft's Layered photo's front is made from, once per photo, off the main
+     * thread: the tap tool's planes and the depth map the slider cuts. When they are loaded
+     * already, the front is made and outlined again.
      */
     @MainThread
     private void loadFront() {
         DepthDraft.Values now = mDraft.now();
         String id = now == null ? "" : now.id;
         if (!id.equals(mFrontId)) dropFront();
-        if (depthCut()) {
-            if (mDepthMap != null) cutFront();
-            else loadDepth();
-        } else if (frontIs(LayeredStore.Front.SUBJECT)) {
-            if (mTapSession != null) combine();
-            else loadTaps();
-        }
+        if (id.isEmpty() || mFolders.get(id) == null) return;
+        mFrontId = id;
+        loadTaps();
+        // Every photo has the slider: the map also says where its thumb rests.
+        if (mDepthMap == null) loadDepth();
+        makeFront();
     }
 
     /** Lets go of the front, its outline and anything asked for it: another photo, or the visit ends. */
@@ -1557,6 +1575,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mFrontSeq++;
         mTapSession = null;
         mTapsLoading = false;
+        mTapsRead = false;
         mTapsUnavailable = false;
         mTapFailure = 0;
         mTapRunning = false;
@@ -1571,7 +1590,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private void loadTaps() {
         DepthDraft.Values now = mDraft.now();
         String id = now == null ? "" : now.id;
-        if (mTapSession != null || mTapsLoading || id.isEmpty()) return;
+        if (mTapSession != null || mTapsLoading || mTapsRead || id.isEmpty()) return;
         mTapsLoading = true;
         mFrontId = id;
         final int visit = mVisit;
@@ -1589,12 +1608,23 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 // Read for another visit or another photo: not this front's.
                 if (visit != mVisit || gen != mFrontGen) return;
                 mTapsLoading = false;
-                if (read == null || read.autoPlane == null || read.objects == null) {
-                    // Without the objects found in the photo a tap has nothing to choose from: say so
-                    // in the choosing bar, never fail silently (pong, 2026-12-10).
-                    mTapsUnavailable = true;
-                    Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
-                        : read.autoPlane == null ? "no subject plane" : "no objects"));
+                boolean found = foundSubject();
+                if (read == null || read.objects == null || (found && read.autoPlane == null)) {
+                    // A subject was found but cannot be read: a tap has nothing to stand on. Say so
+                    // in the choosing bar, never fail silently (pong, 2026-12-10). A photo with no
+                    // subject found keeps its slider and says nothing.
+                    mTapsUnavailable = found;
+                    if (found) {
+                        Logger.logInfo(LOG_TAG, "Taps unavailable: " + (read == null ? "nothing read"
+                            : read.autoPlane == null ? "no subject plane" : "no objects"));
+                    }
+                    mDepthCard.refresh();
+                    return;
+                }
+                // Over a depth cut with no subject behind it, taps need the objects the make found.
+                // This answer stands for the visit; a read that failed is asked for again.
+                if (read.autoPlane == null && !read.tapFeatures) {
+                    mTapsRead = true;
                     mDepthCard.refresh();
                     return;
                 }
@@ -1604,7 +1634,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 LayeredTapDraft draft = new LayeredTapDraft(saved, current != null ? current.taps : saved, 0);
                 mTapSession = new LayeredTapSession(read.autoPlane, read.autoWidth, read.autoHeight,
                     read.objects, draft);
-                combine();
+                makeFront();
                 chargeVisit();
                 mDepthCard.refresh();
             });
@@ -1636,70 +1666,87 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 mDepthMap = read;
                 mDefaultLevel = level;
                 // The cut keeps the map it was asked with: charging may let go of it afterwards.
-                cutFront();
+                if (depthCut()) makeFront();
                 chargeVisit();
                 mDepthCard.refresh();
             });
         });
     }
 
-    /** The front of a depth cut at the draft's level, on the live screen and as an outline; the newest ask wins. */
+    /**
+     * The draft's front on the live screen and as an outline: its base (the subject found, or the
+     * depth map cut at the draft's level) with the taps over it, so the next tap knows add from
+     * remove. Made off the main thread; the newest ask wins.
+     */
     @MainThread
-    private void cutFront() {
-        final LayeredPhotoActivity.Gray depth = mDepthMap;
+    private void makeFront() {
         DepthDraft.Values now = mDraft.now();
-        if (now == null || !depthCut() || !now.id.equals(mFrontId)) return;
-        if (depth == null) {
-            // Charging let the map go: read it again, and the load cuts when it lands.
-            loadDepth();
+        if (now == null || now.id.isEmpty() || !now.id.equals(mFrontId)) return;
+        LayeredStore.Choices folder = mFolders.get(now.id);
+        if (folder == null) return;
+        final LayeredTapSession session = mTapSession;
+        final boolean cut = depthCut();
+        final LayeredPhotoActivity.Gray depth = mDepthMap;
+        final byte[] found = session == null ? null : session.found();
+        float wanted = Float.NaN;
+        if (cut) {
+            if (depth == null) {
+                // Charging let the map go (or it is not read yet): the load makes the front when it lands.
+                loadDepth();
+                return;
+            }
+            wanted = Float.isNaN(now.level) || now.defaultLevel() ? mDefaultLevel : now.level;
+            if (Float.isNaN(wanted)) return;
+        } else if (found == null) {
+            // The subject found is not read (yet): the load makes the front when it lands. Where it
+            // cannot be read and the folder's own front is that subject, the screen goes back to it
+            // (the reset arrow after a slide), with no outline to draw.
+            if (!mTapsLoading && folder.front == LayeredStore.Front.SUBJECT && folder.taps.equals(now.taps)) {
+                ++mFrontSeq;
+                showFront(null, null);
+            }
             return;
         }
-        float wanted = now.level;
-        final float level = Float.isNaN(wanted) || now.defaultLevel() ? mDefaultLevel : wanted;
-        if (Float.isNaN(level)) return;
-        LayeredStore.Choices folder = mFolders.get(now.id);
+        final float level = wanted;
         // The folder's own front is what the screen draws already.
-        final boolean own = folder != null && !Float.isNaN(folder.level)
-            && Math.abs(folder.level - level) < 1e-4f;
+        boolean ownBase = cut
+            ? folder.front == LayeredStore.Front.DEPTH && !Float.isNaN(folder.level)
+                && Math.abs(folder.level - level) < 1e-4f
+            : folder.front == LayeredStore.Front.SUBJECT;
+        final boolean own = ownBase && folder.taps.equals(now.taps);
+        final LayeredTapSession.Plan plan = session == null ? null : session.plan();
         final int seq = ++mFrontSeq;
         final int visit = mVisit;
         final int gen = mFrontGen;
         mTaps.execute(() -> {
+            // A slider on the move asks many times: only the newest is worth cutting.
             if (seq != mFrontSeq) return;
-            byte[] front = LayeredRecut.cut(depth.pixels, depth.width, depth.height, level);
-            Edge outline = outlineOf(front, depth.width, depth.height);
-            // Only where something is in front is kept: the plane itself is let go here.
-            LayeredPhotoPictures.Front drawn = own ? null
-                : LayeredPhotoPictures.Front.of(front, depth.width, depth.height);
-            mMain.post(() -> {
-                if (visit != mVisit || gen != mFrontGen || seq != mFrontSeq) return;
-                showFront(drawn, outline);
-            });
-        });
-    }
-
-    /** The front from the automatic subject and the taps, so the next tap knows add from remove. */
-    @MainThread
-    private void combine() {
-        LayeredTapSession session = mTapSession;
-        DepthDraft.Values now = mDraft.now();
-        if (session == null || now == null) return;
-        LayeredStore.Choices folder = mFolders.get(now.id);
-        final boolean own = folder != null && folder.taps.equals(now.taps);
-        LayeredTapSession.Plan plan = session.plan();
-        final int seq = ++mFrontSeq;
-        final int visit = mVisit;
-        final int gen = mFrontGen;
-        final int w = session.width();
-        final int h = session.height();
-        mTaps.execute(() -> {
-            byte[] plane = plan.make();
+            byte[] base;
+            int w;
+            int h;
+            if (cut) {
+                base = LayeredRecut.cut(depth.pixels, depth.width, depth.height, level);
+                w = depth.width;
+                h = depth.height;
+                if (plan != null && (plan.width != w || plan.height != h)) {
+                    base = LayeredTaps.fit(base, w, h, plan.width, plan.height);
+                    w = plan.width;
+                    h = plan.height;
+                }
+            } else {
+                base = found;
+                w = plan.width;
+                h = plan.height;
+            }
+            final byte[] over = base;
+            final byte[] plane = plan == null ? base : plan.makeOver(base);
             Edge outline = outlineOf(plane, w, h);
+            // Only where something is in front is kept: the plane itself is let go here.
             LayeredPhotoPictures.Front drawn = own ? null : LayeredPhotoPictures.Front.of(plane, w, h);
             mMain.post(() -> {
-                if (visit != mVisit || gen != mFrontGen || session != mTapSession) return;
-                session.shown(plane);
-                if (seq == mFrontSeq) showFront(drawn, outline);
+                if (visit != mVisit || gen != mFrontGen || seq != mFrontSeq) return;
+                if (session != null && session == mTapSession) session.shown(plane, over);
+                showFront(drawn, outline);
             });
         });
     }
@@ -1890,6 +1937,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             || !DepthTapMap.toPhoto(placement, mPoint[0], mPoint[1], mPhotoPoint)) {
             return;
         }
+        // A tap on what an earlier tap changed takes that tap back whole, with no model run.
+        if (session.takeBack(mPhotoPoint[0], mPhotoPoint[1])) {
+            mTapFailure = 0;
+            if (now != null) change(now.withTaps(session.draft().taps()));
+            mDepthCard.refresh();
+            return;
+        }
         if (session.draft().full()) {
             mTapFailure = R.string.layered_photo_tap_failed_too_many;
             mDepthCard.refresh();
@@ -1927,7 +1981,17 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 DepthDraft.Values now = mDraft.now();
                 if (found != null && now != null) change(now.withTaps(session.draft().taps()));
                 mDepthCard.refresh();
-                if (next != null) runTap(id, session, session.start(next.x, next.y));
+                if (next == null) return;
+                // The tap that waited: on what a tap changed (this one's object included) it takes
+                // that tap back; anywhere else it runs.
+                LayeredTapSession.Run after = session.next(next);
+                if (after != null) {
+                    runTap(id, session, after);
+                    return;
+                }
+                DepthDraft.Values latest = mDraft.now();
+                if (latest != null) change(latest.withTaps(session.draft().taps()));
+                mDepthCard.refresh();
             });
         });
     }

@@ -632,7 +632,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             ? draft.taps() : null;
         Boolean lock = mLockDraft;
         WORKER.execute(() -> {
-            boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
+            // This screen's slider shows the plain cut, so that is what it writes: taps chosen over the
+            // cut in edit mode go with the cut they stood on.
+            boolean ok = Float.isNaN(level)
+                || LayeredTapping.commit(app, id, level, java.util.Collections.<LayeredTaps.Tap>emptyList());
             // The front made again from the automatic subject and the taps, before the clock is saved.
             if (ok && taps != null) ok = LayeredTapping.commit(app, id, taps);
             // The clock is saved with the wallpaper before it is set, so the set draws it.
@@ -768,10 +771,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         boolean lock = true;
         float level = Float.NaN;
         boolean unfinished;
-        // Tap-to-choose: the automatic subject at preview size, the saved taps and every tap's object.
+        // Tap-to-choose: the subject found at preview size (null where the make found none: the
+        // size is still the front's), the saved taps and every tap's object.
         @Nullable byte[] autoPlane;
         int autoWidth;
         int autoHeight;
+        /** The objects found in the photo are saved: a tap needs no encoder run. */
+        boolean tapFeatures;
         @Nullable java.util.List<LayeredTaps.Tap> savedTaps;
         @Nullable java.util.Map<Integer, byte[]> objects;
     }
@@ -864,14 +870,16 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         return out;
     }
 
-    /** The automatic subject and every tap's object the folder holds, for the tap tool. */
+    /** The subject found (where the make found one) and every tap's object the folder holds, for the tap tool. */
     @WorkerThread
     static void readTaps(@NonNull File dir, @NonNull LayeredStore.Choices choices, @NonNull Loaded out) {
         File auto = new File(dir, LayeredStore.SUBJECT_AUTO_FILE);
         if (!auto.isFile()) auto = new File(dir, LayeredStore.SUBJECT_FILE);
         Gray gray = auto.isFile() ? gray(auto) : null;
         if (gray == null) return;
-        out.autoPlane = gray.pixels;
+        // A depth cut with no subject behind it: the front file gives the size, not a subject.
+        out.autoPlane = choices.foundSubject() ? gray.pixels : null;
+        out.tapFeatures = LayeredTapping.hasFeatures(dir);
         out.autoWidth = gray.width;
         out.autoHeight = gray.height;
         out.savedTaps = choices.taps;
@@ -965,6 +973,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private void onPreviewTap(float x, float y) {
         LayeredTapSession session = mTapSession;
         if (session == null || mApplying || mDestroyed) return;
+        // A tap on what an earlier tap changed takes that tap back whole, with no model run.
+        if (session.takeBack(x, y)) {
+            mTapFailure = 0;
+            combine();
+            render();
+            return;
+        }
         if (session.draft().full()) {
             mTapFailure = R.string.layered_photo_tap_failed_too_many;
             render();
@@ -1017,7 +1032,15 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         LayeredTapDraft.Point next = session.finish(run, object);
         if (object != null) combine();
         render();
-        if (next != null) runTap(session, session.start(next.x, next.y));
+        if (next == null) return;
+        // The tap that waited takes back what a tap changed, this one's object included; else it runs.
+        LayeredTapSession.Run after = session.next(next);
+        if (after != null) {
+            runTap(session, after);
+        } else {
+            combine();
+            render();
+        }
     }
 
     @StringRes

@@ -167,7 +167,10 @@ public final class LayeredStore {
         @NonNull public final Front front;
         /** The subject model that made the mask ({@code ormbg}, {@code u2net}); empty when it was not a model. */
         @NonNull public final String model;
-        /** The depth-cut level 0..1 when {@link #front} is {@link Front#DEPTH}; NaN otherwise. */
+        /**
+         * The depth-cut level 0..1 when {@link #front} is {@link Front#DEPTH}; NaN otherwise. The
+         * front is what the taps change: the subject a model found, or the depth map cut here.
+         */
         public final float level;
         /** The mask covers too little to be a front: the clock is drawn on top and the background is the photo. */
         public final boolean empty;
@@ -186,8 +189,8 @@ public final class LayeredStore {
         public final boolean tilt;
         /**
          * The taps that edited the front, in order ({@link LayeredTaps}); empty for a file without
-         * them. When there are taps, {@link #SUBJECT_AUTO_FILE} holds the automatic mask and
-         * {@link #SUBJECT_FILE} the edited one.
+         * them. Once the front is not the found subject as made (taps, or a depth cut chosen over
+         * it), {@link #SUBJECT_AUTO_FILE} holds the found subject and {@link #SUBJECT_FILE} the front.
          */
         @NonNull public final List<LayeredTaps.Tap> taps;
         /** The same flat photo goes on the lock screen too; true for a file without it. */
@@ -215,6 +218,15 @@ public final class LayeredStore {
             this.hard = hard;
             this.clock = clock;
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
+        }
+
+        /**
+         * True when the photo keeps a subject a model found, to draw or to go back to: its front is
+         * that subject (with or without taps), or a depth cut chosen over it, which leaves
+         * {@link #model} and {@link #SUBJECT_AUTO_FILE} in place. A make that found none has neither.
+         */
+        public boolean foundSubject() {
+            return front == Front.SUBJECT || !model.isEmpty();
         }
 
         /** These choices with {@code next} as the taps and {@code nowEmpty} as whether the front is empty. */

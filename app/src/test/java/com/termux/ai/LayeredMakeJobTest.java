@@ -240,6 +240,24 @@ public class LayeredMakeJobTest {
     }
 
     @Test
+    public void aSubjectTheModelIsUnsureOfBecomesADepthCutThatStillTakesTaps() {
+        LayeredFakePorts ports = new LayeredFakePorts();
+        ports.inspectResult = new LayeredMakeJob.MaskResult(true, "", "", false, Float.NaN, true);
+        Recorder sink = new Recorder();
+        job(ports, sink, photo, Float.NaN).run();
+        assertNotNull(sink.done);
+        assertEquals("the depth map is cut instead", 1, ports.count("cut"));
+        LayeredStore.Choices saved = LayeredStore.readChoices(dir());
+        assertNotNull(saved);
+        assertEquals(LayeredStore.Front.DEPTH, saved.front);
+        assertEquals("no model's subject stands behind the cut", "", saved.model);
+        assertFalse(saved.foundSubject());
+        assertFalse(Float.isNaN(saved.level));
+        assertEquals("the tap models are on the phone: the objects are found", 1, ports.count("objects"));
+        assertTrue(LayeredStore.isMade(dir()));
+    }
+
+    @Test
     public void aFailedDownloadGivesAPlainReasonAndARetryCompletesSkippingWhatIsDone() {
         LayeredFakePorts ports = new LayeredFakePorts();
         ports.downloadResult = Result.failed("download_failed", "raw");

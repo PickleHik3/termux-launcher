@@ -222,4 +222,28 @@ public class LayeredMathTest {
         paint(full, 0, 0, 2, 2, 0);
         assertEquals(0, at(LayeredMath.harden(full, SIZE, SIZE), 0, 0));
     }
+
+    @Test
+    public void aMaskWithOnlyAnEdgeBetweenTheLevelsIsDecided() {
+        // A solid subject with a two-pixel soft edge on two sides: 2.4% of the picture sits between the levels.
+        byte[] soft = block(20, 20, 80, 80, 255);
+        paint(soft, 18, 20, 20, 80, 110);
+        paint(soft, 80, 20, 82, 80, 110);
+        assertEquals(0.024f, LayeredMath.undecidedShare(soft), 1e-4f);
+        assertFalse(LayeredMath.isUndecided(soft));
+        // Faint haze and near-solid grey are outside the levels: hardening settles both.
+        byte[] settled = block(0, 0, SIZE, SIZE, 60);
+        paint(settled, 20, 20, 80, 80, 200);
+        assertEquals(0f, LayeredMath.undecidedShare(settled), 0f);
+    }
+
+    @Test
+    public void aMaskThatHoversBetweenTheLevelsOverAPatchIsUndecided() {
+        // The model half-believes a tenth of the picture: hardening would leave it see-through.
+        byte[] soft = block(20, 20, 60, 60, 255);
+        paint(soft, 60, 0, 100, 25, 105);
+        assertEquals(0.10f, LayeredMath.undecidedShare(soft), 1e-4f);
+        assertTrue(LayeredMath.isUndecided(soft));
+        assertFalse("an empty picture is not undecided", LayeredMath.isUndecided(new byte[0]));
+    }
 }

@@ -887,7 +887,8 @@ is lines: `size MB` (the whole megabytes to fetch), `download PERCENT`, then `do
 `POST /v1/ai/layered/make` takes `{photo, id, level, stream}` and makes a Layered photo of the photo at that path, in the
 app's own process (the models run in the AI runtime process as for `tai subject`), as one job with the steps `download`,
 `depth`, `subject`, `fill` and `save`. `id` instead of `photo` retries a failed make and skips the steps whose files are
-already in its folder. `level` (0 to 1) is where the depth map is cut on a phone that runs no subject model. It answers
+already in its folder. `level` (0 to 1) is where the depth map is cut when the front is a depth cut: on a phone that runs no subject model, or
+for a photo the subject model found no clear subject in. It answers
 when the make ends, with status 200 whether it worked or not: `{ok, cancelled, code, message, id, folder, front:
 "subject"|"depth"|"none", model, empty, level, ms: {download, depth, subject, fill, save}}`; `front` is `none` when the photo
 has no usable front (the make still completes). One make at a time (`make_busy`); other codes are the depth and subject
