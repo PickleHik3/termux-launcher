@@ -86,7 +86,7 @@ public class DockRefusalsTest {
     public void aBlockNameStaysInTheEnglishAndOutOfTheTranslatedWords() {
         assertEquals("The clock is at most 3 rows tall.", DockRefusal.MOST_ROWS_TALL.say("clock", 3));
         assertArrayEquals(new Object[] {3}, DockRefusal.MOST_ROWS_TALL.wordsArgs("clock", 3));
-        assertArrayEquals(new Object[] {2}, DockRefusal.BLOCK_WIDTH.wordsArgs("clock", 2));
+        assertEquals("a block's name is the English's alone", 0, DockRefusal.BLOCK_WIDTH.wordsArgs("clock").length);
         assertEquals(0, DockRefusal.BLOCK_TWICE.wordsArgs("clock", "twice in row 1").length);
         assertEquals(0, DockRefusal.ONE_ROW_TALL.wordsArgs("clock").length);
     }
@@ -128,14 +128,14 @@ public class DockRefusalsTest {
     @Test public void aRefusalShortOfItsArgumentsStillSaysSomething() {
         Context context = ApplicationProvider.getApplicationContext();
         assertEquals(context.getString(R.string.dock_editor_not_allowed),
-            DockRefusals.say(context, DockRefusal.ROW_WIDTH));
+            DockRefusals.say(context, DockRefusal.MOST_ROWS_TALL));
     }
 
     /** A refused result is said in its own string with its numbers. */
     @Test public void aResultIsSaidInItsStringWithItsNumbers() {
         Context context = ApplicationProvider.getApplicationContext();
-        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.ROW_WIDTH, 10);
-        assertEquals(context.getString(DockRefusal.ROW_WIDTH.res, 10), DockRefusals.say(context, refused));
-        assertTrue(DockRefusals.say(context, refused).contains("10"));
+        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.MOST_ROWS_TALL, "clock", 3);
+        assertEquals(context.getString(DockRefusal.MOST_ROWS_TALL.res, 3), DockRefusals.say(context, refused));
+        assertTrue(DockRefusals.say(context, refused).contains("3"));
     }
 }

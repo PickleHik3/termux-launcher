@@ -29,7 +29,7 @@ public class DockStoredAzWidthTest {
         lines.put("bar.home.row.1.show", "always, every page");
         lines.put("bar.terminal.cells", "10");
         lines.put("bar.linux_apps", "follow");
-        lines.put("bar.terminal.row.1", "new apps*7 (navigation search keyboard)");
+        lines.put("bar.terminal.row.1", "new apps*6 (navigation search keyboard)");
         lines.put("bar.terminal.row.1.show", "always, every page");
         DockLayoutText.Result result = DockLayoutText.parse(lines);
         assertTrue(result.problems().toString(), result.problems().isEmpty());
@@ -39,9 +39,11 @@ public class DockStoredAzWidthTest {
 
     @Test
     public void aStoredOneCellAzRowStillLoadsAndIsWidened() {
-        // A-Z alone on a line of ten cells, stored one cell wide: widened to its least width.
+        // A-Z alone on a line of ten cells, stored one cell wide: widened to the fold's least.
         DockLayouts loaded = loadOld(10, "az*1");
-        assertEquals(DockBlock.AZ.leastWidth(), azIn(loaded.of(DockLayoutKind.HOME)).width());
+        // Widened by whole cells of the line it was stored on: the fold's three of ten.
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockCellLayouts.SHIPPED_KEY_WIDTH,
+            azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 
     @Test

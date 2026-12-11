@@ -116,7 +116,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void aDropOffTheDockIsRefusedNotARemoval() {
         Geometry g = geometry();
-        Item one = g.item(DockEdit.Spot.of(0, 0, 3));
+        Item one = g.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertNull(DockEditorGestures.carryDrop(g, one, 3, 0, 200, 40));
         assertNull(DockEditorGestures.carryDrop(g, one, 3, 0, 500, 240));
         assertNull(DockEditorGestures.carryDrop(Geometry.EMPTY, one, 3, 0, 200, 240));
@@ -130,7 +130,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void theCornerHandleStandsAtTheBottomRightAndWinsOverTheBarAndTheBody() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Right edge x 220, bottom y 160. The corner's 44 px box wins over the right bar where they meet.
         assertEquals(Kind.HANDLE_CORNER, ltr.hit(g, one, 218, 150).kind);
         assertEquals(Kind.HANDLE_CORNER, ltr.hit(g, one, 235, 175).kind);
@@ -146,7 +146,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void theCornerMirrorsToTheBottomLeftInRtl() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertEquals(Kind.HANDLE_CORNER, rtl.hit(g, one, 142, 150).kind);
         assertEquals(Kind.HANDLE_RIGHT, rtl.hit(g, one, 215, 150).kind);
         assertTrue(rtl.rtl());
@@ -156,14 +156,14 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void aGesturesObjectWithoutACornerBoxHasNone() {
         DockEditorGestures plain = new DockEditorGestures(24f, 16f);
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertEquals(Kind.HANDLE_RIGHT, plain.hit(geometry(), one, 218, 150).kind);
     }
 
     @Test
     public void aTapOnTheCornerHandleIsATapOnTheItemUnderIt() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Selected alone, a tap on its own handle deselects, as the bars do.
         assertTrue(DockEditorGestures.tap(one, ltr.hit(g, one, 218, 150)).isEmpty());
         assertEquals(Drag.RESIZE_CORNER, DockEditorGestures.dragOf(ltr.hit(g, one, 218, 150), false));
@@ -174,15 +174,15 @@ public class DockEditorBoardGesturesTest {
         Geometry g = geometry();
         Item tall = g.item(DockEdit.Spot.of(0, 0, 0));
         // Tall one (cell 0, two lines, line 0): dragged to the right edge of cell 2 and the second line.
-        assertEquals(new Size(0, 3, 2), DockEditorGestures.corner(g, tall, false, true, 138, 205));
+        assertEquals(new Size(0, 3 * C, 2), DockEditorGestures.corner(g, tall, false, true, 138, 205));
         // Up to the first line: one line tall, whatever the width.
-        assertEquals(new Size(0, 3, 1), DockEditorGestures.corner(g, tall, false, true, 138, 130));
+        assertEquals(new Size(0, 3 * C, 1), DockEditorGestures.corner(g, tall, false, true, 138, 130));
         // Past the row into the one under it: three lines (two of its own, one more).
-        assertEquals(new Size(0, 1, 3), DockEditorGestures.corner(g, tall, false, true, 60, 240));
+        assertEquals(new Size(0, C, 3), DockEditorGestures.corner(g, tall, false, true, 60, 240));
         // A kind that is one line tall keeps its height, only the width follows.
-        assertEquals(new Size(0, 3, 2), DockEditorGestures.corner(g, tall, false, false, 138, 260));
-        // Never less than a cell wide or a line tall.
-        assertEquals(new Size(0, 1, 1), DockEditorGestures.corner(g, tall, false, true, 5, 100));
+        assertEquals(new Size(0, 3 * C, 2), DockEditorGestures.corner(g, tall, false, false, 138, 260));
+        // Never less than the item's least width or a line tall.
+        assertEquals(new Size(0, tall.least, 1), DockEditorGestures.corner(g, tall, false, true, 5, 100));
     }
 
     @Test
@@ -212,11 +212,11 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void inRtlTheCornerMovesTheLeftEdge() {
         Geometry g = geometry();
-        Item one = g.item(DockEdit.Spot.of(0, 0, 3));
+        Item one = g.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Cells 3-4 (x 140-220); the left edge dragged to x 100 (boundary 2): cells 2-4.
         Size size = DockEditorGestures.corner(g, one, true, true, 100, 155);
-        assertEquals(2, size.first);
-        assertEquals(3, size.width);
+        assertEquals(2 * C, size.first);
+        assertEquals(3 * C, size.width);
         assertEquals(1, size.height);
     }
 

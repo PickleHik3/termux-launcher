@@ -101,12 +101,12 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     @Test
-    public void aFileWithAButtonARowCellsAndFollowAppliesAndReadsBackFromTheStore() {
-        TerlConf.Outcome out = sync("# my dock\n" + BUTTON + "bar.terminal.cells = 12\n" + ROW2
+    public void aFileWithAButtonARowAndFollowAppliesAndReadsBackFromTheStore() {
+        TerlConf.Outcome out = sync("# my dock\n" + BUTTON + ROW2
             + "bar.terminal.row.2.show = keyboard down\nbar.linux_apps = follow\n");
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         DockLayouts layouts = store.current();
-        assertEquals(DockLayout.UNITS / 12, firstWidth(layouts.of(DockLayoutKind.TERMINAL), 1));
+        assertEquals(DockLayout.UNITS / 10, firstWidth(layouts.of(DockLayoutKind.TERMINAL), 1));
         assertEquals(2, dockRows(layouts.of(DockLayoutKind.TERMINAL)).size());
         DockButton gs = layouts.buttons().get("gs");
         assertNotNull(gs);
@@ -147,17 +147,17 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void aRowThatCannotBeReadRefusesTheWholeFileAndNamesTheLine() {
-        TerlConf.Outcome out = sync(BUTTON + "bar.terminal.cells = 12\nbar.terminal.row.2 = esc*20\n");
+        TerlConf.Outcome out = sync(BUTTON + "bar.terminal.row.2 = esc*120%\n");
         assertEquals(TerlConf.Kind.FAILED, out.kind);
         assertEquals(1, out.errors.size());
-        assertTrue(out.errors.get(0), out.errors.get(0).startsWith("line 3: "));
+        assertTrue(out.errors.get(0), out.errors.get(0).startsWith("line 2: "));
         assertFalse(store.stored());
         assertTrue(file.isEmpty());
     }
 
     @Test
     public void aRowMayUseAButtonDefinedFurtherDownTheFile() {
-        TerlConf.Outcome out = sync("bar.terminal.cells = 12\n" + ROW2 + BUTTON);
+        TerlConf.Outcome out = sync(ROW2 + BUTTON);
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         assertNotNull(store.current().buttons().get("gs"));
         assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
@@ -165,31 +165,18 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void aRowUsingAButtonNoLineDefinesIsRefusedAtItsLineAndNothingIsKept() {
-        TerlConf.Outcome out = sync("bar.terminal.cells = 12\n" + ROW2);
+        TerlConf.Outcome out = sync(ROW2);
         assertEquals(TerlConf.Kind.FAILED, out.kind);
         assertEquals(1, out.errors.size());
-        assertTrue(out.errors.get(0), out.errors.get(0).startsWith("line 2: "));
+        assertTrue(out.errors.get(0), out.errors.get(0).startsWith("line 1: "));
         assertTrue(out.errors.get(0), out.errors.get(0).contains("gs"));
         assertFalse(store.stored());
         assertEquals(held(shipped(true)), store.current());
     }
 
     @Test
-    public void cellsMayComeBeforeOrAfterTheRowsThatUseThem() {
-        String wide = ". . . . . . . . . . . esc";
-        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.cells = 12\nbar.terminal.row.2 = " + wide + "\n").kind);
-        assertEquals(DockLayout.UNITS / 12, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 1));
-        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
-        assertNull(store.resetAll());
-        TerlConf.Outcome out = sync("bar.terminal.row.2 = " + wide + "\nbar.terminal.cells = 12\n# again\n");
-        assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
-        assertEquals(DockLayout.UNITS / 12, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 1));
-        assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
-    }
-
-    @Test
     public void aFailureAfterAFollowPutsLinuxAppsOwnArrangementBack() {
-        String own = "bar.linux_apps.row.1 = esc tab\nbar.linux_apps.cells = 8\n";
+        String own = "bar.linux_apps.row.1 = esc tab\n";
         TerlConf.Outcome first = sync(own);
         assertEquals(first.errors.toString(), TerlConf.Kind.APPLIED, first.kind);
         DockLayouts before = store.current();
@@ -202,7 +189,7 @@ public class DockLayoutSettingsAdapterTest {
     @Test
     public void anExportCarriesNothingForAnUntouchedDockAndAppliesBackToTheSameLayouts() {
         assertFalse(SettingsFile.export(registry).contains("bar."));
-        sync(BUTTON + "bar.terminal.cells = 12\n" + ROW2 + "bar.terminal.row.2.show = keyboard down\n");
+        sync(BUTTON + ROW2 + "bar.terminal.row.2.show = keyboard down\n");
         String exported = SettingsFile.export(registry);
         assertFalse(exported.contains("bar.home."));
         assertTrue(exported.indexOf("bar.button.gs") < exported.indexOf("bar.terminal.row.2"));
@@ -245,15 +232,6 @@ public class DockLayoutSettingsAdapterTest {
         assertFalse(registry.get("bar.button.gs").isEmpty());
     }
 
-    @Test
-    public void aNumberGoesBackToItsDefaultAndTheLayoutStopsBeingStored() {
-        sync("bar.terminal.cells = 12\n");
-        assertTrue(store.isStored(DockLayoutKind.TERMINAL));
-        assertNull(registry.set("bar.terminal.cells", "default").refusal());
-        assertEquals("10", registry.get("bar.terminal.cells"));
-        assertFalse(store.stored());
-    }
-
     /** A steady Dock reads back from the file, and its default line makes it follow the keyboard again. */
     @Test
     public void theKeyboardLineReadsBackAndItsDefaultTakesItAway() {
@@ -270,13 +248,12 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals("follow", registry.get("bar.linux_apps"));
         assertTrue(registry.canFollow("bar.linux_apps"));
         assertTrue(registry.follows("bar.linux_apps"));
-        assertNull(registry.set("bar.linux_apps.cells", "12").refusal());
+        assertNull(registry.set("bar.linux_apps.row.2", "esc tab").refusal());
         assertEquals("own", registry.get("bar.linux_apps"));
         assertFalse(registry.follows("bar.linux_apps"));
-        assertEquals("10", registry.get("bar.terminal.cells"));
         assertNull(registry.set("bar.linux_apps", "follow").refusal());
         assertTrue(store.current().isLinked());
-        // Linking dropped the 12 cells for good: own starts from Terminal as it is now.
+        // Linking dropped its own arrangement for good: own starts from Terminal as it is now.
         assertNull(registry.set("bar.terminal.row.2", "esc tab").refusal());
         assertNull(registry.set("bar.linux_apps", "own").refusal());
         assertFalse(store.current().isLinked());
@@ -311,8 +288,8 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void copiedKeyboardDownAzRoundTrips() {
-        TerlConf.Outcome out = sync("bar.terminal.row.2 = apps*10\nbar.terminal.row.2.show = keyboard down\n"
-            + "bar.terminal.row.3 = az*10\nbar.terminal.row.3.show = keyboard down\n");
+        TerlConf.Outcome out = sync("bar.terminal.row.2 = apps\nbar.terminal.row.2.show = keyboard down\n"
+            + "bar.terminal.row.3 = az\nbar.terminal.row.3.show = keyboard down\n");
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         com.termux.app.controlbar.dock.DockLayout source = store.current().of(DockLayoutKind.TERMINAL);
         assertEquals(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, source.rows().get(1).show());
@@ -356,7 +333,7 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void fileRowEditAfterConcurrentFollow() {
-        assertEquals(TerlConf.Kind.APPLIED, sync("bar.linux_apps.cells = 12\n").kind);
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.linux_apps.row.1 = esc tab\n").kind);
         assertFalse(store.current().isLinked());
         DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
         registry.beginFile();
@@ -371,23 +348,6 @@ public class DockLayoutSettingsAdapterTest {
         // As the same row edit does on a linked layout: Linux apps gets a copy of Terminal, then the row.
         assertFalse(store.current().isLinked());
         assertEquals("esc tab", registry.get("bar.linux_apps.row.2"));
-        assertEquals("10", registry.get("bar.linux_apps.cells"));
-    }
-
-    @Test
-    public void explicitStartingValueWinsConcurrentEdit() {
-        String height = registry.get("bar.terminal.row_height");
-        DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
-        registry.beginFile();
-        try {
-            assertNull(registry.set("bar.terminal.row_height", height).refusal());
-            assertNull(second.set(second.declaration("bar.terminal.row_height"), "40").refusal());
-            assertEquals("40", second.get(second.declaration("bar.terminal.row_height")));
-            assertNull(registry.finishFile(true));
-        } finally {
-            registry.endFile();
-        }
-        assertEquals(height, registry.get("bar.terminal.row_height"));
     }
 
     @Test
@@ -414,7 +374,7 @@ public class DockLayoutSettingsAdapterTest {
         DockLayoutSettingsAdapter second = new DockLayoutSettingsAdapter(store);
         registry.beginFile();
         try {
-            assertNull(registry.set("bar.terminal.row_height", "40").refusal());
+            assertNull(registry.set("bar.terminal.keyboard", "steady").refusal());
             assertNull(registry.set("bar.terminal.row.3", "f1").refusal());
             assertNull(second.set(second.declaration("bar.terminal.row.2"), "esc tab").refusal());
             assertNull(second.set(second.declaration("bar.terminal.row.3"), "f9").refusal());
@@ -423,17 +383,17 @@ public class DockLayoutSettingsAdapterTest {
             registry.endFile();
         }
         // A different line survives; on the same line the file wins.
-        assertEquals("40", registry.get("bar.terminal.row_height"));
+        assertEquals("steady", registry.get("bar.terminal.keyboard"));
         assertEquals("esc tab", registry.get("bar.terminal.row.2"));
         assertEquals("f1", registry.get("bar.terminal.row.3"));
     }
 
     @Test
     public void aRefusalIsThePlainSentenceAndSavesNothing() {
-        SettingsRegistry.Refusal cells = registry.set("bar.terminal.cells", "99").refusal();
-        assertNotNull(cells);
-        assertFalse(cells.reason.isEmpty());
-        assertNotNull(registry.set("bar.terminal.row_height", "nine").refusal());
+        SettingsRegistry.Refusal keyboard = registry.set("bar.terminal.keyboard", "sometimes").refusal();
+        assertNotNull(keyboard);
+        assertFalse(keyboard.reason.isEmpty());
+        assertNotNull(registry.set("bar.terminal.cells", "10").refusal());
         assertNotNull(registry.set("bar.terminal.row.1", "nothing_by_this_name").refusal());
         assertNotNull(registry.set("bar.terminal.row.5", "esc").refusal());
         assertNotNull(registry.check("bar.button.x y", "esc"));
@@ -442,13 +402,13 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void onlyTheDockLayoutIdsAreClaimedAndNoRegisteredIdClashes() {
-        for (String id : new String[] {"bar.terminal.cells", "bar.home.row_height", "bar.linux_apps",
+        for (String id : new String[] {"bar.terminal.keyboard", "bar.linux_apps",
             "bar.linux_apps.row.2.page.3", "bar.terminal.row.1.show", "bar.button.gs", "bar.button.a-b_1"}) {
             assertTrue(id, DockLayoutSettingsAdapter.claims(id));
         }
         for (String id : new String[] {"bar.margin", "bar.tools.home", "bar.home", "bar.terminal",
             "bar.terminal.row.0", "bar.terminal.row.01", "bar.terminal.row.1.page.1", "bar.terminal.row.1.page",
-            "bar.terminal.cell", "bar.button.", "bar.button.Gs", "bar.button.apps", "bar.search.cells", "look.bar.opacity"}) {
+            "bar.terminal.cell", "bar.terminal.cells", "bar.home.row_height", "bar.button.", "bar.button.Gs", "bar.button.apps", "bar.search.cells", "look.bar.opacity"}) {
             assertFalse(id, DockLayoutSettingsAdapter.claims(id));
         }
         for (SettingDeclaration declaration : SettingDeclarations.ALL) {
@@ -460,7 +420,7 @@ public class DockLayoutSettingsAdapterTest {
     public void declarationsListTheLinesThatExistNow() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (SettingDeclaration each : adapter.declarations()) ids.add(each.id);
-        assertTrue(ids.toString(), ids.contains("bar.home.cells"));
+        assertFalse("the grid lines are gone", ids.contains("bar.home.cells") || ids.contains("bar.home.row_height"));
         assertTrue(ids.contains("bar.terminal.row.1"));
         assertFalse(ids.contains("bar.linux_apps"));
         sync(BUTTON);
@@ -486,7 +446,7 @@ public class DockLayoutSettingsAdapterTest {
     @Test
     public void exportRoundTripsNarrowAndEmptyLayouts() {
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
-            + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\nbar.terminal.cells = 8\n").kind);
+            + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\n").kind);
         assertEquals(DockLayout.UNITS / 8, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 0));
         String narrow = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
         DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
@@ -511,7 +471,7 @@ public class DockLayoutSettingsAdapterTest {
     public void failedFileRestoresLinuxAppsFollowing() {
         assertTrue(store.current().isLinked());
         Map<String, String> lines = store.storedLines();
-        TerlConf.Outcome out = sync("bar.linux_apps.cells = 12\nbar.terminal.row.1 = nosuchbutton\n");
+        TerlConf.Outcome out = sync("bar.linux_apps.row.1 = esc tab\nbar.terminal.row.1 = nosuchbutton\n");
         assertEquals(TerlConf.Kind.FAILED, out.kind);
         assertTrue(store.current().isLinked());
         assertEquals(lines, store.storedLines());
@@ -538,8 +498,7 @@ public class DockLayoutSettingsAdapterTest {
 
     @Test
     public void fullConfigExportRoundTripsNarrowAndEmptyLayouts() {
-        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.cells = 8\n"
-            + "bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
+        assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
             + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\n"
             + "bar.home.row.2 = default\nbar.home.row.1 = default\n").kind);
         assertEquals(DockLayout.UNITS / 8, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 0));
@@ -563,15 +522,15 @@ public class DockLayoutSettingsAdapterTest {
     /** Home's top row has a line of its own, so the Dock's rows keep their numbers. */
     @Test
     public void theTopRowIsItsOwnLineBesideTheNumberedRows() {
-        TerlConf.Outcome out = sync("bar.home.top = . . . . . . . clock*2 gpu\nbar.home.row.3 = esc\n");
+        TerlConf.Outcome out = sync("bar.home.top = .*70% clock*20% gpu*10%\nbar.home.row.3 = esc\n");
         assertEquals(String.valueOf(out.errors), TerlConf.Kind.APPLIED, out.kind);
         com.termux.app.controlbar.dock.DockLayout home = store.current().of(DockLayoutKind.HOME);
         assertEquals(3, dockRows(home).size());
         java.util.List<com.termux.app.controlbar.dock.DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(home);
         assertEquals(2, top.size());
         assertEquals(com.termux.app.controlbar.dock.DockBlock.CLOCK, top.get(0).block());
-        assertEquals(7, top.get(0).first());
-        assertEquals(". . . . . . . clock*2 gpu", registry.get("bar.home.top"));
+        assertEquals(7 * C, top.get(0).first());
+        assertEquals(".*70% clock*20% gpu*10%", registry.get("bar.home.top"));
         // An export carries it to another Dock, and a Dock without one takes it away there.
         DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
         assertTrue(SettingsFile.apply(SettingsFile.export(registry), fresh.registry).ok);
@@ -646,7 +605,7 @@ public class DockLayoutSettingsAdapterTest {
             Collections.<SettingDeclaration>emptyList(),
             Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(
                 new DockLayoutSettingsAdapter(own)));
-        assertTrue(SettingsFile.apply("bar.linux_apps.cells = 12\n", reg).ok);
+        assertTrue(SettingsFile.apply("bar.linux_apps.row.1 = esc tab\n", reg).ok);
         DockLayouts before = own.current();
         assertFalse(before.isLinked());
         Map<String, String> lines = own.storedLines();
@@ -678,7 +637,7 @@ public class DockLayoutSettingsAdapterTest {
             Collections.<SettingDeclaration>emptyList(),
             Collections.<com.termux.shared.termux.settings.registry.SettingAdapter>singletonList(mine));
         statusInDock[0] = false;
-        assertNull(reg.set("bar.terminal.row_height", "40").refusal());
+        assertNull(reg.set("bar.terminal.keyboard", "steady").refusal());
         assertFalse(own.isStored(DockLayoutKind.HOME));
         assertEquals(com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped(false).of(DockLayoutKind.HOME)),
             own.current().of(DockLayoutKind.HOME));

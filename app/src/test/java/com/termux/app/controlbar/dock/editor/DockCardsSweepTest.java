@@ -299,7 +299,7 @@ public class DockCardsSweepTest extends SweepBase {
         scenario(section, "select a key (tap)", 1, rig -> {
             DockEditorStage.Box box = cell(rig, 0, 1);
             com.termux.app.things.Thing hit = rig.things.hitTest(cx(box), box.centerY());
-            boolean ok = hit != null && hit.id.equals(DockThings.itemId(DockEdit.Spot.of(0, 0, 1)));
+            boolean ok = hit != null && hit.id.equals(DockThings.itemId(DockEdit.Spot.of(0, 0, C)));
             if (ok) {
                 rig.controller.select(hit.id);
                 rig.idle();
@@ -318,8 +318,8 @@ public class DockCardsSweepTest extends SweepBase {
             rig.things.endMove(false);
             rig.stage.land(rig.activity);
             rig.idle();
-            DockItem moved = itemAt(rig, 0, 2);
-            boolean ok = moved != null && itemAt(rig, 0, 1) == null
+            DockItem moved = itemAt(rig, 0, 2 * C);
+            boolean ok = moved != null && itemAt(rig, 0, C) == null
                 && moved.button().equals(DockButton.of(DockAct.key("b")));
             Map<String, String> s1 = rig.snapshot();
             int undos = undoTo(rig, s0);
@@ -329,7 +329,7 @@ public class DockCardsSweepTest extends SweepBase {
         });
         scenario(section, "grow a key by its corner (drag)", 1, rig -> {
             Map<String, String> s0 = rig.snapshot();
-            rig.controller.select(DockThings.itemId(DockEdit.Spot.of(0, 0, 3)));
+            rig.controller.select(DockThings.itemId(DockEdit.Spot.of(0, 0, 3 * C)));
             rig.idle();
             rig.stage.land(rig.activity);
             DockEditorStage.Box c = cell(rig, 0, 3);
@@ -345,8 +345,8 @@ public class DockCardsSweepTest extends SweepBase {
             rig.things.size(next.centerX() + 2, y);
             rig.things.endSize(false);
             rig.stage.land(rig.activity);
-            DockItem grown = itemAt(rig, 0, 3);
-            boolean ok = grown != null && grown.width() == 2;
+            DockItem grown = itemAt(rig, 0, 3 * C);
+            boolean ok = grown != null && grown.width() > C;
             int undos = undoTo(rig, s0);
             gesture(section, "grow a key by its corner (drag)", "c width " + (grown == null ? null : grown.width())
                 + "; Undo restored in " + undos, ok && undos >= 0);
@@ -590,7 +590,7 @@ public class DockCardsSweepTest extends SweepBase {
                 rig.idle();
                 if (!"true".equals(rig.snapshot().get("wallpaper.theme"))) throw new AssertionError("Dark not worn");
                 // The new row, the drag, the Tap, the Label, the look, the Theme.
-                int steps = 7;
+                int steps = 6;
                 rig.rebuild();
                 rig.stage.land(rig.activity);
                 rig.idle();

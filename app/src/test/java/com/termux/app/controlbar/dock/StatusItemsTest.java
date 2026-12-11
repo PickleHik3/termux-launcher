@@ -18,6 +18,9 @@ import java.util.List;
  */
 public class StatusItemsTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static List<DockBlock> blocks(List<DockItem> items) {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) out.add(item.block());
@@ -214,10 +217,10 @@ public class StatusItemsTest {
         int top = StatusItems.topIndex(layouts.of(kind));
         com.termux.app.controlbar.dock.edit.DockEdit.Result grouped = com.termux.app.controlbar.dock.edit.DockEdit.group(
             layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 0),
-            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 1));
+            com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, C));
         assertTrue(grouped.message(), grouped.isOk());
         com.termux.app.controlbar.dock.edit.DockEdit.Result divided = com.termux.app.controlbar.dock.edit.DockEdit.toggleDivider(
-            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, 1));
+            layouts, kind, com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(top, 0, C));
         assertTrue(divided.message(), divided.isOk());
         assertFalse(DockLimits.check(divided.layouts()).isProblem());
     }

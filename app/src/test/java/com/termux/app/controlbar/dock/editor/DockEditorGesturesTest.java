@@ -218,18 +218,34 @@ public class DockEditorGesturesTest {
         assertTrue(landed + narrower <= 3 * C || landed >= 5 * C);
     }
 
+    /** Whether free room of {@code width} units starts within {@code width} of {@code at}. */
+    private static boolean roomNear(Row row, int at, int width) {
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        for (int p = Math.max(0, at - width); p <= Math.min(units - width, at + width); p++) {
+            boolean clear = true;
+            for (Item item : row.items) {
+                if (p < item.end() && item.spot.first < p + width) clear = false;
+            }
+            if (clear) return true;
+        }
+        return false;
+    }
+
     @Test
     public void nothingLandsOnAnotherItemWhereFreeRoomFits() {
         Geometry g = geometry();
         Row row = g.row(0);
         int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
-        for (int width : new int[] {C / 2, C, 3 * C / 2, 2 * C + 3, 4 * C}) {
+        for (int width : new int[] {com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH, C, 3 * C / 2, 2 * C + 3, 4 * C}) {
             for (int first = -C; first <= units; first += 13) {
                 int landed = DockEditorGestures.settle(g, row, 0, 1, first, width, null);
                 assertTrue(width + "@" + first + " -> " + landed, landed >= 0 && landed + width <= units);
                 for (Item item : row.items) {
                     boolean swap = item.width == width && landed == item.spot.first;
-                    if (!swap && landed < item.end() && item.spot.first < landed + width) {
+                    // An item with no free room within its own width stays where it was put and
+                    // the edit is refused; that is the only way two may overlap here.
+                    boolean overlaps = landed < item.end() && item.spot.first < landed + width;
+                    if (!swap && overlaps && roomNear(row, landed, width)) {
                         throw new AssertionError(width + "@" + first + " -> " + landed + " lands on " + item.spot);
                     }
                 }
