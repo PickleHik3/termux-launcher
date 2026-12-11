@@ -436,31 +436,37 @@ public final class LayeredStore {
     }
 
     /**
-     * The newest made Layered photo under {@code root} whose photo is byte for byte {@code photo},
-     * or null: the layers a photo chosen again takes back, with the choices made over them, in
-     * place of a new make. Reads the photo once per folder holding one of its length: not on the
-     * main thread.
+     * The made Layered photo under {@code root} whose photo is byte for byte {@code photo}, or
+     * null: the layers a photo chosen again takes back, with the choices made over them, in place
+     * of a new make. Where several were made of it (before a photo took its layers back),
+     * {@code prefer} wins when it is one of them (the wallpaper now), else the one whose choices
+     * were written last: the one last set or changed. Reads the photo once per folder holding one
+     * of its length: not on the main thread.
      */
     @Nullable
-    public static String madeFromIn(@NonNull File root, @NonNull File photo) {
+    public static String madeFromIn(@NonNull File root, @NonNull File photo, @NonNull String prefer) {
         long length = photo.length();
         if (length <= 0L) return null;
         File[] dirs = root.listFiles();
         if (dirs == null) return null;
-        String newest = null;
-        long newestAt = Long.MIN_VALUE;
+        String last = null;
+        long lastAt = Long.MIN_VALUE;
         for (File dir : dirs) {
-            if (!dir.isDirectory() || !safeName(dir.getName())) continue;
+            String id = dir.getName();
+            if (!dir.isDirectory() || !safeName(id)) continue;
             File own = photoIn(dir);
             if (own == null || own.length() != length) continue;
+            boolean preferred = id.equals(prefer);
+            long at = new File(dir, CHOICES_FILE).lastModified();
+            if (!preferred && last != null && at <= lastAt) continue;
             Choices choices = readChoices(dir);
             if (choices == null || !choices.made || held(dir).size() != 3) continue;
-            if (newest != null && choices.createdAtMs <= newestAt) continue;
             if (!sameBytes(own, photo)) continue;
-            newest = dir.getName();
-            newestAt = choices.createdAtMs;
+            if (preferred) return id;
+            last = id;
+            lastAt = at;
         }
-        return newest;
+        return last;
     }
 
     /** True when two files of one length hold the same bytes. */

@@ -124,8 +124,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         /** Starts a make (a retry of {@code retryId} when given). Does file work: not on the main thread. */
         @NonNull @WorkerThread Started start(@Nullable File photo, @Nullable String retryId);
 
-        /** {@link LayeredStore#madeFromIn}: the Layered photo already made of {@code photo}, or null. */
-        @Nullable @WorkerThread String saved(@NonNull File photo);
+        /**
+         * {@link LayeredStore#madeFromIn}: the Layered photo already made of {@code photo}
+         * ({@code prefer} where it is one of several), or null.
+         */
+        @Nullable @WorkerThread String saved(@NonNull File photo, @NonNull String prefer);
 
         boolean cancel();
 
@@ -258,6 +261,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mPhotoSeq;
     /** The Layered photo on the phone when edit mode opened; empty for none. */
     @NonNull private String mActiveId = "";
+    /** The chosen copies (by path) that took their saved layers back in this visit: each does once. */
+    @NonNull private final java.util.Set<String> mTakenBack = new java.util.HashSet<>();
     /**
      * Each Layered photo of this visit as its folder holds it (its kind of front, its level and
      * taps): the draft can move between them (a make, its Undo), and each keeps its own.
@@ -676,23 +681,28 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     /**
      * A photo chosen again comes back with the layers made of it before and the choices made over
      * them (front, clock, tilt), Depth effects on: nothing is made again. A photo never made, or
-     * one whose layers the draft holds already, is left as it is.
+     * one whose layers the draft holds already, is left as it is. It happens once per chosen copy:
+     * after that Undo and Redo own it, and the photo shown again by an Undo stays as Undo left it.
      */
     @MainThread
     private void takeSavedFor(@NonNull File tried) {
         DepthDraft.Values held = mDraft.now();
         if (held != null && !held.id.isEmpty() && sameFile(held.photo, tried)) return;
+        if (mTakenBack.contains(tried.getPath())) return;
         final int visit = mVisit;
         final int seq = mPhotoSeq;
+        final int request = mRequest;
+        final String active = mActiveId;
         mWallpaper.queue(() -> {
-            String saved = mMaker.saved(tried);
+            String saved = mMaker.saved(tried, active);
             LayeredStore.Choices choices = saved == null ? null : choicesOf(saved);
             if (saved == null || choices == null) return;
             mMain.post(() -> {
-                // Another photo shows by now, or a make was asked for meanwhile: not this one's.
-                if (visit != mVisit || seq != mPhotoSeq || mMaking) return;
+                // Another photo shows by now, or the switch was touched meanwhile: not this one's.
+                if (visit != mVisit || seq != mPhotoSeq || request != mRequest || mMaking) return;
                 DepthDraft.Values now = mDraft.now();
                 if (now == null || (!now.id.isEmpty() && sameFile(now.photo, tried))) return;
+                mTakenBack.add(tried.getPath());
                 mFolders.put(saved, choices);
                 change(DepthDraft.Values.of(true, saved, tried, choices));
                 renderRow();
@@ -1181,6 +1191,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft.close();
         dropFront();
         mFolders.clear();
+        mTakenBack.clear();
         mMaking = false;
         mRequest++;
         mMake = null;
@@ -1243,10 +1254,11 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final int visit = mVisit;
         final int request = mRequest;
         final File tried = mMakeFor;
+        final String active = mActiveId;
         mWallpaper.queue(() -> {
             // Layers made of this photo before are taken back: no download, no make.
             File photo = tried != null ? tried : mWallpaper.keptOriginal();
-            String saved = photo == null ? null : mMaker.saved(photo);
+            String saved = photo == null ? null : mMaker.saved(photo, active);
             LayeredStore.Choices savedChoices = saved == null ? null : choicesOf(saved);
             long missing = savedChoices != null ? 0L
                 : Math.max(0L, TaiLayeredPhoto.status(mApp).optLong("missingBytes", 0L));
@@ -2062,8 +2074,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 return new Started(s.accepted, s.id, s.code);
             }
 
-            @Nullable @Override public String saved(@NonNull File photo) {
-                return LayeredStore.madeFromIn(LayeredStore.root(app), photo);
+            @Nullable @Override public String saved(@NonNull File photo, @NonNull String prefer) {
+                return LayeredStore.madeFromIn(LayeredStore.root(app), photo, prefer);
             }
 
             @Override public boolean cancel() {
