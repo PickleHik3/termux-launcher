@@ -3017,13 +3017,17 @@ public final class EditModeController {
     }
 
     /**
-     * Opens edit mode on thing {@code thingId} (selected, its card up), or with nothing selected for
-     * null. Already open, it only selects. A thing no provider knows opens with nothing selected.
+     * Opens edit mode on thing {@code thingId} (selected, its card up), or for null on the thing a
+     * door at rest opens ({@link EditModeDoor#thingAtRest}: Global from Home, the Workspace from a
+     * Workspace). Already open, it only selects, and null keeps the selection. A thing no provider
+     * knows opens on the place in front.
      */
     public void openOn(@Nullable String thingId) {
-        if (!isOpen() && !build(null)) return;
+        boolean opening = !isOpen();
+        if (opening && !build(null)) return;
         if (thingId != null) selectThing(thingId, false, true);
-        // Asked for nothing: the card of the place in front (Home on Home, Workspace on a Workspace).
+        else if (opening) selectThing(EditModeDoor.thingAtRest(placeThing().equals(ThingIds.HOME)), false, false);
+        // Nothing it knows: the card of the place in front (Home on Home, Workspace on a Workspace).
         if (mSelection.isEmpty()) selectThing(placeThing(), false, false);
         refresh();
         place();

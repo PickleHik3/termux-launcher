@@ -60,6 +60,23 @@ public class EditCardsSweepTest extends SweepBase {
 
     @Test public void workspaceFrontWallpaperCard() { card("WS: Wallpaper (built-in)", ThingIds.WALLPAPER, 1); }
 
+    /**
+     * A door that names nothing (Home's hold menu Edit, Overview, the palette) opens Global from
+     * Home and the Workspace's own card from a Workspace (2026-12-11).
+     */
+    @Test public void aDoorAtRestOpensGlobalFromHomeAndTheWorkspaceFromAWorkspace() {
+        Rig home = newRig(0);
+        home.controller.openOn(null);
+        home.idle();
+        org.junit.Assert.assertEquals(ThingIds.GLOBAL, home.controller.selectedThing());
+        org.junit.Assert.assertEquals(EditModeController.Card.GLOBAL, home.controller.openCard());
+        Rig workspace = newRig(1);
+        workspace.controller.openOn(null);
+        workspace.idle();
+        org.junit.Assert.assertEquals(ThingIds.WORKSPACE, workspace.controller.selectedThing());
+        org.junit.Assert.assertEquals(EditModeController.Card.WINDOWS, workspace.controller.openCard());
+    }
+
     // ------------------------------------------------------------------------------ Workspace taps and list
 
     /** What a tap the desktop reports does: the selection and the card that follows. */
