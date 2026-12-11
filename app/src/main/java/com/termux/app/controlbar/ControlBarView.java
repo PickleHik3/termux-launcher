@@ -1301,6 +1301,8 @@ public final class ControlBarView extends View {
     private boolean mTyping;
     /** Whether a key has somewhere to go ({@link DockButtonRows#keysHaveTarget}); else keys dim. */
     private boolean mKeyTarget;
+    /** Whether Go to Display has somewhere to go; else it dims. */
+    private boolean mDisplayOpen = true;
     /** Ctrl, Alt, Shift and Fn as they stand, in {@code DockAct.MODIFIERS}' order; null at rest. */
     @NonNull private final DockButtonLook.State[] mModifierLooks =
         new DockButtonLook.State[com.termux.app.controlbar.dock.DockAct.MODIFIERS.size()];
@@ -1455,6 +1457,12 @@ public final class ControlBarView extends View {
 
     boolean keyTarget() {
         return mKeyTarget;
+    }
+
+    void setDisplayOpen(boolean open) {
+        if (open == mDisplayOpen) return;
+        mDisplayOpen = open;
+        if (!mButtonItems.isEmpty()) invalidate();
     }
 
     /** A modifier's state changed ({@code index} in {@code DockAct.MODIFIERS}). Redraws only. */
@@ -2778,7 +2786,8 @@ public final class ControlBarView extends View {
             canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
             mButtonDrawer.drawPills(canvas, mTurnPills);
             mButtonDrawer.drawDividers(canvas, mTurnDividers);
-            mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mButtonArt, -1);
+            mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mDisplayOpen,
+                mButtonArt, -1);
             canvas.restoreToCount(save);
         }
         if (mTurnDotsAlpha > 0f && mDockPages > 1 && !mTurnBands.isEmpty()) {
@@ -4245,7 +4254,7 @@ public final class ControlBarView extends View {
         if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
-            mKeyTarget, mButtonArt, mButtonPressed);
+            mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
         drawTurning(canvas);
         drawAzStage(canvas);
     }

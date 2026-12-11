@@ -21,7 +21,7 @@ public final class AddSheetPolicy {
 
     /** The sheet's sections, in the order its chips are shown. */
     public enum Section {
-        WIDGETS(AddItem.KIND_WIDGET), DOCK(AddItem.KIND_DOCK), APPS(AddItem.KIND_APP), PAGES(AddItem.KIND_PAGE);
+        WIDGETS(AddItem.KIND_WIDGET), APPS(AddItem.KIND_APP), PAGES(AddItem.KIND_PAGE);
 
         /** The {@link AddItem} kind its entries carry. */
         @NonNull public final String kind;
@@ -35,7 +35,6 @@ public final class AddSheetPolicy {
     @androidx.annotation.StringRes
     public static int searchHint(@NonNull Section section) {
         switch (section) {
-            case DOCK: return com.termux.R.string.add_search_dock;
             case APPS: return com.termux.R.string.add_search_apps;
             default: return com.termux.R.string.add_search_widgets;
         }
@@ -52,28 +51,23 @@ public final class AddSheetPolicy {
     public static final String PAGE_WORKSPACE = "workspace";
 
     /**
-     * The section the sheet opens on: the Dock's entries for a Dock (or one of its items), widgets
-     * for Home or a widget, pages for a page or a Workspace; with nothing selected the first
-     * section. In replace mode it is the section of what is replaced.
+     * The section the sheet opens on: widgets for Home or a widget, pages for a page or a
+     * Workspace; with nothing selected, or the Dock (whose items are added from its Layout table),
+     * the first section. In replace mode it is the section of what is replaced.
      */
     @NonNull
     public static Section opening(@Nullable String thingId, @Nullable String thingKind) {
         if (thingId != null) {
-            if (ThingIds.DOCK.equals(thingId) || thingId.startsWith(ThingIds.DOCK_ITEM_PREFIX)) {
-                return Section.DOCK;
-            }
             if (ThingIds.isWidget(thingId) || ThingIds.HOME.equals(thingId)) return Section.WIDGETS;
             if (ThingIds.WORKSPACE.equals(thingId)) return Section.PAGES;
         }
         if (ThingIds.PAGE.equals(thingKind)) return Section.PAGES;
-        if (ThingIds.DOCK.equals(thingKind)) return Section.DOCK;
         return Section.WIDGETS;
     }
 
     /**
-     * The sections the sheet offers. In replace mode only the replaced thing's own section (and
-     * Apps for a Dock button, which an app can stand in for); otherwise every one but the Dock's,
-     * whose items are added from the Dock card's Layout tab. Widgets stays
+     * The sections the sheet offers. In replace mode only the replaced thing's own section;
+     * otherwise all of them. The Dock's items are added and replaced from its Layout table. Widgets stays
      * listed where no Home pane is there to take them: the sheet shows an unavailable note in it.
      */
     @NonNull
@@ -87,7 +81,6 @@ public final class AddSheetPolicy {
         }
         Section own = opening(replacing, null);
         out.add(own);
-        if (own == Section.DOCK) out.add(Section.APPS);
         return out;
     }
 

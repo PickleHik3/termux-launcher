@@ -279,8 +279,7 @@ public class EditModeLooksCardsTest {
     @Test public void theAddSheetOpensForTheSelectionElseForTheCardThatIsUp() {
         assertEquals("dock:row:1", EditModeController.addContextId("dock:row:1", Card.HOME));
         String dock = EditModeController.addContextId(null, Card.BAR);
-        assertEquals(com.termux.app.editmode.add.AddSheetPolicy.Section.DOCK,
-            com.termux.app.editmode.add.AddSheetPolicy.opening(dock, null));
+        assertEquals(com.termux.app.things.ThingIds.DOCK, dock);
         assertNull(EditModeController.addContextId(null, null));
     }
 

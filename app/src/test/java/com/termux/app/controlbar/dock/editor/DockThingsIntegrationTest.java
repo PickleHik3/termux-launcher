@@ -281,20 +281,6 @@ public class DockThingsIntegrationTest {
             first(editorLayer, com.termux.app.launcher.widget.WidgetPickerSheetView.class);
         View root = sheet != null && sheet.isOpen() ? sheet : editorLayer;
         View view = described(root, says);
-        // Quick add keeps keys behind Extra keys and the forms behind Custom: turn to them.
-        int[] doors = {R.string.dock_quick_extra_keys, R.string.dock_quick_custom};
-        for (int i = 0; i < doors.length && view == null; i++) {
-            View door = described(root, activity.getString(doors[i]));
-            if (door == null) continue;
-            door.performClick();
-            layout();
-            view = described(root, says);
-            View back = view == null ? described(root, activity.getString(R.string.dock_quick_back)) : null;
-            if (back != null) {
-                back.performClick();
-                layout();
-            }
-        }
         assertNotNull("nothing on screen says " + says, view);
         return view;
     }
@@ -309,27 +295,6 @@ public class DockThingsIntegrationTest {
             if (found != null) return found;
         }
         return null;
-    }
-
-    @Test
-    public void addCatalogueFollowsStagedLayout() {
-        // Terminal in front, Terminal edited: no Home status entries.
-        open();
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        // Home edited while Terminal stays in front: Home's catalogue, Status as one item (placed, so not offered).
-        controller().chooseKind(DockLayoutKind.HOME);
-        assertEquals(DockLayoutKind.TERMINAL, front);
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        things.attach(null);
-        // Home in front, Terminal edited: Terminal's catalogue again, though Home is in front.
-        front = DockLayoutKind.HOME;
-        openAsStored();
-        assertEquals(DockLayoutKind.HOME, controller().kind());
-        // The shipped Home row already holds its one Status, and the pieces are never offered apart.
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
-        controller().chooseKind(DockLayoutKind.TERMINAL);
-        assertEquals(DockLayoutKind.HOME, front);
-        assertFalse(hasBlock(things.addItems(activity), DockBlock.MARKS));
     }
 
     /** The table: the blocks first, then every catalogue button under its section, each one placeable, none a door. */
@@ -355,14 +320,18 @@ public class DockThingsIntegrationTest {
             assertTrue(where, keys.contains("block:apps"));
             // Every status item is on the table, none in an older form.
             for (String key : new String[] {"block:chip", "block:marks", "block:cpu", "block:memory", "block:gpu",
-                "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
+                "block:battery", "block:weather", "block:notifications", "block:clock",
                 "block:media"}) {
                 assertTrue(where + " " + key, keys.contains(key));
             }
+            // Cut in the 12-11 review: Switch text size does the Text size item's job; Split makes a pane.
+            for (String cut : new String[] {"block:text_size", "action:pane.new", "field", "key:paste"}) {
+                assertFalse(where + " " + cut, keys.contains(cut));
+            }
             assertFalse(where, keys.contains("block:status") || keys.contains("block:readings"));
             for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
-                "action:mouse_mode", "action:pane.new", "action:pane.go.1", "action:app.launch", "key:esc",
-                "mod:ctrl", "field"}) {
+                "action:mouse_mode", "action:pane.split", "action:pane.go.1", "action:app.launch", "key:esc",
+                "mod:ctrl", "action:keyboard.set_form:form=floating"}) {
                 assertTrue(where + " " + key, keys.contains(key));
             }
             assertEquals("Macro is last", "form:macro", keys.get(keys.size() - 1));
@@ -405,7 +374,7 @@ public class DockThingsIntegrationTest {
         controller().pickFor(DockEditorController.Slot.UP);
         assertEquals(activity.getString(R.string.dock_editor_swipe_up), things.subPage());
         assertFalse("no block in a slot", things.tableOffers(tableItem("block:apps")));
-        assertTrue(things.tableOffers(tableItem("action:pane.new")));
+        assertTrue(things.tableOffers(tableItem("action:pane.split")));
         things.tablePick(tableItem("key:esc"));
         assertNull(things.subPage());
         DockButton after = controller().itemAt(b).button();
@@ -564,17 +533,6 @@ public class DockThingsIntegrationTest {
         assertNotEquals("Home's shipped Dock holds blocks", 0, home);
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertNotEquals("another layout, another key", home, things.standingKey());
-    }
-
-    private static boolean hasBlock(@Nullable List<AddItem> items, @NonNull DockBlock block) {
-        assertNotNull(items);
-        for (AddItem item : items) {
-            if (item.payload instanceof com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry
-                && ((com.termux.app.controlbar.dock.edit.DockPickerCatalogue.Entry) item.payload).block == block) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void send(@NonNull View view, int action, float x, float y) {

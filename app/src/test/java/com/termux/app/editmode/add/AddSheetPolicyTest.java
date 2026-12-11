@@ -15,8 +15,9 @@ import java.util.List;
 public class AddSheetPolicyTest {
 
     @Test public void opensOnWhatFitsTheSelection() {
-        assertEquals(AddSheetPolicy.Section.DOCK, AddSheetPolicy.opening(ThingIds.DOCK, ThingIds.DOCK));
-        assertEquals(AddSheetPolicy.Section.DOCK, AddSheetPolicy.opening("dock:esc", null));
+        assertEquals("the Dock's items are added from its Layout table", AddSheetPolicy.Section.WIDGETS,
+            AddSheetPolicy.opening(ThingIds.DOCK, ThingIds.DOCK));
+        assertEquals(AddSheetPolicy.Section.WIDGETS, AddSheetPolicy.opening("dock:esc", null));
         assertEquals(AddSheetPolicy.Section.WIDGETS, AddSheetPolicy.opening(ThingIds.HOME, null));
         assertEquals(AddSheetPolicy.Section.WIDGETS, AddSheetPolicy.opening(ThingIds.widget(4), ThingIds.WIDGET));
         assertEquals(AddSheetPolicy.Section.PAGES, AddSheetPolicy.opening(ThingIds.WORKSPACE, null));
@@ -25,15 +26,14 @@ public class AddSheetPolicyTest {
             AddSheetPolicy.opening(null, null));
     }
 
-    @Test public void everySectionButTheDocksWithoutAReplacedThing() {
+    @Test public void everySectionWithoutAReplacedThing() {
         assertEquals("the Dock's items are added on its Layout tab", Arrays.asList(AddSheetPolicy.Section.WIDGETS,
             AddSheetPolicy.Section.APPS, AddSheetPolicy.Section.PAGES), AddSheetPolicy.sections(null));
     }
 
     @Test public void replaceModeKeepsToTheReplacedThingsSection() {
         assertEquals(Arrays.asList(AddSheetPolicy.Section.WIDGETS), AddSheetPolicy.sections(ThingIds.widget(3)));
-        assertEquals(Arrays.asList(AddSheetPolicy.Section.DOCK, AddSheetPolicy.Section.APPS),
-            AddSheetPolicy.sections("dock:ctrl"));
+        assertEquals(Arrays.asList(AddSheetPolicy.Section.PAGES), AddSheetPolicy.sections(ThingIds.WORKSPACE));
     }
 
     @Test public void aWidgetFitsThePlaceOfTheOneItReplaces() {

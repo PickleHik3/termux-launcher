@@ -10,68 +10,35 @@ import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
-import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.DockRow;
-import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * The data of the "Add button" sheet: its groups in order and what each entry adds. Pure data: an
- * entry has a stable {@link Entry#id} and the button or block it adds, and the screen maps ids to
- * its strings.
+ * The Layout tab's table as data: what each entry adds, section by section. Pure data: an entry
+ * has a stable {@link Entry#id} and the button or block it adds, and the screen maps ids to its
+ * strings.
  */
 public final class DockPickerCatalogue {
 
     /** The sheet's groups, in the order they are shown. */
     public enum Group {
-        /** Quick add's first list: the few things most Docks are made of, and the doors to the rest. */
-        QUICK, KEYS, MODIFIERS, ACTIONS, BLOCKS, CUSTOM
+        KEYS, MODIFIERS, ACTIONS, BLOCKS, CUSTOM
     }
 
-    /**
-     * Quick add's pages (spec "Quick add"): the short first list, Extra keys (keys, modifiers and
-     * actions) and Custom (Text or App shortcut). The hold menu and the Add sheet's Dock part show the
-     * same pages.
-     */
-    public enum Page {
-        TOP, KEYS, CUSTOM
-    }
-
-    /** Id of the Extra keys entry: it turns the list to {@link Page#KEYS}. */
-    public static final String PAGE_KEYS = "page:keys";
-    /** Id of the Custom entry: it turns the list to {@link Page#CUSTOM}. */
-    public static final String PAGE_CUSTOM = "page:custom";
     /** Id of the entry that opens the Macro form (a key sequence). */
-    public static final String FORM_MACRO = "form:macro";
-
-    /** Id of the entry that opens the Text form. */
-    public static final String FORM_TEXT = "form:text";
-    /** Id of the entry that opens the App form. */
-    public static final String FORM_APP = "form:app";
-
-    /** The App drawer and Search actions, which quick add's short list offers by name. */
-    private static final String DRAWER = "drawer";
-    private static final String SEARCH = "search";
-
-    /** The common terminal keys, in the order the sheet lists them. */
-    private static final List<String> KEYS = Collections.unmodifiableList(Arrays.asList(
-        "esc", "tab", "up", "down", "left", "right", "home", "end", "pgup", "pgdn", "enter", "bksp", "del", "ins",
-        "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
-        "/", "-", "|", "~"));
+    public static final String FORM_MACRO = DockCatalogue.MACRO;
 
     /** One thing the sheet offers. Exactly one of {@link #button} and {@link #block} is set, or neither for a form. */
     public static final class Entry {
         @NonNull public final Group group;
-        /** Stable, like {@code key:esc}, {@code mod:ctrl}, {@code action:keyboard}, {@code block:apps}, {@code form:text}. */
+        /** Stable, like {@code key:esc}, {@code mod:ctrl}, {@code action:keyboard}, {@code block:apps}, {@code form:macro}. */
         @NonNull public final String id;
         @Nullable public final DockButton button;
         @Nullable public final DockBlock block;
-        /** The table's section it stands in; null for a block (Items) and for an entry of the older lists. */
+        /** The table's section it stands in; null for a block (Status and widgets). */
         @Nullable public final DockCatalogue.Section section;
 
         private Entry(@NonNull Group group, @NonNull String id, @Nullable DockButton button,
@@ -90,30 +57,7 @@ public final class DockPickerCatalogue {
 
         /** Whether picking it opens a form instead of adding at once. */
         public boolean opensForm() {
-            return button == null && block == null && opens() == null;
-        }
-
-        /** The page picking it turns the list to, or null when it adds or opens a form. */
-        @Nullable
-        public Page opens() {
-            if (PAGE_KEYS.equals(id)) return Page.KEYS;
-            if (PAGE_CUSTOM.equals(id)) return Page.CUSTOM;
-            return null;
-        }
-
-        /** The quick add page it stands on: Keys, Modifiers and Actions on Extra keys, Text and App on Custom. */
-        @NonNull
-        public Page page() {
-            switch (group) {
-                case KEYS:
-                case MODIFIERS:
-                case ACTIONS:
-                    return Page.KEYS;
-                case CUSTOM:
-                    return Page.CUSTOM;
-                default:
-                    return Page.TOP;
-            }
+            return button == null && block == null;
         }
 
         @Override
@@ -123,64 +67,6 @@ public final class DockPickerCatalogue {
     }
 
     private DockPickerCatalogue() {}
-
-    /**
-     * The entries for adding into {@code editing}: every group in order; Blocks holds the blocks
-     * not placed anywhere in that layout, so one removed earlier can be added back.
-     */
-    @NonNull
-    public static List<Entry> entries(@Nullable DockLayout editing) {
-        return entries(editing, Collections.<String>emptyList());
-    }
-
-    /**
-     * As {@link #entries(DockLayout)}, and every id in {@code launcherActions} (the action ids the
-     * launcher knows) that is not already offered as a Dock tool is an Actions entry too. The root
-     * restarts are never offered; a button can still be bound to one by hand in the config.
-     */
-    @NonNull
-    public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions) {
-        return entries(editing, launcherActions, DockLayoutKind.HOME);
-    }
-
-    /**
-     * As {@link #entries(DockLayout, List)} for the layout of {@code kind}: every status item is
-     * offered while the layout holds none of it.
-     */
-    @NonNull
-    public static List<Entry> entries(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
-                                      @NonNull DockLayoutKind kind) {
-        List<Entry> out = new ArrayList<>();
-        for (String key : KEYS) {
-            out.add(new Entry(Group.KEYS, "key:" + key, DockButton.of(DockAct.key(key)), null));
-        }
-        for (String modifier : DockAct.MODIFIERS) {
-            out.add(new Entry(Group.MODIFIERS, "mod:" + modifier, DockButton.of(DockAct.modifier(modifier)), null));
-        }
-        for (String action : DockAct.TOOL_ACTIONS) {
-            out.add(new Entry(Group.ACTIONS, "action:" + action, DockButton.of(DockAct.action(action)), null));
-        }
-        out.add(new Entry(Group.ACTIONS, "key:" + DockNames.PASTE, DockButton.of(DockAct.key(DockNames.PASTE)), null));
-        out.add(new Entry(Group.ACTIONS, "key:" + DockNames.SCROLL, DockButton.of(DockAct.key(DockNames.SCROLL)), null));
-        out.add(new Entry(Group.ACTIONS, "field", DockButton.of(DockAct.textField()), null));
-        if (launcherActions != null) {
-            for (String action : launcherActions) {
-                if (action == null || DockAct.isToolAction(action) || !DockAct.isWord(action)) continue;
-                if (LauncherToolRegistry.isPaletteOnly(action) || ToolAliases.isRetired(action)) continue;
-                String id = "action:" + action;
-                boolean seen = false;
-                for (Entry e : out) if (e.id.equals(id)) { seen = true; break; }
-                if (!seen) out.add(new Entry(Group.ACTIONS, id, DockButton.of(DockAct.action(action)), null));
-            }
-        }
-        for (DockBlock block : DockBlock.values()) {
-            if (!addable(editing, kind, block)) continue;
-            out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
-        }
-        out.add(new Entry(Group.CUSTOM, FORM_TEXT, null, null));
-        out.add(new Entry(Group.CUSTOM, FORM_APP, null, null));
-        return out;
-    }
 
     /**
      * Whether {@code block} is offered for adding into {@code editing} of {@code kind}: each only
@@ -194,37 +80,6 @@ public final class DockPickerCatalogue {
     }
 
     /**
-     * Quick add's entries for adding into {@code editing} of {@code kind}, every page in one list ({@link Entry#page} says where each stands): first
-     * the short list (Apps row, App drawer, Search, Extra keys, Macro, Custom; the Apps row only
-     * while it can be added), then Extra keys' Keys, Modifiers and Actions, then Custom's Text and
-     * App shortcut.
-     */
-    @NonNull
-    public static List<Entry> quick(@Nullable DockLayout editing, @Nullable List<String> launcherActions,
-                                    @NonNull DockLayoutKind kind) {
-        List<Entry> out = new ArrayList<>();
-        if (addable(editing, kind, DockBlock.PINNED_APPS)) {
-            out.add(new Entry(Group.QUICK, "block:" + DockBlock.PINNED_APPS.id(), null, DockBlock.PINNED_APPS));
-        }
-        out.add(new Entry(Group.QUICK, "action:" + DRAWER, DockButton.of(DockAct.action(DRAWER)), null));
-        out.add(new Entry(Group.QUICK, "action:" + SEARCH, DockButton.of(DockAct.action(SEARCH)), null));
-        // The status items are the table's: the short list stays short.
-        out.add(new Entry(Group.QUICK, PAGE_KEYS, null, null));
-        out.add(new Entry(Group.QUICK, FORM_MACRO, null, null));
-        out.add(new Entry(Group.QUICK, PAGE_CUSTOM, null, null));
-        for (Entry entry : entries(editing, launcherActions, kind)) {
-            if (entry.group == Group.BLOCKS) continue;
-            // App drawer and Search stand in the short list; Extra keys does not repeat them.
-            if (entry.group == Group.ACTIONS && entry.button != null
-                && (DRAWER.equals(entry.button.tap().value()) || SEARCH.equals(entry.button.tap().value()))) {
-                continue;
-            }
-            out.add(entry);
-        }
-        return out;
-    }
-
-    /**
      * The Layout tab's table for the layout of {@code kind}: the blocks the Dock can hold (placed ones too: the table dims them), then
      * every button of {@link DockCatalogue}, section by section. A number button offers the next
      * number {@code editing} does not hold yet.
@@ -233,6 +88,8 @@ public final class DockPickerCatalogue {
     public static List<Entry> table(@Nullable DockLayout editing, @NonNull DockLayoutKind kind) {
         List<Entry> out = new ArrayList<>();
         for (DockBlock block : DockBlock.values()) {
+            // Text size is the Switch text size button's: one entry does it. A placed one stays.
+            if (block == DockBlock.TEXT_SIZE) continue;
             if (addable(null, kind, block)) {
                 out.add(new Entry(Group.BLOCKS, "block:" + block.id(), null, block));
             }
@@ -244,6 +101,11 @@ public final class DockPickerCatalogue {
             } else if (button.value == DockCatalogue.Value.NUMBER && action != null) {
                 String numbered = action + nextFree(editing, action);
                 out.add(new Entry(Group.ACTIONS, "action:" + numbered, DockButton.of(DockAct.action(numbered)), null,
+                    button.section));
+            } else if (button.defaultValue() != null) {
+                // Placed carrying its default value; its card opens to pick another.
+                String carried = button.carrying(button.defaultValue());
+                out.add(new Entry(Group.ACTIONS, "action:" + carried, DockButton.of(DockAct.action(carried)), null,
                     button.section));
             } else if (action != null) {
                 out.add(new Entry(Group.ACTIONS, button.id, DockButton.of(DockAct.action(action)), null,
@@ -284,14 +146,6 @@ public final class DockPickerCatalogue {
         }
         for (int n = 1; n <= DockCatalogue.MAX_NUMBER; n++) if (!taken[n]) return n;
         return DockCatalogue.MAX_NUMBER;
-    }
-
-    /** The entries of {@code all} standing on {@code page}, in order. */
-    @NonNull
-    public static List<Entry> onPage(@NonNull List<Entry> all, @NonNull Page page) {
-        List<Entry> out = new ArrayList<>();
-        for (Entry entry : all) if (entry.page() == page) out.add(entry);
-        return out;
     }
 
     /** Whether {@code layout} holds {@code block} on any row: a block stands once in a Dock. */

@@ -336,6 +336,22 @@ public final class DockButtonLook {
         return button.needsTerminal() && !keyTarget;
     }
 
+    /**
+     * Whether {@code button} looks dimmed: {@link #dimmed(DockButton, boolean)}, or it goes to the
+     * display and none is open ({@code displayOpen} false). Go to Display still takes its tap, which
+     * says no display is open.
+     */
+    static boolean looksDimmed(@NonNull DockButton button, boolean keyTarget, boolean displayOpen) {
+        return dimmed(button, keyTarget) || (!displayOpen && goesToDisplay(button));
+    }
+
+    /** Whether {@code button}'s tap is Go to Display. */
+    static boolean goesToDisplay(@NonNull DockButton button) {
+        return button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+            && com.termux.launcherctl.LauncherToolRegistry.TOOL_WALL_DISPLAY.equals(
+                com.termux.shared.termux.tools.ToolAliases.canonical(button.tap().value()));
+    }
+
     /** The index of a modifier's name in {@link DockAct#MODIFIERS}, or -1. */
     static int modifierIndex(@NonNull DockButton button) {
         if (button.tap().kind() != DockAct.Kind.MODIFIER) return -1;

@@ -38831,7 +38831,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             java.util.List<com.termux.app.things.AddItem> staged = mDockThings.addItems(TermuxActivity.this);
             if (staged != null) return staged;
             com.termux.app.controlbar.ControlBar bar = mControlBar;
-            return com.termux.app.controlbar.dock.editor.DockAddEntries.items(TermuxActivity.this,
+            return com.termux.app.controlbar.dock.editor.DockAddEntries.shelf(TermuxActivity.this, null,
                 bar != null ? bar.frontLayoutKind() : com.termux.app.controlbar.dock.DockLayoutKind.HOME);
         }
 
@@ -41143,6 +41143,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFreshHomeLaunch = false;
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
+        // Go to Display dims on the Dock while there is no display to go to.
+        mTilingDesktop.setDisplayOpenListener(open -> {
+            if (mControlBar != null) mControlBar.setDisplayOpen(open);
+        });
         // Keyboard up, the windows keep their places and the focused one takes the room (ADR 0048).
         // A floating keyboard lies over the windows and takes no room.
         mTilingDesktop.setKeyboardUp(() -> com.termux.app.tiling.KeyboardRoom.takesRoom(
@@ -41721,6 +41725,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             public void openApp(@androidx.annotation.NonNull String packageName,
                                 @androidx.annotation.Nullable String activity) {
                 openDockApp(packageName, activity);
+            }
+
+            @Override
+            public boolean closeFocusedPaneAsking() {
+                TerminalView active = getTerminalView();
+                TerminalSession session = active == null ? null : active.getCurrentSession();
+                if (session == null) return false;
+                confirmCloseShell(session, session::finishIfRunning);
+                return true;
             }
         });
         mControlBar.setModifiers(mExtraKeyModifiers);
@@ -44436,6 +44449,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Go to Display names a window, not a page: the display window comes in front of the
             // Terminal, opened first when no display is up, as the Display entry does.
             if ("display".equalsIgnoreCase(page.trim())) {
+                // On Terl it goes where a display already is (the Display place, else the display
+                // window visited last) and opens none.
+                if (mTilingDesktop != null) {
+                    if (mTilingDesktop.goToDisplay()) return true;
+                    com.termux.app.notice.AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_display,
+                        getString(R.string.dock_no_display_open), false);
+                    return false;
+                }
                 if (mPaneWallController == null || !isX11DisplayEnabled()) return false;
                 openDisplayWindow(true);
                 return true;

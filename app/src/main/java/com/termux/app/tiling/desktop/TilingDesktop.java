@@ -2105,6 +2105,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * there is one (ADR 0055 §2: the display fills it, and one open elsewhere moves in), else after
      * the focused window.
      */
+    /**
+     * Go to Display: the Display place when the user added one, else the display window visited
+     * last; false, going nowhere, when there is neither. It opens nothing.
+     */
+    public boolean goToDisplay() {
+        if (mDestroyed) return false;
+        int place = mStack.displayPlaceNumber();
+        if (place > 0) return goToLevel(place);
+        long window = mStack.lastDisplayWindow();
+        if (window == TilingStack.NO_WINDOW) return false;
+        goToWindow(window);
+        return true;
+    }
+
+    /** Whether Go to Display has somewhere to go: a Display place, or a display window open. */
+    public boolean hasDisplay() {
+        return !mDestroyed && (mStack.displayPlaceNumber() > 0 || mStack.lastDisplayWindow() != TilingStack.NO_WINDOW);
+    }
+
     public void openDisplay() {
         if (mDestroyed) return;
         TilingWindow existing = mStack.firstOfKind(WindowKind.DISPLAY);
@@ -3487,6 +3506,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         } finally {
             mRendering = false;
         }
+        tellDisplayOpen();
+    }
+
+    @Nullable private java.util.function.Consumer<Boolean> mDisplayOpenListener;
+    @Nullable private Boolean mDisplayOpenTold;
+
+    /** Who hears whether Go to Display has somewhere to go ({@link #hasDisplay}), told now and on each change. */
+    public void setDisplayOpenListener(@Nullable java.util.function.Consumer<Boolean> listener) {
+        mDisplayOpenListener = listener;
+        mDisplayOpenTold = null;
+        tellDisplayOpen();
+    }
+
+    private void tellDisplayOpen() {
+        java.util.function.Consumer<Boolean> listener = mDisplayOpenListener;
+        if (listener == null) return;
+        boolean open = hasDisplay();
+        if (mDisplayOpenTold != null && mDisplayOpenTold == open) return;
+        mDisplayOpenTold = open;
+        listener.accept(open);
     }
 
     private boolean mRendering;

@@ -3,6 +3,7 @@ package com.termux.app.controlbar.dock;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.shared.termux.tools.ToolAliases;
@@ -18,10 +19,11 @@ import java.util.Map;
  * stands in and the value it carries. The table, its search, a placed button's face and its form
  * all read this list, so a button looks and is filed the same everywhere.
  *
- * <p>An id is the Add entry's ({@code action:pane.new}, {@code key:esc}, {@code mod:ctrl},
- * {@code field}, {@code form:macro}) and never changes. An action's name is the registry's
- * title, a Dock tool's its own string; a key says its own name. An action that is not listed is
- * not offered: a stored button naming one still runs and wears the glyph it had.
+ * <p>An id is the Add entry's ({@code action:pane.split}, {@code key:esc}, {@code mod:ctrl},
+ * {@code form:macro}) and never changes. An action's name is the Dock's own where the button states
+ * one ({@link Button#name}), else the registry's title or a Dock tool's string; a key says its own
+ * name. An action that is not listed is not offered: a stored button naming one still runs and
+ * wears the glyph it had.
  */
 public final class DockCatalogue {
 
@@ -36,8 +38,15 @@ public final class DockCatalogue {
         /** A number, 1 to {@link #MAX_NUMBER}: the tile offers the next free one, the form steps it. */
         NUMBER,
         /** An app, picked when the button is placed; its face is the app's icon. */
-        APP
+        APP,
+        /** A keyboard layout, picked in the button's card ({@code keyboard.select_layout:layout=<id>}). */
+        LAYOUT,
+        /** A keyboard type, Docked, Floating or Split, picked in the button's card ({@code keyboard.set_form:form=<type>}). */
+        FORM
     }
+
+    /** The keyboard types a Keyboard type button can carry, in the order its card offers them. */
+    public static final String[] KEYBOARD_FORMS = {"docked", "floating", "split"};
 
     /** The greatest number a number button carries (a pane or a Workspace). */
     public static final int MAX_NUMBER = com.termux.launcherctl.LauncherToolRegistry.MAX_NUMBERED;
@@ -50,12 +59,67 @@ public final class DockCatalogue {
         /** The glyph, or 0 for a key that reads by its own cap. */
         @DrawableRes public final int glyph;
         @NonNull public final Value value;
+        /** The Dock's own name for it, or 0 for the registry's title (a Dock tool's own string). */
+        @StringRes public final int name;
 
         private Button(@NonNull String id, @NonNull Section section, @DrawableRes int glyph, @NonNull Value value) {
+            this(id, section, glyph, value, 0);
+        }
+
+        private Button(@NonNull String id, @NonNull Section section, @DrawableRes int glyph, @NonNull Value value,
+                       @StringRes int name) {
             this.id = id;
             this.section = section;
             this.glyph = glyph;
             this.value = value;
+            this.name = name;
+        }
+
+        /**
+         * The argument a placed button of this kind carries after its action ({@code layout} for
+         * {@link Value#LAYOUT}, {@code form} for {@link Value#FORM}), or null when it carries none.
+         */
+        @Nullable
+        public String argument() {
+            switch (value) {
+                case LAYOUT: return "layout";
+                case FORM: return "form";
+                default: return null;
+            }
+        }
+
+        /** The value a newly placed button carries until its card picks another: the launcher's own layout, Floating. */
+        @Nullable
+        public String defaultValue() {
+            switch (value) {
+                case LAYOUT: return "main";
+                case FORM: return KEYBOARD_FORMS[1];
+                default: return null;
+            }
+        }
+
+        /** The value {@code action} carries for this button ({@code split} in {@code keyboard.set_form:form=split}), or null. */
+        @Nullable
+        public String valueIn(@NonNull String action) {
+            String argument = argument();
+            int colon = action.indexOf(':');
+            if (argument == null || colon < 0) return null;
+            for (String pair : action.substring(colon + 1).split(",")) {
+                int equals = pair.indexOf('=');
+                if (equals > 0 && pair.substring(0, equals).trim().equals(argument)) {
+                    String chosen = pair.substring(equals + 1).trim();
+                    return chosen.isEmpty() ? null : chosen;
+                }
+            }
+            return null;
+        }
+
+        /** This button's action carrying {@code chosen} ({@code keyboard.set_form:form=split}); the bare action when it carries none. */
+        @Nullable
+        public String carrying(@NonNull String chosen) {
+            String action = action();
+            String argument = argument();
+            return action == null || argument == null ? action : action + ':' + argument + '=' + chosen;
         }
 
         /** The action's id (a number button's without its number), or null when it is not an action. */
@@ -68,7 +132,7 @@ public final class DockCatalogue {
     private static final String ACTION = "action:";
     private static final String KEY = "key:";
     private static final String MODIFIER = "mod:";
-    /** The Text field's entry, and the Macro form's. */
+    /** The Text field's id: no longer offered, a stored one still draws its glyph. And the Macro form's entry. */
     public static final String FIELD = "field";
     public static final String MACRO = "form:macro";
 
@@ -84,10 +148,9 @@ public final class DockCatalogue {
         number(all, s, "workspace.go.", R.drawable.ic_dk_workspace_number);
         action(all, s, "workspace.auto_tile", R.drawable.ic_dk_auto_tile_on);
         action(all, s, "overview.toggle", R.drawable.ic_rl_sessions);
-        action(all, s, "window.new", R.drawable.ic_dk_window_new_full);
+        action(all, s, "window.new", R.drawable.ic_rl_add);
         action(all, s, "window.next", R.drawable.ic_dk_window_next);
         action(all, s, "window.previous", R.drawable.ic_dk_window_previous);
-        action(all, s, "pane.new", R.drawable.ic_dk_pane_new);
         action(all, s, "pane.split", R.drawable.ic_dk_window_split_here);
         action(all, s, "pane.split_other", R.drawable.ic_dk_window_split_other);
         action(all, s, "pane.close_focused", R.drawable.ic_dk_pane_close);
@@ -95,18 +158,12 @@ public final class DockCatalogue {
         action(all, s, "pane.focus_right", R.drawable.ic_rl_pane_focus_right);
         action(all, s, "pane.focus_up", R.drawable.ic_rl_pane_focus_up);
         action(all, s, "pane.focus_down", R.drawable.ic_rl_pane_focus_down);
-        action(all, s, "pane.focus_first", R.drawable.ic_dk_window_focus_first);
-        action(all, s, "pane.focus_last", R.drawable.ic_dk_window_focus_last);
         number(all, s, "pane.go.", R.drawable.ic_dk_window_number);
         action(all, s, "pane.move_left", R.drawable.ic_dk_window_move_left);
         action(all, s, "pane.move_right", R.drawable.ic_dk_window_move_right);
         action(all, s, "pane.move_up", R.drawable.ic_dk_window_to_workspace_up);
         action(all, s, "pane.move_down", R.drawable.ic_dk_window_to_workspace_down);
         number(all, s, "pane.send.", R.drawable.ic_dk_window_to_workspace_number);
-        action(all, s, "pane.width_increase", R.drawable.ic_dk_window_wider);
-        action(all, s, "pane.width_decrease", R.drawable.ic_dk_window_narrower);
-        action(all, s, "pane.height_increase", R.drawable.ic_dk_window_taller);
-        action(all, s, "pane.height_decrease", R.drawable.ic_dk_window_shorter);
         action(all, s, "pane.size_next", R.drawable.ic_dk_window_width_next);
         action(all, s, "pane.size_previous", R.drawable.ic_dk_window_width_previous);
         action(all, s, "pane.maximise", R.drawable.ic_dk_window_full_width);
@@ -119,29 +176,22 @@ public final class DockCatalogue {
         action(all, s, "navigation", R.drawable.ic_ms_open_with);
 
         s = Section.LAUNCHER;
-        action(all, s, "drawer", R.drawable.ic_ms_apps);
+        named(all, s, "drawer", R.drawable.ic_ms_apps, R.string.dock_quick_drawer);
         action(all, s, "search", R.drawable.ic_ms_search);
         action(all, s, "app.command_palette", R.drawable.ic_rl_command);
         all.add(new Button(ACTION + "app.launch", s, R.drawable.ic_dk_app_launch, Value.APP));
-        action(all, s, "app.page_switcher", R.drawable.ic_dk_page_switcher);
         action(all, s, "wall.widgets", R.drawable.ic_rl_home);
-        action(all, s, "wall.terminal", R.drawable.ic_rl_terminal);
+        named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
         action(all, s, "wall.display", R.drawable.ic_rl_display);
         action(all, s, "wall.assistant", R.drawable.ic_rl_assistant);
         action(all, s, "app.open_settings", R.drawable.ic_rl_settings);
-        action(all, s, "app.open_help", R.drawable.ic_rl_help);
-        action(all, s, "app.key_inspector", R.drawable.ic_rl_key_inspector);
-        action(all, s, "appearance.toggle_wallpaper", R.drawable.ic_rl_wallpaper);
-        action(all, s, "appearance.toggle_cursor_trail", R.drawable.ic_rl_cursor_trail);
 
         s = Section.TERMINAL;
         action(all, s, "keyboard", R.drawable.ic_ms_keyboard);
-        action(all, s, "keyboard.show", R.drawable.ic_dk_keyboard_show);
-        action(all, s, "keyboard.hide", R.drawable.ic_dk_keyboard_hide);
         action(all, s, "keyboard.toggle_enabled", R.drawable.ic_dk_keyboard_toggle);
         action(all, s, "keyboard.cycle_layout", R.drawable.ic_dk_keyboard_cycle_layout);
-        action(all, s, "keyboard.select_layout", R.drawable.ic_dk_keyboard_select_layout);
-        action(all, s, "keyboard.set_form", R.drawable.ic_dk_keyboard_type);
+        all.add(new Button(ACTION + "keyboard.select_layout", s, R.drawable.ic_dk_keyboard_select_layout, Value.LAYOUT));
+        all.add(new Button(ACTION + "keyboard.set_form", s, R.drawable.ic_dk_keyboard_type, Value.FORM));
         action(all, s, "keyboard.clipboard", R.drawable.ic_rl_clipboard);
         action(all, s, "clipboard.copy_selected", R.drawable.ic_rl_copy);
         action(all, s, "clipboard.paste", R.drawable.ic_rl_paste);
@@ -160,8 +210,8 @@ public final class DockCatalogue {
         action(all, s, "voice.dictate", R.drawable.ic_rl_mic);
         action(all, s, "mouse_mode", R.drawable.ic_ms_mouse);
 
-        // Extra keys: the keys and modifiers as caps (no glyph: the cap is its own face), then the
-        // few that draw one.
+        // Extra keys: the keys and modifiers as caps (no glyph: the cap is its own face), then Scroll.
+        // Paste is the Terminal section's Paste; the Text field sent nothing and is not offered.
         s = Section.EXTRA_KEYS;
         for (String key : new String[] {"esc", "tab", "up", "down", "left", "right", "home", "end", "pgup", "pgdn",
             "enter", "bksp", "del", "ins", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11",
@@ -169,9 +219,7 @@ public final class DockCatalogue {
             all.add(new Button(KEY + key, s, 0, Value.NONE));
         }
         for (String modifier : DockAct.MODIFIERS) all.add(new Button(MODIFIER + modifier, s, 0, Value.NONE));
-        all.add(new Button(KEY + DockNames.PASTE, s, 0, Value.NONE));
         all.add(new Button(KEY + DockNames.SCROLL, s, 0, Value.NONE));
-        all.add(new Button(FIELD, s, R.drawable.ic_dk_text_field, Value.NONE));
 
         all.add(new Button(MACRO, Section.MACRO, R.drawable.ic_ms_keyboard_command_key, Value.NONE));
 
@@ -188,6 +236,11 @@ public final class DockCatalogue {
     private static void action(@NonNull List<Button> all, @NonNull Section section, @NonNull String action,
                                @DrawableRes int glyph) {
         all.add(new Button(ACTION + action, section, glyph, Value.NONE));
+    }
+
+    private static void named(@NonNull List<Button> all, @NonNull Section section, @NonNull String action,
+                              @DrawableRes int glyph, @StringRes int name) {
+        all.add(new Button(ACTION + action, section, glyph, Value.NONE, name));
     }
 
     private static void number(@NonNull List<Button> all, @NonNull Section section, @NonNull String prefix,

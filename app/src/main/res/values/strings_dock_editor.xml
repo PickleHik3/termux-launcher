@@ -99,9 +99,6 @@
     <string name="dock_editor_close">Close</string>
     <string name="dock_editor_search">Search keys, actions and apps</string>
     <string name="dock_editor_nothing_matches">Nothing matches.</string>
-    <string name="dock_editor_new_text">New text…</string>
-    <string name="dock_editor_app">App…</string>
-    <string name="dock_editor_paste">Paste</string>
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Pinned apps</string>
     <string name="dock_editor_block_az">A–Z</string>
@@ -248,17 +245,7 @@
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>
     <!-- Quick add: the short list a hold on an empty Dock cell, the Dock card's Add and the Add sheet show. -->
-    <string name="dock_quick_description">Add to the Dock</string>
-    <string name="dock_quick_apps_row">Apps row</string>
     <string name="dock_quick_drawer">App drawer</string>
-    <string name="dock_quick_search">Search</string>
-    <string name="dock_quick_status">Status</string>
-    <string name="dock_quick_extra_keys">Extra keys ›</string>
-    <string name="dock_quick_macro">Macro…</string>
-    <string name="dock_quick_custom">Custom…</string>
-    <string name="dock_quick_back">Back</string>
-    <string name="dock_quick_text">Text</string>
-    <string name="dock_quick_app">App shortcut</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
@@ -291,13 +278,17 @@
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
-    <string name="dock_table_items">Items</string>
+    <string name="dock_table_items">Status and widgets</string>
     <string name="dock_table_multiplexer">Multiplexer</string>
     <string name="dock_table_launcher">Launcher</string>
-    <string name="dock_table_terminal">Terminal</string>
+    <string name="dock_table_terminal">Terminal and keyboard</string>
     <string name="dock_table_extra_keys">Extra keys</string>
-    <string name="dock_table_macro">Macro</string>
+    <string name="dock_table_macro">Macros and custom</string>
     <string name="dock_shelf_macro">Macro</string>
-    <string name="dock_shelf_app">App</string>
+    <string name="dock_shelf_app">Open app…</string>
+    <string name="dock_name_go_workspace">Go to Workspace</string>
+    <string name="dock_editor_value_form">Keyboard type</string>
+    <string name="dock_editor_value_layout">Layout</string>
+    <string name="dock_no_display_open">No display open</string>
     <string name="dock_shelf_stands">%1$s is on the Dock</string>
 </resources>

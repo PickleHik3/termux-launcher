@@ -8,7 +8,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
-import com.termux.app.controlbar.dock.DockNames;
 import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.things.AddItem;
 
@@ -24,28 +23,6 @@ import java.util.List;
 public final class DockAddEntries {
 
     private DockAddEntries() { }
-
-    @NonNull
-    public static List<AddItem> items(@NonNull Context context, @NonNull DockLayoutKind kind) {
-        return items(context, null, kind);
-    }
-
-    /**
-     * Quick add's entries, every page ({@link DockPickerCatalogue#quick}): the sheet's Dock part shows
-     * the short list first and turns to Extra keys or Custom through their doors. Each item's group is
-     * its catalogue group's name. Blocks {@code editing} already holds are left out.
-     */
-    @NonNull
-    public static List<AddItem> items(@NonNull Context context, @Nullable DockLayout editing,
-                                      @NonNull DockLayoutKind kind) {
-        List<String> actions = LauncherDockEditorHost.withFace(context, DockNames.INSTANCE.actionIds());
-        List<AddItem> out = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.quick(editing, actions, kind)) {
-            out.add(new AddItem(AddItem.KIND_DOCK, entry.id, DockEditorCards.entryName(context, entry), entry,
-                entry.group.name()));
-        }
-        return out;
-    }
 
     /** The group of the table's first section, the blocks; every other group is a {@link DockCatalogue.Section}'s name. */
     public static final String ITEMS = "ITEMS";
@@ -84,16 +61,11 @@ public final class DockAddEntries {
     @androidx.annotation.Nullable
     static android.graphics.drawable.Drawable glyphOf(@androidx.annotation.NonNull android.content.Context context,
                                                       @androidx.annotation.NonNull DockPickerCatalogue.Entry entry) {
-        DockCatalogue.Button listed = entry.section == null ? null : DockCatalogue.of(entry.id);
+        // A number or valued button's entry carries its value in its id: its action finds the listing.
+        DockCatalogue.Button listed = entry.section == null ? null
+            : entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+            ? DockCatalogue.ofAction(entry.button.tap().value()) : DockCatalogue.of(entry.id);
         if (listed != null) return listed.glyph == 0 ? null : glyph(context, listed.glyph);
-        switch (entry.id) {
-            case DockPickerCatalogue.PAGE_KEYS: return glyph(context, com.termux.R.drawable.ic_ms_keyboard);
-            case DockPickerCatalogue.PAGE_CUSTOM: return glyph(context, com.termux.R.drawable.ic_rl_edit);
-            case DockPickerCatalogue.FORM_MACRO: return glyph(context, com.termux.R.drawable.ic_ms_keyboard_command_key);
-            case DockPickerCatalogue.FORM_TEXT: return glyph(context, com.termux.R.drawable.ic_ms_text_fields);
-            case DockPickerCatalogue.FORM_APP: return glyph(context, com.termux.R.drawable.ic_ms_apps);
-            default: break;
-        }
         if (entry.block != null) return glyph(context, blockGlyph(entry.block));
         if (entry.button != null && entry.button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
             android.graphics.drawable.Drawable tool =

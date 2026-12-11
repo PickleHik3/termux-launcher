@@ -348,12 +348,12 @@ final class DockButtonDrawer {
      * The button rows' buttons as placed ({@link #drawPills} drew their pills): each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
      * a window and no window would take it ({@code keyTarget} false); the button at {@code pressed}
-     * (-1 for none) under the finger. App buttons draw the icon {@code appArt} holds, or their
+     * (-1 for none) under the finger; Go to Display dims while {@code displayOpen} is false. App buttons draw the icon {@code appArt} holds, or their
      * label when it did not fit its budget.
      */
     void draw(@NonNull Canvas canvas, @NonNull List<DockItem> items, @NonNull List<RectF> cells,
               @NonNull List<RectF> pills, @NonNull DockButtonLook.State[] modifiers, boolean keyTarget,
-              @NonNull DockButtonArt appArt, int pressed) {
+              boolean displayOpen, @NonNull DockButtonArt appArt, int pressed) {
         if (items.isEmpty()) return;
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         int ink = mKit.ink;
@@ -365,7 +365,7 @@ final class DockButtonDrawer {
             DockButtonLook.State state = DockButtonLook.state(button,
                 mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
             if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
-            boolean dimmed = DockButtonLook.dimmed(button, keyTarget);
+            boolean dimmed = DockButtonLook.looksDimmed(button, keyTarget, displayOpen);
             DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
             // An app's label stands in for a missing or over-budget icon: it sits on a cap like any legend.
             // While the icon loads, or once it shows, the app button stays bare.

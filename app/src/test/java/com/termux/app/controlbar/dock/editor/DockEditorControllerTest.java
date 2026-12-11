@@ -85,7 +85,6 @@ public class DockEditorControllerTest {
                     @NonNull @Override public DockLayouts live() { return stored; }
                 };
             }
-            @NonNull @Override public List<String> launcherActions() { return Collections.emptyList(); }
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
             @Override public void copyText(@NonNull String text) { copied = text; }
@@ -1393,7 +1392,9 @@ public class DockEditorControllerTest {
     }
 
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
-        for (DockPickerCatalogue.Entry entry : controller.entries()) if (entry.id.equals(id)) return entry;
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(controller.layout(), controller.kind())) {
+            if (entry.id.equals(id)) return entry;
+        }
         throw new AssertionError("no entry " + id);
     }
 
