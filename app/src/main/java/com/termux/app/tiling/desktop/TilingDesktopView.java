@@ -41,6 +41,8 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.PushedEdge;
+import com.termux.app.tiling.PushedEdgePainter;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
@@ -4648,6 +4650,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             drawStateMark(canvas);
+            drawPushedEdge(canvas);
         }
 
         /**
@@ -4825,6 +4828,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final Rect mClip = new Rect();
         private boolean mClipped;
 
+        /** Which sides a push has cut under the bay's edge ({@link PushedEdge}); read by the draw. */
+        private int mCutSides = PushedEdge.NONE;
+        @NonNull private final PushedEdgePainter mCutPainter = new PushedEdgePainter();
+
+        /**
+         * The mark of a window a push slid past its bay's edge, over each cut side: a short fade
+         * of the pane's own ground into the cut and a chevron on it pointing the way the rest
+         * lies. Drawn with the frame, only when it draws; nothing runs for it at rest.
+         */
+        private void drawPushedEdge(@NonNull Canvas canvas) {
+            int sides = mCutSides;
+            if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
+            int ground = dragGroundColour();
+            if (Color.alpha(ground) == 0) ground = com.google.android.material.color.MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorSurface, Color.BLACK);
+            int ink = com.google.android.material.color.MaterialColors.getColor(this,
+                com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
+            mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
+        }
+
         /** The frame tucks under its bay's edges ({@code bay}), wherever a push moves it. */
         void setBayBox(@Nullable Bays.Box bay) {
             mBay = bay;
@@ -4843,9 +4866,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int w = Math.max(params == null ? getWidth() : params.width, Math.round(shownWidth()));
             int h = Math.max(params == null ? getHeight() : params.height, Math.round(shownHeight()));
             mClip.set(0, 0, Math.max(0, w), Math.max(0, h));
+            int cut = PushedEdge.NONE;
             if (bay != null && params != null) {
                 float x = params.leftMargin + getTranslationX();
                 float y = params.topMargin + getTranslationY();
+                cut = PushedEdge.sides(x, x + w, bay.left, bay.right);
                 int l = Math.round(bay.left - x);
                 int t = Math.round(bay.top - y);
                 int r = Math.round(bay.right - x);
@@ -4858,6 +4883,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mCover != null) {
                 if (!mClip.intersect(mCover)) mClip.setEmpty();
                 any = true;
+            }
+            if (cut != mCutSides) {
+                mCutSides = cut;
+                invalidate();
             }
             if (!any) {
                 if (mClipped) {

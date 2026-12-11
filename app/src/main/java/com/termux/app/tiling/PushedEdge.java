@@ -1,0 +1,39 @@
+package com.termux.app.tiling;
+
+/**
+ * Whether a window that a push slid partly past its bay's left or right edge is cut there, pure.
+ * The frame draws a feather and a chevron over each cut side ({@code WindowFrame.drawPushedEdge});
+ * a window that merely ends at the edge, or lies inside its bay, is not cut and gets nothing.
+ */
+public final class PushedEdge {
+
+    /** Slack in px: a window a pixel past the edge from rounding is not cut. */
+    public static final float EPS = 1f;
+    /** The feather's reach into the visible part, in dp. */
+    public static final float FEATHER_DP = 14f;
+
+    /** Which sides are cut: bit 0 the left, bit 1 the right. */
+    public static final int NONE = 0;
+    public static final int LEFT = 1;
+    public static final int RIGHT = 2;
+
+    private PushedEdge() {}
+
+    /**
+     * The sides of the window {@code left} to {@code right} cut by its bay {@code bayLeft} to
+     * {@code bayRight} (any one coordinate space, px): {@link #LEFT} when part of it lies left of
+     * the bay, {@link #RIGHT} when part lies right of it, both for a window wider than its bay.
+     */
+    public static int sides(float left, float right, float bayLeft, float bayRight) {
+        int out = NONE;
+        if (bayLeft - left > EPS) out |= LEFT;
+        if (right - bayRight > EPS) out |= RIGHT;
+        return out;
+    }
+
+    /** Whether the visible {@code visibleWidth} px is wide enough to wear a feather at each cut side. */
+    public static boolean fits(float visibleWidth, int sides, float featherPx) {
+        int n = ((sides & LEFT) != 0 ? 1 : 0) + ((sides & RIGHT) != 0 ? 1 : 0);
+        return n > 0 && visibleWidth >= n * featherPx * 2f;
+    }
+}
