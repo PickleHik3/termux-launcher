@@ -16823,32 +16823,59 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomeHoldMenu.show(root, rawX, rawY);
     }
 
+    /**
+     * Whether Home's widget picker is up under Terl, where Back's page tail does not reach Home's
+     * own Back (#434): it is one of the bar's sheets in the Back order (SHEET).
+     */
+    private boolean terlWidgetPickerOpen() {
+        return mWidgetPaneController != null
+            && com.termux.app.launcher.widget.WidgetPaneController.terlPickerHoldsBack(isTerlDesktopOn(),
+                mWidgetPaneController.isPickerOpen(),
+                mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
+    }
+
+    /** Puts Home's widget picker away under Terl; false when it was not up. */
+    private boolean closeTerlWidgetPicker() {
+        return terlWidgetPickerOpen() && mWidgetPaneController.closePicker();
+    }
+
     /** Puts the Home hold menu away; false when it was not open. */
     private boolean closeHomeHoldMenu() {
         return mHomeHoldMenu != null && mHomeHoldMenu.close();
     }
 
     private void onHomeHoldMenuRow(@NonNull com.termux.app.launcher.home.HomeHoldMenu.Row row) {
-        switch (row) {
-            case EDIT:
-                openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
-                break;
-            case NEW_TERMINAL:
-                // As the bar's + tool: a new terminal window on the desktop.
-                if (mTilingDesktop != null) {
-                    mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
-                }
-                break;
-            case WALLPAPER:
-                // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
-                openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
-                break;
-            case SETTINGS:
-            default:
-                openSettingsHome();
-                break;
-        }
+        com.termux.app.launcher.home.HomeHoldMenu.run(row, mHomeHoldMenuActions);
     }
+
+    /** What the Home hold menu's rows run. */
+    private final com.termux.app.launcher.home.HomeHoldMenu.Actions mHomeHoldMenuActions =
+        new com.termux.app.launcher.home.HomeHoldMenu.Actions() {
+            @Override public void edit() {
+                openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
+            }
+
+            // The widget picker straight over the Home page held, as the App menu's Widgets and
+            // the palette's Add widget open it: a picked widget lands on that page.
+            @Override public void addWidget() {
+                if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
+            }
+
+            // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
+            @Override public void wallpaper() {
+                openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
+            }
+
+            // A terminal as a Float on the Home page held (#421), focused, its glass over what is
+            // beneath it: the same door as the palette's Open terminal here.
+            @Override public void floatTerminal() {
+                openHomeFloatHere();
+            }
+
+            @Override public void settings() {
+                openSettingsHome();
+            }
+        };
 
     /** Opens edit mode where a Settings search hit on a look asks for it. */
     private void handleEditModeIntent(@Nullable Intent intent) {
@@ -24733,16 +24760,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // before edit mode's own.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                return closeHomeHoldMenu() || (mControlBar != null && mControlBar.closeSheet())
+                return closeHomeHoldMenu() || closeTerlWidgetPicker()
+                    || (mControlBar != null && mControlBar.closeSheet())
                     || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
+                    || terlWidgetPickerOpen()
                     || (mControlBar != null && mControlBar.isSheetOpen())
                     || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
+                if (terlWidgetPickerOpen()) mWidgetPaneController.closePickerNow();
                 if (mControlBar != null) mControlBar.closeSheet();
                 if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
             }
@@ -33860,6 +33890,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) {
             closeAppDrawerForLinuxLaunch();
             mTilingDesktop.newFloatHere();
+            // Focused with the keyboard up to type into it, as a v1 Home float opens.
+            raiseKeyboardForNewFloat();
             return true;
         }
         if (!canOpenHomeFloat()) return false;
@@ -33873,11 +33905,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
         syncHomeFloatObstructions();
         mSheets.runWithoutNotices(() -> mPaneController.openHomeFloat(shell, page));
-        if (mInAppKeyboard != null && !mInAppKeyboard.isVisible()) {
+        raiseKeyboardForNewFloat();
+        return true;
+    }
+
+    /**
+     * The launcher's keyboard up for a Float just opened to type into; nothing when it is already up
+     * or the phone's own keyboard is the one in use (the terminal's focus raises that). Back puts it
+     * down; the Float closing leaves it as it is, as every Float's close does (the keyboard model,
+     * 2026-12-03: a close is not focus let go).
+     */
+    private void raiseKeyboardForNewFloat() {
+        if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isVisible()) {
             mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
                 .ShowReason.TEXT_ENTRY);
         }
-        return true;
     }
 
     /** Whether Home can carry a Home float now: split panes on, the wall and its float layer up. */
@@ -43814,6 +43856,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean was = mFrontCommittedHome;
         boolean home = front.isHome();
         mFrontCommittedHome = home;
+        // Home's widget picker belongs to Home: a Workspace in front puts it away, so nothing hidden
+        // spends that Workspace's Back.
+        if (!home && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen()) {
+            mWidgetPaneController.closePickerNow();
+        }
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.

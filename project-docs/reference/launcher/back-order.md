@@ -27,7 +27,8 @@ policy or the registry disagrees with it. To change the order, change this list 
 8. **Switcher** (`LIST`): the control bar's Switcher closes.
 9. **Quick reply** (`QUICK_REPLY`): the bar's quick reply card closes with no change.
 10. **The bar's sheets** (`SHEET`): the open one closes: a reading's card, a held mark's window
-   menu, the Home hold menu, a dock folder.
+   menu, the Home hold menu, Home's widget picker (the hold menu's Add widget, the palette's), a
+   dock folder.
 11. **Overview** (`OVERVIEW`): back to the page it was opened from.
 12. **Drawer** (`DRAWER_SHEET`): a typed search is cleared first, then the drawer closes.
 13. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.

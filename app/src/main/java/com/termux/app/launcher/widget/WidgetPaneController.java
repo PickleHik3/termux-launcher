@@ -2522,6 +2522,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
     }
 
+    /** Whether the widget picker is up over Home. */
+    /**
+     * Whether Home's picker, up under Terl, is one of the bar's sheets in the Back order: only while
+     * Home is in front. A Workspace in front hides Home, so its Back, keys and Enter are its own.
+     */
+    public static boolean terlPickerHoldsBack(boolean terlOn, boolean pickerOpen, boolean homeInFront) {
+        return terlOn && pickerOpen && homeInFront;
+    }
+
+    public boolean isPickerOpen() {
+        return pane.picker().isOpen();
+    }
+
+    /** Puts the picker away as Back does; false when it was not up (Terl's Back order, SHEET). */
+    public boolean closePicker() {
+        return pane.onBackPressed();
+    }
+
+    /** Takes the picker off at once, with no motion (an exit that takes every sheet). */
+    public void closePickerNow() {
+        if (pane.picker().isOpen()) pane.picker().closeImmediate();
+    }
+
     /** The package the open picker is narrowed to, or null for every app. */
     @Nullable private String pickerPackageFilter;
 

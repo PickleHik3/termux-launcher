@@ -42,7 +42,7 @@ public final class TerlBackPolicy {
         LIST,
         /** The bar's quick reply card. */
         QUICK_REPLY,
-        /** A reading's card or a held mark's window menu. */
+        /** A reading's card, a held mark's window menu, the Home hold menu or Home's widget picker. */
         SHEET,
         /** Overview. */
         OVERVIEW,
