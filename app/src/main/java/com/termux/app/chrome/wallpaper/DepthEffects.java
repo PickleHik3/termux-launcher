@@ -130,6 +130,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
          */
         @Nullable @WorkerThread String saved(@NonNull File photo, @NonNull String prefer);
 
+        /**
+         * {@link LayeredPhotoWallpaper#prune}: before a new make, the made Layered photos that
+         * cannot come back are removed, never one of {@code held} (those this visit works with).
+         */
+        @WorkerThread void makeRoom(@NonNull java.util.Set<String> held);
+
         boolean cancel();
 
         boolean isMaking(@NonNull String id);
@@ -1290,11 +1296,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final int request = mRequest;
         // The photo the switch was turned on for, whatever shows by the time the worker runs.
         final File tried = mMakeFor;
+        // Every Layered photo this visit has had in its draft: Undo may bring any of them back.
+        final java.util.Set<String> held = new java.util.HashSet<>(mFolders.keySet());
+        DepthDraft.Values drafted = mDraft.now();
+        if (drafted != null && !drafted.id.isEmpty()) held.add(drafted.id);
         mWallpaper.queue(() -> {
             File photo = tried != null ? tried : mWallpaper.keptOriginal();
             Source source = new Source(tried, tried != null ? tried.getAbsolutePath() : mWallpaper.keptIdentity());
             // The tried copy can go when its step is dropped: the make reads its own copy of it.
             File own = copyForMake(photo);
+            if (own != null) mMaker.makeRoom(held);
             Started started = own == null ? new Started(false, "", "not_found") : mMaker.start(own, null);
             if (started.accepted) SOURCES.put(started.id, source);
             mMain.post(() -> madeStarted(visit, request, own, started, source));
@@ -2079,6 +2090,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
 
             @Nullable @Override public String saved(@NonNull File photo, @NonNull String prefer) {
                 return LayeredStore.madeFromIn(LayeredStore.root(app), photo, prefer);
+            }
+
+            @Override public void makeRoom(@NonNull java.util.Set<String> held) {
+                LayeredPhotoWallpaper.prune(app, held);
             }
 
             @Override public boolean cancel() {

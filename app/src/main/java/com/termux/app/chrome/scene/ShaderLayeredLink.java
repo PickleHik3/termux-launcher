@@ -94,6 +94,22 @@ public final class ShaderLayeredLink {
         return LayeredStore.isMade(LayeredStore.dir(context, link.layeredId)) ? link : null;
     }
 
+    /**
+     * The Layered photos the saved shaders are built on, whether or not each still holds for its
+     * shader's photo: what must stay in the Layered photo store for them. Reads a small file per shader.
+     */
+    @WorkerThread
+    @NonNull
+    public static java.util.Set<String> layeredIds(@NonNull Context context) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (ShaderStore.Entry shader : ShaderStore.list(context)) {
+            ShaderLayeredLink link = parse(ShaderStore.readText(
+                new File(ShaderStore.shaderDir(context, shader.id), FILE)));
+            if (link != null) ids.add(link.layeredId);
+        }
+        return ids;
+    }
+
     /** The Layered photo's subject mask file (8-bit grey, the photo's shape), or null when it has none. */
     @Nullable
     public static File maskFile(@NonNull Context context, @Nullable ShaderLayeredLink link) {

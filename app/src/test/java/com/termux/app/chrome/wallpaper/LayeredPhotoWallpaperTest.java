@@ -972,4 +972,82 @@ public class LayeredPhotoWallpaperTest {
         assertTrue(LayeredStore.writeLock(dir, true));
         assertTrue(LayeredPhotoWallpaper.lockOptionOn(app, ID));
     }
+
+    /** A made Layered photo of its own photo, its choices last written at {@code at}. */
+    private File madeOf(String id, String photo, long at) throws IOException {
+        File dir = madeFolder(id);
+        Files.write(new File(dir, "photo.png").toPath(), photo.getBytes(StandardCharsets.UTF_8));
+        assertTrue(new File(dir, LayeredStore.CHOICES_FILE).setLastModified(at));
+        return dir;
+    }
+
+    @Test
+    public void settingALayeredPhotoKeepsItsPhotoAsTheRecentAndRemovesWhatCannotComeBack() throws IOException {
+        File set = madeFolder(ID);
+        long old = System.currentTimeMillis() - 2 * LayeredPhotoWallpaper.UNSET_KEPT_MS;
+        assertTrue(new File(set, LayeredStore.CHOICES_FILE).setLastModified(old));
+        File ofARecent = madeOf("lrecent", "a recent photo", old);
+        File ofNothing = madeOf("lnothing", "a photo set long ago", old);
+        File justMade = madeOf("ljustmade", "a photo made and not set yet", System.currentTimeMillis());
+        RecentWallpapers recents = WallpaperSlots.recents(app);
+        recents.add(new File(ofARecent, "photo.png"), 1000);
+
+        // The real set keeps the picture it is given as a recent photo: the cut, not the photo.
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed) -> {
+            try {
+                WallpaperSlots.recents(context).add(framed, 2000);
+            } catch (IOException e) {
+                return "wallpaper_failed";
+            }
+            return null;
+        }));
+
+        List<File> list = recents.list();
+        assertEquals("the photo and the older recent: the cut is not listed", 2, list.size());
+        assertArrayEquals("the photo the layers were made of is the newest recent",
+            Files.readAllBytes(new File(set, "photo.png").toPath()), Files.readAllBytes(list.get(0).toPath()));
+        assertEquals("a photo chosen again finds these layers", ID,
+            LayeredStore.madeFromIn(LayeredStore.rootIn(filesDir), list.get(0), ""));
+
+        assertTrue("the wallpaper now", set.isDirectory());
+        assertTrue("a recent photo's", ofARecent.isDirectory());
+        assertTrue("made within the day", justMade.isDirectory());
+        assertFalse("nothing can bring it back", ofNothing.exists());
+        assertEquals("nothing more to remove", 0,
+            LayeredPhotoWallpaper.prune(app, java.util.Collections.<String>emptySet()));
+    }
+
+    @Test
+    public void pruneKeepsWhatAShaderHomesPhotoOrAnOpenVisitStillUses() throws IOException {
+        long old = System.currentTimeMillis() - 2 * LayeredPhotoWallpaper.UNSET_KEPT_MS;
+        File ofAShader = madeOf("lshader", "a shader's photo", old);
+        File ofHome = madeOf("lhome", "Home's photo, Depth effects off", old);
+        File held = madeOf("lheld", "taken back in edit mode", old);
+        File ofNothing = madeOf("lnothing", "a photo set long ago", old);
+        // A saved shader built on a Layered photo: no active id, not a recent photo.
+        File shader = com.termux.app.chrome.scene.ShaderStore.shaderDir(app, "s1");
+        assertTrue(shader.isDirectory() || shader.mkdirs());
+        Files.write(new File(shader, com.termux.app.chrome.scene.ShaderStore.SOURCE_FILE).toPath(),
+            "void main() {}".getBytes(StandardCharsets.UTF_8));
+        com.termux.app.chrome.scene.ShaderLayeredLink.write(app, "s1",
+            new com.termux.app.chrome.scene.ShaderLayeredLink("photo.png", "lshader"));
+        PhotoOriginals.keepSet(app, new File(ofHome, "photo.png"), true);
+
+        assertEquals(1, LayeredPhotoWallpaper.prune(app, java.util.Collections.singleton("lheld")));
+        assertTrue("the shader reads its mask and clock from it", ofAShader.isDirectory());
+        assertTrue("turning Depth effects on takes it back", ofHome.isDirectory());
+        assertTrue("Undo may bring it back", held.isDirectory());
+        assertFalse(ofNothing.exists());
+    }
+
+    @Test
+    public void pruneRemovesNothingWhileTheRecentPhotosCannotBeListed() throws IOException {
+        long old = System.currentTimeMillis() - 2 * LayeredPhotoWallpaper.UNSET_KEPT_MS;
+        File ofARecent = madeOf("lrecent", "a recent photo", old);
+        RecentWallpapers recents = WallpaperSlots.recents(app);
+        recents.add(new File(ofARecent, "photo.png"), 1000);
+        assertTrue(new File(recents.directory(), RecentWallpapers.INDEX).delete());
+        assertEquals(0, LayeredPhotoWallpaper.prune(app, java.util.Collections.<String>emptySet()));
+        assertTrue(ofARecent.isDirectory());
+    }
 }
