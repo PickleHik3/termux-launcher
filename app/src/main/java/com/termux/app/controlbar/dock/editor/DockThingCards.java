@@ -371,17 +371,6 @@ final class DockThingCards {
         if (keys) DockEditorCards.extraKeys(column, controller);
     }
 
-    private static void quiet(@NonNull Context context, @NonNull LinearLayout row, int label,
-                              @NonNull Runnable act, int inkAlpha) {
-        TextView word = DockEditorLook.text(context, context.getString(label), 14);
-        word.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), inkAlpha));
-        word.setGravity(Gravity.CENTER_VERTICAL);
-        word.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
-        word.setPadding(0, 0, DockEditorLook.dp(context, 20), 0);
-        word.setOnClickListener(v -> act.run());
-        row.addView(word);
-    }
-
     /**
      * The Form row: Docked or Floating, the whole chrome's one style. Each keeps its own geometry
      * (Docked square at rest, Floating a card); this only picks which is worn.

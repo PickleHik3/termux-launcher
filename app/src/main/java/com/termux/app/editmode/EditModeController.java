@@ -4311,7 +4311,11 @@ public final class EditModeController {
             return !mSelection.isEmpty();
         }
         @Override public void select(@NonNull ThingRegistry.Hit hit) {
-            if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) return;
+            if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) {
+                // Arrange: tap once selects a Dock item, tap it again opens its card.
+                if (mArranging && hit.provider instanceof DockBoard) ((DockBoard) hit.provider).openItemForm();
+                return;
+            }
             selectThing(hit.thing.id, false, false);
         }
         @Override public void add(@NonNull ThingRegistry.Hit hit) {

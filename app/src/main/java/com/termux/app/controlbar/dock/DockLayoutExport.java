@@ -61,6 +61,8 @@ public final class DockLayoutExport {
             java.util.List<DockRow> rows = new java.util.ArrayList<>();
             for (DockRow each : layout.rows()) if (!each.isTop()) rows.add(each);
             if (kind == DockLayoutKind.HOME && !all.containsKey(prefix + ".top")) append(text, prefix + ".top", DEFAULT);
+            // A Dock that follows the keyboard takes a reader's steady away.
+            if (!layout.steady()) append(text, prefix + ".keyboard", DEFAULT);
             // The page after each row's last goes, and with it every later page the reader's row has.
             for (int row = 0; row < rows.size(); row++) {
                 int next = rows.get(row).pages().size() + 1;

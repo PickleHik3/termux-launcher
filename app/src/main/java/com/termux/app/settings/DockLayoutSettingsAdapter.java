@@ -77,7 +77,7 @@ import java.util.Set;
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     /** What an id names. */
-    private enum Type { BUTTON, LINUX_APPS, CELLS, ROW_HEIGHT, ROW, SHOW, PAGE, TOP }
+    private enum Type { BUTTON, LINUX_APPS, CELLS, ROW_HEIGHT, KEYBOARD, ROW, SHOW, PAGE, TOP }
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
@@ -183,6 +183,7 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         String tail = rest.substring(dot + 1);
         if (tail.equals("cells")) return new Target(Type.CELLS, kind, "", 0, 0);
         if (tail.equals("row_height")) return new Target(Type.ROW_HEIGHT, kind, "", 0, 0);
+        if (tail.equals("keyboard")) return new Target(Type.KEYBOARD, kind, "", 0, 0);
         // Home's top row: the status items at the top of the screen.
         if (tail.equals("top")) return kind == DockLayoutKind.HOME ? new Target(Type.TOP, kind, "", 0, 0) : null;
         if (!tail.startsWith("row.")) return null;
@@ -235,6 +236,10 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 return declaration.described(layout + " Dock row height", "How tall a button row of the "
                     + layout + " Dock is, in dp.").shownAs(DockLayout.MIN_ROW_HEIGHT_DP + " to "
                     + DockLayout.MAX_ROW_HEIGHT_DP, String.valueOf(DockLayout.DEFAULT_ROW_HEIGHT_DP));
+            case KEYBOARD:
+                return declaration.described(layout + " Dock with the keyboard up",
+                    "Whether the " + layout + " Dock stays as it is while a keyboard is up.")
+                    .shownAs("steady", "follows the keyboard");
             case ROW:
                 return declaration.described(layout + " Dock row " + target.row,
                     "The buttons and blocks on row " + target.row + " of the " + layout + " Dock, left to right.")

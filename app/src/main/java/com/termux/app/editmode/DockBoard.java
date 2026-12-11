@@ -204,6 +204,11 @@ public interface DockBoard {
         return false;
     }
 
+    /** Opens the selected item's card (a second tap on it); false when no single item is selected. */
+    default boolean openItemForm() {
+        return false;
+    }
+
     /** What edit mode runs when the form comes up or goes away in Arrange; null takes it away. */
     default void setFormListener(@Nullable Runnable changed) {
     }

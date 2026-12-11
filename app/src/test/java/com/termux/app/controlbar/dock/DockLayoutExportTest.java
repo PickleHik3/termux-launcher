@@ -61,6 +61,19 @@ public class DockLayoutExportTest {
         assertEquals("bar.linux_apps = follow", DockLayoutExport.lines(shipped, DockLayoutKind.LINUX_APPS));
     }
 
+    /** A Dock that follows the keyboard writes the line that takes a reader's steady away; a steady one writes steady. */
+    @Test
+    public void theKeyboardLineIsAlwaysWritten() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
+        assertTrue(DockLayoutExport.lines(shipped, DockLayoutKind.TERMINAL).contains("bar.terminal.keyboard = default"));
+        DockLayouts steady = shipped.with(DockLayoutKind.TERMINAL, shipped.of(DockLayoutKind.TERMINAL).withSteady(true));
+        String text = DockLayoutExport.lines(steady, DockLayoutKind.TERMINAL);
+        assertEquals("steady", parseLines(text).get("bar.terminal.keyboard"));
+        Map<String, String> all = new LinkedHashMap<>();
+        for (DockLayoutKind kind : DockLayoutKind.values()) all.putAll(parseLines(DockLayoutExport.lines(steady, kind)));
+        assertTrue(DockLayoutText.parse(all).layouts().of(DockLayoutKind.TERMINAL).steady());
+    }
+
     @Test
     public void whatIsExportedReadsBackAsTheSameLayout() {
         DockLayouts layouts = DockLayoutDefaults.shipped(true, true, true);

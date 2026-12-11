@@ -173,7 +173,8 @@ public final class DockEditorController {
         mSession.setJournalSteps(mJournalSteps);
         mTool = Tool.NONE;
         mKind = mHost.frontKind();
-        mTyping = mHost.typing();
+        // A steady layout is arranged keyboard-down: the only rows its Dock ever shows.
+        mTyping = mHost.typing() && !steady();
         mPage = 0;
         mSelection = Selection.NONE;
         mCard = null;
@@ -512,6 +513,7 @@ public final class DockEditorController {
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
+        if (steady()) mTyping = false;
         mStage.show(mKind, mTyping, mPage);
         refresh();
     }
@@ -1527,7 +1529,6 @@ public final class DockEditorController {
         step(DockEdit.setRowHeight(layouts(), mKind, dp), null);
     }
 
-    /** The Grid card's "Row height" stepper. */
     /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
     public boolean steady() {
         return isOpen() && layout().steady();
@@ -1741,6 +1742,12 @@ public final class DockEditorController {
     }
 
     private void clampPage() {
+        // A step (Undo, Revert, a paste) left the layout steady with the keyboard-up rows shown.
+        if (mTyping && steady()) {
+            mTyping = false;
+            mSelection = Selection.NONE;
+            mStage.show(mKind, mTyping, mPage);
+        }
         int last = pageCount() - 1;
         if (mPage > last) {
             mPage = Math.max(0, last);

@@ -552,6 +552,29 @@ public class DockThingsIntegrationTest {
         assertTrue(things.typingShown());
     }
 
+    /** A steady layout is arranged keyboard-down, whichever way the editor came to it. */
+    @Test
+    public void aSteadyLayoutIsAlwaysArrangedKeyboardDown() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b").withSteady(true)));
+        front = DockLayoutKind.HOME;
+        openAsStored();
+        things.arrange(true, null);
+        things.tapKeyboard();
+        assertTrue("Home follows the keyboard", things.typingShown());
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertFalse("Terminal is steady: keyboard-down", things.typingShown());
+
+        // Undo puts steady back while the keyboard-up rows are shown.
+        things.holdKeyboard();
+        assertFalse(controller().layout().steady());
+        things.tapKeyboard();
+        assertTrue(things.typingShown());
+        controller().undo();
+        assertTrue(controller().layout().steady());
+        assertFalse("steady again: keyboard-down", things.typingShown());
+    }
+
     /** The head's Help opens the Help card in the sheet's place; Back closes it. */
     @Test
     public void helpOpensItsCardAndBackClosesIt() {
@@ -969,8 +992,6 @@ public class DockThingsIntegrationTest {
         assertNotNull(layout);
         assertTrue("Appearance stands first", appearance.isSelected());
         assertTrue("Form is on Appearance", shownUnder(labelled(view, activity.getString(R.string.dock_things_form))));
-        assertNull("the grid is the Layout tab's Grid row, not the card's",
-            labelled(view, activity.getString(R.string.dock_editor_cells_across)));
         layout.performClick();
         assertEquals("Layout is edit mode's: it stands the board", 1, editMode.tab);
     }

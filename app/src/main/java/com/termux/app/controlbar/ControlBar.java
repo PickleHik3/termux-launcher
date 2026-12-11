@@ -1633,12 +1633,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind == null) return;
         DockLayout staged = dockLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
+        // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
+        // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
+        boolean typing = mStageTyping && (staged == null || !staged.steady());
         DockButtonRows rows = mStageBoard || staged == null
-            ? DockButtonRows.staged(staged, mStageTyping, place)
-            : DockButtonRows.stagedInUse(staged.atRest(), staged.atRest(), mStageTyping, place);
+            ? DockButtonRows.staged(staged, typing, place)
+            : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
-        mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
+        mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
 
     /**

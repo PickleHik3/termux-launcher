@@ -245,6 +245,17 @@ public class DockLayoutSettingsAdapterTest {
         assertFalse(store.stored());
     }
 
+    /** A steady Dock reads back from the file, and its default line makes it follow the keyboard again. */
+    @Test
+    public void theKeyboardLineReadsBackAndItsDefaultTakesItAway() {
+        sync("bar.terminal.keyboard = steady\n");
+        assertTrue(store.current().of(DockLayoutKind.TERMINAL).steady());
+        assertEquals("steady", registry.get("bar.terminal.keyboard"));
+        assertNull(registry.set("bar.terminal.keyboard", "default").refusal());
+        assertFalse(store.current().of(DockLayoutKind.TERMINAL).steady());
+        assertEquals("", registry.get("bar.terminal.keyboard"));
+    }
+
     @Test
     public void linuxAppsFollowsOrHasItsOwnAndAFollowPutsItBack() {
         assertEquals("follow", registry.get("bar.linux_apps"));

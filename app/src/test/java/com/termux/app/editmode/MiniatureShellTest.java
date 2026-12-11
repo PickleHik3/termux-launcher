@@ -592,6 +592,8 @@ public class MiniatureShellTest {
         }
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
+        int itemForms;
+        @Override public boolean openItemForm() { itemForms++; return true; }
         @Override public boolean dockBack() {
             if (!form) return false;
             form = false;
@@ -859,6 +861,18 @@ public class MiniatureShellTest {
         assertFalse("Back takes the form away", says(layer, "FORM"));
         assertEquals("the selected item stays selected", board.key.id, controller.selectedThing());
         assertTrue(controller.isArranging());
+    }
+
+    /** A press on a Dock item selects it; a second press on it, through the touch target, opens its card. */
+    @Test public void aSecondPressOnTheSelectedDockItemOpensItsCard() {
+        FakeBoard board = arrange();
+        com.termux.app.things.ThingRegistry.Hit hit = new com.termux.app.things.ThingRegistry.Hit(board, board.key, null);
+        controller.touchTarget().select(hit);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
+        assertEquals("the first press only selects", 0, board.itemForms);
+        controller.touchTarget().select(hit);
+        assertEquals("the second press opens the card", 1, board.itemForms);
     }
 
     /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */
