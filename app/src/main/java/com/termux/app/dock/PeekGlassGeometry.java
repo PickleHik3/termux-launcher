@@ -43,14 +43,12 @@ public final class PeekGlassGeometry {
      */
     public static final float REFLECTION_DEPTH_SCALE = 1f;
 
-    /** The Reflection knob's range and its default: a visible middle value. */
-    public static final int REFLECTION_MIN = 0;
-    public static final int REFLECTION_MAX = 100;
-    public static final int REFLECTION_DEFAULT = 50;
-    public static final int REFLECTION_STEP = 5;
-    /** How strongly the reflection shows at its top edge with the knob at its strongest. */
-    public static final float REFLECTION_MAX_ALPHA = 0.85f;
-    /** The blur the reflection reaches at its far end, in dp, with the knob anywhere above 0. */
+    /**
+     * How strongly the reflection shows at its top edge: always its full strength (the Dock card's
+     * Reflection slider was retired 2026-12-11).
+     */
+    public static final float REFLECTION_ALPHA = 0.85f;
+    /** The blur the reflection reaches at its far end, in dp. */
     public static final float REFLECTION_MAX_BLUR_DP = 8f;
 
     private PeekGlassGeometry() {}
@@ -104,21 +102,6 @@ public final class PeekGlassGeometry {
      */
     public static float drawOriginY(float originY, float hostMotionY) {
         return originY;
-    }
-
-    /**
-     * How strongly the reflection shows at its top edge for the Reflection knob's {@code value}:
-     * 0 is off, {@link #REFLECTION_MAX} is {@link #REFLECTION_MAX_ALPHA}.
-     */
-    public static float reflectionAlpha(int value) {
-        int clamped = Math.max(REFLECTION_MIN, Math.min(REFLECTION_MAX, value));
-        return REFLECTION_MAX_ALPHA * clamped / (float) REFLECTION_MAX;
-    }
-
-    /** The knob's stored value held to its range and step. */
-    public static int clampReflection(int value) {
-        int clamped = Math.max(REFLECTION_MIN, Math.min(REFLECTION_MAX, value));
-        return Math.round(clamped / (float) REFLECTION_STEP) * REFLECTION_STEP;
     }
 
     /**

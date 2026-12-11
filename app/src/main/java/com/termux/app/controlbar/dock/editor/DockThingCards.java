@@ -282,7 +282,7 @@ final class DockThingCards {
     /**
      * The Dock card's section, one card with one title line: the Dock and the layout in front (small
      * and muted); then the tab row. Appearance: the look rows edit mode keeps (Opacity, Blur), the
-     * Form segments, then Rail side and Reflection. Layout has no rows here: choosing it stands the
+     * Form segments, then the Dock's side in landscape. Layout has no rows here: choosing it stands the
      * board and its sheet in this card's place (edit mode's Layout tab).
      */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,

@@ -28,18 +28,11 @@ public final class AppDeckGeometry {
     public static final float SHADOW_BLUR_DP = 2.5f;
     public static final float SHADOW_ALPHA = 0.28f;
 
-    /** Draw-time opacity of a reflection; never baked in, so the caller can fade it. */
-    public static final float REFLECTION_ALPHA = 0.35f;
-
     /**
-     * The reflection's opacity for the Dock card's Reflection, 0 (off) to 100 (full), #501: the
-     * default ({@code PeekGlassGeometry.REFLECTION_DEFAULT}, 50) is today's soft glint,
-     * {@link #REFLECTION_ALPHA}; full is twice that.
+     * Draw-time opacity of a reflection; never baked in, so the caller can fade it. Always the
+     * full strength: the Dock card's Reflection slider was retired (2026-12-11).
      */
-    public static float reflectionAlpha(int strength) {
-        int clamped = Math.max(0, Math.min(100, strength));
-        return REFLECTION_ALPHA * clamped / 50f;
-    }
+    public static final float REFLECTION_ALPHA = 0.70f;
     /** Reflection height as a share of the icon's. */
     public static final float REFLECTION_HEIGHT = 0.5f;
     public static final float REFLECTION_GAP_DP = 2f;

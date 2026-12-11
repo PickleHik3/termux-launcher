@@ -186,7 +186,6 @@ public abstract class SweepBase {
         String detail = EditSession.Bar.DETAIL_GLYPHS;
         String style = EditSession.Bar.STYLE_CALM;
         int appsPerPage = 0;
-        int reflection = 50;
         String statusPlace = "dock";
         final Map<String, String> tools = new HashMap<>();
         /** Edit mode; a new one after {@link #rebuild}, as the rebuilt window makes its own. */
@@ -301,8 +300,6 @@ public abstract class SweepBase {
                 @Override public int appsPerPage() { return appsPerPage; }
                 @Override public void setAppsPerPage(int apps) { appsPerPage = apps; }
                 @Override public int appsPerPageCapacity() { return 6; }
-                @Override public int reflection() { return reflection; }
-                @Override public void setReflection(int strength) { reflection = strength; }
                 @NonNull @Override public String statusPlace() { return statusPlace; }
                 @Override public void setStatusPlace(@NonNull String place) { statusPlace = place; }
             };
@@ -433,7 +430,6 @@ public abstract class SweepBase {
             m.put("bar.detail", detail);
             m.put("bar.style", style);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));
-            m.put("bar.reflection", String.valueOf(reflection));
             m.put("bar.statusPlace", statusPlace);
             for (Map.Entry<String, String> tool : tools.entrySet()) m.put("bar.tools." + tool.getKey(), tool.getValue());
             for (Map.Entry<String, Object> other : keyedOthers.entrySet()) {

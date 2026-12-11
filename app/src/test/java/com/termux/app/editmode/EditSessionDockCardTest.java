@@ -30,13 +30,10 @@ public class EditSessionDockCardTest {
         @Override public void setReadingDetail(@NonNull String value) { detail = value; }
 
         int apps;
-        int reflection = REFLECTION_DEFAULT;
 
         @Override public int appsPerPage() { return apps; }
         @Override public void setAppsPerPage(int value) { apps = value; }
         @Override public int appsPerPageCapacity() { return 6; }
-        @Override public int reflection() { return reflection; }
-        @Override public void setReflection(int value) { reflection = Math.max(REFLECTION_MIN, Math.min(REFLECTION_MAX, value)); }
 
         String status = com.termux.app.controlbar.StatusPlacement.DOCK;
 
@@ -63,15 +60,6 @@ public class EditSessionDockCardTest {
         assertEquals(5, fake.apps);
         session.revert();
         assertEquals(0, fake.apps);
-    }
-
-    @Test
-    public void reflectionIsHeldBetweenOffAndFull() {
-        EditSession session = begin();
-        session.set(EditSession.Setting.BAR_REFLECTION, 140);
-        assertEquals(EditSession.Bar.REFLECTION_MAX, fake.reflection);
-        session.undo();
-        assertEquals(EditSession.Bar.REFLECTION_DEFAULT, fake.reflection);
     }
 
     /** The Dock card's Frequent apps in dock: a Keyed switch for the stored preference. */

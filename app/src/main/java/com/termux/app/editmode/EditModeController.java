@@ -5433,7 +5433,7 @@ public final class EditModeController {
     /**
      * The Dock card (the control bar, shown as Dock since #482), in two tabs, its title line and tab row
      * made by the Dock things' section. Appearance: Opacity and Blur (the bar's own, with Follow Global;
-     * its Margin is Global's one Margin since #499), Form, Reflection. Layout: Cells across, Rows, Row
+     * its Margin is Global's one Margin since #499), Form and the Dock's side in landscape. Layout: Cells across, Rows, Row
      * height, Apps per page, Frequent apps, the rail's side and the tools each place holds (tap to switch
      * one on or off, hold and drag to reorder), then Reset and Copy. The rows this card builds stand in
      * the section's groups ({@link com.termux.app.controlbar.dock.editor.DockThings.EditMode}).
@@ -5465,7 +5465,7 @@ public final class EditModeController {
         mDockTitle = title;
         mDockColumn = card;
 
-        // Appearance goes on after Form with Rail side, then Reflection. Apps per page and Frequent
+        // Appearance goes on after Form with the Dock's side in landscape. Apps per page and Frequent
         // apps are the Pinned apps item's: its form stands them. All are kept here and moved into
         // each rebuild of the Dock's cards.
         LinearLayout appearanceExtras = tabGroup(context);
@@ -5483,9 +5483,6 @@ public final class EditModeController {
                 })));
         }
         labelled(context, appearanceExtras, R.string.edit_mode_rail_side, rail);
-        mRows.add(addSliderRow(context, appearanceExtras, EditSession.Setting.BAR_REFLECTION, null, null,
-            EditSession.Bar.REFLECTION_MIN, EditSession.Bar.REFLECTION_MAX, 5, R.string.edit_mode_percent,
-            R.string.edit_mode_reflection, bar::reflection));
         mDockAppearanceRows = appearanceExtras;
 
         LinearLayout appsRows = tabGroup(context);

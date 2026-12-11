@@ -172,7 +172,6 @@ public final class DockCard {
     /** Every row of the card, tier by tier, in the order the card shows them. */
     @NonNull
     public static List<Spec> rows(@NonNull Offers offers) {
-        // Reflection is Peek glass's own knob, shown only while Peek is the type.
         // The design, icons and icon options are the apps row's: a place without one lists none.
         EditorRows.CardRows rows = new EditorRows.CardRows();
         if (offers.appsRow)
@@ -181,7 +180,6 @@ public final class DockCard {
                     Row.DOCK_MOST_USED);
         return rows
             .pair(3, Row.OPACITY, Row.FROST)
-            .tier(3, Row.REFLECTION)
             .build();
     }
 

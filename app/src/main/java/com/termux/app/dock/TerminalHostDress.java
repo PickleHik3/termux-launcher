@@ -49,7 +49,7 @@ public final class TerminalHostDress {
         @Nullable PeekGlassGeometry.Card peekCut();
         /** The apps row as the Terminal's reflection reads it, its host's pose its own; null for none. */
         @Nullable PeekGlassReflection.Row peekRow();
-        /** The Reflection knob's strength ({@link PeekGlassGeometry#reflectionAlpha}); 0 for none. */
+        /** The reflection's strength ({@link PeekGlassGeometry#REFLECTION_ALPHA}); 0 for none. */
         float peekReflectionAlpha();
     }
 

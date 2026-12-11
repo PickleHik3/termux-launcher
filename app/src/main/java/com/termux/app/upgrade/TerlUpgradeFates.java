@@ -151,8 +151,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
-        // The reflection's strength is a look value: fresh with the Terl look.
-        m.put(SettingDeclarations.DOCK_REFLECTION.id, Fate.FRESH);
         // Home's icons and labels: behaviour of Home's grid with a row in Settings › Home, carried.
         m.put(SettingDeclarations.HOME_LABELS.id, Fate.CARRY);
         m.put(SettingDeclarations.HOME_LABEL_SIZE.id, Fate.CARRY);
@@ -214,6 +212,8 @@ public final class TerlUpgradeFates {
         m.put("app_launcher_drawer_lower_start", Fate.DROP);
         // The control bar's own margin retired into the one Margin, the windows' Gap (#499).
         m.put(TERMUX_APP.KEY_TERL_BAR_MARGIN, Fate.DROP);
+        // The Dock's Reflection knob retired: the reflection is always at full strength (2026-12-11).
+        m.put("dock_peek_reflection", Fate.DROP);
         // Live blur answers through its adapter now (its default follows the phone); a choice the
         // user made in v1 is carried, as its registry id is.
         carry(m, TERMUX_APP.KEY_LIVE_BLUR);

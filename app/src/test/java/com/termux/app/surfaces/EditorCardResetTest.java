@@ -8,8 +8,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
-import com.termux.app.dock.PeekGlassGeometry;
-import com.termux.app.dock.PeekGlassPreferences;
 import com.termux.app.surfaces.cards.DockCard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceProperty;
@@ -45,13 +43,11 @@ public class EditorCardResetTest {
         prefs.setLayoutCornersDp(false, 4);
         prefs.setLayoutMarginDp(false, 30);
         prefs.setAppLauncherButtonCount(12);
-        PeekGlassPreferences.setReflection(store, 5);
         prefs.setSurfaceGlassPosition(SurfaceSlot.DOCK, 77);
         EditorCardReset.resetStore(prefs, EditorCard.DOCK, TermuxAppSharedPreferences.terminalPageId());
         assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS, prefs.getLayoutCornersDp(false));
         assertEquals(TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP, prefs.getLayoutMarginDp(false));
         assertEquals(TERMUX_APP.DEFAULT_APP_LAUNCHER_BUTTON_COUNT, prefs.getAppLauncherButtonCount());
-        assertEquals(PeekGlassGeometry.REFLECTION_DEFAULT, PeekGlassPreferences.reflection(store));
         assertEquals(-1, prefs.getSurfaceGlassPosition(SurfaceSlot.DOCK));
     }
 

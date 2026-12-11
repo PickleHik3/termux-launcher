@@ -2,8 +2,6 @@ package com.termux.app.surfaces;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.dock.PeekGlassGeometry;
-import com.termux.app.dock.PeekGlassPreferences;
 import com.termux.app.surfaces.cards.DockCard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -40,8 +38,6 @@ final class EditorCardReset {
                 prefs.setLayoutCornersDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS);
                 prefs.setLayoutMarginDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP);
                 prefs.setAppLauncherButtonCount(TERMUX_APP.DEFAULT_APP_LAUNCHER_BUTTON_COUNT);
-                PeekGlassPreferences.setReflection(prefs.getSharedPreferences(),
-                    PeekGlassGeometry.REFLECTION_DEFAULT);
                 remove(prefs, DockCard.KEY_AZ_GLASS_BACKGROUND);
                 remove(prefs, DockCard.KEY_AZ_SHOW);
                 remove(prefs, DockCard.KEY_COMMAND_PALETTE_BUTTON);

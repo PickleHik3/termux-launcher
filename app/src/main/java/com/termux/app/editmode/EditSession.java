@@ -254,14 +254,6 @@ public final class EditSession {
             return 0;
         }
 
-        /** The reflection under the dock's apps, 0 (off) to 100 (#501). */
-        default int reflection() {
-            return REFLECTION_DEFAULT;
-        }
-
-        /** Writes {@link #reflection} and has the bar follow at once. */
-        default void setReflection(int strength) {}
-
         /**
          * Where status stands (#492): {@code StatusPlacement.DOCK}, {@code TOP} or {@code HIDDEN};
          * the host keeps the last place shown for when Hidden is left.
@@ -273,11 +265,6 @@ public final class EditSession {
 
         /** Writes {@link #statusPlace} and has the screen follow at once. */
         default void setStatusPlace(@NonNull String place) {}
-
-        /** {@link #reflection}'s range and its soft default. */
-        int REFLECTION_MIN = 0;
-        int REFLECTION_MAX = 100;
-        int REFLECTION_DEFAULT = 50;
     }
 
     /** The wallpaper and colour settings the Wallpaper &amp; colours card changes. */
@@ -414,7 +401,7 @@ public final class EditSession {
         private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
-            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_REFLECTION, BAR_APPS, BAR_DETAIL,
+            BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_DETAIL,
             BAR_STYLE, BAR_READINGS }
 
         /** Custom's Tint, in percent (#497). */
@@ -475,8 +462,6 @@ public final class EditSession {
         static final Setting BAR_TOOLS_TERMINAL = new Setting(Kind.BAR_TOOLS_TERMINAL, null, null);
         static final Setting BAR_TOOLS_LINUX = new Setting(Kind.BAR_TOOLS_LINUX, null, null);
         static final Setting BAR_STATUS = new Setting(Kind.BAR_STATUS, null, null);
-        /** The reflection under the dock's apps (#501). */
-        public static final Setting BAR_REFLECTION = new Setting(Kind.BAR_REFLECTION, null, null);
         /** Apps a page of the dock holds (#501). */
         public static final Setting BAR_APPS = new Setting(Kind.BAR_APPS, null, null);
         static final Setting BAR_DETAIL = new Setting(Kind.BAR_DETAIL, null, null);
@@ -553,7 +538,7 @@ public final class EditSession {
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
                 || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
-                || kind == Kind.BAR_APPS || kind == Kind.BAR_REFLECTION;
+                || kind == Kind.BAR_APPS;
         }
 
         /** The setting as text, for {@link EditSession#save()}. */
@@ -606,7 +591,6 @@ public final class EditSession {
                     case BAR_TOOLS_TERMINAL: return BAR_TOOLS_TERMINAL;
                     case BAR_TOOLS_LINUX: return BAR_TOOLS_LINUX;
                     case BAR_STATUS: return BAR_STATUS;
-                    case BAR_REFLECTION: return BAR_REFLECTION;
                     case BAR_APPS: return BAR_APPS;
                     case BAR_DETAIL: return BAR_DETAIL;
                     case BAR_STYLE: return BAR_STYLE;
@@ -918,13 +902,6 @@ public final class EditSession {
         if (!editable(Setting.BAR_APPS)) return;
         reconcile();
         oneStep(Setting.BAR_APPS, value);
-    }
-
-    /** Sets the reflection under the dock's apps, 0 (off) to 100, as one step. */
-    public void setBarReflection(int value) {
-        if (!editable(Setting.BAR_REFLECTION)) return;
-        reconcile();
-        oneStep(Setting.BAR_REFLECTION, value);
     }
 
     /** Moves status into the dock, to the top or hides it ({@code StatusPlacement}), as one step. */
@@ -1359,7 +1336,6 @@ public final class EditSession {
             case BAR_TOOLS_TERMINAL:
             case BAR_TOOLS_LINUX:
             case BAR_APPS:
-            case BAR_REFLECTION:
             case BAR_STATUS:
             case BAR_DETAIL:
             case BAR_STYLE:
@@ -1406,7 +1382,6 @@ public final class EditSession {
             case BAR_TOOLS_TERMINAL: return mBar == null ? null : mBar.tools(Bar.PLACE_TERMINAL);
             case BAR_TOOLS_LINUX: return mBar == null ? null : mBar.tools(Bar.PLACE_LINUX);
             case BAR_STATUS: return mBar == null ? null : mBar.statusPlace();
-            case BAR_REFLECTION: return mBar == null ? null : mBar.reflection();
             case BAR_APPS: return mBar == null ? null : mBar.appsPerPage();
             case BAR_DETAIL: return mBar == null ? null : mBar.readingDetail();
             case BAR_STYLE: return mBar == null ? null : mBar.statusStyle();
@@ -1460,7 +1435,6 @@ public final class EditSession {
                 break;
             case BAR_TOOLS_LINUX: if (mBar != null) mBar.setTools(Bar.PLACE_LINUX, (String) value); break;
             case BAR_STATUS: if (mBar != null) mBar.setStatusPlace((String) value); break;
-            case BAR_REFLECTION: if (mBar != null) mBar.setReflection((Integer) value); break;
             case BAR_APPS: if (mBar != null) mBar.setAppsPerPage((Integer) value); break;
             case BAR_DETAIL: if (mBar != null) mBar.setReadingDetail((String) value); break;
             case BAR_STYLE: if (mBar != null) mBar.setStatusStyle((String) value); break;
@@ -1498,9 +1472,6 @@ public final class EditSession {
         if (value instanceof Integer && (setting.kind == Setting.Kind.ROWS
                 || setting.kind == Setting.Kind.LANDSCAPE_ROWS)) {
             return Math.max(Home.STORED_MIN_ROWS, Math.min(Home.MAX_ROWS, (Integer) value));
-        }
-        if (value instanceof Integer && setting.kind == Setting.Kind.BAR_REFLECTION) {
-            return Math.max(Bar.REFLECTION_MIN, Math.min(Bar.REFLECTION_MAX, (Integer) value));
         }
         return value;
     }
