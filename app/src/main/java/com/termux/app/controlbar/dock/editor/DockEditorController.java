@@ -419,7 +419,7 @@ public final class DockEditorController {
         NONE,
         /** A drag across cells makes a group; the tool ends with the drag. */
         GROUP,
-        /** A tap on the line between two cells puts a divider there or takes it away; it stays on. */
+        /** A tap on the edge between two items puts a divider there or takes it away; it stays on. */
         DIVIDER
     }
 

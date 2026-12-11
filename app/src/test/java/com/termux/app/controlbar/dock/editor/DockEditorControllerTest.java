@@ -156,14 +156,20 @@ public class DockEditorControllerTest {
     /** The Divider tool stays on: each tap puts one on a line or takes it away. */
     @Test
     public void theDividerToolStaysOn() {
+        // A divider stands between two items: Esc, Tab and Up side by side give it two edges to stand on.
+        stored = DockLayouts.linked(stored.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.key("esc")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("tab")), C, C),
+                DockItem.button(DockButton.of(DockAct.key("up")), 2 * C, C))))));
         controller.open();
         controller.setTool(DockEditorController.Tool.DIVIDER);
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, 3 * C));
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, 6 * C));
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, C));
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, 2 * C));
         assertEquals(DockEditorController.Tool.DIVIDER, controller.tool());
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers().size());
-        controller.toggleDivider(DockEdit.Spot.of(0, 0, 3 * C));
-        assertEquals(java.util.Collections.singletonList(new com.termux.app.controlbar.dock.DockDivider(0, 6 * C)),
+        controller.toggleDivider(DockEdit.Spot.of(0, 0, C));
+        assertEquals(java.util.Collections.singletonList(new com.termux.app.controlbar.dock.DockDivider(0, 2 * C)),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).dividers());
     }
 

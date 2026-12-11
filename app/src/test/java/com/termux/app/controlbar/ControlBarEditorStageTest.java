@@ -175,7 +175,7 @@ public class ControlBarEditorStageTest {
     /** A tall group is one plate from its first line's cap to its last line's, and a divider a rule between two cells. */
     @Test public void aTallGroupIsOnePlateAndADividerARule() {
         DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
-            keys("esc", "tab"), keys("up", "down"))));
+            keys("esc", "tab"), keys("up", "down", "left", "right", "home", "end"))));
         DockLayouts grouped = DockEdit.group(base, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0),
             DockEdit.Spot.of(1, 0, 2 * C)).layouts();
         assertNotNull(grouped);
@@ -227,7 +227,7 @@ public class ControlBarEditorStageTest {
         assertTrue(steps[2].message(), steps[2].isOk());
         steps[3] = DockEdit.toggleDivider(steps[2].layouts(), home, DockEdit.Spot.of(1, 0, 3 * C, 1));
         assertTrue(steps[3].message(), steps[3].isOk());
-        steps[4] = DockEdit.toggleDivider(steps[3].layouts(), home, DockEdit.Spot.of(1, 0, 8 * C));
+        steps[4] = DockEdit.toggleDivider(steps[3].layouts(), home, DockEdit.Spot.of(1, 0, 2 * C));
         assertTrue(steps[4].message(), steps[4].isOk());
         front(Place.home(0), steps[4].layouts());
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, view.getWidth()),

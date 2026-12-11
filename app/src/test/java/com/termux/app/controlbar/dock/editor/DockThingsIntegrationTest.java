@@ -830,6 +830,29 @@ public class DockThingsIntegrationTest {
         assertEquals("one step", steps + 1, journal.size());
     }
 
+    /** The board outlines every item's reserved area dashed; a selected one wears its ring instead (the developer, 2026-12-11). */
+    @Test
+    public void theBoardOutlinesEachItemsReservedArea() {
+        open();
+        things.arrange(true, null);
+        stage.land();
+        DockEditorOverlay overlay = things.overlay();
+        // a, b and c: three items, three outlines, each round the cells the item takes.
+        assertEquals(3, overlay.boardOutlines().size());
+        DockEditorStage.Item item = controller().geometry().item(DockEdit.Spot.of(0, 0, C));
+        assertNotNull(item);
+        boolean around = false;
+        for (android.graphics.RectF outline : overlay.boardOutlines()) {
+            // Inside b's cells, a little in from them so no two dashed lines touch.
+            around |= outline.left >= item.bounds.left && outline.right <= item.bounds.right
+                && outline.width() > (item.bounds.right - item.bounds.left) * 0.8f;
+        }
+        assertTrue("b's cells are outlined", around);
+        editMode.select(id(0, 0, 1));
+        assertEquals("the selected one wears its ring instead", 2, overlay.boardOutlines().size());
+        assertEquals(1, overlay.rings().size());
+    }
+
     @Test
     public void aSelectedItemsRingTakesTheShapeTheDockNamesForIt() {
         open();

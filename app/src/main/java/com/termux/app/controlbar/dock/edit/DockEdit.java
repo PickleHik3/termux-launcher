@@ -652,12 +652,7 @@ public final class DockEdit {
             for (DockItem item : items) if (group.touches(item) && !group.holds(item)) group = group.grownOver(item);
             if (group.equals(before)) break;
         }
-        // A group holds two items, or one item that stands taller than a line or wider than a standard one.
-        int held = 0;
-        for (DockItem item : items) if (group.holds(item)) held++;
-        if (held == 0 || (held == 1 && group.lines() < 2 && group.width() <= DockLayout.STANDARD_WIDTH)) {
-            return Result.refused(DockRefusal.GROUP_TOO_SMALL);
-        }
+        if (tooSmall(group, items)) return Result.refused(DockRefusal.GROUP_TOO_SMALL);
         DockTrim trim = band.row.trim(upper.page);
         List<DockGroup> groups = new ArrayList<>();
         for (DockGroup other : trim.groups()) {
@@ -671,6 +666,36 @@ public final class DockEdit {
         DockLayout joined = layout.withRows(band.rows);
         return finish(layouts.with(kind, joined), kind, layout.withRows(rows),
             Spot.of(upper.row, upper.page, group.first(), group.line()));
+    }
+
+    /**
+     * Whether {@code group} holds too little to stand: a group holds two items, or one item that
+     * stands taller than a line or wider than a standard one. One made so is refused; one that
+     * items leave until it is so goes by itself ({@link #healed}).
+     */
+    static boolean tooSmall(@NonNull DockGroup group, @NonNull List<DockItem> items) {
+        int held = 0;
+        for (DockItem item : items) if (group.holds(item)) held++;
+        return held == 0 || (held == 1 && group.lines() < 2 && group.width() <= DockLayout.STANDARD_WIDTH);
+    }
+
+    /**
+     * Whether {@code divider} stands between two items of {@code items}: one ending at it and one
+     * starting at it on its line, nothing across it. One that an item covers, or with free room on
+     * either side (its neighbour left or moved), does not.
+     */
+    static boolean standsBetween(@NonNull DockDivider divider, @NonNull List<DockItem> items) {
+        int line = divider.line();
+        int cell = divider.cell();
+        boolean left = false;
+        boolean right = false;
+        for (DockItem item : items) {
+            if (line < item.line() || line >= item.lineEnd()) continue;
+            if (item.first() < cell && item.end() > cell) return false;
+            if (item.end() == cell) left = true;
+            if (item.first() == cell) right = true;
+        }
+        return left && right;
     }
 
     /** Takes apart the group that covers {@code spot}'s cell; what stood on it stays where it is. */
@@ -753,7 +778,18 @@ public final class DockEdit {
         for (DockItem item : source.pages().get(page)) (old.holds(item) ? carried : left).add(item);
         List<DockGroup> sourceGroups = new ArrayList<>(source.trim(page).groups());
         sourceGroups.remove(old);
-        source = source.withPage(page, left).withTrim(page, source.trim(page).withGroups(sourceGroups));
+        // The dividers between its own items ride on the plate too.
+        List<DockDivider> sourceDividers = new ArrayList<>();
+        List<DockDivider> riding = new ArrayList<>();
+        for (DockDivider divider : source.trim(page).dividers()) {
+            boolean inside = divider.line() >= old.line() && divider.line() < old.line() + old.lines()
+                && divider.cell() > old.first() && divider.cell() < old.end();
+            (inside ? riding : sourceDividers).add(divider);
+        }
+        source = source.withPage(page, left).withTrim(page,
+            source.trim(page).withGroups(sourceGroups).withDividers(sourceDividers));
+        // The page it left heals: a divider that stood by a carried item goes with the room it left.
+        source = healed(source, page, DockLayout.UNITS);
         rows.set(fromRow, source);
         DockRow onto = rows.get(toRow);
         List<DockItem> there = new ArrayList<>(onto.pages().get(toPage));
@@ -765,7 +801,12 @@ public final class DockEdit {
         }
         List<DockGroup> groups = new ArrayList<>(onto.trim(toPage).groups());
         groups.add(placed);
-        rows.set(toRow, onto.withPage(toPage, there).withTrim(toPage, onto.trim(toPage).withGroups(groups)));
+        List<DockDivider> dividers = new ArrayList<>(onto.trim(toPage).dividers());
+        for (DockDivider divider : riding) {
+            dividers.add(new DockDivider(divider.line() - old.line() + toLine, divider.cell() - old.first() + toFirst));
+        }
+        rows.set(toRow, healed(onto.withPage(toPage, there).withTrim(toPage,
+            onto.trim(toPage).withGroups(groups).withDividers(dividers)), toPage, DockLayout.UNITS));
         return finish(layouts.with(kind, layout.withRows(band.rows)), kind, layout.withRows(rows),
             Spot.of(toRow, toPage, toFirst, toLine));
     }
@@ -792,7 +833,10 @@ public final class DockEdit {
         DockTrim trim = found.trim(spot.page);
         List<DockDivider> dividers = new ArrayList<>(trim.dividers());
         DockDivider divider = new DockDivider(spot.line, spot.first);
-        if (!dividers.remove(divider)) dividers.add(divider);
+        if (!dividers.remove(divider)) {
+            if (!standsBetween(divider, found.pages().get(spot.page))) return Result.refused(DockRefusal.NO_DIVIDER_THERE);
+            dividers.add(divider);
+        }
         return finish(layouts, kind, setRow(layout, spot.row, found.withTrim(spot.page, trim.withDividers(dividers))), spot);
     }
 
@@ -1152,7 +1196,7 @@ public final class DockEdit {
                             changed = true;
                         }
                     }
-                    if (changed) kept = kept.withPage(page, items);
+                    if (changed) kept = healed(kept.withPage(page, items), page, DockLayout.UNITS);
                 }
                 rows.set(i, kept);
             }
@@ -1335,11 +1379,11 @@ public final class DockEdit {
     @NonNull
     public static DockRow healed(@NonNull DockRow row, int page, int cells) {
         List<DockItem> items = row.pages().get(page);
-        // A divider an item now covers goes: the line it stood on is inside the item.
+        // A divider goes when it no longer stands between two items: one now covers it, or the
+        // item beside it left (the developer, 2026-12-11).
         List<DockDivider> dividers = new ArrayList<>();
         for (DockDivider divider : row.trim(page).dividers()) {
-            DockItem left = DockCells.at(items, divider.line(), divider.cell() - 1);
-            if (left == null || left != DockCells.at(items, divider.line(), divider.cell())) dividers.add(divider);
+            if (standsBetween(divider, items)) dividers.add(divider);
         }
         if (dividers.size() != row.trim(page).dividers().size()) row = row.withTrim(page, row.trim(page).withDividers(dividers));
         DockTrim trim = row.trim(page);
@@ -1362,6 +1406,13 @@ public final class DockEdit {
                 if (o != g && groups.get(o) != null && groups.get(o).overlaps(grown)) fits = false;
             }
             groups.set(g, fits ? grown : null);
+        }
+        // A group its items left until it holds too little goes by itself (the developer, 2026-12-11).
+        for (int g = 0; g < groups.size(); g++) {
+            if (groups.get(g) != null && tooSmall(groups.get(g), items)) {
+                groups.set(g, null);
+                changed = true;
+            }
         }
         if (!changed) return row;
         List<DockGroup> kept = new ArrayList<>();
