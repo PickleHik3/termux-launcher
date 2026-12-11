@@ -502,12 +502,11 @@ public final class AzScrubRowView extends AppCompatTextView {
             float along = letterCenterAlongPx(i);
             float glyphAlpha = 1f;
             if (folded) {
-                float offset = i - fingerSlot;
-                float fan = touching ? com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 0f;
-                boolean stands = fold.stands(i);
-                glyphAlpha = stands ? 1f : fan;
+                // A folded letter shows where the fan reaches it and has parted it; the held one always.
+                glyphAlpha = !touching ? (fold.stands(i) ? 1f : 0f)
+                    : i == activeIndex ? 1f : fold.shown(i, fingerSlot, readPitch, fanGain);
                 if (glyphAlpha <= 0.02f) continue;
-                // One map for drawing and touch; the fan moves the glyph's index, not its pixels.
+                // One map for drawing and touch; the fan is a lens on the resting places.
                 along = touching
                     ? fold.fannedPosOf(i, fingerSlot, readPitch, fanGain)
                     : fold.posOf(i);

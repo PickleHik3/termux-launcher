@@ -188,13 +188,19 @@ public class AzFoldTest {
                     }
                     assertEquals("nearest drawn glyph, finger " + finger + ", " + cells + " cells", held, nearest);
                 }
-                // Under the thumb the letters part to nearly the pitch that reads.
-                if (t >= 3f && t <= COUNT - 4f) {
-                    int c = Math.round(t);
-                    float left = plan.fannedPosOf(c, t, PITCH, 1f) - plan.fannedPosOf(c - 1, t, PITCH, 1f);
-                    float right = plan.fannedPosOf(c + 1, t, PITCH, 1f) - plan.fannedPosOf(c, t, PITCH, 1f);
-                    assertTrue("apart, finger " + finger + ", " + cells + " cells: " + left + " / " + right,
-                        Math.min(left, right) >= 0.8f * PITCH);
+                // Every glyph shown whole (standing, or a letter the fan reveals) stands nearly a
+                // pitch from the next one shown whole, from the ☆ to the #.
+                float lastShown = Float.NaN;
+                for (int i = 0; i < COUNT; i++) {
+                    float at = plan.fannedPosOf(i, t, PITCH, 1f);
+                    boolean whole = (i == held || plan.shown(i, t, PITCH, 1f) >= 1f)
+                        && AzFold.edgeFade(at, track, PITCH) >= 1f;
+                    if (!whole) continue;
+                    if (!Float.isNaN(lastShown)) {
+                        assertTrue("apart before " + i + ", finger " + finger + ", " + cells + " cells: "
+                            + (at - lastShown), at - lastShown >= 0.8f * PITCH);
+                    }
+                    lastShown = at;
                 }
             }
         }
