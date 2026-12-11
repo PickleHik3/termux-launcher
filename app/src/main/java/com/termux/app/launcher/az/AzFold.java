@@ -39,8 +39,12 @@ public final class AzFold {
 
     /** The gap, in pitches, from which a folded letter the fan reaches shows whole. */
     public static final float PARTED = 0.8f;
-    /** The gap, in pitches, under which a folded letter stays hidden. */
-    static final float UNPARTED = 0.5f;
+    /**
+     * The gap, in pitches, under which a folded letter stays hidden: a capital is about this wide,
+     * so a letter fading in never touches the one beside it (pong 2026-12-12: at A, a fading E
+     * was drawn into F at half a pitch).
+     */
+    static final float UNPARTED = 0.7f;
 
     private AzFold() {}
 
@@ -233,6 +237,24 @@ public final class AzFold {
             if (next < mStands.length)
                 fade = Math.min(fade, edgeFade(fannedPosOf(next, finger, pitchPx, strength), mTrack, pitchPx));
             return fade;
+        }
+
+        /**
+         * How much of the dot after standing glyph {@code index} is drawn while a finger is on
+         * {@code finger}, 0 to 1. The dot stands for the hidden letters up to the next standing
+         * glyph, so it gives way as the fan reaches it and as any of those letters shows: it is
+         * never drawn among letters the fan has parted (pong 2026-12-12, a faint dot left between
+         * C and D with the thumb on A). It also leaves the item's ends with its letters
+         * ({@link #dotFade}).
+         */
+        public float dotShown(int index, float finger, float pitchPx, float strength) {
+            float dot = dotAlong(index);
+            if (Float.isNaN(dot)) return 0f;
+            float s = Math.max(0f, Math.min(1f, strength));
+            float shown = reveal(indexOf(dot) - finger) * s;
+            for (int j = index + 1; j < mStands.length && !mStands[j]; j++)
+                shown = Math.max(shown, shown(j, finger, pitchPx, s));
+            return Math.min(1f - shown, dotFade(index, finger, pitchPx, s));
         }
 
         /** {@link #fannedPosOf} for any resting place along the track, px (a dot's). */
