@@ -19,27 +19,33 @@ import java.util.TreeSet;
  * every layout that passes {@link DockLimits#check(DockLayouts)}.
  *
  * <pre>
- * bar.terminal.cells      = 10
- * bar.terminal.row_height = 44
  * bar.terminal.keyboard   = steady
- * bar.terminal.row.1      = chip*2 (new mouse) . . . . (navigation search)
+ * bar.terminal.row.1      = chip*20% (new*10% mouse*10%) .*30% (navigation*10% search*10%)
  * bar.terminal.row.1.show = always, every page
  * bar.terminal.row.2      = esc tab ctrl+c . left down up right . enter
  * bar.terminal.row.2.show = keyboard down
  * bar.terminal.row.2.page.2 = f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
- * bar.home.row.1          = apps*6x2 search
- * bar.home.row.1.line.2   = . . . . . . menu
+ * bar.home.row.1          = apps*60%x2 search*10%
+ * bar.home.row.1.line.2   = .*60% menu*10%
  * bar.linux_apps          = follow
  * bar.button.gs           = type "git status" enter, up: type "git stash" enter, label "gs"
  * </pre>
  *
- * <p>In a row line {@code .} is an empty cell, {@code *n} a width in cells ({@code *nxh} also a
- * height of h lines), parentheses a group around the cells they hold ({@code )xh} when it is h
- * lines tall, its lower lines written as they are), {@code divider} a divider before the next cell,
- * and tokens are separated by spaces. A row is a band of
- * lines (spec "Rows × columns and tall items"): its line is the first, {@code .line.2} on the
- * second, and so on for each page; a cell under a taller item from a line above is written
- * {@code .}. A row with no {@code .line.} lines is one line tall, as every row was before. A token is resolved in this order: a block name; a name defined by
+ * <p>A line is {@link DockLayout#UNITS} across (spec {@code dock-canvas-2026-12-11}). In a row line
+ * {@code *w%} is a width as a percent of the line, at most two decimals ({@code *w%xh} also a
+ * height of h lines), {@code .} empty room, parentheses a group around what they hold ({@code )xh}
+ * when it is h lines tall, its lower lines written as they are), {@code divider} a divider before
+ * what follows, and tokens are separated by spaces. Tokens with no width share the room the widths
+ * leave, evenly, so {@code esc tab ctrl+c} fills its line; the writer leaves the widths out only
+ * when a line's tokens are one width and fill it. A row is a band of lines (spec "Rows × columns and
+ * tall items"): its line is the first, {@code .line.2} on the second, and so on for each page; room
+ * under a taller item from a line above is written {@code .}. A row with no {@code .line.} lines is
+ * one line tall.
+ *
+ * <p>A layout with a {@code .cells} or {@code .row_height} line is the form from before the canvas
+ * (format 3): its row lines count in cells of a line {@code .cells} across (10 when only the row
+ * height is written), {@code *n} a width in cells and {@code .} one empty cell, and it is read onto
+ * units ({@link DockCellLayouts}). The writer writes only the canvas form. A token is resolved in this order: a block name; a name defined by
  * {@code bar.button.<name>}; a modifier; an action id ({@code new}, {@code mouse} and {@code menu}
  * stand for {@code new_terminal}, {@code mouse_mode} and {@code window_menu}); {@code app:<package>};
  * {@code field}; else a key or a {@code +} combination. An action beyond the built-in tools is written
@@ -129,6 +135,7 @@ public final class DockLayoutText {
     private static final String FOLLOW_TERMINAL = "follow terminal";
     private static final String EMPTY_CELL = ".";
     private static final char WIDTH_MARK = '*';
+    private static final char PERCENT = '%';
     /** The word for a divider in a row line: it stands before the next cell and takes none. */
     private static final String DIVIDER = "divider";
     private static final char PILL_OPEN = '(';
@@ -213,8 +220,6 @@ public final class DockLayoutText {
                 continue;
             }
             DockLayout layout = layouts.of(kind);
-            out.put(prefix + CELLS, String.valueOf(layout.cells()));
-            out.put(prefix + ROW_HEIGHT, String.valueOf(layout.rowHeightDp()));
             if (layout.steady()) out.put(prefix + KEYBOARD, STEADY);
             int number = FIRST_ROW_NUMBER;
             for (int r = 0; r < layout.rows().size(); r++) {
@@ -263,54 +268,109 @@ public final class DockLayoutText {
     }
 
     /**
-     * One line of a page, cell by cell: its items, an empty cell where none starts, a group that
-     * starts on this line around the cells it covers (with its height when it is taller than a
-     * line), and a divider before the cell it stands before.
+     * One line of a page, left to right: its items, empty room where none stands, a group that
+     * starts on this line around what it holds (with its height when it is taller than a line), and
+     * a divider before what it stands before. Widths are left out when every token is one width and
+     * the tokens fill the line.
      */
     @NonNull
     private static String formatPage(@NonNull List<DockItem> items, @NonNull DockTrim trim, int line,
                                      @NonNull Set<String> defined, @Nullable Names names) {
-        StringBuilder sb = new StringBuilder();
+        List<String> words = new ArrayList<>();
+        List<Integer> widths = new ArrayList<>();
+        List<Integer> heights = new ArrayList<>();
         int last = 0;
         for (DockItem item : items) if (item.line() == line) last = Math.max(last, item.end());
         for (DockGroup group : trim.groups()) if (group.line() == line) last = Math.max(last, group.end());
-        for (DockDivider divider : trim.dividers()) if (divider.line() == line) last = Math.max(last, divider.cell() + 1);
+        int lastDivider = -1;
+        for (DockDivider divider : trim.dividers()) if (divider.line() == line) lastDivider = Math.max(lastDivider, divider.cell());
+        last = Math.max(last, lastDivider);
         DockGroup open = null;
-        int cell = 0;
-        while (cell < last) {
-            if (trim.hasDivider(line, cell)) {
-                separate(sb);
-                sb.append(DIVIDER);
+        int at = 0;
+        while (at < last || at == lastDivider) {
+            if (open != null && at >= open.end()) {
+                words.add(open.lines() > 1 ? PILL_CLOSE + "" + HEIGHT_MARK + open.lines() : String.valueOf(PILL_CLOSE));
+                widths.add(-1);
+                heights.add(1);
+                open = null;
             }
+            if (trim.hasDivider(line, at)) {
+                words.add(DIVIDER);
+                widths.add(-1);
+                heights.add(1);
+            }
+            if (at >= last) break;
             if (open == null) {
-                for (DockGroup group : trim.groups()) if (group.line() == line && group.first() == cell) open = group;
+                for (DockGroup group : trim.groups()) if (group.line() == line && group.first() == at) open = group;
                 if (open != null) {
-                    separate(sb);
-                    sb.append(PILL_OPEN);
+                    words.add(String.valueOf(PILL_OPEN));
+                    widths.add(-1);
+                    heights.add(1);
                 }
             }
             DockItem item = null;
-            for (DockItem each : items) if (each.line() == line && each.first() == cell) item = each;
-            separate(sb);
-            if (item == null) {
-                sb.append(EMPTY_CELL);
-                cell++;
-            } else {
-                sb.append(tokenOf(item, defined, names));
-                if (item.height() > 1) {
-                    sb.append(WIDTH_MARK).append(item.width()).append(HEIGHT_MARK).append(item.height());
-                } else if (item.width() > 1) {
-                    sb.append(WIDTH_MARK).append(item.width());
-                }
-                cell = Math.max(cell + 1, item.end());
+            for (DockItem each : items) if (each.line() == line && each.first() == at) item = each;
+            if (item != null) {
+                words.add(tokenOf(item, defined, names));
+                widths.add(item.width());
+                heights.add(item.height());
+                at = Math.max(at + 1, item.end());
+                continue;
             }
-            if (open != null && cell >= open.end()) {
-                sb.append(PILL_CLOSE);
-                if (open.lines() > 1) sb.append(HEIGHT_MARK).append(open.lines());
-                open = null;
+            // Empty room up to whatever comes next: an item, a group's edge or a divider.
+            int next = last;
+            for (DockItem each : items) if (each.line() == line && each.first() > at) next = Math.min(next, each.first());
+            for (DockGroup group : trim.groups()) {
+                if (group.line() != line) continue;
+                if (group.first() > at) next = Math.min(next, group.first());
+                if (group.end() > at) next = Math.min(next, group.end());
             }
+            for (DockDivider divider : trim.dividers()) {
+                if (divider.line() == line && divider.cell() > at) next = Math.min(next, divider.cell());
+            }
+            words.add(EMPTY_CELL);
+            widths.add(next - at);
+            heights.add(1);
+            at = next;
+        }
+        if (open != null) {
+            words.add(open.lines() > 1 ? PILL_CLOSE + "" + HEIGHT_MARK + open.lines() : String.valueOf(PILL_CLOSE));
+            widths.add(-1);
+            heights.add(1);
+        }
+        // Widths go unwritten when every token is one width, none is taller, and they fill the line.
+        int width = -1;
+        int sum = 0;
+        boolean bare = true;
+        for (int i = 0; i < words.size(); i++) {
+            if (widths.get(i) < 0) continue;
+            if (heights.get(i) > 1 || (width >= 0 && widths.get(i) != width)) bare = false;
+            width = widths.get(i);
+            sum += widths.get(i);
+        }
+        bare &= sum == DockLayout.UNITS;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < words.size(); i++) {
+            String word = words.get(i);
+            if (word.charAt(0) != PILL_CLOSE) separate(sb);
+            sb.append(word);
+            if (widths.get(i) < 0 || bare) continue;
+            sb.append(WIDTH_MARK).append(percentOf(widths.get(i))).append(PERCENT);
+            if (heights.get(i) > 1) sb.append(HEIGHT_MARK).append(heights.get(i));
         }
         return sb.toString();
+    }
+
+    /** {@code units} as a percent of the line, at most two decimals: enough to read back to the same unit. */
+    @NonNull
+    static String percentOf(int units) {
+        return new java.math.BigDecimal(units * 100L).divide(new java.math.BigDecimal(DockLayout.UNITS), 2,
+            java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /** {@code percent} of the line in units, rounded to the nearest. */
+    static int unitsOf(double percent) {
+        return (int) Math.round(percent * DockLayout.UNITS / 100d);
     }
 
     private static void separate(@NonNull StringBuilder sb) {
@@ -434,6 +494,27 @@ public final class DockLayoutText {
     }
 
     /** One reading of the lines: what has been used, what is defined, what went wrong. */
+    /** The most cells across the old form had. */
+    private static final int MOST_OLD_CELLS = 12;
+
+    /** The steps a layout's row lines count in: units, or cells for the old form. */
+    private static final class Grid {
+        /** How many steps a line is across. */
+        final int across;
+        /** Whether the steps are the old form's cells. */
+        final boolean old;
+
+        Grid(int across, boolean old) {
+            this.across = across;
+            this.old = old;
+        }
+
+        /** A least width given in units, in this grid's steps: rounded up, so a cell layout keeps it. */
+        int leastOf(int units) {
+            return old ? (int) Math.ceil((double) units * across / DockLayout.UNITS) : units;
+        }
+    }
+
     private static final class Reader {
         private final Map<String, String> mLines;
         @Nullable private final DockLayouts mFallback;
@@ -532,24 +613,32 @@ public final class DockLayoutText {
                 problem(prefix, "Missing: there are no lines for this layout.");
                 return null;
             }
-            int cells = readNumber(prefix + CELLS, DockLayout.DEFAULT_CELLS);
-            int height = readNumber(prefix + ROW_HEIGHT, DockLayout.DEFAULT_ROW_HEIGHT_DP);
+            // A cells or row height line marks the form from before the canvas: its rows count in cells.
+            boolean old = mLines.containsKey(prefix + CELLS) || mLines.containsKey(prefix + ROW_HEIGHT);
+            int cells = old ? readNumber(prefix + CELLS, DockCellLayouts.SHIPPED_CELLS) : DockLayout.UNITS;
+            if (mLines.containsKey(prefix + ROW_HEIGHT)) valueOf(prefix + ROW_HEIGHT);
+            if (old && (cells < 1 || cells > MOST_OLD_CELLS)) {
+                problem(prefix + CELLS, "The cells across must be from 1 to " + MOST_OLD_CELLS + ".");
+                return null;
+            }
+            Grid grid = new Grid(cells, old);
             List<DockRow> rows = new ArrayList<>();
             for (int n = FIRST_ROW_NUMBER; mLines.containsKey(prefix + ROW + n); n++) {
-                DockRow row = readRow(prefix + ROW + n, cells);
+                DockRow row = readRow(prefix + ROW + n, grid);
                 if (row != null) rows.add(row);
             }
             if (mLines.containsKey(prefix + TOP)) {
                 int[] lines = {1};
                 List<DockTrim> trims = new ArrayList<>();
-                List<DockItem> top = readPage(prefix + TOP, cells, lines, trims);
+                List<DockItem> top = readPage(prefix + TOP, grid, lines, trims);
                 if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, 1));
             }
             String keyboard = mLines.get(prefix + KEYBOARD);
             if (keyboard != null) mUsed.add(prefix + KEYBOARD);
             boolean steady = keyboard != null && STEADY.equals(keyboard.trim().toLowerCase(java.util.Locale.ROOT));
             if (keyboard != null && !steady) problem(prefix + KEYBOARD, "Expected \"steady\" or no line.");
-            return new DockLayout(cells, height, rows, steady);
+            DockLayout read = new DockLayout(rows, steady);
+            return old ? DockCellLayouts.toUnits(read, cells) : read;
         }
 
         private int readNumber(@NonNull String key, int fallback) {
@@ -564,15 +653,15 @@ public final class DockLayoutText {
         }
 
         @Nullable
-        private DockRow readRow(@NonNull String key, int cells) {
+        private DockRow readRow(@NonNull String key, @NonNull Grid grid) {
             List<List<DockItem>> pages = new ArrayList<>();
             int[] lines = {1};
             List<DockTrim> trims = new ArrayList<>();
-            List<DockItem> first = readPage(key, cells, lines, trims);
+            List<DockItem> first = readPage(key, grid, lines, trims);
             boolean ok = first != null;
             pages.add(ok ? first : Collections.<DockItem>emptyList());
             for (int n = SECOND_PAGE_NUMBER; mLines.containsKey(key + PAGE + n); n++) {
-                List<DockItem> page = readPage(key + PAGE + n, cells, lines, trims);
+                List<DockItem> page = readPage(key + PAGE + n, grid, lines, trims);
                 ok &= page != null;
                 pages.add(page != null ? page : Collections.<DockItem>emptyList());
             }
@@ -608,12 +697,13 @@ public final class DockLayoutText {
          * drawn folded at its width. Either way the layout loads.
          */
         @NonNull
-        private static List<DockItem> widenAz(@NonNull List<DockItem> page, int cells) {
+        private static List<DockItem> widenAz(@NonNull List<DockItem> page, @NonNull Grid grid) {
+            int least = grid.leastOf(DockBlock.AZ.leastWidth());
             for (int i = 0; i < page.size(); i++) {
                 DockItem item = page.get(i);
-                if (item.block() != DockBlock.AZ || item.width() >= DockBlock.AZ.minCells()) continue;
-                DockItem wide = item.withWidth(DockBlock.AZ.minCells());
-                if (wide.end() > cells) wide = wide.withFirst(cells - wide.width());
+                if (item.block() != DockBlock.AZ || item.width() >= least) continue;
+                DockItem wide = item.withWidth(least);
+                if (wide.end() > grid.across) wide = wide.withFirst(grid.across - wide.width());
                 boolean free = wide.first() >= 0;
                 for (int j = 0; free && j < page.size(); j++) if (j != i && wide.overlaps(page.get(j))) free = false;
                 if (free) page.set(i, wide);
@@ -626,44 +716,83 @@ public final class DockLayoutText {
          * {@code lines[0]} to the page's line count; null with the problems noted.
          */
         @Nullable
-        private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines,
+        private List<DockItem> readPage(@NonNull String key, @NonNull Grid grid, @NonNull int[] lines,
                                         @NonNull List<DockTrim> trims) {
             List<DockGroup> groups = new ArrayList<>();
             List<DockDivider> dividers = new ArrayList<>();
-            List<DockItem> items = readItems(key, valueOf(key), cells, 0, groups, dividers);
+            List<DockItem> items = readItems(key, valueOf(key), grid, 0, groups, dividers);
             boolean ok = items != null;
             List<DockItem> page = new ArrayList<>(ok ? items : Collections.<DockItem>emptyList());
             int line = 1;
             for (int n = SECOND_LINE_NUMBER; mLines.containsKey(key + LINE + n); n++, line++) {
-                List<DockItem> more = readItems(key + LINE + n, valueOf(key + LINE + n), cells, line, groups, dividers);
+                List<DockItem> more = readItems(key + LINE + n, valueOf(key + LINE + n), grid, line, groups, dividers);
                 ok &= more != null;
                 if (more != null) page.addAll(more);
             }
             lines[0] = Math.max(lines[0], line);
             trims.add(DockTrim.of(groups, dividers));
-            return ok ? widenAz(page, cells) : null;
+            return ok ? widenAz(page, grid) : null;
         }
 
         /**
          * The items of one page line, or null with the problems noted; the groups its parentheses
-         * make and its dividers go to {@code groups} and {@code dividers}.
+         * make and its dividers go to {@code groups} and {@code dividers}. Positions are in
+         * {@code grid}'s steps: units, or cells for the old form.
          */
         @Nullable
-        private List<DockItem> readItems(@NonNull String key, @NonNull String text, int cells, int line,
+        private List<DockItem> readItems(@NonNull String key, @NonNull String text, @NonNull Grid grid, int line,
                                          @NonNull List<DockGroup> groups, @NonNull List<DockDivider> dividers) {
-            List<DockItem> items = new ArrayList<>();
+            // First the words and their widths; then the room the widths leave is shared out.
+            List<String> tokens = tokenize(text);
+            int[] widths = new int[tokens.size()];
+            int[] heights = new int[tokens.size()];
+            String[] names = new String[tokens.size()];
             boolean ok = true;
-            int cell = 0;
+            long fixed = 0;
+            int sharing = 0;
+            for (int t = 0; t < tokens.size(); t++) {
+                String token = tokens.get(t);
+                widths[t] = -1;
+                heights[t] = 1;
+                if (isPill(token) || isDivider(token)) continue;
+                names[t] = token;
+                int star = token.lastIndexOf(WIDTH_MARK);
+                if (star > 0) {
+                    names[t] = token.substring(0, star);
+                    if (!readSize(key, token, token.substring(star + 1), grid, widths, heights, t)) {
+                        ok = false;
+                        continue;
+                    }
+                }
+                if (widths[t] < 0) {
+                    if (grid.old) widths[t] = 1;
+                    else sharing++;
+                } else {
+                    fixed += widths[t];
+                }
+            }
+            if (!ok) return null;
+            long room = grid.across - fixed;
+            if (!grid.old && sharing > 0 && room < sharing) {
+                problem(key, "The widths leave no room for the words without one: give them widths too.");
+                return null;
+            }
+            int shared = 0;
+            List<DockItem> items = new ArrayList<>();
+            int at = 0;
             int open = -1;
-            for (String token : tokenize(text)) {
+            for (int t = 0; t < tokens.size(); t++) {
+                String token = tokens.get(t);
                 if (token.length() == 1 && token.charAt(0) == PILL_OPEN) {
                     if (open >= 0) {
                         problem(key, "A group cannot hold another group.");
                         ok = false;
                     } else {
-                        open = cell;
+                        open = at;
                     }
-                } else if (token.charAt(0) == PILL_CLOSE) {
+                    continue;
+                }
+                if (token.charAt(0) == PILL_CLOSE) {
                     int tall = 1;
                     if (token.length() > 1) {
                         try {
@@ -675,34 +804,45 @@ public final class DockLayoutText {
                     if (open < 0) {
                         problem(key, "A ) closes a group that was not opened.");
                         ok = false;
-                    } else if (cell == open) {
-                        problem(key, "A group holds at least one cell.");
+                    } else if (at == open) {
+                        problem(key, "A group holds at least one item.");
                         ok = false;
                     } else if (tall < 1) {
                         problem(key, "After a ) write x and how many rows tall the group is, such as )x2.");
                         ok = false;
                     } else {
-                        groups.add(new DockGroup(line, open, tall, cell - open));
+                        groups.add(new DockGroup(line, open, tall, at - open));
                     }
                     open = -1;
-                } else if (EMPTY_CELL.equals(token)) {
-                    if (cell >= cells) {
-                        problem(key, "There are more cells than the " + cells + " across: remove the empty cells past the last.");
+                    continue;
+                }
+                if (isDivider(token)) {
+                    dividers.add(new DockDivider(line, at));
+                    continue;
+                }
+                int width = widths[t];
+                if (width < 0) {
+                    // An even share of the room left: the k-th of n gets the room between k/n and (k+1)/n.
+                    width = (int) ((shared + 1) * room / sharing - shared * room / sharing);
+                    shared++;
+                }
+                if (EMPTY_CELL.equals(names[t])) {
+                    if (at + width > grid.across) {
+                        problem(key, grid.old
+                            ? "There are more cells than the " + grid.across + " across: remove the empty cells past the last."
+                            : "The line is fuller than its width: take some room away.");
                         ok = false;
                     }
-                    cell++;
-                } else if (DIVIDER.equals(token.toLowerCase(Locale.ROOT)) && !mDefined.containsKey(DIVIDER)) {
-                    // A button a user named "divider" before the word meant one keeps the word.
-                    dividers.add(new DockDivider(line, cell));
+                    at += width;
+                    continue;
+                }
+                DockItem item = readItem(key, names[t], at, width, heights[t]);
+                if (item == null) {
+                    ok = false;
                 } else {
-                    DockItem item = readItem(key, token, cell);
-                    if (item == null) {
-                        ok = false;
-                    } else {
-                        if (line > 0) item = item.withLine(line);
-                        items.add(item);
-                        cell = item.end();
-                    }
+                    if (line > 0) item = item.withLine(line);
+                    items.add(item);
+                    at = item.end();
                 }
             }
             if (open >= 0) {
@@ -712,40 +852,68 @@ public final class DockLayoutText {
             return ok ? items : null;
         }
 
+        private static boolean isPill(@NonNull String token) {
+            return (token.length() == 1 && token.charAt(0) == PILL_OPEN) || token.charAt(0) == PILL_CLOSE;
+        }
+
+        private boolean isDivider(@NonNull String token) {
+            // A button a user named "divider" before the word meant one keeps the word.
+            return DIVIDER.equals(token.toLowerCase(Locale.ROOT)) && !mDefined.containsKey(DIVIDER);
+        }
+
+        /**
+         * Reads the size after a token's {@code *} into {@code widths[t]} and {@code heights[t]}: a
+         * percent of the line ({@code 20%}, {@code 20%x2}), or for the old form a count of cells
+         * ({@code 2}, {@code 4x2}). False with the problem noted.
+         */
+        private boolean readSize(@NonNull String key, @NonNull String token, @NonNull String size, @NonNull Grid grid,
+                                 @NonNull int[] widths, @NonNull int[] heights, int t) {
+            String width = size;
+            String tall = null;
+            int by = size.indexOf(HEIGHT_MARK);
+            if (by >= 0) {
+                tall = size.substring(by + 1);
+                width = size.substring(0, by);
+            }
+            if (tall != null && (!isDigits(tall) || parseCount(tall) < 1)) {
+                problem(key, "\"" + token + "\": a height is a number of rows, at least 1, such as apps*60%x2.");
+                return false;
+            }
+            heights[t] = tall == null ? 1 : parseCount(tall);
+            if (grid.old) {
+                if (!isDigits(width) || parseCount(width) < 1) {
+                    problem(key, "\"" + token + "\": a width is a number of cells, at least 1.");
+                    return false;
+                }
+                widths[t] = parseCount(width);
+                return true;
+            }
+            double percent = -1;
+            if (width.length() > 1 && width.charAt(width.length() - 1) == PERCENT) {
+                String number = width.substring(0, width.length() - 1);
+                if (number.matches("\\d{1,3}(\\.\\d{1,2})?")) percent = Double.parseDouble(number);
+            }
+            if (!(percent > 0) || percent > 100) {
+                problem(key, "\"" + token + "\": write a width as a percent of the line, like chip*20%, or with a"
+                    + " height in rows, like apps*60%x2.");
+                return false;
+            }
+            widths[t] = Math.max(1, unitsOf(percent));
+            return true;
+        }
+
         @Nullable
-        private DockItem readItem(@NonNull String key, @NonNull String token, int cell) {
-            int width = 1;
-            int height = 1;
-            String name = token;
-            int star = token.lastIndexOf(WIDTH_MARK);
-            if (star >= 0) {
-                String digits = token.substring(star + 1);
-                String tall = null;
-                int by = digits.indexOf(HEIGHT_MARK);
-                if (by >= 0) {
-                    tall = digits.substring(by + 1);
-                    digits = digits.substring(0, by);
-                }
-                name = token.substring(0, star);
-                if (name.isEmpty() || name.indexOf(WIDTH_MARK) >= 0 || !isDigits(digits)
-                    || (tall != null && !isDigits(tall))) {
-                    problem(key, "\"" + token + "\": write a width as name*number, like chip*2, or a width and"
-                        + " a height in rows as name*numberxnumber, like apps*4x2.");
-                    return null;
-                }
-                width = parseCount(digits);
-                height = tall == null ? 1 : parseCount(tall);
-                if (width < 1 || height < 1) {
-                    problem(key, "\"" + token + "\": a width is a number of cells and a height a number of rows, at least 1.");
-                    return null;
-                }
+        private DockItem readItem(@NonNull String key, @NonNull String name, int at, int width, int height) {
+            if (name.isEmpty() || name.indexOf(WIDTH_MARK) >= 0) {
+                problem(key, "\"" + name + "\": a name comes before its width, like chip*20%.");
+                return null;
             }
             String lower = name.toLowerCase(Locale.ROOT);
             DockBlock block = DockBlock.ofId(lower);
-            if (block != null) return DockItem.block(block, cell, width).withHeight(height);
+            if (block != null) return DockItem.block(block, at, width).withHeight(height);
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);
-            return button == null ? null : DockItem.button(button, cell, width).withHeight(height);
+            return button == null ? null : DockItem.button(button, at, width).withHeight(height);
         }
 
         private int parseCount(@NonNull String digits) {
@@ -988,11 +1156,6 @@ public final class DockLayoutText {
         private static String idOf(@NonNull DockLimits.Problem found, @NonNull DockLayouts layouts) {
             if (found.layout() == null) return BUTTON_PREFIX + found.name();
             String prefix = PREFIX + found.layout().id();
-            switch (found.reason()) {
-                case CELLS_OUT_OF_RANGE: return prefix + CELLS;
-                case ROW_HEIGHT_OUT_OF_RANGE: return prefix + ROW_HEIGHT;
-                default: break;
-            }
             if (found.row() < 0) return prefix;
             // Whatever is wrong in the top row is wrong on its own line: it has no number.
             List<DockRow> rows = layouts.of(found.layout()).rows();

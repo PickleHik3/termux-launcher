@@ -44,16 +44,12 @@ public final class DockLayoutExport {
         }
         for (String name : used) append(text, "bar.button." + name, all.get("bar.button." + name));
         String prefix = "bar." + kind.id();
-        // A file is a patch applied line by line to the reader's own Dock: a wider layout widens its
-        // cells before its rows, a narrower one narrows them after (wider rows still stand until
-        // then), and the rows this layout lacks are removed, highest first.
-        boolean wider = layout.cells() >= DockLayout.DEFAULT_CELLS;
-        String cellsId = prefix + ".cells";
+        // A file is a patch applied line by line to the reader's own Dock: the rows this layout
+        // lacks are removed, highest first.
         if (all.containsKey(prefix)) append(text, prefix, all.get(prefix));
-        if (!linked && wider) append(text, cellsId, all.get(cellsId));
         for (Map.Entry<String, String> entry : all.entrySet()) {
             String id = entry.getKey();
-            if (id.equals(prefix) || id.equals(cellsId) || !id.startsWith(prefix + ".")) continue;
+            if (id.equals(prefix) || !id.startsWith(prefix + ".")) continue;
             append(text, id, entry.getValue());
         }
         if (!linked) {
@@ -72,7 +68,6 @@ public final class DockLayoutExport {
             for (int row = SURPLUS_ROWS; row > rows.size(); row--) {
                 append(text, prefix + ".row." + row, DEFAULT);
             }
-            if (!wider) append(text, cellsId, all.get(cellsId));
         }
         return text.toString();
     }

@@ -49,7 +49,7 @@ public class DockBlockKindsTest {
             assertEquals("two kinds share the name " + name, null, before);
             before = glyphs.put(block.glyphRes(), block);
             assertEquals(block + " wears " + before + "'s glyph", null, before);
-            assertTrue(block + " least width", block.minCells() >= 1 && block.addCells() >= block.minCells());
+            assertTrue(block + " least width", block.leastWidth() >= 1 && block.addWidth() >= block.leastWidth());
         }
     }
 

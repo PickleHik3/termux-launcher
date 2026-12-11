@@ -96,7 +96,6 @@ public final class DockExtraKeysImport {
         Map<String, DockButton> defined = new LinkedHashMap<>(current.buttons());
         int[] added = {0};
         DockLayout terminal = current.of(DockLayoutKind.TERMINAL);
-        int cells = Math.max(1, terminal.cells());
 
         // Each old page's rows, converted: every row a list of buttons in order.
         List<List<List<DockButton>>> pages = new ArrayList<>();
@@ -120,7 +119,7 @@ public final class DockExtraKeysImport {
                 List<List<List<DockItem>>> segmented = new ArrayList<>();
                 int span = 1;
                 for (int i = 0; i < chunk; i++) {
-                    List<List<DockItem>> segments = place(page.get(start + i), cells);
+                    List<List<DockItem>> segments = place(page.get(start + i));
                     segmented.add(segments);
                     span = Math.max(span, segments.size());
                 }
@@ -162,21 +161,20 @@ public final class DockExtraKeysImport {
     }
 
     /**
-     * One old row's buttons placed in pages of {@code cells}: a row that fits spreads its keys
-     * evenly, the odd cell at the end; a longer row fills pages of one-cell keys.
+     * One old row's buttons placed in pages of at most {@link DockCellLayouts#SHIPPED_CELLS} keys:
+     * a row that fits shares the line evenly; a longer row fills pages of keys a shipped key wide.
      */
     @NonNull
-    private static List<List<DockItem>> place(@NonNull List<DockButton> buttons, int cells) {
+    private static List<List<DockItem>> place(@NonNull List<DockButton> buttons) {
+        int most = DockCellLayouts.SHIPPED_CELLS;
         List<List<DockItem>> segments = new ArrayList<>();
-        for (int start = 0; start < buttons.size(); start += cells) {
-            int n = Math.min(cells, buttons.size() - start);
-            int width = buttons.size() <= cells ? cells / n : 1;
-            int leftover = cells - width * n;
-            int cell = leftover / 2;
+        for (int start = 0; start < buttons.size(); start += most) {
+            int n = Math.min(most, buttons.size() - start);
+            int share = buttons.size() <= most ? n : most;
             List<DockItem> items = new ArrayList<>(n);
             for (int i = 0; i < n; i++) {
-                items.add(DockItem.button(buttons.get(start + i), cell, width));
-                cell += width;
+                int first = DockLayout.unitOfCell(i, share);
+                items.add(DockItem.button(buttons.get(start + i), first, DockLayout.unitOfCell(i + 1, share) - first));
             }
             segments.add(items);
         }

@@ -870,16 +870,36 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * A dot's centre (x, then y) for every empty cell of {@code row}, line by line: each in the
-     * middle of its column on its own line, the cell a tap there aims the Add sheet at.
+     * A dot's centre (x, then y) for the free room of {@code row}, line by line: one in the middle of
+     * each standard item's worth of room a free stretch holds (one for a stretch narrower but
+     * still wide enough for a button), where a tap aims the Add sheet.
      */
     static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
+        int least = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        int standard = com.termux.app.controlbar.dock.DockLayout.STANDARD_WIDTH;
         for (int line = 0; line < row.lines; line++) {
             float y = row.lineCenterY(line);
-            for (int c = 0; c < row.cells.size(); c++) {
-                if (row.itemAt(line, c) != null) continue;
-                dots.add(row.cells.get(c).centerX());
-                dots.add(y);
+            int from = 0;
+            while (from < com.termux.app.controlbar.dock.DockLayout.UNITS) {
+                Item at = row.itemAt(line, from);
+                if (at != null) {
+                    from = at.end();
+                    continue;
+                }
+                int to = com.termux.app.controlbar.dock.DockLayout.UNITS;
+                for (Item item : row.items) {
+                    if (line >= item.spot.line && line < item.spot.line + item.height && item.spot.first > from) {
+                        to = Math.min(to, item.spot.first);
+                    }
+                }
+                if (to - from >= least) {
+                    int slots = Math.max(1, (to - from) / standard);
+                    for (int k = 0; k < slots; k++) {
+                        dots.add(row.xOf(from + (int) ((2L * k + 1) * (to - from) / (2L * slots))));
+                        dots.add(y);
+                    }
+                }
+                from = to;
             }
         }
     }
@@ -1500,21 +1520,20 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * The cells {@code first} to {@code first + width - 1} on lines {@code line} to
+     * The units {@code first} to {@code first + width - 1} on lines {@code line} to
      * {@code line + height - 1} of {@code row}: the row's height shared evenly among its lines, as
-     * {@link Row#lineAt} reads it, held inside the row. Null when the cells pass the row.
+     * {@link Row#lineAt} reads it, held inside the row. Null when the units pass the row.
      */
     @VisibleForTesting
     @Nullable
     static RectF span(@NonNull Row row, int first, int width, int line, int height) {
-        if (first < 0 || first + width > row.cells.size() || width < 1) return null;
-        Box from = row.cells.get(first);
-        Box to = row.cells.get(first + width - 1);
+        if (first < 0 || first + width > com.termux.app.controlbar.dock.DockLayout.UNITS || width < 1) return null;
         int lines = row.lines;
         int top = Math.max(0, Math.min(lines - 1, line));
         int end = Math.max(top + 1, Math.min(lines, top + Math.max(1, height)));
-        float tall = from.bottom - from.top;
-        return new RectF(from.left, from.top + tall * top / lines, to.right, from.top + tall * end / lines);
+        float tall = row.bounds.bottom - row.bounds.top;
+        return new RectF(row.xOf(first), row.bounds.top + tall * top / lines, row.xOf(first + width),
+            row.bounds.top + tall * end / lines);
     }
 
     private void finishDrag(@NonNull Target down) {

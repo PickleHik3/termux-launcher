@@ -1641,7 +1641,7 @@ public final class ControlBarView extends View {
         float dy = mStageAt[1] + contentTopPx();
         mStageViewX = mStageAt[0];
         mStageViewY = mStageAt[1];
-        int cells = mButtonRows.cells();
+        int cells = com.termux.app.controlbar.dock.DockLayout.UNITS;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
         for (int i = 0; i < grid.size(); i++) {
@@ -1654,11 +1654,6 @@ public final class ControlBarView extends View {
             // The cells as the row was placed (DockButtonRows.place, placeBlock): the same grid.
             com.termux.app.controlbar.dock.DockGrid cellsGrid =
                 new com.termux.app.controlbar.dock.DockGrid(band.left, band.right, gap, cells);
-            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Box> boxes = new ArrayList<>(cells);
-            for (int c = 0; c < cells; c++) {
-                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(c, 1);
-                boxes.add(stageBox(span.from, band.top, span.to, band.bottom, dx, dy));
-            }
             List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
             // The band's lines, as placeGrid placed them: an item stands in its own lines.
             com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, band.top, band.bottom, gap);
@@ -1673,10 +1668,11 @@ public final class ControlBarView extends View {
                     : stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
                 items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
                     com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
-                    bounds, item.width(), item.height(), drawn, radius));
+                    bounds, item.width(), item.height(), drawn, radius,
+                    com.termux.app.controlbar.dock.edit.DockEdit.leastWidth(item)));
             }
             rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
-                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, boxes, items,
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, items,
                 row.lines()));
         }
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
@@ -1792,7 +1788,7 @@ public final class ControlBarView extends View {
             Math.round(top + dy), Math.round(right + dx), Math.round(bottom + dy));
     }
 
-    /** Whether two geometries answer alike: the card, and every row, cell and item. */
+    /** Whether two geometries answer alike: the card, and every row and item. */
     static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
                                 @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
         if (a == b) return true;
@@ -1801,7 +1797,7 @@ public final class ControlBarView extends View {
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
             if (x.index != y.index || x.page != y.page || x.pageCount != y.pageCount || !x.bounds.equals(y.bounds)
-                || !x.cells.equals(y.cells) || x.items.size() != y.items.size()) {
+                || x.lines != y.lines || x.items.size() != y.items.size()) {
                 return false;
             }
             for (int k = 0; k < x.items.size(); k++) {
@@ -1868,7 +1864,7 @@ public final class ControlBarView extends View {
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         float tool = dp(TOOL_DP);
         com.termux.app.controlbar.dock.DockGrid cellsGrid =
-            new com.termux.app.controlbar.dock.DockGrid(left, right, gap, mButtonRows.cells());
+            new com.termux.app.controlbar.dock.DockGrid(left, right, gap, com.termux.app.controlbar.dock.DockLayout.UNITS);
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
@@ -1900,14 +1896,18 @@ public final class ControlBarView extends View {
             mStatusRun.reset();
             List<com.termux.app.controlbar.dock.DockItem> own = row.itemsOf(0);
             for (com.termux.app.controlbar.dock.DockItem item : own) {
-                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()
+                if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS
                     || item.lineEnd() > row.lines()) {
                     continue;
                 }
-                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
-                // A block stands in its own lines of the band; one line is the whole band.
-                float blockTop = linesGrid.from(item.line());
-                float blockBottom = linesGrid.to(item.line(), item.height());
+                com.termux.app.controlbar.dock.DockGrid.Span room = cellsGrid.span(item);
+                // A block stands in its own lines of the band, its air in from each side of that room
+                // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour.
+                float air = dp(DockButtonRows.ITEM_AIR_DP);
+                com.termux.app.controlbar.dock.DockGrid.Span span =
+                    new com.termux.app.controlbar.dock.DockGrid.Span(room.from + air, Math.max(room.from + air, room.to - air));
+                float blockTop = linesGrid.from(item.line()) + air;
+                float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
                 if (staged && mStatusReserved && item.block().isStatus()) {
                     // Held for the status row while another bar draws it: the cells keep their room
                     // (the stage's rows and drops follow the layout), nothing is drawn in them.
@@ -1928,8 +1928,8 @@ public final class ControlBarView extends View {
                     // row, and the groups on its line wear its height and corner: two capsules
                     // side by side, never touching, never of two heights.
                     float inner = dp(INNER_GAP_DP);
-                    float appsFrom = span.from > left + 0.5f ? span.from + inner : span.from;
-                    float appsTo = span.to < right - 0.5f ? span.to - inner : span.to;
+                    float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
+                    float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                         cardPad, tool, capsule, scale);
                     matchAppsLine(pillsBefore, blockTop, blockBottom);
@@ -1990,11 +1990,11 @@ public final class ControlBarView extends View {
             // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
             com.termux.app.controlbar.dock.DockGrid along =
                 mButtonRows.railGrid(row, page, top, bottom, gap, dp(RAIL_CELL_MIN_DP));
-            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(RAIL_CELL_MIN_DP),
+            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(DockButtonRows.ITEM_AIR_DP), dp(RAIL_CELL_MIN_DP),
                 mButtonItems, mButtonCells, mButtonPills);
             takeToolButtons(placed, mToolCells, mToolOrder, true);
             for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
-                if (!item.isBlock() || item.first() < 0 || item.end() > mButtonRows.cells()) continue;
+                if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS) continue;
                 com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
                 switch (item.block()) {
                     case PLACE:
@@ -2533,14 +2533,16 @@ public final class ControlBarView extends View {
             int last = DockPages.lastPlaced(mDockPage, mDockPages);
             for (int page = DockPages.firstPlaced(mDockPage); page <= last; page++) {
                 float off = DockPages.offsetPx(page, mDockPage, right - left);
-                mButtonRows.place(row, page, left + off, right + off, top, bottom, gap, mTurnItems, mTurnCells,
+                mButtonRows.place(row, page, left + off, right + off, top, bottom, gap, dp(DockButtonRows.ITEM_AIR_DP),
+                    mTurnItems, mTurnCells,
                     mTurnPills);
                 mButtonRows.placeDividers(row, page, left + off, right + off, top, bottom, gap,
                     dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mTurnDividers);
             }
             return;
         }
-        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap, mButtonItems,
+        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+            dp(DockButtonRows.ITEM_AIR_DP), mButtonItems,
             mButtonCells, mButtonPills);
         mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
             dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mButtonDividers);

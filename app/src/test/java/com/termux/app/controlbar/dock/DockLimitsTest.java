@@ -345,8 +345,8 @@ public class DockLimitsTest {
         assertEquals("The Pinned apps must be at least 3 cells wide.",
             check(layout(always(block(DockBlock.PINNED_APPS, 0, 1)))).message());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
-        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.minCells());
-        for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.leastWidth());
+        for (DockBlock each : DockBlock.values()) assertTrue(each.leastWidth() >= 1);
     }
 
     @Test

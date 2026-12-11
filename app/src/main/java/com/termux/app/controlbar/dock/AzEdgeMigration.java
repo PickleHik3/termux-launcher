@@ -80,7 +80,7 @@ public final class AzEdgeMigration {
             int end = 0;
             for (int i = 0; i < rows.size(); i++) if (!rows.get(i).isTop()) end = i + 1;
             rows.add(end, DockRow.of(show, true,
-                Collections.singletonList(DockItem.block(DockBlock.AZ, 0, home.cells()))));
+                Collections.singletonList(DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS))));
         }
         return home.withRows(rows);
     }

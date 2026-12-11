@@ -43,7 +43,7 @@ public class DockStoredAzWidthTest {
         DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
             Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells)))));
         DockLayouts loaded = load(DockLayouts.linked(home, DockLayoutDefaults.terminal()), "az*" + cells, "az");
-        assertEquals(DockBlock.AZ.minCells(), azIn(loaded.of(DockLayoutKind.HOME)).width());
+        assertEquals(DockBlock.AZ.leastWidth(), azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 
     @Test

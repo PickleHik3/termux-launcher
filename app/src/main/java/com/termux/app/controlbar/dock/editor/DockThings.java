@@ -712,7 +712,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             overlay.setGroupAim(null, false);
             return;
         }
-        int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, controller.layout().cells() - group.width()));
+        int toFirst = Math.max(0, Math.min(under.cell - mGroupGrabCells, com.termux.app.controlbar.dock.DockLayout.UNITS - group.width()));
         if (row.index == mGroupToRow && mGroupLine[0] == mGroupToLine && toFirst == mGroupToFirst) return;
         mGroupToRow = row.index;
         mGroupToLine = mGroupLine[0];
@@ -1282,41 +1282,16 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public int totalCells() {
+    public int totalRoom() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return 0;
-        return DockBoardMeter.totalCells(controller.layout(), controller.typing());
-    }
-
-    @Override
-    public int cellsAcross() {
-        DockEditorController controller = mController;
-        return controller == null || !controller.isOpen() ? 0 : controller.layout().cells();
-    }
-
-    @Override
-    public int rowsShown() {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return 0;
-        return DockBoardMeter.lines(controller.layout(), controller.typing());
-    }
-
-    @Override
-    public boolean canStepCells(int by) {
-        DockEditorController controller = mController;
-        return controller != null && controller.canStepCells(by);
+        return DockBoardMeter.totalRoom(controller.layout(), controller.typing());
     }
 
     @Override
     public boolean canStepRows(int by) {
         DockEditorController controller = mController;
         return controller != null && controller.canStepRows(by);
-    }
-
-    @Override
-    public void stepCells(int by) {
-        DockEditorController controller = mController;
-        if (controller != null && controller.isOpen()) controller.stepCells(by);
     }
 
     @Override
@@ -1330,26 +1305,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void tapLink() {
         DockEditorController controller = mController;
         if (controller != null && controller.isOpen()) controller.tapLink();
-    }
-
-    @Override
-    public int rowHeightDp() {
-        DockEditorController controller = mController;
-        return controller == null || !controller.isOpen() ? 0 : controller.layout().rowHeightDp();
-    }
-
-    @Override
-    public boolean canStepRowHeight(int by) {
-        int next = rowHeightDp() + by * DockEditorController.ROW_HEIGHT_STEP_DP;
-        return mController != null && mController.isOpen()
-            && next >= com.termux.app.controlbar.dock.DockLayout.MIN_ROW_HEIGHT_DP
-            && next <= com.termux.app.controlbar.dock.DockLayout.MAX_ROW_HEIGHT_DP;
-    }
-
-    @Override
-    public void stepRowHeight(int by) {
-        DockEditorController controller = mController;
-        if (controller != null && controller.isOpen()) controller.stepRowHeight(by);
     }
 
     @Override
@@ -1387,10 +1342,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public int freeCells() {
+    public int freeRoom() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return 0;
-        return DockBoardMeter.freeCells(controller.layout(), controller.typing(), controller.page());
+        return DockBoardMeter.freeRoom(controller.layout(), controller.typing(), controller.page());
     }
 
     /** The last removal notice's action, for a test. */
@@ -1816,19 +1771,19 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     /**
-     * A block's added width, its range from {@link DockBlock#minCells} to {@link DockLimits}; a button
-     * is one cell, always.
+     * An item's added width in units, its range from its least to the whole line, and its lines: a
+     * block's from {@link DockBlock#leastWidth}, a button's from {@link DockLayout#LEAST_WIDTH}.
      */
     @Override
     public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
         DockPickerCatalogue.Entry entry = entryOf(item);
         if (entry == null) return false;
         DockBlock block = blockOf(item);
-        out[0] = block == null ? 1 : block.addCells();
+        out[0] = block == null ? DockEdit.DEFAULT_BUTTON_WIDTH : block.addWidth();
         out[1] = 1;
-        out[2] = block == null ? 1 : com.termux.app.controlbar.dock.DockLayout.MAX_CELLS;
+        out[2] = com.termux.app.controlbar.dock.DockLayout.UNITS;
         out[3] = block == null ? 1 : com.termux.app.controlbar.dock.DockLimits.mostLines(block);
-        out[4] = block == null ? 1 : block.minCells();
+        out[4] = block == null ? com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH : block.leastWidth();
         out[5] = 1;
         return true;
     }
@@ -1845,7 +1800,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockItem old = controller.itemAt(spot);
         if (old == null) return false;
         if (button != null) return true;
-        return block != null && spot.page == 0 && old.width() >= block.minCells();
+        return block != null && spot.page == 0 && old.width() >= block.leastWidth();
     }
 
     @Override

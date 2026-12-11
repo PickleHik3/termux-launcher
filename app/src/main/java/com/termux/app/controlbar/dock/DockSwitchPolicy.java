@@ -101,7 +101,7 @@ public final class DockSwitchPolicy {
         if (rowIndex < 0) return home;
         DockRow row = home.rows().get(rowIndex);
         List<DockItem> page = new ArrayList<>(row.pages().get(0));
-        int cells = home.cells();
+        int width = DockCellLayouts.SHIPPED_KEY_WIDTH;
         DockItem apps = null;
         for (DockItem item : page) if (item.isBlock() && item.block() == DockBlock.PINNED_APPS) apps = item;
         int appsLine = apps == null ? 0 : Math.max(0, Math.min(apps.line(), row.lines() - 1));
@@ -110,12 +110,12 @@ public final class DockSwitchPolicy {
             // The apps' own line first, then every line of the band top to bottom.
             int line = i < 0 ? appsLine : i;
             if (i == appsLine) continue;
-            int slot = DockCells.firstFreeRun(page, cells, 1, line, null);
+            int slot = DockCells.firstFreeRun(page, width, line, null);
             if (slot >= 0) drawer = drawerAt(slot).withLine(line);
         }
         if (drawer == null) {
-            if (apps == null || apps.width() <= DockBlock.PINNED_APPS.minCells()) return home;
-            page.set(page.indexOf(apps), apps.withFirst(apps.first() + 1).withWidth(apps.width() - 1));
+            if (apps == null || apps.width() - width < DockBlock.PINNED_APPS.leastWidth()) return home;
+            page.set(page.indexOf(apps), apps.withFirst(apps.first() + width).withWidth(apps.width() - width));
             drawer = drawerAt(apps.first()).withLine(appsLine);
         }
         page.add(drawer);

@@ -26,8 +26,18 @@ public final class DockLayoutDefaults {
     private static final int TOOL_PILL_CELLS = 3;
     /** A Workspace's window marks beside the place chip, Terminal only (Linux apps gives one to Mouse mode). */
     private static final int MARKS_CELLS = 4;
+    /** The marks' least width in cells ({@link DockBlock#MARKS}'s least). */
+    private static final int MARKS_LEAST_CELLS = DockBlock.MARKS.leastWidth() / DockLayout.LEAST_WIDTH;
+
+    /** The cells the sets are drawn on; each set passes through {@link DockCellLayouts#toUnits} once. */
+    private static final int CELLS = DockCellLayouts.SHIPPED_CELLS;
 
     private DockLayoutDefaults() {}
+
+    @NonNull
+    private static DockLayout units(@NonNull DockLayout cells) {
+        return DockCellLayouts.toUnits(cells, CELLS);
+    }
 
     /**
      * The Home screen set with status in the Dock ({@code statusInDock}) or nowhere: Home from the
@@ -46,13 +56,13 @@ public final class DockLayoutDefaults {
     public static DockLayouts sets(boolean terminalOnly, @NonNull String place, boolean drawerTool,
                                    boolean azCarried) {
         String at = StatusPlacement.of(place);
-        DockLayout home = withStatus(homeRows(drawerTool, azCarried), statusRow(DockLayout.DEFAULT_CELLS).itemsOf(0), at);
+        DockLayout home = withStatus(homeRows(drawerTool, azCarried), statusRowCells(CELLS).itemsOf(0), at);
         // A Workspace's status holds the place and marks only where its Dock row does not.
-        List<DockItem> workspace = terminalOnly ? readings(DockLayout.DEFAULT_CELLS)
-            : statusRow(DockLayout.DEFAULT_CELLS).itemsOf(0);
-        DockLayout terminal = withStatus(terminalOnly ? terminalOnlyRow() : terminal(), workspace, at);
-        DockLayout linux = withStatus(terminalOnly ? terminalOnlyLinuxRow() : linuxApps(), workspace, at);
-        return new DockLayouts(home, terminal, linux, Collections.<String, DockButton>emptyMap());
+        List<DockItem> workspace = terminalOnly ? readings(CELLS)
+            : statusRowCells(CELLS).itemsOf(0);
+        DockLayout terminal = withStatus(terminalOnly ? terminalOnlyRowCells() : terminalCells(), workspace, at);
+        DockLayout linux = withStatus(terminalOnly ? terminalOnlyLinuxRowCells() : linuxAppsCells(), workspace, at);
+        return new DockLayouts(units(home), units(terminal), units(linux), Collections.<String, DockButton>emptyMap());
     }
 
     /**
@@ -61,9 +71,14 @@ public final class DockLayoutDefaults {
      */
     @NonNull
     public static DockLayout terminal() {
+        return units(terminalCells());
+    }
+
+    @NonNull
+    private static DockLayout terminalCells() {
         List<DockItem> items = new ArrayList<>();
         items.add(tool(ControlBarTool.NEW_TERMINAL, 0));
-        int pill = DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS;
+        int pill = CELLS - TOOL_PILL_CELLS;
         items.add(DockItem.block(DockBlock.PINNED_APPS, 1, pill - 1));
         addToolPill(items, pill);
         return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
@@ -72,10 +87,15 @@ public final class DockLayoutDefaults {
     /** The Home screen set's Linux apps: as {@link #terminal}, with Mouse mode after New window. */
     @NonNull
     public static DockLayout linuxApps() {
+        return units(linuxAppsCells());
+    }
+
+    @NonNull
+    private static DockLayout linuxAppsCells() {
         List<DockItem> items = new ArrayList<>();
         items.add(tool(ControlBarTool.NEW_TERMINAL, 0));
         items.add(tool(ControlBarTool.MOUSE_MODE, 1));
-        int pill = DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS;
+        int pill = CELLS - TOOL_PILL_CELLS;
         items.add(DockItem.block(DockBlock.PINNED_APPS, 2, pill - 2));
         addToolPill(items, pill);
         return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
@@ -84,25 +104,35 @@ public final class DockLayoutDefaults {
     /** The Terminal only set's Workspace: the place chip, the window marks, New window, the tool pill. */
     @NonNull
     public static DockLayout terminalOnlyRow() {
+        return units(terminalOnlyRowCells());
+    }
+
+    @NonNull
+    private static DockLayout terminalOnlyRowCells() {
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, MARKS_CELLS));
         items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + MARKS_CELLS));
-        addToolPill(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS);
-        return DockLayout.of(Collections.singletonList(toolRow(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS)));
+        addToolPill(items, CELLS - TOOL_PILL_CELLS);
+        return DockLayout.of(Collections.singletonList(toolRow(items, CELLS - TOOL_PILL_CELLS)));
     }
 
     /** The Terminal only set's Linux apps: as {@link #terminalOnlyRow}, one mark cell given to Mouse mode. */
     @NonNull
     public static DockLayout terminalOnlyLinuxRow() {
+        return units(terminalOnlyLinuxRowCells());
+    }
+
+    @NonNull
+    private static DockLayout terminalOnlyLinuxRowCells() {
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
         int marks = MARKS_CELLS - 1;
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, marks));
         items.add(tool(ControlBarTool.NEW_TERMINAL, CHIP_CELLS + marks));
         items.add(tool(ControlBarTool.MOUSE_MODE, CHIP_CELLS + marks + 1));
-        addToolPill(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS);
-        return DockLayout.of(Collections.singletonList(toolRow(items, DockLayout.DEFAULT_CELLS - TOOL_PILL_CELLS)));
+        addToolPill(items, CELLS - TOOL_PILL_CELLS);
+        return DockLayout.of(Collections.singletonList(toolRow(items, CELLS - TOOL_PILL_CELLS)));
     }
 
     /**
@@ -114,12 +144,12 @@ public final class DockLayoutDefaults {
     @NonNull
     public static DockLayout home(boolean statusInDock, boolean drawerTool, boolean azCarried) {
         DockLayout rows = homeRows(drawerTool, azCarried);
-        return statusInDock ? withStatus(rows, statusRow(rows.cells()).itemsOf(0), StatusPlacement.DOCK) : rows;
+        return units(statusInDock ? withStatus(rows, statusRowCells(CELLS).itemsOf(0), StatusPlacement.DOCK) : rows);
     }
 
     @NonNull
     private static DockLayout homeRows(boolean drawerTool, boolean azCarried) {
-        int cells = DockLayout.DEFAULT_CELLS;
+        int cells = CELLS;
         List<DockRow> rows = new ArrayList<>();
         List<DockItem> apps = new ArrayList<>();
         int first = 0;
@@ -160,10 +190,15 @@ public final class DockLayoutDefaults {
      */
     @NonNull
     public static DockRow statusRow(int cells) {
+        return DockCellLayouts.toUnits(statusRowCells(cells), cells);
+    }
+
+    @NonNull
+    private static DockRow statusRowCells(int cells) {
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.block(DockBlock.PLACE, 0, CHIP_CELLS));
         List<DockBlock> shipped = StatusItems.SHIPPED_READINGS;
-        int readings = Math.max(0, Math.min(shipped.size(), cells - CHIP_CELLS - DockBlock.MARKS.minCells()));
+        int readings = Math.max(0, Math.min(shipped.size(), cells - CHIP_CELLS - MARKS_LEAST_CELLS));
         items.add(DockItem.block(DockBlock.MARKS, CHIP_CELLS, cells - CHIP_CELLS - readings));
         int first = cells - readings;
         for (DockBlock block : shipped.subList(shipped.size() - readings, shipped.size())) {

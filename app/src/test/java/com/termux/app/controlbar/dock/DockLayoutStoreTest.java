@@ -181,7 +181,7 @@ public class DockLayoutStoreTest {
             assertFalse("cells " + cells, DockLimits.check(
                 DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
             for (DockItem item : DockLayoutDefaults.statusRow(cells).itemsOf(0)) {
-                assertTrue("cells " + cells + " " + item, item.width() >= item.block().minCells());
+                assertTrue("cells " + cells + " " + item, item.width() >= item.block().leastWidth());
             }
         }
     }

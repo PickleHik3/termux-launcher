@@ -20,10 +20,8 @@
     <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
     <!-- The context row with something selected. -->
-    <plurals name="dock_editor_cells">
-        <item quantity="one">%d cell</item>
-        <item quantity="other">%d cells</item>
-    </plurals>
+    <!-- An item's width as a share of the Dock's width, e.g. "30% of the width". -->
+    <string name="dock_editor_width_share">%d%% of the width</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -181,8 +179,8 @@
     <string name="dock_refusal_no_page">That page is not there.</string>
     <string name="dock_refusal_no_item">There is nothing in that place.</string>
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
-    <string name="dock_refusal_no_room">No room in this row. Free a cell or use another page.</string>
-    <string name="dock_refusal_no_room_there">No room there. Drop it on free cells, or on something as wide to swap.</string>
+    <string name="dock_refusal_no_room">No room in this row. Make room or use another page.</string>
+    <string name="dock_refusal_no_room_there">No room there. Drop it on free room, or on something as wide to swap.</string>
     <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_editor_step_unavailable">Not available</string>
     <string name="dock_refusal_rows_show_apart">It can grow only into a row with the same Show and page settings.</string>
@@ -195,9 +193,9 @@
     <string name="dock_item_gpu_needs_backend">GPU needs Shizuku or root on this phone</string>
     <string name="dock_refusal_most_rows_tall">This stands at most %1$d rows tall.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>
-    <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
-    <string name="dock_refusal_button_width">A button needs at least one cell.</string>
-    <string name="dock_refusal_row_width">The row has %1$d cells. It cannot be wider.</string>
+    <string name="dock_refusal_block_width">It cannot be narrower.</string>
+    <string name="dock_refusal_button_width">It cannot be narrower.</string>
+    <string name="dock_refusal_row_width">It cannot be wider than the row.</string>
     <string name="dock_refusal_group_two">Drag across two cells or more to make a group.</string>
     <string name="dock_refusal_group_rows">A group\'s rows must show together.</string>
     <string name="dock_refusal_groups_overlap">Groups cannot overlap.</string>
@@ -210,9 +208,6 @@
     <string name="dock_refusal_block_tap">A block has no tap to change.</string>
     <string name="dock_refusal_one_page">A row keeps at least one page.</string>
     <string name="dock_refusal_already_linked">Linux apps already follows Terminal.</string>
-    <string name="dock_refusal_cells_fit">Row %1$d has something that will not fit in %2$d cells. Move or shrink it first.</string>
-    <string name="dock_refusal_cells_range">Cells across go from %1$d to %2$d.</string>
-    <string name="dock_refusal_height_range">Row height goes from %1$d to %2$d dp.</string>
     <string name="dock_refusal_rows_down">At most %1$d rows show with the keyboard down.</string>
     <string name="dock_refusal_rows_typing">At most %1$d rows show while typing.</string>
     <string name="dock_refusal_outside">It does not fit in the row.</string>

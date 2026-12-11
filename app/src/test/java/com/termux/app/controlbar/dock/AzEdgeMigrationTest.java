@@ -90,9 +90,9 @@ public class AzEdgeMigrationTest {
         DockRow first = base.rows().get(0);
         java.util.List<DockItem> items = new ArrayList<>(first.itemsOf(0));
         DockItem free = null;
-        for (int cell = 0; cell + DockBlock.AZ.minCells() <= base.cells() && free == null; cell++) {
-            if (DockCells.firstFreeRun(items, base.cells(), DockBlock.AZ.minCells(), 0, null) == cell) {
-                free = DockItem.block(DockBlock.AZ, cell, DockBlock.AZ.minCells());
+        for (int cell = 0; cell + DockBlock.AZ.leastWidth() <= base.cells() && free == null; cell++) {
+            if (DockCells.firstFreeRun(items, base.cells(), DockBlock.AZ.leastWidth(), 0, null) == cell) {
+                free = DockItem.block(DockBlock.AZ, cell, DockBlock.AZ.leastWidth());
             }
         }
         if (free == null) return; // the shipped Home has no free run in its first row

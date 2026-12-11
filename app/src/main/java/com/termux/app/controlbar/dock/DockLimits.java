@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * What a Dock layout may be (spec "Rows, the grid and pages"): the cells and row height ranges, at
+ * What a Dock layout may be (spec "Rows, the grid and pages"): at
  * most {@link #MAX_ROWS_KEYBOARD_DOWN} counted rows with the keyboard down and
  * {@link #MAX_ROWS_TYPING} while typing (rows are lines: a band of two lines counts as two, a row
  * marked always counts in both, and the A-Z strip is not counted), every item inside the cells and
@@ -39,13 +39,11 @@ public final class DockLimits {
     public enum Reason {
         /** No problem. */
         NONE,
-        CELLS_OUT_OF_RANGE,
-        ROW_HEIGHT_OUT_OF_RANGE,
         /** A row past {@link #MAX_ROWS_KEYBOARD_DOWN} shows with the keyboard down. */
         TOO_MANY_ROWS_KEYBOARD_DOWN,
         /** A row past {@link #MAX_ROWS_TYPING} shows while typing. */
         TOO_MANY_ROWS_TYPING,
-        /** An item is less than one cell wide or one line tall. */
+        /** An item is narrower than its least width or less than one line tall. */
         BAD_WIDTH,
         /** A row is less than one line tall. */
         BAD_LINES,
@@ -164,8 +162,6 @@ public final class DockLimits {
         @Nullable
         public DockRefusal refusal() {
             switch (mReason) {
-                case CELLS_OUT_OF_RANGE: return DockRefusal.CELLS_RANGE;
-                case ROW_HEIGHT_OUT_OF_RANGE: return DockRefusal.HEIGHT_RANGE;
                 case TOO_MANY_ROWS_KEYBOARD_DOWN: return DockRefusal.ROWS_KEYBOARD_DOWN;
                 case TOO_MANY_ROWS_TYPING: return DockRefusal.ROWS_TYPING;
                 case BAD_WIDTH:
@@ -192,17 +188,13 @@ public final class DockLimits {
         @NonNull
         public Object[] args() {
             switch (mReason) {
-                case CELLS_OUT_OF_RANGE:
-                    return new Object[] {DockLayout.MIN_CELLS, DockLayout.MAX_CELLS};
-                case ROW_HEIGHT_OUT_OF_RANGE:
-                    return new Object[] {DockLayout.MIN_ROW_HEIGHT_DP, DockLayout.MAX_ROW_HEIGHT_DP};
                 case TOO_MANY_ROWS_KEYBOARD_DOWN:
                     return new Object[] {MAX_ROWS_KEYBOARD_DOWN};
                 case TOO_MANY_ROWS_TYPING:
                     return new Object[] {MAX_ROWS_TYPING};
                 case BAD_WIDTH: {
                     DockBlock block = DockBlock.ofId(mName);
-                    return block == null ? new Object[0] : new Object[] {blockTitle(mName), block.minCells()};
+                    return block == null ? new Object[0] : new Object[] {blockTitle(mName)};
                 }
                 case ONE_LINE: {
                     int most = mostLinesOf(mName);
@@ -335,13 +327,6 @@ public final class DockLimits {
 
     private static void collect(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
                                 @NonNull List<Problem> out) {
-        if (layout.cells() < DockLayout.MIN_CELLS || layout.cells() > DockLayout.MAX_CELLS) {
-            out.add(new Problem(kind, Reason.CELLS_OUT_OF_RANGE, NONE, NONE, NONE, null));
-        }
-        if (layout.rowHeightDp() < DockLayout.MIN_ROW_HEIGHT_DP
-            || layout.rowHeightDp() > DockLayout.MAX_ROW_HEIGHT_DP) {
-            out.add(new Problem(kind, Reason.ROW_HEIGHT_OUT_OF_RANGE, NONE, NONE, NONE, null));
-        }
         int down = 0;
         int typing = 0;
         int tops = 0;
@@ -372,8 +357,8 @@ public final class DockLimits {
                 }
             }
             for (int p = 0; p < row.pages().size(); p++) {
-                collectPage(layout.cells(), row.lines(), row.pages().get(p), kind, r, p, out);
-                collectTrim(layout.cells(), row, p, kind, r, out);
+                collectPage(DockLayout.UNITS, row.lines(), row.pages().get(p), kind, r, p, out);
+                collectTrim(DockLayout.UNITS, row, p, kind, r, out);
             }
         }
         collectBlocksTwice(layout, kind, out);
@@ -472,7 +457,9 @@ public final class DockLimits {
             DockBlock narrow = item.block();
             if (item.width() < 1 || item.height() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
-            } else if (narrow != null && narrow != DockBlock.AZ && item.width() < narrow.minCells()) {
+            } else if (narrow == null && item.width() < DockLayout.LEAST_WIDTH) {
+                out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
+            } else if (narrow != null && narrow != DockBlock.AZ && item.width() < narrow.leastWidth()) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));

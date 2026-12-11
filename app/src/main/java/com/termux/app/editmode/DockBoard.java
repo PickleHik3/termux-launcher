@@ -70,19 +70,6 @@ public interface DockBoard {
     default void tapLink() {
     }
 
-    /** The rows' height in the layout in front, dp, for the Grid row. */
-    default int rowHeightDp() {
-        return 0;
-    }
-
-    /** Whether the Row height stepper can step by {@code by}. */
-    default boolean canStepRowHeight(int by) {
-        return false;
-    }
-
-    /** One step of the Row height stepper. */
-    default void stepRowHeight(int by) { }
-
     /** The head's Reset: asks, then puts the layout in front back to how the Dock came. */
     default void askReset() {
     }
@@ -141,21 +128,11 @@ public interface DockBoard {
     default void showHelp() {
     }
 
-    /** The board's free cells now (the meter line). */
-    int freeCells();
+    /** The board's free room now, in units: the table refreshes when it changes. */
+    int freeRoom();
 
-    /** Every cell of the rows shown now: the meter's total ("22 of 40 cells used"). */
-    default int totalCells() {
-        return 0;
-    }
-
-    /** The cells across, for Arrange's Cells stepper. */
-    default int cellsAcross() {
-        return 0;
-    }
-
-    /** The lines of the rows shown now, for Arrange's Rows stepper. */
-    default int rowsShown() {
+    /** All the room of the rows shown now, in units. */
+    default int totalRoom() {
         return 0;
     }
 
@@ -164,20 +141,12 @@ public interface DockBoard {
         return 0;
     }
 
-    /** Whether the Cells stepper can step by {@code by}; a step that cannot is refused with its words. */
-    default boolean canStepCells(int by) {
-        return false;
-    }
-
-    /** Whether the Rows stepper can step by {@code by}. */
+    /** Whether the Dock's grip can add ({@code by} 1) or take away ({@code by} -1) a row. */
     default boolean canStepRows(int by) {
         return false;
     }
 
-    /** One step of the Cells stepper: refused with the refusal's words where it cannot. */
-    default void stepCells(int by) { }
-
-    /** One step of the Rows stepper: an empty row at the bottom, or the empty bottom row goes. */
+    /** One step of the Dock's grip: an empty row at the bottom, or the empty bottom row goes. */
     default void stepRows(int by) { }
 
     /** Back's step when the Dock holds it (its picking sheet, a form or a question); false when not. */

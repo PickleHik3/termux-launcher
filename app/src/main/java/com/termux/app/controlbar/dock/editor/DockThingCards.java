@@ -186,17 +186,23 @@ final class DockThingCards {
     private static final int STRIP_NAME_SP = 16;
     private static final float STRIP_SIZE_SCALE = 0.85f;
 
-    /** A block's card: its width in cells (it has no tap to change). */
+    /**
+     * A block's card: its width as a share of the line, stepped a twelfth at a time (the corners
+     * size it freely; the stepper is the way without dragging). It has no tap to change.
+     */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
         LinearLayout column = DockEditorLook.card(context, holder, DockEditorCards.blockName(context, item.block()));
         int width = item.width();
+        int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        int share = Math.round(100f * width / com.termux.app.controlbar.dock.DockLayout.UNITS);
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
-            context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
-            width > item.block().minCells(),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
+            context.getString(R.string.dock_editor_width_share, share),
+            width > item.block().leastWidth(),
+            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(),
+                Math.max(item.block().leastWidth(), width - step))),
+            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + step)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
         if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, column, editMode);
         // On the top row the pins are one line on one page: no A-Z strip, no apps per page, no

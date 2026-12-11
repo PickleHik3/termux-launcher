@@ -109,9 +109,6 @@ public enum DockBlock {
         }
     }
 
-    /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
-    static final int PLACE_ADD_CELLS = 2;
-
     /** Whether a row holding only this block takes a row of the Dock's limit: the A-Z letters' does not. */
     public boolean countsAsRow() {
         return this != AZ;
@@ -128,16 +125,18 @@ public enum DockBlock {
     }
 
     /**
-     * The fewest cells the block is drawn in. The A-Z letters' is the fewest that still hold them
-     * folded ({@link com.termux.app.launcher.az.AzFold#MIN_CELLS}).
+     * The least width the block is drawn in, in units: a twelfth of the line per least cell it had
+     * on the old grid, the narrowest cell that grid had, so every saved layout stays within it. The
+     * A-Z letters' is the least that still holds them folded
+     * ({@link com.termux.app.launcher.az.AzFold#MIN_CELLS}).
      */
-    public int minCells() {
-        return mMinCells;
+    public int leastWidth() {
+        return mMinCells * DockLayout.LEAST_WIDTH;
     }
 
-    /** The width the block takes when it is added: its least, but the place chip gets the wide reel. */
-    public int addCells() {
-        return this == PLACE ? PLACE_ADD_CELLS : mMinCells;
+    /** The width the block takes when it is added, in units: a standard item's, or its least when that is wider. */
+    public int addWidth() {
+        return Math.max(DockLayout.STANDARD_WIDTH, leastWidth());
     }
 
     /**

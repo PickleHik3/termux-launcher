@@ -8,65 +8,53 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One Dock layout: cells across, the height of a button row in dp, and the rows top to bottom.
- * Immutable. A layout with no rows is legal and shows no Dock. What is allowed (the ranges, the row
- * limits, whether the items fit) is {@link DockLimits}'s answer; this class holds what is stored.
+ * One Dock layout: its rows top to bottom and whether it stays steady with the keyboard up.
+ * Immutable. A layout with no rows is legal and shows no Dock. Every line is {@link #UNITS} wide: an
+ * item stands at a first unit and a width in units, so it can be any width (spec
+ * {@code project-docs/active/dock-canvas-2026-12-11.md}); a line's height comes from its items
+ * ({@code DockBands}). What is allowed (the row limits, whether the items fit) is
+ * {@link DockLimits}'s answer; this class holds what is stored.
  */
 public final class DockLayout {
 
-    /** Cells across by default: it lines a Dock key up with a key of the launcher keyboard. */
-    public static final int DEFAULT_CELLS = 10;
-    public static final int MIN_CELLS = 6;
-    public static final int MAX_CELLS = 12;
-
     /**
-     * The height of a row that holds only buttons by default, in dp; the one place to change it after
-     * a design review. A row that holds a block keeps the block's own height, which the view decides
-     * (the shipped Workspace row stays 52 dp).
+     * How many units a line is across. A unit is far under a pixel, so a width reads as free; 2520
+     * is divisible by 6, 7, 8, 9, 10 and 12, so a cell of the old cell grid lands on whole units.
      */
-    public static final int DEFAULT_ROW_HEIGHT_DP = 44;
-    public static final int MIN_ROW_HEIGHT_DP = 36;
-    public static final int MAX_ROW_HEIGHT_DP = 56;
+    public static final int UNITS = 2520;
+    /** A standard item's width in units: a sixth of the line. */
+    public static final int STANDARD_WIDTH = UNITS / 6;
+    /** The least width of a button, and of a block per least cell it had, in units: a twelfth of the line. */
+    public static final int LEAST_WIDTH = UNITS / 12;
 
-    private final int mCells;
-    private final int mRowHeightDp;
     private final List<DockRow> mRows;
     /** The Dock stays as it is with the keyboard down while a keyboard is up ({@link #atRest}). */
     private final boolean mSteady;
 
-    public DockLayout(int cells, int rowHeightDp, @NonNull List<DockRow> rows) {
-        this(cells, rowHeightDp, rows, false);
+    public DockLayout(@NonNull List<DockRow> rows) {
+        this(rows, false);
     }
 
-    public DockLayout(int cells, int rowHeightDp, @NonNull List<DockRow> rows, boolean steady) {
-        mCells = cells;
-        mRowHeightDp = rowHeightDp;
+    public DockLayout(@NonNull List<DockRow> rows, boolean steady) {
         mRows = Collections.unmodifiableList(new ArrayList<>(rows));
         mSteady = steady;
     }
 
-    /** A layout with the default cells and row height. */
+    /** A layout of {@code rows}. */
     @NonNull
     public static DockLayout of(@NonNull List<DockRow> rows) {
-        return new DockLayout(DEFAULT_CELLS, DEFAULT_ROW_HEIGHT_DP, rows);
+        return new DockLayout(rows);
+    }
+
+    /** Unit {@code cell} of a line cut into {@code cells} even cells: where the old cell grid's cell starts. */
+    public static int unitOfCell(int cell, int cells) {
+        return (int) ((long) cell * UNITS / Math.max(1, cells));
     }
 
     /** A layout with no rows: no Dock. */
     @NonNull
     public static DockLayout empty() {
         return of(Collections.<DockRow>emptyList());
-    }
-
-    public int cells() {
-        return mCells;
-    }
-
-    /**
-     * The height in dp of rows that hold only buttons. A row that holds a block ({@link DockRow#holdsBlock})
-     * keeps the block's own height, which the view decides: the shipped Workspace row stays 52 dp.
-     */
-    public int rowHeightDp() {
-        return mRowHeightDp;
     }
 
     /** The rows top to bottom. */
@@ -85,7 +73,7 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withSteady(boolean steady) {
-        return steady == mSteady ? this : new DockLayout(mCells, mRowHeightDp, mRows, steady);
+        return steady == mSteady ? this : new DockLayout(mRows, steady);
     }
 
     /**
@@ -101,7 +89,7 @@ public final class DockLayout {
             if (row.isTop() || row.show() == DockRow.Show.ALWAYS) rows.add(row);
             else if (row.show() == DockRow.Show.KEYBOARD_DOWN) rows.add(row.withShow(DockRow.Show.ALWAYS));
         }
-        return new DockLayout(mCells, mRowHeightDp, rows, true);
+        return new DockLayout(rows, true);
     }
 
     /**
@@ -130,35 +118,24 @@ public final class DockLayout {
     }
 
     @NonNull
-    public DockLayout withCells(int cells) {
-        return new DockLayout(cells, mRowHeightDp, mRows, mSteady);
-    }
-
-    @NonNull
-    public DockLayout withRowHeightDp(int rowHeightDp) {
-        return new DockLayout(mCells, rowHeightDp, mRows, mSteady);
-    }
-
-    @NonNull
     public DockLayout withRows(@NonNull List<DockRow> rows) {
-        return new DockLayout(mCells, mRowHeightDp, rows, mSteady);
+        return new DockLayout(rows, mSteady);
     }
 
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockLayout)) return false;
         DockLayout that = (DockLayout) other;
-        return mCells == that.mCells && mRowHeightDp == that.mRowHeightDp && mRows.equals(that.mRows)
-            && mSteady == that.mSteady;
+        return mRows.equals(that.mRows) && mSteady == that.mSteady;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mCells, mRowHeightDp, mRows, mSteady);
+        return Objects.hash(mRows, mSteady);
     }
 
     @Override
     public String toString() {
-        return "DockLayout{" + mCells + " cells, " + mRowHeightDp + "dp, " + (mSteady ? "steady, " : "") + mRows + "}";
+        return "DockLayout{" + (mSteady ? "steady, " : "") + mRows + "}";
     }
 }

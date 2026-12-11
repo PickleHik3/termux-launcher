@@ -113,7 +113,7 @@ public class DockEditTest {
         DockLayouts next = ok(result);
         DockItem added = items(next, 0, 0).get(3);
         assertEquals(DockBlock.MARKS, added.block());
-        assertEquals(DockBlock.MARKS.minCells(), added.width());
+        assertEquals(DockBlock.MARKS.leastWidth(), added.width());
         assertEquals(2, added.width());
     }
 
@@ -157,7 +157,7 @@ public class DockEditTest {
         assertTrue(row.holds(DockBlock.AZ));
         // It takes the fold's least width, wherever the row has room, beside the row's own items.
         for (DockItem item : row.itemsOf(0)) {
-            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.minCells(), item.width());
+            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.leastWidth(), item.width());
         }
         // The table offers it until the layout holds one.
         assertTrue(DockPickerCatalogue.addable(homeBase().of(H), H, DockBlock.AZ));
@@ -495,7 +495,7 @@ public class DockEditTest {
     public void aBlockResizesFromItsMinimumToTheRow() {
         DockLayouts layouts = base();
         DockEdit.Spot apps = spot(0, 0, 0);
-        DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockBlock.PINNED_APPS.minCells()));
+        DockLayouts narrow = ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, DockBlock.PINNED_APPS.leastWidth()));
         assertEquals(3, narrow.of(DockLayoutKind.HOME).rows().get(0).pages().get(0).get(0).width());
         ok(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 10));
         assertTrue(refused(DockEdit.resize(layouts, DockLayoutKind.HOME, apps, 0, 2)).contains("Pinned apps must be at least 3 cells"));
@@ -681,9 +681,9 @@ public class DockEditTest {
             DockLayouts next = ok(added);
             DockItem item = next.of(kind).rows().get(at).pages().get(0).get(0);
             // Status is added with room for its three pieces; it can still be narrowed to its least.
-            assertEquals(block.toString(), block.addCells(), item.width());
-            if (block.minCells() > 1) {
-                refused(DockEdit.resize(next, kind, added.spot(), item.first(), block.minCells() - 1));
+            assertEquals(block.toString(), block.addWidth(), item.width());
+            if (block.leastWidth() > 1) {
+                refused(DockEdit.resize(next, kind, added.spot(), item.first(), block.leastWidth() - 1));
             }
         }
     }
