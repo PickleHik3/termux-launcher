@@ -71,14 +71,19 @@ public final class AzFold {
 
     /**
      * How much of a glyph drawn at {@code posPx} stands inside a track of {@code trackPx}, 0 to 1:
-     * whole from half a pitch in from either end, none once its centre is half a pitch past it. The
-     * fan pushes the end glyphs off the item; they slide out fading, never clipped mid-glyph.
+     * whole from half a pitch in from either end (where the end glyphs rest), none once its centre
+     * is a quarter pitch in. The fan pushes the end glyphs towards the item's ends; they fade out
+     * before their bodies reach it, so nothing is drawn over what stands beside the item.
      */
     public static float edgeFade(float posPx, float trackPx, float pitchPx) {
         if (!(pitchPx > 0f)) return 1f;
         float inside = Math.min(posPx, trackPx - posPx);
-        return Math.max(0f, Math.min(1f, (inside + pitchPx * 0.5f) / pitchPx));
+        float gone = pitchPx * EDGE_GONE;
+        return Math.max(0f, Math.min(1f, (inside - gone) / (pitchPx * 0.5f - gone)));
     }
+
+    /** How far in from the item's end, in pitches, a glyph pushed towards it has faded out. */
+    static final float EDGE_GONE = 0.25f;
 
     /**
      * The fold of one row of glyphs: which stand at rest, where each stands along the track, and
@@ -211,6 +216,23 @@ public final class AzFold {
             if (index + 1 < mStands.length) gap = Math.min(gap, fannedPosOf(index + 1, finger, pitchPx, s) - at);
             float parted = (gap / pitchPx - UNPARTED) / (PARTED - UNPARTED);
             return reach * Math.max(0f, Math.min(1f, parted));
+        }
+
+        /**
+         * How much of the dot after standing glyph {@code index} shows at the item's ends while a
+         * finger is on {@code finger}: its own {@link #edgeFade}, and no more than the fainter of
+         * the two glyphs it sits between, so it leaves with them.
+         */
+        public float dotFade(int index, float finger, float pitchPx, float strength) {
+            float dot = dotAlong(index);
+            if (Float.isNaN(dot)) return 0f;
+            int next = index + 1;
+            while (next < mStands.length && !mStands[next]) next++;
+            float fade = edgeFade(fannedAt(dot, finger, pitchPx, strength), mTrack, pitchPx);
+            fade = Math.min(fade, edgeFade(fannedPosOf(index, finger, pitchPx, strength), mTrack, pitchPx));
+            if (next < mStands.length)
+                fade = Math.min(fade, edgeFade(fannedPosOf(next, finger, pitchPx, strength), mTrack, pitchPx));
+            return fade;
         }
 
         /** {@link #fannedPosOf} for any resting place along the track, px (a dot's). */
