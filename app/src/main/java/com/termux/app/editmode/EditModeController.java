@@ -4958,7 +4958,8 @@ public final class EditModeController {
     /**
      * The whole height of the card holding the focused field, px, for {@link
      * MiniatureGeometry.Pose#cardTop(MiniatureGeometry.Room, int, int)}; 0 when no field in a card
-     * has focus. The card's chrome around its scroll plus everything the scroll holds.
+     * has focus. The card's chrome around its scroll plus everything the scroll holds; not the
+     * scroll's bottom padding, which keeps the navigation bar clear at rest and none above a keyboard.
      */
     private int focusedCardWholePx(@NonNull FrameLayout overlay) {
         View focus = overlay.findFocus();
@@ -4968,8 +4969,7 @@ public final class EditModeController {
         if (card.getParent() != overlay) return 0;
         ScrollView scroll = firstScroll(card);
         if (scroll == null || scroll.getChildCount() == 0) return 0;
-        return card.getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getChildAt(0).getHeight()
-            + scroll.getPaddingBottom();
+        return card.getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getChildAt(0).getHeight();
     }
 
     @Nullable

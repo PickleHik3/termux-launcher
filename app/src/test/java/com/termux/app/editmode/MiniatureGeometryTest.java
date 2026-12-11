@@ -139,6 +139,20 @@ public class MiniatureGeometryTest {
         }
     }
 
+    /** A card typed into that would stand whole only under the edit bar keeps the least height and scrolls. */
+    @Test
+    public void aCardTypedIntoNeverStandsUnderTheBar() {
+        MiniatureGeometry.Room room = phone();
+        MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, false);
+        int ime = 1100;
+        int underBar = pose.barTop + room.barHeight + dp(MiniatureGeometry.GAP_DP);
+        int bottom = pose.cardBottom(room, ime);
+        int justUnder = bottom - underBar;
+        assertEquals("whole just below the bar", underBar, pose.cardTop(room, ime, justUnder));
+        assertEquals("taller would reach under it: the old rule", pose.cardTop(room, ime),
+            pose.cardTop(room, ime, justUnder + 1));
+    }
+
     @Test
     public void theSystemKeyboardShortensTheCardThenLiftsIt() {
         MiniatureGeometry.Room room = phone();
