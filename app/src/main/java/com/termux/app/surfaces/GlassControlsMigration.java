@@ -35,6 +35,8 @@ import java.util.Map;
  *   <li>Format 2: every Tint amount moves onto the stretched scale ({@link #FORMAT}).</li>
  *   <li>Format 3: the retired Shade's stored value is dropped.</li>
  *   <li>Format 4: Frost, Depth and Shine ({@link GlassLookUpgrade}); never on a fresh install.</li>
+ *   <li>Format 5: Solid is opaque: a look that is the old Solid (92) takes 100
+ *       ({@link GlassLookUpgrade#solidOpaque}); never on a fresh install.</li>
  * </ul>
  *
  * <p>A store that never wrote a tint key read the old default, the full strength; it is pinned
@@ -54,7 +56,8 @@ public final class GlassControlsMigration {
      * A store at 0 takes both in the same edit; the saved Custom look is scaled on read
      * ({@link SurfacePresets#rescaleTintAmounts}) and rewritten. 3 retired Shade: the stored
      * value is removed (every earlier format takes that in the same edit) and the saved Custom
-     * look sheds it on the rewrite ({@link SurfacePresets#RETIRED_SHADE_KEY}).
+     * look sheds it on the rewrite ({@link SurfacePresets#RETIRED_SHADE_KEY}). 4 brought Frost,
+     * Depth and Shine; 5 made Solid opaque.
      */
     static final int FORMAT = 5;
     /** The format that brought Frost, Depth and Shine. */

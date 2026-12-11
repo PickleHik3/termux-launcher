@@ -36,7 +36,8 @@ public final class TerlGlass {
 
     /**
      * The least Blur a floored sheet wears ({@link #resolveFloored}), dp: Frost's Mist stop, a stop
-     * the wallpaper blur cache already holds, so what is behind it turns soft in every Look.
+     * the wallpaper blur cache already holds, so what is behind it turns soft in every Look that
+     * lets anything through; an opaque one (Solid) keeps its own Blur, as nothing shows through it.
      */
     public static final int FLOOR_BLUR_DP =
         com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
@@ -296,9 +297,10 @@ public final class TerlGlass {
      * What the drawer wears: a sheet that carries text over busy content, so the sheets' glass
      * with its Opacity lifted toward the sheets' floor and its Blur toward {@link #FLOOR_BLUR_DP},
      * as far as the worn Look lets the floors lift it ({@link TerlLookStore#floorShare}): whole
-     * under Frosted, Tinted, Solid and Custom, so widgets, terminals and notices behind never read
-     * through; not at all under Clear and Prism, whose transparency it wears. Other sheets use
-     * {@link #resolve}; windows keep their own glass.
+     * under Frosted, Tinted and Custom, so widgets, terminals and notices behind never read
+     * through; not at all under Clear and Prism, whose transparency it wears. Under Solid it is
+     * opaque, a plain sheet with no Blur. Other sheets use {@link #resolve}; windows keep their own
+     * glass.
      */
     @NonNull
     public static Worn resolveFloored(@NonNull TerlLookStore look) {
