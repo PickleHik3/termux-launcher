@@ -1268,6 +1268,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     mMaking = false;
                     mMake = null;
                     mFolders.put(saved, savedChoices);
+                    if (tried != null) mTakenBack.add(tried.getPath());
                     if (mDraft.now() != null) change(DepthDraft.Values.of(true, saved, tried, savedChoices));
                     renderRow();
                     notifyChanged();
@@ -1432,6 +1433,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             return;
         }
         mMadeId = id;
+        // Its layers are the draft's from here: Undo and Redo own them, as for layers taken back.
+        if (mMakeFor != null) mTakenBack.add(mMakeFor.getPath());
         if (choices != null) mFolders.put(id, choices);
         if (mDraft.now() != null) change(DepthDraft.Values.of(true, id, mMakeFor, choices));
         renderRow();

@@ -249,6 +249,8 @@ public final class LayeredPhotoWallpaper {
             ShaderStore.apply(app, prefs, WallpaperMotion.photo());
         }
         remember(prefs, dir.getName());
+        // A photo chosen again takes back the layers set last, not ones made and left.
+        LayeredStore.markSet(dir);
         // Applied again after the making screen changed its front: the held pictures are stale.
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());

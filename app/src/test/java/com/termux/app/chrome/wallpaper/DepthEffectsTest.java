@@ -121,7 +121,10 @@ public class DepthEffectsTest {
         /** The made Layered photo a photo's first byte answers to: the layers saved for it. */
         final java.util.Map<Byte, String> savedByMark = new java.util.HashMap<>();
 
+        @Nullable String lastPrefer;
+
         @Nullable @Override public String saved(@NonNull File photo, @NonNull String prefer) {
+            lastPrefer = prefer;
             try {
                 return savedByMark.get(Files.readAllBytes(photo.toPath())[0]);
             } catch (IOException e) {
@@ -621,6 +624,34 @@ public class DepthEffectsTest {
         drain();
         assertFalse(depth.values().on && "old".equals(depth.values().id));
         assertEquals(0, maker.starts);
+    }
+
+    /** Layers a make gave and Undo took off stay off when an Undo shows the photo again. */
+    @Test public void anUndoneMakeStaysOffWhenAnUndoShowsItsPhotoAgain() throws IOException {
+        File a = photo("a.jpg", (byte) 7);
+        open();
+        makeFor(a, "m1");
+        assertTrue(depth.values().on);
+        // From now the store answers with the made one for this photo.
+        maker.savedByMark.put((byte) 7, "m1");
+        assertTrue(journal.undo());
+        drain();
+        assertFalse(depth.values().on && "m1".equals(depth.values().id));
+        depth.shown(photo("b.jpg", (byte) 8));
+        drain();
+        depth.shown(a);
+        drain();
+        assertFalse("what Undo took off stays off", depth.values().on && "m1".equals(depth.values().id));
+    }
+
+    /** Among several made of one photo, the wallpaper Home has now is the one asked for first. */
+    @Test public void theLookupPrefersTheLayeredPhotoThatIsTheWallpaperNow() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        open();
+        depth.shown(photo("again.png", (byte) 7));
+        drain();
+        assertEquals("act", maker.lastPrefer);
     }
 
     @Test public void doneAfterAPhotoTookItsLayersBackSetsThatLayeredPhoto() throws IOException {
