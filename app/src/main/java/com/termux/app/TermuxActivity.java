@@ -43128,7 +43128,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.surfaces.EditSurfaceLook.Glass editSheetGlass() {
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-                // Edit surfaces keep the sheets' floor and a frost in every Look (resolveEditFloored).
+                // Edit surfaces keep the sheets' floor and a frost in every Look that lets anything
+                // through; under an opaque one (Solid) they are plain cards (resolveEditFloored).
                 return terlGlass(com.termux.app.look.TerlSurface.SHEETS, radiusPx, anchor, true);
             }
 
