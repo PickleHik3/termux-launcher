@@ -87,7 +87,6 @@ final class EditGlyphButton extends FrameLayout {
     /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
     static final float SQUARE_CORNER_SHARE = 11f / 34f;
 
-    /** A rounded square instead of a circle: the preview buttons beside the miniature. */
     /** Shows {@code glyph}, for a button whose glyph says its state; the same glyph again changes nothing. */
     void glyph(@DrawableRes int glyph) {
         if (glyph == mGlyphRes) return;
@@ -101,6 +100,7 @@ final class EditGlyphButton extends FrameLayout {
         return mGlyphRes;
     }
 
+    /** A rounded square instead of a circle: the preview buttons beside the miniature. */
     void square() {
         mDisc.setShape(GradientDrawable.RECTANGLE);
         mDisc.setCornerRadius(px(CIRCLE_DP) * SQUARE_CORNER_SHARE);

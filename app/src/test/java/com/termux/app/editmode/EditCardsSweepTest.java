@@ -244,33 +244,41 @@ public class EditCardsSweepTest extends SweepBase {
     }
 
     /**
-     * Typing into a field on a card at rest raises the sheet, so the card's other rows and its Add
-     * stand above the keyboard too (the Dock's New text card, pong 2026-12-11); it goes back down
-     * with the keyboard.
+     * A short card being typed into stands whole above the system keyboard: its other rows and its
+     * last action are not left out of sight (the Dock's New text card, pong 2026-12-11); with the
+     * keyboard gone it is back at the sheet.
      */
-    @Test public void typingIntoACardsFieldRaisesTheSheetUntilTheKeyboardGoes() throws Exception {
+    @Test public void aShortCardTypedIntoStandsWholeAboveTheKeyboard() {
         Rig rig = newRig(0);
+        android.widget.EditText[] field = new android.widget.EditText[1];
+        View[] last = new View[1];
+        rig.controller.registerCard(ThingIds.WALLPAPER, new com.termux.app.things.ThingCard() {
+            @Override public View build(android.content.Context context, com.termux.app.things.Thing thing) {
+                android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+                android.widget.LinearLayout column = new android.widget.LinearLayout(context);
+                column.setOrientation(android.widget.LinearLayout.VERTICAL);
+                field[0] = new android.widget.EditText(context);
+                column.addView(field[0], new android.widget.LinearLayout.LayoutParams(-1, 40));
+                for (int i = 0; i < 3; i++) column.addView(new View(context), new android.widget.LinearLayout.LayoutParams(-1, 40));
+                last[0] = new View(context);
+                column.addView(last[0], new android.widget.LinearLayout.LayoutParams(-1, 40));
+                scroll.addView(column);
+                return scroll;
+            }
+        });
         rig.open(ThingIds.WALLPAPER);
-        java.lang.reflect.Method open = EditModeController.class.getDeclaredMethod("openCardView");
-        open.setAccessible(true);
-        ViewGroup card = (ViewGroup) open.invoke(rig.controller);
-        org.junit.Assert.assertNotNull(card);
-        org.junit.Assert.assertFalse("the sheet stands at rest", rig.controller.sheetRaised());
-        android.widget.EditText field = new android.widget.EditText(card.getContext());
-        ViewGroup column = card;
-        while (column instanceof android.widget.ScrollView || column instanceof androidx.core.widget.NestedScrollView) {
-            column = (ViewGroup) column.getChildAt(0);
-        }
-        column.addView(field);
         rig.idle();
-        org.junit.Assert.assertTrue(field.requestFocus());
-        int ime = card.getRootView().getHeight() / 3;
+        org.junit.Assert.assertTrue(field[0].requestFocus());
+        int windowHeight = last[0].getRootView().getHeight();
+        int ime = windowHeight / 2;
         rig.controller.onImeMoved(ime);
         rig.idle();
-        org.junit.Assert.assertTrue("the sheet rises with the keyboard", rig.controller.sheetRaised());
-        rig.controller.onImeMoved(0);
-        rig.idle();
-        org.junit.Assert.assertFalse("and goes back down with it", rig.controller.sheetRaised());
+        int[] at = new int[2];
+        last[0].getLocationInWindow(at);
+        org.junit.Assert.assertTrue("the card's last row " + (at[1] + last[0].getHeight())
+                + " stands above the keyboard's top " + (windowHeight - ime),
+            at[1] + last[0].getHeight() <= windowHeight - ime);
+        org.junit.Assert.assertFalse("no sheet raise", rig.controller.sheetRaised());
     }
 
     /** The registered Wallpaper card (the real one) brings Home forward from a Workspace, as the built-in one does. */

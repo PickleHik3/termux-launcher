@@ -121,6 +121,24 @@ public class MiniatureGeometryTest {
         assertTrue(pose.cardHeight(room, 0) >= dp(MiniatureGeometry.MIN_CARD_DP));
     }
 
+    /** A card typed into stands whole above the keyboard where it fits there, at rest and on the board. */
+    @Test
+    public void aCardTypedIntoStandsWholeAboveTheKeyboardWhereItFits() {
+        MiniatureGeometry.Room room = phone();
+        MiniatureGeometry.Pose[] poses = {MiniatureGeometry.pose(room, false),
+            MiniatureGeometry.board(room, 0, 2000, 1080, 2274, dp(48))};
+        int ime = 1100;
+        int whole = dp(300);
+        for (MiniatureGeometry.Pose pose : poses) {
+            assertEquals(whole, pose.cardHeight(room, ime) < whole
+                ? pose.cardBottom(room, ime) - pose.cardTop(room, ime, whole) : whole);
+            assertEquals("its bottom stays at the keyboard", 2400 - ime, pose.cardBottom(room, ime));
+            assertEquals("no keyboard: the sheet's own top", pose.cardTop(room, 0), pose.cardTop(room, 0, whole));
+            assertEquals("a card too tall to stand whole keeps the least",
+                pose.cardTop(room, ime), pose.cardTop(room, ime, 2400));
+        }
+    }
+
     @Test
     public void theSystemKeyboardShortensTheCardThenLiftsIt() {
         MiniatureGeometry.Room room = phone();

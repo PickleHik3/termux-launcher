@@ -1416,6 +1416,7 @@ public class DockEditorControllerTest {
         assertEquals(before, stored);
         String said = screen.notices.get(screen.notices.size() - 1);
         assertNotEquals(DockEdit.AZ_NOT_ON_TOP, said);
+        assertEquals("the Dock row's refusal: no room", com.termux.app.controlbar.dock.DockRefusal.NO_ROOM.english, said);
     }
 
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
