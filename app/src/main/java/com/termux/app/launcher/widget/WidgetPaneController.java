@@ -2567,7 +2567,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         // Built-in widgets need nothing from the platform, so the picker opens even where app
         // widgets are unsupported; the catalogue simply lists the launcher's own.
         pane.picker().setReducedMotion(host.reducedMotion());
-        pane.picker().open(); pane.picker().showLoading();
+        pane.picker().open(); pane.raisePicker(); pane.picker().showLoading();
         if (pane.grid().getWidth() == 0 || pane.grid().getHeight() == 0) {
             pane.grid().post(this::loadCatalog);
         } else loadCatalog();
