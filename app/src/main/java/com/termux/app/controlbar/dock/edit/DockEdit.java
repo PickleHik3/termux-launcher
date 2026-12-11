@@ -778,7 +778,16 @@ public final class DockEdit {
         for (DockItem item : source.pages().get(page)) (old.holds(item) ? carried : left).add(item);
         List<DockGroup> sourceGroups = new ArrayList<>(source.trim(page).groups());
         sourceGroups.remove(old);
-        source = source.withPage(page, left).withTrim(page, source.trim(page).withGroups(sourceGroups));
+        // The dividers between its own items ride on the plate too.
+        List<DockDivider> sourceDividers = new ArrayList<>();
+        List<DockDivider> riding = new ArrayList<>();
+        for (DockDivider divider : source.trim(page).dividers()) {
+            boolean inside = divider.line() >= old.line() && divider.line() < old.line() + old.lines()
+                && divider.cell() > old.first() && divider.cell() < old.end();
+            (inside ? riding : sourceDividers).add(divider);
+        }
+        source = source.withPage(page, left).withTrim(page,
+            source.trim(page).withGroups(sourceGroups).withDividers(sourceDividers));
         // The page it left heals: a divider that stood by a carried item goes with the room it left.
         source = healed(source, page, DockLayout.UNITS);
         rows.set(fromRow, source);
@@ -792,8 +801,12 @@ public final class DockEdit {
         }
         List<DockGroup> groups = new ArrayList<>(onto.trim(toPage).groups());
         groups.add(placed);
-        rows.set(toRow, healed(onto.withPage(toPage, there).withTrim(toPage, onto.trim(toPage).withGroups(groups)),
-            toPage, DockLayout.UNITS));
+        List<DockDivider> dividers = new ArrayList<>(onto.trim(toPage).dividers());
+        for (DockDivider divider : riding) {
+            dividers.add(new DockDivider(divider.line() - old.line() + toLine, divider.cell() - old.first() + toFirst));
+        }
+        rows.set(toRow, healed(onto.withPage(toPage, there).withTrim(toPage,
+            onto.trim(toPage).withGroups(groups).withDividers(dividers)), toPage, DockLayout.UNITS));
         return finish(layouts.with(kind, layout.withRows(band.rows)), kind, layout.withRows(rows),
             Spot.of(toRow, toPage, toFirst, toLine));
     }

@@ -261,6 +261,17 @@ public class DockGroupsTest {
         assertTrue("Tab | Up went with Tab", rows(moved).get(0).trim(0).dividers().isEmpty());
     }
 
+    /** The dividers between a group's own items ride with its plate. */
+    @Test
+    public void aMovedGroupTakesItsOwnDividers() {
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 1, 0)));
+        DockLayouts grouped = ok(DockEdit.group(divided, T, spot(0, 0, 0), endOf(0, 1, 0)));
+        DockLayouts moved = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 1, 0, 3 * C));
+        assertTrue("nothing left behind", rows(moved).get(0).trim(0).dividers().isEmpty());
+        assertEquals("Esc | Tab, now at cells 3 | 4", Collections.singletonList(new DockDivider(0, 4 * C)),
+            rows(moved).get(1).trim(0).dividers());
+    }
+
     /** A group its items leave until it holds too little goes by itself (the developer, 2026-12-11). */
     @Test
     public void aGroupGoesWhenItsItemsLeaveItTooLittle() {
