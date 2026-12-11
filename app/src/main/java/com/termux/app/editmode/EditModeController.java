@@ -390,6 +390,8 @@ public final class EditModeController {
     private static final int SLIDER_OVERLAP_DP = 8;
     /** The air above a slider row's head inside its capsule. */
     private static final int SLIDER_TOP_DP = 10;
+    /** Air over a label that heads a row or a run of rows (Picture, a section's heading). */
+    private static final int LABEL_TOP_DP = 8;
     private static final float DISABLED_ALPHA = 0.38f;
     /** A Look tile's height and the room between two tiles, dp. */
     static final int TILE_HEIGHT_DP = 48;
@@ -2126,7 +2128,7 @@ public final class EditModeController {
         pictureRow.setOrientation(LinearLayout.VERTICAL);
         RowCapsules.single(pictureRow);
         TextView pictureLabel = rowLabel(context, R.string.edit_mode_picture);
-        pictureLabel.setPadding(0, dp(8), 0, 0);
+        pictureLabel.setPadding(0, dp(LABEL_TOP_DP), 0, 0);
         pictureRow.addView(pictureLabel);
         card.addView(pictureRow);
         LinearLayout picture = new LinearLayout(context);
@@ -2607,6 +2609,8 @@ public final class EditModeController {
     private View buildAsk(@NonNull Context context) {
         LinearLayout ask = new LinearLayout(context);
         ask.setOrientation(LinearLayout.VERTICAL);
+        // The question and its answers are one row, in one capsule.
+        RowCapsules.single(ask);
         ask.setPadding(0, dp(4), 0, 0);
         mAskText = new TextView(context);
         mAskText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -5564,7 +5568,7 @@ public final class EditModeController {
 
     /**
      * The Dock card with no grid section (no Dock to arrange): its own tab row under the card's
-     * title, Appearance holding Opacity, Blur and Reflection, Layout the rows edit mode keeps.
+     * title, Appearance holding Opacity, Blur, Form and the Dock's side in landscape, Layout the rows edit mode keeps.
      */
     private void standBareDockTabs() {
         LinearLayout look = mDockLookRows;
@@ -5596,7 +5600,7 @@ public final class EditModeController {
         return mDockLookRows;
     }
 
-    /** The Dock card's Rail side and Reflection rows, and the Pinned apps item's rows (Apps per page, Frequent apps), kept for the Dock's cards to stand. */
+    /** The Dock card's Form and side-in-landscape rows, and the Pinned apps item's rows (Apps per page, Frequent apps), kept for the Dock's cards to stand. */
     @Nullable public View dockAppearanceRows() {
         return mDockAppearanceRows;
     }
@@ -6323,7 +6327,7 @@ public final class EditModeController {
     @NonNull
     private TextView sectionLabel(@NonNull Context context, int res) {
         TextView label = text(context, res, 13, com.google.android.material.R.attr.colorOnSurfaceVariant);
-        label.setPadding(0, dp(8), 0, 0);
+        label.setPadding(0, dp(LABEL_TOP_DP), 0, 0);
         // A heading between runs of rows: no capsule of its own.
         RowCapsules.header(label);
         return label;

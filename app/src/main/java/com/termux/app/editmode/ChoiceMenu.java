@@ -32,6 +32,8 @@ public final class ChoiceMenu extends TextView {
 
     /** The chips' row: its {@link TextView} children are the choices, the selected one in force. */
     @NonNull private final ViewGroup mChips;
+    /** The row's label, said before the choice; null until the row offers the menu. */
+    @Nullable private CharSequence mLabel;
     @Nullable private PopupMenu mMenu;
 
     public ChoiceMenu(@NonNull Context context, @NonNull ViewGroup chips) {
@@ -93,6 +95,8 @@ public final class ChoiceMenu extends TextView {
         ViewGroup chips = chipsOf(controls);
         if (chips == null) return null;
         ChoiceMenu menu = new ChoiceMenu(row.getContext(), chips);
+        if (row.label() instanceof TextView) menu.mLabel = ((TextView) row.label()).getText();
+        menu.sync();
         row.setMenu(menu);
         return menu;
     }
@@ -115,6 +119,8 @@ public final class ChoiceMenu extends TextView {
         TextView chosen = chosen();
         CharSequence word = chosen == null ? "" : name(chosen);
         if (!TextUtils.equals(getText(), word)) setText(word);
+        CharSequence said = TextUtils.isEmpty(mLabel) ? word : mLabel + ", " + word;
+        if (!TextUtils.equals(getContentDescription(), said)) setContentDescription(said);
     }
 
     /** The choices shown, in order. */
