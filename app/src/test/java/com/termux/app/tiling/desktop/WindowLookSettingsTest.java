@@ -54,7 +54,7 @@ public class WindowLookSettingsTest {
 
     /**
      * 2026-12-11: a Float stands over tiles, widgets and other Floats, so it wears the raised Blur;
-     * a tile, which stands on the wallpaper, wears the Look's (Prism: none).
+     * a tile, which stands on the wallpaper, wears the Look's (Prism: its least frost).
      */
     @Test public void aFloatsGlassIsBuiltAtTheRaisedBlurATilesAtTheLooks() {
         looks.pick(com.termux.app.look.TerlLooks.PRISM, true);
@@ -64,13 +64,13 @@ public class WindowLookSettingsTest {
             return null;
         });
         android.view.View anchor = new android.view.View(context);
-        assertEquals(0, look.glassBlurDp());
+        int prismBlur = com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM);
+        assertEquals(prismBlur, look.glassBlurDp());
         assertEquals(com.termux.app.look.TerlGlass.RAISED_BLUR_DP, look.floatGlassBlurDp());
         look.glass(10f, anchor, 0, 1L, false);
         look.glass(10f, anchor, 0, 2L, true);
-        assertEquals(java.util.Arrays.asList(0, com.termux.app.look.TerlGlass.RAISED_BLUR_DP), asked);
-        // The fingerprint moves with the Float's Blur alone: an own Windows Blur of 0 keeps the tiles'
-        // Blur (0 under Prism) and takes the Float's down from 12.
+        assertEquals(java.util.Arrays.asList(prismBlur, com.termux.app.look.TerlGlass.RAISED_BLUR_DP), asked);
+        // An own Windows Blur of 0 takes both down: the tiles' from Prism's and the Float's from 12.
         String raised = WindowLook.fingerprint(look);
         looks.setOwn(com.termux.app.look.TerlSurface.WINDOWS, com.termux.app.look.TerlProperty.BLUR, 0);
         assertEquals(0, look.glassBlurDp());

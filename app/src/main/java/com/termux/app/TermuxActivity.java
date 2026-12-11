@@ -36514,12 +36514,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : mPaneController.windowName(mCurrentWSession.windows.get(index));
         String title = name == null || name.isEmpty()
             ? getString(R.string.session_browser_window, index + 1) : name;
+        confirmCloseRunning(getString(R.string.session_browser_close_title, title), () -> closeWindow(index));
+    }
+
+    /**
+     * Asks before closing a window that is still working, on the terminal sheet plane so the
+     * question wears the Look's glass like the other terminal confirms. Where something stands over
+     * the plane (Overview, edit mode, the Appearance editor: a Close from Overview's hold menu or
+     * edit mode's Close workspace) or the plane is not laid out yet, it asks in a dialog instead.
+     */
+    void confirmCloseRunning(@NonNull String title, @NonNull Runnable close) {
+        com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
+        if (sheet != null && askOnSheetPlane(mEditMode.isOpen(),
+                mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
+            LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
+            com.termux.app.terminal.TerminalSheetViews.addMessage(body,
+                getString(R.string.termux_window_close_running_message));
+            LinearLayout actions = com.termux.app.terminal.TerminalSheetViews.addActionRow(body);
+            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
+                getString(android.R.string.cancel), sheet::dismiss);
+            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
+                getString(R.string.session_browser_close), () -> {
+                    sheet.dismiss();
+                    close.run();
+                });
+            if (sheet.show(title, body)) return;
+        }
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.session_browser_close_title, title))
+            .setTitle(title)
             .setMessage(R.string.termux_window_close_running_message)
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.session_browser_close, (dialog, which) -> closeWindow(index))
+            .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())
             .show();
+    }
+
+    /** Whether a Close question can stand on the terminal sheet plane: nothing over it is open. */
+    static boolean askOnSheetPlane(boolean editModeOpen, boolean overviewOpen, boolean appearanceOpen) {
+        return !editModeOpen && !overviewOpen && !appearanceOpen;
     }
 
     /** Which description the font toggle's pill carries: 0 none yet, 1 normal size, 2 Compact. */
@@ -38766,13 +38797,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         String title = name == null || name.isEmpty()
             ? getString(R.string.overview_session_number,
                 mPlaceSessions.waitingNumber(placeWindow(place), slot)) : name;
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.session_browser_close_title, title))
-            .setMessage(R.string.termux_window_close_running_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.session_browser_close,
-                (dialog, which) -> closeWaitingSession(session, closed))
-            .show();
+        confirmCloseRunning(getString(R.string.session_browser_close_title, title),
+            () -> closeWaitingSession(session, closed));
     }
 
     private void closeWaitingSession(
@@ -44043,14 +44069,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         String title = session.getTitle();
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(TermuxActivity.this)
-            .setTitle(title == null || title.isEmpty()
-                ? getString(R.string.session_browser_close_unnamed)
-                : getString(R.string.session_browser_close_title, title))
-            .setMessage(R.string.termux_window_close_running_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())
-            .show();
+        confirmCloseRunning(title == null || title.isEmpty()
+            ? getString(R.string.session_browser_close_unnamed)
+            : getString(R.string.session_browser_close_title, title), close);
     }
 
     /** Bridges {@link com.termux.app.terminal.TerminalPaneController} back into the activity. */

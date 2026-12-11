@@ -26,7 +26,11 @@ public final class TerlLooks {
     public static final String FROSTED = "frost";
     public static final String TINTED = "stock";
     public static final String SOLID = "solid";
-    /** Prism: the dramatic one, in the tile Liquid had. A first guess, to be tuned on a device. */
+    /**
+     * Prism: clear glass with very dramatic light, in the tile Liquid had: the deepest bend and full
+     * shine, over a little Opacity and the least Blur, so what stands on it (a window's text) reads
+     * on glass rather than on the wallpaper behind it (the developer, 2026-12-11).
+     */
     public static final String PRISM = "prism";
     /**
      * Liquid's id, retired 2026-12-09: Clear took its values, so a store still holding it reads
@@ -38,6 +42,9 @@ public final class TerlLooks {
     static final int CLEAR_FLOOR_SHARE = 0;
     static final int PRISM_FLOOR_SHARE = 0;
 
+    /** Prism's Opacity: a little, so the glass is a surface without losing its clearness. */
+    static final int PRISM_OPACITY = 10;
+
     private static final TerlLookSource SHIPPED = () -> Collections.unmodifiableList(Arrays.asList(
         new TerlLookSource.Look(CLEAR, 8, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
             GlassMaterial.bendForDepth(90), 85, 0, CLEAR_FLOOR_SHARE),
@@ -47,7 +54,8 @@ public final class TerlLooks {
             21, GlassMaterial.SHINE_DEFAULT, GlassMaterial.TINT_LOOK_PERCENT),
         // Solid is opaque: a plain window that samples nothing and blurs nothing (2026-12-11).
         new TerlLookSource.Look(SOLID, 100, 0, 0, 30, 0),
-        new TerlLookSource.Look(PRISM, 4, 0, GlassMaterial.bendForDepth(100), 100, 0, PRISM_FLOOR_SHARE)));
+        new TerlLookSource.Look(PRISM, PRISM_OPACITY, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.PRISM)),
+            GlassMaterial.bendForDepth(100), 100, 0, PRISM_FLOOR_SHARE)));
 
     @NonNull
     public static TerlLookSource shipped() {

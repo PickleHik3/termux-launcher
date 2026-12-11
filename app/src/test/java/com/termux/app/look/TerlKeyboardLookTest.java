@@ -55,9 +55,9 @@ public class TerlKeyboardLookTest {
     public void underPrismTheKeyboardWearsItsTransparencyEvenItsOwnThinTint() {
         on = true;
         store.pick(TerlLooks.PRISM, true);
-        assertEquals(4, look.opacityPercent(71));
-        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 12);
-        assertEquals(12, look.opacityPercent(71));
+        assertEquals(TerlLooks.PRISM_OPACITY, look.opacityPercent(71));
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 14);
+        assertEquals(14, look.opacityPercent(71));
     }
 
     /** A Floating card stands over windows: under a Look with little or no Blur it still hides them. */

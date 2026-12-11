@@ -221,7 +221,7 @@ public class TerlGlassTest {
         assertEquals(60, edit.opacityPercent);
         assertEquals(TerlGlass.FLOOR_BLUR_DP, edit.blurDp);
         TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
-        assertEquals(4, drawer.opacityPercent);
+        assertEquals(TerlLooks.PRISM_OPACITY, drawer.opacityPercent);
         assertEquals(TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
     }
 
@@ -263,9 +263,10 @@ public class TerlGlassTest {
     @Test
     public void theContentLayerWearsTheLookAsItIs() {
         store.pick(TerlLooks.PRISM, true);
-        assertEquals(0, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
-        assertEquals(0, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
-        assertEquals(0, TerlGlass.global(store).blurDp);
+        int prismBlur = com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM);
+        assertEquals(prismBlur, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(prismBlur, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
+        assertEquals(prismBlur, TerlGlass.global(store).blurDp);
         store.pick(TerlLooks.CLEAR, true);
         assertEquals(7, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
         assertEquals(7, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
@@ -274,9 +275,10 @@ public class TerlGlassTest {
     @Test
     public void aRaisedBlurKeepsTheLooksGrain() {
         store.pick(TerlLooks.PRISM, true);
-        assertEquals(0, TerlGlass.resolve(TerlSurface.SHEETS, store).grainPercent);
-        assertEquals(0, TerlGlass.resolveFloat(store).grainPercent);
-        assertEquals(0, TerlGlass.resolveFloored(store).grainPercent);
+        int prismGrain = TerlBlurStops.grainPercent(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM));
+        assertEquals(prismGrain, TerlGlass.resolve(TerlSurface.SHEETS, store).grainPercent);
+        assertEquals(prismGrain, TerlGlass.resolveFloat(store).grainPercent);
+        assertEquals(prismGrain, TerlGlass.resolveFloored(store).grainPercent);
         store.pick(TerlLooks.CLEAR, true);
         assertEquals(TerlBlurStops.grainPercent(7), TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).grainPercent);
     }
@@ -362,12 +364,21 @@ public class TerlGlassTest {
         assertEquals(92f, TerlGlass.elementFillPercent(92f), 0f);
     }
 
+    /** Prism is clear glass with a little Opacity and the least Blur (the developer, 2026-12-11). */
+    @Test
+    public void prismIsTenPercentAndTheFirstFrostStop() {
+        assertEquals(10, TerlLooks.PRISM_OPACITY);
+        assertEquals(5, com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
+            com.termux.shared.termux.settings.preferences.FrostStops.PRISM));
+        assertEquals(0, TerlLooks.PRISM_FLOOR_SHARE);
+    }
+
     @Test
     public void globalIsTheLooksOwnGlassWithNoFloor() {
         store.pick(TerlLooks.PRISM, true);
         TerlGlass.Worn global = TerlGlass.global(store);
-        assertEquals(4, global.opacityPercent);
-        assertEquals(0, global.blurDp);
+        assertEquals(TerlLooks.PRISM_OPACITY, global.opacityPercent);
+        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM), global.blurDp);
         store.setCustomValue(TerlProperty.OPACITY, 12);
         store.pick(TerlLookStore.CUSTOM, true);
         store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 90);
