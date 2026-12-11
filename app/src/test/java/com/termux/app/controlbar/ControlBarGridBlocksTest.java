@@ -168,7 +168,7 @@ public class ControlBarGridBlocksTest {
         // reel, at its own proportion centred in the span.
         assertTrue(chip.left >= cellFrom(8) - 0.5f);
         assertTrue(chip.right <= cellFrom(10) + 0.5f);
-        assertEquals(4f + 18f, chip.centerY(), 0.5f);
+        assertEquals(4f + 16f, chip.centerY(), 0.5f);
         assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(chip.centerX(), chip.centerY()));
         // The marks between the reading and the chip.
         RectF mark = view.zoneBounds(ControlBarRows.Zone.MARKS);
@@ -202,11 +202,11 @@ public class ControlBarGridBlocksTest {
         assertTrue(shown > 0);
         // Nine pins do not fit five cells: they page.
         assertTrue(view.appPageCount() > 1);
-        // The keys stand beside the deck, in the deck's row (68 dp under the 36 dp status row).
+        // The keys stand beside the deck, in the deck's row (68 dp under the 32 dp status row).
         RectF esc = view.mButtonCells.get(0);
         assertEquals(cellFrom(5), esc.left, 0.5f);
-        assertEquals(4f + 36f, esc.top, 0.5f);
-        assertEquals(4f + 36f + 68f, esc.bottom, 0.5f);
+        assertEquals(4f + 32f, esc.top, 0.5f);
+        assertEquals(4f + 32f + 68f, esc.bottom, 0.5f);
         tap(first.centerX(), first.centerY());
         assertEquals(Collections.singletonList("app 0"), heard);
     }
@@ -237,7 +237,7 @@ public class ControlBarGridBlocksTest {
         // The Workspace row keeps its capsule (the place) at its cells.
         RectF capsule = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(capsule.isEmpty());
-        assertEquals(cellFrom(0), capsule.left, 0.5f);
+        assertEquals(cellFrom(0) + DockButtonRows.ITEM_AIR_DP, capsule.left, 0.5f);
         assertTrue(capsule.right <= cellFrom(2) + 0.5f);
         // The pins, in the deck's row under it, speak as apps; the dotted one opens Quick reply.
         RectF first = view.zoneBounds(ControlBarRows.Zone.TOOLS);
@@ -311,8 +311,9 @@ public class ControlBarGridBlocksTest {
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonPills.size());
         RectF pill = view.mButtonPills.get(0);
-        assertEquals(cellFrom(0), pill.left, 0.5f);
-        assertEquals(cellFrom(9), pill.right, 0.5f);
+        // A plate is drawn the item air in from each side.
+        assertEquals(cellFrom(0) + DockButtonRows.ITEM_AIR_DP, pill.left, 0.5f);
+        assertEquals(cellFrom(9) - DockButtonRows.ITEM_AIR_DP, pill.right, 0.5f);
     }
 
     /**
@@ -332,7 +333,7 @@ public class ControlBarGridBlocksTest {
             assertEquals(DockPlacement.Case.CHANGED, view.placement());
             float under = view.getHeight() - view.deckGeometry().deckBottom;
             assertEquals((flush ? "docked" : "floating") + ": under " + under,
-                ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
+                ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP + DockButtonRows.ITEM_AIR_DP, under, 0.01f);
         }
     }
 
@@ -416,8 +417,8 @@ public class ControlBarGridBlocksTest {
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(reel.isEmpty());
-        // One cell, one line: the square reel.
-        assertEquals(reel.width(), reel.height(), 0.5f);
+        // One cell, one line: the reel fills them, the item air in from each edge.
+        assertEquals(32f - 2 * DockButtonRows.ITEM_AIR_DP, reel.height(), 0.5f);
         return reel;
     }
 

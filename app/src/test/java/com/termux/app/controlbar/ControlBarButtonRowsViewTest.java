@@ -97,7 +97,11 @@ public class ControlBarButtonRowsViewTest {
         float side = ControlBarView.SIDE_PAD_DP;
         float cell = (WIDTH - 2 * side) / 10f;
         float top = ControlBarPlacement.PAD_DP + APPS_ROW;
-        assertEquals(new RectF(side, top, side + cell, top + 44f), view.mButtonCells.get(0));
+        RectF first = view.mButtonCells.get(0);
+        assertEquals(side, first.left, 0.01f);
+        assertEquals(top, first.top, 0.01f);
+        assertEquals(side + cell, first.right, 0.01f);
+        assertEquals(top + 44f, first.bottom, 0.01f);
         assertEquals("left", view.mButtonItems.get(4).button().tap().value());
         assertEquals(side + 5 * cell, view.mButtonCells.get(4).left, 0.01f);
         assertEquals(WIDTH - side, view.mButtonCells.get(8).right, 0.01f);

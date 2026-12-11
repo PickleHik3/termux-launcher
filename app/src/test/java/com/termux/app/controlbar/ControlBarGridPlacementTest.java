@@ -127,11 +127,11 @@ public class ControlBarGridPlacementTest {
         // Esc and Tab are buttons; the apps row's Navigation and Search are the tools' own cells.
         assertEquals(2, view.mButtonItems.size());
         assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
-        assertTrue(view.zoneBounds(ControlBarRows.Zone.SEARCH).top >= (4 + 36 + 44) * density - 1f);
+        assertTrue(view.zoneBounds(ControlBarRows.Zone.SEARCH).top >= (4 + 32 + 44) * density - 1f);
         RectF esc = view.mButtonCells.get(0);
-        // The key row is the second row: under the status row's 36 dp, after the 4 dp padding.
-        assertEquals((4 + 36) * density, esc.top, 1f);
-        assertEquals((4 + 36 + 44) * density, esc.bottom, 1f);
+        // The key row is the second row: under the status row's 32 dp, after the 4 dp padding.
+        assertEquals((4 + 32) * density, esc.top, 1f);
+        assertEquals((4 + 32 + 44) * density, esc.bottom, 1f);
         touch(MotionEvent.ACTION_DOWN, esc.centerX(), esc.centerY());
         touch(MotionEvent.ACTION_UP, esc.centerX(), esc.centerY());
         assertEquals(Collections.singletonList("key ESC"), sent);
@@ -162,7 +162,8 @@ public class ControlBarGridPlacementTest {
         assertEquals(band - 2 * air, view.azItem().height(), 1f);
         assertEquals(appsTopWithout + band, view.zoneBounds(ControlBarRows.Zone.SEARCH).top, 2f);
         // The letters' view follows the row: laid out at the foot, it is moved up to the strip.
-        float footTop = view.getHeight() - ControlBarPlacement.PAD_DP * density - band;
+        // (the letters' view is as tall as the item, which stands the air in from the band).
+        float footTop = view.getHeight() - ControlBarPlacement.PAD_DP * density - view.azItem().height();
         assertEquals(view.azItem().top - footTop, row.getTranslationY(), 1f);
     }
 

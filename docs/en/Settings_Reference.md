@@ -92,14 +92,10 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
 | Use Terl as | `home.use_as` | home, terminal | home | Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. |
 | Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
-| Home Dock cells | `bar.home.cells` | 6 to 12 | 10 | How many cells wide the Home Dock is. |
-| Home Dock row height | `bar.home.row_height` | 36 to 56 | 44 | How tall a button row of the Home Dock is, in dp. |
 | Home Dock row 1 | `bar.home.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Home Dock, left to right. |
 | Home Dock row 1 shown | `bar.home.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Home Dock shows. |
 | Home Dock row 2 | `bar.home.row.2` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 2 of the Home Dock, left to right. |
 | Home Dock row 2 shown | `bar.home.row.2.show` | always, keyboard down or typing, then optionally , every page | always | When row 2 of the Home Dock shows. |
-| Terminal Dock cells | `bar.terminal.cells` | 6 to 12 | 10 | How many cells wide the Terminal Dock is. |
-| Terminal Dock row height | `bar.terminal.row_height` | 36 to 56 | 44 | How tall a button row of the Terminal Dock is, in dp. |
 | Terminal Dock row 1 | `bar.terminal.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Terminal Dock, left to right. |
 | Terminal Dock row 1 shown | `bar.terminal.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Terminal Dock shows. |
 | Terminal Dock row 2 | `bar.terminal.row.2` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 2 of the Terminal Dock, left to right. |
