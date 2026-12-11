@@ -253,6 +253,9 @@
     <string name="dock_editor_narrower">Make narrower</string>
     <string name="dock_editor_taller">Make taller</string>
     <string name="dock_editor_shorter">Make shorter</string>
+    <!-- The Dock's grip on its top edge: drag it up for a row more, down to take an empty row away. -->
+    <string name="dock_editor_add_row">Add a row</string>
+    <string name="dock_editor_remove_row">Remove the empty row</string>
     <!-- Arrange: the Dock's board in edit mode. -->
     <string name="dock_board_drop_bin">Drop here to remove</string>
     <!-- The sheet's head: the layout being arranged. -->

@@ -50,6 +50,8 @@ final class DockEditorOverlay extends View {
     static final int ROW_HANDLE_DP = 16;
     private static final float ROW_HANDLE_BAR_W_DP = 4f;
     private static final float ROW_HANDLE_BAR_H_DP = 18f;
+    /** The Dock grip's length along the card's top edge, dp. */
+    private static final float GRIP_W_DP = 28f;
     private static final float CELL_RADIUS_DP = 10f;
     /** The ghost under the finger while a sheet chip is held, dp square. */
     private static final float HELD_GHOST_DP = 44f;
@@ -239,6 +241,11 @@ final class DockEditorOverlay extends View {
     @Nullable private DockEditorGestures.Drop mDrop;
     @Nullable private DockEditorGestures.Span mSpan;
     private int mRowTarget = -1;
+    /** Rows the grip drag has added (taken away when below zero) so far. */
+    private int mGripRows;
+    private final RectF mGripRect = new RectF();
+    /** Whether this grip drag has said its refusal. */
+    private boolean mGripRefused;
     private int mDownPageDot = -1;
     /** An unselected item pressed while others are selected: a hold that long adds it. */
     @Nullable private Target mLongPressTarget;
@@ -341,7 +348,7 @@ final class DockEditorOverlay extends View {
         float density = context.getResources().getDisplayMetrics().density;
         boolean rtl = context.getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         return new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * density, ROW_HANDLE_DP * density,
-            CORNER_HIT_DP * density, rtl);
+            CORNER_HIT_DP * density, rtl).withGrip();
     }
 
 
@@ -716,8 +723,11 @@ final class DockEditorOverlay extends View {
                 mTopLabelX = row.bounds.left + TOP_LABEL_PAD_DP * mDensity;
                 mTopLabelY = row.bounds.top + TOP_LABEL_PAD_DP * mDensity - mTopLabelPaint.ascent();
                 if (row.items.isEmpty()) {
-                    mTopLine.moveTo(row.bounds.left, row.bounds.bottom);
-                    mTopLine.lineTo(row.bounds.right, row.bounds.bottom);
+                    // An empty top bar is off in use: on the board it stands as a dashed outline.
+                    float air = com.termux.app.controlbar.DockButtonRows.ITEM_AIR_DP * mDensity;
+                    float corner = Math.min(CELL_RADIUS_DP * mDensity, row.bounds.height() / 2f);
+                    mTopLine.addRoundRect(row.bounds.left + air, row.bounds.top + air, row.bounds.right - air,
+                        row.bounds.bottom - air, corner, corner, android.graphics.Path.Direction.CW);
                 }
             }
             RectF rowRect = rect(row.bounds);
@@ -790,13 +800,22 @@ final class DockEditorOverlay extends View {
     @Override
     public void onInitializeAccessibilityNodeInfo(@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
+        Context context = getContext();
+        // The grip is drawn, not a view: its two steps are the overlay's.
+        if (mController.isOpen() && mController.canStepRows(1)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_add_row, context.getString(R.string.dock_editor_add_row)));
+        }
+        if (mController.isOpen() && mController.canStepRows(-1)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_remove_row, context.getString(R.string.dock_editor_remove_row)));
+        }
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
         if (single == null || item == null) return;
-        Context context = getContext();
         info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
             R.id.dock_editor_action_wider, context.getString(R.string.dock_editor_wider)));
-        if (item.width() > 1) {
+        if (item.width() > DockEdit.leastWidth(item)) {
             info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
                 R.id.dock_editor_action_narrower, context.getString(R.string.dock_editor_narrower)));
         }
@@ -812,14 +831,21 @@ final class DockEditorOverlay extends View {
 
     @Override
     public boolean performAccessibilityAction(int action, @Nullable android.os.Bundle arguments) {
+        if (action == R.id.dock_editor_action_add_row || action == R.id.dock_editor_action_remove_row) {
+            mController.stepRows(action == R.id.dock_editor_action_add_row ? 1 : -1);
+            return true;
+        }
         DockEdit.Spot single = mController.selection().single();
         DockItem item = mController.itemAt(single);
         if (single != null && item != null) {
+            // A step is the narrowest button's width: a unit alone is under a pixel.
+            int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
             if (action == R.id.dock_editor_action_wider) {
-                return mController.resize(single, new DockEditorGestures.Span(item.first(), item.width() + 1));
+                return mController.resize(single, new DockEditorGestures.Span(item.first(), item.width() + step));
             }
             if (action == R.id.dock_editor_action_narrower) {
-                return mController.resize(single, new DockEditorGestures.Span(item.first(), Math.max(1, item.width() - 1)));
+                return mController.resize(single, new DockEditorGestures.Span(item.first(),
+                    Math.max(DockEdit.leastWidth(item), item.width() - step)));
             }
             if (action == R.id.dock_editor_action_taller) return mController.setHeight(single, item.height() + 1);
             if (action == R.id.dock_editor_action_shorter) {
@@ -1002,6 +1028,15 @@ final class DockEditorOverlay extends View {
         if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
         if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
         if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
+        if (!mGeometry.isEmpty() && mController.isOpen()) {
+            // The Dock's grip, on its top edge: drag it up for a row more, down to take an empty one away.
+            float w = GRIP_W_DP * mDensity / 2f;
+            float h = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
+            float cx = mGeometry.card.centerX();
+            float top = mGeometry.card.top;
+            mGripRect.set(cx - w, top - h, cx + w, top + h);
+            canvas.drawRoundRect(mGripRect, h, h, mDrag == Drag.GRIP ? mHandlePaint : mRowHandlePaint);
+        }
         for (int i = 0; i < mRowHandles.size(); i++) {
             RectF handle = mRowHandles.get(i);
             // The board has no row grips: a row's settings come with a tap on one of its free cells.
@@ -1282,6 +1317,10 @@ final class DockEditorOverlay extends View {
                 // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
                 if (mOwnedElsewhere) {
                     Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
+                    if (empty.kind == DockEditorGestures.Kind.DOCK_GRIP) {
+                        beginGrip(empty, y);
+                        return true;
+                    }
                     if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
                     mDown = empty;
                     mDrag = Drag.NONE;
@@ -1296,6 +1335,10 @@ final class DockEditorOverlay extends View {
                     return true;
                 }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
+                if (target.kind == DockEditorGestures.Kind.DOCK_GRIP) {
+                    beginGrip(target, y);
+                    return true;
+                }
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
                 mDown = target;
                 // A drag on an item carries nothing until its hold has fired; a handle's drag starts at once.
@@ -1312,6 +1355,12 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (mDrag == Drag.GRIP) {
+                    if (!mDragging && Math.abs(y - mDownY) < mSlop) return true;
+                    mDragging = true;
+                    stepGrip(y);
+                    return true;
+                }
                 if (mOwnedElsewhere) {
                     // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
                     // which turns that row's pages as one that starts on an item does.
@@ -1358,6 +1407,13 @@ final class DockEditorOverlay extends View {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                if (mDrag == Drag.GRIP) {
+                    // A tap on the grip adds a row; a drag has already done its steps.
+                    if (!mDragging) mController.stepRows(1);
+                    resetTouch();
+                    invalidate();
+                    return true;
+                }
                 if (mRowSwiping) {
                     endRowSwipe(false);
                     resetTouch();
@@ -1405,6 +1461,41 @@ final class DockEditorOverlay extends View {
                 return true;
             default:
                 return true;
+        }
+    }
+
+    /**
+     * The Dock's grip is pressed: rows follow the finger from here, one per standard line it travels
+     * ({@link #stepGrip}).
+     */
+    private void beginGrip(@NonNull Target grip, float y) {
+        endRowSwipe(true);
+        resetTouch();
+        mDown = grip;
+        mDrag = Drag.GRIP;
+        mDownY = y;
+        mGripRows = 0;
+        mGripRefused = false;
+        getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    /**
+     * The grip dragged to {@code y}: a row more for every standard line's height above the press,
+     * the empty bottom row away for every one below, each its own step as the finger crosses it.
+     * A row the model refuses is said once per drag.
+     */
+    private void stepGrip(float y) {
+        float rowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity;
+        int want = DockEditorGestures.gripRows(mDownY - y, rowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        while (mGripRows != want) {
+            int delta = want > mGripRows ? 1 : -1;
+            if (!mController.canStepRows(delta)) {
+                if (!mGripRefused) mController.stepRows(delta);
+                mGripRefused = true;
+                return;
+            }
+            mController.stepRows(delta);
+            mGripRows += delta;
         }
     }
 

@@ -3542,7 +3542,7 @@ public final class EditModeController {
                 else showWorkspace();
             });
             // The switch takes the room the glyphs leave (its labels shrink to fit), so the head holds
-            // every glyph whole whether the link shows or not.
+            // every glyph whole.
             head.addView(layouts.row(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             mLayoutSwitch = layouts;
         } else {

@@ -19,8 +19,13 @@ public final class StatusPlacement {
     public static final String TOP = "top";
     public static final String HIDDEN = "hidden";
 
-    /** The top bar's height, and the air between it and Android's status bar (or the camera cutout), dp. */
-    public static final float TOP_BAR_DP = 44f;
+    /**
+     * The top bar's least and most height, dp: as tall as its tallest item's least height
+     * ({@link #topBarDp}), so status alone stands at {@link DockBands#STATUS_DP}.
+     */
+    public static final float MIN_TOP_BAR_DP = DockBands.STATUS_DP;
+    public static final float MAX_TOP_BAR_DP = 91f;
+    /** The air between the top bar and Android's status bar (or the camera cutout), dp. */
     public static final float TOP_GAP_DP = 8f;
 
     /** The stored place read leniently: anything unknown is {@link #DOCK}. */
@@ -69,9 +74,22 @@ public final class StatusPlacement {
         return Math.max(Math.max(0, statusBarPx), Math.max(0, cutoutBottomPx)) + Math.round(TOP_GAP_DP * density);
     }
 
-    /** The top bar's height, px. */
-    public static int topBarHeightPx(float density) {
-        return Math.round(TOP_BAR_DP * density);
+    /**
+     * The top bar's height for the items of a top row, dp: the tallest least height among them
+     * ({@link DockBands#leastDp}; the row is one line), held to {@link #MIN_TOP_BAR_DP} to
+     * {@link #MAX_TOP_BAR_DP}; the least with none.
+     */
+    public static float topBarDp(@Nullable java.util.List<com.termux.app.controlbar.dock.DockItem> top) {
+        float tallest = MIN_TOP_BAR_DP;
+        if (top != null) {
+            for (com.termux.app.controlbar.dock.DockItem item : top) tallest = Math.max(tallest, DockBands.leastDp(item));
+        }
+        return Math.min(MAX_TOP_BAR_DP, tallest);
+    }
+
+    /** The top bar's height, px, at {@code dp} ({@link #topBarDp}). */
+    public static int topBarHeightPx(float dp, float density) {
+        return Math.round(dp * density);
     }
 
     /**

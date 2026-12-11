@@ -224,7 +224,7 @@ public final class DockEditorGestures {
     private final boolean mRtl;
     /** Whether the selected item has bar handles at its sides; Arrange's board has only the corner. */
     private final boolean mEdges;
-    /** Whether the Dock's top edge has its grip ({@link #onGrip}): Arrange's board. */
+    /** Whether the Dock's top edge has its grip ({@link #onGrip}). */
     private final boolean mGrip;
 
     /**
@@ -272,7 +272,7 @@ public final class DockEditorGestures {
         return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, false, mGrip);
     }
 
-    /** The same policy with the grip on the Dock's top edge ({@link #onGrip}): Arrange's board. */
+    /** The same policy with the grip on the Dock's top edge ({@link #onGrip}). */
     @NonNull
     public DockEditorGestures withGrip() {
         return new DockEditorGestures(mHandleHitPx, mRowHandlePx, mCornerHitPx, mRtl, mEdges, true);
@@ -336,12 +336,14 @@ public final class DockEditorGestures {
     }
 
     /**
-     * Whether ({@code x}, {@code y}) is on the grip of the Dock's top edge: a handle's reach above and
-     * below the card's top, twice a handle's reach either side of its middle. Only the board has it.
+     * Whether ({@code x}, {@code y}) is on the grip of the Dock's top edge: half a handle's reach
+     * above the card's top and a sixth of it into the card (the first row's items keep their
+     * tops), a handle's reach either side of the card's middle.
      */
     public boolean onGrip(@NonNull Geometry geometry, float x, float y) {
         if (!mGrip || geometry.isEmpty()) return false;
-        return Math.abs(y - geometry.card.top) <= mHandleHitPx / 2f
+        float top = geometry.card.top;
+        return y >= top - mHandleHitPx / 2f && y <= top + mHandleHitPx / 6f
             && Math.abs(x - geometry.card.centerX()) <= mHandleHitPx;
     }
 

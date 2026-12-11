@@ -5,4 +5,7 @@
     <item name="dock_editor_action_narrower" type="id" />
     <item name="dock_editor_action_taller" type="id" />
     <item name="dock_editor_action_shorter" type="id" />
+    <!-- The Dock's grip on its top edge, for TalkBack: a row more or the empty bottom row away. -->
+    <item name="dock_editor_action_add_row" type="id" />
+    <item name="dock_editor_action_remove_row" type="id" />
 </resources>

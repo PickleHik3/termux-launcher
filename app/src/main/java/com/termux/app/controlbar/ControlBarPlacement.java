@@ -320,13 +320,15 @@ public final class ControlBarPlacement {
 
     /**
      * How far down from the window's top the top status bar's band reaches (#492), px: the bar's
-     * top ({@link StatusPlacement#topBarTopPx}), its height and the same gap again below it; 0
-     * when status is not on top. Read once per place or insets change, never per frame.
+     * top ({@link StatusPlacement#topBarTopPx}), its height ({@code barDp}, {@link
+     * StatusPlacement#topBarDp}) and the same gap again below it; 0 when status is not on top. Read
+     * once per place, insets or top row change, never per frame.
      */
-    public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float density) {
+    public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float barDp,
+                                      float density) {
         if (!statusOnTop) return 0;
         return StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density)
-            + StatusPlacement.topBarHeightPx(density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
+            + StatusPlacement.topBarHeightPx(barDp, density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
     }
 
     /**

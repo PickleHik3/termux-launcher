@@ -535,7 +535,10 @@ public final class DockEditorController {
         if (shownTyping() != mTyping) toggleShown();
     }
 
-    /** Switches the previewed keyboard state. */
+    /**
+     * Asks for the keyboard state other than the one shown ({@link #setTyping}): a steady layout
+     * keeps showing its keyboard-down rows, so a second toggle asks for keyboard-down again.
+     */
     public void toggleTyping() {
         setTyping(!mTyping);
     }
