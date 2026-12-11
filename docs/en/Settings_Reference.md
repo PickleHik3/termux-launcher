@@ -15,11 +15,11 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Glance in search | `search.glance` | false, true | true | Shows the date, the weather and what is next when search opens. |
 | Cursor | `terminal.cursor_style` | block, bar, underline | block | The terminal cursor's shape: a block, a bar or an underline. |
 | Cursor blink | `terminal.cursor_blink` | off, on | off | Whether the terminal cursor blinks. |
-| Adaptive legibility | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
+| Keep text readable | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
 | Terl desktop | `terl.desktop` | false, true | false | Opens on Home and Workspaces of windows, in place of the dock and status bar. |
 | Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
-| Rail side | `bar.rail_side` | right, left | right | Which side of the screen the control bar stands down in landscape. |
+| Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
 | Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
@@ -37,8 +37,8 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Corners | `windows.corners` | 0 to 48 | 4 | How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. |
 | Title bar | `windows.title_bar` | top, bottom | top | Whether each window's title bar sits at its top or its bottom edge. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
-| Rim colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode. |
-| Unfocused dim | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows without the keys are darkened, in percent. |
+| Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |
+| Dim other windows | `windows.unfocused_dim` | 0 to 60 | 0 | How much the windows you are not typing in are darkened, in percent. |
 | Fold windows into tabs | `windows.keyboard` | false, true | true | With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. |
 | Workspaces | `workspaces.place` | below, beside | below | Whether Workspaces stand below Home's pages, or beside them on one sideways row. |
 | Terminal font size | `terminal.font_size` | From a third of the default size up to 256 px | About 12 dp of text, whatever the screen | How large the terminal's text is, in pixels. |

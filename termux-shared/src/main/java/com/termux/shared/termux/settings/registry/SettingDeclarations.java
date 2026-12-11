@@ -376,7 +376,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_ADAPTIVE_LEGIBILITY = SettingDeclaration.bool(
         "terminal.adaptive_legibility", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, false, SettingRefresh.RESTYLE)
-        .described("Adaptive legibility",
+        .described("Keep text readable",
             "Shifts the terminal's colours with what is behind the glass, so text stays readable.")
         .saidAs("text is hard to read on my wallpaper", "the terminal text gets lost on the glass")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -487,9 +487,9 @@ public final class SettingDeclarations {
         "bar.rail_side", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
         Arrays.asList(TERMUX_APP.TERL_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TERL_BAR_RAIL_SIDE_LEFT),
-        "right", false, SettingRefresh.RESTYLE).described("Rail side",
-        "Which side of the screen the control bar stands down in landscape.")
-        .saidAs("move the bar to the left in landscape", "put the rail on the other side")
+        "right", false, SettingRefresh.RESTYLE).described("Dock side in landscape",
+        "Which side of the screen the Dock stands on when the phone is turned sideways.")
+        .saidAs("move the dock to the left in landscape", "put the dock on the other side")
         .notOffered();
 
     /**
@@ -778,8 +778,8 @@ public final class SettingDeclarations {
         Arrays.asList("primary", "secondary", "tertiary"),
         Arrays.asList("primary", "secondary", "tertiary"),
         "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
-        .described("Rim colour",
-        "The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode.")
+        .described("Border colour",
+        "The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
 
     private static final String[] LEGACY_RIM_NAMES = {"white", "red", "orange", "green", "blue"};
@@ -843,7 +843,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM,
         TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, 5,
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
-        .described("Unfocused dim", "How much the windows without the keys are darkened, in percent.")
+        .described("Dim other windows", "How much the windows you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
     /** A Linux window's opacity in percent (#423); an app may have its own. */

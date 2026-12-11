@@ -30,7 +30,7 @@ terminal.scrollback	Scrollback. How many lines a terminal keeps for scrolling ba
 terminal.bell	Bell. What a terminal does when a program rings its bell. People say: the phone vibrates when I press tab; stop the terminal beeping; turn off the bell
 terminal.cursor_style	Cursor. The terminal cursor's shape: a block, a bar or an underline. People say: I want a thin cursor; the cursor is too big; use a bar cursor; I can't see the cursor
 terminal.cursor_blink	Cursor blink. Whether the terminal cursor blinks. People say: the cursor blinking is distracting; make the cursor blink; stop the cursor blinking
-terminal.adaptive_legibility	Adaptive legibility. Shifts the terminal's colours with what is behind the glass, so text stays readable. People say: text is hard to read on my wallpaper; the terminal text gets lost on the glass
+terminal.adaptive_legibility	Keep text readable. Shifts the terminal's colours with what is behind the glass, so text stays readable. People say: text is hard to read on my wallpaper; the terminal text gets lost on the glass
 linux.display_server	Display server. Whether Linux apps open on X11 or on Wayland, each app in its own window. People say: open linux apps in their own windows; use wayland; go back to x11
 cutout.mode	Camera cutout. Keeps clear of the camera where the phone reports it, or where you place it. People say: the camera covers the bar; something is hidden under the camera; my phone reports the camera in the wrong place
 cutout.inset	Room around the camera. How much space is kept clear around the camera cutout, in dp. People say: things sit too close to the camera; leave more room around the camera
@@ -40,7 +40,7 @@ keyboard.haptics	Vibrate on keypress. Gives a short vibration for each key you p
 terl.desktop	Terl desktop. Opens on Home and Workspaces of windows, in place of the dock and status bar. People say: turn on the tiling desktop; try Terl
 terl.extra_keys	Extra keys row. The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. People say: show the extra keys; bring back the key row above the keyboard
 terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. People say: show the drawer button; hide the drawer button
-bar.rail_side	Rail side. Which side of the screen the control bar stands down in landscape. People say: move the bar to the left in landscape; put the rail on the other side
+bar.rail_side	Dock side in landscape. Which side of the screen the Dock stands on when the phone is turned sideways. People say: move the dock to the left in landscape; put the dock on the other side
 bar.reading	Status shown. Shows status where it last stood, or hides it. Status says where. People say: show the battery on the bar; hide the reading on the bar
 bar.reading_kind	Reading shown. Which reading stands at the end of the bar's top row. People say: show the weather on the bar; show the memory on the bar
 bar.reading_detail	Indicators. Shows the processor, memory and battery as glyphs, or with their percentage beside them. People say: show the battery percentage in the dock; show numbers beside the dock's glyphs
@@ -66,8 +66,8 @@ windows.tile_gap	Gap. The air between windows, in dp. People say: windows are to
 windows.corners	Corners. How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. People say: make the windows square; the windows are too round
 windows.title_bar	Title bar. Whether each window's title bar sits at its top or its bottom edge. People say: put the window title bar at the bottom; move the window title bars
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
-windows.rim_colour	Rim colour. The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour
-windows.unfocused_dim	Unfocused dim. How much the windows without the keys are darkened, in percent. People say: dim the windows I'm not typing in
+windows.rim_colour	Border colour. The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour
+windows.unfocused_dim	Dim other windows. How much the windows you are not typing in are darkened, in percent. People say: dim the windows I'm not typing in
 windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar. People say: the keyboard squashes my windows; windows get too small when I type; fold the other windows when typing
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock

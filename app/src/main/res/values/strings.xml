@@ -1214,7 +1214,7 @@
     <string name="palette_terl_hint_open_drawer">Open the drawer</string>
     <string name="palette_terl_hint_new_window">New window</string>
     <string name="palette_terl_hint_open">Open</string>
-    <string name="control_bar_handle">Raise the control bar</string>
+    <string name="control_bar_handle">Raise the Dock</string>
     <string name="control_bar_window">%1$s, window %2$d of %3$d</string>
     <string name="control_bar_window_focused">%1$s, focused, window %2$d of %3$d</string>
     <!-- A window's state mark (#488), spoken after its label on its pip, folded tab and frame. -->
