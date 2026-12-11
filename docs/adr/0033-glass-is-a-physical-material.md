@@ -146,8 +146,9 @@ card (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Global card and L
   along the seam (`PeekCardFootGlassTest`). Dropping the ceiling needs the zone taken from the
   joined surface, not from each piece; left for the developer to decide.
 - Terl's Looks: Clear wears what Liquid wore (Opacity 8, Blur 7 dp, Depth 90, Edge brightness
-  85). Prism stands in Liquid's tile (4, no blur, Depth 100, Edge brightness 100: a first guess,
-  tuned on a device). A new install wears Frosted. An install wearing Clear or Liquid wears the
+  85). Prism stands in Liquid's tile (Depth 100, Edge brightness 100; first 4 and no
+  blur, then from 2026-12-11 Opacity 10 and the first frost stop's 5 dp Blur, so what stands on it
+  reads on glass: clear glass with very dramatic light, the developer's words). A new install wears Frosted. An install wearing Clear or Liquid wears the
   new Clear, taking its slab and light only where it still had the old Clear's
   (`StoredTerlLookStore.adoptLooks`, once); no appearance reset is raised. v1's presets in the
   Appearance editor keep their numbers, Liquid included.

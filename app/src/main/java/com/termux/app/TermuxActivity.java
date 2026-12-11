@@ -36519,12 +36519,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Asks before closing a window that is still working, on the terminal sheet plane so the
-     * question wears the Look's glass like the other terminal confirms; a plane not laid out yet
-     * asks in a dialog instead.
+     * question wears the Look's glass like the other terminal confirms. Where something stands over
+     * the plane (Overview, edit mode, the Appearance editor: a Close from Overview's hold menu or
+     * edit mode's Close workspace) or the plane is not laid out yet, it asks in a dialog instead.
      */
     void confirmCloseRunning(@NonNull String title, @NonNull Runnable close) {
         com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
-        if (sheet != null) {
+        if (sheet != null && askOnSheetPlane(mEditMode.isOpen(),
+                mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
             LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
             com.termux.app.terminal.TerminalSheetViews.addMessage(body,
                 getString(R.string.termux_window_close_running_message));
@@ -36544,6 +36546,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())
             .show();
+    }
+
+    /** Whether a Close question can stand on the terminal sheet plane: nothing over it is open. */
+    static boolean askOnSheetPlane(boolean editModeOpen, boolean overviewOpen, boolean appearanceOpen) {
+        return !editModeOpen && !overviewOpen && !appearanceOpen;
     }
 
     /** Which description the font toggle's pill carries: 0 none yet, 1 normal size, 2 Compact. */

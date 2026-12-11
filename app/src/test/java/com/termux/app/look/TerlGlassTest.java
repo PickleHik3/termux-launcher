@@ -364,6 +364,15 @@ public class TerlGlassTest {
         assertEquals(92f, TerlGlass.elementFillPercent(92f), 0f);
     }
 
+    /** Prism is clear glass with a little Opacity and the least Blur (the developer, 2026-12-11). */
+    @Test
+    public void prismIsTenPercentAndTheFirstFrostStop() {
+        assertEquals(10, TerlLooks.PRISM_OPACITY);
+        assertEquals(5, com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
+            com.termux.shared.termux.settings.preferences.FrostStops.PRISM));
+        assertEquals(0, TerlLooks.PRISM_FLOOR_SHARE);
+    }
+
     @Test
     public void globalIsTheLooksOwnGlassWithNoFloor() {
         store.pick(TerlLooks.PRISM, true);
