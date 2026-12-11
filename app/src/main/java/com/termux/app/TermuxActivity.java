@@ -16599,7 +16599,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mControlBar != null ? mControlBar.frontLayoutKind()
                     : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
                 () -> mControlBar != null && mControlBar.typing(),
-                this::onSystemImeRequested,
                 this::shouldAcceptSystemImeLayout,
                 () -> mControlBar != null && mControlBar.form().isRail(),
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
@@ -44103,8 +44102,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             close.run();
             return;
         }
-        String title = session.getTitle();
-        confirmCloseRunning(title == null || title.isEmpty()
+        String title = com.termux.app.statusbar.WindowControlRouter.closeAskName(glyphProcessFor(info),
+            session.getTitle());
+        confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)
             : getString(R.string.session_browser_close_title, title), close);
     }

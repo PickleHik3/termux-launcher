@@ -568,8 +568,8 @@ public class OnGlassTest {
     public void aDarkInkThatMustCrossToThePaleSideTakesWhite() {
         int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
         int lightThemeInk = Color.rgb(0x1c, 0x1b, 0x1f);
-        assertPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d).ink);
-        assertPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d, true).ink);
+        assertNeutralPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d).ink);
+        assertNeutralPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d, true).ink);
     }
 
     @Test
@@ -594,8 +594,9 @@ public class OnGlassTest {
     public void aDarkInkOnGlassDarkerThanItselfTakesWhite() {
         int blackGlass = Color.rgb(0x0a, 0x0a, 0x0b);
         int onSurface = Color.rgb(0x17, 0x1c, 0x24);
-        assertPole(OnGlass.resolveBare(blackGlass, onSurface, 4.5d).ink);
+        assertNeutralPole(OnGlass.resolveBare(blackGlass, onSurface, 4.5d).ink);
         int onSurfaceVariant = Color.rgb(0x58, 0x61, 0x71);
+        // A grey with a little blue keeps that little: tone 93, still near white.
         assertPole(OnGlass.resolveBare(Color.rgb(0x30, 0x34, 0x3a), onSurfaceVariant, 4.5d).ink);
     }
 
@@ -604,7 +605,7 @@ public class OnGlassTest {
     public void theVeiledLadderTakesWhiteToo() {
         int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
         int ink = Color.rgb(0x1c, 0x1b, 0x1f);
-        assertPole(OnGlass.resolve(darkGlass, ink, ink, Color.WHITE, 4.5d, null, 0).ink);
+        assertNeutralPole(OnGlass.resolve(darkGlass, ink, ink, Color.WHITE, 4.5d, null, 0).ink);
     }
 
     /** Only the pale side was decided: a pale ink walked to the dark side stays a tone of itself. */
@@ -628,7 +629,32 @@ public class OnGlassTest {
         assertNotEquals(blue, red);
     }
 
+    /**
+     * The status row's tiers (the scheme's primary, secondary and tertiary in light theme) crossing
+     * onto dark glass keep a tint each can be told by: at tone 95 they read as one white (pong
+     * 2026-12-12). Pale all the same, at tone 80 or above, and still clear the floor.
+     */
+    @Test
+    public void tiersCrossingToThePaleSideKeepTheirColour() {
+        int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
+        int[] tiers = {Color.rgb(0x41, 0x5f, 0x91), Color.rgb(0x56, 0x5f, 0x71), Color.rgb(0x70, 0x55, 0x75)};
+        for (int seed : tiers) {
+            int ink = OnGlass.resolveBare(darkGlass, seed, 4.5d).ink;
+            double want = Math.min(SchemeTone.chroma(seed), OnGlass.POLE_CHROMA);
+            assertTrue("keeps its colour: chroma " + SchemeTone.chroma(ink) + " of " + want,
+                SchemeTone.chroma(ink) >= want - 0.6d);
+            assertTrue("pale: tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 79.5d);
+            assertTrue(OnGlass.ratio(ink, darkGlass) >= 4.5d);
+            assertTrue("its own hue", SchemeTone.hueDistance(ink, seed) < 15d);
+        }
+    }
+
+    /** A neutral ink crossing stays near white. */
+    private static void assertNeutralPole(int ink) {
+        assertTrue("near white, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 94.5d);
+    }
+
     private static void assertPole(int ink) {
-        assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 94.5d);
+        assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 79.5d);
     }
 }

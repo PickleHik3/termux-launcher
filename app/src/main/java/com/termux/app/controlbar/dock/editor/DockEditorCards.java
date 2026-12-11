@@ -595,15 +595,13 @@ public final class DockEditorCards {
             return true;
         });
         field.setOnFocusChangeListener((view, focused) -> {
-            if (focused) apps.onSystemImeRequested();
-            else commit.run();
+            apps.fieldFocus(view, focused);
+            if (!focused) commit.run();
         });
     }
 
     private static void imeOnFocus(@NonNull EditText field, @NonNull DockEditorApps apps) {
-        field.setOnFocusChangeListener((view, focused) -> {
-            if (focused) apps.onSystemImeRequested();
-        });
+        field.setOnFocusChangeListener((view, focused) -> apps.fieldFocus(view, focused));
     }
 
     private static void hideIme(@NonNull View view) {
