@@ -106,27 +106,94 @@ public class AzFoldTest {
     }
 
     @Test
-    public void fannedLettersStandAFullPitchApartAndNeverCross() {
-        float slot = 4f;
-        float pitch = 10f;
-        // Inside the radius two neighbours end a full pitch apart.
-        float a = 1 * slot + AzFold.shiftPx(1f, slot, pitch);
-        float b = 2 * slot + AzFold.shiftPx(2f, slot, pitch);
-        assertEquals(pitch, b - a, 0.001f);
-        // Before the thumb the shift is the other way.
-        assertEquals(-AzFold.shiftPx(1f, slot, pitch), AzFold.shiftPx(-1f, slot, pitch), 0.001f);
-        // Past the fall-off nothing moves, and order is kept the whole way out.
-        assertEquals(0f, AzFold.shiftPx(20f, slot, pitch), 0.001f);
-        float last = Float.NEGATIVE_INFINITY;
-        for (float offset = -20f; offset <= 20f; offset += 0.25f) {
-            float at = offset * slot + AzFold.shiftPx(offset, slot, pitch);
-            assertTrue("order at " + offset, at > last);
-            last = at;
+    public void theMapIsMonotoneAndItsInverseRoundTrips() {
+        for (int cells = 3; cells <= 10; cells++) {
+            AzFold.Plan plan = plan(cells);
+            float last = Float.NEGATIVE_INFINITY;
+            for (float u = -1f; u <= COUNT; u += 0.125f) {
+                float pos = plan.posOf(u);
+                assertTrue("increasing at " + u + " in " + cells, pos > last);
+                last = pos;
+                assertEquals("round trip at " + u, u, plan.indexOf(pos), 0.001f);
+            }
+            for (int i = 0; i < COUNT; i++) {
+                if (plan.stands(i)) assertEquals(plan.along(i), plan.posOf(i), 0.001f);
+            }
         }
     }
 
     @Test
-    public void aTrackWithRoomHasNoShift() {
-        assertEquals(0f, AzFold.shiftPx(1f, 12f, 10f), 0.001f);
+    public void hiddenLettersSitEvenlyBetweenTheStandingOnesAroundThem() {
+        AzFold.Plan plan = plan(3);
+        int a = 1;
+        int b = a + 1;
+        while (!plan.stands(b)) b++;
+        float step = (plan.along(b) - plan.along(a)) / (b - a);
+        for (int i = a; i <= b; i++) assertEquals(plan.along(a) + step * (i - a), plan.posOf(i), 0.001f);
+    }
+
+    @Test
+    public void atFullWidthTheMapIsTheEvenTrack() {
+        float track = 10 * 40f;
+        AzFold.Plan plan = AzFold.plan(track, COUNT, 1, PITCH);
+        assertFalse(plan.folded());
+        for (int i = 0; i < COUNT; i++) {
+            assertEquals(AzLetterTrack.centerPx(i, track, COUNT), plan.posOf(i), 0.01f);
+        }
+        for (float p = 0f; p < track; p += 3.7f) {
+            assertEquals(AzLetterTrack.indexAt(p, track, COUNT), plan.pickIndex(p));
+            assertEquals(p, plan.evenAlong(p), 0.01f);
+        }
+    }
+
+    @Test
+    public void aTouchAtAStandingLettersDrawnCentrePicksThatLetter() {
+        for (int cells = 3; cells <= 9; cells++) {
+            AzFold.Plan plan = plan(cells);
+            for (int i = 0; i < COUNT; i++) {
+                if (!plan.stands(i)) continue;
+                assertEquals("glyph " + i + " at " + cells + " cells", i, plan.pickIndex(plan.along(i)));
+            }
+            // The star, A and the # each, at three cells.
+            assertEquals(0, plan.pickIndex(plan.along(0)));
+            assertEquals(1, plan.pickIndex(plan.along(1)));
+            assertEquals(COUNT - 1, plan.pickIndex(plan.along(COUNT - 1)));
+        }
+    }
+
+    @Test
+    public void theFanKeepsGlyphsInOrderAndApartAtEveryFingerSlot() {
+        for (int cells = 3; cells <= 7; cells++) {
+            float track = cells * 40f;
+            AzFold.Plan plan = AzFold.plan(track, COUNT, 1, PITCH);
+            for (float finger = 0f; finger <= track; finger += 0.5f) {
+                float t = plan.indexOf(finger);
+                float last = Float.NEGATIVE_INFINITY;
+                for (int i = 0; i < COUNT; i++) {
+                    float at = plan.fannedPosOf(i, t, PITCH, 1f);
+                    assertTrue("order at " + i + ", finger " + finger + ", " + cells + " cells", at > last);
+                    last = at;
+                }
+                int held = plan.pickIndex(finger);
+                float heldAt = plan.fannedPosOf(held, t, PITCH, 1f);
+                assertEquals("held glyph drawn in its own range, finger " + finger + ", " + cells + " cells",
+                    held, plan.pickIndex(heldAt));
+            }
+        }
+    }
+
+    @Test
+    public void aClosedFanDrawsEveryGlyphAtItsRestingPlace() {
+        AzFold.Plan plan = plan(4);
+        for (int i = 0; i < COUNT; i++) {
+            assertEquals(plan.posOf(i), plan.fannedPosOf(i, 7.3f, PITCH, 0f), 0.001f);
+        }
+    }
+
+    @Test
+    public void theFanShiftFallsToNothingPastTheFalloff() {
+        assertEquals(0f, AzFold.fanShift(AzFold.FAN_RADIUS + AzFold.FAN_FALLOFF, 2f), 0.001f);
+        assertEquals(-AzFold.fanShift(1f, 2f), AzFold.fanShift(-1f, 2f), 0.001f);
+        assertEquals(0f, AzFold.fanShift(1.5f, 1f), 0.001f);
     }
 }
