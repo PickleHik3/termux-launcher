@@ -271,6 +271,26 @@ public class LayeredTapsTest {
     }
 
     @Test
+    public void aTapOnWhatAnEarlierTapChangedTakesThatTapBack() {
+        byte[] base = row(1);
+        List<Tap> taps = Arrays.asList(new Tap(1, 0.9f, 0f, true), new Tap(2, 0.3f, 0f, false));
+        // Tap 1 put pixels 2 and 3 in front; tap 2 took pixel 1 (the base's) out.
+        List<byte[]> objects = Arrays.asList(row(2, 3), row(1));
+        assertEquals("on what tap 1 added", 0, LayeredTaps.undoneBy(base, 4, 1, taps, objects, 0.6f, 0f));
+        assertEquals("on what tap 2 removed", 1, LayeredTaps.undoneBy(base, 4, 1, taps, objects, 0.3f, 0f));
+        assertEquals("on a place no tap touched", -1, LayeredTaps.undoneBy(base, 4, 1, taps, objects, 0.1f, 0f));
+        // An add over what the base already has in front is not why it is in front: a tap there is its own.
+        List<Tap> over = Collections.singletonList(new Tap(1, 0.3f, 0f, true));
+        assertEquals(-1, LayeredTaps.undoneBy(base, 4, 1, over, Collections.singletonList(row(1, 2)), 0.3f, 0f));
+        assertEquals(0, LayeredTaps.undoneBy(base, 4, 1, over, Collections.singletonList(row(1, 2)), 0.6f, 0f));
+        // The latest tap that decides the place is the one taken back.
+        List<Tap> twice = Arrays.asList(new Tap(1, 0.9f, 0f, true), new Tap(2, 0.9f, 0f, false),
+            new Tap(3, 0.9f, 0f, true));
+        List<byte[]> same = Arrays.asList(row(3), row(3), row(3));
+        assertEquals(2, LayeredTaps.undoneBy(base, 4, 1, twice, same, 0.9f, 0f));
+    }
+
+    @Test
     public void aDecoderObjectIsFittedToTheMasksSize() {
         byte[] fitted = LayeredTaps.fit(new byte[] {0, ON}, 2, 1, 4, 1);
         assertEquals(4, fitted.length);

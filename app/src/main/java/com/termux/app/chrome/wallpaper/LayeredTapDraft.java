@@ -114,6 +114,13 @@ public final class LayeredTapDraft {
         if (mRunning) mDropRunning = true;
     }
 
+    /** Drops tap {@code index}, which a later tap took back; false when there is none. */
+    public boolean remove(int index) {
+        if (index < 0 || index >= mTaps.size()) return false;
+        mTaps.remove(index);
+        return true;
+    }
+
     /** Drops the last tap; false when there is none. */
     public boolean undo() {
         if (mTaps.isEmpty()) return false;

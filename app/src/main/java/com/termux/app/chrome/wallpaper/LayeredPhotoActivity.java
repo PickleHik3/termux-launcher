@@ -970,6 +970,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     private void onPreviewTap(float x, float y) {
         LayeredTapSession session = mTapSession;
         if (session == null || mApplying || mDestroyed) return;
+        // A tap on what an earlier tap changed takes that tap back whole, with no model run.
+        if (session.takeBack(x, y)) {
+            mTapFailure = 0;
+            combine();
+            render();
+            return;
+        }
         if (session.draft().full()) {
             mTapFailure = R.string.layered_photo_tap_failed_too_many;
             render();

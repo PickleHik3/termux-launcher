@@ -1930,6 +1930,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             || !DepthTapMap.toPhoto(placement, mPoint[0], mPoint[1], mPhotoPoint)) {
             return;
         }
+        // A tap on what an earlier tap changed takes that tap back whole, with no model run.
+        if (session.takeBack(mPhotoPoint[0], mPhotoPoint[1])) {
+            mTapFailure = 0;
+            if (now != null) change(now.withTaps(session.draft().taps()));
+            mDepthCard.refresh();
+            return;
+        }
         if (session.draft().full()) {
             mTapFailure = R.string.layered_photo_tap_failed_too_many;
             mDepthCard.refresh();

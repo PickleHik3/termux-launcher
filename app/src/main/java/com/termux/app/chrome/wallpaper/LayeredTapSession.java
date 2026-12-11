@@ -124,6 +124,20 @@ final class LayeredTapSession {
         return mDraft.finished(object != null ? run.tap : null);
     }
 
+    /**
+     * A tap at {@code (x, y)} (0..1) on a place an earlier tap changed takes that tap back whole
+     * ({@link LayeredTaps#undoneBy}), with no model run: true when it did, and the draft's list is
+     * one tap shorter. False when the tap is one of its own, for {@link #offer}.
+     */
+    boolean takeBack(float x, float y) {
+        byte[] base = mBase;
+        if (base == null) return false;
+        List<LayeredTaps.Tap> taps = mDraft.taps();
+        List<byte[]> objects = new ArrayList<>(taps.size());
+        for (LayeredTaps.Tap tap : taps) objects.add(mObjects.get(tap.id));
+        return mDraft.remove(LayeredTaps.undoneBy(base, mWidth, mHeight, taps, objects, x, y));
+    }
+
     boolean undo() {
         return mDraft.undo();
     }

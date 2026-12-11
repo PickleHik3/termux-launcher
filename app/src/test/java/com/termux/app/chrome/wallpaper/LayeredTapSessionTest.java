@@ -112,6 +112,30 @@ public class LayeredTapSessionTest {
     }
 
     @Test
+    public void aTapOnWhatATapAddedTakesItOutWholeAndATapOnWhatOneRemovedPutsItBack() {
+        LayeredTapSession session = session();
+        show(session);
+        LayeredTapSession.Run trees = session.offer(0.5f, 0.1f);
+        assertNull(session.finish(trees, plane(TREES)));
+        show(session);
+        assertFalse("grass no tap touched: a tap there is its own", session.takeBack(0.5f, 0.9f));
+        assertFalse("the horse is the subject found, not a tap's", session.takeBack(0.4f, 0.4f));
+
+        // Anywhere on the treeline, not only where it was tapped: the whole tap goes.
+        assertTrue(session.takeBack(0.9f, 0.1f));
+        assertTrue(session.draft().taps().isEmpty());
+        assertArrayEquals(plane(HORSE), show(session));
+
+        // A remove is taken back the same way.
+        LayeredTapSession.Run horse = session.offer(0.4f, 0.4f);
+        assertFalse("inside the front: the tap removes", horse.tap.add);
+        assertNull(session.finish(horse, plane(HORSE)));
+        assertArrayEquals(plane("0000000000000000"), show(session));
+        assertTrue(session.takeBack(0.6f, 0.6f));
+        assertArrayEquals(plane(HORSE), show(session));
+    }
+
+    @Test
     public void tapsStandOnADepthCutWhereNoSubjectWasFound() {
         LayeredTapSession session = new LayeredTapSession(null, W, H, new HashMap<>(),
             new LayeredTapDraft(NONE, NONE, 0));
@@ -126,6 +150,8 @@ public class LayeredTapSessionTest {
         front = session.plan().makeOver(cut);
         session.shown(front, cut);
         assertArrayEquals(plane("1111" + "0000" + "0000" + "1111"), front);
+        assertFalse("the cut's own front is not a tap's", session.takeBack(0.5f, 0.9f));
+        assertTrue(session.takeBack(0.1f, 0.1f));
         assertArrayEquals("the cut is never written", plane(GRASS), cut);
     }
 }
