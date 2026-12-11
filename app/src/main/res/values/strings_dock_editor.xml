@@ -85,9 +85,6 @@
     <string name="dock_editor_on">On</string>
 
     <!-- The Grid card. -->
-    <string name="dock_editor_card_grid">Grid</string>
-    <string name="dock_editor_cells_across">Cells across</string>
-    <string name="dock_editor_rows">Rows</string>
     <string name="dock_editor_row_height">Row height</string>
     <string name="dock_editor_dp">%1$d dp</string>
     <string name="dock_editor_less">Less</string>
@@ -132,9 +129,9 @@
     <string name="dock_editor_help_keyboard">Keyboard: tap it to see the Dock with the keyboard up. Hold it to keep the Dock the same with the keyboard up and down.</string>
     <string name="dock_board_keyboard_up">Keyboard up</string>
     <string name="dock_board_keyboard_down">Keyboard down</string>
-    <string name="dock_board_keyboard_steady">The Dock stays the same with the keyboard up</string>
-    <string name="dock_board_keyboard_follows">The Dock changes with the keyboard up</string>
-    <string name="dock_board_keyboard_steady_tap">The Dock stays the same with the keyboard up. Hold the keyboard to change that.</string>
+    <string name="dock_board_keyboard_steady">Dock stays put with the keyboard</string>
+    <string name="dock_board_keyboard_follows">Dock follows the keyboard</string>
+    <string name="dock_board_keyboard_steady_tap">Dock stays put. Hold to change.</string>
     <string name="dock_editor_reset_ask">Reset this layout?</string>
     <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
     <string name="dock_editor_reset_do">Reset</string>
