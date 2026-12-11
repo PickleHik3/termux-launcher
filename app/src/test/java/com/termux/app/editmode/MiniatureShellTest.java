@@ -626,7 +626,9 @@ public class MiniatureShellTest {
         int helps;
         @Override public void showHelp() { helps++; }
         int holds;
-        @Override public void holdKeyboard() { holds++; }
+        boolean steady;
+        @Override public void holdKeyboard() { holds++; steady = !steady; }
+        @Override public boolean steady() { return steady; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
@@ -695,6 +697,19 @@ public class MiniatureShellTest {
         assertNotNull(typing);
         assertTrue(typing.performLongClick());
         assertEquals(1, board.holds);
+        controller.leave();
+    }
+
+    /** The keyboard button looked the same whether the Dock followed the keyboard or stayed put (pong 2026-12-11). */
+    @Test public void theHeadsKeyboardButtonSaysWhetherTheDockStaysPut() {
+        arrange();
+        EditGlyphButton typing = (EditGlyphButton) controller.layoutTypingButton();
+        assertNotNull(typing);
+        assertEquals(com.termux.R.drawable.ic_ms_keyboard, typing.glyphRes());
+        assertTrue(typing.performLongClick());
+        assertEquals("held: the Dock stays put", com.termux.R.drawable.ic_ms_keyboard_lock, typing.glyphRes());
+        assertTrue(typing.performLongClick());
+        assertEquals("let go: it follows the keyboard again", com.termux.R.drawable.ic_ms_keyboard, typing.glyphRes());
         controller.leave();
     }
 

@@ -3505,7 +3505,11 @@ public final class EditModeController {
             showLink(link, state != DockBoard.LINK_NONE);
             lightPreview(link, state == DockBoard.LINK_ON);
         }
-        if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
+        if (mTypingButton != null) {
+            lightPreview(mTypingButton, board.typingShown());
+            // Held, the Dock stays put with the keyboard: the glyph says so, not only the notice.
+            mTypingButton.glyph(board.steady() ? R.drawable.ic_ms_keyboard_lock : R.drawable.ic_ms_keyboard);
+        }
         if (mToolButtons[0] != null) lightPreview(mToolButtons[0], board.tool() == DockBoard.TOOL_GROUP);
         if (mToolButtons[1] != null) lightPreview(mToolButtons[1], board.tool() == DockBoard.TOOL_DIVIDER);
         refreshStripHint();
