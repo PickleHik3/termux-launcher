@@ -41,6 +41,8 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.PushedEdge;
+import com.termux.app.tiling.PushedEdgePainter;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
@@ -4209,6 +4211,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
+            mSurfaceKnown = false;
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
@@ -4648,6 +4651,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             drawStateMark(canvas);
+            drawPushedEdge(canvas);
         }
 
         /**
@@ -4825,6 +4829,56 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final Rect mClip = new Rect();
         private boolean mClipped;
 
+        /** Which sides a push has cut under the bay's edge ({@link PushedEdge}); read by the draw. */
+        private int mCutSides = PushedEdge.NONE;
+        /** The clip the mark was last drawn against: a push that moves the edge redraws it there. */
+        @NonNull private final Rect mCutClip = new Rect();
+        @NonNull private final PushedEdgePainter mCutPainter = new PushedEdgePainter();
+        /** The theme's surface colour, taken as the ground is worn so a draw looks nothing up. */
+        private int mSurfaceColour;
+        private boolean mSurfaceKnown;
+
+        /**
+         * The mark of a window a push slid past its bay's edge, over each cut side: a short fade
+         * of the pane's own ground into the cut and a chevron on it pointing the way the rest
+         * lies. Drawn with the frame, only when it draws; nothing runs for it at rest.
+         */
+        private void drawPushedEdge(@NonNull Canvas canvas) {
+            int sides = mCutSides;
+            if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
+            int ground = cutGroundColour();
+            // The ink reads on the ground it sits on: a shell's palette, not the launcher's theme, decides it.
+            // 0.18 is where black and white read equally well against the ground.
+            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.18
+                ? Color.BLACK : Color.WHITE;
+            mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
+        }
+
+        /**
+         * The ground the cut mark fades into: a shell's own palette background, else the look's
+         * tinted surface. Reads no theme attribute (the surface is taken as the ground is worn).
+         */
+        private int cutGroundColour() {
+            if (mGround == GROUND_SHELL) {
+                View pane = getChildCount() > 0 ? getChildAt(0) : null;
+                Drawable ground = pane == null ? null : pane.getBackground();
+                if (ground instanceof android.graphics.drawable.ColorDrawable) {
+                    int colour = ((android.graphics.drawable.ColorDrawable) ground).getColor();
+                    if (Color.alpha(colour) != 0) return colour;
+                }
+            }
+            return mLook.groundColour(surfaceColour());
+        }
+
+        private int surfaceColour() {
+            if (!mSurfaceKnown) {
+                mSurfaceColour = com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK);
+                mSurfaceKnown = true;
+            }
+            return mSurfaceColour;
+        }
+
         /** The frame tucks under its bay's edges ({@code bay}), wherever a push moves it. */
         void setBayBox(@Nullable Bays.Box bay) {
             mBay = bay;
@@ -4843,9 +4897,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int w = Math.max(params == null ? getWidth() : params.width, Math.round(shownWidth()));
             int h = Math.max(params == null ? getHeight() : params.height, Math.round(shownHeight()));
             mClip.set(0, 0, Math.max(0, w), Math.max(0, h));
+            int cut = PushedEdge.NONE;
             if (bay != null && params != null) {
                 float x = params.leftMargin + getTranslationX();
                 float y = params.topMargin + getTranslationY();
+                cut = PushedEdge.sides(x, x + w, bay.left, bay.right);
                 int l = Math.round(bay.left - x);
                 int t = Math.round(bay.top - y);
                 int r = Math.round(bay.right - x);
@@ -4858,6 +4914,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mCover != null) {
                 if (!mClip.intersect(mCover)) mClip.setEmpty();
                 any = true;
+            }
+            // The mark stands at the clip's edge: redraw it when the side changes or a push moves the edge.
+            if (PushedEdge.redraws(mCutSides, cut, !mClip.equals(mCutClip))) {
+                mCutSides = cut;
+                mCutClip.set(mClip);
+                invalidate();
             }
             if (!any) {
                 if (mClipped) {
