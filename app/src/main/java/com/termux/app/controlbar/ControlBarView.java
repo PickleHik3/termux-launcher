@@ -1902,10 +1902,13 @@ public final class ControlBarView extends View {
                 }
                 com.termux.app.controlbar.dock.DockGrid.Span room = cellsGrid.span(item);
                 // A block stands in its own lines of the band, its air in from each side of that room
-                // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour.
+                // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour; at the card's sides
+                // the card's padding is its air.
                 float air = dp(DockButtonRows.ITEM_AIR_DP);
-                com.termux.app.controlbar.dock.DockGrid.Span span =
-                    new com.termux.app.controlbar.dock.DockGrid.Span(room.from + air, Math.max(room.from + air, room.to - air));
+                float airFrom = room.from > left + 0.5f ? air : 0f;
+                float airTo = room.to < right - 0.5f ? air : 0f;
+                com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid.Span(
+                    room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
                 float blockTop = linesGrid.from(item.line()) + air;
                 float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
                 if (staged && mStatusReserved && item.block().isStatus()) {
@@ -1927,16 +1930,18 @@ public final class ControlBarView extends View {
                     // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
                     // row, and the groups on its line wear its height and corner: two capsules
                     // side by side, never touching, never of two heights.
-                    float inner = dp(INNER_GAP_DP);
+                    // Their neighbour keeps its own air, so the apps keep the rest of the gap.
+                    float inner = dp(INNER_GAP_DP) - air;
                     float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
                     float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                         cardPad, tool, capsule, scale);
-                    matchAppsLine(pillsBefore, blockTop, blockBottom);
+                    // Group plates stand the line's full height (their air is at their sides only).
+                    matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
-                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), item.width(), item.height());
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
                 }
                 if (item.block().isStatus()) {
                     // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
@@ -2018,7 +2023,7 @@ public final class ControlBarView extends View {
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), item.width(), item.height());
+                            mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
                         }
                         break;
                 }
@@ -2215,7 +2220,7 @@ public final class ControlBarView extends View {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
         // The square reel turns the way the places stand: up and down under Below Home, sideways
         // under Beside Home (and down the landscape rail).
-        mReelDrawer.place(mReelBlock, item.width(), item.height(),
+        mReelDrawer.place(mReelBlock, com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(),
             mKit.form.isRail() || mListener.placesSideways(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
         mBadge.set(mReelDrawer.rect());
         mPlace.unfitBadge();

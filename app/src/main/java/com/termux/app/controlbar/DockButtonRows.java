@@ -281,6 +281,19 @@ public final class DockButtonRows {
         place(row, page, left, right, top, bottom, cellGapPx, 0f, outItems, outCells, outPills);
     }
 
+    /**
+     * A group's air at its start: none at the line's start, where the card's own padding keeps it
+     * off the side ({@link #ITEM_AIR_DP} keeps neighbours apart, not items from the card).
+     */
+    private static float airFrom(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+        return group.first() <= 0 ? 0f : airPx;
+    }
+
+    /** A group's air at its end: none at the line's end. */
+    private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+        return group.first() + group.width() >= DockLayout.UNITS ? 0f : airPx;
+    }
+
     /** As {@link #place}, each group's plate {@code airPx} in from its room's ends ({@link #ITEM_AIR_DP}). */
     public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                       float cellGapPx, float airPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
@@ -297,8 +310,9 @@ public final class DockButtonRows {
         // A group's plate: its rectangle of cells, across the lines it covers.
         for (DockGroup group : row.trimOf(page).groups()) {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(grid.from(group.first()) + airPx, lines.from(group.line()),
-                grid.to(group.first(), group.width()) - airPx, lines.to(group.line(), group.lines()), group.lines(), cellGapPx));
+            outPills.add(new DockPlate(grid.from(group.first()) + airFrom(group, airPx), lines.from(group.line()),
+                grid.to(group.first(), group.width()) - airTo(group, airPx), lines.to(group.line(), group.lines()),
+                group.lines(), cellGapPx));
         }
     }
 
@@ -326,8 +340,9 @@ public final class DockButtonRows {
         }
         for (DockGroup group : row.trimOf(page).groups()) {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()) + airPx,
-                lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()) - airPx, group.lines(), cellGapPx));
+            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()) + airFrom(group, airPx),
+                lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()) - airTo(group, airPx),
+                group.lines(), cellGapPx));
         }
     }
 

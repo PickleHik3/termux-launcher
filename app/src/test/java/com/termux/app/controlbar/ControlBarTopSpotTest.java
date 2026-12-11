@@ -269,7 +269,7 @@ public class ControlBarTopSpotTest {
 
     /**
      * In a cramped cell a full reading loses its "%" before its number, and its neighbours on the
-     * line lose theirs with it, at the same size: in the narrowest cell at a font scale of 1.15
+     * line lose theirs with it, at the same size: at a tenth of the line at a font scale of 1.15
      * "100%" does not fit beside its glyph even at the least size, "100" does (pong 12-10, 24.png:
      * Memory bare beside a CPU that kept its unit, at another size).
      */
@@ -280,8 +280,8 @@ public class ControlBarTopSpotTest {
         ControlBarView bar = laidOut(activity);
         int units = DockLayout.UNITS;
         showTop(bar, Arrays.asList(
-            DockItem.block(DockBlock.CPU, units - 2 * DockLayout.LEAST_WIDTH, DockLayout.LEAST_WIDTH),
-            DockItem.block(DockBlock.MEMORY, units - DockLayout.LEAST_WIDTH, DockLayout.LEAST_WIDTH)));
+            DockItem.block(DockBlock.CPU, units - 2 * C, C),
+            DockItem.block(DockBlock.MEMORY, units - C, C)));
         bar.setStatusStyle(false);
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(100, 63, 100, false, null);

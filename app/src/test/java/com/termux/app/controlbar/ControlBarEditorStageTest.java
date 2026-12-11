@@ -180,7 +180,8 @@ public class ControlBarEditorStageTest {
         assertTrue("two lines tall", last.top > first.bottom - 1f);
         assertEquals(first.centerY() - half, plate.top, 0.5f);
         assertEquals(last.centerY() + half, plate.bottom, 0.5f);
-        assertEquals(first.left + DockButtonRows.ITEM_AIR_DP * density, plate.left, 0.5f);
+        // The group starts the line: the card's padding is its air at the side.
+        assertEquals(first.left, plate.left, 0.5f);
         assertEquals(1, view.mButtonDividers.size());
         RectF rule = view.mButtonDividers.get(0);
         assertTrue("on the second line", rule.top > first.bottom - 1f);

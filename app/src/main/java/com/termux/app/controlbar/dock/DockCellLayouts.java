@@ -21,6 +21,15 @@ public final class DockCellLayouts {
 
     private DockCellLayouts() {}
 
+    /**
+     * {@code width} units as shipped keys across ({@link #SHIPPED_CELLS} to the line), at least one:
+     * the count an item's form is chosen by ({@code DockItemForm}, the Workspaces reel), so a block
+     * wears the same form at the same share of the line as it did on the shipped grid.
+     */
+    public static int cellsOf(int width) {
+        return Math.max(1, Math.round(width * (float) SHIPPED_CELLS / DockLayout.UNITS));
+    }
+
     /** Unit of cell edge {@code cell} on a line of {@code cells} cells. */
     public static int unit(int cell, int cells) {
         return DockLayout.unitOfCell(cell, cells);

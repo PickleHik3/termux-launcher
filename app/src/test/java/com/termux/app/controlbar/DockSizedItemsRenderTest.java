@@ -94,10 +94,10 @@ public class DockSizedItemsRenderTest {
         return null;
     }
 
-    /** Each item knows the cells and lines it stands in, which pick its form. */
+    /** Each item knows its width in shipped keys and the lines it stands in, which pick its form. */
     @Test public void anItemCarriesItsGridSize() {
         StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
-        assertEquals(4 * (DockLayout.UNITS / 10), cell.cells);
+        assertEquals(4, cell.cells);
         assertEquals(2, cell.lines);
         assertTrue("two lines stand taller than one", cell.rect.height() > show(DockBlock.CPU, 1, 1).rect.height() * 1.5f);
     }

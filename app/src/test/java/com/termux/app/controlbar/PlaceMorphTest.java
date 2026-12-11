@@ -16,12 +16,12 @@ public class PlaceMorphTest {
 
     @Test
     public void theDockRunsFromHomesTwoRowsToAWorkspacesOneRow() {
-        assertEquals(112f, PlaceMorph.homeDp(false), EPS);
+        assertEquals(108f, PlaceMorph.homeDp(false), EPS);
         assertEquals(52f, PlaceMorph.workspaceDp(), EPS);
-        assertEquals(112f, PlaceMorph.heightDp(0f, false), EPS);
+        assertEquals(108f, PlaceMorph.heightDp(0f, false), EPS);
         assertEquals(52f, PlaceMorph.heightDp(1f, false), EPS);
         // Held inside the move.
-        assertEquals(112f, PlaceMorph.heightDp(-1f, false), EPS);
+        assertEquals(108f, PlaceMorph.heightDp(-1f, false), EPS);
         assertEquals(52f, PlaceMorph.heightDp(2f, false), EPS);
     }
 
@@ -49,7 +49,7 @@ public class PlaceMorphTest {
         for (int i = 0; i <= 30; i++) {
             float p = i / 30f;
             float h = PlaceMorph.heightDp(p, false);
-            assertEquals(112f + (52f - 112f) * CubicCurve.EMPHASIZED.at(p), h, EPS);
+            assertEquals(108f + (52f - 108f) * CubicCurve.EMPHASIZED.at(p), h, EPS);
             assertTrue(h <= last + EPS);
             last = h;
         }

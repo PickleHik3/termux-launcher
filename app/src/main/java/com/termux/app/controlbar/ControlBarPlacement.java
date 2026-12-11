@@ -28,13 +28,12 @@ public final class ControlBarPlacement {
     /** The bottom row's height on a Workspace, in dp. */
     public static final float WORKSPACE_BOTTOM_ROW_DP = 52f;
     /**
-     * Home's top row, in dp (36): the status pill and, above and under it, the inset the app deck
-     * keeps in the row below, so the pill stands as far from the card's top as the deck from its
-     * bottom.
+     * Home's top row, in dp (32): a line of status items, as tall as their least height
+     * ({@link DockBands#STATUS_DP}), the one owner of a line's height; the items keep their air
+     * inside it.
      */
-    public static final float HOME_TOP_ROW_DP =
-        ControlBarView.BADGE_HEIGHT_DP + 2 * AppDeckLayout.INSET_DP;
-    /** Home's two-row bar: its padding and both rows, in dp (112). */
+    public static final float HOME_TOP_ROW_DP = DockBands.STATUS_DP;
+    /** Home's two-row bar: its padding and both rows, in dp (108). */
     public static final float HOME_HEIGHT_DP = 2 * PAD_DP + HOME_TOP_ROW_DP + HOME_BOTTOM_ROW_DP;
     /** A Workspace's two-row bar: its padding and both rows, in dp (104). */
     public static final float WORKSPACE_HEIGHT_DP = 2 * PAD_DP + ROW_DP + WORKSPACE_BOTTOM_ROW_DP;

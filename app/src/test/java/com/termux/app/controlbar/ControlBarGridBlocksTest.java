@@ -237,7 +237,8 @@ public class ControlBarGridBlocksTest {
         // The Workspace row keeps its capsule (the place) at its cells.
         RectF capsule = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(capsule.isEmpty());
-        assertEquals(cellFrom(0) + DockButtonRows.ITEM_AIR_DP, capsule.left, 0.5f);
+        // At the card's side the card's padding is the capsule's air.
+        assertEquals(cellFrom(0), capsule.left, 0.5f);
         assertTrue(capsule.right <= cellFrom(2) + 0.5f);
         // The pins, in the deck's row under it, speak as apps; the dotted one opens Quick reply.
         RectF first = view.zoneBounds(ControlBarRows.Zone.TOOLS);
@@ -311,8 +312,8 @@ public class ControlBarGridBlocksTest {
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonPills.size());
         RectF pill = view.mButtonPills.get(0);
-        // A plate is drawn the item air in from each side.
-        assertEquals(cellFrom(0) + DockButtonRows.ITEM_AIR_DP, pill.left, 0.5f);
+        // A plate is drawn the item air in from a neighbour's side, none at the card's side.
+        assertEquals(cellFrom(0), pill.left, 0.5f);
         assertEquals(cellFrom(9) - DockButtonRows.ITEM_AIR_DP, pill.right, 0.5f);
     }
 

@@ -1474,8 +1474,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     for (DockItem item : page) {
                         if (!item.isBlock()) continue;
                         dock.add(item.block());
-                        richHistory |= DockItemForm.readsHistory(item.block(), item.width(), item.height(), mCalm);
-                        richHardware |= DockItemForm.readsHardware(item.block(), item.width(), item.height(), mCalm);
+                        richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
+                        richHardware |= DockItemForm.readsHardware(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
                     }
                 }
             }
@@ -1496,7 +1496,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             placed.add(item.block());
             topReadings |= item.block().isReading();
             // The top row is one line: a wide reading there still draws its bars.
-            richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
+            richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), 1, mCalm);
         }
         syncNotes(front, top);
         boolean dockReadings = false;
@@ -3075,7 +3075,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether {@code item}, {@code lines} tall, is a Notifications item that shows the apps or the notifications. */
     private static boolean listsNotes(@NonNull DockItem item, int lines) {
         if (!item.isBlock() || item.block() != com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) return false;
-        DockItemForm.Form form = DockItemForm.of(item.block(), item.width(), lines, false);
+        DockItemForm.Form form = DockItemForm.of(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), lines, false);
         return form != DockItemForm.Form.PLAIN && form != DockItemForm.Form.STACK;
     }
 

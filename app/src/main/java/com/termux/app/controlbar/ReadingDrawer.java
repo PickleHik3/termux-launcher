@@ -978,8 +978,13 @@ final class ReadingDrawer {
         return DockMetrics.gapPx(itemNumberPx());
     }
 
+    /**
+     * The air the item's content keeps from its cell's side, px: its own ({@link DockMetrics#edgePx})
+     * less the item air the cell already stands in by ({@link DockButtonRows#ITEM_AIR_DP}), so a
+     * reading has the same room for its number as before the air.
+     */
     private float itemEdgePx() {
-        return DockMetrics.edgePx(itemNumberPx());
+        return Math.max(0f, DockMetrics.edgePx(itemNumberPx()) - dp(DockButtonRows.ITEM_AIR_DP));
     }
 
     /** The scale at which a glyph and a number stand inside {@code cell}'s height, at most 1. */
