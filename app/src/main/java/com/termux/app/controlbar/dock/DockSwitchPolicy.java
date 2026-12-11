@@ -82,11 +82,11 @@ public final class DockSwitchPolicy {
     }
 
     /**
-     * The Drawer action where the shipped Home puts it: the first cell of the row that holds the
-     * Pinned apps block, on the apps' first line. A taken cell gives way to the first free cell
-     * ({@link DockCells}: a column on a line) on that line, then on the band's other lines top to
-     * bottom; a band with no free cell gives one cell from the left of the Pinned apps block, as the
-     * shipped row does. A result {@link DockLimits} would refuse for this change leaves the layout as it was.
+     * The Drawer action where the shipped Home puts it: the start of the row that holds the Pinned
+     * apps block, on the apps' first line, a shipped key wide ({@link DockCellLayouts#SHIPPED_KEY_WIDTH}).
+     * Taken room gives way to the first free run that wide ({@link DockCells#firstFreeRun}) on that
+     * line, then on the band's other lines top to bottom; a band with no such run gives that width
+     * from the left of the Pinned apps block, as the shipped row does. A result {@link DockLimits} would refuse for this change leaves the layout as it was.
      */
     @NonNull
     private static DockLayout withDrawer(@NonNull DockLayout home) {

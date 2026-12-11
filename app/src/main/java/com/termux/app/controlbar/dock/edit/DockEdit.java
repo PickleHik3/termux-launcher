@@ -484,9 +484,9 @@ public final class DockEdit {
     }
 
     /**
-     * Moves the item to {@code toFirst} of another place: onto free cells (its own cells count as
+     * Moves the item to unit {@code toFirst} of another place: onto free room (its own counts as
      * free), or onto an item of the same width, which swaps places with it. It belongs to
-     * the group whose cells it lands in, and leaves the one it moved off.
+     * the group whose room it lands in, and leaves the one it moved off.
      */
     @NonNull
     public static Result move(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, @Nullable Spot spot,
