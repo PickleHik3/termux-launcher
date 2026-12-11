@@ -4178,6 +4178,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             wearGround();
         }
 
+        /**
+         * Whether the window wears a glass picture (its backdrop over the blurred wallpaper or a
+         * Live picture), not a flat tint or nothing: what a Float's solid ground may stand under.
+         */
+        boolean wearsGlassPicture() {
+            Drawable worn = getBackground();
+            return worn != null && worn != mGlass;
+        }
+
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
         void setCardGround() {
             if (mGround == GROUND_CARD && mGroundWorn && mGlassAlpha == WindowLook.glassAlpha(mLook.glassOpacity())
@@ -4202,6 +4211,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // Live through the glass service: the route the desktop set at rest picks the draw.
             // Asked at no blur too: the glass service lets the window's entry go.
             Drawable glass = mLook.glass(radiusPx(), this, tintPercent, mWindowId, mInFloat);
+            // A Float's ground stands under a picture only: it is drawn again as the picture comes or goes.
+            if (mInFloat && getParent() instanceof View) ((View) getParent()).invalidate();
             // The old glass no longer tells this frame anything; the new one tells it when a swap
             // of its picture changes whether it shows the light.
             com.termux.app.chrome.UnderLight.watch(getBackground(), null);
@@ -5442,14 +5453,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private boolean mSettleTranslation;
 
         /**
-         * The Float's ground: solid under its content's room. Its content is the whole Float (the
-         * titlebar's band is the content's inset), so the window's glass runs under the bar too and
-         * the bar adds only its step of tint on top.
+         * The Float's ground: solid under its content's room while the window wears a glass
+         * picture. Its content is the whole Float (the titlebar's band is the content's inset), so
+         * the window's glass runs under the bar too and the bar adds only its step of tint on top.
+         * A window wearing no picture (a Look with no Blur, such as Prism) stands on nothing of the
+         * Float's: its own ground at the Windows Opacity is all there is, as a tile's is.
          */
         private final class Backing extends Drawable {
             private final Paint mPaint = new Paint();
 
             @Override public void draw(@NonNull Canvas canvas) {
+                if (!backingDraws()) return;
                 Rect b = getBounds();
                 float bar = titleBarPx();
                 boolean atBottom = mBar != null && mBar.atBottom();
@@ -5495,6 +5509,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @NonNull private final Backing mBacking = new Backing();
+
+        /** Whether the Float's solid ground is drawn: only under a glass picture its window wears. */
+        boolean backingDraws() {
+            return mContent.wearsGlassPicture();
+        }
 
         /** The titlebar's band is the content's inset on the bar's side; the content itself spans the Float. */
         private void insetContent(boolean atBottom) {
