@@ -55,7 +55,8 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
 
     /**
      * Edit mode's one bar: Add, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
-     * chip and Help stay away; {@link #setPath} fills the middle.
+     * chip stays away and Help shows only on the Dock's board ({@link #showHelp}); {@link #setPath}
+     * fills the middle.
      */
     @NonNull
     public static WidgetEditBar forEditMode(@NonNull Context context, @NonNull Actions actions,
@@ -66,6 +67,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         bar.mActions = actions;
         bar.mGridChip.setVisibility(GONE);
         bar.mHelp.setVisibility(GONE);
+        bar.mHelp.say(context.getString(R.string.dock_editor_card_help));
         bar.mAddChip.setText(R.string.edit_mode_add_chip);
         bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
         float density = context.getResources().getDisplayMetrics().density;
@@ -392,6 +394,15 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mGridChip.setText(text);
         mGridChip.setContentDescription(
             context.getString(R.string.widget_edit_grid_chip_label, columns, rows));
+    }
+
+    /**
+     * Shows edit mode's Help beside Undo while the Dock's board stands (its gestures want
+     * explaining); elsewhere edit mode's bar has none. Sets only on a change.
+     */
+    public void showHelp(boolean shown) {
+        int visibility = shown ? VISIBLE : GONE;
+        if (mHelp.getVisibility() != visibility) mHelp.setVisibility(visibility);
     }
 
     /**

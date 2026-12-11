@@ -1111,7 +1111,6 @@ public final class EditModeController {
         mLayoutSwitch = null;
         mLinkGlyph = null;
         mTypingButton = null;
-        mHelpButton = null;
         mToolButtons[0] = null;
         mToolButtons[1] = null;
         mLayoutTabs = null;
@@ -2764,6 +2763,9 @@ public final class EditModeController {
             @Override public void onGridSize(@NonNull View chip) {
             }
             @Override public void onHelp() {
+                // Shown only while the board stands: how its gestures work.
+                DockBoard board = mArranging ? board() : null;
+                if (board != null) board.showHelp();
             }
             @Override public void onUndo() {
                 EditJournal journal = mJournal;
@@ -3608,18 +3610,6 @@ public final class EditModeController {
         head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mTypingButton = typing;
-        // Help: how the board's gestures work, with Reset this layout and Copy as terl.conf at its foot.
-        EditGlyphButton help = new EditGlyphButton(context, R.drawable.ic_rl_help, stage.ink, stage.accent,
-            stage.onAccent);
-        help.dim(true);
-        help.say(context.getString(R.string.dock_editor_card_help));
-        help.setOnClickListener(view -> {
-            DockBoard board = mArranging ? board() : null;
-            if (board != null) board.showHelp();
-        });
-        head.addView(help, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        mHelpButton = help;
         return head;
     }
 
@@ -4523,7 +4513,9 @@ public final class EditModeController {
             path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
             path.add(new BarPath.Segment(null, context.getString(R.string.edit_mode_tab_layout), true));
             bar.setPath(path);
+            bar.showHelp(true);
         } else {
+            bar.showHelp(false);
             bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
                 context.getString(R.string.edit_mode_title),
                 count -> context.getString(R.string.edit_mode_several, count)));
@@ -5030,13 +5022,11 @@ public final class EditModeController {
         return mShowKeyboard;
     }
 
-    @Nullable private EditGlyphButton mHelpButton;
-
-    /** The head's Help button, for a test. */
+    /** The bar's Help button (shown while the board stands), for a test. */
     @androidx.annotation.VisibleForTesting
     @Nullable
     View helpButton() {
-        return mHelpButton;
+        return mStrip == null ? null : mStrip.helpButton();
     }
 
     /** The head's typing rows button, for a test. */
