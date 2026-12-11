@@ -409,4 +409,13 @@ public class PaneWallPolicyTest {
         assertEquals("a slow short drag springs back", 0, PaneWallPolicy.pastEnd(-5f, -10f, 1000, 2f, true, false, 0f));
         assertEquals("a page that exists is the wall's", 0, PaneWallPolicy.pastEnd(-20f, -4000f, 1000, 2f, true, true, 0f));
     }
+
+    @Test
+    public void aBodySwipeOnTheAiPageWeighsNothingAsAHomePagesSwipeDoesNot() {
+        assertFalse(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, true));
+        // A border press or its hold keeps the weight, and so does a window's body swipe.
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, false));
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, true));
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, false));
+    }
 }
