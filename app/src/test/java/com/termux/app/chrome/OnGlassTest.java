@@ -628,7 +628,27 @@ public class OnGlassTest {
         assertNotEquals(blue, red);
     }
 
+    /**
+     * The status row's tiers (the scheme's primary, secondary and tertiary in light theme) crossing
+     * onto dark glass keep a tint each can be told by: at tone 95 they read as one white (pong
+     * 2026-12-12). Pale all the same, at tone 80 or above, and still clear the floor.
+     */
+    @Test
+    public void tiersCrossingToThePaleSideKeepTheirColour() {
+        int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
+        int[] tiers = {Color.rgb(0x41, 0x5f, 0x91), Color.rgb(0x56, 0x5f, 0x71), Color.rgb(0x70, 0x55, 0x75)};
+        for (int seed : tiers) {
+            int ink = OnGlass.resolveBare(darkGlass, seed, 4.5d).ink;
+            double want = Math.min(SchemeTone.chroma(seed), OnGlass.POLE_CHROMA);
+            assertTrue("keeps its colour: chroma " + SchemeTone.chroma(ink) + " of " + want,
+                SchemeTone.chroma(ink) >= want - 0.6d);
+            assertTrue("pale: tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 79.5d);
+            assertTrue(OnGlass.ratio(ink, darkGlass) >= 4.5d);
+            assertTrue("its own hue", SchemeTone.hueDistance(ink, seed) < 15d);
+        }
+    }
+
     private static void assertPole(int ink) {
-        assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 94.5d);
+        assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 79.5d);
     }
 }
