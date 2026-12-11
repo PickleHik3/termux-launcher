@@ -31,6 +31,9 @@ import java.util.List;
 @RunWith(RobolectricTestRunner.class)
 public class DockButtonCapTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static final float DENSITY = 2f;
     private static final int INK = 0xFFE6E1E5;
 
@@ -71,7 +74,7 @@ public class DockButtonCapTest {
     public void theCapFillIsTheInkAtTheSharedFaintAlpha() {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
-        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("home")), 0, 2));
+        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("home")), 0, 2 * C));
         List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
         drawer.prepare(items, cells);
         List<RectF> rects = new ArrayList<>();
@@ -99,7 +102,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         DockButton button = DockButton.of(DockAct.text("x", false)).withLabel("");
-        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1));
+        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, C));
         drawer.prepare(items, Collections.singletonList(new RectF(0f, 0f, 120f, 88f)));
         CharSequence drawn = drawer.legendText(0);
         assertNotNull(drawn);
@@ -122,7 +125,7 @@ public class DockButtonCapTest {
             icons.put(MAIL, new android.graphics.drawable.ColorDrawable(0xFF336699));
             field(art, "mIcons", icons);
         }
-        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, 2));
+        List<DockItem> items = Collections.singletonList(DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, 2 * C));
         List<RectF> cells = Collections.singletonList(new RectF(0f, 0f, 200f, 88f));
         drawer.prepare(items, cells);
         List<RectF> rects = new ArrayList<>();
@@ -162,7 +165,7 @@ public class DockButtonCapTest {
         float up = DENSITY * DockButtonLook.UP_TOP_DP;
         float plate = DENSITY * DockButtonLook.PLATE_DP;
         float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
-        for (float rowDp : new float[] {56f, com.termux.app.controlbar.dock.DockLayout.DEFAULT_ROW_HEIGHT_DP}) {
+        for (float rowDp : new float[] {56f, DockBands.STANDARD_DP}) {
             RectF cell = new RectF(0f, 100f, 160f, 100f + rowDp * DENSITY);
             RectF cap = new RectF();
             DockButtonDrawer.capRect(cell, plate, inset, cap);
@@ -176,7 +179,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         List<DockItem> items = Collections.singletonList(DockItem.button(
-            DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0, 1));
+            DockButton.of(DockAct.key("esc")).withUp(DockAct.key("tab")), 0, C));
         RectF cell = new RectF(0f, 50f, 120f, 50f + 56f * DENSITY);
         List<RectF> cells = Collections.singletonList(cell);
         drawer.prepare(items, cells);
@@ -206,7 +209,7 @@ public class DockButtonCapTest {
         Context context = ApplicationProvider.getApplicationContext();
         DockButtonDrawer drawer = drawer(context);
         DockButton button = DockButton.of(DockAct.text("x", false)).withLabel("JumpJump");
-        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, 1));
+        List<DockItem> items = Collections.singletonList(DockItem.button(button, 0, C));
         float cellWidth = 56f;
         drawer.prepare(items, Collections.singletonList(new RectF(0f, 0f, cellWidth, 88f)));
         android.text.Layout line = drawer.legendLine(0);

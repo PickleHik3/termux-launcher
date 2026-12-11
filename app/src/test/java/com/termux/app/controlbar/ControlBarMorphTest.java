@@ -45,7 +45,7 @@ public class ControlBarMorphTest {
                 }
             }
         }
-        assertEquals(112f, ControlBarMorph.roomDp(State.HOME, Place.HOME, false), 0f);
+        assertEquals(108f, ControlBarMorph.roomDp(State.HOME, Place.HOME, false), 0f);
         assertEquals(104f, ControlBarMorph.roomDp(State.WORKSPACE, Place.WORKSPACE, false), 0f);
         assertEquals(52f, ControlBarMorph.roomDp(State.KEYBOARD_UP, Place.WORKSPACE, false), 0f);
     }

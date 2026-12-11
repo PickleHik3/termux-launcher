@@ -82,11 +82,11 @@ public final class DockSwitchPolicy {
     }
 
     /**
-     * The Drawer action where the shipped Home puts it: the first cell of the row that holds the
-     * Pinned apps block, on the apps' first line. A taken cell gives way to the first free cell
-     * ({@link DockCells}: a column on a line) on that line, then on the band's other lines top to
-     * bottom; a band with no free cell gives one cell from the left of the Pinned apps block, as the
-     * shipped row does. A result {@link DockLimits} would refuse for this change leaves the layout as it was.
+     * The Drawer action where the shipped Home puts it: the start of the row that holds the Pinned
+     * apps block, on the apps' first line, a shipped key wide ({@link DockCellLayouts#SHIPPED_KEY_WIDTH}).
+     * Taken room gives way to the first free run that wide ({@link DockCells#firstFreeRun}) on that
+     * line, then on the band's other lines top to bottom; a band with no such run gives that width
+     * from the left of the Pinned apps block, as the shipped row does. A result {@link DockLimits} would refuse for this change leaves the layout as it was.
      */
     @NonNull
     private static DockLayout withDrawer(@NonNull DockLayout home) {
@@ -101,7 +101,7 @@ public final class DockSwitchPolicy {
         if (rowIndex < 0) return home;
         DockRow row = home.rows().get(rowIndex);
         List<DockItem> page = new ArrayList<>(row.pages().get(0));
-        int cells = home.cells();
+        int width = DockCellLayouts.SHIPPED_KEY_WIDTH;
         DockItem apps = null;
         for (DockItem item : page) if (item.isBlock() && item.block() == DockBlock.PINNED_APPS) apps = item;
         int appsLine = apps == null ? 0 : Math.max(0, Math.min(apps.line(), row.lines() - 1));
@@ -110,12 +110,12 @@ public final class DockSwitchPolicy {
             // The apps' own line first, then every line of the band top to bottom.
             int line = i < 0 ? appsLine : i;
             if (i == appsLine) continue;
-            int slot = DockCells.firstFreeRun(page, cells, 1, line, null);
+            int slot = DockCells.firstFreeRun(page, width, line, null);
             if (slot >= 0) drawer = drawerAt(slot).withLine(line);
         }
         if (drawer == null) {
-            if (apps == null || apps.width() <= DockBlock.PINNED_APPS.minCells()) return home;
-            page.set(page.indexOf(apps), apps.withFirst(apps.first() + 1).withWidth(apps.width() - 1));
+            if (apps == null || apps.width() - width < DockBlock.PINNED_APPS.leastWidth()) return home;
+            page.set(page.indexOf(apps), apps.withFirst(apps.first() + width).withWidth(apps.width() - width));
             drawer = drawerAt(apps.first()).withLine(appsLine);
         }
         page.add(drawer);
@@ -129,6 +129,6 @@ public final class DockSwitchPolicy {
     @NonNull
     private static DockItem drawerAt(int first) {
         return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))),
-            first, 1);
+            first, DockCellLayouts.SHIPPED_KEY_WIDTH);
     }
 }

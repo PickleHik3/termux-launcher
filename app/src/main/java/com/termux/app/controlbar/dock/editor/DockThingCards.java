@@ -107,8 +107,8 @@ final class DockThingCards {
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView dims = DockEditorLook.text(context, context.getString(R.string.dock_editor_size_tag, group.width(),
-            group.lines()), Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
+        TextView dims = DockEditorLook.text(context, context.getString(R.string.dock_editor_size_tag,
+            sharePercent(group.width()), group.lines()), Math.round(STRIP_NAME_SP * STRIP_SIZE_SCALE));
         dims.setTextColor(com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF));
         LinearLayout.LayoutParams dimsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -156,7 +156,7 @@ final class DockThingCards {
         int pad = DockEditorLook.dp(context, 16);
         line.setPadding(pad, DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4), DockEditorLook.dp(context, 4));
         String name = DockThings.nameOf(context, item);
-        String size = context.getString(R.string.dock_editor_size_tag, item.width(), item.height());
+        String size = context.getString(R.string.dock_editor_size_tag, sharePercent(item.width()), item.height());
         int muted = com.google.android.material.color.MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFFFFFFF);
         // The name gives way to a long label; the size has a view of its own and keeps its words.
@@ -182,21 +182,32 @@ final class DockThingCards {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
+    /** {@code units} as a whole percent of the Dock's width, as its card shows a width. */
+    static int sharePercent(int units) {
+        return Math.round(100f * units / com.termux.app.controlbar.dock.DockLayout.UNITS);
+    }
+
     /** The strip's name, sp, and its size's scale of that. */
     private static final int STRIP_NAME_SP = 16;
     private static final float STRIP_SIZE_SCALE = 0.85f;
 
-    /** A block's card: its width in cells (it has no tap to change). */
+    /**
+     * A block's card: its width as a share of the line, stepped a twelfth at a time (the corners
+     * size it freely; the stepper is the way without dragging). It has no tap to change.
+     */
     private static void blockCard(@NonNull Context context, @NonNull ViewGroup holder,
                                   @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot,
                                   @NonNull DockItem item, @NonNull DockThings.EditMode editMode) {
         LinearLayout column = DockEditorLook.card(context, holder, DockEditorCards.blockName(context, item.block()));
         int width = item.width();
+        int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        int share = sharePercent(width);
         DockEditorCards.stepper(context, column, R.string.dock_things_width,
-            context.getResources().getQuantityString(R.plurals.dock_editor_cells, width, width),
-            width > item.block().minCells(),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), Math.max(1, width - 1))),
-            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + 1)));
+            context.getString(R.string.dock_editor_width_share, share),
+            width > item.block().leastWidth(),
+            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(),
+                Math.max(item.block().leastWidth(), width - step))),
+            () -> controller.resize(spot, new DockEditorGestures.Span(item.first(), width + step)));
         if (DockLimits.mayBeTall(item.block())) height(context, column, controller, spot, item);
         if (item.block() == DockBlock.CLOCK && item.height() > 1) clockFace(context, column, editMode);
         // On the top row the pins are one line on one page: no A-Z strip, no apps per page, no

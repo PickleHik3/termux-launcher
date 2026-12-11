@@ -14,8 +14,11 @@ import java.util.Map;
 /** A steady layout: the Dock keeps its keyboard-down rows while a keyboard is up. */
 public class DockLayoutSteadyTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static DockRow row(DockRow.Show show, String key) {
-        return DockRow.of(show, false, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key(key)), 0)));
+        return DockRow.of(show, false, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key(key)), 0, C)));
     }
 
     private static DockLayout layout() {
@@ -43,7 +46,8 @@ public class DockLayoutSteadyTest {
         DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), layout().withSteady(true));
         Map<String, String> lines = DockLayoutText.format(layouts);
         assertEquals("steady", lines.get("bar.terminal.keyboard"));
-        assertFalse("a Dock that follows the keyboard writes no line", lines.containsKey("bar.home.keyboard"));
+        // An empty Dock that follows the keyboard says so, so it reads back empty rather than missing.
+        assertEquals("follows", lines.get("bar.home.keyboard"));
         DockLayoutText.Result back = DockLayoutText.parse(lines, null, DockNames.INSTANCE);
         assertTrue(back.problems().toString(), back.ok());
         assertTrue(back.layouts().of(DockLayoutKind.TERMINAL).steady());

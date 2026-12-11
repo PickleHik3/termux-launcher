@@ -21,16 +21,16 @@ public class DockStoredAzWidthTest {
         return null;
     }
 
-    private static DockLayouts load(DockLayouts layouts, String from, String to) {
-        Map<String, String> lines = new LinkedHashMap<>(DockLayoutText.format(layouts));
-        boolean changed = false;
-        for (Map.Entry<String, String> line : lines.entrySet()) {
-            if (line.getValue().contains(from)) {
-                line.setValue(line.getValue().replace(from, to));
-                changed = true;
-            }
-        }
-        assertTrue("the text holds " + from + ": " + lines, changed);
+    /** The layouts the old (format 3) lines make: Home's one row is {@code row}, on {@code cells} cells. */
+    private static DockLayouts loadOld(int cells, String row) {
+        Map<String, String> lines = new LinkedHashMap<>();
+        lines.put("bar.home.cells", String.valueOf(cells));
+        lines.put("bar.home.row.1", row);
+        lines.put("bar.home.row.1.show", "always, every page");
+        lines.put("bar.terminal.cells", "10");
+        lines.put("bar.linux_apps", "follow");
+        lines.put("bar.terminal.row.1", "new apps*6 (navigation search keyboard)");
+        lines.put("bar.terminal.row.1.show", "always, every page");
         DockLayoutText.Result result = DockLayoutText.parse(lines);
         assertTrue(result.problems().toString(), result.problems().isEmpty());
         assertNotNull(result.layouts());
@@ -39,30 +39,25 @@ public class DockStoredAzWidthTest {
 
     @Test
     public void aStoredOneCellAzRowStillLoadsAndIsWidened() {
-        int cells = DockLayout.DEFAULT_CELLS;
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
-            Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells)))));
-        DockLayouts loaded = load(DockLayouts.linked(home, DockLayoutDefaults.terminal()), "az*" + cells, "az");
-        assertEquals(DockBlock.AZ.minCells(), azIn(loaded.of(DockLayoutKind.HOME)).width());
+        // A-Z alone on a line of ten cells, stored one cell wide: widened to the fold's least.
+        DockLayouts loaded = loadOld(10, "az*1");
+        // Widened by whole cells of the line it was stored on: the fold's three of ten.
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockCellLayouts.SHIPPED_KEY_WIDTH,
+            azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 
     @Test
     public void aTwoCellAzWithNoFreeCellIsKeptNotDropped() {
-        int cells = DockLayout.DEFAULT_CELLS;
-        DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true,
-            Arrays.asList(DockItem.block(DockBlock.PINNED_APPS, 0, cells - 3),
-                DockItem.block(DockBlock.AZ, cells - 3, 3)))));
-        DockLayouts loaded = load(DockLayouts.linked(home, DockLayoutDefaults.terminal()),
-            "apps*" + (cells - 3) + " az*3", "apps*" + (cells - 2) + " az*2");
-        assertEquals(2, azIn(loaded.of(DockLayoutKind.HOME)).width());
+        // Apps fill the cells beside it, so a two-cell A-Z cannot be widened: it keeps its width.
+        DockLayouts loaded = loadOld(10, "apps*8 az*2");
+        assertEquals(2 * DockCellLayouts.SHIPPED_KEY_WIDTH, azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
 
     @Test
     public void aStoredSideAzAndDockAzStillLoad() {
-        int cells = DockLayout.DEFAULT_CELLS;
         DockLayout home = DockLayout.of(Arrays.asList(
-            DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells))),
-            DockRow.of(DockRow.Show.LEFT, false, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, 10)))));
+            DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS))),
+            DockRow.of(DockRow.Show.LEFT, false, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, DockLayout.UNITS)))));
         DockLayouts stored = DockLayouts.linked(home, DockLayoutDefaults.terminal());
         DockLayoutText.Result result = DockLayoutText.parse(DockLayoutText.format(stored));
         assertTrue(result.problems().toString(), result.problems().isEmpty());

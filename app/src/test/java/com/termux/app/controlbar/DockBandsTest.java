@@ -23,46 +23,57 @@ public class DockBandsTest {
 
     private static final float EPS = 1e-4f;
 
+    private static final int C = DockLayout.UNITS / 10;
+
     private static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
+    }
+
+    private static DockItem block(DockBlock block, int first, int cells) {
+        return DockItem.block(block, first * C, cells * C);
     }
 
     private static DockRow band(int lines, DockItem... items) {
         return new DockRow(Collections.singletonList(Arrays.asList(items)), DockRow.Show.ALWAYS, false, lines);
     }
 
+    /** A line is as tall as its items' kinds ask, in every place: a button 44, a status item 32, the apps 68. */
     @Test
-    public void aOneLineRowKeepsTodaysHeight() {
-        DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList()).withRowHeightDp(56);
-        assertEquals(56f, DockBands.bandDp(band(1, key("esc", 0)), layout, HOME), EPS);
-        // A block row keeps the block's own height, even under a taller line.
+    public void aOneLineRowIsAsTallAsItsItemsKinds() {
+        DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList());
+        assertEquals(DockBands.STANDARD_DP, DockBands.bandDp(band(1, key("esc", 0)), layout, HOME), EPS);
+        assertEquals(44f, DockBands.STANDARD_DP, 0f);
         assertEquals(ControlBarPlacement.HOME_BOTTOM_ROW_DP,
-            DockBands.bandDp(band(1, DockItem.block(DockBlock.PINNED_APPS, 0, 6)), layout, HOME), EPS);
-        assertEquals(ControlBarPlacement.HOME_TOP_ROW_DP,
-            DockBands.bandDp(band(1, DockItem.block(DockBlock.PLACE, 0, 2)), layout, HOME), EPS);
-        // A Workspace's place row (its Workspaces capsule) keeps a full row.
-        assertEquals(ControlBarPlacement.ROW_DP, DockBands.bandDp(band(1, DockItem.block(DockBlock.PLACE, 0, 2)),
-            layout, ControlBarPlacement.Place.WORKSPACE), EPS);
+            DockBands.bandDp(band(1, block(DockBlock.PINNED_APPS, 0, 6)), layout, HOME), EPS);
+        assertEquals(68f, ControlBarPlacement.HOME_BOTTOM_ROW_DP, 0f);
+        for (ControlBarPlacement.Place place : new ControlBarPlacement.Place[] {HOME, ControlBarPlacement.Place.WORKSPACE}) {
+            assertEquals(32f, DockBands.bandDp(band(1, block(DockBlock.PLACE, 0, 2)), layout, place), EPS);
+            assertEquals(32f, DockBands.bandDp(band(1, block(DockBlock.MARKS, 0, 2)), layout, place), EPS);
+            assertEquals(32f, DockBands.bandDp(band(1, block(DockBlock.CPU, 0, 2)), layout, place), EPS);
+        }
+        assertEquals(56f, DockBands.bandDp(band(1, block(DockBlock.MEDIA, 0, 6)), layout, HOME), EPS);
+        assertEquals(ControlBarPlacement.AZ_ROW_DP, DockBands.bandDp(band(1, block(DockBlock.AZ, 0, 10)), layout, HOME), EPS);
+        assertEquals(24f, ControlBarPlacement.AZ_ROW_DP, 0f);
+        // A smaller item beside a bigger one fills the line; an empty line is a standard item tall.
+        assertEquals(44f, DockBands.bandDp(band(1, block(DockBlock.CPU, 0, 2), key("esc", 3)), layout, HOME), EPS);
+        assertEquals(44f, DockBands.bandDp(band(1), layout, HOME), EPS);
     }
 
     @Test
     public void aBandOfLinesIsItsLinesAndNeverLessThanItsBlock() {
-        DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList()).withRowHeightDp(44);
+        DockLayout layout = DockLayout.of(Collections.<DockRow>emptyList());
         float gap = DockButtonRows.ROW_GAP_DP;
         assertEquals(2 * 44f + gap, DockBands.bandDp(band(2, key("esc", 0)), layout, HOME), EPS);
+        assertEquals(3 * 44f + 2 * gap, DockBands.bandDp(band(3, key("esc", 0)), layout, HOME), EPS);
         assertEquals(Math.max(2 * 44f + gap, ControlBarPlacement.HOME_BOTTOM_ROW_DP),
-            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), layout, HOME), EPS);
-        DockLayout short36 = layout.withRowHeightDp(36);
-        assertEquals(Math.max(2 * 36f + gap, ControlBarPlacement.HOME_BOTTOM_ROW_DP),
-            DockBands.bandDp(band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), short36, HOME), EPS);
+            DockBands.bandDp(band(2, block(DockBlock.PINNED_APPS, 0, 6).withHeight(2)), layout, HOME), EPS);
     }
 
     /** The board keeps an empty row's cells and the page line; the miniature's Dock is the rows in use. */
     @Test
     public void offTheBoardAStagedDockIsTheRowsInUse() {
         DockRow empty = band(1);
-        DockLayout layout = DockLayout.of(Arrays.asList(band(1, key("esc", 0)), empty, empty))
-            .withRowHeightDp(48);
+        DockLayout layout = DockLayout.of(Arrays.asList(band(1, key("esc", 0)), empty, empty));
         DockButtonRows board = DockButtonRows.staged(layout, false, HOME);
         DockButtonRows miniature = DockButtonRows.stagedInUse(layout, layout, false, HOME);
         assertEquals(3, board.gridRows(false).size());
@@ -70,16 +81,16 @@ public class DockBandsTest {
         assertEquals(0, miniature.gridRowIndex(false, 0));
         // As thick as the Dock outside the editor, which the board exceeds by its empty rows and line.
         assertEquals(DockPlacement.gridDp(layout, false, HOME), miniature.layoutDp(false), EPS);
-        assertEquals(miniature.layoutDp(false) + 2 * 48f + DockButtonRows.STAGE_LINE_DP,
+        assertEquals(miniature.layoutDp(false) + 2 * 44f + DockButtonRows.STAGE_LINE_DP,
             board.layoutDp(false), EPS);
     }
 
     @Test
     public void theMeasureAndThePlacingPassAgree() {
-        DockRow apps = band(2, DockItem.block(DockBlock.PINNED_APPS, 0, 6).withHeight(2), key("esc", 6),
+        DockRow apps = band(2, block(DockBlock.PINNED_APPS, 0, 6).withHeight(2), key("esc", 6),
             key("tab", 6).withLine(1));
         DockRow buttons = band(1, key("up", 0));
-        DockLayout layout = DockLayout.of(Arrays.asList(buttons, apps)).withRowHeightDp(48);
+        DockLayout layout = DockLayout.of(Arrays.asList(buttons, apps));
         // Measure: the Dock's thickness.
         float measured = DockPlacement.gridDp(layout, false, HOME);
         // Place: the rows the staged grid stands, one after another.

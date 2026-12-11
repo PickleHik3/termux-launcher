@@ -127,10 +127,11 @@ public final class DockLayoutStore {
      * The line written with every save, saying which form the lines have. Lines with no marker
      * come from before the status row lived in Home's layout under every place; "2" from before
      * each status part was an item with a place of its own. {@link #migrate} brings either forward
-     * once, and what is saved after is trusted as it is.
+     * once, and what is saved after is trusted as it is. "3" is the cell grid from before the canvas:
+     * {@link #rewriteOldForm} writes it again on units once.
      */
     static final String FORMAT_KEY = "format";
-    static final String FORMAT = "3";
+    static final String FORMAT = "4";
     private static final WeakHashMap<SharedPreferences, DockLayoutStore> SHARED = new WeakHashMap<>();
 
     @NonNull private final Storage mStorage;
@@ -171,10 +172,28 @@ public final class DockLayoutStore {
         rebuild();
         // Only over the new sets and readable lines: a wipe still owed would drop the strip again.
         if (!newSetsDue(shipped) && mProblems.isEmpty()) migrateAz();
+        if (mProblems.isEmpty()) rewriteOldForm();
         try {
             shipped.watch(this::refresh);
         } catch (RuntimeException e) {
             warn("the settings the shipped layouts follow cannot be watched: " + e);
+        }
+    }
+
+    /**
+     * Writes layouts saved on the old cell grid (format 3: they carry a cells or row height line)
+     * again on units, once; they already read onto units, so nothing the user sees changes. A refused
+     * write is tried again at the next start.
+     */
+    private void rewriteOldForm() {
+        boolean old = false;
+        for (String id : mLines.keySet()) old |= id.endsWith(".cells") || id.endsWith(".row_height");
+        if (!old) return;
+        try {
+            String refused = store(mCurrent);
+            if (refused != null) warn("the layouts saved on cells could not be written on the canvas: " + refused);
+        } catch (RuntimeException e) {
+            warn("the layouts saved on cells could not be written on the canvas: " + e);
         }
     }
 

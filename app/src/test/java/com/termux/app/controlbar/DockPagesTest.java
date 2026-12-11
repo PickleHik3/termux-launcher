@@ -21,9 +21,12 @@ import java.util.List;
 /** The Dock's pages, pure: which rows turn, how many pages, where a swipe settles. */
 public class DockPagesTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static List<DockItem> keys(String... names) {
         List<DockItem> items = new ArrayList<>();
-        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i * C, C));
         return items;
     }
 
@@ -37,7 +40,7 @@ public class DockPagesTest {
         assertTrue(DockPages.turns(turning(2)));
         assertFalse(DockPages.turns(turning(2).withEveryPage(true)));
         DockRow deck = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 10 * C)));
         assertFalse(DockPages.turns(deck));
         assertEquals(0, DockPages.rowPage(turning(2).withEveryPage(true), 1));
         assertEquals(1, DockPages.rowPage(turning(2), 1));

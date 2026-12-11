@@ -54,6 +54,9 @@ import java.util.Locale;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeScreenRenderTest extends SweepBase {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     @Before public void onlyWhenAsked() {
         ReportRenders.assumeRequested();
     }
@@ -165,7 +168,7 @@ public class EditModeScreenRenderTest extends SweepBase {
             java.util.List<Row> rows = new java.util.ArrayList<>();
             float density = activity.getResources().getDisplayMetrics().density;
             int pad = Math.round(8 * density);
-            int cells = layout.cells();
+            int cells = com.termux.app.controlbar.dock.DockLayout.UNITS;
             int width = Math.round(card.width()) - 2 * pad;
             int lineHeight = Math.round(48 * density);
             int top = Math.round(card.top) + pad;
@@ -173,18 +176,14 @@ public class EditModeScreenRenderTest extends SweepBase {
             for (int index = 0; index < all.size(); index++) {
                 com.termux.app.controlbar.dock.DockRow row = all.get(index);
                 if (!row.shows(typing)) continue;
-                java.util.List<Box> boxes = new java.util.ArrayList<>();
-                for (int c = 0; c < cells; c++) {
-                    boxes.add(new Box(left + c * width / cells, top, left + (c + 1) * width / cells, top + lineHeight));
-                }
                 java.util.List<Item> items = new java.util.ArrayList<>();
                 for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
                     items.add(new Item(com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, 0, item.first()),
-                        new Box(left + item.first() * width / cells, top, left + item.end() * width / cells,
+                        new Box(left + (int) ((long) item.first() * width / cells), top, left + (int) ((long) item.end() * width / cells),
                             top + lineHeight), item.width()));
                 }
                 rows.add(new Row(index, new Box(left, top, left + width, top + lineHeight), 0, row.pageCount(),
-                    boxes, items));
+                    items));
                 top += lineHeight;
             }
             mGeometry = new Geometry(new Box(Math.round(card.left), Math.round(card.top), Math.round(card.right),
@@ -289,14 +288,14 @@ public class EditModeScreenRenderTest extends SweepBase {
         return com.termux.app.controlbar.dock.DockLayout.of(java.util.Arrays.asList(
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4, 4))),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4 * C, 4 * C))),
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
                     com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0),
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 1, 5),
+                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0, C),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, C, 5 * C),
                     com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("search")), 7))),
+                        com.termux.app.controlbar.dock.DockAct.action("search")), 7 * C, C))),
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList())));
     }
@@ -308,15 +307,6 @@ public class EditModeScreenRenderTest extends SweepBase {
         assertTrue("Arrange stands", rig.controller.isArranging());
         Bitmap shot = rig.shot();
         write(prefix + "-arrange", shot);
-        // The Grid row's summary is never cut, whatever the width and font scale.
-        android.widget.TextView grid = rig.controller.gridSummary();
-        assertNotNull(grid);
-        assertNotNull(grid.getLayout());
-        org.junit.Assert.assertEquals("the summary is not ellipsized", 0, grid.getLayout().getEllipsisCount(0));
-        // The row unfolds on a tap anywhere along it, the chevron included.
-        ((View) grid.getParent()).performClick();
-        rig.settle();
-        write(prefix + "-arrange-grid", rig.shot());
         rig.controller.leave();
     }
 
@@ -380,7 +370,7 @@ public class EditModeScreenRenderTest extends SweepBase {
             java.util.Arrays.asList(
                 com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                     java.util.Arrays.asList(com.termux.app.controlbar.dock.DockItem.button(
-                        longButton, 7)))));
+                        longButton, 7 * C, C)))));
         ArrangeRig rig = new ArrangeRig(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout).withButton(longButton));
         rig.arrange();
         rig.controller.select(com.termux.app.controlbar.dock.editor.DockThings.itemId(

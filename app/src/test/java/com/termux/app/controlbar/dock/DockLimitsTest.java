@@ -34,20 +34,13 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void cellsAndRowHeightStayInTheirRanges() {
-        DockLayout layout = layout(always(key("a", 0)));
-        assertFalse(check(layout.withCells(DockLayout.MIN_CELLS)).isProblem());
-        assertFalse(check(layout.withCells(DockLayout.MAX_CELLS)).isProblem());
-        assertEquals(DockLimits.Reason.CELLS_OUT_OF_RANGE,
-            check(layout.withCells(DockLayout.MIN_CELLS - 1)).reason());
-        assertEquals(DockLimits.Reason.CELLS_OUT_OF_RANGE,
-            check(layout.withCells(DockLayout.MAX_CELLS + 1)).reason());
-        assertFalse(check(layout.withRowHeightDp(DockLayout.MIN_ROW_HEIGHT_DP)).isProblem());
-        assertFalse(check(layout.withRowHeightDp(DockLayout.MAX_ROW_HEIGHT_DP)).isProblem());
-        assertEquals(DockLimits.Reason.ROW_HEIGHT_OUT_OF_RANGE,
-            check(layout.withRowHeightDp(DockLayout.MIN_ROW_HEIGHT_DP - 1)).reason());
-        assertEquals(DockLimits.Reason.ROW_HEIGHT_OUT_OF_RANGE,
-            check(layout.withRowHeightDp(DockLayout.MAX_ROW_HEIGHT_DP + 1)).reason());
+    public void aButtonIsNeverNarrowerThanTheLeastWidth() {
+        DockButton esc = DockButton.of(DockAct.key("esc"));
+        assertFalse(check(layout(always(DockItem.button(esc, 0, DockLayout.LEAST_WIDTH)))).isProblem());
+        DockLimits.Problem thin = check(layout(always(DockItem.button(esc, 0, DockLayout.LEAST_WIDTH - 1))));
+        assertEquals(DockLimits.Reason.BAD_WIDTH, thin.reason());
+        assertEquals(DockRefusal.BUTTON_OR_BLOCK_WIDTH, thin.refusal());
+        assertEquals(0, thin.args().length);
     }
 
     @Test
@@ -108,8 +101,6 @@ public class DockLimitsTest {
         assertEquals(DockLimits.Reason.ITEM_OUTSIDE_CELLS, check(layout(always(key("a", -1)))).reason());
         assertEquals(DockLimits.Reason.ITEM_OUTSIDE_CELLS,
             check(layout(always(block(DockBlock.PLACE, 5, 6)))).reason());
-        // The same item is fine in a wider layout.
-        assertFalse(check(layout(always(key("a", 10))).withCells(12)).isProblem());
     }
 
     @Test
@@ -127,23 +118,23 @@ public class DockLimitsTest {
         assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(key("", 0)))).reason());
         DockButton lineBreak = DockButton.of(DockAct.text("a\nb", false));
         assertEquals(DockLimits.Reason.BAD_ACT,
-            check(layout(always(DockItem.button(lineBreak, 0)))).reason());
+            check(layout(always(DockItem.button(lineBreak, 0, DockTestKit.C)))).reason());
         DockButton empty = DockButton.of(DockAct.text("", true));
-        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(empty, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(empty, 0, DockTestKit.C)))).reason());
         DockButton meta = DockButton.of(DockAct.modifier("meta"));
-        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(meta, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(meta, 0, DockTestKit.C)))).reason());
         DockButton badUp = new DockButton(DockAct.key("a"), DockAct.key("b c"), null, null);
-        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(badUp, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(badUp, 0, DockTestKit.C)))).reason());
         DockButton noPackage = DockButton.of(DockAct.app("/Main"));
-        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(noPackage, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_ACT, check(layout(always(DockItem.button(noPackage, 0, DockTestKit.C)))).reason());
     }
 
     @Test
     public void aButtonNameMustBeSayable() {
         DockButton bad = new DockButton(DockAct.text("ls", true), null, null, "Bad Name");
-        assertEquals(DockLimits.Reason.BAD_NAME, check(layout(always(DockItem.button(bad, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_NAME, check(layout(always(DockItem.button(bad, 0, DockTestKit.C)))).reason());
         DockButton block = new DockButton(DockAct.text("ls", true), null, null, "chip");
-        assertEquals(DockLimits.Reason.BAD_NAME, check(layout(always(DockItem.button(block, 0)))).reason());
+        assertEquals(DockLimits.Reason.BAD_NAME, check(layout(always(DockItem.button(block, 0, DockTestKit.C)))).reason());
         assertTrue(DockButton.isValidName("git-status_2"));
         // In the named buttons too.
         DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), DockLayout.empty())
@@ -156,7 +147,7 @@ public class DockLimitsTest {
     @Test
     public void aButtonOnlyADefinitionCanSayNeedsItsName() {
         DockButton text = DockButton.of(DockAct.text("git status", true));
-        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(text, 0))));
+        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(text, 0, DockTestKit.C))));
         DockLimits.Problem problem = DockLimits.check(layouts);
         assertEquals(DockLimits.Reason.UNNAMED_BUTTON, problem.reason());
         assertEquals(DockLayoutKind.TERMINAL, problem.layout());
@@ -166,18 +157,18 @@ public class DockLimitsTest {
         DockButton labelled = new DockButton(DockAct.key("a"), null, "A", null);
         for (DockButton button : new DockButton[] {withUp, labelled}) {
             assertEquals(DockLimits.Reason.UNNAMED_BUTTON, DockLimits.check(DockTestKit.linked(
-                DockLayout.empty(), layout(always(DockItem.button(button, 0))))).reason());
+                DockLayout.empty(), layout(always(DockItem.button(button, 0, DockTestKit.C))))).reason());
         }
         // A key that a bare word would read as something else needs one too.
         DockButton searchKey = DockButton.of(DockAct.key("search"));
         assertEquals(DockLimits.Reason.UNNAMED_BUTTON, DockLimits.check(DockTestKit.linked(
-            DockLayout.empty(), layout(always(DockItem.button(searchKey, 0))))).reason());
+            DockLayout.empty(), layout(always(DockItem.button(searchKey, 0, DockTestKit.C))))).reason());
         // An action outside the tools has a bare word of its own: action:<id>.
         assertFalse(DockLimits.check(DockTestKit.linked(DockLayout.empty(),
-            layout(always(DockItem.button(DockButton.of(DockAct.action("palette.open")), 0))))).isProblem());
+            layout(always(DockItem.button(DockButton.of(DockAct.action("palette.open")), 0, DockTestKit.C))))).isProblem());
         // Named and defined, it is fine.
         DockButton named = text.withName("gs");
-        DockLayouts fine = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(named, 0))))
+        DockLayouts fine = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(named, 0, DockTestKit.C))))
             .withButton(named);
         assertFalse(DockLimits.check(fine).isProblem());
     }
@@ -185,7 +176,7 @@ public class DockLimitsTest {
     @Test
     public void aNamedButtonMustBeTheDefinitionOfItsName() {
         DockButton gs = new DockButton(DockAct.text("git status", true), null, null, "gs");
-        DockLayouts undefined = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(gs, 0))));
+        DockLayouts undefined = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(gs, 0, DockTestKit.C))));
         DockLimits.Problem problem = DockLimits.check(undefined);
         assertEquals(DockLimits.Reason.NAME_MISMATCH, problem.reason());
         assertEquals("gs", problem.name());
@@ -197,14 +188,13 @@ public class DockLimitsTest {
 
     @Test
     public void checkReturnsTheFirstProblemAndAllListsEveryOne() {
-        DockLayout layout = layout(always(key("a", 0, 1), key("b", 0, 1)))
-            .withCells(DockLayout.MAX_CELLS + 1).withRowHeightDp(1);
+        DockItem thin = DockItem.button(DockButton.of(DockAct.key("c")), 5 * DockTestKit.C, DockLayout.LEAST_WIDTH - 1);
+        DockLayout layout = layout(always(key("a", 0, 1), key("b", 0, 1), thin));
         List<DockLimits.Problem> all = DockLimits.all(layout);
-        assertEquals(3, all.size());
+        assertEquals(all.toString(), 2, all.size());
         assertEquals(all.get(0), check(layout));
-        assertEquals(DockLimits.Reason.CELLS_OUT_OF_RANGE, all.get(0).reason());
-        assertEquals(DockLimits.Reason.ROW_HEIGHT_OUT_OF_RANGE, all.get(1).reason());
-        assertEquals(DockLimits.Reason.ITEMS_OVERLAP, all.get(2).reason());
+        assertEquals(DockLimits.Reason.ITEMS_OVERLAP, all.get(0).reason());
+        assertEquals(DockLimits.Reason.BAD_WIDTH, all.get(1).reason());
         assertFalse(DockLimits.check(DockLayout.empty()).isProblem());
         assertEquals(DockLimits.Reason.NONE, DockLimits.Problem.none().reason());
         assertTrue(DockLimits.all(DockLayout.empty().withRows(Collections.<DockRow>emptyList())).isEmpty());
@@ -243,12 +233,12 @@ public class DockLimitsTest {
     @Test
     public void aNamedButtonCannotUseAShortNameAsItsActionOrHaveAMultiLineLabel() {
         DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
-        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(menu, 0))))
+        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(menu, 0, DockTestKit.C))))
             .withButton(menu);
         assertTrue(DockLimits.check(layouts).isProblem());
         for (String label : new String[] {"a\nb", "a\rb"}) {
             DockButton multi = new DockButton(DockAct.key("tab"), null, label, "ml");
-            DockLayouts l = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(multi, 0))))
+            DockLayouts l = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(multi, 0, DockTestKit.C))))
                 .withButton(multi);
             assertEquals(DockLimits.Reason.BAD_ACT, DockLimits.check(l).reason());
         }
@@ -294,11 +284,11 @@ public class DockLimitsTest {
         assertFalse(DockAct.keys(Collections.singletonList("d")).isValid());
         assertFalse(DockAct.keys(Arrays.asList("a", "(")).isValid());
         DockButton bare = DockButton.of(keys);
-        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(bare, 0))));
+        DockLayouts layouts = DockTestKit.linked(DockLayout.empty(), layout(always(DockItem.button(bare, 0, DockTestKit.C))));
         assertEquals(DockLimits.Reason.UNNAMED_BUTTON, DockLimits.check(layouts).reason());
         DockButton named = bare.withName("detach");
         assertFalse(DockLimits.check(DockTestKit.linked(DockLayout.empty(),
-            layout(always(DockItem.button(named, 0)))).withButton(named)).isProblem());
+            layout(always(DockItem.button(named, 0, DockTestKit.C)))).withButton(named)).isProblem());
     }
 
     @Test
@@ -339,14 +329,14 @@ public class DockLimitsTest {
     public void aBlockNarrowerThanItsSmallestWidthIsRefusedNamingTheBlock() {
         DockLimits.Problem problem = check(layout(always(block(DockBlock.PINNED_APPS, 0, 2))));
         assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
-        assertEquals("The Pinned apps must be at least 3 cells wide.", problem.message());
-        // The place chip alone is the Workspaces reel: one cell is enough.
+        assertEquals("The Pinned apps cannot be narrower.", problem.message());
+        // The place chip alone is the Workspaces reel: the least width is enough.
         assertFalse(check(layout(always(block(DockBlock.PLACE, 0, 1)))).isProblem());
-        assertEquals("The Pinned apps must be at least 3 cells wide.",
+        assertEquals("The Pinned apps cannot be narrower.",
             check(layout(always(block(DockBlock.PINNED_APPS, 0, 1)))).message());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
-        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.minCells());
-        for (DockBlock each : DockBlock.values()) assertTrue(each.minCells() >= 1);
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockLayout.LEAST_WIDTH, DockBlock.AZ.leastWidth());
+        for (DockBlock each : DockBlock.values()) assertTrue(each.leastWidth() >= 1);
     }
 
     @Test

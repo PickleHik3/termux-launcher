@@ -4,8 +4,6 @@
     <!-- The strip's chip that opens the Add button sheet. -->
     <string name="dock_editor_add_chip">Button</string>
     <string name="dock_editor_add_label">Add a button</string>
-    <!-- A screen reader's name for the grid chip: cells across by rows showing. -->
-    <string name="dock_editor_grid_label">Grid, %1$d cells across by %2$d rows</string>
     <string name="dock_editor_help_label">Dock editor help</string>
 
     <!-- The context row with nothing selected: which Dock layout is arranged. -->
@@ -20,10 +18,8 @@
     <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
     <!-- The context row with something selected. -->
-    <plurals name="dock_editor_cells">
-        <item quantity="one">%d cell</item>
-        <item quantity="other">%d cells</item>
-    </plurals>
+    <!-- An item's width as a share of the Dock's width, beside the label Width: "30%". -->
+    <string name="dock_editor_width_share">%d%%</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -45,10 +41,10 @@
     <!-- Carrying an item over the Dock, its size and the notice after a removal. -->
     <string name="dock_editor_bin">Remove from the Dock</string>
     <string name="dock_editor_corner_handle">Resize</string>
-    <!-- Columns × rows, in that order. -->
     <string name="dock_board_form_open">Show settings</string>
     <string name="dock_board_form_close">Hide settings</string>
-    <string name="dock_editor_size_tag">%1$d × %2$d</string>
+    <!-- An item's size: its share of the Dock's width, in percent, × its height in rows. -->
+    <string name="dock_editor_size_tag">%1$d%% × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
     <string name="dock_editor_removed_many">%1$d items removed</string>
     <string name="dock_editor_removed_row">Row removed</string>
@@ -84,9 +80,7 @@
     <string name="dock_editor_off">Off</string>
     <string name="dock_editor_on">On</string>
 
-    <!-- The Grid card. -->
-    <string name="dock_editor_row_height">Row height</string>
-    <string name="dock_editor_dp">%1$d dp</string>
+    <!-- The layout's own actions. -->
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
     <string name="dock_editor_reset">Reset this layout</string>
@@ -181,8 +175,8 @@
     <string name="dock_refusal_no_page">That page is not there.</string>
     <string name="dock_refusal_no_item">There is nothing in that place.</string>
     <string name="dock_refusal_first_page">Blocks go on the first page.</string>
-    <string name="dock_refusal_no_room">No room in this row. Free a cell or use another page.</string>
-    <string name="dock_refusal_no_room_there">No room there. Drop it on free cells, or on something as wide to swap.</string>
+    <string name="dock_refusal_no_room">No room in this row. Make room or use another page.</string>
+    <string name="dock_refusal_no_room_there">No room there. Drop it on free room, or on something as wide to swap.</string>
     <string name="dock_refusal_too_tall_there">Too tall to stand there. Drop it higher, or make it shorter first.</string>
     <string name="dock_editor_step_unavailable">Not available</string>
     <string name="dock_refusal_rows_show_apart">It can grow only into a row with the same Show and page settings.</string>
@@ -195,9 +189,9 @@
     <string name="dock_item_gpu_needs_backend">GPU needs Shizuku or root on this phone</string>
     <string name="dock_refusal_most_rows_tall">This stands at most %1$d rows tall.</string>
     <string name="dock_refusal_no_room_width">No room to make it that wide.</string>
-    <string name="dock_refusal_block_width">This block needs at least %1$d cells.</string>
-    <string name="dock_refusal_button_width">A button needs at least one cell.</string>
-    <string name="dock_refusal_row_width">The row has %1$d cells. It cannot be wider.</string>
+    <string name="dock_refusal_block_width">It cannot be narrower.</string>
+    <string name="dock_refusal_button_width">It cannot be narrower.</string>
+    <string name="dock_refusal_row_width">It cannot be wider than the row.</string>
     <string name="dock_refusal_group_two">Drag across two cells or more to make a group.</string>
     <string name="dock_refusal_group_rows">A group\'s rows must show together.</string>
     <string name="dock_refusal_groups_overlap">Groups cannot overlap.</string>
@@ -210,9 +204,6 @@
     <string name="dock_refusal_block_tap">A block has no tap to change.</string>
     <string name="dock_refusal_one_page">A row keeps at least one page.</string>
     <string name="dock_refusal_already_linked">Linux apps already follows Terminal.</string>
-    <string name="dock_refusal_cells_fit">Row %1$d has something that will not fit in %2$d cells. Move or shrink it first.</string>
-    <string name="dock_refusal_cells_range">Cells across go from %1$d to %2$d.</string>
-    <string name="dock_refusal_height_range">Row height goes from %1$d to %2$d dp.</string>
     <string name="dock_refusal_rows_down">At most %1$d rows show with the keyboard down.</string>
     <string name="dock_refusal_rows_typing">At most %1$d rows show while typing.</string>
     <string name="dock_refusal_outside">It does not fit in the row.</string>
@@ -258,28 +249,19 @@
     <string name="dock_editor_narrower">Make narrower</string>
     <string name="dock_editor_taller">Make taller</string>
     <string name="dock_editor_shorter">Make shorter</string>
+    <!-- The Dock's grip on its top edge: drag it up for a row more, down to take an empty row away. -->
+    <string name="dock_editor_add_row">Add a row</string>
+    <string name="dock_editor_remove_row">Remove the empty row</string>
     <!-- Arrange: the Dock's board in edit mode. -->
     <string name="dock_board_drop_bin">Drop here to remove</string>
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
-    <!-- The meter line under the board: ^1 cells used of ^2. -->
-    <string name="dock_board_grid">Grid · %1$d × %2$d · %3$d dp</string>
     <string name="dock_board_top">Top</string>
     <string name="dock_board_status_look">Status look</string>
     <string name="dock_board_status_classic">Classic</string>
     <string name="dock_board_status_minimal">Minimal</string>
-    <string name="dock_board_grid_open">Open</string>
-    <string name="dock_board_grid_folded">Folded</string>
-    <string name="dock_board_shorter_rows">Shorter rows</string>
-    <string name="dock_board_taller_rows">Taller rows</string>
     <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
-    <string name="dock_board_cells">Cells</string>
-    <string name="dock_board_rows">Rows</string>
-    <string name="dock_board_fewer_cells">Fewer cells across</string>
-    <string name="dock_board_more_cells">More cells across</string>
-    <string name="dock_board_fewer_rows">Fewer rows</string>
-    <string name="dock_board_more_rows">More rows</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>

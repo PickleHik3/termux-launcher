@@ -26,6 +26,9 @@ import java.util.List;
 /** The Dock board's gestures: hold then carry, the bin, the corner handle's size, off-Dock drops. */
 public class DockEditorBoardGesturesTest {
 
+    /** One cell of the ten 40 px cells these geometries draw, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private final DockEditorGestures ltr = new DockEditorGestures(24f, 16f, 44f, false);
     private final DockEditorGestures rtl = new DockEditorGestures(24f, 16f, 44f, true);
 
@@ -35,16 +38,14 @@ public class DockEditorBoardGesturesTest {
      * row 2 (y 270-320) too.
      */
     private static Geometry geometry() {
-        Item tall = new Item(DockEdit.Spot.of(0, 0, 0), new Box(20, 110, 60, 210), 1, 2);
-        Item one = new Item(DockEdit.Spot.of(0, 0, 3), new Box(140, 110, 220, 160), 2, 1);
+        Item tall = new Item(DockEdit.Spot.of(0, 0, 0), new Box(20, 110, 60, 210), C, 2);
+        Item one = new Item(DockEdit.Spot.of(0, 0, 3 * C), new Box(140, 110, 220, 160), 2 * C, 1);
         return new Geometry(new Box(0, 100, 440, 330), Arrays.asList(
             row(0, 110, 210, 2, tall, one), row(1, 215, 265, 1), row(2, 270, 320, 1)));
     }
 
     private static Row row(int index, int top, int bottom, int lines, Item... items) {
-        List<Box> cells = new ArrayList<>();
-        for (int i = 0; i < 10; i++) cells.add(new Box(20 + i * 40, top, 20 + (i + 1) * 40, bottom));
-        return new Row(index, new Box(20, top, 420, bottom), 0, 1, cells, Arrays.asList(items), lines);
+        return new Row(index, new Box(20, top, 420, bottom), 0, 1, Arrays.asList(items), lines);
     }
 
     // ------------------------------------------------------------------ hold then carry
@@ -115,7 +116,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void aDropOffTheDockIsRefusedNotARemoval() {
         Geometry g = geometry();
-        Item one = g.item(DockEdit.Spot.of(0, 0, 3));
+        Item one = g.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertNull(DockEditorGestures.carryDrop(g, one, 3, 0, 200, 40));
         assertNull(DockEditorGestures.carryDrop(g, one, 3, 0, 500, 240));
         assertNull(DockEditorGestures.carryDrop(Geometry.EMPTY, one, 3, 0, 200, 240));
@@ -129,7 +130,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void theCornerHandleStandsAtTheBottomRightAndWinsOverTheBarAndTheBody() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Right edge x 220, bottom y 160. The corner's 44 px box wins over the right bar where they meet.
         assertEquals(Kind.HANDLE_CORNER, ltr.hit(g, one, 218, 150).kind);
         assertEquals(Kind.HANDLE_CORNER, ltr.hit(g, one, 235, 175).kind);
@@ -145,7 +146,7 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void theCornerMirrorsToTheBottomLeftInRtl() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertEquals(Kind.HANDLE_CORNER, rtl.hit(g, one, 142, 150).kind);
         assertEquals(Kind.HANDLE_RIGHT, rtl.hit(g, one, 215, 150).kind);
         assertTrue(rtl.rtl());
@@ -155,14 +156,14 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void aGesturesObjectWithoutACornerBoxHasNone() {
         DockEditorGestures plain = new DockEditorGestures(24f, 16f);
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         assertEquals(Kind.HANDLE_RIGHT, plain.hit(geometry(), one, 218, 150).kind);
     }
 
     @Test
     public void aTapOnTheCornerHandleIsATapOnTheItemUnderIt() {
         Geometry g = geometry();
-        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3));
+        Selection one = Selection.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Selected alone, a tap on its own handle deselects, as the bars do.
         assertTrue(DockEditorGestures.tap(one, ltr.hit(g, one, 218, 150)).isEmpty());
         assertEquals(Drag.RESIZE_CORNER, DockEditorGestures.dragOf(ltr.hit(g, one, 218, 150), false));
@@ -173,15 +174,15 @@ public class DockEditorBoardGesturesTest {
         Geometry g = geometry();
         Item tall = g.item(DockEdit.Spot.of(0, 0, 0));
         // Tall one (cell 0, two lines, line 0): dragged to the right edge of cell 2 and the second line.
-        assertEquals(new Size(0, 3, 2), DockEditorGestures.corner(g, tall, false, true, 138, 205));
+        assertEquals(new Size(0, 3 * C, 2), DockEditorGestures.corner(g, tall, false, true, 138, 205));
         // Up to the first line: one line tall, whatever the width.
-        assertEquals(new Size(0, 3, 1), DockEditorGestures.corner(g, tall, false, true, 138, 130));
+        assertEquals(new Size(0, 3 * C, 1), DockEditorGestures.corner(g, tall, false, true, 138, 130));
         // Past the row into the one under it: three lines (two of its own, one more).
-        assertEquals(new Size(0, 1, 3), DockEditorGestures.corner(g, tall, false, true, 60, 240));
+        assertEquals(new Size(0, C, 3), DockEditorGestures.corner(g, tall, false, true, 60, 240));
         // A kind that is one line tall keeps its height, only the width follows.
-        assertEquals(new Size(0, 3, 2), DockEditorGestures.corner(g, tall, false, false, 138, 260));
-        // Never less than a cell wide or a line tall.
-        assertEquals(new Size(0, 1, 1), DockEditorGestures.corner(g, tall, false, true, 5, 100));
+        assertEquals(new Size(0, 3 * C, 2), DockEditorGestures.corner(g, tall, false, false, 138, 260));
+        // Never less than the item's least width or a line tall.
+        assertEquals(new Size(0, tall.least, 1), DockEditorGestures.corner(g, tall, false, true, 5, 100));
     }
 
     @Test
@@ -211,11 +212,11 @@ public class DockEditorBoardGesturesTest {
     @Test
     public void inRtlTheCornerMovesTheLeftEdge() {
         Geometry g = geometry();
-        Item one = g.item(DockEdit.Spot.of(0, 0, 3));
+        Item one = g.item(DockEdit.Spot.of(0, 0, 3 * C));
         // Cells 3-4 (x 140-220); the left edge dragged to x 100 (boundary 2): cells 2-4.
         Size size = DockEditorGestures.corner(g, one, true, true, 100, 155);
-        assertEquals(2, size.first);
-        assertEquals(3, size.width);
+        assertEquals(2 * C, size.first);
+        assertEquals(3 * C, size.width);
         assertEquals(1, size.height);
     }
 

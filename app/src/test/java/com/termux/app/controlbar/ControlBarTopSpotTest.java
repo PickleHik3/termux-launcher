@@ -55,6 +55,9 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w412dp-h800dp-mdpi")
 public class ControlBarTopSpotTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static final int BAR_W = 388;
 
     private final List<String> heard = new ArrayList<>();
@@ -81,7 +84,7 @@ public class ControlBarTopSpotTest {
     @NonNull
     private ControlBarView laidOut(@NonNull Activity activity) {
         ControlBarView bar = ControlBarView.topSpot(activity, mListener);
-        int height = Math.round(StatusPlacement.TOP_BAR_DP * activity.getResources().getDisplayMetrics().density);
+        int height = Math.round(StatusPlacement.MIN_TOP_BAR_DP * activity.getResources().getDisplayMetrics().density);
         bar.measure(View.MeasureSpec.makeMeasureSpec(BAR_W, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         bar.layout(0, 0, BAR_W, height);
@@ -182,11 +185,11 @@ public class ControlBarTopSpotTest {
     @Test public void aTapOnAReadingRunsWhatTheDocksRuns() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        int cells = DockLayout.DEFAULT_CELLS;
-        DockItem cpu = DockItem.block(DockBlock.CPU, cells - 1, 1);
-        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2), cpu));
+        int units = DockLayout.UNITS;
+        DockItem cpu = DockItem.block(DockBlock.CPU, units - C, C);
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C), cpu));
         float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
-        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), cells).span(cpu);
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), units).span(cpu);
         float x = (span.from + span.to) / 2f;
         float y = bar.getHeight() / 2f;
         long t = android.os.SystemClock.uptimeMillis();
@@ -240,11 +243,11 @@ public class ControlBarTopSpotTest {
     @Test public void classicReadingsStandOnOneLineAtEveryValue() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        int cells = DockLayout.DEFAULT_CELLS;
+        int units = DockLayout.UNITS;
         showTop(bar, Arrays.asList(
-            DockItem.block(DockBlock.CPU, cells - 3, 1),
-            DockItem.block(DockBlock.MEMORY, cells - 2, 1),
-            DockItem.block(DockBlock.WEATHER, cells - 1, 1)));
+            DockItem.block(DockBlock.CPU, units - 3 * C, C),
+            DockItem.block(DockBlock.MEMORY, units - 2 * C, C),
+            DockItem.block(DockBlock.WEATHER, units - C, C)));
         bar.setStatusStyle(false);
         float middle = bar.getHeight() / 2f;
         List<String> stacked = new ArrayList<>();
@@ -266,7 +269,7 @@ public class ControlBarTopSpotTest {
 
     /**
      * In a cramped cell a full reading loses its "%" before its number, and its neighbours on the
-     * line lose theirs with it, at the same size: in the shipped ten cells at a font scale of 1.15
+     * line lose theirs with it, at the same size: at a tenth of the line at a font scale of 1.15
      * "100%" does not fit beside its glyph even at the least size, "100" does (pong 12-10, 24.png:
      * Memory bare beside a CPU that kept its unit, at another size).
      */
@@ -275,10 +278,10 @@ public class ControlBarTopSpotTest {
         RuntimeEnvironment.setFontScale(1.15f);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        int cells = DockLayout.DEFAULT_CELLS;
+        int units = DockLayout.UNITS;
         showTop(bar, Arrays.asList(
-            DockItem.block(DockBlock.CPU, cells - 2, 1),
-            DockItem.block(DockBlock.MEMORY, cells - 1, 1)));
+            DockItem.block(DockBlock.CPU, units - 2 * C, C),
+            DockItem.block(DockBlock.MEMORY, units - C, C)));
         bar.setStatusStyle(false);
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(100, 63, 100, false, null);
@@ -298,10 +301,10 @@ public class ControlBarTopSpotTest {
     @Test public void eachStatusItemIsItsOwnNodeForAScreenReader() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        int cells = DockLayout.DEFAULT_CELLS;
+        int units = DockLayout.UNITS;
         showTop(bar, Arrays.asList(
-            DockItem.block(DockBlock.CPU, cells - 2, 1),
-            DockItem.block(DockBlock.BATTERY, cells - 1, 1)));
+            DockItem.block(DockBlock.CPU, units - 2 * C, C),
+            DockItem.block(DockBlock.BATTERY, units - C, C)));
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(18, 76, 100, true, null);
         bar.setReadingGlyphs(glyphs);
@@ -323,7 +326,7 @@ public class ControlBarTopSpotTest {
     @Test public void aScreenReadersTapOnTheNotificationsOpensTheList() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.NOTIFICATIONS, DockLayout.DEFAULT_CELLS - 1, 1)));
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.NOTIFICATIONS, DockLayout.UNITS - C, C)));
         assertTrue(bar.clickVirtualView(ControlBarView.ITEM_BASE));
         assertEquals(Collections.singletonList("notifications null"), heard);
     }
@@ -335,7 +338,7 @@ public class ControlBarTopSpotTest {
     @Test public void thePinnedAppsStandOnTheTopRowAsOneLine() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.DEFAULT_CELLS)));
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS)));
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < 30; i++) apps.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "pkg" + i));
         bar.setPinnedApps(apps);
@@ -355,10 +358,10 @@ public class ControlBarTopSpotTest {
     @Test public void aTopRowWithoutPinsRendersNoPinArt() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
-        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.CPU, DockLayout.DEFAULT_CELLS - 1, 1)));
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
         bar.setPinnedApps(Collections.singletonList(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App", "pkg")));
         assertEquals(0, bar.mArtFeed.appCount());
-        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.DEFAULT_CELLS)));
+        showTop(bar, Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS)));
         assertEquals("the pins come on top: their art is rendered", 1, bar.mArtFeed.appCount());
     }
 
@@ -367,13 +370,13 @@ public class ControlBarTopSpotTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
         showTop(bar, Arrays.asList(
-            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0),
-            DockItem.block(DockBlock.CPU, DockLayout.DEFAULT_CELLS - 1, 1)));
+            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(com.termux.app.controlbar.dock.DockAct.key("esc")), 0, C),
+            DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
         bar.setKeyTarget(true);
-        int cells = DockLayout.DEFAULT_CELLS;
+        int units = DockLayout.UNITS;
         float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
-        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), cells)
-            .span(DockItem.block(DockBlock.CPU, 0, 1));
+        DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), units)
+            .span(DockItem.block(DockBlock.CPU, 0, C));
         float x = (span.from + span.to) / 2f;
         float y = bar.getHeight() / 2f;
         long t = android.os.SystemClock.uptimeMillis();
@@ -394,14 +397,14 @@ public class ControlBarTopSpotTest {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         // A Workspace's reading on top.
         ControlBarView workspace = laidOut(activity);
-        DockItem cpu = DockItem.block(DockBlock.CPU, 0, 1);
+        DockItem cpu = DockItem.block(DockBlock.CPU, 0, C);
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
         workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
             Collections.<ControlBarFront.Window>emptyList(), -1L)));
         workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
         float pad = TopStatusBar.endPadPx(workspace.getHeight(), activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
-            DockLayout.DEFAULT_CELLS).span(cpu);
+            DockLayout.UNITS).span(cpu);
         float x = (span.from + span.to) / 2f;
         long t = android.os.SystemClock.uptimeMillis();
         workspace.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, workspace.getHeight() / 2f, 0));

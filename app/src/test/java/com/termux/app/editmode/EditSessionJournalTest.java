@@ -29,6 +29,9 @@ import org.junit.Test;
 /** EditSession and DockEditSession report to one journal, which orders their Undo. */
 public class EditSessionJournalTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static final TerlSurface KEYBOARD = TerlSurface.KEYBOARD;
     private static final TerlProperty OPACITY = TerlProperty.OPACITY;
     private static final TerlProperty BLUR = TerlProperty.BLUR;
@@ -47,7 +50,7 @@ public class EditSessionJournalTest {
         // The Terminal as one row with room to add keys: the shipped rows fill their cells.
         final DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false).with(T, DockLayout.of(java.util.Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, java.util.Collections.singletonList(
-                DockItem.button(DockButton.of(DockAct.key("home")), 0))))));
+                DockItem.button(DockButton.of(DockAct.key("home")), 0, C))))));
         DockLayouts live = shipped;
         boolean refuse;
         final DockEditSession session = new DockEditSession(shipped, shipped,
@@ -226,9 +229,7 @@ public class EditSessionJournalTest {
         Dock dock = new Dock();
         dock.session.attachJournal(journal);
         for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS + 3; i++) {
-            int height = DockLayout.MIN_ROW_HEIGHT_DP
-                + i % (DockLayout.MAX_ROW_HEIGHT_DP - DockLayout.MIN_ROW_HEIGHT_DP + 1);
-            dock.session.apply(DockEdit.setRowHeight(dock.session.current(), T, height));
+            dock.session.apply(DockEdit.setSteady(dock.session.current(), T, i % 2 == 0));
         }
         assertTrue(journal.size() <= DockEditSession.MAX_UNDO_STEPS);
         assertEquals(dock.session.changes(), journal.size());

@@ -1115,20 +1115,9 @@ public final class EditModeController {
         mToolButtons[0] = null;
         mToolButtons[1] = null;
         mLayoutTabs = null;
-        mGridSummary = null;
         mStatusLookChips.clear();
-        mGridBody = null;
         mGridPanel = null;
         mLayoutFooter = null;
-        mCellsValue = null;
-        mRowsValue = null;
-        mRowHeightValue = null;
-        mFewerCells = null;
-        mMoreCells = null;
-        mFewerRows = null;
-        mMoreRows = null;
-        mShorterRows = null;
-        mTallerRows = null;
         mArrangeStrip = null;
         mShelfScroll = null;
         mSubHead = null;
@@ -3164,24 +3153,11 @@ public final class EditModeController {
     @NonNull private final EditGlyphButton[] mToolButtons = new EditGlyphButton[2];
     /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
     @Nullable private EditCardTabs mLayoutTabs;
-    /** The Grid row: its one-line summary, and the Cells, Rows and Row height steppers it unfolds. */
-    @Nullable private TextView mGridSummary;
-    /** The Grid row's Status look: Classic and Minimal. */
+    /** The Status look row (Classic and Minimal) at the top of the Layout tab's sheet. */
     @NonNull private final List<Chip> mStatusLookChips = new ArrayList<>();
-    @Nullable private LinearLayout mGridBody;
     @Nullable private View mGridPanel;
     /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
     @Nullable private FrameLayout mLayoutFooter;
-    private boolean mGridOpen;
-    @Nullable private TextView mCellsValue;
-    @Nullable private TextView mRowsValue;
-    @Nullable private TextView mRowHeightValue;
-    @Nullable private TextView mShorterRows;
-    @Nullable private TextView mTallerRows;
-    @Nullable private TextView mFewerCells;
-    @Nullable private TextView mMoreCells;
-    @Nullable private TextView mFewerRows;
-    @Nullable private TextView mMoreRows;
     @Nullable private FrameLayout mBinView;
     @Nullable private EditGlyphButton mBinGlyph;
     @Nullable private LinearLayout mShelfCard;
@@ -3189,9 +3165,6 @@ public final class EditModeController {
     @Nullable private ScrollView mShelfScroll;
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
-    /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
-    private static final int BOARD_LINE_SP = 12;
-    private static final int BOARD_STEP_DP = 24;
     /** The most of the column under the board the strip takes; the shelf keeps the rest. */
     private static final float STRIP_MOST_SHARE = 0.5f;
     private final int[] mDockRect = new int[4];
@@ -3479,7 +3452,7 @@ public final class EditModeController {
         EditCardTabs.dressWash(stripScroll, density);
         // The Grid row: an item's form or a sub-page hides it.
         mGridPanel = buildGridRow(context);
-        column.addView(mGridPanel);
+        if (mGridPanel != null) column.addView(mGridPanel);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -3508,33 +3481,20 @@ public final class EditModeController {
     }
 
     /**
-     * The head's switch and link, the Grid row's summary and steppers, the strip's hint, and the
+     * The head's switch and link, the Status look row, the strip's hint, and the
      * table's tiles when the Dock they were made for changed. Each is set only when it changed.
      */
     private void refreshBoard(@NonNull Context context) {
         DockBoard board = mArranging ? board() : null;
         if (board == null) return;
-        int free = board.freeCells();
-        int total = board.totalCells();
-        int cells = board.cellsAcross();
-        int rows = board.rowsShown();
-        int rowHeight = board.rowHeightDp();
+        int free = board.freeRoom();
+        int total = board.totalRoom();
         EditSession.Bar look = barSettings();
         boolean minimal = look != null && EditSession.Bar.STYLE_CALM.equals(look.statusStyle());
-        setTextIfChanged(mGridSummary, context.getString(R.string.dock_board_grid, cells, rows, rowHeight));
         int lookAccent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
         for (Chip chip : mStatusLookChips) {
             showChip(chip.view, chip.value.equals(minimal ? EditSession.Bar.STYLE_CALM : EditSession.Bar.STYLE_EXPRESSIVE), lookAccent);
         }
-        setTextIfChanged(mCellsValue, String.valueOf(cells));
-        setTextIfChanged(mRowsValue, String.valueOf(rows));
-        setTextIfChanged(mRowHeightValue, context.getString(R.string.dock_editor_dp, rowHeight));
-        dimStep(mFewerCells, board.canStepCells(-1));
-        dimStep(mMoreCells, board.canStepCells(1));
-        dimStep(mFewerRows, board.canStepRows(-1));
-        dimStep(mMoreRows, board.canStepRows(1));
-        dimStep(mShorterRows, board.canStepRowHeight(-1));
-        dimStep(mTallerRows, board.canStepRowHeight(1));
         int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
         EditCardTabs layouts = mLayoutSwitch;
         int layout = front == EditPlaces.HOME ? 0 : 1;
@@ -3562,30 +3522,6 @@ public final class EditModeController {
         if (view != null && !words.contentEquals(view.getText())) view.setText(words);
     }
 
-    /** A stepper button that cannot act is dimmed; a tap on it still says why. */
-    private static void dimStep(@Nullable View button, boolean can) {
-        float alpha = can ? 1f : DISABLED_ALPHA;
-        if (button != null && button.getAlpha() != alpha) button.setAlpha(alpha);
-    }
-
-    /** One step of the Grid row's Cells or Rows stepper; a refused one is said by the Dock in its own words. */
-    private void stepBoard(boolean cells, int by) {
-        DockBoard board = mArranging ? board() : null;
-        if (board == null) return;
-        if (cells) board.stepCells(by);
-        else board.stepRows(by);
-        refresh();
-        place();
-    }
-
-    private void stepRowHeight(int by) {
-        DockBoard board = mArranging ? board() : null;
-        if (board == null || !board.canStepRowHeight(by)) return;
-        board.stepRowHeight(by);
-        refresh();
-        place();
-    }
-
     /**
      * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal switch
      * and, on Terminal's and Linux apps' layouts, the link between the two.
@@ -3606,7 +3542,7 @@ public final class EditModeController {
                 else showWorkspace();
             });
             // The switch takes the room the glyphs leave (its labels shrink to fit), so the head holds
-            // every glyph whole whether the link shows or not.
+            // every glyph whole.
             head.addView(layouts.row(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             mLayoutSwitch = layouts;
         } else {
@@ -3688,104 +3624,26 @@ public final class EditModeController {
     }
 
     /**
-     * The Grid row, one folded row at the top of the Layout tab's sheet: its summary ("Grid · 10 ×
-     * 4 · 44 dp"), which a tap unfolds to the Cells, Rows and Row height steppers.
+     * The Status look row at the top of the Layout tab's sheet: how the status items look, Classic
+     * (a glyph and its number) or Minimal (a caption over a meter). Null with no bar settings.
      */
-    @NonNull
+    @Nullable
     private LinearLayout buildGridRow(@NonNull Context context) {
+        if (barSettings() == null) return null;
         LinearLayout panel = new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
-        // The row a tap unfolds: its summary and, at the end, the chevron that says so.
-        LinearLayout header = new LinearLayout(context);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setMinimumHeight(dp(TOUCH_DP + 8));
-        // A bounded press: it stays inside the raised box's rim and corners.
-        android.util.TypedValue press = new android.util.TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, press, true);
-        header.setBackgroundResource(press.resourceId);
-        TextView summary = blank(context);
-        summary.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(summary, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.ImageView chevron = new android.widget.ImageView(context);
-        chevron.setImageResource(R.drawable.ic_editor_expand_more);
-        chevron.setImageTintList(ColorStateList.valueOf(com.termux.app.surfaces.EditSurfaceLook.ink(context)));
-        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        header.addView(chevron, new LinearLayout.LayoutParams(dp(24), dp(24)));
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(LinearLayout.VERTICAL);
-        header.setOnClickListener(view -> {
-            mGridOpen = !mGridOpen;
-            setVisible(body, mGridOpen);
-            chevron.setRotation(mGridOpen ? 180f : 0f);
-            ViewCompat.setStateDescription(header, context.getString(
-                mGridOpen ? R.string.dock_board_grid_open : R.string.dock_board_grid_folded));
-        });
-        chevron.setRotation(mGridOpen ? 180f : 0f);
-        ViewCompat.setStateDescription(header, context.getString(
-            mGridOpen ? R.string.dock_board_grid_open : R.string.dock_board_grid_folded));
-        panel.addView(header);
-        mFewerCells = boardStep(context, "\u2212", R.string.dock_board_fewer_cells, view -> stepBoard(true, -1));
-        mCellsValue = boardValue(context);
-        mMoreCells = boardStep(context, "+", R.string.dock_board_more_cells, view -> stepBoard(true, 1));
-        body.addView(gridLine(context, R.string.dock_board_cells, mFewerCells, mCellsValue, mMoreCells));
-        mFewerRows = boardStep(context, "\u2212", R.string.dock_board_fewer_rows, view -> stepBoard(false, -1));
-        mRowsValue = boardValue(context);
-        mMoreRows = boardStep(context, "+", R.string.dock_board_more_rows, view -> stepBoard(false, 1));
-        body.addView(gridLine(context, R.string.dock_board_rows, mFewerRows, mRowsValue, mMoreRows));
-        mShorterRows = boardStep(context, "\u2212", R.string.dock_board_shorter_rows, view -> stepRowHeight(-1));
-        mRowHeightValue = boardValue(context);
-        mTallerRows = boardStep(context, "+", R.string.dock_board_taller_rows, view -> stepRowHeight(1));
-        body.addView(gridLine(context, R.string.dock_editor_row_height, mShorterRows, mRowHeightValue, mTallerRows));
-        // How the status items look: Classic (a glyph and its number) or Minimal (a caption over a meter).
-        if (barSettings() != null) {
-            LinearLayout look = segmentRow(context, body, R.string.dock_board_status_look);
-            String[] looks = {EditSession.Bar.STYLE_EXPRESSIVE, EditSession.Bar.STYLE_CALM};
-            int[] names = {R.string.dock_board_status_classic, R.string.dock_board_status_minimal};
-            for (int i = 0; i < looks.length; i++) {
-                String value = looks[i];
-                mStatusLookChips.add(new Chip(value, addChip(context, look, context.getString(names[i]), view -> {
-                    if (mSession != null) mSession.setBarStatusStyle(value);
-                    refreshBoard(context);
-                })));
-            }
+        LinearLayout look = segmentRow(context, panel, R.string.dock_board_status_look);
+        String[] looks = {EditSession.Bar.STYLE_EXPRESSIVE, EditSession.Bar.STYLE_CALM};
+        int[] names = {R.string.dock_board_status_classic, R.string.dock_board_status_minimal};
+        for (int i = 0; i < looks.length; i++) {
+            String value = looks[i];
+            mStatusLookChips.add(new Chip(value, addChip(context, look, context.getString(names[i]), view -> {
+                if (mSession != null) mSession.setBarStatusStyle(value);
+                refreshBoard(context);
+            })));
         }
-        setVisible(body, mGridOpen);
-        panel.addView(body);
-        float density = context.getResources().getDisplayMetrics().density;
-        EditCardTabs.dressWash(panel, density);
-        // Raised with a rim, not the panels' faint wash: the row reads as something to tap, and
-        // its unfolded steppers as one box apart from the sheet.
-        panel.setBackground(com.termux.app.surfaces.EditSurfaceLook.raisedPill(context, false,
-            EditCardTabs.PANEL_RADIUS_DP * density));
-        mGridSummary = summary;
-        mGridBody = body;
+        EditCardTabs.dressWash(panel, context.getResources().getDisplayMetrics().density);
         return panel;
-    }
-
-    /** One line of the Grid row: its name at the start, then "−", the value and "+" at the end. */
-    @NonNull
-    private LinearLayout gridLine(@NonNull Context context, int label, @NonNull View less, @NonNull View value,
-                                  @NonNull View more) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setMinimumHeight(dp(TOUCH_DP + 8));
-        line.addView(text(context, label, 15, com.google.android.material.R.attr.colorOnSurface),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        line.addView(less);
-        line.addView(value);
-        line.addView(more);
-        return line;
-    }
-
-    /** A stepper's value: the number between its two buttons. */
-    @NonNull
-    private TextView boardValue(@NonNull Context context) {
-        TextView value = blank(context);
-        value.setGravity(Gravity.CENTER);
-        value.setMinWidth(dp(GRID_VALUE_DP));
-        return value;
     }
 
     /** A row's words in the ink, set later. */
@@ -3797,28 +3655,6 @@ public final class EditModeController {
         view.setSingleLine(true);
         view.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return view;
-    }
-
-    /** The room a stepper's value keeps, so its buttons do not move as the number changes, dp. */
-    private static final int GRID_VALUE_DP = 56;
-
-    /** A stepper's round button: a disc of the track's wash, a target's touch box round it. */
-    @NonNull
-    private TextView boardStep(@NonNull Context context, @NonNull String glyph, int says,
-                               @NonNull View.OnClickListener click) {
-        TextView button = new TextView(context);
-        button.setText(glyph);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, BOARD_LINE_SP + 3);
-        button.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
-        button.setGravity(Gravity.CENTER);
-        int touch = dp(MiniatureGeometry.MIN_TARGET_DP);
-        int inset = (touch - dp(BOARD_STEP_DP)) / 2;
-        button.setBackground(new android.graphics.drawable.InsetDrawable(
-            com.termux.app.surfaces.EditSurfaceLook.segmentTrack(context, dp(BOARD_STEP_DP) / 2f), inset));
-        button.setContentDescription(context.getString(says));
-        button.setOnClickListener(click);
-        button.setLayoutParams(new LinearLayout.LayoutParams(touch, touch));
-        return button;
     }
 
     /** The bin: one glyph button across the bar's place, in the error role, filled while the finger is over it. */
@@ -4035,13 +3871,6 @@ public final class EditModeController {
     @NonNull
     DockBoard.Bin bin() {
         return mBin;
-    }
-
-    /** The Grid row's summary, for a test. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    TextView gridSummary() {
-        return mGridSummary;
     }
 
     /** The Appearance | Layout row of the Layout tab's sheet, for a test. */

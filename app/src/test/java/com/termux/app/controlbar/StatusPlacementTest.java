@@ -41,12 +41,25 @@ public class StatusPlacementTest {
     }
 
     @Test
-    public void theTopBarIs44dpAnd8dpBelowTheStatusBarOrTheCutout() {
+    public void theTopBarIsItsItemsTallAndAtLeast32dpAnd8dpBelowTheStatusBarOrTheCutout() {
         int statusBar = 66;
         assertEquals(66 + Math.round(8 * DENSITY), StatusPlacement.topBarTopPx(statusBar, 0, DENSITY));
         // A camera cutout reaching lower than the status bar pushes it down: it never sits under the cutout.
         assertEquals(90 + Math.round(8 * DENSITY), StatusPlacement.topBarTopPx(statusBar, 90, DENSITY));
-        assertEquals(Math.round(44 * DENSITY), StatusPlacement.topBarHeightPx(DENSITY));
+        assertEquals(Math.round(32 * DENSITY), StatusPlacement.topBarHeightPx(StatusPlacement.MIN_TOP_BAR_DP, DENSITY));
+        // The bar is as tall as the tallest item's kind asks, held to 32..91 dp; a status-only bar is 32.
+        assertEquals(32f, StatusPlacement.topBarDp(java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList()), 0f);
+        java.util.List<com.termux.app.controlbar.dock.DockItem> status = java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 420));
+        assertEquals(32f, StatusPlacement.topBarDp(status), 0f);
+        java.util.List<com.termux.app.controlbar.dock.DockItem> button = java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+                com.termux.app.controlbar.dock.DockAct.key("esc")), 0, 420));
+        assertEquals(44f, StatusPlacement.topBarDp(button), 0f);
+        java.util.List<com.termux.app.controlbar.dock.DockItem> apps = java.util.Collections.singletonList(
+            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 0, 840));
+        assertEquals(68f, StatusPlacement.topBarDp(apps), 0f);
+        assertEquals(91f, StatusPlacement.MAX_TOP_BAR_DP, 0f);
     }
 
     @Test

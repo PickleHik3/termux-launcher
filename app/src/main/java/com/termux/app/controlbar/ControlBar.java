@@ -1474,8 +1474,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     for (DockItem item : page) {
                         if (!item.isBlock()) continue;
                         dock.add(item.block());
-                        richHistory |= DockItemForm.readsHistory(item.block(), item.width(), item.height(), mCalm);
-                        richHardware |= DockItemForm.readsHardware(item.block(), item.width(), item.height(), mCalm);
+                        richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
+                        richHardware |= DockItemForm.readsHardware(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
                     }
                 }
             }
@@ -1496,7 +1496,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             placed.add(item.block());
             topReadings |= item.block().isReading();
             // The top row is one line: a wide reading there still draws its bars.
-            richHistory |= DockItemForm.readsHistory(item.block(), item.width(), 1, mCalm);
+            richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), 1, mCalm);
         }
         syncNotes(front, top);
         boolean dockReadings = false;
@@ -1507,10 +1507,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // A Workspace's windows start under its bar: the layout in front off Home, else Terminal's.
         DockLayout workspace = mDockKind == DockLayoutKind.HOME ? dockLayout(DockLayoutKind.TERMINAL) : front;
         boolean workspaceHeld = !com.termux.app.controlbar.dock.StatusItems.top(workspace).isEmpty();
-        boolean topMoved = topHeld != mTopHeld || workspaceHeld != mWorkspaceTopHeld;
+        float homeDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.top(home));
+        float workspaceDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.top(workspace));
+        boolean topMoved = topHeld != mTopHeld || workspaceHeld != mWorkspaceTopHeld
+            || homeDp != mHomeTopDp || workspaceDp != mWorkspaceTopDp;
         mTopHeld = topHeld;
         mWorkspaceTopHeld = workspaceHeld;
+        mHomeTopDp = homeDp;
+        mWorkspaceTopDp = workspaceDp;
         mFrontTopHeld = !top.isEmpty();
+        sizeTopBar(StatusPlacement.topBarDp(top));
         mReadingsOff.clear();
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
@@ -2613,7 +2619,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarView bar = ControlBarView.topSpot(mView.getContext(), this);
         float density = mView.getResources().getDisplayMetrics().density;
         android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(density),
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(mFrontTopDp, density),
             android.view.Gravity.TOP);
         int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * density);
         params.leftMargin = side + mTopBarLeftClearPx;
@@ -2715,6 +2721,30 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Nullable private Runnable mTopHeldListener;
+    /** The top bars' heights, dp ({@link StatusPlacement#topBarDp}): Home's, a Workspace's and the one in front. */
+    private float mHomeTopDp = StatusPlacement.MIN_TOP_BAR_DP;
+    private float mWorkspaceTopDp = StatusPlacement.MIN_TOP_BAR_DP;
+    private float mFrontTopDp = StatusPlacement.MIN_TOP_BAR_DP;
+
+    /** The top bar stands {@code dp} tall: the front layout's top row's height; set only when it changes. */
+    private void sizeTopBar(float dp) {
+        mFrontTopDp = dp;
+        ControlBarView bar = mTopBar;
+        if (bar == null) return;
+        android.view.ViewGroup.LayoutParams params = bar.getLayoutParams();
+        int px = StatusPlacement.topBarHeightPx(dp, bar.getResources().getDisplayMetrics().density);
+        if (params == null || params.height == px) return;
+        params.height = px;
+        bar.setLayoutParams(params);
+    }
+
+    /**
+     * How tall the top bar stands over Home's pages ({@code home}) or a Workspace's windows, dp
+     * ({@link StatusPlacement#topBarDp}).
+     */
+    public float topBarDp(boolean home) {
+        return home ? mHomeTopDp : mWorkspaceTopDp;
+    }
 
     /**
      * Whether a Workspace's windows start under the top bar: its top row holds anything. The bar
@@ -2726,7 +2756,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Told when Home's top row starts or stops holding anything ({@link #topHeld}), or a
-     * Workspace's does ({@link #workspaceTopHeld}).
+     * Workspace's does ({@link #workspaceTopHeld}), or either's height changes ({@link #topBarDp}).
      */
     public void setTopHeldListener(@Nullable Runnable listener) {
         mTopHeldListener = listener;
@@ -3045,7 +3075,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Whether {@code item}, {@code lines} tall, is a Notifications item that shows the apps or the notifications. */
     private static boolean listsNotes(@NonNull DockItem item, int lines) {
         if (!item.isBlock() || item.block() != com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) return false;
-        DockItemForm.Form form = DockItemForm.of(item.block(), item.width(), lines, false);
+        DockItemForm.Form form = DockItemForm.of(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), lines, false);
         return form != DockItemForm.Form.PLAIN && form != DockItemForm.Form.STACK;
     }
 

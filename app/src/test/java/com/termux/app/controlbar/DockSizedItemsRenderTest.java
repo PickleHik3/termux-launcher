@@ -77,7 +77,7 @@ public class DockSizedItemsRenderTest {
     private StatusItemCells.Cell show(@NonNull DockBlock block, int cells, int lines) {
         List<DockRow> rows = new ArrayList<>();
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
-            DockItem.block(block, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
+            DockItem.block(block, 0, cells * (DockLayout.UNITS / 10)).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
         view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
@@ -94,7 +94,7 @@ public class DockSizedItemsRenderTest {
         return null;
     }
 
-    /** Each item knows the cells and lines it stands in, which pick its form. */
+    /** Each item knows its width in shipped keys and the lines it stands in, which pick its form. */
     @Test public void anItemCarriesItsGridSize() {
         StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
         assertEquals(4, cell.cells);
@@ -416,7 +416,7 @@ public class DockSizedItemsRenderTest {
     private RectF placeRect(int cells, int lines) {
         List<DockRow> rows = new ArrayList<>();
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
-            DockItem.block(DockBlock.PLACE, 0, cells).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
+            DockItem.block(DockBlock.PLACE, 0, cells * (DockLayout.UNITS / 10)).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
         view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),

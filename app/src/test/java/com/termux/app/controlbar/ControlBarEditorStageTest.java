@@ -60,6 +60,9 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class ControlBarEditorStageTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private Activity activity;
     private ControlBar bar;
     private ControlBarView view;
@@ -117,7 +120,7 @@ public class ControlBarEditorStageTest {
 
     private static DockRow keys(String... names) {
         List<DockItem> items = new ArrayList<>();
-        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i * C, C));
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
@@ -126,7 +129,7 @@ public class ControlBarEditorStageTest {
     @Test public void pictureOfTheBoardWithItsTopRow() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(shipped.of(DockLayoutKind.HOME),
-            java.util.Arrays.asList(DockItem.block(DockBlock.GPU, 6, 1), DockItem.block(DockBlock.CLOCK, 8, 2)));
+            java.util.Arrays.asList(DockItem.block(DockBlock.GPU, 6 * C, C), DockItem.block(DockBlock.CLOCK, 8 * C, 2 * C)));
         for (boolean empty : new boolean[] {false, true}) {
             DockLayout shown = empty ? com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped.of(DockLayoutKind.HOME)) : home;
             front(Place.home(0), DockLayouts.linked(shown, DockLayoutDefaults.terminal()));
@@ -154,9 +157,9 @@ public class ControlBarEditorStageTest {
         DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
             keys("esc", "tab"), keys("up", "down"))));
         DockLayouts grouped = DockEdit.group(base, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0),
-            DockEdit.Spot.of(1, 0, 2)).layouts();
+            DockEdit.Spot.of(1, 0, 2 * C)).layouts();
         assertNotNull(grouped);
-        DockLayouts trimmed = DockEdit.toggleDivider(grouped, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 5, 1)).layouts();
+        DockLayouts trimmed = DockEdit.toggleDivider(grouped, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 5 * C, 1)).layouts();
         assertNotNull(trimmed);
         front(Place.workspace(1), trimmed);
         assertEquals(1, view.mButtonPills.size());
@@ -177,6 +180,7 @@ public class ControlBarEditorStageTest {
         assertTrue("two lines tall", last.top > first.bottom - 1f);
         assertEquals(first.centerY() - half, plate.top, 0.5f);
         assertEquals(last.centerY() + half, plate.bottom, 0.5f);
+        // The group starts the line: the card's padding is its air at the side.
         assertEquals(first.left, plate.left, 0.5f);
         assertEquals(1, view.mButtonDividers.size());
         RectF rule = view.mButtonDividers.get(0);
@@ -195,15 +199,15 @@ public class ControlBarEditorStageTest {
         DockLayouts next = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
         DockLayoutKind home = DockLayoutKind.HOME;
         DockEdit.Result[] steps = new DockEdit.Result[5];
-        steps[0] = DockEdit.group(next, home, DockEdit.Spot.of(1, 0, 0), DockEdit.Spot.of(2, 0, 1));
+        steps[0] = DockEdit.group(next, home, DockEdit.Spot.of(1, 0, 0), DockEdit.Spot.of(2, 0, C));
         assertTrue(steps[0].message(), steps[0].isOk());
-        steps[1] = DockEdit.group(steps[0].layouts(), home, DockEdit.Spot.of(1, 0, 4), DockEdit.Spot.of(1, 0, 6));
+        steps[1] = DockEdit.group(steps[0].layouts(), home, DockEdit.Spot.of(1, 0, 4 * C), DockEdit.Spot.of(1, 0, 6 * C));
         assertTrue(steps[1].message(), steps[1].isOk());
-        steps[2] = DockEdit.toggleDivider(steps[1].layouts(), home, DockEdit.Spot.of(1, 0, 3));
+        steps[2] = DockEdit.toggleDivider(steps[1].layouts(), home, DockEdit.Spot.of(1, 0, 3 * C));
         assertTrue(steps[2].message(), steps[2].isOk());
-        steps[3] = DockEdit.toggleDivider(steps[2].layouts(), home, DockEdit.Spot.of(1, 0, 3, 1));
+        steps[3] = DockEdit.toggleDivider(steps[2].layouts(), home, DockEdit.Spot.of(1, 0, 3 * C, 1));
         assertTrue(steps[3].message(), steps[3].isOk());
-        steps[4] = DockEdit.toggleDivider(steps[3].layouts(), home, DockEdit.Spot.of(1, 0, 8));
+        steps[4] = DockEdit.toggleDivider(steps[3].layouts(), home, DockEdit.Spot.of(1, 0, 8 * C));
         assertTrue(steps[4].message(), steps[4].isOk());
         front(Place.home(0), steps[4].layouts());
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, view.getWidth()),
@@ -373,19 +377,19 @@ public class ControlBarEditorStageTest {
         assertEquals(shown, geometry.rows.size());
         DockEditorStage.Row keys = geometry.row(1);
         assertNotNull(keys);
-        assertEquals(home.cells(), keys.cells.size());
         DockEditorStage.Item esc = geometry.item(DockEdit.Spot.of(1, 0, 0));
-        DockEditorStage.Item tab = geometry.item(DockEdit.Spot.of(1, 0, 1));
+        DockEditorStage.Item tab = geometry.item(DockEdit.Spot.of(1, 0, C));
         assertNotNull(esc);
         assertNotNull(tab);
-        assertEquals(1, esc.width);
+        assertEquals(C, esc.width);
         // The item stands where the key's touch target is (the view is the window here).
         RectF cell = view.mButtonCells.get(0);
         float top = view.contentTopPx();
         assertEquals(Math.round(cell.left), esc.bounds.left);
         assertEquals(Math.round(cell.top + top), esc.bounds.top);
         assertEquals(Math.round(cell.right), esc.bounds.right);
-        assertEquals(keys.cells.get(0), esc.bounds);
+        assertEquals(Math.round(keys.xOf(0)), esc.bounds.left);
+        assertEquals(Math.round(keys.xOf(C)), esc.bounds.right);
         // Blocks are items too: the place chip's row holds the PLACE block at its first cell.
         DockEditorStage.Row first = geometry.rows.get(0);
         assertEquals(0, first.index);
@@ -414,7 +418,7 @@ public class ControlBarEditorStageTest {
         bar.setDockLayouts(DockLayouts.linked(home.withRows(rows), DockLayoutDefaults.terminal()));
         lay();
         assertEquals(1, told[0]);
-        assertNotNull(stage.geometry().item(DockEdit.Spot.of(1, 0, 2)));
+        assertNotNull(stage.geometry().item(DockEdit.Spot.of(1, 0, 2 * C)));
         // The same placing again changes nothing: nobody is told.
         lay();
         assertEquals(1, told[0]);
@@ -442,8 +446,8 @@ public class ControlBarEditorStageTest {
     @Test
     public void pageTwoPutsPageTwosItemsInTheGeometry() {
         DockRow turning = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
-            DockItem.button(DockButton.of(DockAct.key("tab")), 0)))
-            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("f1")), 3)));
+            DockItem.button(DockButton.of(DockAct.key("tab")), 0, C)))
+            .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("f1")), 3 * C, C)));
         DockLayout terminal = DockLayoutDefaults.terminal().withRows(Collections.singletonList(turning));
         front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME), terminal));
         stage.show(DockLayoutKind.TERMINAL, false, 1);
@@ -453,8 +457,8 @@ public class ControlBarEditorStageTest {
         assertEquals(1, row.page);
         assertEquals(2, row.pageCount);
         assertNull(row.itemAt(0, 0));
-        assertNotNull(row.itemAt(0, 3));
-        assertEquals(DockEdit.Spot.of(0, 1, 3), row.itemAt(0, 3).spot);
+        assertNotNull(row.itemAt(0, 3 * C));
+        assertEquals(DockEdit.Spot.of(0, 1, 3 * C), row.itemAt(0, 3 * C).spot);
         // The kind's own kept page is untouched by the editor's.
         assertEquals(0, bar.dockPage(DockLayoutKind.TERMINAL));
     }
@@ -507,12 +511,12 @@ public class ControlBarEditorStageTest {
         // The shipped Home holds no pill, so the apps row is set by hand: the drawer, the apps, one pill of two.
         DockLayout shipped = DockLayoutDefaults.home(true, true, false);
         List<DockItem> held = new ArrayList<>();
-        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))), 0));
-        held.add(DockItem.block(DockBlock.PINNED_APPS, 1, 7));
-        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))), 8, 1));
-        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 9, 1));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))), 0, C));
+        held.add(DockItem.block(DockBlock.PINNED_APPS, C, 7 * C));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NAVIGATION))), 8 * C, C));
+        held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 9 * C, C));
         List<DockRow> heldRows = new ArrayList<>(shipped.rows());
-        heldRows.set(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, held), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 8, 2)));
+        heldRows.set(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, held), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 8 * C, 2 * C)));
         DockLayout home = shipped.withRows(heldRows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
         stage.show(DockLayoutKind.HOME, false, 0);
@@ -594,8 +598,8 @@ public class ControlBarEditorStageTest {
     public void theWorkspacesReelCarriesTheShapeTheDockDraws() {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(false, false, false).rows());
         List<DockItem> blocks = new ArrayList<>();
-        blocks.add(DockItem.block(DockBlock.PLACE, 0, 2));
-        blocks.add(DockItem.block(DockBlock.CPU, 4, 3));
+        blocks.add(DockItem.block(DockBlock.PLACE, 0, 2 * C));
+        blocks.add(DockItem.block(DockBlock.CPU, 4 * C, 3 * C));
         rows.add(0, DockRow.of(DockRow.Show.ALWAYS, true, blocks));
         DockLayout home = DockLayoutDefaults.home(false, false, false).withRows(rows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
@@ -686,11 +690,11 @@ public class ControlBarEditorStageTest {
     public void everyButtonCarriesTheShapeTheDockDrawsForIt() {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
         List<DockItem> keys = new ArrayList<>();
-        keys.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), 1, 1));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2, 1));
-        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4, 2));
-        rows.add(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, keys), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 1, 2)));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0, C));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("tab")), C, C));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("ctrl")), 2 * C, C));
+        keys.add(DockItem.button(DockButton.of(DockAct.key("alt")), 4 * C, 2 * C));
+        rows.add(1, com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, keys), 0, com.termux.app.controlbar.dock.TestGroups.group(0, C, 2 * C)));
         DockLayouts layouts = DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
         front(Place.home(0), layouts);
         stage.show(DockLayoutKind.HOME, false, 0);
@@ -717,7 +721,9 @@ public class ControlBarEditorStageTest {
             if (pill != null) {
                 assertNotNull("a pilled key stands in its pill", pill);
                 float half = Math.min(plate, pill.height()) / 2f;
-                want = new RectF(cell.left, pill.centerY() - half, cell.right, pill.centerY() + half);
+                // A group's plate stands its air in from its room: its ends are the plate's.
+                want = new RectF(Math.max(cell.left, pill.left), pill.centerY() - half, Math.min(cell.right, pill.right),
+                    pill.centerY() + half);
                 corner = half;
             } else {
                 float half = Math.min(plate, cell.height()) / 2f;

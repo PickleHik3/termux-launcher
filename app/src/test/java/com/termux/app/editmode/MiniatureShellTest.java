@@ -629,8 +629,8 @@ public class MiniatureShellTest {
         @Override public void holdKeyboard() { holds++; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
-        @Override public int freeCells() { return 7; }
-        @Override public int totalCells() { return 30; }
+        @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
+        @Override public int totalRoom() { return 30 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
     }
 
     @NonNull
@@ -698,74 +698,9 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    /** A tap anywhere on the Grid row unfolds its steppers and turns its chevron up; a second folds them. */
-    @Test public void theGridRowUnfoldsAndFoldsOnATap() {
-        arrange();
-        View summary = controller.gridSummary();
-        assertNotNull(summary);
-        ViewGroup header = (ViewGroup) summary.getParent();
-        View chevron = header.getChildAt(1);
-        ViewGroup panel = (ViewGroup) header.getParent();
-        View body = panel.getChildAt(1);
-        boolean open = body.getVisibility() == View.VISIBLE;
-        header.performClick();
-        assertEquals(!open, body.getVisibility() == View.VISIBLE);
-        assertEquals(open ? 0f : 180f, chevron.getRotation(), 0.01f);
-        String said = String.valueOf(androidx.core.view.ViewCompat.getStateDescription(header));
-        assertEquals(header.getContext().getString(open ? com.termux.R.string.dock_board_grid_folded
-            : com.termux.R.string.dock_board_grid_open), said);
-        header.performClick();
-        assertEquals(open, body.getVisibility() == View.VISIBLE);
-        assertEquals(open ? 180f : 0f, chevron.getRotation(), 0.01f);
-        controller.leave();
-    }
-
-    /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
-    @Test public void theHeadFitsWithTheLinkShowing() {
-        FakeBoard linked = new FakeBoard();
-        linked.link = DockBoard.LINK_ON;
-        arrange(linked);
-        View typing = controller.layoutTypingButton();
-        assertNotNull(typing);
-        layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
-        layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
-        ViewGroup head = (ViewGroup) typing.getParent();
-        float density = layer.getResources().getDisplayMetrics().density;
-        for (int i = 0; i < head.getChildCount(); i++) {
-            View child = head.getChildAt(i);
-            if (child.getVisibility() != View.VISIBLE) continue;
-            assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
-        }
-        assertTrue("the typing rows button keeps its touch width: " + typing.getWidth(),
-            typing.getWidth() >= Math.round(40 * density));
-        controller.leave();
-    }
-
-    /** A rotation or a theme change on the Layout tab: the board stands again on that tab, and Appearance still answers. */
-    @Test public void theLayoutTabSurvivesARebuild() {
-        arrange();
-        String carried = controller.carry();
-        assertNotNull(carried);
-        controller.leaveForRebuild();
-        controller.reopen(carried);
-        ShadowLooper.idleMainLooper();
-        assertTrue("the board stands again", controller.isArranging());
-        assertEquals("on the Layout tab", 1, controller.dockTab());
-        EditCardTabs tabs = controller.layoutTabs();
-        assertNotNull(tabs);
-        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
-        ShadowLooper.idleMainLooper();
-        assertFalse("the Appearance chip leaves the board", controller.isArranging());
-        assertEquals(0, controller.dockTab());
-        assertEquals(ThingIds.DOCK, controller.selectedThing());
-        controller.leave();
-    }
-
     @Test public void backOnTheLayoutTabLetsGoOfAnItemAndThenLeaves() {
         FakeBoard board = arrange();
         assertEquals("the table: the Dock itself is selected", ThingIds.DOCK, controller.selectedThing());
-        assertNotNull(controller.gridSummary());
         controller.select(board.key.id);
         ShadowLooper.idleMainLooper();
         assertEquals(board.key.id, controller.selectedThing());
@@ -804,18 +739,14 @@ public class MiniatureShellTest {
         return false;
     }
 
-    /** A sub-page stands in the same sheet under the editor's back arrow, which closes it; the hint and the Grid row give way. */
+    /** A sub-page stands in the same sheet under the editor's back arrow, which closes it; the hint gives way. */
     @Test public void aSubPageStandsUnderABackArrowThatClosesIt() {
         FakeBoard board = arrange();
-        View grid = controller.gridSummary();
-        assertNotNull(grid);
-        assertTrue(grid.isShown());
         assertFalse(says(layer, "Swipe up"));
         board.sub = "Swipe up";
         board.formChanged.run();
         ShadowLooper.idleMainLooper();
         assertTrue("the sub-page's title", says(layer, "Swipe up"));
-        assertFalse("the Grid row gives way", grid.isShown());
         assertTrue("still the Layout tab", controller.isArranging());
         View back = controller.subPageBack();
         assertNotNull(back);
@@ -824,7 +755,6 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         org.junit.Assert.assertNull(board.sub);
         assertFalse(says(layer, "Swipe up"));
-        assertTrue(grid.isShown());
         controller.leave();
     }
 
@@ -988,4 +918,45 @@ public class MiniatureShellTest {
         assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
     }
 
+    /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
+    @Test public void theHeadFitsWithTheLinkShowing() {
+        FakeBoard linked = new FakeBoard();
+        linked.link = DockBoard.LINK_ON;
+        arrange(linked);
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
+        layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
+        ViewGroup head = (ViewGroup) typing.getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        for (int i = 0; i < head.getChildCount(); i++) {
+            View child = head.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
+        }
+        assertTrue("the typing rows button keeps its touch width: " + typing.getWidth(),
+            typing.getWidth() >= Math.round(40 * density));
+        controller.leave();
+    }
+
+    /** A rotation or a theme change on the Layout tab: the board stands again on that tab, and Appearance still answers. */
+    @Test public void theLayoutTabSurvivesARebuild() {
+        arrange();
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the board stands again", controller.isArranging());
+        assertEquals("on the Layout tab", 1, controller.dockTab());
+        EditCardTabs tabs = controller.layoutTabs();
+        assertNotNull(tabs);
+        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the Appearance chip leaves the board", controller.isArranging());
+        assertEquals(0, controller.dockTab());
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        controller.leave();
+    }
 }

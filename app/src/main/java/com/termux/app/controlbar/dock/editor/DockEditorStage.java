@@ -155,13 +155,13 @@ public interface DockEditorStage {
         }
     }
 
-    /** A placed button or block: where it is in the layout, where it is on screen, its cells. */
+    /** A placed button or block: where it is in the layout, where it is on screen, its units. */
     final class Item {
-        /** Its address in the layout: model row index, page, first cell. */
+        /** Its address in the layout: model row index, page, first unit. */
         @NonNull public final DockEdit.Spot spot;
-        /** The cells it covers, from the left edge of its first cell to the right edge of its last. */
+        /** The room it is given: from the left edge of its first unit to the right edge of its last. */
         @NonNull public final Box bounds;
-        /** How many cells it covers. */
+        /** How many units it covers ({@link com.termux.app.controlbar.dock.DockLayout#UNITS} a line). */
         public final int width;
         /** How many lines of its row it covers, down from {@code spot.line}. */
         public final int height;
@@ -172,11 +172,13 @@ public interface DockEditorStage {
 
         /**
          * The shape the Dock draws for it at rest (its cap, or its pill's part), the rect the selection
-         * ring takes; its cells' rect where the Dock names none.
+         * ring takes; its room's rect where the Dock names none.
          */
         @NonNull public final Box drawn;
         /** That shape's corner radius, px; -1 where the Dock names none. */
         public final float drawnRadius;
+        /** The least width it may be resized to, in units ({@code DockEdit.leastWidth}). */
+        public final int least;
 
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height) {
             this(spot, bounds, width, height, bounds, -1f);
@@ -184,6 +186,12 @@ public interface DockEditorStage {
 
         public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
                     float drawnRadius) {
+            this(spot, bounds, width, height, drawn, drawnRadius, com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH);
+        }
+
+        public Item(@NonNull DockEdit.Spot spot, @NonNull Box bounds, int width, int height, @NonNull Box drawn,
+                    float drawnRadius, int least) {
+            this.least = Math.max(1, least);
             this.spot = spot;
             this.bounds = bounds;
             this.width = width;
@@ -192,14 +200,19 @@ public interface DockEditorStage {
             this.drawnRadius = drawnRadius;
         }
 
-        /** Whether it covers cell {@code cell} on its first line. */
-        public boolean covers(int cell) {
-            return covers(spot.line, cell);
+        /** Whether it covers unit {@code unit} on its first line. */
+        public boolean covers(int unit) {
+            return covers(spot.line, unit);
         }
 
-        /** Whether it covers cell {@code cell} on line {@code line}. */
-        public boolean covers(int line, int cell) {
-            return cell >= spot.first && cell < spot.first + width && line >= spot.line && line < spot.line + height;
+        /** Whether it covers unit {@code unit} on line {@code line}. */
+        public boolean covers(int line, int unit) {
+            return unit >= spot.first && unit < spot.first + width && line >= spot.line && line < spot.line + height;
+        }
+
+        /** The unit just past its last. */
+        public int end() {
+            return spot.first + width;
         }
     }
 
@@ -207,48 +220,56 @@ public interface DockEditorStage {
     final class Row {
         /** The row's index in {@code DockLayout.rows()} (not its place among the shown rows). */
         public final int index;
-        /** The whole row, from its first cell's left edge to its last cell's right edge. */
+        /** The whole row, from the left edge of its line to the right edge. */
         @NonNull public final Box bounds;
         /** The page in front for this row (0 for a row marked every page). */
         public final int page;
         /** How many pages the row has. */
         public final int pageCount;
-        /**
-         * One rectangle per cell of the grid, in cell order (cell 0 first), whether something sits
-         * there or not; its size is the layout's cells across. The empty cells are those no
-         * {@link #items} item covers.
-         */
-        @NonNull public final List<Box> cells;
-        /** The items on the page in front, in line, then cell order. */
+        /** The items on the page in front, in line, then unit order. */
         @NonNull public final List<Item> items;
         /** How many lines the row is: each a row of the grid the user sees, sharing the row's height. */
         public final int lines;
 
-        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Box> cells,
-                   @NonNull List<Item> items) {
-            this(index, bounds, page, pageCount, cells, items, 1);
+        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Item> items) {
+            this(index, bounds, page, pageCount, items, 1);
         }
 
-        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Box> cells,
-                   @NonNull List<Item> items, int lines) {
+        public Row(int index, @NonNull Box bounds, int page, int pageCount, @NonNull List<Item> items, int lines) {
             this.lines = Math.max(1, lines);
             this.index = index;
             this.bounds = bounds;
             this.page = page;
             this.pageCount = pageCount;
-            this.cells = Collections.unmodifiableList(new ArrayList<>(cells));
             this.items = Collections.unmodifiableList(new ArrayList<>(items));
         }
 
         /**
-         * The item covering {@code cell} on {@code line}, or null for an empty cell: a cell is a
-         * column on a line, so a tall item covers the cells under it and a one-line item none of
-         * the line above or below it.
+         * The item covering {@code unit} on {@code line}, or null for empty room: a tall item covers
+         * the room under it and a one-line item none of the line above or below it.
          */
         @Nullable
-        public Item itemAt(int line, int cell) {
-            for (Item item : items) if (item.covers(line, cell)) return item;
+        public Item itemAt(int line, int unit) {
+            for (Item item : items) if (item.covers(line, unit)) return item;
             return null;
+        }
+
+        /** Where unit edge {@code unit} stands across the row, px. */
+        public float xOf(int unit) {
+            return bounds.left + (float) unit * (bounds.right - bounds.left) / com.termux.app.controlbar.dock.DockLayout.UNITS;
+        }
+
+        /** The unit edge nearest {@code x}, held inside the line. */
+        public int unitAt(float x) {
+            int width = bounds.right - bounds.left;
+            if (width <= 0) return 0;
+            int unit = Math.round((x - bounds.left) * com.termux.app.controlbar.dock.DockLayout.UNITS / width);
+            return Math.max(0, Math.min(com.termux.app.controlbar.dock.DockLayout.UNITS, unit));
+        }
+
+        /** One unit's length, px. */
+        public float unitPx() {
+            return (float) (bounds.right - bounds.left) / com.termux.app.controlbar.dock.DockLayout.UNITS;
         }
 
         /** The middle of {@code line}: the row's height shared evenly among its lines, as {@link #lineAt} reads them. */

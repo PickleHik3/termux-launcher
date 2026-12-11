@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockDivider;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockCellLayouts;
 import com.termux.app.controlbar.dock.DockGrid;
 import com.termux.app.controlbar.dock.DockGroup;
 import com.termux.app.controlbar.dock.DockItem;
@@ -36,8 +37,13 @@ public final class DockButtonRows {
      * 38 dp plate in a 44 dp row).
      */
     public static final float ROW_GAP_DP = 0f;
-    /** The space between two cells of a row, dp: none, so each button's target fills its cells. */
+    /** The space between two cells of a row, dp: none, so each button's target fills its room. */
     public static final float CELL_GAP_DP = 0f;
+    /**
+     * The air around every item, dp (spec {@code dock-canvas-2026-12-11}): what an item draws stands
+     * this far in from each side of its room, so neighbours never touch; its target keeps the room.
+     */
+    public static final float ITEM_AIR_DP = 1.5f;
 
     /**
      * The empty line a staged layout keeps under its last row inside the card, dp: where the Dock
@@ -48,7 +54,6 @@ public final class DockButtonRows {
     /** No layout: an empty Dock (the state before the bar receives its layouts). */
     @NonNull public static final DockButtonRows NONE = new DockButtonRows(null, ControlBarPlacement.Place.HOME);
 
-    private final int mCells;
     /** How many pages the layout's turning rows go through ({@link DockPages#pageCount}). */
     private final int mPagesDown;
     private final int mPagesTyping;
@@ -82,7 +87,6 @@ public final class DockButtonRows {
         boolean board = drawn == null;
         mStaged = true;
         mBoard = board;
-        mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
         mPagesDown = DockPages.pageCount(layout, typing);
         mPagesTyping = mPagesDown;
         mCaseDown = DockPlacement.Case.CHANGED;
@@ -113,7 +117,6 @@ public final class DockButtonRows {
     private DockButtonRows(@Nullable DockLayout layout, @NonNull ControlBarPlacement.Place place) {
         mStaged = false;
         mBoard = false;
-        mCells = layout == null ? DockLayout.DEFAULT_CELLS : layout.cells();
         mPagesDown = DockPages.pageCount(layout, false);
         mPagesTyping = DockPages.pageCount(layout, true);
         mCaseDown = DockPlacement.caseOf(layout, false);
@@ -265,11 +268,6 @@ public final class DockButtonRows {
         return typing ? mPagesTyping : mPagesDown;
     }
 
-    /** How many cells a row has across. */
-    public int cells() {
-        return mCells;
-    }
-
     /**
      * Places page {@code page} of {@code row} between {@code left} and {@code right}, from
      * {@code top} to {@code bottom}: each button's target is its whole span of cells and the row's
@@ -281,20 +279,41 @@ public final class DockButtonRows {
     public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                       float cellGapPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
                       @NonNull List<RectF> outPills) {
-        DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        place(row, page, left, right, top, bottom, cellGapPx, 0f, outItems, outCells, outPills);
+    }
+
+    /**
+     * A group's air at its start: none at the line's start, where the card's own padding keeps it
+     * off the side ({@link #ITEM_AIR_DP} keeps neighbours apart, not items from the card).
+     */
+    private static float airFrom(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+        return group.first() <= 0 ? 0f : airPx;
+    }
+
+    /** A group's air at its end: none at the line's end. */
+    private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
+        return group.first() + group.width() >= DockLayout.UNITS ? 0f : airPx;
+    }
+
+    /** As {@link #place}, each group's plate {@code airPx} in from its room's ends ({@link #ITEM_AIR_DP}). */
+    public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
+                      float cellGapPx, float airPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
+                      @NonNull List<RectF> outPills) {
+        DockGrid grid = new DockGrid(left, right, cellGapPx, DockLayout.UNITS);
         DockGrid lines = lines(row, top, bottom, cellGapPx);
         List<DockItem> items = row.itemsOf(page);
         for (DockItem item : items) {
-            if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
+            if (item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.lineEnd() > row.lines()) continue;
             DockGrid.Span span = grid.span(item);
             outItems.add(item);
             outCells.add(new RectF(span.from, lines.from(item.line()), span.to, lines.to(item.line(), item.height())));
         }
         // A group's plate: its rectangle of cells, across the lines it covers.
         for (DockGroup group : row.trimOf(page).groups()) {
-            if (group.first() < 0 || group.end() > mCells || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(grid.from(group.first()), lines.from(group.line()),
-                grid.to(group.first(), group.width()), lines.to(group.line(), group.lines()), group.lines(), cellGapPx));
+            if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
+            outPills.add(new DockPlate(grid.from(group.first()) + airFrom(group, airPx), lines.from(group.line()),
+                grid.to(group.first(), group.width()) - airTo(group, airPx), lines.to(group.line(), group.lines()),
+                group.lines(), cellGapPx));
         }
     }
 
@@ -305,41 +324,51 @@ public final class DockButtonRows {
     public void placeDown(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                           float cellGapPx, float minCellPx, @NonNull List<DockItem> outItems,
                           @NonNull List<RectF> outCells, @NonNull List<RectF> outPills) {
+        placeDown(row, page, left, right, top, bottom, cellGapPx, 0f, minCellPx, outItems, outCells, outPills);
+    }
+
+    /** As {@link #placeDown}, each group's plate {@code airPx} in from its room's ends. */
+    public void placeDown(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
+                          float cellGapPx, float airPx, float minCellPx, @NonNull List<DockItem> outItems,
+                          @NonNull List<RectF> outCells, @NonNull List<RectF> outPills) {
         DockGrid grid = railGrid(row, page, top, bottom, cellGapPx, minCellPx);
         DockGrid lines = lines(row, left, right, cellGapPx);
         for (DockItem item : row.itemsOf(page)) {
-            if (item.isBlock() || item.first() < 0 || item.end() > mCells || item.lineEnd() > row.lines()) continue;
+            if (item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.lineEnd() > row.lines()) continue;
             DockGrid.Span span = grid.span(item);
             outItems.add(item);
             outCells.add(new RectF(lines.from(item.line()), span.from, lines.to(item.line(), item.height()), span.to));
         }
         for (DockGroup group : row.trimOf(page).groups()) {
-            if (group.first() < 0 || group.end() > mCells || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()),
-                lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()), group.lines(), cellGapPx));
+            if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
+            outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()) + airFrom(group, airPx),
+                lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()) - airTo(group, airPx),
+                group.lines(), cellGapPx));
         }
     }
 
     /**
-     * Where page {@code page} of {@code row}'s cells land down a rail column from {@code top} to
-     * {@code bottom} ({@link DockGrid#squeezed}): a button's cells and the place chip's keep a glyph's
-     * room ({@code minCellPx}) each, any other block one glyph's room across all its cells, and the app
-     * deck, the window marks and empty cells give what a short rail lacks. The blocks are read as
+     * Where page {@code page} of {@code row}'s units land down a rail column from {@code top} to
+     * {@code bottom} ({@link DockGrid#squeezed}): every button and block keeps a glyph's room
+     * ({@code minCellPx}) across its units, and the app deck, the window marks and empty room give
+     * what a short rail lacks. The blocks are read as
      * the rail draws them: the first page's, a Status item as its pieces.
      */
     @NonNull
     public DockGrid railGrid(@NonNull DockRow row, int page, float top, float bottom, float cellGapPx,
                              float minCellPx) {
-        float[] min = new float[mCells];
+        float[] min = new float[DockLayout.UNITS];
         for (DockItem item : row.itemsOf(page)) {
-            if (item.isBlock() || item.first() < 0 || item.end() > mCells) continue;
-            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx;
+            if (item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.width() < 1) continue;
+            // A glyph's room across the button's units.
+            for (int cell = item.first(); cell < item.end(); cell++) min[cell] = minCellPx / item.width();
         }
         for (DockItem item : row.itemsOf(0)) {
-            if (!item.isBlock() || item.first() < 0 || item.end() > mCells || item.width() < 1) continue;
+            if (!item.isBlock() || item.first() < 0 || item.end() > DockLayout.UNITS || item.width() < 1) continue;
             if (item.block() == DockBlock.PINNED_APPS || item.block() == DockBlock.MARKS) continue;
-            // The place chip stays whole (the marks give way first); any other block keeps one glyph's room.
-            float least = item.block() == DockBlock.PLACE ? minCellPx : minCellPx / item.width();
+            // The place chip stays whole (the marks give way first); any other block keeps a glyph's room too.
+            int glyphs = item.block() == DockBlock.PLACE ? DockCellLayouts.cellsOf(item.width()) : 1;
+            float least = minCellPx * glyphs / item.width();
             for (int cell = item.first(); cell < item.end(); cell++) min[cell] = least;
         }
         return DockGrid.squeezed(top, bottom, cellGapPx, min);
@@ -354,10 +383,10 @@ public final class DockButtonRows {
                               float cellGapPx, float widthPx, float insetPx, @NonNull List<RectF> out) {
         List<DockDivider> dividers = row.trimOf(page).dividers();
         if (dividers.isEmpty()) return;
-        DockGrid grid = new DockGrid(left, right, cellGapPx, mCells);
+        DockGrid grid = new DockGrid(left, right, cellGapPx, DockLayout.UNITS);
         DockGrid lines = lines(row, top, bottom, cellGapPx);
         for (DockDivider divider : dividers) {
-            if (divider.cell() < 1 || divider.cell() >= mCells || divider.line() < 0 || divider.line() >= row.lines()) continue;
+            if (divider.cell() < 1 || divider.cell() >= DockLayout.UNITS || divider.line() < 0 || divider.line() >= row.lines()) continue;
             float x = (grid.to(divider.cell() - 1, 1) + grid.from(divider.cell())) / 2f;
             out.add(new RectF(x - widthPx / 2f, lines.from(divider.line()) + insetPx, x + widthPx / 2f,
                 lines.to(divider.line(), 1) - insetPx));
@@ -378,7 +407,7 @@ public final class DockButtonRows {
         if (!(other instanceof DockButtonRows)) return false;
         // The rows each state draws, not the layout.
         DockButtonRows that = (DockButtonRows) other;
-        return mStaged == that.mStaged && mBoard == that.mBoard && mCells == that.mCells && mPagesDown == that.mPagesDown
+        return mStaged == that.mStaged && mBoard == that.mBoard && mPagesDown == that.mPagesDown
             && mPagesTyping == that.mPagesTyping && mCaseDown == that.mCaseDown
             && mCaseTyping == that.mCaseTyping && mGridDown.equals(that.mGridDown)
             && mGridTyping.equals(that.mGridTyping) && mGridDownDp.equals(that.mGridDownDp)
@@ -388,7 +417,7 @@ public final class DockButtonRows {
 
     @Override
     public int hashCode() {
-        return Objects.hash(mStaged, mBoard, mCells,
+        return Objects.hash(mStaged, mBoard,
             mCaseDown, mCaseTyping, mGridDown, mGridTyping);
     }
 }

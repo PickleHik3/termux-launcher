@@ -87,7 +87,7 @@ public class ControlBarButtonTouchTest {
     }
 
     private static DockItem button(DockButton button, int first) {
-        return DockItem.button(button, first);
+        return DockItem.button(button, first * (DockLayout.UNITS / 10), DockLayout.UNITS / 10);
     }
 
     /** Home's shipped rows and one row of {@code items}, shown {@code show}. */

@@ -74,11 +74,12 @@ final class DockButtonArt {
     }
 
     /**
-     * The most App buttons a layout shows at once: every cell of the most rows that show together
-     * (rows marked Always count in both states, so the larger state's limit).
+     * The most App buttons a layout shows at once: the most buttons of least width a line holds, on
+     * the most rows that show together (rows marked Always count in both states, so the larger
+     * state's limit).
      */
-    static final int MAX_APP_BUTTONS =
-        Math.max(DockLimits.MAX_ROWS_KEYBOARD_DOWN, DockLimits.MAX_ROWS_TYPING) * DockLayout.MAX_CELLS;
+    static final int MAX_APP_BUTTONS = Math.max(DockLimits.MAX_ROWS_KEYBOARD_DOWN, DockLimits.MAX_ROWS_TYPING)
+        * (DockLayout.UNITS / DockLayout.LEAST_WIDTH);
 
     /** The side of one icon's own copy at {@code density}: the size a button draws it, px. */
     static int iconPx(float density) {

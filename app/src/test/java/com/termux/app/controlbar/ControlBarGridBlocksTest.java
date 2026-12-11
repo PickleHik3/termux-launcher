@@ -45,9 +45,11 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class ControlBarGridBlocksTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
     private static final int WIDTH = 388;
     /** One grid cell across at 388 px: the card's 6 px sides, ten cells. */
-    private static final float CELL = (WIDTH - 2 * ControlBarView.SIDE_PAD_DP) / DockLayout.DEFAULT_CELLS;
+    private static final float CELL = (WIDTH - 2 * ControlBarView.SIDE_PAD_DP) / 10;
 
     private final List<String> heard = new ArrayList<>();
     private Activity activity;
@@ -83,11 +85,21 @@ public class ControlBarGridBlocksTest {
     }
 
     private static DockItem tool(@NonNull ControlBarTool tool, int first) {
-        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first, 1);
+        return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tool))), first * C, C);
     }
 
     private static DockItem key(@NonNull String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
+    }
+
+    /** A block {@code cells} of the ten cells wide from cell {@code first}. */
+    private static DockItem blk(@NonNull DockBlock block, int first, int cells) {
+        return DockItem.block(block, first * C, cells * C);
+    }
+
+    /** A group one line tall, {@code cells} cells wide from cell {@code first}. */
+    private static com.termux.app.controlbar.dock.DockGroup group(int line, int first, int cells) {
+        return com.termux.app.controlbar.dock.TestGroups.group(line, first * C, cells * C);
     }
 
     private static DockRow row(@NonNull DockRow.Show show, DockItem... items) {
@@ -144,8 +156,8 @@ public class ControlBarGridBlocksTest {
         // Home's chip opens the Workspace list: a node and a tap while the list is on.
         view.setListEnabled(true);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.CPU, 0, 3),
-            DockItem.block(DockBlock.MARKS, 3, 5), DockItem.block(DockBlock.PLACE, 8, 2)));
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.CPU, 0, 3),
+            blk(DockBlock.MARKS, 3, 5), blk(DockBlock.PLACE, 8, 2)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -156,7 +168,7 @@ public class ControlBarGridBlocksTest {
         // reel, at its own proportion centred in the span.
         assertTrue(chip.left >= cellFrom(8) - 0.5f);
         assertTrue(chip.right <= cellFrom(10) + 0.5f);
-        assertEquals(4f + 18f, chip.centerY(), 0.5f);
+        assertEquals(4f + 16f, chip.centerY(), 0.5f);
         assertEquals(ControlBarView.BADGE_NODE, view.virtualViewAt(chip.centerX(), chip.centerY()));
         // The marks between the reading and the chip.
         RectF mark = view.zoneBounds(ControlBarRows.Zone.MARKS);
@@ -170,8 +182,8 @@ public class ControlBarGridBlocksTest {
         pins(9);
         List<DockRow> rows = new ArrayList<>();
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
-        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
-            key("tab", 6), tool(ControlBarTool.NAVIGATION, 8), tool(ControlBarTool.SEARCH, 9)), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 8, 2)));
+        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
+            key("tab", 6), tool(ControlBarTool.NAVIGATION, 8), tool(ControlBarTool.SEARCH, 9)), 0, group(0, 8, 2)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.deckShown());
@@ -190,19 +202,19 @@ public class ControlBarGridBlocksTest {
         assertTrue(shown > 0);
         // Nine pins do not fit five cells: they page.
         assertTrue(view.appPageCount() > 1);
-        // The keys stand beside the deck, in the deck's row (68 dp under the 36 dp status row).
+        // The keys stand beside the deck, in the deck's row (68 dp under the 32 dp status row).
         RectF esc = view.mButtonCells.get(0);
         assertEquals(cellFrom(5), esc.left, 0.5f);
-        assertEquals(4f + 36f, esc.top, 0.5f);
-        assertEquals(4f + 36f + 68f, esc.bottom, 0.5f);
+        assertEquals(4f + 32f, esc.top, 0.5f);
+        assertEquals(4f + 32f + 68f, esc.bottom, 0.5f);
         tap(first.centerX(), first.centerY());
         assertEquals(Collections.singletonList("app 0"), heard);
     }
 
     @Test public void marksRemovedLeaveNoMarksAndTheirRoomTakesNoMarkTouch() {
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PLACE, 0, 2),
-            DockItem.block(DockBlock.CPU, 7, 3)));
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PLACE, 0, 2),
+            blk(DockBlock.CPU, 7, 3)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 1));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -217,7 +229,7 @@ public class ControlBarGridBlocksTest {
         // A Workspace row holding the place chip (the Terminal only set's), the pins in the row under it.
         DockLayout terminal = DockLayoutDefaults.terminalOnlyRow();
         List<DockRow> rows = new ArrayList<>(terminal.rows());
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PINNED_APPS, 0, 10)));
         show(rows, terminal, ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -225,6 +237,7 @@ public class ControlBarGridBlocksTest {
         // The Workspace row keeps its capsule (the place) at its cells.
         RectF capsule = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(capsule.isEmpty());
+        // At the card's side the card's padding is the capsule's air.
         assertEquals(cellFrom(0), capsule.left, 0.5f);
         assertTrue(capsule.right <= cellFrom(2) + 0.5f);
         // The pins, in the deck's row under it, speak as apps; the dotted one opens Quick reply.
@@ -270,9 +283,9 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
         rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS,
-            DockItem.block(DockBlock.PINNED_APPS, 0, 6), key("left", 6), key("right", 7),
+            blk(DockBlock.PINNED_APPS, 0, 6), key("left", 6), key("right", 7),
             tool(ControlBarTool.SEARCH, 8), tool(ControlBarTool.KEYBOARD, 9)), 0,
-            com.termux.app.controlbar.dock.TestGroups.group(0, 6, 4)));
+            group(0, 6, 4)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertTrue(view.deckShown());
         assertEquals(1, view.mButtonPills.size());
@@ -293,14 +306,15 @@ public class ControlBarGridBlocksTest {
 
     @Test public void aPillHoldingABlockIsDrawnBehindIt() {
         List<DockRow> rows = new ArrayList<>();
-        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 8),
-            tool(ControlBarTool.SEARCH, 8), key("esc", 9)), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 9)));
+        rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 8),
+            tool(ControlBarTool.SEARCH, 8), key("esc", 9)), 0, group(0, 0, 9)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonPills.size());
         RectF pill = view.mButtonPills.get(0);
+        // A plate is drawn the item air in from a neighbour's side, none at the card's side.
         assertEquals(cellFrom(0), pill.left, 0.5f);
-        assertEquals(cellFrom(9), pill.right, 0.5f);
+        assertEquals(cellFrom(9) - DockButtonRows.ITEM_AIR_DP, pill.right, 0.5f);
     }
 
     /**
@@ -320,7 +334,7 @@ public class ControlBarGridBlocksTest {
             assertEquals(DockPlacement.Case.CHANGED, view.placement());
             float under = view.getHeight() - view.deckGeometry().deckBottom;
             assertEquals((flush ? "docked" : "floating") + ": under " + under,
-                ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP, under, 0.01f);
+                ControlBarPlacement.PAD_DP + AppDeckLayout.INSET_DP + DockButtonRows.ITEM_AIR_DP, under, 0.01f);
         }
     }
 
@@ -333,9 +347,9 @@ public class ControlBarGridBlocksTest {
     private void showStatusItems() {
         pins(4);
         List<DockItem> items = new ArrayList<>();
-        items.add(DockItem.block(DockBlock.PLACE, 0, 2));
+        items.add(blk(DockBlock.PLACE, 0, 2));
         for (int i = 0; i < ITEM_BLOCKS.length; i++) {
-            items.add(DockItem.block(ITEM_BLOCKS[i], ITEM_FIRST[i], ITEM_WIDTH[i]));
+            items.add(blk(ITEM_BLOCKS[i], ITEM_FIRST[i], ITEM_WIDTH[i]));
         }
         List<DockRow> rows = new ArrayList<>();
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, items));
@@ -397,15 +411,15 @@ public class ControlBarGridBlocksTest {
 
     private RectF showSquareReel() {
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.KEYBOARD_DOWN, DockItem.block(DockBlock.PLACE, 0, 1),
-            DockItem.block(DockBlock.CPU, 5, 5)));
+        rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PLACE, 0, 1),
+            blk(DockBlock.CPU, 5, 5)));
         rows.add(shippedAppsRow());
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(reel.isEmpty());
-        // One cell, one line: the square reel.
-        assertEquals(reel.width(), reel.height(), 0.5f);
+        // One cell, one line: the reel fills them, the item air in from each edge.
+        assertEquals(32f - 2 * DockButtonRows.ITEM_AIR_DP, reel.height(), 0.5f);
         return reel;
     }
 
@@ -442,8 +456,8 @@ public class ControlBarGridBlocksTest {
         DockLayout terminal = DockLayoutDefaults.terminal();
         ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
-        DockRow place = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PLACE, 0, 4), key("esc", 9));
-        DockRow marks = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.MARKS, 0, 10));
+        DockRow place = row(DockRow.Show.ALWAYS, blk(DockBlock.PLACE, 0, 4), key("esc", 9));
+        DockRow marks = row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10));
         for (int order = 0; order < 2; order++) {
             show(order == 0 ? Arrays.asList(place, marks) : Arrays.asList(marks, place), terminal, front);
             assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -464,8 +478,8 @@ public class ControlBarGridBlocksTest {
         DockLayout terminal = DockLayoutDefaults.terminal();
         ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
             new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
-        DockRow place = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PLACE, 0, 4), key("esc", 9));
-        DockRow marks = row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.MARKS, 0, 10));
+        DockRow place = row(DockRow.Show.ALWAYS, blk(DockBlock.PLACE, 0, 4), key("esc", 9));
+        DockRow marks = row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10));
         // The capsule in the second row, the marks row first, then the capsule's row gone.
         show(Arrays.asList(marks, place), terminal, front);
         assertFalse(view.zoneBounds(ControlBarRows.Zone.PLACE).isEmpty());
@@ -501,7 +515,7 @@ public class ControlBarGridBlocksTest {
         // A pin held down, then the Dock becomes empty: no release, no pending hold.
         pins(3);
         List<DockRow> deck = Collections.singletonList(row(DockRow.Show.ALWAYS,
-            DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
+            blk(DockBlock.PINNED_APPS, 0, 10)));
         show(deck, shipped, ControlBarFront.home(1, 0));
         RectF pin = new RectF(view.zoneBounds(ControlBarRows.Zone.TOOLS));
         t = SystemClock.uptimeMillis();
@@ -522,7 +536,7 @@ public class ControlBarGridBlocksTest {
         activity.setContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 200));
         pins(3);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(row(DockRow.Show.ALWAYS, DockItem.block(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
+        rows.add(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
             key("tab", 6)));
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());

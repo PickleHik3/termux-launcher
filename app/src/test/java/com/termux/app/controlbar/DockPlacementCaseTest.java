@@ -23,9 +23,12 @@ import java.util.List;
  */
 public class DockPlacementCaseTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static DockRow keys(DockRow.Show show, String... names) {
         List<DockItem> items = new ArrayList<>();
-        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i * C, C));
         return DockRow.of(show, true, items);
     }
 
@@ -69,9 +72,9 @@ public class DockPlacementCaseTest {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         // The place chip moved to the right end of the status row.
         List<DockItem> status = new ArrayList<>();
-        status.add(DockItem.block(DockBlock.MARKS, 0, 6));
-        status.add(DockItem.block(DockBlock.CPU, 6, 2));
-        status.add(DockItem.block(DockBlock.PLACE, 8, 2));
+        status.add(DockItem.block(DockBlock.MARKS, 0, 6 * C));
+        status.add(DockItem.block(DockBlock.CPU, 6 * C, 2 * C));
+        status.add(DockItem.block(DockBlock.PLACE, 8 * C, 2 * C));
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(0, DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status));
         assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(home.withRows(rows), false));
@@ -98,9 +101,9 @@ public class DockPlacementCaseTest {
         DockLayout home = DockLayoutDefaults.home(true, false, true);
         DockLayout between = with(home, 1, keys(DockRow.Show.ALWAYS, "esc"));
         DockButtonRows rows = DockButtonRows.of(between);
-        // Status 36 + keys 44 + apps 68 + A–Z 24, inside 4 dp of padding above and under.
-        float expected = 2 * ControlBarPlacement.PAD_DP + ControlBarPlacement.HOME_TOP_ROW_DP
-            + DockLayout.DEFAULT_ROW_HEIGHT_DP + ControlBarPlacement.HOME_BOTTOM_ROW_DP
+        // Status 32 + keys 44 + apps 68 + A–Z 24, inside 4 dp of padding above and under.
+        float expected = 2 * ControlBarPlacement.PAD_DP + DockBands.STATUS_DP
+            + DockBands.STANDARD_DP + ControlBarPlacement.HOME_BOTTOM_ROW_DP
             + ControlBarPlacement.AZ_ROW_DP;
         assertEquals(expected, DockPlacement.gridDp(between, false, ControlBarPlacement.Place.HOME), 0f);
         assertEquals(expected, rows.layoutDp(false), 0f);

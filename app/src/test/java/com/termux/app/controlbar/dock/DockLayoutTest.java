@@ -135,13 +135,17 @@ public class DockLayoutTest {
     }
 
     @Test
-    public void theDefaultCellsAndHeightAreOneConstantEach() {
-        DockLayout layout = DockLayout.empty();
-        assertEquals(DockLayout.DEFAULT_CELLS, layout.cells());
-        assertEquals(DockLayout.DEFAULT_ROW_HEIGHT_DP, layout.rowHeightDp());
-        assertEquals(10, DockLayout.DEFAULT_CELLS);
-        assertEquals(44, DockLayout.DEFAULT_ROW_HEIGHT_DP);
-        assertEquals(6, layout.withCells(6).cells());
-        assertEquals(40, layout.withRowHeightDp(40).rowHeightDp());
+    public void everyLineIsTwoThousandFiveHundredAndTwentyUnitsAndEveryOldGridDividesIt() {
+        assertEquals(2520, DockLayout.UNITS);
+        assertEquals(DockLayout.UNITS / 6, DockLayout.STANDARD_WIDTH);
+        assertEquals(DockLayout.UNITS / 12, DockLayout.LEAST_WIDTH);
+        // The old grids of 6 to 12 cells land on whole units, bar 11, which no shipped layout used.
+        for (int cells = 6; cells <= 12; cells++) {
+            if (cells == 11) continue;
+            assertEquals("cells " + cells, 0, DockLayout.UNITS % cells);
+            assertEquals(DockLayout.UNITS, DockLayout.unitOfCell(cells, cells));
+            assertEquals(0, DockLayout.unitOfCell(0, cells));
+        }
+        assertEquals(DockLayout.UNITS / 2, DockLayout.unitOfCell(5, 10));
     }
 }

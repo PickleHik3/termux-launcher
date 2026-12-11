@@ -20,6 +20,9 @@ import java.util.Map;
 /** The Dock layouts' store: stored per layout over shipped ones, never blank, told once. */
 public class DockLayoutStoreTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private final Map<String, String> file = new LinkedHashMap<>();
     private int writes;
     private boolean statusInDock = true;
@@ -145,6 +148,16 @@ public class DockLayoutStoreTest {
         assertTrue(kept.isStored(DockLayoutKind.TERMINAL));
     }
 
+    /** A Dock emptied of every row stays empty after a restart, not the shipped Dock again. */
+    @Test
+    public void anEmptiedLayoutReadsBackEmptyAfterARestart() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, DockLayout.empty()));
+        DockLayoutStore after = store();
+        assertEquals(0, dockRows(after.current().of(DockLayoutKind.TERMINAL)));
+        assertTrue(after.isStored(DockLayoutKind.TERMINAL));
+    }
+
     private static List<DockBlock> blocksOf(List<DockItem> items) {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) out.add(item.block());
@@ -175,13 +188,12 @@ public class DockLayoutStoreTest {
 
     @Test
     public void statusRowValidatesAtEveryAllowedCellCount() {
-        for (int cells = DockLayout.MIN_CELLS; cells <= DockLayout.MAX_CELLS; cells++) {
-            DockLayout home = DockLayout.of(Collections.singletonList(DockLayoutDefaults.statusRow(cells)))
-                .withCells(cells);
+        for (int cells = 6; cells <= 12; cells++) {
+            DockLayout home = DockLayout.of(Collections.singletonList(DockLayoutDefaults.statusRow(cells)));
             assertFalse("cells " + cells, DockLimits.check(
                 DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
             for (DockItem item : DockLayoutDefaults.statusRow(cells).itemsOf(0)) {
-                assertTrue("cells " + cells + " " + item, item.width() >= item.block().minCells());
+                assertTrue("cells " + cells + " " + item, item.width() >= item.block().leastWidth());
             }
         }
     }
@@ -296,7 +308,7 @@ public class DockLayoutStoreTest {
         DockLayouts withButton = store.current().withButton(gs);
         DockLayout terminal = withButton.of(DockLayoutKind.TERMINAL);
         List<DockRow> rows = new ArrayList<>(terminal.rows());
-        rows.add(DockTestKit.row(DockRow.Show.ALWAYS, false, DockItem.button(gs, 0)));
+        rows.add(DockTestKit.row(DockRow.Show.ALWAYS, false, DockItem.button(gs, 0, C)));
         assertNull(store.update(withButton.with(DockLayoutKind.TERMINAL, terminal.withRows(rows))));
         assertTrue(store.isButtonStored("gs"));
         assertEquals(gs, store.current().buttons().get("gs"));
@@ -553,5 +565,54 @@ public class DockLayoutStoreTest {
         assertEquals(AzEdgeMigration.LEFT, AzEdgeMigration.placeOf(store.current().of(DockLayoutKind.HOME)));
         assertNull(store.placeAz(AzEdgeMigration.OFF));
         assertEquals(AzEdgeMigration.OFF, AzEdgeMigration.placeOf(store.current().of(DockLayoutKind.HOME)));
+    }
+
+    // ---- format 4 --------------------------------------------------------------------------------
+
+    @Test
+    public void aStoreOfOldFormLinesIsWrittenAgainOnUnitsOnceAtStartUp() {
+        file.put("bar.terminal.cells", "10");
+        file.put("bar.terminal.row_height", "44");
+        file.put("bar.terminal.row.1", "new apps*6 (navigation search keyboard)");
+        file.put("bar.terminal.row.1.show", "always, every page");
+        DockLayoutStore first = store();
+        // The old lines were read in cells, so the layout stands on units at once...
+        DockItem newWindow = first.current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0);
+        assertEquals(DockLayout.UNITS / 10, newWindow.width());
+        assertEquals(DockLayout.UNITS * 6 / 10, first.current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(1).width());
+        // ...and written again once, in format 4: no cells or row height, the format marker set.
+        assertEquals(1, writes);
+        assertEquals("4", file.get("format"));
+        for (String id : file.keySet()) {
+            assertFalse(id, id.endsWith(".cells") || id.endsWith(".row_height"));
+        }
+        assertTrue(file.containsKey("bar.terminal.row.1"));
+        // The next start finds format 4 and writes nothing, reading the same layouts.
+        Map<String, String> written = new LinkedHashMap<>(file);
+        DockLayoutStore second = store();
+        assertEquals(1, writes);
+        assertEquals(written, file);
+        assertEquals(first.current(), second.current());
+    }
+
+    @Test
+    public void aFormatFourStoreIsLeftAsItIs() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL,
+            withSecondRow(before.current().of(DockLayoutKind.TERMINAL))));
+        int saved = writes;
+        Map<String, String> lines = new LinkedHashMap<>(file);
+        assertEquals("4", lines.get("format"));
+        DockLayoutStore again = store();
+        assertEquals(saved, writes);
+        assertEquals(lines, file);
+        assertEquals(before.current(), again.current());
+    }
+
+    @Test
+    public void aStoreWithNoLinesWritesNothingAtStartUp() {
+        store();
+        assertEquals(0, writes);
+        assertTrue(file.isEmpty());
     }
 }

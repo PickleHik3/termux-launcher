@@ -84,7 +84,8 @@ final class WorkspaceReelDrawer {
 
     /**
      * Stands the reel in {@code block}: its shape by {@code cells} and {@code lines}, drawn at the
-     * design's proportion centred in the block, scaled to the block's short side. Travel is along
+     * design's proportion from the block's start (the chip stands from its span's start, as Home's
+     * badge does) and centred up and down, scaled to the block's short side. Travel is along
      * y for the tall reel and x for the wide one; the square one goes along x when
      * {@code squareSideways} (the landscape rail). {@code rtl} mirrors a horizontal reel's order.
      */
@@ -107,8 +108,8 @@ final class WorkspaceReelDrawer {
         mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         float w = mShape.width * mUnit;
         float h = mShape.height * mUnit;
-        mReel.set(block.centerX() - w / 2f, block.centerY() - h / 2f, block.centerX() + w / 2f,
-            block.centerY() + h / 2f);
+        float left = rtl ? block.right - w : block.left;
+        mReel.set(left, block.centerY() - h / 2f, left + w, block.centerY() + h / 2f);
     }
 
     /** The reel's rectangle in the block, empty before {@link #place}. */

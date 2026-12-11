@@ -34,15 +34,14 @@ import java.util.Set;
  *
  * <pre>
  * bar.button.gs             = type "git status" enter, label "gs"
- * bar.terminal.cells        = 12
- * bar.terminal.row_height   = 44
  * bar.terminal.row.2        = esc tab ctrl+c . left down up right . gs
+ * bar.home.row.1            = apps*66.67%x2 search*16.67%
  * bar.terminal.row.2.show   = keyboard down
  * bar.terminal.row.2.page.2 = f1 f2 f3 f4 f5 f6 f7 f8 f9 f10
  * bar.linux_apps            = follow
  * </pre>
  *
- * <p>The ids are {@code bar.<home|terminal|linux_apps>.cells}, {@code .row_height}, {@code .row.N},
+ * <p>The ids are {@code bar.<home|terminal|linux_apps>.row.N},
  * {@code .row.N.show}, {@code .row.N.page.M} (N from 1, M from 2), {@code bar.button.<name>} and
  * {@code bar.linux_apps}, whose value is {@code follow} (Terminal's arrangement) or {@code own}.
  *
@@ -52,7 +51,7 @@ import java.util.Set;
  * otherwise nothing is. A single {@code set} is a draft of one line. A settings file
  * ({@link #beginFile}) is one draft for all its Dock lines, in file order, judged and stored once
  * when the file is finished, so the order of the lines does not matter (a row may use a button
- * defined further down, and cells may shrink before or after its rows), and a file refused for any
+ * defined further down), and a file refused for any
  * line leaves the Dock and its stored lines exactly as they were. A line under
  * {@code bar.linux_apps.} while it follows gives it its own copy of Terminal's first.
  *
@@ -77,7 +76,7 @@ import java.util.Set;
 public final class DockLayoutSettingsAdapter implements SettingAdapter {
 
     /** What an id names. */
-    private enum Type { BUTTON, LINUX_APPS, CELLS, ROW_HEIGHT, KEYBOARD, ROW, SHOW, PAGE, TOP }
+    private enum Type { BUTTON, LINUX_APPS, KEYBOARD, ROW, SHOW, PAGE, TOP }
 
     private static final String PREFIX = "bar.";
     private static final String BUTTON_PREFIX = "bar.button.";
@@ -181,8 +180,6 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (kind == null) return null;
         if (dot < 0) return kind == DockLayoutKind.LINUX_APPS ? new Target(Type.LINUX_APPS, kind, "", 0, 0) : null;
         String tail = rest.substring(dot + 1);
-        if (tail.equals("cells")) return new Target(Type.CELLS, kind, "", 0, 0);
-        if (tail.equals("row_height")) return new Target(Type.ROW_HEIGHT, kind, "", 0, 0);
         if (tail.equals("keyboard")) return new Target(Type.KEYBOARD, kind, "", 0, 0);
         // Home's top row: the status items at the top of the screen.
         if (tail.equals("top")) return kind == DockLayoutKind.HOME ? new Target(Type.TOP, kind, "", 0, 0) : null;
@@ -228,14 +225,6 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
                 return declaration.described("Linux apps Dock",
                     "Whether Linux apps share Terminal's Dock arrangement or have their own.")
                     .shownAs("follow or own", "follow");
-            case CELLS:
-                return declaration.described(layout + " Dock cells", "How many cells wide the " + layout
-                    + " Dock is.").shownAs(DockLayout.MIN_CELLS + " to " + DockLayout.MAX_CELLS,
-                    String.valueOf(DockLayout.DEFAULT_CELLS));
-            case ROW_HEIGHT:
-                return declaration.described(layout + " Dock row height", "How tall a button row of the "
-                    + layout + " Dock is, in dp.").shownAs(DockLayout.MIN_ROW_HEIGHT_DP + " to "
-                    + DockLayout.MAX_ROW_HEIGHT_DP, String.valueOf(DockLayout.DEFAULT_ROW_HEIGHT_DP));
             case KEYBOARD:
                 return declaration.described(layout + " Dock with the keyboard up",
                     "Whether the " + layout + " Dock stays as it is while a keyboard is up.")
@@ -617,12 +606,6 @@ public final class DockLayoutSettingsAdapter implements SettingAdapter {
         if (target.kind == DockLayoutKind.LINUX_APPS && draft.linked()) return null;
         draft.written.remove(id);
         switch (target.type) {
-            case CELLS:
-                draft.lines.put(id, String.valueOf(DockLayout.DEFAULT_CELLS));
-                break;
-            case ROW_HEIGHT:
-                draft.lines.put(id, String.valueOf(DockLayout.DEFAULT_ROW_HEIGHT_DP));
-                break;
             case ROW:
                 draft.lines.remove(id);
                 draft.lines.remove(id + ".show");

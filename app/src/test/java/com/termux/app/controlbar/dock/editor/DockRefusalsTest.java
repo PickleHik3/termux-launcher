@@ -39,18 +39,21 @@ public class DockRefusalsTest {
 
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
     }
 
     /** Terminal: one row of two pages, the second page full of keys. */
     private static DockLayouts fullSecondPage() {
         List<DockItem> full = new java.util.ArrayList<>();
-        for (int i = 0; i < DockLayout.DEFAULT_CELLS; i++) full.add(key("k" + i, i));
+        for (int i = 0; i < 10; i++) full.add(key("k" + i, i));
         DockRow row = new DockRow(Arrays.asList(Collections.singletonList(key("esc", 0)), full),
             DockRow.Show.ALWAYS, false);
         DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)))));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)))));
         return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(row)));
     }
 
@@ -72,17 +75,18 @@ public class DockRefusalsTest {
     @Test
     public void numbersCarryOver() {
         DockLayouts layouts = fullSecondPage();
-        DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, 40);
+        DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, DockLayout.UNITS + 1);
         assertEquals(DockRefusal.ROW_WIDTH, wide.reason());
-        assertArrayEquals(new Object[] {layouts.of(T).cells()}, wide.args());
-        assertArrayEquals(new Object[] {layouts.of(T).cells()}, wide.reason().wordsArgs(wide.args()));
+        // The row's width is the line, which is no number to say: the refusal takes no arguments.
+        assertArrayEquals(new Object[0], wide.args());
+        assertArrayEquals(new Object[0], wide.reason().wordsArgs(wide.args()));
     }
 
     @Test
     public void aBlockNameStaysInTheEnglishAndOutOfTheTranslatedWords() {
         assertEquals("The clock is at most 3 rows tall.", DockRefusal.MOST_ROWS_TALL.say("clock", 3));
         assertArrayEquals(new Object[] {3}, DockRefusal.MOST_ROWS_TALL.wordsArgs("clock", 3));
-        assertArrayEquals(new Object[] {2}, DockRefusal.BLOCK_WIDTH.wordsArgs("clock", 2));
+        assertEquals("a block's name is the English's alone", 0, DockRefusal.BLOCK_WIDTH.wordsArgs("clock").length);
         assertEquals(0, DockRefusal.BLOCK_TWICE.wordsArgs("clock", "twice in row 1").length);
         assertEquals(0, DockRefusal.ONE_ROW_TALL.wordsArgs("clock").length);
     }
@@ -124,14 +128,14 @@ public class DockRefusalsTest {
     @Test public void aRefusalShortOfItsArgumentsStillSaysSomething() {
         Context context = ApplicationProvider.getApplicationContext();
         assertEquals(context.getString(R.string.dock_editor_not_allowed),
-            DockRefusals.say(context, DockRefusal.ROW_WIDTH));
+            DockRefusals.say(context, DockRefusal.MOST_ROWS_TALL));
     }
 
     /** A refused result is said in its own string with its numbers. */
     @Test public void aResultIsSaidInItsStringWithItsNumbers() {
         Context context = ApplicationProvider.getApplicationContext();
-        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.ROW_WIDTH, 10);
-        assertEquals(context.getString(DockRefusal.ROW_WIDTH.res, 10), DockRefusals.say(context, refused));
-        assertTrue(DockRefusals.say(context, refused).contains("10"));
+        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.MOST_ROWS_TALL, "clock", 3);
+        assertEquals(context.getString(DockRefusal.MOST_ROWS_TALL.res, 3), DockRefusals.say(context, refused));
+        assertTrue(DockRefusals.say(context, refused).contains("3"));
     }
 }

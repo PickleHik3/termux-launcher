@@ -29,7 +29,7 @@ public class DockEditorCardsTest {
             com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         android.widget.LinearLayout column = new android.widget.LinearLayout(context);
         int[] taps = {0, 0};
-        DockEditorCards.stepper(context, column, R.string.dock_editor_row_height, "2", false, false, true, true,
+        DockEditorCards.stepper(context, column, R.string.dock_things_height, "2", false, false, true, true,
             () -> taps[0]++, () -> taps[1]++);
         android.view.View minus = describing(column, context.getString(R.string.dock_editor_less));
         android.view.View plus = describing(column, context.getString(R.string.dock_editor_more));
@@ -51,7 +51,7 @@ public class DockEditorCardsTest {
             com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         android.widget.LinearLayout column = new android.widget.LinearLayout(context);
         int[] taps = {0, 0};
-        DockEditorCards.stepper(context, column, R.string.dock_editor_row_height, "2", false, false,
+        DockEditorCards.stepper(context, column, R.string.dock_things_height, "2", false, false,
             () -> taps[0]++, () -> taps[1]++);
         android.view.View minus = describing(column, context.getString(R.string.dock_editor_less));
         android.view.View plus = describing(column, context.getString(R.string.dock_editor_more));

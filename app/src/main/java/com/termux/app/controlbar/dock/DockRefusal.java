@@ -26,8 +26,8 @@ public enum DockRefusal {
     NO_PAGE("That page is not there.", R.string.dock_refusal_no_page),
     NO_ITEM("There is nothing in that place.", R.string.dock_refusal_no_item),
     BLOCK_FIRST_PAGE("Blocks go on the first page.", R.string.dock_refusal_first_page),
-    NO_ROOM("There is no room for it in that row: make a cell free or use another page.", R.string.dock_refusal_no_room),
-    NO_ROOM_THERE("There is no room there: drop it on free cells, or on something as wide to swap places.",
+    NO_ROOM("There is no room for it in that row: make room or use another page.", R.string.dock_refusal_no_room),
+    NO_ROOM_THERE("There is no room there: drop it on free room, or on something as wide to swap places.",
         R.string.dock_refusal_no_room_there),
     NO_ROOM_WIDTH("There is no room to make it that wide.", R.string.dock_refusal_no_room_width),
     NO_ROOM_HEIGHT("There is no room to make it that tall.", R.string.dock_refusal_no_room_height),
@@ -40,19 +40,11 @@ public enum DockRefusal {
     ONE_ROW_TALL("The %1$s is one row tall.", R.string.dock_refusal_one_row_tall, new int[0]),
     /** Arguments: the block's title, the most rows. */
     MOST_ROWS_TALL("The %1$s is at most %2$d rows tall.", R.string.dock_refusal_most_rows_tall, 1),
-    /** Arguments: the block's title, its least cells. */
-    BLOCK_WIDTH("The %1$s must be at least %2$d cells wide.", R.string.dock_refusal_block_width, 1),
-    BUTTON_WIDTH("A button must be at least one cell wide.", R.string.dock_refusal_button_width),
-    BUTTON_OR_BLOCK_WIDTH("A button or block must be at least one cell wide.", R.string.dock_refusal_button_width),
-    /** Arguments: the row's cells. */
-    ROW_WIDTH("It cannot be wider than the row: the row has %1$d cells.", R.string.dock_refusal_row_width, 0),
-    /** Arguments: the row's number (1-based), the cells asked for. */
-    CELLS_FIT("Row %1$d has something that would not fit in %2$d cells: move or shrink it first.",
-        R.string.dock_refusal_cells_fit, 0, 1),
-    /** Arguments: the least cells, the most. */
-    CELLS_RANGE("The cells across must be from %1$d to %2$d.", R.string.dock_refusal_cells_range, 0, 1),
-    /** Arguments: the least row height in dp, the most. */
-    HEIGHT_RANGE("The row height must be from %1$d to %2$d dp.", R.string.dock_refusal_height_range, 0, 1),
+    /** Arguments: the block's title. */
+    BLOCK_WIDTH("The %1$s cannot be narrower.", R.string.dock_refusal_block_width, new int[0]),
+    BUTTON_WIDTH("A button cannot be narrower.", R.string.dock_refusal_button_width),
+    BUTTON_OR_BLOCK_WIDTH("A button or block cannot be narrower.", R.string.dock_refusal_button_width),
+    ROW_WIDTH("It cannot be wider than the row.", R.string.dock_refusal_row_width),
     /** Arguments: the most rows. */
     ROWS_KEYBOARD_DOWN("At most %1$d rows can show with the keyboard down.", R.string.dock_refusal_rows_down, 0),
     /** Arguments: the most rows. */

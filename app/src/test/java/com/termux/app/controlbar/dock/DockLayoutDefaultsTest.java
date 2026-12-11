@@ -16,6 +16,9 @@ import java.util.List;
 /** The shipped layouts equal today's Dock in content, and hold no key rows. */
 public class DockLayoutDefaultsTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static List<String> actionsOf(DockRow row) {
         List<String> actions = new ArrayList<>();
         for (DockItem item : row.itemsOf(0)) {
@@ -34,8 +37,6 @@ public class DockLayoutDefaultsTest {
         DockRow row = terminal.rows().get(0);
         assertEquals(DockRow.Show.ALWAYS, row.show());
         assertTrue(row.everyPage());
-        assertEquals(DockLayout.DEFAULT_CELLS, terminal.cells());
-        assertEquals(DockLayout.DEFAULT_ROW_HEIGHT_DP, terminal.rowHeightDp());
     }
 
     @Test
@@ -54,12 +55,12 @@ public class DockLayoutDefaultsTest {
         assertEquals(5, items.size());
         assertEquals(0, items.get(0).first());
         assertEquals(DockBlock.PINNED_APPS, items.get(1).block());
-        assertEquals(1, items.get(1).first());
-        assertEquals(DockLayout.DEFAULT_CELLS - 4, items.get(1).width());
+        assertEquals(C, items.get(1).first());
+        assertEquals(DockLayout.UNITS - 4 * C, items.get(1).width());
         // The last three share one group, at the end of the row.
-        assertEquals(Arrays.asList(new DockGroup(0, 7, 1, 3)),
+        assertEquals(Arrays.asList(new DockGroup(0, 7 * C, 1, 3 * C)),
             DockLayoutDefaults.terminal().rows().get(0).trim(0).groups());
-        assertEquals(DockLayout.DEFAULT_CELLS, items.get(4).end());
+        assertEquals(DockLayout.UNITS, items.get(4).end());
         // Today's tools are never dimmed: they act with or without a terminal in front.
         for (int i = 0; i < items.size(); i++) {
             if (items.get(i).button() != null) assertFalse(items.get(i).button().needsTerminal());
@@ -86,7 +87,7 @@ public class DockLayoutDefaultsTest {
         List<DockItem> terminal = DockLayoutDefaults.terminalOnlyRow().rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PLACE, terminal.get(0).block());
         assertEquals(DockBlock.MARKS, terminal.get(1).block());
-        assertEquals(DockLayout.DEFAULT_CELLS, terminal.get(terminal.size() - 1).end());
+        assertEquals(DockLayout.UNITS, terminal.get(terminal.size() - 1).end());
         List<String> linux = actionsOf(DockLayoutDefaults.terminalOnlyLinuxRow().rows().get(0));
         assertEquals(Arrays.asList(
             ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL),
@@ -107,24 +108,24 @@ public class DockLayoutDefaultsTest {
         assertEquals(3, home.rows().size());
         DockRow status = home.rows().get(0);
         assertEquals(DockRow.Show.KEYBOARD_DOWN, status.show());
-        // The place chip, the marks, then three readings a cell each, across the whole row.
+        // The place chip, the marks, then three readings, across the whole row.
         List<DockBlock> blocks = new java.util.ArrayList<>();
-        int cells = 0;
+        int units = 0;
         for (DockItem item : status.itemsOf(0)) {
             blocks.add(item.block());
-            cells += item.width();
+            units += item.width();
         }
         assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY,
             DockBlock.WEATHER), blocks);
-        assertEquals(home.cells(), cells);
+        assertEquals(DockLayout.UNITS, units);
         DockRow apps = home.rows().get(1);
         assertEquals(DockRow.Show.ALWAYS, apps.show());
         List<DockItem> items = apps.itemsOf(0);
         assertEquals(ControlBarToolOrder.id(ControlBarTool.DRAWER), items.get(0).button().tap().value());
         assertEquals(DockBlock.PINNED_APPS, items.get(1).block());
-        assertEquals(1, items.get(1).first());
+        assertEquals(C, items.get(1).first());
         assertEquals(ControlBarToolOrder.id(ControlBarTool.SEARCH), items.get(2).button().tap().value());
-        assertEquals(DockLayout.DEFAULT_CELLS - 1, items.get(2).first());
+        assertEquals(DockLayout.UNITS - C, items.get(2).first());
         assertTrue(home.rows().get(2).holdsOnlyAz());
         assertEquals(DockRow.Show.ALWAYS, home.rows().get(2).show());
     }
@@ -136,9 +137,9 @@ public class DockLayoutDefaultsTest {
         List<DockItem> items = bare.rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PINNED_APPS, items.get(0).block());
         assertEquals(0, items.get(0).first());
-        // The apps block fills the cells Search leaves.
-        assertEquals(DockLayout.DEFAULT_CELLS - 1, items.get(0).width());
-        assertEquals(DockLayout.DEFAULT_CELLS - 2, DockLayoutDefaults.home(false, true, false).rows().get(0)
+        // The apps block fills the room Search leaves.
+        assertEquals(DockLayout.UNITS - C, items.get(0).width());
+        assertEquals(DockLayout.UNITS - 2 * C, DockLayoutDefaults.home(false, true, false).rows().get(0)
             .itemsOf(0).get(1).width());
         assertEquals(2, DockLayoutDefaults.home(true, false, false).rows().size());
         assertEquals(2, DockLayoutDefaults.home(false, false, true).rows().size());
@@ -160,7 +161,7 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void everyRowFillsItsCells() {
+    public void everyRowFillsItsLine() {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, true, true).rows());
         rows.addAll(DockLayoutDefaults.terminal().rows());
         rows.addAll(DockLayoutDefaults.linuxApps().rows());
@@ -169,7 +170,7 @@ public class DockLayoutDefaultsTest {
         for (DockRow row : rows) {
             int covered = 0;
             for (DockItem item : row.itemsOf(0)) covered += item.width();
-            assertEquals(row.toString(), DockLayout.DEFAULT_CELLS, covered);
+            assertEquals(row.toString(), DockLayout.UNITS, covered);
         }
     }
 

@@ -69,6 +69,10 @@ public class DockThingsIntegrationTest {
     private static final int LEFT = 80;
     private static final int TOP = 400;
     private static final int CELL = 40;
+    /** One cell of the ten the stage draws, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+    /** The line across, px: ten cells of {@link #CELL}. */
+    private static final int WIDTH_PX = 10 * CELL;
     private static final int ROW = 48;
 
     private Activity activity;
@@ -119,11 +123,16 @@ public class DockThingsIntegrationTest {
         assertNull(DockLayoutStore.shared(activity).update(layouts));
     }
 
+    /** Where unit edge {@code unit} stands on the stage, px. */
+    private static int px(int unit) {
+        return LEFT + (int) ((long) unit * WIDTH_PX / DockLayout.UNITS);
+    }
+
     @NonNull
     private static DockLayout keys(@NonNull String... at) {
         List<DockItem> items = new ArrayList<>();
         for (int i = 0; i < at.length; i++) {
-            if (at[i] != null) items.add(DockItem.button(DockButton.of(DockAct.key(at[i])), i));
+            if (at[i] != null) items.add(DockItem.button(DockButton.of(DockAct.key(at[i])), i * C, C));
         }
         return DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, items)));
     }
@@ -151,7 +160,7 @@ public class DockThingsIntegrationTest {
 
     @NonNull
     private static String id(int row, int page, int first) {
-        return DockThings.itemId(DockEdit.Spot.of(row, page, first));
+        return DockThings.itemId(DockEdit.Spot.of(row, page, first * C));
     }
 
     @NonNull
@@ -175,6 +184,10 @@ public class DockThingsIntegrationTest {
 
     @Nullable
     private DockItem at(@NonNull DockLayoutKind kind, int first) {
+        return atUnit(kind, first * C);
+    }
+
+    private DockItem atUnit(@NonNull DockLayoutKind kind, int first) {
         for (DockItem item : DockLayoutStore.shared(activity).current().of(kind).itemsOf(0, 0)) {
             if (item.first() == first) return item;
         }
@@ -192,7 +205,7 @@ public class DockThingsIntegrationTest {
         assertNotNull(placed);
         DockEdit.Spot spot = DockThings.spotOf(placed);
         assertNotNull(spot);
-        assertEquals(DockButton.of(DockAct.key("tab")), at(DockLayoutKind.TERMINAL, spot.first).button());
+        assertEquals(DockButton.of(DockAct.key("tab")), atUnit(DockLayoutKind.TERMINAL, spot.first).button());
         stage.land();
         assertNotNull("the new key is a thing once the Dock lays it out", things.find(placed));
 
@@ -203,7 +216,7 @@ public class DockThingsIntegrationTest {
         assertEquals(b, things.place(esc, b));
         DockItem replaced = at(DockLayoutKind.TERMINAL, 1);
         assertNotNull(replaced);
-        assertEquals(1, replaced.width());
+        assertEquals(C, replaced.width(), 2);
         assertEquals(DockButton.of(DockAct.key("esc")), replaced.button());
         // A block wider than the key cannot keep its width; a thing that is not the Dock's is not replaced.
         AddItem clock = new AddItem(AddItem.KIND_DOCK, "block:clock", "Clock", DockBlock.CLOCK);
@@ -217,9 +230,9 @@ public class DockThingsIntegrationTest {
     private void storeWideB() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.button(DockButton.of(DockAct.key("b")), 1, 2),
-                DockItem.button(DockButton.of(DockAct.key("c")), 4)))));
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("b")), C, 2 * C),
+                DockItem.button(DockButton.of(DockAct.key("c")), 4 * C, C)))));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
     }
 
@@ -344,7 +357,7 @@ public class DockThingsIntegrationTest {
     public void replaceOnTheBoardIsASubPageOfTheTable() {
         open();
         things.arrange(true, null);
-        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
         controller().select(DockEditorGestures.Selection.item(b));
         int width = controller().itemAt(b).width();
         assertNull(things.subPage());
@@ -368,7 +381,7 @@ public class DockThingsIntegrationTest {
     public void swipeUpOnTheBoardIsASubPageAndBackClosesIt() {
         open();
         things.arrange(true, null);
-        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
         controller().select(DockEditorGestures.Selection.item(b));
         DockButton before = controller().itemAt(b).button();
         controller().pickFor(DockEditorController.Slot.UP);
@@ -409,9 +422,9 @@ public class DockThingsIntegrationTest {
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         assertEquals("held last", home.rows().size() - 1, top);
         assertTrue(com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty());
-        DockEdit.Spot weather = DockEdit.Spot.of(0, 0, 9);
+        DockEdit.Spot weather = DockEdit.Spot.of(0, 0, 9 * C);
         assertEquals(DockBlock.WEATHER, controller().itemAt(weather).block());
-        assertTrue(controller().move(weather, new DockEditorGestures.Drop(top, 0, 9)));
+        assertTrue(controller().move(weather, new DockEditorGestures.Drop(top, 0, 9 * C)));
         List<DockItem> held = com.termux.app.controlbar.dock.StatusItems.top(controller().layout());
         assertEquals(1, held.size());
         assertEquals(DockBlock.WEATHER, held.get(0).block());
@@ -455,7 +468,7 @@ public class DockThingsIntegrationTest {
         open();
         things.arrange(true, null);
         DockEdit.Spot a = DockEdit.Spot.of(0, 0, 0);
-        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
         controller().select(DockEditorGestures.Selection.item(b));
         things.replaceSelectedForTest();
         assertNotNull(things.subPage());
@@ -501,7 +514,7 @@ public class DockThingsIntegrationTest {
         assertTrue(things.itemFormOpen());
         assertTrue("Back closes the form first", things.onBack());
         assertFalse(things.itemFormOpen());
-        assertEquals("the key is still selected", DockEdit.Spot.of(0, 0, 1), controller().selection().single());
+        assertEquals("the key is still selected", DockEdit.Spot.of(0, 0, C), controller().selection().single());
     }
 
     /** A tile whose card picks where it goes is placed selected with its card open: the value is the next thing to choose. */
@@ -523,7 +536,7 @@ public class DockThingsIntegrationTest {
     public void aSecondTapOnTheSelectedItemOpensItsCard() {
         open();
         things.arrange(true, null);
-        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
         DockEditorGestures.Target target = new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 0,
             new DockEditorStage.Item(b, new DockEditorStage.Box(0, 0, 10, 10), 1));
         controller().tap(target);
@@ -639,9 +652,9 @@ public class DockThingsIntegrationTest {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayout two = DockLayout.of(java.util.Arrays.asList(
             DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
-                DockItem.button(DockButton.of(DockAct.key("a")), 0))),
+                DockItem.button(DockButton.of(DockAct.key("a")), 0, C))),
             DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
-                DockItem.button(DockButton.of(DockAct.key("x")), 0)))));
+                DockItem.button(DockButton.of(DockAct.key("x")), 0, C)))));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), two));
         openAsStored();
         things.arrange(true, null);
@@ -738,11 +751,11 @@ public class DockThingsIntegrationTest {
         assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
         things.endSize(false);
         assertEquals("no step", steps, journal.size());
-        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
+        assertEquals(C, at(DockLayoutKind.TERMINAL, 1).width(), 2);
     }
 
     @Test
-    public void aResizeCanceledOrRefusedKeepsTheSavedSize() {
+    public void aResizeCanceledKeepsTheSavedSizeAndOneOverTheNextKeyStopsAtIt() {
         open();
         String b = id(0, 0, 1);
         editMode.select(b);
@@ -752,12 +765,12 @@ public class DockThingsIntegrationTest {
         assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
         things.size(key.left + 2 * CELL + 1f, key.bottom - 2f);
         things.endSize(true);
-        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
-        // Over the key in the cell beyond the empty one: refused.
+        assertEquals(C, at(DockLayoutKind.TERMINAL, 1).width(), 2);
+        // Over the key beyond the empty cell: the edge stops at that key, it does not go over it.
         assertTrue(things.beginSize(corner, key.right - 2f, key.bottom - 2f));
         things.size(key.left + 3 * CELL + 1f, key.bottom - 2f);
         things.endSize(false);
-        assertEquals(1, at(DockLayoutKind.TERMINAL, 1).width());
+        assertEquals(2 * C, at(DockLayoutKind.TERMINAL, 1).width(), 2);
     }
 
     @Test
@@ -791,7 +804,7 @@ public class DockThingsIntegrationTest {
         things.endSize(false);
         DockItem widened = at(DockLayoutKind.TERMINAL, 1);
         assertNotNull(widened);
-        assertEquals(2, widened.width());
+        assertEquals(2 * C, widened.width(), 2);
         assertEquals(1, widened.height());
         assertEquals("one step", steps + 1, journal.size());
     }
@@ -804,7 +817,7 @@ public class DockThingsIntegrationTest {
         DockEditorOverlay overlay = things.overlay();
         assertEquals(1, overlay.rings().size());
         android.graphics.RectF ring = overlay.rings().get(0);
-        DockEditorStage.Item item = controller().geometry().item(DockEdit.Spot.of(0, 0, 1));
+        DockEditorStage.Item item = controller().geometry().item(DockEdit.Spot.of(0, 0, C));
         assertNotNull(item);
         // This stand-in names no drawn shape: the ring is the cells' rect, its corner no more than half.
         assertEquals(new android.graphics.RectF(item.drawn.left, item.drawn.top, item.drawn.right, item.drawn.bottom), ring);
@@ -826,7 +839,7 @@ public class DockThingsIntegrationTest {
         assertEquals(Collections.singletonList(b), editMode.selection.ids());
         stage.land();
         assertEquals(Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
-        assertEquals(DockEdit.Spot.of(0, 0, 2), controller().selection().single());
+        assertEquals(DockEdit.Spot.of(0, 0, 2 * C), controller().selection().single());
     }
 
     @Test
@@ -836,11 +849,12 @@ public class DockThingsIntegrationTest {
         editMode.select(c);
         ThingProvider.Handle left = new ThingProvider.Handle(c, "left");
         assertTrue(things.beginSize(left, cellX(3) - CELL / 2f, rowY()));
-        things.size(cellX(2), rowY());
+        // To the boundary before cell 2.
+        things.size(cellX(2) - CELL / 2f, rowY());
         things.endSize(false);
         DockItem grown = at(DockLayoutKind.TERMINAL, 2);
         assertNotNull(grown);
-        assertEquals(2, grown.width());
+        assertEquals(2 * C, grown.width(), 2);
         assertEquals(Collections.singletonList(c), editMode.selection.ids());
         stage.land();
         assertEquals(Collections.singletonList(id(0, 0, 2)), editMode.selection.ids());
@@ -900,9 +914,9 @@ public class DockThingsIntegrationTest {
     public void aSidewaysSwipeTurnsTheDocksPagesAndAKeyStillMoves() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         List<List<DockItem>> pages = Arrays.asList(
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.button(DockButton.of(DockAct.key("b")), 1)),
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("b")), C, C)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0, C)));
         DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), turning));
         openAsStored();
@@ -929,19 +943,19 @@ public class DockThingsIntegrationTest {
         things.move(cellX(2), rowY());
         things.endMove(false);
         assertNotNull(DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0));
-        assertEquals(2, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL)
-            .rows().get(0).itemsOf(1).get(0).first());
+        assertEquals(2 * C, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL)
+            .rows().get(0).itemsOf(1).get(0).first(), 2);
     }
 
     @Test
     public void swipeOnShortTurningRowTurnsWholeDock() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockRow longer = new DockRow(Arrays.asList(
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0))),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0, C))),
             DockRow.Show.ALWAYS, false);
         DockRow shorter = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("s")), 0)));
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("s")), 0, C)));
         DockLayout layout = DockLayout.of(Arrays.asList(longer, shorter));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
         openAsStored();
@@ -1076,7 +1090,7 @@ public class DockThingsIntegrationTest {
     @Test
     public void theRingOfAnItemInTheLastCellStaysInsideTheCard() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        int cells = shipped.of(DockLayoutKind.TERMINAL).cells();
+        int cells = 10;
         String[] at = new String[cells];
         at[cells - 1] = "z";
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys(at)));
@@ -1101,9 +1115,9 @@ public class DockThingsIntegrationTest {
         assertNotNull(things.overlay());
         things.overlay().update();
         DockEditorStage.Row row = controller().geometry().rows.get(0);
-        for (int c = 0; c < row.cells.size(); c++) {
-            if (row.itemAt(controller().page(), c) != null) continue;
-            return new float[] {row.cells.get(c).centerX(), row.cells.get(c).centerY()};
+        for (int c = 0; c < 10; c++) {
+            if (row.itemAt(0, c * C + C / 2) != null) continue;
+            return new float[] {row.xOf(c * C + C / 2), (row.bounds.top + row.bounds.bottom) / 2f};
         }
         throw new AssertionError("the test row has a free cell");
     }
@@ -1129,8 +1143,8 @@ public class DockThingsIntegrationTest {
     @Test
     public void aSwipeThatStartsOnAnEmptyCellTurnsThePagesOfItsRow() {
         List<List<DockItem>> pages = Arrays.asList(
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0, C)));
         DockLayout turning = DockLayout.of(Collections.singletonList(new DockRow(pages, DockRow.Show.ALWAYS, false)));
         float[] at = overlayWithFreeCell(turning);
         assertEquals(2, controller().pageCount());
@@ -1154,8 +1168,8 @@ public class DockThingsIntegrationTest {
     @Test
     public void aPressOnAnEmptyCellThatDoesNotTravelTurnsNoPage() {
         List<List<DockItem>> pages = Arrays.asList(
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0)),
-            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0)));
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C)),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("x")), 0, C)));
         float[] at = overlayWithFreeCell(DockLayout.of(Collections.singletonList(
             new DockRow(pages, DockRow.Show.ALWAYS, false))));
         swipeOverlay(at[0], at[1], 1);
@@ -1184,7 +1198,7 @@ public class DockThingsIntegrationTest {
     public void aTallClockPicksItsFaceInItsCard() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockRow tall = new DockRow(Collections.singletonList(Collections.singletonList(
-            DockItem.block(DockBlock.CLOCK, 0, 2).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
+            DockItem.block(DockBlock.CLOCK, 0, 2 * C).withHeight(2))), DockRow.Show.ALWAYS, false, 2);
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(tall))));
         openAsStored();
         String clock = id(0, 0, 0);
@@ -1212,7 +1226,7 @@ public class DockThingsIntegrationTest {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         String clock = id(0, 0, 0);
         DockRow one = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2)));
+            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2 * C)));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(one))));
         openAsStored();
         editMode.select(clock);
@@ -1434,23 +1448,19 @@ public class DockThingsIntegrationTest {
                 DockRow row = all.get(index);
                 if (!row.shows(mTyping)) continue;
                 int page = DockPages.rowPage(row, mPage);
-                List<Box> cells = new ArrayList<>();
-                for (int c = 0; c < layout.cells(); c++) {
-                    cells.add(new Box(LEFT + c * CELL, top, LEFT + (c + 1) * CELL, top + ROW));
-                }
                 List<Item> items = new ArrayList<>();
                 for (DockItem item : row.itemsOf(page)) {
-                    Box span = new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL,
+                    Box span = new Box(px(item.first()), top, px(item.end()),
                         top + ROW * Math.max(1, mTallLines));
                     Box drawn = mTallLines < 2 ? span : new Box(span.left, span.top + (span.height() - ROW) / 2,
                         span.right, span.top + (span.height() + ROW) / 2);
                     items.add(new Item(DockEdit.Spot.of(index, page, item.first()), span, item.width(), 1, drawn, -1f));
                 }
-                rows.add(new Row(index, new Box(LEFT, top, LEFT + layout.cells() * CELL, top + ROW), page,
-                    row.pageCount(), cells, items));
+                rows.add(new Row(index, new Box(LEFT, top, LEFT + WIDTH_PX, top + ROW), page,
+                    row.pageCount(), items));
                 top += ROW;
             }
-            mGeometry = new Geometry(new Box(0, TOP, LEFT + layout.cells() * CELL, top + 28), rows);
+            mGeometry = new Geometry(new Box(0, TOP, LEFT + WIDTH_PX, top + 28), rows);
             if (mListener != null) mListener.onGeometryChanged();
         }
     }
@@ -1461,9 +1471,9 @@ public class DockThingsIntegrationTest {
     private void openTwoRows() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         List<DockItem> top = new ArrayList<>();
-        top.add(DockItem.button(DockButton.of(DockAct.key("a")), 0));
-        top.add(DockItem.button(DockButton.of(DockAct.key("b")), 1));
-        top.add(DockItem.button(DockButton.of(DockAct.key("c")), 3));
+        top.add(DockItem.button(DockButton.of(DockAct.key("a")), 0, C));
+        top.add(DockItem.button(DockButton.of(DockAct.key("b")), C, C));
+        top.add(DockItem.button(DockButton.of(DockAct.key("c")), 3 * C, C));
         DockLayout layout = DockLayout.of(java.util.Arrays.asList(
             DockRow.of(DockRow.Show.ALWAYS, false, top),
             DockRow.of(DockRow.Show.ALWAYS, false, new ArrayList<>())));
@@ -1480,7 +1490,7 @@ public class DockThingsIntegrationTest {
         String b = id(0, 0, 1);
         editMode.select(b);
         stage.land();
-        DockEditorStage.Item item = things.controller().geometry().item(DockEdit.Spot.of(0, 0, 1));
+        DockEditorStage.Item item = things.controller().geometry().item(DockEdit.Spot.of(0, 0, C));
         assertNotNull(item);
         assertTrue("the pill sits well inside its cells", item.bounds.bottom - item.drawn.bottom > 60);
         int[] at = new int[2];
@@ -1505,9 +1515,9 @@ public class DockThingsIntegrationTest {
     public void arrangeCarryUsesItemFaceWhenCaptureFails() {
         DockLayouts shipped = DockLayoutStore.shared(activity).current();
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
-            DockItem.block(DockBlock.PINNED_APPS, 0, 3),
-            DockItem.button(DockButton.of(DockAct.key("a")), 3),
-            DockItem.button(DockButton.of(DockAct.app("com.example.none")), 4)))));
+            DockItem.block(DockBlock.PINNED_APPS, 0, 3 * C),
+            DockItem.button(DockButton.of(DockAct.key("a")), 3 * C, C),
+            DockItem.button(DockButton.of(DockAct.app("com.example.none")), 4 * C, C)))));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
         openAsStored();
         List<int[]> faces = new ArrayList<>();
@@ -1561,7 +1571,7 @@ public class DockThingsIntegrationTest {
         things.endSize(false);
         DockItem widened = at(DockLayoutKind.TERMINAL, 1);
         assertNotNull(widened);
-        assertEquals(2, widened.width());
+        assertEquals(2 * C, widened.width(), 2);
         assertEquals("a sideways drag keeps the height", 1, widened.height());
     }
 
@@ -1615,7 +1625,7 @@ public class DockThingsIntegrationTest {
         assertNotNull("a named Wider action", wider);
         assertEquals(activity.getString(com.termux.R.string.dock_editor_wider), String.valueOf(wider.getLabel()));
         assertTrue(overlay.performAccessibilityAction(com.termux.R.id.dock_editor_action_wider, null));
-        assertEquals(2, at(DockLayoutKind.TERMINAL, 1).width());
+        assertEquals("one step wider", C + DockLayout.LEAST_WIDTH, at(DockLayoutKind.TERMINAL, 1).width(), 2);
     }
 
     @Test
@@ -1770,7 +1780,8 @@ public class DockThingsIntegrationTest {
         tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
         AddItem tab = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", DockButton.of(DockAct.key("tab")));
         String placed = things.place(tab, null);
-        assertEquals("the tile lands at the tapped cell", id(0, 0, 6), placed);
+        // The tile stands centred on the tapped unit, the middle of cell 6.
+        assertEquals("the tile lands at the tapped cell", DockThings.itemId(DockEdit.Spot.of(0, 0, 6 * C + C / 2 - DockLayout.STANDARD_WIDTH / 2)), placed);
         assertNull("the mark goes once the tile landed", overlay.aimMark());
         // Selecting something else drops an aim.
         tap(overlay, cellX(8) - at[0], rowY() - at[1] + 300f);
@@ -1815,7 +1826,7 @@ public class DockThingsIntegrationTest {
         tap(overlay, cellX(6) - at[0], rowY() - at[1] + 300f);
         assertEquals("the tapped cell's row is selected", 0, controller().selection().row);
         assertNotNull("the aim stays", controller().addAim());
-        assertEquals(6, controller().addAim().first);
+        assertEquals("the middle of the tapped cell", 6 * C + C / 2, controller().addAim().first, 2);
         Thing item = things.hitTest(cellX(0) - CELL / 2f + 2f, rowY());
         assertNotNull("the left edge of cell 0 is the item's", item);
         assertEquals(id(0, 0, 0), item.id);

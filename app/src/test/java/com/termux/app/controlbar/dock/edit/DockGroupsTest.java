@@ -31,14 +31,17 @@ import java.util.List;
  */
 public class DockGroupsTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
     private static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
     }
 
     private static DockItem wide(String name, int first, int width) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first, width);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, width * C);
     }
 
     /**
@@ -51,7 +54,7 @@ public class DockGroupsTest {
         DockRow second = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("left", 0)));
         DockRow third = DockRow.of(DockRow.Show.KEYBOARD_DOWN, false, Collections.singletonList(key("right", 0)));
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)));
         return DockLayouts.linked(DockLayout.of(Collections.singletonList(apps)),
             DockLayout.of(Arrays.asList(keys, second, third)));
     }
@@ -69,7 +72,12 @@ public class DockGroupsTest {
     }
 
     private static DockEdit.Spot spot(int row, int cell, int line) {
-        return DockEdit.Spot.of(row, 0, cell, line);
+        return DockEdit.Spot.of(row, 0, cell * C, line);
+    }
+
+    /** The last unit of cell {@code cell}: a group dragged to it ends exactly with that cell. */
+    private static DockEdit.Spot endOf(int row, int cell, int line) {
+        return DockEdit.Spot.of(row, 0, cell * C + C - 1, line);
     }
 
     private static List<DockRow> rows(DockLayouts layouts) {
@@ -78,8 +86,9 @@ public class DockGroupsTest {
 
     @Test
     public void aDragAcrossCellsOfOneRowMakesAGroupThatHoldsItsFreeCellsToo() {
-        DockLayouts next = ok(DockEdit.group(base(), T, spot(0, 6, 0), spot(0, 4, 0)));
-        assertEquals(Collections.singletonList(new DockGroup(0, 4, 1, 3)), rows(next).get(0).trim(0).groups());
+        // From Down back to Up's second cell: Up is held whole, and the free cells between them too.
+        DockLayouts next = ok(DockEdit.group(base(), T, spot(0, 7, 0), spot(0, 3, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 2 * C, 1, 6 * C)), rows(next).get(0).trim(0).groups());
         assertEquals("the rows are as they were", 3, rows(next).size());
         DockLayouts apart = ok(DockEdit.ungroup(next, T, spot(0, 5, 0)));
         assertTrue(rows(apart).get(0).trim(0).isEmpty());
@@ -90,21 +99,21 @@ public class DockGroupsTest {
     public void aGroupWidensToHoldWholeWhatItWouldCut() {
         // Tab and the first half of Up: Up is held whole.
         DockLayouts next = ok(DockEdit.group(base(), T, spot(0, 1, 0), spot(0, 2, 0)));
-        assertEquals(Collections.singletonList(new DockGroup(0, 1, 1, 3)), rows(next).get(0).trim(0).groups());
+        assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 3 * C)), rows(next).get(0).trim(0).groups());
     }
 
     @Test
-    public void oneCellMakesNoGroup() {
+    public void aDragOverNothingMakesNoGroup() {
         assertEquals(DockEdit.GROUP_TOO_SMALL, refused(DockEdit.group(base(), T, spot(0, 5, 0), spot(0, 5, 0))));
     }
 
     @Test
     public void aGroupAcrossRowsThatShowTogetherMakesThemOneBandAndUngroupingPartsThem() {
-        DockLayouts next = ok(DockEdit.group(base(), T, spot(1, 1, 0), spot(0, 0, 0)));
+        DockLayouts next = ok(DockEdit.group(base(), T, endOf(1, 1, 0), spot(0, 0, 0)));
         assertEquals(2, rows(next).size());
         DockRow band = rows(next).get(0);
         assertEquals(2, band.lines());
-        assertEquals(Collections.singletonList(new DockGroup(0, 0, 2, 2)), band.trim(0).groups());
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 2, 2 * C)), band.trim(0).groups());
         assertEquals("left stands on the second line", 1, band.itemAt(0, 1, 0).line());
         DockLayouts apart = ok(DockEdit.ungroup(next, T, spot(0, 1, 1)));
         assertEquals(base(), apart);
@@ -117,10 +126,10 @@ public class DockGroupsTest {
 
     @Test
     public void groupsDoNotOverlapAndALargerOneTakesTheSmallersPlace() {
-        DockLayouts small = ok(DockEdit.group(base(), T, spot(0, 4, 0), spot(0, 5, 0)));
-        assertEquals(DockEdit.GROUPS_OVERLAP, refused(DockEdit.group(small, T, spot(0, 5, 0), spot(0, 6, 0))));
-        DockLayouts large = ok(DockEdit.group(small, T, spot(0, 4, 0), spot(0, 7, 0)));
-        assertEquals(Collections.singletonList(new DockGroup(0, 4, 1, 4)), rows(large).get(0).trim(0).groups());
+        DockLayouts small = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 1, 0)));
+        assertEquals(DockEdit.GROUPS_OVERLAP, refused(DockEdit.group(small, T, spot(0, 1, 0), spot(0, 2, 0))));
+        DockLayouts large = ok(DockEdit.group(small, T, spot(0, 0, 0), spot(0, 3, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 4 * C)), rows(large).get(0).trim(0).groups());
     }
 
     @Test
@@ -128,39 +137,39 @@ public class DockGroupsTest {
         DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 1, 0)));
         DockGroup group = rows(grouped).get(0).trim(0).groups().get(0);
         // Tab leaves for cell 5: the plate stays where it is and holds only Esc.
-        DockLayouts left = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, 5, DockEdit.KEEP_LINE));
+        DockLayouts left = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, 5 * C, DockEdit.KEEP_LINE));
         assertEquals(Collections.singletonList(group), rows(left).get(0).trim(0).groups());
-        assertFalse(group.holds(rows(left).get(0).itemAt(0, 0, 5)));
+        assertFalse(group.holds(rows(left).get(0).itemAt(0, 0, 5 * C)));
         // Down comes onto the plate's free cell.
-        DockLayouts joined = ok(DockEdit.move(left, T, spot(0, 7, 0), 0, 0, 1, DockEdit.KEEP_LINE));
-        assertTrue(group.holds(rows(joined).get(0).itemAt(0, 0, 1)));
+        DockLayouts joined = ok(DockEdit.move(left, T, spot(0, 7, 0), 0, 0, C, DockEdit.KEEP_LINE));
+        assertTrue(group.holds(rows(joined).get(0).itemAt(0, 0, C)));
     }
 
     @Test
     public void growingAnItemPastItsPlatesEdgeWidensThePlate() {
         DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 1, 0)));
-        DockLayouts moved = ok(DockEdit.move(grouped, T, spot(0, 2, 0), 0, 0, 4, DockEdit.KEEP_LINE));
-        DockLayouts wider = ok(DockEdit.resize(moved, T, spot(0, 1, 0), 1, 3));
-        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 4)), rows(wider).get(0).trim(0).groups());
+        DockLayouts moved = ok(DockEdit.move(grouped, T, spot(0, 2, 0), 0, 0, 4 * C, DockEdit.KEEP_LINE));
+        DockLayouts wider = ok(DockEdit.resize(moved, T, spot(0, 1, 0), C, 3 * C));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 4 * C)), rows(wider).get(0).trim(0).groups());
     }
 
     @Test
     public void thePlateMovesWithAllThatStandsOnIt() {
         DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 1, 0)));
-        DockEdit.Result moved = DockEdit.moveGroup(grouped, T, spot(0, 1, 0), 0, 0, 4);
+        DockEdit.Result moved = DockEdit.moveGroup(grouped, T, spot(0, 1, 0), 0, 0, 4 * C);
         DockLayouts next = ok(moved);
         DockRow row = rows(next).get(0);
-        assertEquals(Collections.singletonList(new DockGroup(0, 4, 1, 2)), row.trim(0).groups());
-        assertEquals("esc", row.itemAt(0, 0, 4).button().tap().value());
-        assertEquals("tab", row.itemAt(0, 0, 5).button().tap().value());
+        assertEquals(Collections.singletonList(new DockGroup(0, 4 * C, 1, 2 * C)), row.trim(0).groups());
+        assertEquals("esc", row.itemAt(0, 0, 4 * C).button().tap().value());
+        assertEquals("tab", row.itemAt(0, 0, 5 * C).button().tap().value());
         assertNull(row.itemAt(0, 0, 0));
-        assertEquals(DockEdit.Spot.of(0, 0, 4, 0), moved.spot());
+        assertEquals(DockEdit.Spot.of(0, 0, 4 * C, 0), moved.spot());
         // Onto something that stands outside it: refused, and nothing moves.
-        assertNotNull(refused(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 0, 0, 2)));
+        assertNotNull(refused(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 0, 0, 2 * C)));
         // To another row that shows as its own does.
-        DockLayouts down = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 1, 0, 3));
-        assertEquals(Collections.singletonList(new DockGroup(0, 3, 1, 2)), rows(down).get(1).trim(0).groups());
-        assertEquals("esc", rows(down).get(1).itemAt(0, 0, 3).button().tap().value());
+        DockLayouts down = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 1, 0, 3 * C));
+        assertEquals(Collections.singletonList(new DockGroup(0, 3 * C, 1, 2 * C)), rows(down).get(1).trim(0).groups());
+        assertEquals("esc", rows(down).get(1).itemAt(0, 0, 3 * C).button().tap().value());
         assertTrue(rows(down).get(0).trim(0).isEmpty());
     }
 
@@ -171,24 +180,24 @@ public class DockGroupsTest {
         DockRow c = DockRow.of(DockRow.Show.ALWAYS, false, Collections.<DockItem>emptyList());
         DockLayouts three = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
             DockLayout.of(Arrays.asList(a, b, c)));
-        DockLayouts grouped = ok(DockEdit.group(three, T, spot(0, 0, 0), spot(1, 1, 0)));
+        DockLayouts grouped = ok(DockEdit.group(three, T, spot(0, 0, 0), endOf(1, 1, 0)));
         assertEquals(2, rows(grouped).size());
         // Its top goes to what was the second row: it now covers the second and third.
-        DockLayouts moved = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 0, 1, 4));
+        DockLayouts moved = ok(DockEdit.moveGroup(grouped, T, spot(0, 0, 0), 0, 1, 4 * C));
         assertEquals(2, rows(moved).size());
         assertEquals(1, rows(moved).get(0).lines());
         assertTrue(rows(moved).get(0).isEmpty());
         DockRow band = rows(moved).get(1);
         assertEquals(2, band.lines());
-        assertEquals(Collections.singletonList(new DockGroup(0, 4, 2, 2)), band.trim(0).groups());
-        assertEquals("a", band.itemAt(0, 0, 4).button().tap().value());
-        assertEquals("b", band.itemAt(0, 1, 4).button().tap().value());
+        assertEquals(Collections.singletonList(new DockGroup(0, 4 * C, 2, 2 * C)), band.trim(0).groups());
+        assertEquals("a", band.itemAt(0, 0, 4 * C).button().tap().value());
+        assertEquals("b", band.itemAt(0, 1, 4 * C).button().tap().value());
     }
 
     @Test
     public void aDividerGoesOnALineBetweenTwoCellsAndATapTakesItAway() {
         DockLayouts next = ok(DockEdit.toggleDivider(base(), T, spot(0, 2, 0)));
-        assertEquals(Collections.singletonList(new DockDivider(0, 2)), rows(next).get(0).trim(0).dividers());
+        assertEquals(Collections.singletonList(new DockDivider(0, 2 * C)), rows(next).get(0).trim(0).dividers());
         assertEquals("it takes no cell", rows(base()).get(0).pages(), rows(next).get(0).pages());
         assertEquals(base(), ok(DockEdit.toggleDivider(next, T, spot(0, 2, 0))));
         assertEquals("inside Up there is no line", DockEdit.NO_DIVIDER_THERE,
@@ -197,39 +206,28 @@ public class DockGroupsTest {
     }
 
     @Test
-    public void fewerCellsTakeAwayWhatWouldStandPastTheLast() {
-        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("a", 0)));
-        DockLayouts one = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
-            DockLayout.of(Collections.singletonList(row)));
-        DockLayouts trimmed = ok(DockEdit.toggleDivider(ok(DockEdit.group(one, T, spot(0, 8, 0), spot(0, 9, 0))), T,
-            spot(0, 9, 0)));
-        DockLayouts narrow = ok(DockEdit.setCells(trimmed, T, 8));
-        assertTrue(rows(narrow).get(0).trim(0).isEmpty());
-    }
-
-    @Test
     public void theTopRowTakesGroupsAndDividersAsAnyRow() {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)));
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(DockLayout.of(Collections.singletonList(apps)),
-            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2)));
+            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2 * C)));
         DockLayouts layouts = DockLayouts.linked(home, DockLayout.of(Collections.<DockRow>emptyList()));
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         DockLayouts grouped = ok(DockEdit.group(layouts, DockLayoutKind.HOME,
-            DockEdit.Spot.of(top, 0, 0), DockEdit.Spot.of(top, 0, 3)));
+            DockEdit.Spot.of(top, 0, 0), DockEdit.Spot.of(top, 0, 3 * C)));
         assertEquals(1, grouped.of(DockLayoutKind.HOME).rows().get(top).trim(0).groups().size());
-        DockLayouts divided = ok(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(top, 0, 3)));
+        DockLayouts divided = ok(DockEdit.toggleDivider(layouts, DockLayoutKind.HOME, DockEdit.Spot.of(top, 0, 3 * C)));
         assertEquals(1, divided.of(DockLayoutKind.HOME).rows().get(top).trim(0).dividers().size());
     }
 
     /** An item widened across a divider takes the divider away; the edit is not refused. */
     @Test
     public void anItemGrownOverADividerRemovesIt() {
-        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 5)));
-        divided = ok(DockEdit.toggleDivider(divided, T, DockEdit.Spot.of(0, 0, 7)));
-        DockLayouts grown = ok(DockEdit.resize(divided, T, DockEdit.Spot.of(0, 0, 2), 2, 4));
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 5 * C)));
+        divided = ok(DockEdit.toggleDivider(divided, T, DockEdit.Spot.of(0, 0, 7 * C)));
+        DockLayouts grown = ok(DockEdit.resize(divided, T, DockEdit.Spot.of(0, 0, 2 * C), 2 * C, 4 * C));
         assertEquals("the one before Down stays", Collections.singletonList(
-            new com.termux.app.controlbar.dock.DockDivider(0, 7)), grown.of(T).rows().get(0).trim(0).dividers());
+            new com.termux.app.controlbar.dock.DockDivider(0, 7 * C)), grown.of(T).rows().get(0).trim(0).dividers());
     }
 
     /** A page removed takes its own groups with it; the pages after keep theirs. */
@@ -239,7 +237,7 @@ public class DockGroupsTest {
         DockRow paged = row.withPages(Arrays.asList(row.itemsOf(0), Collections.singletonList(key("f1", 0)),
             Arrays.asList(key("f2", 0), key("f3", 1))));
         paged = paged.withTrim(2, com.termux.app.controlbar.dock.DockTrim.NONE.withGroups(
-            Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2))));
+            Collections.singletonList(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C))));
         DockRow left = paged.withoutPage(1);
         assertEquals(2, left.pages().size());
         assertTrue(left.trim(0).isEmpty());

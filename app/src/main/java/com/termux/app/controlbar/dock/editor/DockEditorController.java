@@ -113,9 +113,6 @@ public final class DockEditorController {
     /** Which of a button's acts the sheet picks for. */
     public enum Slot { TAP, UP }
 
-    /** Cells a row-height step moves, dp. */
-    static final int ROW_HEIGHT_STEP_DP = 4;
-
     @NonNull private final Host mHost;
     @NonNull private final DockEditorStage mStage;
     @Nullable private DockEditSession mSession;
@@ -455,7 +452,7 @@ public final class DockEditorController {
     private DockRow shorter(@NonNull DockRow row) {
         DockRow next = row;
         for (int page = 0; page < row.pages().size(); page++) {
-            next = next.withTrim(page, row.trim(page).fitting(row.lines() - 1, layout().cells()));
+            next = next.withTrim(page, row.trim(page).fitting(row.lines() - 1, DockLayout.UNITS));
         }
         return next.withLines(row.lines() - 1);
     }
@@ -538,7 +535,10 @@ public final class DockEditorController {
         if (shownTyping() != mTyping) toggleShown();
     }
 
-    /** Switches the previewed keyboard state. */
+    /**
+     * Asks for the keyboard state other than the one shown ({@link #setTyping}): a steady layout
+     * keeps showing its keyboard-down rows, so a second toggle asks for keyboard-down again.
+     */
     public void toggleTyping() {
         setTyping(!mTyping);
     }
@@ -1028,7 +1028,7 @@ public final class DockEditorController {
     @Nullable
     public Placement holdAt(float x, float y) {
         if (!holding()) return null;
-        int width = mHeldBlock != null ? mHeldBlock.minCells() : DockEdit.DEFAULT_BUTTON_WIDTH;
+        int width = mHeldBlock != null ? mHeldBlock.addWidth() : DockEdit.DEFAULT_BUTTON_WIDTH;
         DockEditorGestures.Drop drop = DockEditorGestures.place(geometry(), width, x, y);
         if (drop == null) return null;
         Placement last = mHeldPlace;
@@ -1531,28 +1531,6 @@ public final class DockEditorController {
         step(DockEdit.setEveryPage(layouts(), mKind, mSelection.row, everyPage), null);
     }
 
-    /** Whether the "Cells" stepper can step by {@code delta}: the cells across stay in range and every item still fits. */
-    public boolean canStepCells(int delta) {
-        return isOpen() && DockEdit.setCells(layouts(), mKind, layout().cells() + delta).isOk();
-    }
-
-    /** The Grid card's "Cells across" stepper. */
-    public void stepCells(int delta) {
-        step(DockEdit.setCells(layouts(), mKind, layout().cells() + delta), null);
-    }
-
-    /** The Dock card's "Cells across" slider: one step to {@code cells}. */
-    public void setCells(int cells) {
-        if (cells == layout().cells()) return;
-        step(DockEdit.setCells(layouts(), mKind, cells), null);
-    }
-
-    /** The Dock card's "Row height" slider: one step to {@code dp}. */
-    public void setRowHeight(int dp) {
-        if (dp == layout().rowHeightDp()) return;
-        step(DockEdit.setRowHeight(layouts(), mKind, dp), null);
-    }
-
     /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
     public boolean steady() {
         return isOpen() && layout().steady();
@@ -1562,10 +1540,6 @@ public final class DockEditorController {
     public void setSteady(boolean steady) {
         if (!isOpen() || layout().steady() == steady) return;
         step(DockEdit.setSteady(layouts(), mKind, steady), null);
-    }
-
-    public void stepRowHeight(int delta) {
-        step(DockEdit.setRowHeight(layouts(), mKind, layout().rowHeightDp() + delta * ROW_HEIGHT_STEP_DP), null);
     }
 
     /** Whether the "Rows" stepper can step by {@code delta}: a row fits at the bottom, or the bottom row is empty. */
@@ -1718,7 +1692,7 @@ public final class DockEditorController {
         if (add == null || add.inForm || add.at == null) return;
         DockEdit.Spot at = add.at;
         List<DockRow> rows = layout().rows();
-        if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < layout().cells()
+        if (at.row < rows.size() && rowMap.applyAsInt(at.row) == at.row && at.first < DockLayout.UNITS
             && at.line < rows.get(at.row).lines() && (rows.get(at.row).shows(mTyping) || rows.get(at.row).isTop())
             && pageOf(at.row) == at.page) {
             return;

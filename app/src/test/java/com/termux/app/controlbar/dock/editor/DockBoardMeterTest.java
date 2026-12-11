@@ -17,27 +17,30 @@ import java.util.Collections;
 /** Arrange's meter: the free cells of the rows that show, from the layout's occupancy. */
 public class DockBoardMeterTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static DockItem key(String key, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(key)), first);
+        return DockItem.button(DockButton.of(DockAct.key(key)), first * C, C);
     }
 
     @Test
-    public void countsTheFreeCellsOfTheRowsThatShow() {
+    public void countsTheFreeRoomOfTheRowsThatShow() {
         DockLayout layout = DockLayout.of(Arrays.asList(
             DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("a", 0), key("b", 1), key("c", 3))),
             DockRow.of(DockRow.Show.ALWAYS, false, new ArrayList<>()),
             DockRow.of(DockRow.Show.TYPING, false, Collections.singletonList(key("d", 0)))));
-        int cells = layout.cells();
-        // Keyboard down: the first row's free cells and the whole empty row; the typing row hides.
-        assertEquals((cells - 3) + cells, DockBoardMeter.freeCells(layout, false, 0));
+        int cells = DockLayout.UNITS;
+        // Keyboard down: the first row's free room and the whole empty row; the typing row hides.
+        assertEquals((cells - 3 * C) + cells, DockBoardMeter.freeRoom(layout, false, 0));
         // Typing: the typing row shows too.
-        assertEquals((cells - 3) + cells + (cells - 1), DockBoardMeter.freeCells(layout, true, 0));
+        assertEquals((cells - 3 * C) + cells + (cells - C), DockBoardMeter.freeRoom(layout, true, 0));
     }
 
     @Test
-    public void aWideItemTakesEveryCellItSpans() {
+    public void aWideItemTakesEveryUnitItSpans() {
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 3)))));
-        assertEquals(layout.cells() - 3, DockBoardMeter.freeCells(layout, false, 0));
+            Collections.singletonList(DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 3 * C)))));
+        assertEquals(DockLayout.UNITS - 3 * C, DockBoardMeter.freeRoom(layout, false, 0));
     }
 }

@@ -16743,7 +16743,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int bottom = windowTop + mLastStatusBarInsetTop;
             // The wallpaper clock is Home's: Home's top bar, by the band its own placement gives it.
             boolean homeBar = mControlBar != null && mControlBar.topHeld();
-            if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar));
+            if (root != null) bottom = Math.max(bottom, windowTop + topBarBandPx(root, homeBar, true));
             // The bars of the top edge's stack: the window bar, the pinned-apps plank, the A-Z bar.
             View stack = findViewById(R.id.place_edge_stack_top);
             if (stack instanceof ViewGroup && stack.isShown()) {
@@ -42453,11 +42453,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int mHomeOwnTopInsetPx;
 
     /**
-     * How far down the window the top bar's band reaches, the status bar and cutout above it
-     * included; 0 when {@code held} is false or the window has no insets yet. Home's pages and a
-     * Workspace's windows start under it, and a dragged wallpaper clock stops under Home's.
+     * How far down the window the top bar's band reaches over Home ({@code home}) or a Workspace,
+     * the status bar and cutout above it included; 0 when {@code held} is false or the window has
+     * no insets yet. Home's pages and a Workspace's windows start under it, and a dragged wallpaper
+     * clock stops under Home's.
      */
-    private int topBarBandPx(@NonNull View anyView, boolean held) {
+    private int topBarBandPx(@NonNull View anyView, boolean held, boolean home) {
         android.view.WindowInsets insets = anyView.getRootWindowInsets();
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
@@ -42465,8 +42466,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
         int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, anyView)
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+        float barDp = mControlBar != null ? mControlBar.topBarDp(home)
+            : com.termux.app.controlbar.StatusPlacement.MIN_TOP_BAR_DP;
         return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
-            statusBar, cutout, getResources().getDisplayMetrics().density);
+            statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
     }
 
     /**
@@ -42479,9 +42482,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View wall = mPaneWallController.wall();
         boolean homeBar = mControlBar != null && mControlBar.topHeld();
         boolean workspaceBar = mControlBar != null && mControlBar.workspaceTopHeld();
-        int band = topBarBandPx(wall, homeBar || workspaceBar);
+        // Each bar's band from its own height; the pages' top is read once from whichever stands.
+        int band = topBarBandPx(wall, homeBar, true);
+        int workspaceBand = topBarBandPx(wall, workspaceBar, false);
         int pageTop = 0;
-        if (band > 0) {
+        if (band > 0 || workspaceBand > 0) {
             int[] at = new int[2];
             wall.getLocationInWindow(at);
             pageTop = at[1] + wall.getPaddingTop();
@@ -42490,7 +42495,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.wall().setHomeTopInsetPx(com.termux.app.controlbar.ControlBarPlacement
             .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
         // A Workspace's windows start under its own bar, keyboard up or down.
-        if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBar ? band : 0);
+        if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBand);
         // The AI page stands under the same bar (left of Home 1): the same band, no inset of its own.
         // Only while Terl's control bar (and so its top bar) is installed.
         mPaneWallController.wall().setAssistantBarClearPx(
