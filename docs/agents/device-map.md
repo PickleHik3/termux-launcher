@@ -534,12 +534,16 @@ a Linux app.
   raised; the sheet's handle at y≈1705 at rest, 1421 raised (tap or drag it). A tap on the miniature
   selects the surface under it; Dock rows and items are not targets there.
 - The Dock's Layout tab (the Dock as a board): Dock chip › Layout, Settings › Dock layout, or a tap
-  on a Dock item. The Dock stands under the bar at full size with row numbers at its left and a
-  Home | Terminal switch over it; the strip of cards stays under the board; the sheet shows the
-  Appearance | Layout row, the Grid row (a tap unfolds Cells, Rows, Row height) and the table
-  (tiles), or the selected item's form. Hold a key then drag: the bar turns into the bin; drop
-  there to remove. Back lets go of a selected item, then leaves edit mode. Coordinates not
-  measured yet.
+  on a Dock item. tl16 1080×2400 (office, 12-11): long-press Home ≈540,1200 › Edit; strip chip
+  `edit_strip_dock`; Layout tab ≈768,1926 (tap twice if the first lands mid-switch). The board
+  stands at y≈460–835 under a Home | Terminal switch; the sheet shows Appearance | Layout, the
+  Status look row and the table (tiles), or the selected item's strip (name, "65% × 1", form
+  chevron) and form. The Dock's grip is the short bar on the board's top edge (≈540,488): drag it
+  up for rows, down to take empty ones away; a tap does nothing. The selected item's corner
+  bracket resizes it (`ad swipe 876 706 640 706 900` narrows the shipped Pinned apps). Carry an
+  item with `adb shell "input motionevent DOWN x y; sleep 1; input motionevent MOVE ...; input
+  motionevent UP ..."` (`ad fingers` did not carry on office). Hold a key then drag: the bar turns
+  into the bin; drop there to remove. Back lets go of a selected item, then leaves edit mode.
 - A window opens from the Dock's Drawer → Terminal; the Dock's "+" opens a new tiled window, not a
   tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the
   window card (Tiled / Maximised / Floating / Full screen / Split beside / Split below / …).
