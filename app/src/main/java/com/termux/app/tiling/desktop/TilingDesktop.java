@@ -1450,6 +1450,32 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
+    /**
+     * Names window {@code bay} of the Workspace in front (in user words a window; the code's bay),
+     * blank to clear it; its Dock mark and Overview card say it. False when there is no such window.
+     */
+    public boolean renameFrontBay(int bay, @Nullable String name) {
+        TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Bays.State state = workspace == null ? null : mBays.get(workspace);
+        if (state == null || bay < 0 || bay >= state.bays.size()) return false;
+        Bays.State next = Bays.named(state, bay, name);
+        mBays.put(workspace, next);
+        focusChanged();
+        scheduleSave();
+        return true;
+    }
+
+    /**
+     * Closes every pane of window {@code bay} of the Workspace in front, each as its own Close does
+     * (a running program asks first). False when there is no such window.
+     */
+    public boolean closeFrontBay(int bay) {
+        List<Bays.Shape> bays = frontBays();
+        if (mDestroyed || bay < 0 || bay >= bays.size()) return false;
+        for (long id : bays.get(bay).ids) closeWindowAsked(id);
+        return true;
+    }
+
     // ---- Floats (#421) ---------------------------------------------------------------------------
 
     /**

@@ -8,11 +8,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The whole tiling of a Workspace as its window pips draw it (#486), pure: every tile's rect,
- * normalised to the tiling's bounds (0 to 1 each way), in the order the bays fill (bay by bay, top
- * before bottom, left before right). A pip draws this miniature with its own window's tile filled
- * and the others as faint outlines ({@link #placeTile}); a window alone in the tiling wears its app
- * glyph instead ({@link #alone}). Past {@link #MOST_OUTLINED} tiles the outlines would run
+ * A tiling small, pure: every tile's rect, normalised to the tiling's bounds (0 to 1 each way), in
+ * the order the bays fill (bay by bay, top before bottom, left before right). The Dock's mark for a
+ * window (the code's bay) draws its own split this way, the pane in front filled and the others as
+ * faint outlines ({@link #placeTile}); a window of one pane wears its app glyph instead ({@link #alone}). Past {@link #MOST_OUTLINED} tiles the outlines would run
  * together, so a pip drops them and draws the tiling's frame with its own tile in it, kept at
  * least a few dp a side ({@link #placeOwn}). Built only when the bays change, never per draw.
  */

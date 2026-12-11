@@ -43491,6 +43491,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
+        @Override public boolean askNameInline(@Nullable String current, @NonNull android.graphics.Rect inWindow,
+                                               @NonNull java.util.function.Consumer<String> named) {
+            // The launcher's own rename chip, typed with the in-app keyboard: never a system dialog.
+            return getRenameCoordinator().begin(
+                com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
+                new com.termux.app.terminal.rename.TerminalRenameCoordinator.Request(inWindow, current, named));
+        }
+
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }

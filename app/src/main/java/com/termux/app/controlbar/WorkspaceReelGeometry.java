@@ -20,11 +20,11 @@ public final class WorkspaceReelGeometry {
     public enum Shape {
         /** One cell wide, one line tall: 40 x 40, travelling vertically (horizontally on the landscape rail). */
         SQUARE(40f, 40f, 23f),
-        /** Two cells or more wide, one line tall: 76 x 40, horizontal. */
-        WIDE(76f, 40f, 34f),
+        /** Two cells or more wide, one line tall: 76 x 40, travelling vertically as the square one does, with room for a label. */
+        WIDE(76f, 40f, 23f),
         /** Two lines tall: 40 x 76, vertical. */
         TALL(40f, 76f, 34f),
-        /** Four cells and wider: every place in a row, flat, as long as the block. */
+        /** Every place in a row, flat: no longer chosen, Workspaces standing one under another (2026-12-12). */
         ROW(40f, 40f, 0f),
         /** Three lines tall and narrower than four cells: every place in a column, flat, as tall as the block. */
         COLUMN(40f, 40f, 0f);
@@ -80,13 +80,12 @@ public final class WorkspaceReelGeometry {
     public static final float TAP_SLOP = 4f;
 
     /**
-     * The places a block {@code cells} wide and {@code lines} tall holds (spec
-     * dock-items-by-size-2026-12-09, "Place chip"): four cells and wider every place in a row;
-     * else three lines every place in a column, two lines the tall reel, and one line the wide
-     * reel from two cells, the square one in one.
+     * The places a block {@code cells} wide and {@code lines} tall holds: Workspaces stand one
+     * under another, so the chip always runs up and down whatever its width (the developer,
+     * 2026-12-12, spec windows-and-workspaces): three lines every place in a column, two lines the
+     * tall reel, one line the wide reel from two cells (still turning up and down), the square one in one.
      */
     public static Shape shapeOf(int cells, int lines) {
-        if (cells >= 4) return Shape.ROW;
         if (lines >= 3) return Shape.COLUMN;
         if (lines >= 2) return Shape.TALL;
         return cells >= 2 ? Shape.WIDE : Shape.SQUARE;
@@ -110,12 +109,15 @@ public final class WorkspaceReelGeometry {
         return Math.max(0f, unit);
     }
 
-    /** Whether the reel travels along y: the tall reel always, the wide one never, the square one unless {@code squareSideways}. */
+    /**
+     * Whether the reel travels along y: always, Workspaces standing one under another, but for the
+     * square one when {@code squareSideways} (the landscape rail) and the retired row.
+     */
     public static boolean vertical(Shape shape, boolean squareSideways) {
         switch (shape) {
             case TALL:
-            case COLUMN: return true;
-            case WIDE:
+            case COLUMN:
+            case WIDE: return true;
             case ROW: return false;
             default: return !squareSideways;
         }

@@ -2,6 +2,7 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -120,30 +121,57 @@ public class ControlBarRowsTest {
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
     }
 
+    /**
+     * A mark per window, the code's bay (the developer, 2026-12-12): each draws its own split with
+     * its pane in front lit, panes get no mark each, and a pane outside the bays none here.
+     */
     @Test
-    public void aWorkspacesPipsFollowItsBaysAndPointAtTheirTiles() {
-        com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
-            new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
+    public void aWorkspacesMarksAreItsWindowsEachWithItsOwnSplit() {
+        // Bay A: 2 over 1; bay B: 4 alone; 3 minimised; 1 focused; B's lead 4.
+        com.termux.app.tiling.Bays.Shape a = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
+            new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f, 2);
+        com.termux.app.tiling.Bays.Shape b = new com.termux.app.tiling.Bays.Shape(new long[] {4},
+            new float[] {0f, 0f, 1f, 1f}, 0.5f);
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), new ControlBarFront.Window(3, WindowKind.SHELL, null, true)), 1)
-            .withBays(Collections.singletonList(t)));
-        assertEquals("in bay order", 2, rows.marks.get(0).target);
-        assertEquals(2, rows.tiles.count());
-        assertEquals(rows.tiles.tileOf(2), rows.marks.get(0).tile);
-        assertEquals(0f, rows.tiles.top(rows.marks.get(0).tile), 1e-4f);
-        assertEquals(0.5f, rows.tiles.top(rows.marks.get(1).tile), 1e-4f);
-        assertTrue(rows.marks.get(1).lit);
-        assertEquals("a window in no bay stands after them, with no tile", 3, rows.marks.get(2).target);
-        assertEquals(-1, rows.marks.get(2).tile);
+            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), new ControlBarFront.Window(3, WindowKind.SHELL, null, true),
+                win(4, WindowKind.LINUX_APP)), 1)
+            .withBays(Arrays.asList(a, b)));
+        assertEquals("two windows, no mark per pane, none for the minimised one", 2, rows.marks.size());
+        ControlBarRows.Mark first = rows.marks.get(0);
+        assertTrue("it holds the focused pane", first.lit);
+        assertEquals("a tap stays on the focused pane", 1, first.target);
+        assertNotNull(first.picture);
+        assertEquals("its own split only", 2, first.picture.count());
+        assertEquals("the focused pane is the lower one", 0.5f, first.picture.top(first.tile), 1e-4f);
+        ControlBarRows.Mark second = rows.marks.get(1);
+        assertFalse(second.lit);
+        assertEquals("a tap goes to the pane focused there last", 4, second.target);
+        assertNull("a window of one pane wears its pane's glyph", second.picture);
+        assertEquals(WindowKind.LINUX_APP, second.kind);
+        assertEquals(0, rows.litIndex());
+    }
+
+    /** A window away from the focus lights the pane focused there last. */
+    @Test
+    public void aWindowAwayLightsItsLead() {
+        com.termux.app.tiling.Bays.Shape a = new com.termux.app.tiling.Bays.Shape(new long[] {5},
+            new float[] {0f, 0f, 1f, 1f}, 0.5f);
+        com.termux.app.tiling.Bays.Shape b = new com.termux.app.tiling.Bays.Shape(new long[] {6, 7},
+            new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.5f, 7);
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(win(5, WindowKind.SHELL), win(6, WindowKind.SHELL), win(7, WindowKind.SHELL)), 5)
+            .withBays(Arrays.asList(a, b)));
+        ControlBarRows.Mark away = rows.marks.get(1);
+        assertEquals(7, away.target);
+        assertEquals("the right pane", 0.5f, away.picture.left(away.tile), 1e-4f);
     }
 
     @Test
-    public void aFrontWithoutBaysHasNoTiling() {
+    public void aFrontWithoutBaysHasAMarkPerPaneAndNoPictures() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(win(1, WindowKind.SHELL)), 1));
-        assertNull(rows.tiles);
+        assertNull(rows.marks.get(0).picture);
         assertEquals(-1, rows.marks.get(0).tile);
-        assertNull("Home has none", ControlBarRows.of(ControlBarFront.home(2, 0)).tiles);
     }
 
     @Test
@@ -185,8 +213,15 @@ public class ControlBarRowsTest {
         ControlBarRows tiled = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(asking, done), 1).withBays(Collections.singletonList(t)));
         assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, tiled.marks.get(0).state);
-        assertEquals("a minimised window keeps its mark", com.termux.app.terminal.WindowStateMark.FINISHED,
-            tiled.marks.get(1).state);
+        assertEquals("a minimised pane has no mark of its own here", 1, tiled.marks.size());
+        // A window wears the most urgent state among its panes.
+        com.termux.app.tiling.Bays.Shape two = new com.termux.app.tiling.Bays.Shape(new long[] {1, 4},
+            new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
+        ControlBarRows both = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
+            windows(new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
+                com.termux.app.terminal.WindowStateMark.FINISHED), new ControlBarFront.Window(4, WindowKind.SHELL, null, false,
+                com.termux.app.terminal.WindowStateMark.ATTENTION)), 1).withBays(Collections.singletonList(two)));
+        assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, both.marks.get(0).state);
         ControlBarRows plain = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
             windows(asking, win(3, WindowKind.SHELL)), 3));
         assertEquals("the focused one or not", com.termux.app.terminal.WindowStateMark.ATTENTION,

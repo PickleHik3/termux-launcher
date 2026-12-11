@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import android.app.Activity;
 import android.app.Application;
@@ -154,7 +155,13 @@ public class ControlBarTest {
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 
         @Override public void saveFront() { calls.add("save"); }
+        @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return bays; }
+        @Override public boolean renameFrontBay(int bay, @Nullable String name) { calls.add("name window " + bay + " " + name); return true; }
+        @Override public boolean closeFrontBay(int bay) { calls.add("close window " + bay); return true; }
     }
+
+    /** The front's windows (the code's bays); none unless a test sets them. */
+    @NonNull private List<com.termux.app.tiling.Bays.Shape> bays = Collections.emptyList();
 
     private final class FakeActions implements ControlBar.WindowActions {
         @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
@@ -223,6 +230,23 @@ public class ControlBarTest {
         long[] w = twoWindows();
         bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).states.get(0));
         assertEquals(Collections.emptyList(), calls);
+    }
+
+    /** A window's mark (the code's bay): its hold opens its card and focuses nothing; it is not carried. */
+    @Test public void aWindowsMarkIsHeldForItsCardAndOffersRenameAndClose() {
+        long[] w = twoWindows();
+        bays = Collections.singletonList(new com.termux.app.tiling.Bays.Shape(new long[] {w[0], w[1]},
+            new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f, w[1]));
+        bar.onFrontChanged();
+        calls.clear();
+        assertFalse("no carry from a window's mark", bar.markCarries(0));
+        bar.onMarkHeld(0, new android.graphics.Rect(0, 0, 10, 10));
+        assertEquals("the hold focuses nothing", Collections.emptyList(), calls);
+        List<WindowMenu.Row> actions = bar.markActions(0);
+        assertEquals(Arrays.asList(WindowMenu.Action.RENAME, WindowMenu.Action.CLOSE),
+            Arrays.asList(actions.get(0).action, actions.get(1).action));
+        bar.onMarkAction(0, actions.get(1));
+        assertEquals(Collections.singletonList("close window 0"), calls);
     }
 
     @Test public void aHeldMarkFocusesItsWindowFirst() {

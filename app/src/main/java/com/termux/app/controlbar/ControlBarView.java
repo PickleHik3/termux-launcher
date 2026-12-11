@@ -93,6 +93,14 @@ public final class ControlBarView extends View {
             onPinnedAppHeld(index, cell);
         }
 
+        /**
+         * Whether a held mark is carried when the finger moves: a pane's mark is (reorder, or up
+         * to the Switcher); a window's mark (the code's bay) is not, its hold only opens its card.
+         */
+        default boolean markCarries(int index) {
+            return true;
+        }
+
         default void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
             onMarkHeld(index, cell);
         }
@@ -4970,6 +4978,14 @@ public final class ControlBarView extends View {
         if (mTouch == TOUCH_MARKS) {
             int index = mTouchIndex;
             if (!pipShown(index) || mSlide.sliding()) return;
+            if (!mListener.markCarries(index)) {
+                // A window's mark: its hold opens its card and the rest of the touch is spent.
+                mTouch = TOUCH_NONE;
+                mSlide.cancel();
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                mListener.onMarkHeld(this, index, markCell(index));
+                return;
+            }
             mMarkHeld = true;
             // The tap that would follow is spent; the finger now carries the mark if it moves.
             mSlide.cancel();

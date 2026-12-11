@@ -155,14 +155,27 @@ public final class Bays {
         }
     }
 
-    /** One bay: its tree and the windows focused in it, most recent first. */
+    /** One bay: its tree, the windows focused in it, most recent first, and the name the user gave it. */
     public static final class Bay {
         @NonNull final Node root;
         @NonNull final long[] recent;
+        /** What the user named this window (in user words; the code's bay), or null for none. */
+        @Nullable public final String name;
 
         Bay(@NonNull Node root, @NonNull long[] recent) {
+            this(root, recent, null);
+        }
+
+        Bay(@NonNull Node root, @NonNull long[] recent, @Nullable String name) {
             this.root = root;
             this.recent = recent;
+            this.name = name == null || name.trim().isEmpty() ? null : name.trim();
+        }
+
+        /** The same bay with another tree and focus order: its name goes with it. */
+        @NonNull
+        Bay derive(@NonNull Node root, @NonNull long[] recent) {
+            return new Bay(root, recent, name);
         }
 
         /** The bay's windows in fill order: top before bottom, left before right. */
@@ -418,7 +431,7 @@ public final class Bays {
                 if (now != null && !recent.contains(now) && find(root, now)) recent.add(now);
             }
             if (previousFocus != NONE && find(root, previousFocus)) target = bays.size();
-            bays.add(new Bay(root, toArray(recent)));
+            bays.add(bay.derive(root, toArray(recent)));
         }
         if (target < 0) target = bays.size() - 1;
         long splitting = previousFocus;
@@ -435,7 +448,7 @@ public final class Bays {
             } else {
                 boolean beside = kind == BayPlacement.Kind.SPLIT_BESIDE;
                 Node halves = Split.even(!beside ^ metrics.wide(), new Leaf(at), new Leaf(id));
-                bays.set(target, new Bay(replaceLeaf(bay.root, at, halves), bay.recent));
+                bays.set(target, bay.derive(replaceLeaf(bay.root, at, halves), bay.recent));
             }
             splitting = id;
         }
@@ -578,7 +591,7 @@ public final class Bays {
         recent.add(id);
         for (long r : bay.recent) if (r != id) recent.add(r);
         List<Bay> bays = new ArrayList<>(state.bays);
-        bays.set(b, new Bay(pinToward(bay.root, id), toArray(recent)));
+        bays.set(b, bay.derive(pinToward(bay.root, id), toArray(recent)));
         // The bay's visit comes first; each other bay keeps its order, once.
         List<Long> trail = new ArrayList<>();
         trail.add(id);
@@ -624,7 +637,7 @@ public final class Bays {
         Bay bay = state.bays.get(b);
         Node root = replaceLeaf(bay.root, id, Split.even(!beside ^ turned, new Leaf(id), new Leaf(newId)));
         List<Bay> bays = new ArrayList<>(state.bays);
-        bays.set(b, new Bay(root, bay.recent));
+        bays.set(b, bay.derive(root, bay.recent));
         return withFirst(focus(state.derive(bays, state.focused, state.first), newId), metrics.shown());
     }
 
@@ -652,7 +665,7 @@ public final class Bays {
         Split split = Split.even(!across ^ turned, first ? moved : kept, first ? kept : moved);
         Bay bay = without.bays.get(b);
         List<Bay> bays = new ArrayList<>(without.bays);
-        bays.set(b, new Bay(replaceLeaf(bay.root, target, split), bay.recent));
+        bays.set(b, bay.derive(replaceLeaf(bay.root, target, split), bay.recent));
         return withFirst(focus(without.derive(bays, without.focused, without.first), id), metrics.shown());
     }
 
@@ -759,7 +772,7 @@ public final class Bays {
         Leaf moved = new Leaf(id);
         Split split = Split.even(!across ^ metrics.wide(), first ? moved : pane, first ? pane : moved);
         List<Bay> bays = new ArrayList<>(without.bays);
-        bays.set(slot.bayIndex, new Bay(replaceNode(bay.root, pane, split), bay.recent));
+        bays.set(slot.bayIndex, bay.derive(replaceNode(bay.root, pane, split), bay.recent));
         return withFirst(focus(without.derive(bays, without.focused, without.first), id), metrics.shown());
     }
 
@@ -793,7 +806,7 @@ public final class Bays {
             if (root == null) continue;
             List<Long> recent = new ArrayList<>();
             for (long r : bay.recent) if (r != id) recent.add(r);
-            bays.add(new Bay(root, toArray(recent)));
+            bays.add(bay.derive(root, toArray(recent)));
         }
         // A window of the bay it stood in keeps that bay's place in the trail.
         int own = state.bayOf(id);
@@ -843,7 +856,7 @@ public final class Bays {
         for (Bay bay : state.bays) {
             long[] recent = bay.recent.clone();
             for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
-            bays.add(new Bay(swapLeaves(bay.root, a, b), recent));
+            bays.add(bay.derive(swapLeaves(bay.root, a, b), recent));
         }
         // The visit trail moves with the windows.
         long[] trail = state.trail.clone();
@@ -1095,7 +1108,7 @@ public final class Bays {
     private static State withSplit(@NonNull State state, @NonNull Edge edge, @NonNull Split split) {
         Bay bay = state.bays.get(edge.bay);
         List<Bay> bays = new ArrayList<>(state.bays);
-        bays.set(edge.bay, new Bay(replaceAt(bay.root, edge.path, 0, split), bay.recent));
+        bays.set(edge.bay, bay.derive(replaceAt(bay.root, edge.path, 0, split), bay.recent));
         return state.derive(bays, state.focused, state.first);
     }
 
@@ -1252,6 +1265,8 @@ public final class Bays {
          * for a bay of one. Empty when unknown (a miniature drawn without a tree).
          */
         @NonNull public final float[] shares;
+        /** The name the user gave this window (the code's bay), or null for none. */
+        @Nullable public final String name;
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect) {
             this(ids, panes, aspect, ids.length == 0 ? NONE : ids[0]);
@@ -1262,6 +1277,12 @@ public final class Bays {
         }
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect, long lead, @NonNull float[] shares) {
+            this(ids, panes, aspect, lead, shares, null);
+        }
+
+        public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect, long lead, @NonNull float[] shares,
+                     @Nullable String name) {
+            this.name = name;
             this.shares = shares;
             this.ids = ids;
             this.panes = panes;
@@ -1280,13 +1301,27 @@ public final class Bays {
             if (!(o instanceof Shape)) return false;
             Shape that = (Shape) o;
             return java.util.Arrays.equals(ids, that.ids) && java.util.Arrays.equals(panes, that.panes)
-                && aspect == that.aspect && lead == that.lead && java.util.Arrays.equals(shares, that.shares);
+                && aspect == that.aspect && lead == that.lead && java.util.Arrays.equals(shares, that.shares)
+                && java.util.Objects.equals(name, that.name);
         }
 
         @Override
         public int hashCode() {
             return 31 * java.util.Arrays.hashCode(ids) + java.util.Arrays.hashCode(panes);
         }
+    }
+
+    /**
+     * {@code state} with bay {@code bay} named {@code name} (blank for none): a window's name in
+     * user words, which its Dock mark and Overview card say. The state itself when no bay is there.
+     */
+    @NonNull
+    public static State named(@NonNull State state, int bay, @Nullable String name) {
+        if (bay < 0 || bay >= state.bays.size()) return state;
+        List<Bay> bays = new ArrayList<>(state.bays);
+        Bay old = bays.get(bay);
+        bays.set(bay, new Bay(old.root, old.recent, name));
+        return state.derive(bays, state.focused, state.first);
     }
 
     /** Every bay's miniature: its real shape at home, never its pushes (spec "The Workspace bar"). */
@@ -1313,7 +1348,7 @@ public final class Bays {
             java.util.Arrays.fill(shares, 1f);
             sharesInto(state.bays.get(b).root, ids, shares);
             out.add(new Shape(ids, panes, bayWidth / height,
-                recent.length > 0 ? recent[0] : ids.length > 0 ? ids[0] : NONE, shares));
+                recent.length > 0 ? recent[0] : ids.length > 0 ? ids[0] : NONE, shares, state.bays.get(b).name));
         }
         return out;
     }
@@ -1365,6 +1400,7 @@ public final class Bays {
             JSONArray bays = new JSONArray();
             for (Bay bay : state.bays) {
                 JSONObject tree = (JSONObject) encode(bay.root);
+                if (bay.name != null) tree.put("name", bay.name);
                 if (bay.recent.length > 0) {
                     // Which of its windows each bay had focused last, most recent first.
                     JSONArray seen = new JSONArray();
@@ -1420,7 +1456,7 @@ public final class Bays {
                     JSONArray seen = tree.optJSONArray("seen");
                     long[] recent = new long[seen == null ? 0 : seen.length()];
                     for (int k = 0; k < recent.length; k++) recent[k] = seen.optLong(k, NONE);
-                    bays.add(new Bay(root, recent));
+                    bays.add(new Bay(root, recent, tree.optString("name", null)));
                 }
                 return new State(bays, NONE, json.optInt("first", 0));
             }
