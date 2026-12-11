@@ -297,6 +297,18 @@ public class TerlGlassTest {
         assertEquals(25, TerlGlass.raisedBlurDp(25, 10));
     }
 
+    /** On the emulator (Live off, a system wallpaper Android would not hand over) the palette was a bare 60% tint. */
+    @Test
+    public void aRaisedSurfaceWithNoPictureCoversWithItsFill() {
+        for (TerlSurface surface : TerlSurface.values()) {
+            assertEquals(surface.toString(), TerlGlass.isRaised(surface), TerlGlass.coversWithoutPicture(surface));
+        }
+        store.pick(TerlLooks.PRISM, true);
+        int bar = TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent;
+        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, TerlGlass.coverOpacityPercent(bar, false));
+        assertEquals(bar, TerlGlass.coverOpacityPercent(bar, true));
+    }
+
     @Test
     public void aFlatElementOverTextIsAFill() {
         assertEquals(85f, TerlGlass.elementFillPercent(4f), 0f);

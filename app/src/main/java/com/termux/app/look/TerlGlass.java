@@ -143,6 +143,17 @@ public final class TerlGlass {
         return own || !isRaised(surface) ? blur : raisedBlurDp(blur, opacityPercent);
     }
 
+    /**
+     * Whether {@code surface}, with neither a Live picture nor the stored wallpaper frame to stand
+     * on, covers with its fill ({@link #coverOpacityPercent}): a raised surface does, as it stands
+     * over other glass and text; Android's own answer when blur is unavailable is a more opaque
+     * window. One that samples nothing on purpose (a Blur of 0 held as its own, or opaque) keeps
+     * its fill.
+     */
+    public static boolean coversWithoutPicture(@NonNull TerlSurface surface) {
+        return isRaised(surface);
+    }
+
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
     public static boolean isReadableFirst(@NonNull TerlSurface surface) {
         return surface == TerlSurface.CONTROL_BAR || surface == TerlSurface.SHEETS

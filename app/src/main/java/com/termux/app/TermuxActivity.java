@@ -43134,13 +43134,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the Terl Tint read now (Auto mixes none).
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         Bitmap frame = live != null ? null : terlGlassFrame(blurDp, opacityPercent);
-        // A floored sheet with no still to stand on draws the scene's published frame while one is
-        // out; with neither it covers with its fill alone (coverOpacityPercent).
-        boolean sceneOnly = floored && live == null && frame == null
-            && sceneFrameStands(blurDp, opacityPercent);
-        int fillPercent = floored && live == null
+        // A floored or raised glass with no still to stand on draws the scene's published frame
+        // while one is out; with neither it covers with its fill alone (coverOpacityPercent): a
+        // raised one stands over other glass and text, and with no picture to blur it has only its
+        // fill to hide them (Live off, a system wallpaper Android will not hand over).
+        boolean covers = (floored || com.termux.app.look.TerlGlass.coversWithoutPicture(surface))
+            && live == null;
+        boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
+        int fillPercent = covers
             ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent,
-                frame != null || sceneOnly)
+                frame != null || sceneOnly || !com.termux.app.chrome.SheetGlass.samplesBackdrop(
+                    blurDp, opacityPercent))
             : opacityPercent;
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TerlGlassSpecs.surface(
             global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
