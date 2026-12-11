@@ -108,3 +108,9 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
 - 2026-12-06 (ADR 0025, amended): the AI page is no longer one of the Terminal's pages for §4.
   It has no wallpaper dim, as Home's pages have none, and its pane wears a Home widget card's
   glass, not the terminal panes' Opacity and Blur.
+
+- 2026-12-11 (amended, Terl): a Look owns how far the legibility floors lift it (its floor share):
+  the bar's and keyboard's readable floor, the sheets' floor and the drawer's frost, and the
+  windows' contrast floor. Frosted, Tinted, Solid and Custom wear them whole; Clear and Prism
+  wear none, so their transparency reaches every surface, not only the Home widgets. Edit mode's
+  own surfaces and the first-run tip card keep their floor in every Look.

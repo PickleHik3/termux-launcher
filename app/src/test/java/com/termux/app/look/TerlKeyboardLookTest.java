@@ -52,6 +52,15 @@ public class TerlKeyboardLookTest {
     }
 
     @Test
+    public void underPrismTheKeyboardWearsItsTransparencyEvenItsOwnThinTint() {
+        on = true;
+        store.pick(TerlLooks.PRISM, true);
+        assertEquals(4, look.opacityPercent(71));
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 12);
+        assertEquals(12, look.opacityPercent(71));
+    }
+
+    @Test
     public void switchedOnWithNoOwnValueTheKeyboardWearsGlobal() {
         on = true;
         assertEquals(Math.max(TerlGlass.READABLE_OPACITY_FLOOR_PERCENT, store.global(TerlProperty.OPACITY)),

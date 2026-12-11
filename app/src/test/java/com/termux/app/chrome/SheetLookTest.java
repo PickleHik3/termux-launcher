@@ -57,9 +57,8 @@ public class SheetLookTest {
     }
 
     @Test
-    public void theDrawerUnderTerlWearsTheFloorAndTheFrostInEveryLook() {
-        for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.FROSTED, TerlLooks.TINTED,
-                TerlLooks.SOLID, TerlLooks.PRISM}) {
+    public void theDrawerUnderTerlWearsTheFloorAndTheFrostInEveryLookThatWearsItsFloors() {
+        for (String id : new String[] {TerlLooks.FROSTED, TerlLooks.TINTED, TerlLooks.SOLID}) {
             terl.pick(id, true);
             SheetLook.Look sheets = SheetLook.sheets(terl, v1);
             SheetLook.Look drawer = SheetLook.drawer(terl, v1);
@@ -69,6 +68,17 @@ public class SheetLookTest {
                 drawer.blurDp);
             assertEquals(id, sheets.cornersDp, drawer.cornersDp);
             assertEquals(id, sheets.tintPercent, drawer.tintPercent);
+        }
+    }
+
+    @Test
+    public void theDrawerUnderClearAndPrismWearsTheirTransparency() {
+        for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.PRISM}) {
+            terl.pick(id, true);
+            SheetLook.Look drawer = SheetLook.drawer(terl, v1);
+            assertEquals(id, terl.global(TerlProperty.OPACITY), drawer.opacityPercent);
+            assertEquals(id, terl.global(TerlProperty.BLUR), drawer.blurDp);
+            assertEquals(id, terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
         }
     }
 
@@ -84,8 +94,11 @@ public class SheetLookTest {
     public void shippedLooksMoveTheSheets() {
         terl.pick(TerlLooks.SOLID, true);
         assertEquals(terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
-        terl.pick(TerlLooks.CLEAR, true);
+        terl.pick(TerlLooks.TINTED, true);
         assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetLook.sheets(terl, v1).opacityPercent);
+        // Clear owns its floor: the sheets wear its own Opacity.
+        terl.pick(TerlLooks.CLEAR, true);
+        assertEquals(terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
     }
 
     @Test

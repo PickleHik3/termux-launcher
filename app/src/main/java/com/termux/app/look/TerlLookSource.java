@@ -28,13 +28,26 @@ public interface TerlLookSource {
         public final int shine;
         /** The accent it mixes in while the Tint colour is Auto, percent. */
         public final int tintPercent;
+        /**
+         * How far the legibility floors lift this Look, percent ({@link TerlGlass#lift}): 100 wears
+         * them whole (the bar's and keyboard's readable floor, the sheets' floor and frost, the
+         * windows' contrast floor), 0 leaves the Look's own numbers on every surface. Edit mode's
+         * own surfaces keep their floor in every Look ({@link TerlGlass#resolveEditFloored}).
+         */
+        public final int floorShare;
 
         public Look(@NonNull String id, int opacity, int blur) {
             this(id, opacity, blur, GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0);
         }
 
         public Look(@NonNull String id, int opacity, int blur, int bendDp, int shine, int tintPercent) {
+            this(id, opacity, blur, bendDp, shine, tintPercent, TerlGlass.FULL_FLOOR);
+        }
+
+        public Look(@NonNull String id, int opacity, int blur, int bendDp, int shine, int tintPercent,
+                    int floorShare) {
             this.id = id;
+            this.floorShare = TerlGlass.clampShare(floorShare);
             this.opacity = TerlProperty.OPACITY.clamp(opacity);
             this.blur = TerlProperty.BLUR.fit(blur);
             this.bendDp = Math.max(0, Math.min(GlassMaterial.MAX_BEND_DP, bendDp));

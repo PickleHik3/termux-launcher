@@ -61,10 +61,13 @@ public final class TerlKeyboardLook {
             : v1;
     }
 
-    /** The keyboard's tint opacity in percent, never under the readable floor under Terl. */
+    /**
+     * The keyboard's tint opacity in percent: under Terl lifted toward the readable floor as far as
+     * the worn Look lets it ({@link TerlLookStore#floorShare}).
+     */
     public int opacityPercent(int v1) {
         return worn() ? TerlGlass.readableOpacityPercent(surface(),
-            mStore.value(surface(), TerlProperty.OPACITY)) : v1;
+            mStore.value(surface(), TerlProperty.OPACITY), mStore.floorShare()) : v1;
     }
 
     /**
