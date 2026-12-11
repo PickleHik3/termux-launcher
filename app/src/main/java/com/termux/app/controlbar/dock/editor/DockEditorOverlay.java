@@ -166,6 +166,11 @@ final class DockEditorOverlay extends View {
     @NonNull private Selection mSelection = Selection.NONE;
     private final List<RectF> mRowRects = new ArrayList<>();
     private final List<RectF> mCellRects = new ArrayList<>();
+    /**
+     * On the board, which of {@link #mCellRects} stand for a selected item: those wear their ring
+     * and no dashed outline. The others' outlines show the cells each item takes, its reserved area.
+     */
+    private final List<Boolean> mCellSelected = new ArrayList<>();
     private final List<RectF> mRowHandles = new ArrayList<>();
     private final List<RectF> mRings = new ArrayList<>();
     /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
@@ -295,7 +300,7 @@ final class DockEditorOverlay extends View {
         mCarryHost = host;
     }
 
-    /** Whether this draws Arrange's board: no dashed rows or cells, no row grips. */
+    /** Whether this draws Arrange's board: no dashed rows, only its items' outlines; no row grips. */
     private boolean mBoard;
     /** The board's policy: no row grip inside the card. */
     @NonNull private DockEditorGestures mBoardGestures;
@@ -698,6 +703,7 @@ final class DockEditorOverlay extends View {
         mPageCount = pages;
         mRowRects.clear();
         mCellRects.clear();
+        mCellSelected.clear();
         mRowHandles.clear();
         mRings.clear();
         mRingRadii.clear();
@@ -751,6 +757,7 @@ final class DockEditorOverlay extends View {
                 RectF cell = rect(item.bounds);
                 cell.inset(mDensity, mDensity);
                 mCellRects.add(cell);
+                mCellSelected.add(selection.contains(item.spot));
                 if (selection.contains(item.spot)) {
                     // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
                     // with that shape's corner; the cells' rect where the Dock names none.
@@ -940,6 +947,14 @@ final class DockEditorOverlay extends View {
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> cellRects() { return mCellRects; }
 
+    /** The dashed outlines the board draws round its items' reserved areas: every item's but a selected one's. */
+    @NonNull List<RectF> boardOutlines() {
+        List<RectF> out = new ArrayList<>();
+        if (!mBoard) return out;
+        for (int i = 0; i < mCellRects.size(); i++) if (!mCellSelected.get(i)) out.add(mCellRects.get(i));
+        return out;
+    }
+
     /** The selection's rings as drawn (one per selected item, or the row's). */
     @androidx.annotation.VisibleForTesting
     @NonNull List<RectF> rings() { return mRings; }
@@ -1014,9 +1029,14 @@ final class DockEditorOverlay extends View {
         float radius = CELL_RADIUS_DP * mDensity;
         if (mHeldLabel != null) drawHeld(canvas, radius);
         if (!mBoard) {
-            // The board is one smooth surface: only its free cells' dots, no dashed rows or cells.
             for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
             for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
+        } else {
+            // The board: free cells wear dots and each item a dashed outline round the cells it
+            // takes, its reserved area, so room an item holds but leaves empty still reads as its
+            // (the developer, 2026-12-11). A selected item wears its ring instead; no row outlines.
+            List<RectF> outlines = boardOutlines();
+            for (int i = 0; i < outlines.size(); i++) canvas.drawRoundRect(outlines.get(i), radius, radius, mCellPaint);
         }
         if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
         if (mHasToolRect) {
