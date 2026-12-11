@@ -146,10 +146,10 @@ public final class SurfacePresets {
             46, GlassControls.grainForGlass(GlassControls.TINT),
             com.termux.app.chrome.GlassLook.TINT_LOOK_PERCENT, 21, GlassMaterial.SHINE_DEFAULT,
             look -> { }),
-        // Solid: opaque, no blur cost, and no lens to show: a flat slab with a quiet rim. Blur 0 and
-        // grain 0 sit off the Glass curve: no frost at all.
+        // Solid: opaque (100, since 2026-12-11: a plain window), no blur cost, and no lens to show:
+        // a flat slab with a quiet rim. Blur 0 and grain 0 sit off the Glass curve: no frost at all.
         preset("solid", R.string.termux_surface_preset_solid,
-            TERMUX_APP.SURFACE_MATERIAL_SOLID, 78, 0, 92, 0, 0, 0, 30,
+            TERMUX_APP.SURFACE_MATERIAL_SOLID, 78, 0, 100, 0, 0, 0, 30,
             look -> { }),
         // Liquid: the dramatic one. Clear's face under a thick lens (Depth 90, a 41 dp slab of a
         // higher index), strong light (Shine 85) and a touch of colour split.

@@ -45,7 +45,8 @@ public final class TerlLooks {
             GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0),
         new TerlLookSource.Look(TINTED, 46, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.TINT)),
             21, GlassMaterial.SHINE_DEFAULT, GlassMaterial.TINT_LOOK_PERCENT),
-        new TerlLookSource.Look(SOLID, 92, 0, 0, 30, 0),
+        // Solid is opaque: a plain window that samples nothing and blurs nothing (2026-12-11).
+        new TerlLookSource.Look(SOLID, 100, 0, 0, 30, 0),
         new TerlLookSource.Look(PRISM, 4, 0, GlassMaterial.bendForDepth(100), 100, 0, PRISM_FLOOR_SHARE)));
 
     @NonNull
