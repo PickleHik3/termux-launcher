@@ -33,9 +33,6 @@ import com.termux.app.page.PageHost;
 import com.termux.app.ReducedMotion;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
-import com.termux.app.assistant.face.FaceDirector;
-import com.termux.app.assistant.face.FaceState;
-import com.termux.app.assistant.face.FaceStateMapper;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.assistant.mood.AppMoodEvents;
 import com.termux.app.assistant.mood.MoodEngine;
@@ -95,8 +92,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     };
 
     private final Context context;
-    /** The bar mark's director: never active here, it runs for the bar alone while a request does. */
-    private final FaceDirector director;
     private final FaceClock faceClock;
     private final MoodEngine moodEngine = new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE);
     private final BotDirector bot;
@@ -171,8 +166,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         this.context = context;
         this.faceViews = faceViews;
         this.faceClock = faceClock == null ? INERT_CLOCK : faceClock;
-        director = new FaceDirector(this.faceClock, new java.util.Random());
-        director.setReducedMotion(ReducedMotion.isEnabled(context));
         bot = new BotDirector(this.faceClock, new java.util.Random(), moodEngine);
         bot.setReducedMotion(ReducedMotion.isEnabled(context));
         // Read again each time the page is shown, so motion turned off while it sat away holds.
@@ -252,16 +245,9 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         commitPendingDelete();
     }
 
-    /** The director the control bar's mark mirrors; it outlives the page's visibility, not the page. */
-    @NonNull
-    FaceDirector faceDirector() {
-        return director;
-    }
-
     /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
     void releaseFace() {
         stopFaceTail();
-        director.release();
         bot.release();
     }
 
@@ -416,19 +402,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     // ---------------------------------------------------------------------------- face
 
-    /** The face follows the model, dictation and a waiting request; attention only on the ready face. */
+    /** The bot, the on-device line and the screen follow the model and the request that runs. */
     private void updateFace() {
-        FaceStateMapper.RequestPhase phase = FaceStateMapper.RequestPhase.NONE;
-        if (engine.isGenerating()) {
-            long id = engine.generatingMessageId();
-            String live = id == 0L ? null : engine.liveText(id);
-            phase = live == null || live.isEmpty() ? FaceStateMapper.RequestPhase.WAITING
-                : FaceStateMapper.RequestPhase.STREAMING;
-        }
         AssistantModelStatus.Snapshot snap = snapshot;
         AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
-        applyFace(kind == AssistantModelStatus.Kind.REMOTE_READY ? AssistantModelStatus.Kind.READY : kind,
-            dictating, phase);
         trackBot(kind);
         boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED;
@@ -436,17 +413,21 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         updateScreen();
     }
 
-    /** The director's state and attention for what the assistant is doing (tests feed it directly). */
-    void applyFace(@Nullable AssistantModelStatus.Kind kind, boolean dictating,
-                   @NonNull FaceStateMapper.RequestPhase phase) {
-        director.setState(FaceStateMapper.forPage(kind, dictating, phase));
-    }
-
     // ------------------------------------------------------------------------------ bot
+
+    /**
+     * Whether the bot sleeps for the default model's state: awake while a model answers or is
+     * loading (on the phone or online), asleep with none, or one not yet on the phone or loaded.
+     * No state known yet keeps it as it was.
+     */
+    static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
+        return kind != null && kind != AssistantModelStatus.Kind.READY
+            && kind != AssistantModelStatus.Kind.REMOTE_READY && kind != AssistantModelStatus.Kind.LOADING;
+    }
 
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
     private void trackBot(@Nullable AssistantModelStatus.Kind kind) {
-        bot.setAsleep(kind != null && FaceStateMapper.forModel(kind) == FaceState.ASLEEP);
+        bot.setAsleep(botAsleep(kind));
         bot.setFieldFocused(fieldFocused);
         long id = engine.generatingMessageId();
         if (id == 0L) {
@@ -553,12 +534,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
     }
 
-    private void reactToCard(@NonNull FaceStateMapper.CardResult result) {
-        if (result == FaceStateMapper.CardResult.APPLIED) moodEvent(AppMoodEvents.SETTING_APPLIED);
-        else if (result == FaceStateMapper.CardResult.APPLY_FAILED
-            || result == FaceStateMapper.CardResult.CHANGED_SINCE) moodEvent(AppMoodEvents.SETTING_FAILED);
-    }
-
     private final AssistantEngine.Listener faceTailListener = new AssistantEngine.Listener() {
         @Override public void onMessageChanged(long chatId, long messageId) { main.post(AssistantPageController.this::faceTick); }
         @Override public void onChatsChanged() { main.post(AssistantPageController.this::faceTick); }
@@ -567,7 +542,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         }
     };
 
-    /** With the page away, a running request keeps the face (and the bar mark) current until it ends. */
+    /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
     private void startFaceTail() {
         if (faceTail) return;
         faceTail = true;
@@ -726,10 +701,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         boolean proposed = cards.get(messageId) != null;
         if (cards.apply(messageId, registry(),
             LauncherSettings.applier())) {
-            reactToCard(FaceStateMapper.CardResult.APPLIED);
+            moodEvent(AppMoodEvents.SETTING_APPLIED);
             render();
         } else if (proposed) {
-            reactToCard(FaceStateMapper.CardResult.APPLY_FAILED);
+            moodEvent(AppMoodEvents.SETTING_FAILED);
         }
     }
 
@@ -737,14 +712,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     public void undoCard(long messageId) {
         boolean back = AssistantCards.shared().undo(messageId, registry(),
             LauncherSettings.applier());
-        if (!back) reactToCard(FaceStateMapper.CardResult.CHANGED_SINCE);
+        if (!back) moodEvent(AppMoodEvents.SETTING_FAILED);
         render();
     }
 
     @Override
     public void declineCard(long messageId) {
         if (AssistantCards.shared().decline(messageId)) {
-            reactToCard(FaceStateMapper.CardResult.NOT_NOW);
             render();
         }
     }

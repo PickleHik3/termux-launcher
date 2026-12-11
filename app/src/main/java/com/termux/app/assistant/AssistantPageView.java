@@ -422,15 +422,6 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         return fieldKeys;
     }
 
-    /**
-     * The face's director, for the control bar's mark: it keeps running for the bar while the page
-     * is away during a request, and is released with {@link #destroy()}.
-     */
-    @NonNull
-    public com.termux.app.assistant.face.FaceDirector faceDirector() {
-        return controller.faceDirector();
-    }
-
     @NonNull AssistantChatView chatForTest() {
         return chat;
     }
