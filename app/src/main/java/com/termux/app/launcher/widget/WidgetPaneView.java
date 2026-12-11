@@ -418,9 +418,24 @@ public final class WidgetPaneView extends FrameLayout
         }
 
         @Override public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
-            // In the pane the pane's own dispatch already gave the carry its part.
-            if (getParent() != WidgetPaneView.this && carry != null && takeCarried(event)) return true;
-            return super.dispatchTouchEvent(event);
+            // In the pane the pane's own dispatch already gave the carry its part. Out in the
+            // sheets layer a carry's stream goes through that same dispatch, moved into the pane's
+            // frame: a second finger turns pages and the carrying finger's lift still drops it.
+            if (getParent() == WidgetPaneView.this) return super.dispatchTouchEvent(event);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (carry != null) takeCarried(event);
+                return super.dispatchTouchEvent(event);
+            }
+            if (carry == null && pagingFingers == 0) return super.dispatchTouchEvent(event);
+            MotionEvent moved = MotionEvent.obtain(event);
+            try {
+                getLocationOnScreen(layerOnScreen);
+                WidgetPaneView.this.getLocationOnScreen(paneOnScreen);
+                moved.offsetLocation(layerOnScreen[0] - paneOnScreen[0], layerOnScreen[1] - paneOnScreen[1]);
+                return WidgetPaneView.this.dispatchTouchEvent(moved);
+            } finally {
+                moved.recycle();
+            }
         }
 
         /** Starts the picker {@code px} down the layer: where the pane's top stands, so only its foot moves. */
@@ -2141,6 +2156,14 @@ public final class WidgetPaneView extends FrameLayout
         runAfterSettle();
         if (pagingVelocity != null) { pagingVelocity.recycle(); pagingVelocity = null; }
         if (seamVelocity != null) { seamVelocity.recycle(); seamVelocity = null; }
+        // The picker's frame goes back into the pane, so a pane that leaves leaves no card behind.
+        if (pickerInSheets()) {
+            carry = null;
+            ((ViewGroup) pickerLayer.getParent()).removeView(pickerLayer);
+            addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            pickerLayer.alignTop(0);
+            picker.setDockReservePx(dockReservePx);
+        }
         super.onDetachedFromWindow();
     }
 

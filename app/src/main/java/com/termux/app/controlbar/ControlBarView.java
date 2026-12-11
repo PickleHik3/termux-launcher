@@ -6599,7 +6599,6 @@ public final class ControlBarView extends View {
         return mDeckShown && mDeck.pages > 1;
     }
 
-    /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
     /** Whether ({@code x}, {@code y}) is on the pins' run: from the first pin's start to the last pin's end. */
     private boolean onPinsRun(float x, float y) {
         if (mPinnedCells.isEmpty()) return false;
@@ -6615,6 +6614,7 @@ public final class ControlBarView extends View {
         return x >= left && x <= right && y >= top && y <= bottom;
     }
 
+    /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
     private boolean onMarkRow(float x, float y) {
         if (mRows == null || mRows.home || mStrip.count() == 0 || !inStripBand(x, y)) return false;
         float along = alongStrip(x, y);
