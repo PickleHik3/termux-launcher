@@ -560,4 +560,75 @@ public class OnGlassTest {
         assertTrue("a dark card on a light one",
             OnGlass.cardShowsEdge(DARK_CARD, VERY_BRIGHT_GLASS));
     }
+
+    // ---- ink that crosses to the pale side takes the pole (the developer, 2026-12-11) ----------
+
+    /** Light theme's dark ink on dark glass read as a grey at the floor; it goes to the pale pole, as dark theme's is. */
+    @Test
+    public void aDarkInkThatMustCrossToThePaleSideTakesWhite() {
+        int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
+        int lightThemeInk = Color.rgb(0x1c, 0x1b, 0x1f);
+        assertPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d).ink);
+        assertPole(OnGlass.resolveBare(darkGlass, lightThemeInk, 4.5d, true).ink);
+    }
+
+    @Test
+    public void anInkThatReadsAsItIsKeepsItsColour() {
+        int paleGlass = Color.rgb(0xe8, 0xe8, 0xec);
+        int lightThemeInk = Color.rgb(0x1c, 0x1b, 0x1f);
+        assertEquals(lightThemeInk, OnGlass.resolveBare(paleGlass, lightThemeInk, 4.5d).ink);
+    }
+
+    /** A pale ink toned paler on its own side keeps its hue: only a crossing takes the pole. */
+    @Test
+    public void aPaleInkTonedOnItsOwnSideKeepsItsHue() {
+        int midGlass = Color.rgb(0x60, 0x60, 0x66);
+        int paleBlue = Color.rgb(0xa0, 0xb8, 0xe0);
+        int ink = OnGlass.resolveBare(midGlass, paleBlue, 4.5d).ink;
+        assertNotEquals(Color.WHITE, ink);
+        assertTrue(OnGlass.ratio(ink, midGlass) >= 4.5d);
+    }
+
+    /** Review: a dark ink on glass darker than itself still crosses: it is white, not a grey. */
+    @Test
+    public void aDarkInkOnGlassDarkerThanItselfTakesWhite() {
+        int blackGlass = Color.rgb(0x0a, 0x0a, 0x0b);
+        int onSurface = Color.rgb(0x17, 0x1c, 0x24);
+        assertPole(OnGlass.resolveBare(blackGlass, onSurface, 4.5d).ink);
+        int onSurfaceVariant = Color.rgb(0x58, 0x61, 0x71);
+        assertPole(OnGlass.resolveBare(Color.rgb(0x30, 0x34, 0x3a), onSurfaceVariant, 4.5d).ink);
+    }
+
+    /** The veiled ladder's tone rung follows the same rule. */
+    @Test
+    public void theVeiledLadderTakesWhiteToo() {
+        int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
+        int ink = Color.rgb(0x1c, 0x1b, 0x1f);
+        assertPole(OnGlass.resolve(darkGlass, ink, ink, Color.WHITE, 4.5d, null, 0).ink);
+    }
+
+    /** Only the pale side was decided: a pale ink walked to the dark side stays a tone of itself. */
+    @Test
+    public void aPaleInkCrossingToTheDarkSideIsNotMadeBlack() {
+        int paleGlass = Color.rgb(0xb0, 0xb0, 0xb4);
+        int paleInk = Color.rgb(0xe6, 0xe1, 0xe5);
+        int ink = OnGlass.resolveBare(paleGlass, paleInk, 4.5d).ink;
+        assertNotEquals(Color.BLACK, ink);
+        assertTrue(OnGlass.ratio(ink, paleGlass) >= 4.5d);
+    }
+
+    /** A hued dark ink crossing keeps its hue at the pole: tiers told apart by hue stay apart. */
+    @Test
+    public void aHuedInkCrossingKeepsItsHueAtThePole() {
+        int darkGlass = Color.rgb(0x30, 0x34, 0x3a);
+        int blue = OnGlass.resolveBare(darkGlass, Color.rgb(0x2a, 0x4a, 0x9a), 4.5d).ink;
+        int red = OnGlass.resolveBare(darkGlass, Color.rgb(0x9a, 0x2a, 0x3a), 4.5d).ink;
+        assertPole(blue);
+        assertPole(red);
+        assertNotEquals(blue, red);
+    }
+
+    private static void assertPole(int ink) {
+        assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 94.5d);
+    }
 }
