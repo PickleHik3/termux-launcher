@@ -44,7 +44,7 @@ Spec sections "The rule: tap the thing" and "Decided (developer, 2026-12-04)".
    what fits the selection, and a replace keeps the place, size and row.
 6. **Pinch in shows the pages**: the stack over its one wallpaper, where a page is dragged to
    reorder, added, entered, or held for kind, name and delete.
-7. **Doors** open edit mode on a thing: holding empty Home (Edit, Wallpaper | New terminal,
+7. **Doors** open edit mode on a thing: holding empty Home (Edit, Add widget, Wallpaper | Float terminal,
    Settings), a widget long press, Settings › Dock layout, Overview's Edit and search.
 8. **Where things sit are settings:** the status row stands in the Dock or at the top, never both;
    Workspaces are Below Home (the default) or Beside it.

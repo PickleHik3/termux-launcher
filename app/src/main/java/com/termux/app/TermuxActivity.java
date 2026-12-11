@@ -8480,6 +8480,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #refreshWallpaperPicture()} with source facts the caller has just read. */
     private boolean refreshWallpaperPicture(@NonNull com.termux.app.chrome.WallpaperSourceFacts facts) {
+        // The launcher's own copy on screen (app-only, or the system's set from the picker) is read
+        // from disk, never from Android: a refusal of the system's picture ends with it.
+        if (facts.managedOnScreen()) setWallpaperStillRefused(false);
         WallpaperPicture picture = WallpaperPictureReader.read(this, mPreferences,
             facts.systemWallpaperId, facts.appOnlyOnScreen());
         if (picture == mWallpaperPicture) return false;
@@ -8497,7 +8500,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperStillRefused == refused) return;
         mWallpaperStillRefused = refused;
         View root = findViewById(R.id.activity_termux_root_view);
-        if (root != null) root.post(this::updateTerminalGlassFrost);
+        if (root == null) return;
+        root.post(this::updateTerminalGlassFrost);
+        // The keyboard's glass is built in the chrome's accessory pass, not the frame-ready one.
+        if (mChrome != null) root.post(() -> mChrome.requestSync(
+            com.termux.app.chrome.ChromeRenderer.SCOPE_ACCESSORY_RENDER));
     }
 
     /** {@link #refreshWallpaperPicture()} on an arrival, re-dressing the glass only if it moved. */
@@ -9938,8 +9945,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                                          @NonNull View surfaceHost,
                                                          boolean capsule, float cornerRadiusPx,
                                                          boolean keep) {
-        return buildInAppKeyboardGlass(inAppKeyboardGlassSpec(state, capsule, cornerRadiusPx,
-            noteInAppKeyboardBand(surfaceHost)), state, surfaceHost, keep);
+        com.termux.app.chrome.GlassStack.Spec spec = inAppKeyboardGlassSpec(state, capsule, cornerRadiusPx,
+            noteInAppKeyboardBand(surfaceHost));
+        // Under Terl the keyboard is raised (TerlGlass#isRaised): where no wallpaper still can be
+        // made it has no picture to blur what is beneath (the Floating card over terminal text), so
+        // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
+        if (terlKeyboardLook().worn() && !wallpaperStillPossible()) {
+            int percent = Math.round(spec.tintAlpha * 100f);
+            // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
+            // picture, not a Blur of 0 chosen, which alone keeps the fill as it is.
+            int cover = com.termux.app.look.TerlGlass.fillWithoutLivePercent(true, false,
+                terlKeyboardLook().blurDp(spec.blurRadiusDp), percent);
+            if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
+        }
+        return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
     }
 
     /**
@@ -13994,12 +14013,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The App menu's Widgets: the picker opens on the Home page, as Home's own Add widget
             // opens it, listing only this app's widgets.
             @Override public boolean canOpenWidgets() {
-                return mWidgetPaneController != null && mPaneWallController != null;
+                // No Home pages (Use as Terminal only): no Home to open the picker on.
+                return mWidgetPaneController != null && homePagesShown()
+                    && (mTilingDesktop != null || mPaneWallController != null);
             }
             @Override public void onOpenWidgets(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-                if (mWidgetPaneController == null || mPaneWallController == null) return;
-                mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+                if (mWidgetPaneController == null) return;
+                // Under Terl Home is the desktop's place, brought forward over any Workspace (the
+                // picker would open hidden behind it); on v1 it is the wall's Home page.
+                if (mTilingDesktop != null) mTilingDesktop.home();
+                else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+                else return;
                 mWidgetPaneController.openPicker(entry.appRef.packageName);
             }
         });
@@ -28480,8 +28505,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyHomeWallpaperInPlace(boolean photo) {
         if (isFinishing() || isDestroyed()) return;
         refreshWallpaperPicture();
-        // The launcher's own picture needs no read from Android: a refusal of the system's ends.
-        if (appOnlyWallpaperOnScreen()) setWallpaperStillRefused(false);
         if (appOnlyWallpaperOnScreen()) {
             // A picture Android never got brings no colours callback: the glass and the
             // self-drawn backdrop are moved to it here.
@@ -43858,7 +43881,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrontCommittedHome = home;
         // Home's widget picker belongs to Home: a Workspace in front puts it away, so nothing hidden
         // spends that Workspace's Back.
-        if (!home && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen()) {
+        if (mWidgetPaneController != null && com.termux.app.launcher.widget.WidgetPaneController
+                .closesOnFrontCommitted(home, mWidgetPaneController.isPickerOpen())) {
             mWidgetPaneController.closePickerNow();
         }
         if (mInAppKeyboard == null) return;
