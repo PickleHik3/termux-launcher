@@ -4,8 +4,6 @@
     <!-- The strip's chip that opens the Add button sheet. -->
     <string name="dock_editor_add_chip">Button</string>
     <string name="dock_editor_add_label">Add a button</string>
-    <!-- A screen reader's name for the grid chip: cells across by rows showing. -->
-    <string name="dock_editor_grid_label">Grid, %1$d cells across by %2$d rows</string>
     <string name="dock_editor_help_label">Dock editor help</string>
 
     <!-- The context row with nothing selected: which Dock layout is arranged. -->
@@ -82,9 +80,7 @@
     <string name="dock_editor_off">Off</string>
     <string name="dock_editor_on">On</string>
 
-    <!-- The Grid card. -->
-    <string name="dock_editor_row_height">Row height</string>
-    <string name="dock_editor_dp">%1$d dp</string>
+    <!-- The layout's own actions. -->
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
     <string name="dock_editor_reset">Reset this layout</string>
@@ -262,22 +258,11 @@
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <!-- The meter line under the board: ^1 cells used of ^2. -->
-    <string name="dock_board_grid">Grid · %1$d × %2$d · %3$d dp</string>
     <string name="dock_board_top">Top</string>
     <string name="dock_board_status_look">Status look</string>
     <string name="dock_board_status_classic">Classic</string>
     <string name="dock_board_status_minimal">Minimal</string>
-    <string name="dock_board_grid_open">Open</string>
-    <string name="dock_board_grid_folded">Folded</string>
-    <string name="dock_board_shorter_rows">Shorter rows</string>
-    <string name="dock_board_taller_rows">Taller rows</string>
     <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
-    <string name="dock_board_cells">Cells</string>
-    <string name="dock_board_rows">Rows</string>
-    <string name="dock_board_fewer_cells">Fewer cells across</string>
-    <string name="dock_board_more_cells">More cells across</string>
-    <string name="dock_board_fewer_rows">Fewer rows</string>
-    <string name="dock_board_more_rows">More rows</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
