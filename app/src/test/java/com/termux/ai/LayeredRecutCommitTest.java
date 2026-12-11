@@ -86,16 +86,20 @@ public class LayeredRecutCommitTest {
         assertFalse(new File(dir, LayeredStore.BACKGROUND_FILE + ".part").exists());
     }
 
-    @Test public void commitLeavesASubjectModelFrontAlone() throws IOException {
+    @Test public void commitCutsASubjectModelFrontAndKeepsTheSubjectFound() throws IOException {
         File dir = made("lrecut2", LayeredStore.Front.SUBJECT, 0.7f);
         File subject = new File(dir, LayeredStore.SUBJECT_FILE);
-        long length = subject.length();
         int before = inFront(subject);
 
-        assertFalse(LayeredRecut.commit(app, "lrecut2", 0.3f));
+        assertTrue("the slider works on every photo", LayeredRecut.commit(app, "lrecut2", 0.3f));
 
-        assertEquals(before, inFront(subject));
-        assertEquals(length, subject.length());
-        assertEquals(0.7f, LayeredStore.readChoices(dir).level, 1e-4f);
+        assertTrue("a lower level puts more in front", inFront(subject) > before);
+        LayeredStore.Choices after = LayeredStore.readChoices(dir);
+        assertEquals(LayeredStore.Front.DEPTH, after.front);
+        assertEquals(0.3f, after.level, 1e-4f);
+        assertEquals("the subject found is kept for the reset arrow", before,
+            inFront(new File(dir, LayeredStore.SUBJECT_AUTO_FILE)));
+        assertTrue(LayeredStore.isMade(dir));
+        assertFalse("no level, nothing to cut", LayeredRecut.commit(app, "lrecut2", Float.NaN));
     }
 }

@@ -251,6 +251,7 @@ public class LayeredMakeJobTest {
         assertNotNull(saved);
         assertEquals(LayeredStore.Front.DEPTH, saved.front);
         assertEquals("no model's subject stands behind the cut", "", saved.model);
+        assertFalse(saved.foundSubject());
         assertFalse(Float.isNaN(saved.level));
         assertEquals("the tap models are on the phone: the objects are found", 1, ports.count("objects"));
         assertTrue(LayeredStore.isMade(dir()));

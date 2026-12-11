@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider;
 
 import com.termux.ai.LayeredMaker;
 import com.termux.ai.LayeredStore;
+import com.termux.ai.LayeredTapping;
 import com.termux.ai.LayeredTaps;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
@@ -168,13 +169,11 @@ public class DepthEffectsTest {
         /** Thrown by {@link #apply}, as an out-of-memory in a write would. */
         @Nullable Error applyThrows;
 
-        @Override public boolean recut(@NonNull Context c, @NonNull String id, float level) {
-            calls.add("recut " + id + " " + level);
-            return true;
-        }
-
-        @Override public boolean taps(@NonNull Context c, @NonNull String id, @NonNull List<LayeredTaps.Tap> taps) {
-            calls.add("taps " + id + " " + taps.size());
+        @Override public boolean front(@NonNull Context c, @NonNull String id, float level,
+                                       @NonNull List<LayeredTaps.Tap> taps) {
+            String base = Float.isNaN(level) ? "found" : level == LayeredTapping.KEEP_BASE ? "kept"
+                : String.valueOf(level);
+            calls.add("front " + id + " " + base + " taps " + taps.size());
             return true;
         }
 
@@ -289,7 +288,8 @@ public class DepthEffectsTest {
         File dir = LayeredStore.dirIn(LayeredStore.rootIn(app.getFilesDir()), id);
         assertTrue(dir.isDirectory() || dir.mkdirs());
         Files.write(new File(dir, "photo.png").toPath(), new byte[] {1});
-        LayeredStore.writeChoices(dir, new LayeredStore.Choices(front, "m", level, false, true, 1L, true, clock,
+        // Only a subject front names the model that found it; a depth cut made as one names none.
+        LayeredStore.writeChoices(dir, new LayeredStore.Choices(front, front == LayeredStore.Front.SUBJECT ? "m" : "", level, false, true, 1L, true, clock,
             false, true, Collections.<LayeredTaps.Tap>emptyList()));
         return dir;
     }
@@ -1051,12 +1051,93 @@ public class DepthEffectsTest {
         drain();
         close(true);
         drain();
-        assertEquals(java.util.Arrays.asList("recut act 0.3", "apply act after 0 set"), writes.calls);
+        assertEquals(java.util.Arrays.asList("front act 0.3 taps 0", "apply act after 0 set"), writes.calls);
         LayeredStore.Choices written = LayeredStore.readChoices(
             LayeredStore.dirIn(LayeredStore.rootIn(app.getFilesDir()), "act"));
         assertTrue("the choices Done owns are written beside the cut", written.tilt);
         assertEquals(1, host.landed);
         assertFalse(host.layered.previewing());
+    }
+
+    /** The slider is on a subject photo too: it cuts the depth map, and the reset arrow brings the subject back. */
+    @Test public void theSliderCutsASubjectPhotoAndResetBringsTheSubjectBack() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        byte[] down = new byte[8 * 8];
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) down[y * 8 + x] = (byte) (y * 32);
+        planes.depths.put("act", new LayeredPhotoActivity.Gray(down, 8, 8));
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        assertFalse("it opens on the subject found", depth.depthCut());
+        assertTrue(depth.tappable());
+        byte[] subject = depth.outlineForTest();
+        assertNotNull(subject);
+
+        depth.change(depth.values().withLevel(0.5f));
+        drain();
+        assertTrue(depth.depthCut());
+        assertTrue("taps still choose over the cut", depth.tappable());
+        byte[] edge = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(down, 8, 8, 0.5f), 8, 8).pixels;
+        assertTrue("the cut is outlined, not the subject", java.util.Arrays.equals(edge, depth.outlineForTest()));
+
+        depth.reset();
+        drain();
+        assertTrue("back to the subject found", Float.isNaN(depth.values().level));
+        assertFalse(depth.depthCut());
+        assertTrue(java.util.Arrays.equals(subject, depth.outlineForTest()));
+
+        assertTrue(journal.undo());
+        drain();
+        close(true);
+        drain();
+        assertEquals("one write for the cut and its taps",
+            java.util.Arrays.asList("front act 0.5 taps 0", "apply act after 0 set"), writes.calls);
+    }
+
+    /** A depth cut made where no subject was found resets to the depth map's own cut and keeps its slider alone without the objects. */
+    @Test public void aCutWithNoSubjectBehindItResetsToTheMapsOwnCut() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.3f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        loaded.autoPlane = null;
+        planes.taps = loaded;
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        assertTrue(depth.depthCut());
+        assertFalse("no objects were found in this photo: the slider alone", depth.tappable());
+        assertFalse("and nothing is wrong with it", depth.tapsUnavailable());
+        depth.reset();
+        assertTrue(depth.values().defaultLevel());
+    }
+
+    /** Where the make found the photo's objects, taps choose over a cut with no subject behind it. */
+    @Test public void aCutWithNoSubjectBehindItTakesTapsWhereTheObjectsWereFound() throws IOException {
+        made("act", LayeredStore.Front.DEPTH, 0.5f, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        LayeredPhotoActivity.Loaded loaded = subjectTaps();
+        loaded.autoPlane = null;
+        loaded.tapFeatures = true;
+        planes.taps = loaded;
+        byte[] down = new byte[8 * 8];
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) down[y * 8 + x] = (byte) (y * 32);
+        planes.depths.put("act", new LayeredPhotoActivity.Gray(down, 8, 8));
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        assertTrue(depth.tappable());
+        byte[] was = depth.outlineForTest();
+        assertNotNull(was);
+        List<LayeredTaps.Tap> taps = new ArrayList<>();
+        taps.add(new LayeredTaps.Tap(1, 0.1f, 0.1f, true));
+        depth.change(depth.values().withTaps(taps));
+        drain();
+        assertFalse("the tapped object joins the cut", java.util.Arrays.equals(was, depth.outlineForTest()));
+        close(true);
+        drain();
+        assertEquals(java.util.Arrays.asList("front act 0.5 taps 1", "apply act after 0 set"), writes.calls);
     }
 
     @Test public void switchingMakeReloadsForeground() throws IOException {
@@ -1079,8 +1160,8 @@ public class DepthEffectsTest {
         byte[] edgeB = DepthEffects.outlineOf(com.termux.ai.LayeredRecut.cut(down, 16, 16, 0.5f), 16, 16).pixels;
         open();
         select(ThingIds.DEPTH);
-        // A's front is being read when B is made and adopted.
-        assertEquals(1, tapsQueue.size());
+        // A's front is being read (its tap planes and its depth map) when B is made and adopted.
+        assertEquals(2, tapsQueue.size());
         File tried = photo("t.jpg");
         depth.shown(tried);
         drain();

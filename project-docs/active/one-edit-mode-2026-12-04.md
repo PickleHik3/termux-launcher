@@ -51,7 +51,7 @@ section "The Dock"); every feature the Dock editor has today carries over.
 | Thing | Selected by | Card holds |
 |---|---|---|
 | Wallpaper | tap bare wallpaper | Photo / Video / Shader, recent thumbnails, + (Android picker), crop glyph (framing on the live screen), Dim, Drift, Depth effects switch, Theme, Colours from wallpaper |
-| Depth effects | the switch's row once made | In front (depth-cut photos), Clock behind the subject, Move with the phone, Also on the lock screen; reset arrow = back to the subject found |
+| Depth effects | the switch's row once made | In front (every photo, from 2026-12-11), Clock behind the subject, Move with the phone, Also on the lock screen; reset arrow = back to the subject found |
 | Wallpaper clock | tap the clock | Face, Size, Colour, Date under the time; height is a drag |
 | Status bar | tap it | Stands: Top / In the Dock / Hidden; Opacity, Blur; its items (Add) |
 | Widget | tap it | its own options (Card/Bare, shows…); replace and bin glyphs in the head |

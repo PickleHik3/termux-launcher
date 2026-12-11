@@ -11,9 +11,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The making screen's tap tool as plain state: the automatic subject at preview size, each tap's
- * object by tap id, the draft, and the front last shown. The screen runs the model and the combine
- * off the main thread and hands the answers back here; this decides what they change. Main thread.
+ * The tap tool as plain state: the subject found at preview size (none where the make found none),
+ * the base the taps stand on now (that subject, or the depth map cut at a level), each tap's object
+ * by tap id, the draft, and the front last shown. The screen runs the model and the combine off
+ * the main thread and hands the answers back here; this decides what they change. Main thread.
  */
 final class LayeredTapSession {
 
@@ -28,13 +29,13 @@ final class LayeredTapSession {
 
     /** The front to make from the taps as they stand, on any thread. */
     static final class Plan {
-        @NonNull private final byte[] auto;
+        @Nullable private final byte[] auto;
         final int width;
         final int height;
         @NonNull private final List<LayeredTaps.Tap> taps;
         @NonNull private final List<byte[]> objects;
 
-        Plan(@NonNull byte[] auto, int width, int height, @NonNull List<LayeredTaps.Tap> taps,
+        Plan(@Nullable byte[] auto, int width, int height, @NonNull List<LayeredTaps.Tap> taps,
              @NonNull List<byte[]> objects) {
             this.auto = auto;
             this.width = width;
@@ -43,14 +44,23 @@ final class LayeredTapSession {
             this.objects = objects;
         }
 
-        /** The front: a new plane; the automatic subject is never written. */
+        /** The front over the subject found: a new plane; the subject is never written. */
         @NonNull
         byte[] make() {
+            if (auto == null) throw new IllegalStateException("no subject was found for this photo");
             return LayeredTaps.combine(auto, width, height, taps, objects);
+        }
+
+        /** The front over {@code base} (this plan's size): a new plane; {@code base} is never written. */
+        @NonNull
+        byte[] makeOver(@NonNull byte[] base) {
+            return LayeredTaps.combine(base, width, height, taps, objects);
         }
     }
 
-    @NonNull private final byte[] mAuto;
+    @Nullable private final byte[] mAuto;
+    /** The base the front last shown stands on; the subject found until {@link #shown(byte[], byte[])} says another. */
+    @Nullable private byte[] mBase;
     private final int mWidth;
     private final int mHeight;
     @NonNull private final Map<Integer, byte[]> mObjects;
@@ -58,9 +68,10 @@ final class LayeredTapSession {
     /** The front last shown, or null while it is the automatic subject. */
     @Nullable private byte[] mShown;
 
-    LayeredTapSession(@NonNull byte[] auto, int width, int height, @NonNull Map<Integer, byte[]> objects,
+    LayeredTapSession(@Nullable byte[] auto, int width, int height, @NonNull Map<Integer, byte[]> objects,
                       @NonNull LayeredTapDraft draft) {
         mAuto = auto;
+        mBase = auto;
         mWidth = width;
         mHeight = height;
         mObjects = new HashMap<>(objects);
@@ -70,6 +81,12 @@ final class LayeredTapSession {
     @NonNull
     LayeredTapDraft draft() {
         return mDraft;
+    }
+
+    /** The subject the make found, or null where it found none. */
+    @Nullable
+    byte[] found() {
+        return mAuto;
     }
 
     int width() {
@@ -92,8 +109,8 @@ final class LayeredTapSession {
     /** Starts the waiting point {@link #finish} handed back. */
     @NonNull
     Run start(float x, float y) {
-        byte[] front = mShown != null ? mShown : mAuto;
-        boolean add = !LayeredTaps.inFront(front, mWidth, mHeight, x, y);
+        byte[] front = mShown != null ? mShown : mBase;
+        boolean add = front == null || !LayeredTaps.inFront(front, mWidth, mHeight, x, y);
         return new Run(new LayeredTaps.Tap(mDraft.takeId(), x, y, add));
     }
 
@@ -124,9 +141,10 @@ final class LayeredTapSession {
         return new Plan(mAuto, mWidth, mHeight, taps, objects);
     }
 
-    /** The bytes the session's planes hold: the automatic subject, the objects and the front last shown. */
+    /** The bytes the session's planes hold: the subject found, a base that is not it, the objects and the front last shown. */
     long heldBytes() {
-        long bytes = mAuto.length;
+        long bytes = mAuto == null ? 0L : mAuto.length;
+        if (mBase != null && mBase != mAuto) bytes += mBase.length;
         for (byte[] object : mObjects.values()) bytes += object == null ? 0 : object.length;
         if (mShown != null) bytes += mShown.length;
         return bytes;
@@ -135,5 +153,11 @@ final class LayeredTapSession {
     /** The newest plan's front is on screen. */
     void shown(@NonNull byte[] front) {
         mShown = front;
+    }
+
+    /** The newest plan's front, made over {@code base}, is on screen. */
+    void shown(@NonNull byte[] front, @NonNull byte[] base) {
+        mShown = front;
+        mBase = base;
     }
 }

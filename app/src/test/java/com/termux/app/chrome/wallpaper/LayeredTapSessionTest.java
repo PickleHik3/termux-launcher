@@ -110,4 +110,22 @@ public class LayeredTapSessionTest {
         show(session);
         assertArrayEquals(plane(HORSE), auto);
     }
+
+    @Test
+    public void tapsStandOnADepthCutWhereNoSubjectWasFound() {
+        LayeredTapSession session = new LayeredTapSession(null, W, H, new HashMap<>(),
+            new LayeredTapDraft(NONE, NONE, 0));
+        assertNull(session.found());
+        byte[] cut = plane(GRASS);
+        byte[] front = session.plan().makeOver(cut);
+        session.shown(front, cut);
+        assertArrayEquals(cut, front);
+        LayeredTapSession.Run trees = session.offer(0.5f, 0.1f);
+        assertTrue("outside the cut: the tap adds", trees.tap.add);
+        assertNull(session.finish(trees, plane(TREES)));
+        front = session.plan().makeOver(cut);
+        session.shown(front, cut);
+        assertArrayEquals(plane("1111" + "0000" + "0000" + "1111"), front);
+        assertArrayEquals("the cut is never written", plane(GRASS), cut);
+    }
 }

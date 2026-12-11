@@ -768,10 +768,13 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         boolean lock = true;
         float level = Float.NaN;
         boolean unfinished;
-        // Tap-to-choose: the automatic subject at preview size, the saved taps and every tap's object.
+        // Tap-to-choose: the subject found at preview size (null where the make found none: the
+        // size is still the front's), the saved taps and every tap's object.
         @Nullable byte[] autoPlane;
         int autoWidth;
         int autoHeight;
+        /** The objects found in the photo are saved: a tap needs no encoder run. */
+        boolean tapFeatures;
         @Nullable java.util.List<LayeredTaps.Tap> savedTaps;
         @Nullable java.util.Map<Integer, byte[]> objects;
     }
@@ -864,14 +867,16 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         return out;
     }
 
-    /** The automatic subject and every tap's object the folder holds, for the tap tool. */
+    /** The subject found (where the make found one) and every tap's object the folder holds, for the tap tool. */
     @WorkerThread
     static void readTaps(@NonNull File dir, @NonNull LayeredStore.Choices choices, @NonNull Loaded out) {
         File auto = new File(dir, LayeredStore.SUBJECT_AUTO_FILE);
         if (!auto.isFile()) auto = new File(dir, LayeredStore.SUBJECT_FILE);
         Gray gray = auto.isFile() ? gray(auto) : null;
         if (gray == null) return;
-        out.autoPlane = gray.pixels;
+        // A depth cut with no subject behind it: the front file gives the size, not a subject.
+        out.autoPlane = choices.foundSubject() ? gray.pixels : null;
+        out.tapFeatures = LayeredTapping.hasFeatures(dir);
         out.autoWidth = gray.width;
         out.autoHeight = gray.height;
         out.savedTaps = choices.taps;

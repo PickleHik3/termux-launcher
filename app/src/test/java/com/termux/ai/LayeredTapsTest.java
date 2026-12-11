@@ -220,14 +220,54 @@ public class LayeredTapsTest {
         assertNull("an empty front fills nothing: the background is the photo", io.filledWith);
     }
 
+    /** A depth map nearer to the right: cut at a half, its right half is in front. */
+    private static final byte[] NEAR_RIGHT = {0, 0, ON, ON};
+
     @Test
-    public void aDepthCutPhotoTakesNoTaps() throws IOException {
+    public void aDepthCutPhotoTakesTapsOverItsCut() throws IOException {
         PlaneIo io = new PlaneIo();
         File dir = madeDir(io);
+        io.put(new File(dir, LayeredStore.DEPTH_FILE), NEAR_RIGHT, 4, 1);
+        io.put(new File(dir, LayeredStore.SUBJECT_FILE), row(2, 3), 4, 1);
         LayeredStore.writeChoices(dir, new LayeredStore.Choices(LayeredStore.Front.DEPTH, "", 0.5f, false, true, 7L,
             true));
-        assertFalse(LayeredTapping.commitIn(dir, Collections.singletonList(new Tap(1, 0f, 0f, true)), io));
-        assertEquals(0, io.fills);
+        io.put(new File(dir, LayeredTaps.fileName(1)), row(0), 4, 1);
+        List<Tap> taps = Collections.singletonList(new Tap(1, 0f, 0f, true));
+        assertTrue(LayeredTapping.commitIn(dir, taps, io));
+        assertArrayEquals("the cut with the tapped object added", row(0, 2, 3),
+            io.planes.get(LayeredStore.SUBJECT_FILE).pixels);
+        LayeredStore.Choices saved = LayeredStore.readChoices(dir);
+        assertEquals(LayeredStore.Front.DEPTH, saved.front);
+        assertEquals(0.5f, saved.level, 0f);
+        assertEquals(taps, saved.taps);
+        assertFalse("no subject was found: none is kept", io.planes.containsKey(LayeredStore.SUBJECT_AUTO_FILE));
+        assertFalse("and there is none to go back to", LayeredTapping.commitIn(dir, Float.NaN, taps, io));
+    }
+
+    @Test
+    public void theSliderCutsASubjectPhotoAndTheSubjectFoundComesBack() throws IOException {
+        PlaneIo io = new PlaneIo();
+        File dir = madeDir(io);
+        io.put(new File(dir, LayeredStore.DEPTH_FILE), NEAR_RIGHT, 4, 1);
+        assertTrue(LayeredTapping.commitIn(dir, 0.5f, null, io));
+        assertArrayEquals("the depth cut is the front", row(2, 3), io.planes.get(LayeredStore.SUBJECT_FILE).pixels);
+        assertArrayEquals("the subject found is kept beside it", row(0, 1),
+            io.planes.get(LayeredStore.SUBJECT_AUTO_FILE).pixels);
+        LayeredStore.Choices cut = LayeredStore.readChoices(dir);
+        assertEquals(LayeredStore.Front.DEPTH, cut.front);
+        assertEquals(0.5f, cut.level, 0f);
+        assertEquals("the model that found the subject is still named", "ormbg", cut.model);
+        assertTrue(cut.foundSubject());
+        int fills = io.fills;
+        assertTrue("the same level again writes nothing", LayeredTapping.commitIn(dir, 0.5f, null, io));
+        assertEquals(fills, io.fills);
+
+        // The reset arrow: the subject found is the front again.
+        assertTrue(LayeredTapping.commitIn(dir, Float.NaN, Collections.<Tap>emptyList(), io));
+        assertArrayEquals(row(0, 1), io.planes.get(LayeredStore.SUBJECT_FILE).pixels);
+        LayeredStore.Choices back = LayeredStore.readChoices(dir);
+        assertEquals(LayeredStore.Front.SUBJECT, back.front);
+        assertTrue(Float.isNaN(back.level));
     }
 
     @Test

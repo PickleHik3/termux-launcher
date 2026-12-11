@@ -14,10 +14,10 @@ import java.util.List;
 /**
  * Tap-to-choose on a Layered photo, as pure rules on grey planes (0..255, white = front): a tap on
  * an object outside the front adds it, a tap inside the front removes the object there, and the
- * front is the automatic subject with every tap's object added or removed in the order tapped, so
- * a later remove beats an earlier add on the same pixels. The automatic mask is never changed; the
- * front is always made again from it and the taps, so undo is dropping the last tap and reset is
- * dropping them all.
+ * front is the base (the subject a model found, or the depth map cut at a level) with every tap's
+ * object added or removed in the order tapped, so a later remove beats an earlier add on the same
+ * pixels. The base is never changed; the front is always made again from it and the taps, so undo
+ * is dropping the last tap and reset is dropping them all.
  *
  * <p>Each tap's object is the decoder's mask for that point, saved beside the photo as
  * {@link #fileName}; the taps themselves are saved in the choices ({@link LayeredStore.Choices#taps}).</p>

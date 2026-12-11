@@ -172,9 +172,9 @@ final class DepthCards {
         }
 
         /**
-         * The choosing bar the card folds to from "In front ›": a line saying what a tap does,
-         * then Undo last tap, Back to the subject found and ✓ on a subject photo, or Less, the
-         * slider and More, and ✓ on a depth cut.
+         * The choosing bar the card folds to from "In front ›", the same on every photo: a line
+         * saying what a tap does (where taps can choose), then Less, the slider and More, then
+         * Undo last tap, the reset arrow and ✓.
          */
         @NonNull
         private View chooser(@NonNull Context context) {
@@ -182,6 +182,9 @@ final class DepthCards {
             chooser.setOrientation(LinearLayout.VERTICAL);
             mHint = hint(context);
             chooser.addView(mHint, matchWrap());
+            LinearLayout amount = new LinearLayout(context);
+            amount.setOrientation(LinearLayout.HORIZONTAL);
+            amount.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout bar = new LinearLayout(context);
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -191,7 +194,7 @@ final class DepthCards {
             mResetTaps = glyphButton(context, R.drawable.ic_rl_reset, R.string.layered_photo_tap_reset, mOwner::reset);
             bar.addView(mResetTaps, new LinearLayout.LayoutParams(touch, touch));
             mLess = label(context, R.string.layered_photo_less_in_front);
-            bar.addView(mLess, wrap());
+            amount.addView(mLess, wrap());
             mFront = slider(context, R.string.layered_photo_front_amount);
             mFront.setOnSeekBarChangeListener(new Slide() {
                 @Override void moved(float share) {
@@ -203,21 +206,19 @@ final class DepthCards {
                     mOwner.settle();
                 }
             });
-            bar.addView(mFront, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            amount.addView(mFront, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             mMore = label(context, R.string.layered_photo_more_in_front);
-            bar.addView(mMore, wrap());
-            View gap = new View(context);
-            bar.addView(gap, new LinearLayout.LayoutParams(0, 0, 0f));
+            amount.addView(mMore, wrap());
+            chooser.addView(amount, matchWrap());
+            // ✓ stands at the row's end, under the thumb.
+            bar.addView(new View(context), new LinearLayout.LayoutParams(0, 0, 1f));
             View done = glyphButton(context, R.drawable.ic_rl_check, R.string.depth_effects_choose_done,
                 mOwner::doneChoosing);
             bar.addView(done, new LinearLayout.LayoutParams(touch, touch));
             chooser.addView(bar, matchWrap());
-            mChooserGap = gap;
             mChooser = chooser;
             return chooser;
         }
-
-        @Nullable private View mChooserGap;
 
         /** The stage's one button: what it says is what it does. */
         private void act() {
@@ -250,21 +251,8 @@ final class DepthCards {
             setShown(mStage, !made);
             setShown(mControls, made && !choosing);
             setShown(mChooser, choosing);
-            boolean depthCut = mOwner.depthCut();
-            setShown(mUndo, choosing && !depthCut);
-            setShown(mResetTaps, choosing && !depthCut);
-            setShown(mLess, choosing && depthCut);
-            setShown(mFront, choosing && depthCut);
-            setShown(mMore, choosing && depthCut);
-            if (mChooserGap != null) {
-                // On a subject photo ✓ stands at the end; the slider fills the row on a depth cut.
-                LinearLayout.LayoutParams gap = (LinearLayout.LayoutParams) mChooserGap.getLayoutParams();
-                float weight = depthCut ? 0f : 1f;
-                if (gap.weight != weight) {
-                    gap.weight = weight;
-                    mChooserGap.setLayoutParams(gap);
-                }
-            }
+            // Undo takes back a tap: it shows only where taps can choose.
+            setShown(mUndo, choosing && mOwner.tappable());
             CharSequence text;
             int button = 0;
             switch (row.line) {
@@ -309,7 +297,6 @@ final class DepthCards {
         public void released() {
             mHead = null;
             mChooser = null;
-            mChooserGap = null;
             mUndo = null;
             mResetTaps = null;
             mLess = null;
@@ -340,8 +327,8 @@ final class DepthCards {
                 : mOwner.tapsUnavailable() ? R.string.depth_effects_taps_unavailable
                 : mOwner.tappable() ? R.string.layered_photo_tap_hint : 0;
             setText(mHint, hint);
-            boolean depthCut = mOwner.depthCut();
-            if (mFront != null && depthCut && !mFront.isPressed()) {
+            // Every photo has the slider; over the subject found its thumb rests where the depth map's own cut is.
+            if (mFront != null && !mFront.isPressed()) {
                 int progress = Math.round(LayeredMaking.sliderOf(mOwner.shownLevel()) * SLIDER_MAX);
                 if (mFront.getProgress() != progress) mFront.setProgress(progress);
             }
