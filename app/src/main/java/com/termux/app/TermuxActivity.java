@@ -38210,8 +38210,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place) {
-            return mDesktop.moveWindow(windowId, place);
+        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place, boolean whole) {
+            return whole ? mDesktop.moveBay(windowId, place) : mDesktop.moveWindow(windowId, place);
         }
         @Override public boolean joinTab(long windowId, long targetId) { return mDesktop.joinTab(windowId, targetId); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }

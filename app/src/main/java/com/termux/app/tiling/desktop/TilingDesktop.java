@@ -883,6 +883,76 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
+     * Moves the whole window (the code's bay) holding pane {@code pane} to Workspace {@code place},
+     * last in it: every pane and tab of it goes, and it keeps its split and its name there (Overview,
+     * a window taken by its title bar). The place in front stays. False for Home, the window's own
+     * Workspace, or when nothing moved; a pane outside every window moves alone.
+     */
+    public boolean moveBay(long pane, @NonNull Place place) {
+        if (mDestroyed || place.isHome()) return false;
+        Place from = mStack.placeOf(pane);
+        if (from == null || from.isHome() || from.equals(place)) return false;
+        TilingWorkspace source = mStack.workspace(from.workspaceNumber());
+        if (source == null) return false;
+        Bays.Metrics metrics = metrics();
+        Bays.State sourceState = baysOf(source, metrics);
+        int bay = sourceState.bayOf(shownTabOf(source, pane));
+        if (bay < 0) return moveWindow(pane, place);
+        Bays.Bay moving = sourceState.bays.get(bay);
+        TilingWorkspace target = mStack.workspace(place.workspaceNumber());
+        Bays.State targetState = target == null ? Bays.State.EMPTY : baysOf(target, metrics);
+        // Each pane's other tabs, read before anything moves.
+        long[] leaves = moving.windows();
+        List<List<Long>> tabs = new ArrayList<>(leaves.length);
+        for (long leaf : leaves) tabs.add(otherTabsOf(source, leaf));
+        int before = currentLevel();
+        long first = TilingStack.NO_WINDOW;
+        for (int i = 0; i < leaves.length; i++) {
+            // The Workspace is found again by the first pane moved: one emptied behind may renumber it.
+            Place to = first == TilingStack.NO_WINDOW ? place : mStack.placeOf(first);
+            if (to == null || !mStack.moveWindow(leaves[i], to)) continue;
+            if (first == TilingStack.NO_WINDOW) first = leaves[i];
+            for (long tab : tabs.get(i)) {
+                Place at = mStack.placeOf(first);
+                if (at != null && mStack.moveWindow(tab, at)) mStack.joinTab(tab, leaves[i]);
+            }
+        }
+        if (first == TilingStack.NO_WINDOW) return false;
+        Place landed = mStack.placeOf(first);
+        TilingWorkspace arrived = landed == null ? null : mStack.workspace(landed.workspaceNumber());
+        if (arrived != null) {
+            mBays.put(arrived, Bays.withBay(arrived == target ? targetState : Bays.State.EMPTY, moving));
+        }
+        if (source.windows().isEmpty()) mBays.remove(source);
+        else mBays.put(source, Bays.withoutBay(sourceState, bay));
+        afterRearrange(before);
+        return true;
+    }
+
+    /** The tab shown in front of {@code pane}'s tab group in {@code workspace}, or {@code pane} itself. */
+    private static long shownTabOf(@NonNull TilingWorkspace workspace, long pane) {
+        for (TileGroup group : workspace.groups()) {
+            if (group.mode() != TileGroup.Mode.TABS || group.windows().size() < 2) continue;
+            for (TilingWindow w : group.windows()) if (w.id() == pane) return group.active().id();
+        }
+        return pane;
+    }
+
+    /** The other tabs of {@code pane}'s tab group in {@code workspace}; empty for a pane without tabs. */
+    @NonNull
+    private static List<Long> otherTabsOf(@NonNull TilingWorkspace workspace, long pane) {
+        List<Long> others = new ArrayList<>();
+        for (TileGroup group : workspace.groups()) {
+            if (group.mode() != TileGroup.Mode.TABS) continue;
+            boolean holds = false;
+            for (TilingWindow w : group.windows()) holds |= w.id() == pane;
+            if (!holds) continue;
+            for (TilingWindow w : group.windows()) if (w.id() != pane) others.add(w.id());
+        }
+        return others;
+    }
+
+    /**
      * Moves Workspace {@code from} to number {@code to} ({@link TilingStack#moveWorkspace}) and
      * re-places the Workspaces. False when nothing moved.
      */

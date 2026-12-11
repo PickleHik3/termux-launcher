@@ -234,6 +234,8 @@ public final class OverviewDropPolicy {
         int from = model.rowOf(held);
         if (from < 0) return StackDrop.NOTHING;
         StackOverviewModel.Card target = onCard == held ? null : model.card(onCard);
+        // A pane let go over its own window's card stays: it does not join that window's lit pane.
+        if (target != null && target.holds(held)) target = null;
         if (target == null) return moveTo(model, held, from, row);
         int targetRow = model.rowOf(onCard);
         if (target.floating) return moveTo(model, held, from, targetRow);
@@ -242,6 +244,20 @@ public final class OverviewDropPolicy {
         boolean sameTabs = targetRow == from && heldCard != null && heldCard.group >= 0
             && heldCard.group == target.group && target.tabs;
         return sameTabs ? StackDrop.NOTHING : new StackDrop(StackDrop.Type.TAB, held, null, onCard);
+    }
+
+    /**
+     * What dropping the whole window holding pane {@code pane} (taken by its title bar) on row
+     * {@code row} does: it moves, its split and name kept, last in another Workspace. Never to Home,
+     * which holds Floats, not windows; nothing over its own row or none.
+     */
+    @NonNull
+    public static StackDrop windowDrop(@NonNull StackOverviewModel model, long pane, int row) {
+        int from = model.rowOf(pane);
+        StackOverviewModel.Card card = model.card(pane);
+        if (from < 0 || card == null || card.bay == null) return StackDrop.NOTHING;
+        if (row >= 0 && row < model.rows().size() && model.rows().get(row).place.isHome()) return StackDrop.NOTHING;
+        return moveTo(model, pane, from, row);
     }
 
     /** {@code held}, standing in row {@code from}, moved to row {@code to}'s place; nothing for its own row. */

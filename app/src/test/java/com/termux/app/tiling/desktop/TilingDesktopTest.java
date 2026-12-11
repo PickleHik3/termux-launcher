@@ -3315,6 +3315,34 @@ public class TilingDesktopTest {
         assertFalse("no window holds that pane any more", desktop.closeFrontBay(bays.get(0).lead));
     }
 
+    /** A window carried whole (Overview's title bar) keeps its split and its name in its new Workspace. */
+    @Test public void aWholeWindowMovesWithItsSplitAndName() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        List<com.termux.app.tiling.Bays.Shape> bays = desktop.frontBays();
+        assertEquals(2, bays.size());
+        com.termux.app.tiling.Bays.Shape split = bays.get(1);
+        assertEquals(2, split.ids.length);
+        assertTrue(desktop.renameFrontBay(split.lead, "Logs"));
+
+        assertTrue(desktop.moveBay(split.lead, Place.workspace(2)));
+        idle();
+
+        assertEquals("the other window stays", 1, desktop.frontBays().size());
+        for (long id : split.ids) assertEquals(Place.workspace(2), desktop.stack().placeOf(id));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<com.termux.app.tiling.Bays.Shape> there = desktop.frontBays();
+        assertEquals("one window, not two", 1, there.size());
+        assertEquals(2, there.get(0).ids.length);
+        assertEquals("Logs", there.get(0).name);
+        assertFalse("never to Home", desktop.moveBay(split.lead, Place.home(0)));
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

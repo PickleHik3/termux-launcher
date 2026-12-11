@@ -80,8 +80,11 @@ public final class StackOverview {
 
         /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long windowId);
-        /** Window {@code windowId} moves to {@code place}, last in it; false when nothing moved. */
-        boolean moveWindow(long windowId, @NonNull Place place);
+        /**
+         * Pane {@code windowId} moves to {@code place}, last in it; with {@code whole}, the whole
+         * window holding it, its split and name kept. False when nothing moved.
+         */
+        boolean moveWindow(long windowId, @NonNull Place place, boolean whole);
         /** Window {@code windowId} joins {@code targetId}'s tile as a tab; false when nothing changed. */
         boolean joinTab(long windowId, long targetId);
         /** Focuses window {@code windowId}, going to its place. */
@@ -569,12 +572,30 @@ public final class StackOverview {
             OverviewDropPolicy.StackDrop drop =
                 OverviewDropPolicy.stackDrop(now, windowId, shown.rowIn(now, row), onCard);
             if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
-                mHost.moveWindow(drop.windowId, drop.place);
+                mHost.moveWindow(drop.windowId, drop.place, false);
             } else if (drop.type == OverviewDropPolicy.StackDrop.Type.TAB) {
                 mHost.joinTab(drop.windowId, drop.targetId);
             }
             // Read again either way: what Overview shows may be stale even when nothing moved.
             rebuild();
+        }
+
+        @Override public void onDropWindow(long pane, int row) {
+            StackOverviewModel shown = mModel;
+            if (shown == null) return;
+            StackOverviewModel now = read();
+            OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.windowDrop(now, pane, shown.rowIn(now, row));
+            if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
+                mHost.moveWindow(drop.windowId, drop.place, true);
+            }
+            rebuild();
+        }
+
+        @NonNull @Override
+        public OverviewDropPolicy.StackDrop judgeWindow(long pane, int row) {
+            StackOverviewModel model = mModel;
+            return model == null ? OverviewDropPolicy.StackDrop.NOTHING
+                : OverviewDropPolicy.windowDrop(model, pane, row);
         }
 
         @NonNull @Override

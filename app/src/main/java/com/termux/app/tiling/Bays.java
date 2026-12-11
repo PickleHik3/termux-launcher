@@ -793,6 +793,31 @@ public final class Bays {
         return split.with(replaceLeaf(split.first, id, with), replaceLeaf(split.second, id, with));
     }
 
+    /**
+     * {@code state} with bay {@code index} taken out whole, its tree and name intact (a window moving
+     * to another Workspace, {@link #withBay}); {@code state} when there is no such bay.
+     */
+    @NonNull
+    public static State withoutBay(@NonNull State state, int index) {
+        if (index < 0 || index >= state.bays.size()) return state;
+        List<Bay> bays = new ArrayList<>(state.bays);
+        Bay gone = bays.remove(index);
+        long focused = state.focused;
+        for (long id : gone.windows()) if (id == focused) focused = NONE;
+        return state.derive(bays, focused, Math.min(state.first, Math.max(0, bays.size() - 1)));
+    }
+
+    /** {@code state} with {@code bay} added last, as it stood elsewhere; it takes the focus. */
+    @NonNull
+    public static State withBay(@NonNull State state, @NonNull Bay bay) {
+        List<Bay> bays = new ArrayList<>(state.bays);
+        bays.add(bay);
+        long[] ids = bay.windows();
+        long lead = bay.recent.length > 0 ? bay.recent[0] : ids.length > 0 ? ids[0] : NONE;
+        State next = state.derive(bays, state.focused, state.first);
+        return lead == NONE ? next : focus(next, lead);
+    }
+
     /** {@code state} without window {@code id}: its neighbour takes its space; an empty bay goes. */
     @NonNull
     public static State remove(@NonNull State state, long id) {
