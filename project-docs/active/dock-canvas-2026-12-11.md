@@ -15,7 +15,9 @@ precise. There is no grid across: Cells, Rows and Row height go.
   items, and a smaller item beside a bigger one fills the row. A corner dragged down snaps from row
   to row. An empty row is a standard item tall.
 - **Air.** No two items touch: every item is drawn 1.5 dp in from each side of its place, so
-  neighbours stand 3 dp apart.
+  neighbours stand 3 dp apart. At the card's sides the card's own padding is the air, so an item
+  starting a line keeps the side padding it always had (and the Workspaces capsule stays as far
+  from the side as from the top). A reading's own edge counts the air, so it keeps its room.
 - **The Dock's height** changes by whole rows through the grip on its top edge, up to the amber cap
   line (about a third of the screen, set on pong). A row is removed only when it is empty.
 - **The top bar** is one row, as tall as its tallest item's least height, 32 dp up to 91 dp
@@ -53,6 +55,11 @@ grid had, so every saved layout stays valid.
 
 ## The saved form (format 4)
 
+terl.conf as a user-facing file is parked (developer, 12-11): no work on its import, export or old
+files. The form below is what the Dock's store keeps; its settings lines still exist but get no
+further care.
+
+
 ```
 bar.terminal.row.2      = esc tab ctrl+c . left down up right . enter
 bar.home.row.1          = apps*66.67%x2 search*16.67%
@@ -60,7 +67,8 @@ bar.home.row.1.line.2   = .*83.33% menu*16.67%
 bar.terminal.top        = chip*16.67% marks*25% .*25% cpu*16.67% battery*16.67%
 ```
 
-- No `.cells` and no `.row_height` lines.
+- No `.cells` and no `.row_height` lines. A layout with no rows writes `keyboard = follows`, so an
+  emptied Dock is kept empty rather than read as missing.
 - `name*W%` gives a width as a percent of the line, at most two decimals (`xH` after it a height in
   rows, as before); `.*W%` is empty room. Tokens without a width share the room the widths leave,
   equally, so a hand-written `esc tab ctrl+c` fills its line. The writer leaves the widths out when
