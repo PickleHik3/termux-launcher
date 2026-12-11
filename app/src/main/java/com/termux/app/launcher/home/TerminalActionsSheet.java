@@ -26,7 +26,7 @@ public final class TerminalActionsSheet {
         SHARE_TRANSCRIPT(0, R.string.action_share_transcript, R.drawable.ic_symbol_share),
         RESET(0, R.string.action_reset_terminal, R.drawable.ic_symbol_restart),
         KILL_PROCESS(0, R.string.action_kill_process, R.drawable.ic_symbol_stop),
-        APPEARANCE(1, R.string.action_wallpaper_style, R.drawable.ic_symbol_palette),
+        APPEARANCE(1, R.string.home_hold_menu_edit, R.drawable.ic_symbol_palette),
         /** Opens the wallpaper picker, with or without a Home page. */
         SET_WALLPAPER(1, R.string.home_actions_wallpaper, R.drawable.ic_symbol_wallpaper),
         /** Shows or hides the wallpaper behind the terminal. */
