@@ -1410,8 +1410,8 @@ final class DockEditorOverlay extends View {
             }
             case MotionEvent.ACTION_UP: {
                 if (mDrag == Drag.GRIP) {
-                    // A tap on the grip adds a row; a drag has already done its steps.
-                    if (!mDragging) mController.stepRows(1);
+                    // A drag has done its steps as it went; a tap does nothing (one meant for the
+                    // card's edge must not add a row).
                     resetTouch();
                     invalidate();
                     return true;

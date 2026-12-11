@@ -18,8 +18,8 @@
     <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
     <!-- The context row with something selected. -->
-    <!-- An item's width as a share of the Dock's width, e.g. "30% of the width". -->
-    <string name="dock_editor_width_share">%d%% of the width</string>
+    <!-- An item's width as a share of the Dock's width, beside the label Width: "30%". -->
+    <string name="dock_editor_width_share">%d%%</string>
     <plurals name="dock_editor_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
