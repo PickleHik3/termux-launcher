@@ -44067,7 +44067,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             close.run();
             return;
         }
-        String title = com.termux.app.statusbar.WindowControlRouter.closeAskName(info.processName,
+        String title = com.termux.app.statusbar.WindowControlRouter.closeAskName(glyphProcessFor(info),
             session.getTitle());
         confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)

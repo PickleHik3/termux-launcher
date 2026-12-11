@@ -4955,8 +4955,8 @@ public final class EditModeController {
      * MiniatureGeometry.Pose#cardTop(MiniatureGeometry.Room, int, int)}; 0 when no field in a card
      * has focus. The card's chrome around the outermost scroll holding the field plus everything
      * that scroll holds; not the scroll's bottom padding, which keeps the navigation bar clear at rest and none
-     * above a keyboard. The Layout tab's table filters as it is searched, so it counts as too tall
-     * and keeps all the room: its search does not move as the results narrow.
+     * above a keyboard. The Layout tab's table filters as it is searched, so its search counts as
+     * too tall and keeps all the room: it does not move as the results narrow.
      */
     private int focusedCardWholePx(@NonNull FrameLayout overlay) {
         View focus = overlay.findFocus();
@@ -4968,7 +4968,8 @@ public final class EditModeController {
             if (card instanceof ScrollView) scroll = (ScrollView) card;
         }
         if (card.getParent() != overlay) return 0;
-        if (card == mShelfCard) return Integer.MAX_VALUE;
+        // The table's search, not the selected item's form in the strip over it (that stands whole).
+        if (scroll != null && scroll == mShelfScroll) return Integer.MAX_VALUE;
         if (scroll == null) scroll = firstScroll(card);
         if (scroll == null || scroll.getChildCount() == 0) return 0;
         return card.getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getChildAt(0).getHeight();
@@ -5039,6 +5040,13 @@ public final class EditModeController {
     @androidx.annotation.VisibleForTesting
     boolean sheetRaised() {
         return mSheetRaised;
+    }
+
+    /** The room as last placed, for a test; null before the first layout. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    MiniatureGeometry.Room room() {
+        return mRoom;
     }
 
     /** The screen as last placed, for a test; null before the first layout. */
