@@ -39,4 +39,14 @@ public class PushedEdgeTest {
         assertFalse(PushedEdge.fits(50f, PushedEdge.LEFT | PushedEdge.RIGHT, 14f));
         assertFalse(PushedEdge.fits(500f, PushedEdge.NONE, 14f));
     }
+
+    /** A push that moves the cut edge without a new side still redraws the mark there (review 2026-12-12). */
+    @Test
+    public void theMarkIsDrawnAgainWheneverTheCutEdgeMoves() {
+        org.junit.Assert.assertTrue("a side newly cut", PushedEdge.redraws(PushedEdge.NONE, PushedEdge.LEFT, false));
+        org.junit.Assert.assertTrue("the same side, the edge moved", PushedEdge.redraws(PushedEdge.LEFT, PushedEdge.LEFT, true));
+        org.junit.Assert.assertTrue("no longer cut", PushedEdge.redraws(PushedEdge.RIGHT, PushedEdge.NONE, false));
+        org.junit.Assert.assertFalse("nothing changed", PushedEdge.redraws(PushedEdge.LEFT, PushedEdge.LEFT, false));
+        org.junit.Assert.assertFalse("uncut, moving: nothing to draw", PushedEdge.redraws(PushedEdge.NONE, PushedEdge.NONE, true));
+    }
 }

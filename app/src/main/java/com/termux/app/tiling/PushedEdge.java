@@ -36,4 +36,13 @@ public final class PushedEdge {
         int n = ((sides & LEFT) != 0 ? 1 : 0) + ((sides & RIGHT) != 0 ? 1 : 0);
         return n > 0 && visibleWidth >= n * featherPx * 2f;
     }
+
+    /**
+     * Whether the frame draws its mark again: when the cut sides change, or a side stays cut and
+     * the visible edge moved under it ({@code edgeMoved}), as it does through a gap drag or the
+     * keyboard rising, which move the frame without drawing it.
+     */
+    public static boolean redraws(int was, int now, boolean edgeMoved) {
+        return was != now || (now != NONE && edgeMoved);
+    }
 }

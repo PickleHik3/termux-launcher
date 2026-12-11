@@ -4211,6 +4211,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
+            mSurfaceKnown = false;
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
@@ -4830,7 +4831,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Which sides a push has cut under the bay's edge ({@link PushedEdge}); read by the draw. */
         private int mCutSides = PushedEdge.NONE;
+        /** The clip the mark was last drawn against: a push that moves the edge redraws it there. */
+        @NonNull private final Rect mCutClip = new Rect();
         @NonNull private final PushedEdgePainter mCutPainter = new PushedEdgePainter();
+        /** The theme's surface colour, taken as the ground is worn so a draw looks nothing up. */
+        private int mSurfaceColour;
+        private boolean mSurfaceKnown;
 
         /**
          * The mark of a window a push slid past its bay's edge, over each cut side: a short fade
@@ -4840,12 +4846,36 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void drawPushedEdge(@NonNull Canvas canvas) {
             int sides = mCutSides;
             if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
-            int ground = dragGroundColour();
-            if (Color.alpha(ground) == 0) ground = com.google.android.material.color.MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorSurface, Color.BLACK);
-            int ink = com.google.android.material.color.MaterialColors.getColor(this,
-                com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
+            int ground = cutGroundColour();
+            // The ink reads on the ground it sits on: a shell's palette, not the launcher's theme, decides it.
+            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.5
+                ? Color.BLACK : Color.WHITE;
             mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
+        }
+
+        /**
+         * The ground the cut mark fades into: a shell's own palette background, else the look's
+         * tinted surface. Reads no theme attribute (the surface is taken as the ground is worn).
+         */
+        private int cutGroundColour() {
+            if (mGround == GROUND_SHELL) {
+                View pane = getChildCount() > 0 ? getChildAt(0) : null;
+                Drawable ground = pane == null ? null : pane.getBackground();
+                if (ground instanceof android.graphics.drawable.ColorDrawable) {
+                    int colour = ((android.graphics.drawable.ColorDrawable) ground).getColor();
+                    if (Color.alpha(colour) != 0) return colour;
+                }
+            }
+            return mLook.groundColour(surfaceColour());
+        }
+
+        private int surfaceColour() {
+            if (!mSurfaceKnown) {
+                mSurfaceColour = com.google.android.material.color.MaterialColors.getColor(this,
+                    com.google.android.material.R.attr.colorSurface, Color.BLACK);
+                mSurfaceKnown = true;
+            }
+            return mSurfaceColour;
         }
 
         /** The frame tucks under its bay's edges ({@code bay}), wherever a push moves it. */
@@ -4884,8 +4914,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (!mClip.intersect(mCover)) mClip.setEmpty();
                 any = true;
             }
-            if (cut != mCutSides) {
+            // The mark stands at the clip's edge: redraw it when the side changes or a push moves the edge.
+            if (PushedEdge.redraws(mCutSides, cut, !mClip.equals(mCutClip))) {
                 mCutSides = cut;
+                mCutClip.set(mClip);
                 invalidate();
             }
             if (!any) {
