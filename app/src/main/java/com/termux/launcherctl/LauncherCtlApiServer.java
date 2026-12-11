@@ -5172,7 +5172,7 @@ public class LauncherCtlApiServer {
             if (front != null) reply.put("frontPercentBefore", front[0]).put("frontPercentAfter", front[1]);
         } else if (!reply.has("message") || reply.optString("message").isEmpty()) {
             reply.put("message", LayeredTapping.CODE_NOT_TAPPABLE.equals(outcome.code)
-                ? "That Layered photo is not made, or its front is not a subject." : "The tap did not work.");
+                ? "That Layered photo is not made." : "The tap did not work.");
         }
         if (outPath.isEmpty()) {
             //noinspection ResultOfMethodCallIgnored

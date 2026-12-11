@@ -319,7 +319,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     private int mFrontGen;
     @Nullable private LayeredTapSession mTapSession;
     private boolean mTapsLoading;
-    /** The tap tool's planes were read for this photo, whatever came of it: they are not asked for again. */
+    /** The tap tool's planes were read for this photo and it has the slider alone: they are not asked for again. */
     private boolean mTapsRead;
     /** A plain reason for the last tap that found nothing, or 0. */
     private int mTapFailure;
@@ -1608,7 +1608,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 // Read for another visit or another photo: not this front's.
                 if (visit != mVisit || gen != mFrontGen) return;
                 mTapsLoading = false;
-                mTapsRead = true;
                 boolean found = foundSubject();
                 if (read == null || read.objects == null || (found && read.autoPlane == null)) {
                     // A subject was found but cannot be read: a tap has nothing to stand on. Say so
@@ -1623,7 +1622,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                     return;
                 }
                 // Over a depth cut with no subject behind it, taps need the objects the make found.
+                // This answer stands for the visit; a read that failed is asked for again.
                 if (read.autoPlane == null && !read.tapFeatures) {
+                    mTapsRead = true;
                     mDepthCard.refresh();
                     return;
                 }
@@ -1697,7 +1698,13 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             wanted = Float.isNaN(now.level) || now.defaultLevel() ? mDefaultLevel : now.level;
             if (Float.isNaN(wanted)) return;
         } else if (found == null) {
-            // The subject found is not read (yet): the load makes the front when it lands.
+            // The subject found is not read (yet): the load makes the front when it lands. Where it
+            // cannot be read and the folder's own front is that subject, the screen goes back to it
+            // (the reset arrow after a slide), with no outline to draw.
+            if (!mTapsLoading && folder.front == LayeredStore.Front.SUBJECT && folder.taps.equals(now.taps)) {
+                ++mFrontSeq;
+                showFront(null, null);
+            }
             return;
         }
         final float level = wanted;
@@ -1974,7 +1981,17 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 DepthDraft.Values now = mDraft.now();
                 if (found != null && now != null) change(now.withTaps(session.draft().taps()));
                 mDepthCard.refresh();
-                if (next != null) runTap(id, session, session.start(next.x, next.y));
+                if (next == null) return;
+                // The tap that waited: on what a tap changed (this one's object included) it takes
+                // that tap back; anywhere else it runs.
+                LayeredTapSession.Run after = session.next(next);
+                if (after != null) {
+                    runTap(id, session, after);
+                    return;
+                }
+                DepthDraft.Values latest = mDraft.now();
+                if (latest != null) change(latest.withTaps(session.draft().taps()));
+                mDepthCard.refresh();
             });
         });
     }

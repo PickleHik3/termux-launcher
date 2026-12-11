@@ -245,6 +245,20 @@ public class LayeredTapsTest {
     }
 
     @Test
+    public void anOlderCutWithNoSavedLevelTakesTapsAtTheMapsOwnCut() throws IOException {
+        PlaneIo io = new PlaneIo();
+        File dir = madeDir(io);
+        io.put(new File(dir, LayeredStore.DEPTH_FILE), NEAR_RIGHT, 4, 1);
+        io.put(new File(dir, LayeredStore.SUBJECT_FILE), row(2, 3), 4, 1);
+        LayeredStore.writeChoices(dir, new LayeredStore.Choices(LayeredStore.Front.DEPTH, "", Float.NaN, false, true,
+            7L, true));
+        io.put(new File(dir, LayeredTaps.fileName(1)), row(0), 4, 1);
+        assertTrue(LayeredTapping.commitIn(dir, Collections.singletonList(new Tap(1, 0f, 0f, true)), io));
+        assertArrayEquals(row(0, 2, 3), io.planes.get(LayeredStore.SUBJECT_FILE).pixels);
+        assertEquals(LayeredRecut.defaultLevel(NEAR_RIGHT), LayeredStore.readChoices(dir).level, 0f);
+    }
+
+    @Test
     public void theSliderCutsASubjectPhotoAndTheSubjectFoundComesBack() throws IOException {
         PlaneIo io = new PlaneIo();
         File dir = madeDir(io);

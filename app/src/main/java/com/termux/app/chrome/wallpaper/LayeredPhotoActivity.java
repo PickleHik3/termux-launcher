@@ -632,7 +632,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             ? draft.taps() : null;
         Boolean lock = mLockDraft;
         WORKER.execute(() -> {
-            boolean ok = Float.isNaN(level) || LayeredRecut.commit(app, id, level);
+            // This screen's slider shows the plain cut, so that is what it writes: taps chosen over the
+            // cut in edit mode go with the cut they stood on.
+            boolean ok = Float.isNaN(level)
+                || LayeredTapping.commit(app, id, level, java.util.Collections.<LayeredTaps.Tap>emptyList());
             // The front made again from the automatic subject and the taps, before the clock is saved.
             if (ok && taps != null) ok = LayeredTapping.commit(app, id, taps);
             // The clock is saved with the wallpaper before it is set, so the set draws it.
@@ -1029,7 +1032,15 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         LayeredTapDraft.Point next = session.finish(run, object);
         if (object != null) combine();
         render();
-        if (next != null) runTap(session, session.start(next.x, next.y));
+        if (next == null) return;
+        // The tap that waited takes back what a tap changed, this one's object included; else it runs.
+        LayeredTapSession.Run after = session.next(next);
+        if (after != null) {
+            runTap(session, after);
+        } else {
+            combine();
+            render();
+        }
     }
 
     @StringRes

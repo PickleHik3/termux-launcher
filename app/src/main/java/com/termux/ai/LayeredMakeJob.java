@@ -389,13 +389,13 @@ final class LayeredMakeJob {
         finishDone(new Summary(made, stepMs));
     }
 
-    /**
-     * The subject step: the model's mask, or the depth cut where there is no model. Returns the
-     * choices, or null after ending the make (failed or cancelled).
-     */
     /** This run's subject model gave an undecided mask: the front is a depth cut, and taps still work. */
     private boolean undecidedSubject;
 
+    /**
+     * The subject step: the model's mask, or the depth cut where there is no model or the model
+     * was undecided. Returns the choices, or null after ending the make (failed or cancelled).
+     */
     @Nullable
     private Choices findFront(@NonNull Step step, @NonNull File photo, @NonNull File depthFile,
                               @NonNull File subjectFile) {

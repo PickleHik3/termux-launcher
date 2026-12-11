@@ -315,6 +315,14 @@ public final class LayeredTapping {
         List<LayeredTaps.Tap> taps = askedTaps == null ? choices.taps : askedTaps;
         boolean wasCut = choices.front == LayeredStore.Front.DEPTH;
         float level = asked == KEEP_BASE ? (wasCut ? choices.level : Float.NaN) : asked;
+        if (asked == KEEP_BASE && wasCut && Float.isNaN(level)) {
+            // An older depth cut saved no level: it was cut where the depth map's own cut is.
+            try {
+                level = LayeredRecut.defaultLevel(io.readGray(new File(dir, LayeredStore.DEPTH_FILE)).pixels);
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                return false;
+            }
+        }
         boolean cut = !Float.isNaN(level);
         if (cut) level = Math.max(0f, Math.min(1f, level));
         // The subject found is the base only where the make found one.

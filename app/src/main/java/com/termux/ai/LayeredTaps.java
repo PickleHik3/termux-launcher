@@ -133,6 +133,18 @@ public final class LayeredTaps {
         return -1;
     }
 
+    /**
+     * True when {@code (x, y)} (0..1) is in the front {@link #combine} makes of {@code base} and the
+     * taps, read at that one place: what a new tap there does, without making the front.
+     */
+    public static boolean frontAt(@NonNull byte[] base, int w, int h, @NonNull List<Tap> taps,
+                                  @NonNull List<byte[]> objects, float x, float y) {
+        if (w <= 0 || h <= 0 || base.length < w * h) return false;
+        int px = Math.min(w - 1, Math.max(0, (int) (unit(x) * w)));
+        int py = Math.min(h - 1, Math.max(0, (int) (unit(y) * h)));
+        return valueAt(base, taps, objects, Math.min(taps.size(), objects.size()), py * w + px, -1) >= FRONT;
+    }
+
     /** {@link #combine}'s value at one pixel, leaving tap {@code skip} out (-1: none). */
     private static int valueAt(@NonNull byte[] base, @NonNull List<Tap> taps, @NonNull List<byte[]> objects,
                                int count, int at, int skip) {

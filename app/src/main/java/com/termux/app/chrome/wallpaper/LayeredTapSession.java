@@ -99,7 +99,7 @@ final class LayeredTapSession {
 
     /**
      * A tap at {@code (x, y)} (0..1): the run to start now, or null when one runs (this one waits).
-     * Whether it adds or removes is read from the front as last shown.
+     * Whether it adds or removes is read from the front as the taps stand.
      */
     @Nullable
     Run offer(float x, float y) {
@@ -109,9 +109,35 @@ final class LayeredTapSession {
     /** Starts the waiting point {@link #finish} handed back. */
     @NonNull
     Run start(float x, float y) {
-        byte[] front = mShown != null ? mShown : mBase;
-        boolean add = front == null || !LayeredTaps.inFront(front, mWidth, mHeight, x, y);
-        return new Run(new LayeredTaps.Tap(mDraft.takeId(), x, y, add));
+        return new Run(new LayeredTaps.Tap(mDraft.takeId(), x, y, !inFront(x, y)));
+    }
+
+    /**
+     * Whether {@code (x, y)} is in front as the taps stand now, read from the base and the taps
+     * themselves: a tap that waited behind another is judged with that one's object in, before the
+     * screen has shown it. The front last shown answers while no base is known.
+     */
+    private boolean inFront(float x, float y) {
+        byte[] base = mBase;
+        if (base == null) return mShown != null && LayeredTaps.inFront(mShown, mWidth, mHeight, x, y);
+        List<LayeredTaps.Tap> taps = mDraft.taps();
+        List<byte[]> objects = new ArrayList<>(taps.size());
+        for (LayeredTaps.Tap tap : taps) objects.add(mObjects.get(tap.id));
+        return LayeredTaps.frontAt(base, mWidth, mHeight, taps, objects, x, y);
+    }
+
+    /**
+     * The waiting point {@link #finish} handed back: the run to start for it, or null when it
+     * landed on what a tap changed (the tap just finished included) and took that tap back instead.
+     */
+    @Nullable
+    Run next(@NonNull LayeredTapDraft.Point point) {
+        if (takeBack(point.x, point.y)) {
+            // Nothing runs for it: the draft is told its turn is over.
+            mDraft.finished(null);
+            return null;
+        }
+        return start(point.x, point.y);
     }
 
     /**

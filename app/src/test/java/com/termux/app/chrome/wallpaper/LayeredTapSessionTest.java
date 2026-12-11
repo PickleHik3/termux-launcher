@@ -154,4 +154,37 @@ public class LayeredTapSessionTest {
         assertTrue(session.takeBack(0.1f, 0.1f));
         assertArrayEquals("the cut is never written", plane(GRASS), cut);
     }
+
+    @Test
+    public void aTapThatWaitedOnTheObjectBeingAddedTakesItBackInsteadOfAddingItAgain() {
+        LayeredTapSession session = session();
+        show(session);
+        LayeredTapSession.Run trees = session.offer(0.5f, 0.1f);
+        assertNotNull(trees);
+        assertNull("the second tap waits behind the first", session.offer(0.9f, 0.1f));
+        LayeredTapDraft.Point waiting = session.finish(trees, plane(TREES));
+        assertNotNull(waiting);
+        // The screen has not shown the treeline yet: the waiting tap is still judged with it in.
+        assertNull("it takes the treeline back; nothing runs", session.next(waiting));
+        assertTrue(session.draft().taps().isEmpty());
+        assertFalse(session.draft().running());
+        assertArrayEquals(plane(HORSE), show(session));
+
+        // A waiting tap somewhere else runs.
+        LayeredTapSession.Run again = session.offer(0.5f, 0.1f);
+        assertNull(session.offer(0.4f, 0.4f));
+        LayeredTapDraft.Point horse = session.finish(again, plane(TREES));
+        LayeredTapSession.Run removes = session.next(horse);
+        assertNotNull(removes);
+        assertFalse("on the horse, in front from the start: it removes", removes.tap.add);
+        assertNull(session.finish(removes, plane(HORSE)));
+
+        // Whether a tap adds is read from the taps as they stand, not from a screen that is behind:
+        // the treeline was just taken back, and the front showing it has not been made over yet.
+        show(session);
+        assertTrue(session.takeBack(0.9f, 0.1f));
+        LayeredTapSession.Run back = session.offer(0.5f, 0.1f);
+        assertNotNull(back);
+        assertTrue("the treeline is out again: a tap on it adds", back.tap.add);
+    }
 }
