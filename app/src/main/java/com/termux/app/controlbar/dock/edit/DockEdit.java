@@ -312,9 +312,9 @@ public final class DockEdit {
     }
 
     /**
-     * {@link #addAt} for an item {@code width} units wide: its first unit at the spot's, held inside
-     * the free room around it and as wide as that room allows down to the item's least; refused on
-     * a taken unit.
+     * {@link #addAt} for an item {@code width} units wide: centred on the spot's unit (the place a tap
+     * on free room names), held inside the free room around it and as wide as that room allows down
+     * to the item's least; refused on a taken unit.
      */
     @NonNull
     public static Result addItemAt(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, @NonNull Spot at,
@@ -339,7 +339,7 @@ public final class DockEdit {
         }
         int fit = Math.min(width, to - from);
         if (fit < leastWidth(template)) return Result.refused(DockRefusal.NO_ROOM_THERE);
-        int first = Math.max(from, Math.min(at.first, to - fit));
+        int first = Math.max(from, Math.min(at.first - fit / 2, to - fit));
         DockItem placed = template.withFirst(first).withWidth(fit).withLine(at.line);
         List<DockItem> next = new ArrayList<>(items);
         next.add(placed);
