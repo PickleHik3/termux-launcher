@@ -2,30 +2,25 @@
 
 The pong round on staging 08f6d9c98 (results in `project-docs/device-checks.md`, Dock group)
 found two failures and a set of smaller faults. This plan names each cause as far as the code
-shows it, the fix, its test, and the questions only the developer can answer. All of it is
+shows it, the fix, its test, and the developer's decisions. All of it is
 channel-only work: branches from `v2-redesign`, in worktrees, reviewed with `pre-merge-review`.
 
-## Questions for the developer
+## Decisions (the developer, 2026-12-11)
 
-1. **Lifting the thumb off the A–Z letters.** The feat/az-item check says release opens the
-   first app of the letter. The code opens an app only when the thumb has moved onto the fan's
-   icons (`AzEngine.java:264-279`); "first app" exists only for TalkBack's double tap
-   (`openFirstAppOf`, `AzEngine.java:850`). Which is wanted: release on a letter opens its first
-   app, or the fan stays open for a pick?
-2. **Status ink in light theme over dark glass.** When the theme's dark ink fails on the glass,
-   the ink is lightened only until it reaches the contrast floor (`OnGlass.resolveBare`, tone
-   walk, `OnGlass.java:739`): 4.5:1 measured on pong, against 9.3:1 for dark theme's white. Should
-   an ink that has to cross to the pale side go all the way to the pale pole, as dark theme's
-   does?
-3. **Top-row pin size.** Pins on the top row are 31 dp: the row's 36 dp slot minus 4 dp of air
-   caps the 40 dp preset (`DockLayoutPolicy.java:541-547, 902-906`). Is 31 dp right for the top
-   row, or should the top row grow when it holds pins?
-4. **Prism.** Three looks under Prism: Workspace windows clear enough that the wallpaper's clock
-   reads through terminal text; the Close-pane confirm drawn as a solid card; the pin hold menu
-   letting the clock's digits show behind its rows. Which of these are intended?
+1. **Lifting the thumb off the A–Z letters cancels.** Nothing opens unless the thumb slid onto an
+   app icon in the fan. The code already does this (`AzEngine.java:264-279`); the feat/az-item
+   check that said release opens the first app was wrong and is corrected.
+2. **Ink that has to cross to the pale side goes to the pale pole**, as dark theme's white does
+   (slice 4).
+3. **The top row never grows in height.** Pins on it stay at what its slot allows (31 dp on
+   pong); the pins-top check is corrected.
+4. **Prism is clear glass with very dramatic light effects:** a little Opacity and Blur, and
+   corners that bend what is behind them dramatically. What pong showed (windows clear enough to
+   read the wallpaper's clock through terminal text, a solid Close-pane confirm, a hold menu the
+   clock shows through) is not intended (slice 5).
 
-Left as it is unless the developer says otherwise: Done counts 2 after holding the keyboard
-button twice (the journal's steps, `EditModeController.refreshOneBar`).
+Left as it is: Done counts 2 after holding the keyboard button twice (the journal's steps,
+`EditModeController.refreshOneBar`).
 
 ## Slice 1 · The A–Z item fans its apps (failure)
 
@@ -47,7 +42,8 @@ or not-ready catalogue (`AzEngine.java:305, 316-328`), zero row size or no overl
    It names the failing branch; no pong round is needed for that.
 2. Make the index enabled whenever the Dock holds the A–Z item (`AzEdgeMigration.placeOf` is not
    `OFF`) and its view is the engine's row, through the arrangement so the two cannot disagree.
-3. Release follows the answer to question 1.
+3. Release stays as it is: over an app icon it opens that app, anywhere else it cancels. The test
+   holds both.
 
 **Also in this slice (fix/az-fan-spread faults).**
 - Letters pushed past the item's left end fade while drawn over the Dock's rounded corner:
@@ -125,15 +121,31 @@ Each is small; one branch, one commit each.
 
 ## Slice 4 · Light ink on dark glass
 
-Follows question 2. If yes: in `OnGlass.resolveBare`, when the toned ink has crossed to the other
-side of the face, take that side's pole (`mostLegibleInk`) instead of the first tone that clears
-the floor. Test in `OnGlassTest`: dark theme ink on a dark face resolves to the pale pole, and a
-face where the theme ink already reads keeps it.
+In `OnGlass.resolveBare`, when the theme's ink fails on the face and the tone walk crosses to the
+other side, take that side's pole (`mostLegibleInk`) instead of the first tone that clears the
+floor. Test in `OnGlassTest`: dark theme ink on a dark face resolves to the pale pole; a face the
+theme ink already reads on keeps it. Check every band that resolves through `resolveBare`
+(status, Dock, popups) rather than only the status row.
+
+## Slice 5 · Prism as clear glass with dramatic light
+
+Prism ships at Opacity 4 %, Blur 0, the deepest bend and full shine (`TerlLooks.java:50`).
+1. Give it a little Opacity and Blur, so a window's terminal text stands on glass rather than
+   on the wallpaper's clock: start from Clear's blur stop and about 10 % Opacity, and tune on pong.
+   Keep `PRISM_FLOOR_SHARE` at 0 (the floors do not lift it).
+2. Popups follow it: under a Look with no Blur a popup is only the Look's fill over what is beneath
+   (`PopupGlassPolicy`), which is why the hold menu showed the clock. With Blur it blurs.
+3. The Close-pane confirm draws a solid card under Prism; it should wear the Look's glass like the
+   other confirms. Find where that dialog's background is chosen.
+4. Corners: the bend is already the deepest `GlassMaterial.bendForDepth` gives. Look on pong
+   whether the corners visibly bend what is behind them; if not, the bend's reach at a corner is
+   the thing to raise, not the shine.
+Shipped defaults are pinned for existing installs: changing a Look's numbers changes it for
+everyone who picks Prism, which is what is wanted, but say so in the commit.
 
 ## Order and checks
 
-Slices 1 and 2 first, in parallel worktrees (they touch different files); 3 after them; 4 once
-question 2 is answered. Each runs its touched tests and `scripts/contract-tests.sh`. One staging
+Slices 1, 2 and 5 first, in parallel worktrees (they touch different files); 3 and 4 after them. Each runs its touched tests and `scripts/contract-tests.sh`. One staging
 build on pong at the end for every slice together. The re-checks are the owed clauses already
 written into the device-checks items: feat/az-item (4), fix/az-fan-spread (3), feat/dock-metrics
-(4), and the editor findings under feat/dock-one-editor and feat/dock-one-list.
+(4), the Prism look on Home and in a Workspace, and the editor findings under feat/dock-one-editor and feat/dock-one-list.
