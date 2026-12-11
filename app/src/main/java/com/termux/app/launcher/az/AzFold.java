@@ -25,35 +25,59 @@ public final class AzFold {
     /** Letters either side of the thumb that are fanned to the full pitch. */
     public static final float FAN_RADIUS = 2f;
 
-    /** Slots past the fan over which the fan lets go of the letters (and of their shift). */
-    public static final float FAN_FALLOFF = 3f;
+    /**
+     * Slots past the fan's radius over which a hidden letter fades back out ({@link #reveal}):
+     * short, so a letter shows only where the lens has parted it from its neighbours.
+     */
+    public static final float FAN_FALLOFF = 1.5f;
 
     /**
-     * The most the fan stretches the steps between glyphs. Twice would put the glyph under the
-     * finger on the edge of its own touch range (it moves by gain - 1 of its distance from the
-     * finger, at most half a step); a little under keeps it inside.
+     * The most the fan magnifies the letters under the thumb: enough that those of a three-cell
+     * item part to the pitch that reads.
      */
-    public static final float MAX_FAN_GAIN = 1.9f;
+    public static final float MAX_FAN_GAIN = 3.5f;
+
+    /** The gap, in pitches, from which a folded letter the fan reaches shows whole. */
+    public static final float PARTED = 0.8f;
+    /** The gap, in pitches, under which a folded letter stays hidden. */
+    static final float UNPARTED = 0.5f;
 
     private AzFold() {}
 
     /**
-     * The fan's move of a glyph {@code offset} steps from the finger, in glyph steps: {@code gain - 1}
-     * times the offset inside the fan's radius, falling to nothing over the fall-off. Sloped gently
-     * enough (never past one step in {@code gain - 1} radii of fall-off) that glyph order holds.
+     * The fan as a lens on the track: a glyph {@code xPx} from the finger at rest is drawn
+     * {@code lens(xPx)} from it. Inside {@code radiusPx} distances grow by {@code gain}; over the
+     * next {@code radiusPx} the growth eases back to none, and past that a glyph only moves out by
+     * what the lens added. One increasing function of the resting distance, so order holds, the
+     * glyph nearest the finger stays nearest, and nothing past the lens is squeezed: the far glyphs
+     * move out, and those pushed past the item's end fade ({@link #edgeFade}).
      */
-    public static float fanShift(float offset, float gain) {
-        float extra = gain - 1f;
-        float d = Math.abs(offset);
-        float shift;
-        if (d <= FAN_RADIUS) {
-            shift = extra * d;
-        } else if (d >= FAN_RADIUS + FAN_FALLOFF) {
-            shift = 0f;
+    public static float lens(float xPx, float gain, float radiusPx) {
+        float r = Math.abs(xPx);
+        float m = Math.max(1f, gain);
+        float a = Math.max(0f, radiusPx);
+        float y;
+        if (r <= a) {
+            y = m * r;
+        } else if (r <= 2f * a) {
+            float into = r - a;
+            float slope = m - (m - 1f) * into / a;
+            y = m * a + into * (m + slope) / 2f;
         } else {
-            shift = extra * FAN_RADIUS * (1f - (d - FAN_RADIUS) / FAN_FALLOFF);
+            y = m * a + a * (m + 1f) / 2f + (r - 2f * a);
         }
-        return offset < 0f ? -shift : shift;
+        return xPx < 0f ? -y : y;
+    }
+
+    /**
+     * How much of a glyph drawn at {@code posPx} stands inside a track of {@code trackPx}, 0 to 1:
+     * whole from half a pitch in from either end, none once its centre is half a pitch past it. The
+     * fan pushes the end glyphs off the item; they slide out fading, never clipped mid-glyph.
+     */
+    public static float edgeFade(float posPx, float trackPx, float pitchPx) {
+        if (!(pitchPx > 0f)) return 1f;
+        float inside = Math.min(posPx, trackPx - posPx);
+        return Math.max(0f, Math.min(1f, (inside + pitchPx * 0.5f) / pitchPx));
     }
 
     /**
@@ -150,23 +174,52 @@ public final class AzFold {
             return (indexOf(posPx) + 0.5f) * (mTrack / n);
         }
 
-        /** How many px one glyph step spans around index {@code u}, over the fan's radius. */
+        /**
+         * How many px one glyph step spans beside index {@code u}, over the fan's radius: the
+         * tighter side's, so a wide step on one side (the ☆ to A) does not hide a folded run on
+         * the other from the fan.
+         */
         public float localPitchPx(float u) {
-            return (posOf(u + FAN_RADIUS) - posOf(u - FAN_RADIUS)) / (2f * FAN_RADIUS);
+            float right = (posOf(u + FAN_RADIUS) - posOf(u)) / FAN_RADIUS;
+            float left = (posOf(u) - posOf(u - FAN_RADIUS)) / FAN_RADIUS;
+            return Math.min(left, right);
         }
 
         /**
-         * Where glyph {@code index} is drawn while a finger is on fractional glyph {@code t}: its
-         * own index moved by {@link #fanShift}, then put through the map ({@code strength}, 0 to 1,
-         * is how far the fan has opened). The move is in glyph
-         * steps and never past half a step for the glyph under the finger, so that glyph is drawn
-         * inside its own touch range, and the map keeps the order.
+         * Where glyph {@code index} is drawn while a finger is on fractional glyph {@code finger}:
+         * its resting place seen through the fan's {@link #lens} centred on the finger
+         * ({@code strength}, 0 to 1, is how far the fan has opened).
          */
         public float fannedPosOf(int index, float finger, float pitchPx, float strength) {
+            return fannedAt(posOf(index), finger, pitchPx, strength);
+        }
+
+        /**
+         * How much of glyph {@code index} shows while a finger is on {@code finger}, 0 to 1: a
+         * standing glyph wholly; a folded one as far as the fan reaches it ({@link #reveal}) and as
+         * far as the lens has parted it from the glyphs beside it, whole only from
+         * {@link #PARTED} of a pitch, so no two glyphs shown whole overprint.
+         */
+        public float shown(int index, float finger, float pitchPx, float strength) {
+            if (stands(index)) return 1f;
+            float s = Math.max(0f, Math.min(1f, strength));
+            float reach = reveal(index - finger) * s;
+            if (reach <= 0f || !(pitchPx > 0f)) return 0f;
+            float at = fannedPosOf(index, finger, pitchPx, s);
+            float gap = Float.MAX_VALUE;
+            if (index > 0) gap = at - fannedPosOf(index - 1, finger, pitchPx, s);
+            if (index + 1 < mStands.length) gap = Math.min(gap, fannedPosOf(index + 1, finger, pitchPx, s) - at);
+            float parted = (gap / pitchPx - UNPARTED) / (PARTED - UNPARTED);
+            return reach * Math.max(0f, Math.min(1f, parted));
+        }
+
+        /** {@link #fannedPosOf} for any resting place along the track, px (a dot's). */
+        public float fannedAt(float restPx, float finger, float pitchPx, float strength) {
             // A finger past the end glyphs (in the item's margin) is on the end glyph.
             float t = Math.max(0f, Math.min(Math.max(0, mStands.length - 1), finger));
-            float gain = 1f + (fanGain(t, pitchPx) - 1f) * strength;
-            return posOf(index + fanShift(index - t, gain));
+            float centre = posOf(t);
+            float gain = 1f + (fanGain(t, pitchPx) - 1f) * Math.max(0f, Math.min(1f, strength));
+            return centre + lens(restPx - centre, gain, FAN_RADIUS * localPitchPx(t));
         }
 
         /** How much the fan stretches the glyph steps around {@code t}, 1 (none) to {@link #MAX_FAN_GAIN}. */

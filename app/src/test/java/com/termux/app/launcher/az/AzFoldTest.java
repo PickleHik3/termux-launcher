@@ -163,22 +163,75 @@ public class AzFoldTest {
 
     @Test
     public void theFanKeepsGlyphsInOrderAndApartAtEveryFingerSlot() {
-        for (int cells = 3; cells <= 7; cells++) {
-            float track = cells * 40f;
-            AzFold.Plan plan = AzFold.plan(track, COUNT, 1, PITCH);
-            for (float finger = 0f; finger <= track; finger += 0.5f) {
-                float t = plan.indexOf(finger);
-                float last = Float.NEGATIVE_INFINITY;
-                for (int i = 0; i < COUNT; i++) {
-                    float at = plan.fannedPosOf(i, t, PITCH, 1f);
-                    assertTrue("order at " + i + ", finger " + finger + ", " + cells + " cells", at > last);
-                    last = at;
+        // The whole strip and strips missing letters (the absent ones are not drawn).
+        for (int count : new int[] {COUNT, 22, 18, 14}) {
+            for (int cells = 3; cells <= 7; cells++) {
+                float track = cells * 40f;
+                AzFold.Plan plan = AzFold.plan(track, count, 1, PITCH);
+                for (float finger = 0f; finger <= track; finger += 0.5f) {
+                    float t = plan.indexOf(finger);
+                    float last = Float.NEGATIVE_INFINITY;
+                    for (int i = 0; i < count; i++) {
+                        float at = plan.fannedPosOf(i, t, PITCH, 1f);
+                        assertTrue("order at " + i + ", finger " + finger + ", " + cells + " cells, " + count, at > last);
+                        last = at;
+                    }
+                    // The glyph drawn nearest the finger is the one it holds (away from a range's edge).
+                    int held = plan.pickIndex(finger);
+                    if (Math.abs(t - Math.round(t)) < 0.45f) {
+                        int nearest = 0;
+                        float best = Float.MAX_VALUE;
+                        for (int i = 0; i < count; i++) {
+                            float d = Math.abs(plan.fannedPosOf(i, t, PITCH, 1f) - finger);
+                            if (d < best) {
+                                best = d;
+                                nearest = i;
+                            }
+                        }
+                        assertEquals("nearest drawn glyph, finger " + finger + ", " + cells + " cells, " + count, held, nearest);
+                    }
+                    // Every glyph shown whole (standing, or a letter the fan reveals) stands nearly a
+                    // pitch from the next one shown whole, from the ☆ to the #.
+                    float lastShown = Float.NaN;
+                    for (int i = 0; i < count; i++) {
+                        float at = plan.fannedPosOf(i, t, PITCH, 1f);
+                        boolean whole = (i == held || plan.shown(i, t, PITCH, 1f) >= 1f)
+                            && AzFold.edgeFade(at, track, PITCH) >= 1f;
+                        if (!whole) continue;
+                        if (!Float.isNaN(lastShown)) {
+                            assertTrue("apart before " + i + ", finger " + finger + ", " + cells + " cells: "
+                                + (at - lastShown), at - lastShown >= 0.8f * PITCH);
+                        }
+                        lastShown = at;
+                    }
                 }
-                int held = plan.pickIndex(finger);
-                float heldAt = plan.fannedPosOf(held, t, PITCH, 1f);
-                assertEquals("held glyph drawn in its own range, finger " + finger + ", " + cells + " cells",
-                    held, plan.pickIndex(heldAt));
             }
+    
+        }
+    }
+
+    @Test
+    public void aGlyphPushedPastTheItemsEndFadesOut() {
+        float track = 120f;
+        assertEquals(1f, AzFold.edgeFade(PITCH * 0.5f, track, PITCH), 0.001f);
+        assertEquals(1f, AzFold.edgeFade(track / 2f, track, PITCH), 0.001f);
+        assertEquals(0.5f, AzFold.edgeFade(0f, track, PITCH), 0.001f);
+        assertEquals(0f, AzFold.edgeFade(-PITCH * 0.5f, track, PITCH), 0.001f);
+        assertEquals(0f, AzFold.edgeFade(track + PITCH, track, PITCH), 0.001f);
+    }
+
+    @Test
+    public void theLensKeepsOrderAndMagnifiesOnlyNearTheFinger() {
+        for (float gain = 1f; gain <= AzFold.MAX_FAN_GAIN; gain += 0.25f) {
+            float last = Float.NEGATIVE_INFINITY;
+            for (float x = -100f; x <= 100f; x += 0.25f) {
+                float at = AzFold.lens(x, gain, 10f);
+                assertTrue("order at gain " + gain + ", " + x, at > last);
+                last = at;
+            }
+            assertEquals(gain * 5f, AzFold.lens(5f, gain, 10f), 0.001f);
+            // Past the lens a glyph only moves out by what the lens added: no squeeze.
+            assertEquals(AzFold.lens(60f, gain, 10f) - AzFold.lens(50f, gain, 10f), 10f, 0.001f);
         }
     }
 
@@ -188,12 +241,5 @@ public class AzFoldTest {
         for (int i = 0; i < COUNT; i++) {
             assertEquals(plan.posOf(i), plan.fannedPosOf(i, 7.3f, PITCH, 0f), 0.001f);
         }
-    }
-
-    @Test
-    public void theFanShiftFallsToNothingPastTheFalloff() {
-        assertEquals(0f, AzFold.fanShift(AzFold.FAN_RADIUS + AzFold.FAN_FALLOFF, 2f), 0.001f);
-        assertEquals(-AzFold.fanShift(1f, 2f), AzFold.fanShift(-1f, 2f), 0.001f);
-        assertEquals(0f, AzFold.fanShift(1.5f, 1f), 0.001f);
     }
 }
