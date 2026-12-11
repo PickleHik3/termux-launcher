@@ -143,6 +143,39 @@ Prism ships at Opacity 4 %, Blur 0, the deepest bend and full shine (`TerlLooks.
 Shipped defaults are pinned for existing installs: changing a Look's numbers changes it for
 everyone who picks Prism, which is what is wanted, but say so in the commit.
 
+## What shipped (merged into local v2-redesign 2026-12-12, 85fb9d077c, unpushed)
+
+Each branch was reviewed with `pre-merge-review` (merge verdicts after one to three rounds) and
+passed `scripts/contract-tests.sh` through `scripts/merge-gated.sh`.
+
+- **Slice 1 (fix/az-item-fan).** The cause was not the index gate: on a narrow item the thumb
+  lands on ☆, whose pinned reset left the gesture idle, and the moves that followed onto letters
+  started nothing. A touch that began on ☆ (and only that touch; a double tap's second touch
+  never) now starts the scrub on the first letter it reaches. Release is unchanged (decision 1).
+  `AzFold.edgeFade` finishes before the item's end and the fold dots fade with it (`Plan.dotFade`).
+  Left for later: at 3 cells the steeper fade can dim ☆ while it is under the thumb; at a large
+  font the spread fold hides ☆ and #; the end-to-end test starts on B, not ☆.
+- **Slice 2 (fix/status-numbers-fit).** Built smaller than planned: the least size a pair shrinks
+  to holds still on screen as the font grows (`GlyphLineFit.leastScale`), so a larger font never
+  drops a number a smaller one shows; at 1.0, "100" and "99" are as before. Not built: steps 1-4 of
+  the fix list. Trade-off for the developer: at large fonts the glyph shrinks with the number
+  (about 1/√font) instead of keeping its own size, since a full-size glyph would leave a one-cell
+  item no room for a readable number at 2.0.
+- **Slice 3 (fix/dock-editor-faults).** All seven. Item 2 went another way after review: the
+  sheet does not rise; with the system keyboard up, the card holding the focused field stands
+  whole above it, below the edit bar, wherever it fits (`MiniatureGeometry.Pose.cardTop`), on the
+  board too. Left for later: moving focus between fields at an unchanged keyboard height does not
+  re-place the card; a card whose scroll sits in a fixed frame (the Arrange shelf) gains nothing.
+- **Slice 4 (fix/light-ink-pole).** A dark ink (tone under 50) the walk carries to the pale side
+  goes to its own hue at tone 95: white for a neutral ink, a pale tint for a hued one, so the
+  status row's three tiers keep their hues. To judge on pong: branded inks (A–Z letters, the
+  session chip's rim) now come out a blue-tinted near-white on dark glass.
+- **Slice 5 (fix/prism-glass).** Prism is 10 % Opacity at the first Frost stop (5 dp blur),
+  floor share still 0. The Close-running confirm asks on the terminal sheet, in the Look's glass,
+  and in a dialog when Overview, edit mode or the Appearance editor stands over the sheet. To
+  judge on pong: Prism now carries 3 % grain and pays for its blur; whether the corners bend
+  enough (item 4) was not touched.
+
 ## Order and checks
 
 Slices 1, 2 and 5 first, in parallel worktrees (they touch different files); 3 and 4 after them. Each runs its touched tests and `scripts/contract-tests.sh`. One staging
