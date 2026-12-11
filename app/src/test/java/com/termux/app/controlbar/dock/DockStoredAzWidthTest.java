@@ -56,4 +56,17 @@ public class DockStoredAzWidthTest {
             "apps*" + (cells - 3) + " az*3", "apps*" + (cells - 2) + " az*2");
         assertEquals(2, azIn(loaded.of(DockLayoutKind.HOME)).width());
     }
+
+    @Test
+    public void aStoredSideAzAndDockAzStillLoad() {
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockLayout home = DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells))),
+            DockRow.of(DockRow.Show.LEFT, false, Collections.singletonList(DockItem.block(DockBlock.AZ, 0, 10)))));
+        DockLayouts stored = DockLayouts.linked(home, DockLayoutDefaults.terminal());
+        DockLayoutText.Result result = DockLayoutText.parse(DockLayoutText.format(stored));
+        assertTrue(result.problems().toString(), result.problems().isEmpty());
+        assertNotNull(result.layouts());
+        assertEquals(2, result.layouts().of(DockLayoutKind.HOME).rows().size());
+    }
 }

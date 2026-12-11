@@ -414,17 +414,8 @@ public final class DockLimits {
      */
     private static void collectBlocksTwice(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
                                            @NonNull List<Problem> out) {
-        // The side column is the A-Z letters too: one A-Z to a layout, in the Dock or beside Home.
-        int side = -1;
-        for (int r = 0; r < layout.rows().size(); r++) if (layout.rows().get(r).isSide()) side = r;
-        if (side >= 0) {
-            for (int r = 0; r < layout.rows().size(); r++) {
-                if (r != side && !layout.rows().get(r).isSide() && layout.rows().get(r).holds(DockBlock.AZ)) {
-                    out.add(new Problem(kind, Reason.BLOCK_TWICE, r, NONE, NONE, DockBlock.AZ.id(), side));
-                    break;
-                }
-            }
-        }
+        // A side A-Z beside an A-Z item in the Dock is not checked here: a stored layout that has both
+        // still loads, and DockEdit refuses to make one (it counts the side column as the A-Z).
         Set<DockBlock> reported = EnumSet.noneOf(DockBlock.class);
         Map<DockBlock, Integer> first = new EnumMap<>(DockBlock.class);
         for (int s = 0; s < 2; s++) {

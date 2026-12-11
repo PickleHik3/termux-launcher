@@ -350,12 +350,9 @@ public class DockLimitsTest {
     }
 
     @Test
-    public void anAzSideRowAndAnAzItemInTheDockAreRefused() {
+    public void anAzSideRowAndAnAzItemInTheDockStillPassTheStoredCheck() {
         DockLayout both = layout(always(block(DockBlock.AZ, 0, 6), key("a", 6)),
             row(DockRow.Show.LEFT, false, block(DockBlock.AZ, 0, 10)));
-        DockLimits.Problem problem = DockLimits.check(both);
-        assertEquals(DockLimits.Reason.BLOCK_TWICE, problem.reason());
-        assertFalse(DockLimits.check(layout(row(DockRow.Show.LEFT, false, block(DockBlock.AZ, 0, 10)),
-            always(key("a", 0)))).isProblem());
+        assertFalse(DockLimits.check(both).isProblem());
     }
 }
