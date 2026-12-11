@@ -116,8 +116,6 @@ public final class DockPickerCatalogue {
             } else if (button.id.startsWith("mod:")) {
                 out.add(new Entry(Group.MODIFIERS, button.id,
                     DockButton.of(DockAct.modifier(button.id.substring(4))), null, button.section));
-            } else if (DockCatalogue.FIELD.equals(button.id)) {
-                out.add(new Entry(Group.ACTIONS, button.id, DockButton.of(DockAct.textField()), null, button.section));
             }
         }
         return out;

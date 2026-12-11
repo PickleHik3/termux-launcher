@@ -39,10 +39,13 @@ public final class DockNames implements DockLayoutText.Names {
         return ExtraKeyEligibility.toolNames();
     }
 
-    /** A retired id is an action too: it is stored and read as its successor (ToolAliases). */
+    /**
+     * A retired id is an action too: it is stored and read as its successor (ToolAliases). An id
+     * may carry its value as the tool key's argument ({@code keyboard.set_form:form=split}).
+     */
     @Override
     public boolean isAction(@NonNull String id) {
-        String now = ToolAliases.canonical(id);
+        String now = ToolAliases.canonical(ExtraKeyEligibility.toolNameOf(id));
         return now != null && ExtraKeyEligibility.classifies(now);
     }
 }

@@ -1,5 +1,6 @@
 package com.termux.app.controlbar.dock;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -24,6 +25,24 @@ public class DockNamesTest {
         assertTrue(DockNames.INSTANCE.isAction("window.float"));
         assertTrue(DockNames.INSTANCE.isAction("session.browser"));
         assertFalse(DockNames.INSTANCE.isAction("no.such_action"));
+    }
+
+    /** A valued button carries its value as the tool key's argument; strict reading keeps it. */
+    @Test
+    public void aValuedActionReadsBackStrictly() {
+        assertTrue(DockNames.INSTANCE.isAction("keyboard.set_form:form=split"));
+        assertTrue(DockNames.INSTANCE.isAction("keyboard.select_layout:layout=main"));
+        assertFalse(DockNames.INSTANCE.isAction("no.such_action:form=split"));
+        DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), DockLayoutDefaults.terminal());
+        DockLayouts withRow = com.termux.app.controlbar.dock.edit.DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0,
+            DockRow.Show.TYPING).layouts();
+        com.termux.app.controlbar.dock.edit.DockEdit.Result placed = com.termux.app.controlbar.dock.edit.DockEdit.add(
+            withRow, DockLayoutKind.TERMINAL, 1, 0, DockButton.of(DockAct.action("keyboard.set_form:form=split")));
+        assertTrue(placed.message(), placed.isOk());
+        DockLayoutText.Result back = DockLayoutText.parse(DockLayoutText.format(placed.layouts()), null,
+            DockNames.INSTANCE);
+        assertTrue(back.problems().toString(), back.ok());
+        assertEquals(placed.layouts(), back.layouts());
     }
 
     @Test

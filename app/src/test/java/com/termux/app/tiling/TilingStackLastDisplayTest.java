@@ -23,6 +23,15 @@ public class TilingStackLastDisplayTest {
     }
 
     @Test
+    public void onHomeItsOwnFloatingDisplayComesFirst() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.openIn(Place.workspace(1), WindowSpec.display(), false);
+        long floating = stack.openIn(Place.home(0), WindowSpec.linuxApp("org.x.app", "App"), false);
+        stack.goTo(Place.home(0));
+        assertEquals(floating, stack.lastDisplayWindow());
+    }
+
+    @Test
     public void ofSeveralTheOneInThePlaceVisitedLastWins() {
         TilingStack stack = TilingStack.empty(1);
         long first = stack.openIn(Place.workspace(1), WindowSpec.display(), false);

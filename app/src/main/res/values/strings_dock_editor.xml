@@ -244,7 +244,7 @@
     <string name="dock_things_row">Row %1$d</string>
     <string name="dock_things_layout">%1$s layout</string>
     <string name="dock_things_form">Form</string>
-    <!-- Quick add: the short list a hold on an empty Dock cell, the Dock card's Add and the Add sheet show. -->
+    <!-- The Dock's name for the drawer button. -->
     <string name="dock_quick_drawer">App drawer</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>

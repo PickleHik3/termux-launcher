@@ -41570,6 +41570,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setTintSource(this::controlBarTint);
+        // The listener told the desktop's answer before the bar existed: the bar starts from it.
+        mControlBar.setDisplayOpen(mTilingDesktop.hasDisplay());
         // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
         mControlBar.setDeckHost(mDeckHost);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
@@ -44446,17 +44448,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
         @Override public boolean goToWallPage(@NonNull String page) {
-            // Go to Display names a window, not a page: the display window comes in front of the
-            // Terminal, opened first when no display is up, as the Display entry does.
+            // Go to Display names a window, not a page.
             if ("display".equalsIgnoreCase(page.trim())) {
                 // On Terl it goes where a display already is (the Display place, else the display
-                // window visited last) and opens none.
+                // window visited last) and opens none. With neither, the notice says so and the
+                // request counts as answered, so the palette adds no second message.
                 if (mTilingDesktop != null) {
-                    if (mTilingDesktop.goToDisplay()) return true;
-                    com.termux.app.notice.AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_display,
-                        getString(R.string.dock_no_display_open), false);
-                    return false;
+                    if (!mTilingDesktop.goToDisplay()) {
+                        com.termux.app.notice.AppNotice.show(TermuxActivity.this, R.drawable.ic_rl_display,
+                            getString(R.string.dock_no_display_open), false);
+                    }
+                    return true;
                 }
+                // Classic: the display window comes in front of the Terminal, opened first when none is up.
                 if (mPaneWallController == null || !isX11DisplayEnabled()) return false;
                 openDisplayWindow(true);
                 return true;

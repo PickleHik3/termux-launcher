@@ -219,6 +219,25 @@ public class DockEditorControllerTest {
         assertTrue(controller.selection().isEmpty());
     }
 
+    /** A valued button's card sets its value: the tap carries the pick as the tool key's argument. */
+    @Test
+    public void aValuedButtonTakesItsValueFromTheCard() {
+        controller.open();
+        controller.picked(entry("action:keyboard.set_form:form=floating"));
+        List<DockItem> items = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0);
+        int at = -1;
+        for (int i = 0; i < items.size(); i++) {
+            DockButton button = items.get(i).button();
+            if (button != null && button.tap().value().startsWith("keyboard.set_form")) at = i;
+        }
+        assertTrue("placed", at >= 0);
+        DockEdit.Spot spot = DockEdit.Spot.of(0, 0, at);
+        controller.select(Selection.item(spot));
+        assertEquals("floating", controller.selectedArgument());
+        controller.setArgument("split");
+        assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
+    }
+
     /** A grid step that takes the aimed cell away drops the aim; an aim that still stands is kept. */
     @Test
     public void gridStepClearsAnAimThatNoLongerExists() {

@@ -2101,11 +2101,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Goes to the X11 Display's window, opening it when there is none: in the Display place when
-     * there is one (ADR 0055 §2: the display fills it, and one open elsewhere moves in), else after
-     * the focused window.
-     */
-    /**
      * Go to Display: the Display place when the user added one, else the display window visited
      * last; false, going nowhere, when there is neither. It opens nothing.
      */
@@ -2124,6 +2119,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return !mDestroyed && (mStack.displayPlaceNumber() > 0 || mStack.lastDisplayWindow() != TilingStack.NO_WINDOW);
     }
 
+    /**
+     * Goes to the X11 Display's window, opening it when there is none: in the Display place when
+     * there is one (ADR 0055 §2: the display fills it, and one open elsewhere moves in), else after
+     * the focused window.
+     */
     public void openDisplay() {
         if (mDestroyed) return;
         TilingWindow existing = mStack.firstOfKind(WindowKind.DISPLAY);

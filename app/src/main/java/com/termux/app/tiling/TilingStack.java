@@ -379,6 +379,9 @@ public final class TilingStack {
      * its focused window first), else Home's Floats; {@link #NO_WINDOW} when no display is open.
      */
     public long lastDisplayWindow() {
+        if (current < 0 && homePage >= 0 && homePage < homeFloats.size()) {
+            for (TilingWindow window : homeFloats.get(homePage)) if (showsDisplay(window)) return window.id();
+        }
         List<TilingWorkspace> order = new ArrayList<>();
         if (current >= 0 && current < workspaces.size()) order.add(workspaces.get(current));
         for (TilingWorkspace workspace : visited) {
