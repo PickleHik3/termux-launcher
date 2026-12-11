@@ -8480,6 +8480,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #refreshWallpaperPicture()} with source facts the caller has just read. */
     private boolean refreshWallpaperPicture(@NonNull com.termux.app.chrome.WallpaperSourceFacts facts) {
+        // The launcher's own copy on screen (app-only, or the system's set from the picker) is read
+        // from disk, never from Android: a refusal of the system's picture ends with it.
+        if (facts.managedOnScreen()) setWallpaperStillRefused(false);
         WallpaperPicture picture = WallpaperPictureReader.read(this, mPreferences,
             facts.systemWallpaperId, facts.appOnlyOnScreen());
         if (picture == mWallpaperPicture) return false;
@@ -8497,7 +8500,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mWallpaperStillRefused == refused) return;
         mWallpaperStillRefused = refused;
         View root = findViewById(R.id.activity_termux_root_view);
-        if (root != null) root.post(this::updateTerminalGlassFrost);
+        if (root == null) return;
+        root.post(this::updateTerminalGlassFrost);
+        // The keyboard's glass is built in the chrome's accessory pass, not the frame-ready one.
+        if (mChrome != null) root.post(() -> mChrome.requestSync(
+            com.termux.app.chrome.ChromeRenderer.SCOPE_ACCESSORY_RENDER));
     }
 
     /** {@link #refreshWallpaperPicture()} on an arrival, re-dressing the glass only if it moved. */
@@ -9938,8 +9945,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                                          @NonNull View surfaceHost,
                                                          boolean capsule, float cornerRadiusPx,
                                                          boolean keep) {
-        return buildInAppKeyboardGlass(inAppKeyboardGlassSpec(state, capsule, cornerRadiusPx,
-            noteInAppKeyboardBand(surfaceHost)), state, surfaceHost, keep);
+        com.termux.app.chrome.GlassStack.Spec spec = inAppKeyboardGlassSpec(state, capsule, cornerRadiusPx,
+            noteInAppKeyboardBand(surfaceHost));
+        // Under Terl the keyboard is raised (TerlGlass#isRaised): where no wallpaper still can be
+        // made it has no picture to blur what is beneath (the Floating card over terminal text), so
+        // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
+        if (terlKeyboardLook().worn() && !wallpaperStillPossible()) {
+            int percent = Math.round(spec.tintAlpha * 100f);
+            int cover = com.termux.app.look.TerlGlass.fillWithoutLivePercent(true, false,
+                spec.blurRadiusDp, percent);
+            if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
+        }
+        return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
     }
 
     /**
@@ -28484,8 +28501,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyHomeWallpaperInPlace(boolean photo) {
         if (isFinishing() || isDestroyed()) return;
         refreshWallpaperPicture();
-        // The launcher's own picture needs no read from Android: a refusal of the system's ends.
-        if (appOnlyWallpaperOnScreen()) setWallpaperStillRefused(false);
         if (appOnlyWallpaperOnScreen()) {
             // A picture Android never got brings no colours callback: the glass and the
             // self-drawn backdrop are moved to it here.
