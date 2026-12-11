@@ -4951,8 +4951,30 @@ public final class EditModeController {
         if (ime == mImeBottomPx) return;
         mImeBottomPx = ime;
         FrameLayout overlay = mOverlay;
-        if (overlay != null) overlay.post(this::place);
+        if (overlay != null) overlay.post(this::followIme);
     }
+
+    /**
+     * The card stands above the system keyboard. Typing into a field on a card at rest, the sheet
+     * rises too, so the card's other rows and its Add are not left under the keyboard in a card a
+     * few rows tall (the Dock's New text, pong 2026-12-11); it goes back down with the keyboard
+     * unless it was moved meanwhile.
+     */
+    private void followIme() {
+        FrameLayout overlay = mOverlay;
+        if (overlay == null) return;
+        if (mImeBottomPx > 0 && !mSheetRaised && overlay.findFocus() instanceof android.widget.EditText) {
+            setSheetRaised(true);
+            mRaisedForIme = true;
+        } else if (mImeBottomPx == 0 && mRaisedForIme) {
+            setSheetRaised(false);
+        } else {
+            place();
+        }
+    }
+
+    /** Whether the sheet stands raised because the keyboard came up for a field ({@link #followIme}). */
+    private boolean mRaisedForIme;
 
     /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
     private int mImeBottomPx;
@@ -4994,6 +5016,7 @@ public final class EditModeController {
     /** The sheet stands raised or at rest; the miniature glides to its size for it. */
     @androidx.annotation.VisibleForTesting
     void setSheetRaised(boolean raised) {
+        mRaisedForIme = false;
         if (mSheetRaised == raised) return;
         mSheetRaised = raised;
         mGlideNext = true;

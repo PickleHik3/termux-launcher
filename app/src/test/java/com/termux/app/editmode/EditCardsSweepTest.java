@@ -243,6 +243,36 @@ public class EditCardsSweepTest extends SweepBase {
             ((ViewGroup.MarginLayoutParams) card.getLayoutParams()).bottomMargin);
     }
 
+    /**
+     * Typing into a field on a card at rest raises the sheet, so the card's other rows and its Add
+     * stand above the keyboard too (the Dock's New text card, pong 2026-12-11); it goes back down
+     * with the keyboard.
+     */
+    @Test public void typingIntoACardsFieldRaisesTheSheetUntilTheKeyboardGoes() throws Exception {
+        Rig rig = newRig(0);
+        rig.open(ThingIds.WALLPAPER);
+        java.lang.reflect.Method open = EditModeController.class.getDeclaredMethod("openCardView");
+        open.setAccessible(true);
+        ViewGroup card = (ViewGroup) open.invoke(rig.controller);
+        org.junit.Assert.assertNotNull(card);
+        org.junit.Assert.assertFalse("the sheet stands at rest", rig.controller.sheetRaised());
+        android.widget.EditText field = new android.widget.EditText(card.getContext());
+        ViewGroup column = card;
+        while (column instanceof android.widget.ScrollView || column instanceof androidx.core.widget.NestedScrollView) {
+            column = (ViewGroup) column.getChildAt(0);
+        }
+        column.addView(field);
+        rig.idle();
+        org.junit.Assert.assertTrue(field.requestFocus());
+        int ime = card.getRootView().getHeight() / 3;
+        rig.controller.onImeMoved(ime);
+        rig.idle();
+        org.junit.Assert.assertTrue("the sheet rises with the keyboard", rig.controller.sheetRaised());
+        rig.controller.onImeMoved(0);
+        rig.idle();
+        org.junit.Assert.assertFalse("and goes back down with it", rig.controller.sheetRaised());
+    }
+
     /** The registered Wallpaper card (the real one) brings Home forward from a Workspace, as the built-in one does. */
     @Test public void theRegisteredWallpaperCardBringsHomeForward() {
         Rig rig = newRig(1);
