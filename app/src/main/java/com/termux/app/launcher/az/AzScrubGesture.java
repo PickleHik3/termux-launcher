@@ -449,8 +449,17 @@ public final class AzScrubGesture {
 
     /** {@code ACTION_CANCEL}: the stream was taken away, so drop everything. */
     public void onCancel() {
+        mStarLeftIdle = false;
         reset();
     }
+
+    /**
+     * Set while a finger that began this touch's scrub on the star is still down: the star left
+     * the gesture idle, and the first letter it reaches starts the scrub. Kept by {@link #reset}
+     * (the engine resets on the star); a DOWN, an UP and a cancel clear it, so moves of a touch whose
+     * DOWN never came here (a double tap's second touch) start nothing.
+     */
+    private boolean mStarLeftIdle;
 
     /**
      * Drops the gesture back to {@link Mode#IDLE}.
@@ -480,8 +489,10 @@ public final class AzScrubGesture {
         // A finger still down that the star left idle starts the scrub on the first letter it
         // reaches, as a touch down there would: on a narrow A–Z item the star is where a thumb
         // starting at the item's end lands.
+        if (phase != Phase.MOVE) mStarLeftIdle = false;
         boolean starting = phase == Phase.DOWN
-            || (phase == Phase.MOVE && mMode == Mode.IDLE && letter != PINNED_APPS_SYMBOL);
+            || (phase == Phase.MOVE && mMode == Mode.IDLE && mStarLeftIdle && letter != PINNED_APPS_SYMBOL);
+        if (starting) mStarLeftIdle = false;
         if (starting) {
             mMode = Mode.AZ_TRACKING;
             mHasLockedSelection = false;
@@ -520,6 +531,7 @@ public final class AzScrubGesture {
         mLastAnchorRawY = g.azRowTopRaw + (g.azRowHeightPx * 0.5f);
 
         if (letter == PINNED_APPS_SYMBOL) {
+            if (phase != Phase.UP) mStarLeftIdle = true;
             return Decision.pinnedReset();
         }
 

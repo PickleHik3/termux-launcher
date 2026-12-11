@@ -179,6 +179,32 @@ public class AzScrubGestureTest {
         assertEquals('D', next.previewLetter);
     }
 
+    /**
+     * A double tap's second touch sends no DOWN and its UP never comes: its moves over the letters
+     * start nothing, or the fan would stand after the finger lifted (review).
+     */
+    @Test
+    public void movesWithNoDownStartNothing() {
+        down('C', 20f);
+        up('C', 20f, 16L);
+        gesture.reset();
+        Decision decision = move('D', 3, 600f, 20f, 16L);
+        assertEquals("no scrub starts", Mode.IDLE, decision.mode);
+        assertFalse("no strip is laid out", decision.persistPreview);
+    }
+
+    /** A touch that began on the star and lifted leaves nothing to start the next touch's moves. */
+    @Test
+    public void aStarTouchThatLiftedStartsNothingAfter() {
+        down(AzScrubGesture.PINNED_APPS_SYMBOL, 20f);
+        gesture.reset();
+        up(AzScrubGesture.PINNED_APPS_SYMBOL, 20f, 16L);
+        gesture.reset();
+        Decision decision = move('C', 2, 560f, 20f, 16L);
+        assertEquals(Mode.IDLE, decision.mode);
+        assertFalse(decision.persistPreview);
+    }
+
     /** Sliding back onto the star still hands the row back its pinned apps. */
     @Test
     public void slidingBackOntoTheStarStillEndsTheScrub() {
