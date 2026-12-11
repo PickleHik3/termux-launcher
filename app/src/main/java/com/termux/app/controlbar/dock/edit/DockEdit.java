@@ -856,6 +856,15 @@ public final class DockEdit {
         DockItem old = items.get(at);
         if (button != null && !old.isBlock()) return setButton(layouts, kind, Spot.at(spot.row, spot.page, old), button);
         if (block != null && spot.page > 0) return Result.refused(DockRefusal.BLOCK_FIRST_PAGE);
+        if (block == DockBlock.AZ) {
+            // Replacing the A-Z with itself is no second one: the guard sees the layout without it.
+            List<DockItem> rest = new ArrayList<>(items);
+            rest.remove(at);
+            DockLayouts without = old.block() == DockBlock.AZ
+                ? layouts.with(kind, setPage(layout, spot.row, spot.page, rest)) : layouts;
+            Result azGuard = azGuard(without, kind, spot.row, DockItem.block(block, 0, block.minCells()));
+            if (azGuard != null) return azGuard;
+        }
         DockLayouts base = layouts;
         DockItem template;
         if (button != null) {
