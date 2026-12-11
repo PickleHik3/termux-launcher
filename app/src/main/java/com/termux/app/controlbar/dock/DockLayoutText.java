@@ -594,10 +594,6 @@ public final class DockLayoutText {
         }
 
         /**
-         * One page's lines: {@code key}, then {@code key.line.2} and on with no gap. Raises
-         * {@code lines[0]} to the page's line count; null with the problems noted.
-         */
-        /**
          * A stored A-Z narrower than its least width (it was allowed one cell before the fold)
          * is widened where the cells beside it are free; where they are not it stays as it is,
          * drawn folded at its width. Either way the layout loads.
@@ -616,6 +612,10 @@ public final class DockLayoutText {
             return page;
         }
 
+        /**
+         * One page's lines: {@code key}, then {@code key.line.2} and on with no gap. Raises
+         * {@code lines[0]} to the page's line count; null with the problems noted.
+         */
         @Nullable
         private List<DockItem> readPage(@NonNull String key, int cells, @NonNull int[] lines,
                                         @NonNull List<DockTrim> trims) {
