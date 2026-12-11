@@ -383,22 +383,36 @@ public final class OnGlass {
 
     /**
      * The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so.
-     * An ink the walk carries across to the pale side of {@code surface} is white, as dark theme's
-     * ink is, not the first grey that clears the floor (the developer, 2026-12-11).
+     * A dark ink the walk carries across to the pale side of {@code surface} goes to the pale pole,
+     * as dark theme's ink stands there, not to the first grey that clears the floor (the developer,
+     * 2026-12-11): its own hue at {@link #PALE_POLE_TONE}, white for a neutral ink, a pale tint for
+     * a hued one, so inks told apart by hue stay apart.
      */
     @ColorInt
     private static int toneOf(@ColorInt int surface, @ColorInt int seed, double target,
                               @Nullable Boolean paleSide) {
         int toned = paleSide == null ? inkOn(surface, seed, target)
             : inkOn(surface, seed, target, paleSide);
-        return crossedToPale(surface, seed, toned) ? Color.WHITE : toned;
+        if (!crossedToPale(surface, seed, toned) || SchemeTone.tone(toned) >= PALE_POLE_TONE) return toned;
+        return SchemeTone.toneShift(seed, PALE_POLE_TONE - SchemeTone.tone(seed));
     }
 
-    /** Whether {@code toned} stands on the pale side of {@code surface} while {@code seed} did not. */
+    /**
+     * Whether {@code seed}, a dark ink (one authored for pale surfaces, tone under the middle),
+     * came out of the walk as {@code toned} on the pale side of {@code surface}. Decided by the
+     * ink's own side, not by where it stood against this band: a dark ink on glass darker still is
+     * a dark ink all the same.
+     */
     private static boolean crossedToPale(@ColorInt int surface, @ColorInt int seed, @ColorInt int toned) {
-        double band = SchemeTone.tone(opaque(surface));
-        return !onSide(band, SchemeTone.tone(seed), true) && onSide(band, SchemeTone.tone(toned), true);
+        return SchemeTone.tone(seed) < MIDDLE_TONE
+            && onSide(SchemeTone.tone(opaque(surface)), SchemeTone.tone(toned), true);
     }
+
+    /** The pale pole a crossing ink goes to: the palest tone that still keeps a hue (100 is white for every hue). */
+    private static final double PALE_POLE_TONE = 95d;
+
+    /** The tone that parts dark inks from pale ones. */
+    private static final double MIDDLE_TONE = 50d;
 
     // ---------------------------------------------------------------- veil
 
