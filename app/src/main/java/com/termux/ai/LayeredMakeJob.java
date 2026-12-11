@@ -21,9 +21,11 @@ import java.util.function.LongSupplier;
  * an overall percent that only grows, and ends done, failed (a plain reason) or cancelled.
  *
  * <ul>
- * <li>The front is the subject model's mask. Where the phone is known to run no subject model, or the
- * subject run ends for want of memory on both models, it is the depth map cut at a level instead
- * and the choices say so; the set requested from the downloader is then the depth model alone.</li>
+ * <li>The front is the subject model's mask. Where the phone is known to run no subject model, the
+ * subject run ends for want of memory on both models, or the model found no subject it is sure of
+ * (an undecided mask, {@link LayeredMath#isUndecided}), it is the depth map cut at a level instead
+ * and the choices say so; with no subject model the set requested from the downloader is the depth
+ * model alone.</li>
  * <li>A mask that covers too little is empty: the make still completes, the background is the photo
  * and the choices say {@code empty}.</li>
  * <li>Cancel, from any thread, stops the step in flight through its port and removes the whole
@@ -106,11 +108,19 @@ final class LayeredMakeJob {
     static final class MaskResult extends Result {
         final boolean empty;
         final float level;
+        /** The subject model's mask was undecided ({@link LayeredMath#isUndecided}): it is no front. */
+        final boolean undecided;
 
         MaskResult(boolean ok, @NonNull String code, @NonNull String message, boolean empty, float level) {
+            this(ok, code, message, empty, level, false);
+        }
+
+        MaskResult(boolean ok, @NonNull String code, @NonNull String message, boolean empty, float level,
+                   boolean undecided) {
             super(ok, false, code, message);
             this.empty = empty;
             this.level = level;
+            this.undecided = undecided;
         }
     }
 
@@ -135,7 +145,10 @@ final class LayeredMakeJob {
         @NonNull SubjectResult subject(@NonNull File photo, @NonNull File out, boolean allowMetered,
                                        @NonNull IntConsumer percent, @NonNull IntConsumer downloading);
 
-        /** Hardens the mask file in place ({@link LayeredMath#harden}) and says whether what is left is empty. */
+        /**
+         * Hardens the mask file in place ({@link LayeredMath#harden}) and says whether what is left
+         * is empty, and whether the mask as the model gave it was undecided.
+         */
         @NonNull MaskResult harden(@NonNull File mask);
 
         /**
@@ -325,7 +338,10 @@ final class LayeredMakeJob {
             report(step, 100);
         }
         File featuresFile = new File(dir, SamEmbedding.FILE);
-        if (choices.front == Front.SUBJECT && !(featuresFile.isFile() && featuresFile.length() > 0L)) {
+        // Taps work over a depth cut too, where the tap models are on the phone: they are when the
+        // subject model ran and was undecided.
+        if ((choices.front == Front.SUBJECT || undecidedSubject)
+            && !(featuresFile.isFile() && featuresFile.length() > 0L)) {
             // Not needed for the wallpaper: a failure leaves the tap tool to run it on its first tap.
             Step step = Step.OBJECTS;
             long t = begin(step);
@@ -377,6 +393,9 @@ final class LayeredMakeJob {
      * The subject step: the model's mask, or the depth cut where there is no model. Returns the
      * choices, or null after ending the make (failed or cancelled).
      */
+    /** This run's subject model gave an undecided mask: the front is a depth cut, and taps still work. */
+    private boolean undecidedSubject;
+
     @Nullable
     private Choices findFront(@NonNull Step step, @NonNull File photo, @NonNull File depthFile,
                               @NonNull File subjectFile) {
@@ -396,13 +415,21 @@ final class LayeredMakeJob {
                     fail(step, m.code, m.message);
                     return null;
                 }
-                return new Choices(Front.SUBJECT, s.model, Float.NaN, m.empty, false, created, true);
-            }
-            //noinspection ResultOfMethodCallIgnored
-            subjectFile.delete();
-            if (!CODE_NO_SUBJECT_MODEL.equals(s.code) && !CODE_INSUFFICIENT_MEMORY.equals(s.code)) {
-                fail(step, s.code, s.message);
-                return null;
+                if (!m.undecided) {
+                    return new Choices(Front.SUBJECT, s.model, Float.NaN, m.empty, false, created, true);
+                }
+                // The model found no subject it is sure of: its mask is a patchwork, so the depth
+                // map is cut instead, and the slider says how much stays in front.
+                undecidedSubject = true;
+                //noinspection ResultOfMethodCallIgnored
+                subjectFile.delete();
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                subjectFile.delete();
+                if (!CODE_NO_SUBJECT_MODEL.equals(s.code) && !CODE_INSUFFICIENT_MEMORY.equals(s.code)) {
+                    fail(step, s.code, s.message);
+                    return null;
+                }
             }
         }
         MaskResult cut = ports.cut(depthFile, level, subjectFile);

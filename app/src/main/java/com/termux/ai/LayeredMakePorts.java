@@ -154,6 +154,8 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
     public MaskResult harden(@NonNull File mask) {
         try {
             LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
+            // Judged on the mask as the model gave it: hardening hides how unsure it was.
+            if (LayeredMath.isUndecided(gray.pixels)) return new MaskResult(true, "", "", false, Float.NaN, true);
             byte[] hard = LayeredMath.harden(gray.pixels, gray.width, gray.height);
             LayeredImages.writeGray(mask, hard, gray.width, gray.height);
             return new MaskResult(true, "", "", LayeredMath.isEmpty(hard), Float.NaN);

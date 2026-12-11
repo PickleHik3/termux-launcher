@@ -30,6 +30,13 @@ final class LayeredMath {
     static final int HARDEN_LOW_VALUE = Math.round(HARDEN_LOW * 255f);
     /** A region of the hardened mask, or a hole in it, smaller than this share of the picture is dropped or closed. */
     static final float SPECK_FRACTION = 0.002f;
+    /**
+     * A subject model's mask is undecided when hardening would leave more than this share of the
+     * picture partly transparent ({@link #undecidedShare}): the model found no subject it is sure
+     * of, and its hardened mask is a patchwork the wallpaper clock shows through. Measured on pong,
+     * 2026-12-11, over 13 masks: the model's good ones leave at most 0.052, its bad ones 0.109 or more.
+     */
+    static final float UNDECIDED_FRACTION = 0.08f;
 
     private static final int SPECKS = 0;
     private static final int HOLES = 1;
@@ -60,6 +67,26 @@ final class LayeredMath {
         regions(out, w, h, SPECKS, limit, queue);
         regions(out, w, h, HOLES, limit, queue);
         return out;
+    }
+
+    /**
+     * The share of a soft mask's pixels that lie strictly between {@link #HARDEN_LOW} and
+     * {@link #HARDEN_HIGH}: the ones {@link #harden}'s ramp leaves partly transparent. A decided
+     * mask has them only along its subject's edge.
+     */
+    static float undecidedShare(@NonNull byte[] mask) {
+        if (mask.length == 0) return 0f;
+        int between = 0;
+        for (byte b : mask) {
+            float m = (b & 0xFF) / 255f;
+            if (m > HARDEN_LOW && m < HARDEN_HIGH) between++;
+        }
+        return (float) between / mask.length;
+    }
+
+    /** True when the subject model that made {@code mask} found no subject it is sure of ({@link #UNDECIDED_FRACTION}). */
+    static boolean isUndecided(@NonNull byte[] mask) {
+        return undecidedShare(mask) > UNDECIDED_FRACTION;
     }
 
     /**
