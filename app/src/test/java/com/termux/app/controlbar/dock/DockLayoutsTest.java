@@ -15,6 +15,9 @@ import org.junit.Test;
 /** Linked, split and joined again: the three layouts as the Dock asks for them. */
 public class DockLayoutsTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private final DockLayout mHome = layout(always(key("h", 0)));
     private final DockLayout mTerminal = layout(always(key("t", 0)));
 
@@ -87,15 +90,15 @@ public class DockLayoutsTest {
     public void redefiningButtonUpdatesAllPlacements() {
         DockButton old = DockButton.of(DockAct.key("tab")).withName("a");
         DockButton next = DockButton.of(DockAct.key("f5")).withName("a");
-        DockLayout home = layout(always(DockItem.button(old, 2, 2)));
+        DockLayout home = layout(always(DockItem.button(old, 2 * C, 2 * C)));
         java.util.Map<String, DockButton> defined = new java.util.LinkedHashMap<>();
         defined.put("a", old);
         DockLayouts layouts = new DockLayouts(home, home, home, defined).withButton(next);
         for (DockLayoutKind kind : DockLayoutKind.values()) {
             DockItem item = layouts.of(kind).itemsOf(0, 0).get(0);
             assertEquals(next, item.button());
-            assertEquals(2, item.first());
-            assertEquals(2, item.width());
+            assertEquals(2 * DockTestKit.C, item.first());
+            assertEquals(2 * DockTestKit.C, item.width());
         }
         assertTrue(DockLimits.all(layouts).isEmpty());
     }

@@ -73,10 +73,11 @@ public class DockExtraKeysImportTest {
             assertEquals(1, row.pages().size());
             List<DockItem> items = row.pages().get(0);
             assertEquals(7, items.size());
-            // 10 cells over 7 keys: width 1, three cells over, one at the start and two at the end.
-            assertEquals(1, items.get(0).first());
-            assertEquals(1, items.get(0).width());
-            assertEquals(7, items.get(6).first());
+            // The line's units shared evenly over 7 keys: 2520 / 7 = 360 each, none over.
+            assertEquals(0, items.get(0).first());
+            assertEquals(DockLayout.UNITS / 7, items.get(0).width());
+            assertEquals(6 * DockLayout.UNITS / 7, items.get(6).first());
+            assertEquals(DockLayout.UNITS, items.get(6).end());
         }
         assertEquals("KEY:esc", acts(page(layout, 1, 0)).get(0));
         assertEquals("MODIFIER:ctrl", acts(page(layout, 2, 0)).get(1));
@@ -88,10 +89,11 @@ public class DockExtraKeysImportTest {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
             info("[['ESC','TAB','CTRL']]"), null);
         List<DockItem> items = page(terminal(result), 1, 0);
-        // 10 / 3 = 3 wide, one cell over: none at the start, one at the end.
+        // The units shared three ways, a third of the line each.
         assertEquals(0, items.get(0).first());
-        assertEquals(3, items.get(0).width());
-        assertEquals(6, items.get(2).first());
+        assertEquals(DockLayout.UNITS / 3, items.get(0).width());
+        assertEquals(2 * DockLayout.UNITS / 3, items.get(2).first());
+        assertEquals(DockLayout.UNITS, items.get(2).end());
         assertSound(result.layouts());
     }
 
@@ -100,8 +102,8 @@ public class DockExtraKeysImportTest {
         DockExtraKeysImport.Result result = DockExtraKeysImport.apply(shipped(),
             info("[['ESC','TAB']]"), null);
         List<DockItem> items = page(terminal(result), 1, 0);
-        assertEquals(5, items.get(0).width());
-        assertEquals(5, items.get(1).first());
+        assertEquals(DockLayout.UNITS / 2, items.get(0).width());
+        assertEquals(DockLayout.UNITS / 2, items.get(1).first());
     }
 
     @Test

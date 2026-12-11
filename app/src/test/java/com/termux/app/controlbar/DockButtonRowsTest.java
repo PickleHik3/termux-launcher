@@ -139,7 +139,9 @@ public class DockButtonRowsTest {
         rows.place(wide, 0, 0f, 400f, 0f, 44f, 0f, items, cells, pills);
         assertEquals(new RectF(0f, 0f, 80f, 44f), cells.get(0));
         assertEquals(1, pills.size());
-        assertEquals(new RectF(0f, 0f, 120f, 44f), new RectF(pills.get(0)));
+        assertEquals(0f, pills.get(0).left, 0.01f);
+        assertEquals(120f, pills.get(0).right, 0.01f);
+        assertEquals(44f, pills.get(0).height(), 0.01f);
     }
 
     @Test
@@ -208,17 +210,17 @@ public class DockButtonRowsTest {
         com.termux.app.controlbar.dock.DockRow row = null;
         for (com.termux.app.controlbar.dock.DockRow each : terminal.rows()) if (!each.isTop()) row = each;
         org.junit.Assert.assertNotNull(row);
-        // A 200 px column, no gaps, a glyph's room 28 px: the chip's two cells keep 56, the four
-        // buttons 28 each, the marks share the 32 left.
+        // A 200 px column, no gaps, a glyph's room 28 px: the chip keeps one glyph's room whatever
+        // its width, the four buttons 28 each, the marks share the 60 left.
         com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, 28f);
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             float length = grid.span(item).length();
             if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                assertEquals(56f, length, 0.01f);
+                assertEquals(28f, length, 0.01f);
             } else if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS) {
-                assertEquals(32f, length, 0.01f);
+                assertEquals(60f, length, 0.01f);
             } else if (!item.isBlock()) {
-                assertEquals(28f * item.width(), length, 0.01f);
+                assertEquals(28f, length, 0.01f);
             }
         }
     }

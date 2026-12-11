@@ -59,6 +59,9 @@ import java.util.concurrent.TimeUnit;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class ControlBarPagesTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private Activity activity;
     private ControlBar bar;
     private ControlBarView view;
@@ -103,13 +106,13 @@ public class ControlBarPagesTest {
     }
 
     private static DockItem key(String name, int cell) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), cell);
+        return DockItem.button(DockButton.of(DockAct.key(name)), cell * C, C);
     }
 
     /** A row that stays on every page: Ctrl and Esc. */
     private static DockRow stays() {
         return DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 0), key("esc", 1)));
+            DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 0, C), key("esc", 1)));
     }
 
     /** A turning row: Tab on page 1, and F1 on page 2 when it has two. */
@@ -209,7 +212,7 @@ public class ControlBarPagesTest {
         for (int i = 0; i < 24; i++) pins.add(new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App " + i, "app" + i));
         view.setPinnedApps(pins);
         DockRow deck = DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
-            DockItem.block(DockBlock.PINNED_APPS, 0, 10)));
+            DockItem.block(DockBlock.PINNED_APPS, 0, 10 * C)));
         show(Arrays.asList(turning(2), deck));
         assertTrue(view.appPageCount() > 1);
         RectF pin = view.zoneBounds(ControlBarRows.Zone.TOOLS);
@@ -300,7 +303,7 @@ public class ControlBarPagesTest {
     public void aPressThatCatchesASettlingTurnHitsTheToolOnThePageThatArrived() {
         DockRow tools = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("tab", 0)))
             .withPage(1, Collections.singletonList(DockItem.button(
-                DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0, 1)));
+                DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 0, C)));
         show(Arrays.asList(stays(), tools));
         RectF tab = cellOf("tab");
         event(MotionEvent.ACTION_DOWN, tab.centerX(), tab.centerY(), 0);

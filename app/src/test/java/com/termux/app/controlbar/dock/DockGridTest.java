@@ -64,8 +64,8 @@ public class DockGridTest {
 
     @Test
     public void anItemHasItsOwnSpan() {
-        DockGrid grid = new DockGrid(0f, 100f, 0f, 10);
-        assertEquals(grid.span(3, 2), grid.span(block(DockBlock.MARKS, 3, 2)));
+        DockGrid grid = new DockGrid(0f, 100f, 0f, DockLayout.UNITS);
+        assertEquals(grid.span(3 * DockTestKit.C, 2 * DockTestKit.C), grid.span(block(DockBlock.MARKS, 3, 2)));
     }
 
     @Test

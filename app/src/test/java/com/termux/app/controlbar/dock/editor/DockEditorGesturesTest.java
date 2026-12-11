@@ -50,11 +50,13 @@ public class DockEditorGesturesTest {
         assertEquals(DockEdit.Spot.of(0, 0, 0), esc.item.spot);
         Target wide = gestures.hit(g, Selection.NONE, 185, 130);
         assertEquals(DockEdit.Spot.of(0, 0, 3 * C), wide.item.spot);
-        assertEquals(4, wide.cell);
+        assertEquals(DockEditorGestures.cellAt(g.row(0), 185), wide.cell);
+        assertTrue("the unit is in the item", wide.cell >= 3 * C && wide.cell < 5 * C);
         Target empty = gestures.hit(g, Selection.NONE, 300, 190);
         assertEquals(Kind.EMPTY_CELL, empty.kind);
         assertEquals(2, empty.row);
-        assertEquals(7, empty.cell);
+        assertEquals(DockEditorGestures.cellAt(g.row(2), 300), empty.cell);
+        assertTrue(empty.cell >= 7 * C && empty.cell < 8 * C);
         assertEquals(Kind.ROW_HANDLE, gestures.hit(g, Selection.NONE, 8, 190).kind);
         assertEquals(2, gestures.hit(g, Selection.NONE, 8, 190).row);
         assertEquals(Kind.CARD, gestures.hit(g, Selection.NONE, 200, 105).kind);
@@ -143,17 +145,149 @@ public class DockEditorGesturesTest {
         assertEquals(Drag.RESIZE_RIGHT, DockEditorGestures.dragOf(gestures.hit(g, wide, 215, 130), false));
     }
 
+    /** Where unit {@code unit} stands across the geometry's rows, px. */
+    private static float px(int unit) {
+        return 20 + unit * 400f / com.termux.app.controlbar.dock.DockLayout.UNITS;
+    }
+
     @Test
-    public void dropsKeepTheGrabOffsetAndStayInTheGrid() {
+    public void dropsKeepTheGrabOffsetAndStayInTheLine() {
         Geometry g = geometry();
         Item wide = g.item(DockEdit.Spot.of(0, 0, 3 * C));
-        // Grabbed by its second cell, let go over cell 8 of row 2: lands at 7.
-        assertEquals("Drop{2/0/7}", DockEditorGestures.drop(g, wide, 4, 355, 190).toString());
-        // Past the right end: kept inside (8 is the last first cell for two cells).
-        assertEquals("Drop{2/0/8}", DockEditorGestures.drop(g, wide, 3, 430, 190).toString());
+        // Grabbed one cell in, with the finger over the middle of cell 8 of row 2: the item's first
+        // unit is the finger's less the grab's offset, wherever in the unit grid that falls.
+        DockEditorGestures.Drop drop = DockEditorGestures.drop(g, wide, 4 * C, px(8 * C + C / 2), 190);
+        assertEquals(2, drop.row);
+        assertEquals(g.row(2).unitAt(px(8 * C + C / 2)) - (4 * C - 3 * C), drop.first, SNAP);
+        // Past the right end: kept inside the line.
+        assertEquals(com.termux.app.controlbar.dock.DockLayout.UNITS - wide.width,
+            DockEditorGestures.drop(g, wide, 3 * C, 430, 190).first);
         // Below every row: the nearest row.
-        assertEquals(2, DockEditorGestures.drop(g, wide, 3, 100, 400).row);
-        assertNull(DockEditorGestures.drop(Geometry.EMPTY, wide, 3, 100, 100));
+        assertEquals(2, DockEditorGestures.drop(g, wide, 3 * C, 100, 400).row);
+        assertNull(DockEditorGestures.drop(Geometry.EMPTY, wide, 3 * C, 100, 100));
+    }
+
+    /** How far from its place an edge may be moved by a click to its neighbour. */
+    private static final int SNAP = DockEditorGestures.SNAP_UNITS;
+
+    @Test
+    public void anEdgeWithinTheSnapDistanceOfANeighbourLandsFlushAndOneBeyondItDoesNot() {
+        Geometry g = geometry();
+        Row row = g.row(0);
+        int width = C;
+        int wideStart = 3 * C;
+        int wideEnd = 5 * C;
+        // The left edge a little past the neighbour's end clicks to it.
+        assertEquals(wideEnd, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP - 1, width, null));
+        // The right edge a little short of the neighbour's start clicks to it.
+        assertEquals(wideStart - width, DockEditorGestures.settle(g, row, 0, 1, wideStart - width - SNAP + 1, width, null));
+        // One unit further it stays where it is put.
+        assertEquals(wideEnd + SNAP + 1, DockEditorGestures.settle(g, row, 0, 1, wideEnd + SNAP + 1, width, null));
+        // The line's ends and the edges of items in other rows click too.
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        assertEquals(units - width, DockEditorGestures.settle(g, row, 0, 1, units - width - SNAP + 1, width, null));
+        assertEquals(0, DockEditorGestures.settle(g, row, 0, 1, 40, width, null));
+        Row empty = g.row(2);
+        assertEquals("flush with the item above", wideEnd, DockEditorGestures.settle(g, empty, 0, 1, wideEnd + 20, width, null));
+        assertEquals("flush with the item above", wideStart - width,
+            DockEditorGestures.settle(g, empty, 0, 1, wideStart - width - 20, width, null));
+    }
+
+    @Test
+    public void anItemDroppedOnOthersSlidesIntoTheNearestFreeRoomItFits() {
+        Geometry g = geometry();
+        Row row = g.row(0);
+        // Esc 0..C and the wide item 3C..5C: free are C..3C and 5C..the end. 1.7 cells wide, put
+        // over the wide item's near half, it goes to the room before it (flush to its start)...
+        int width = 17 * C / 10;
+        assertEquals(3 * C - width, DockEditorGestures.settle(g, row, 0, 1, 2 * C + C / 2, width, null));
+        // ...and put over its far half, to the room after it.
+        assertEquals(5 * C, DockEditorGestures.settle(g, row, 0, 1, 4 * C - C / 2, width, null));
+    }
+
+    @Test
+    public void anItemDroppedOnOneItemAsWideSwapsOntoIt() {
+        Geometry g = geometry();
+        Row row = g.row(0);
+        int wide = 2 * C;
+        // Well off the snap distance of its edges, but over the wide item and nothing else.
+        assertEquals(3 * C, DockEditorGestures.settle(g, row, 0, 1, 3 * C + C / 2, wide, null));
+        // An item not as wide does not swap: it slides to free room instead.
+        int narrower = C + C / 2;
+        int landed = DockEditorGestures.settle(g, row, 0, 1, 3 * C + C / 2, narrower, null);
+        assertTrue(landed + narrower <= 3 * C || landed >= 5 * C);
+    }
+
+    @Test
+    public void nothingLandsOnAnotherItemWhereFreeRoomFits() {
+        Geometry g = geometry();
+        Row row = g.row(0);
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        for (int width : new int[] {C / 2, C, 3 * C / 2, 2 * C + 3, 4 * C}) {
+            for (int first = -C; first <= units; first += 13) {
+                int landed = DockEditorGestures.settle(g, row, 0, 1, first, width, null);
+                assertTrue(width + "@" + first + " -> " + landed, landed >= 0 && landed + width <= units);
+                for (Item item : row.items) {
+                    boolean swap = item.width == width && landed == item.spot.first;
+                    if (!swap && landed < item.end() && item.spot.first < landed + width) {
+                        throw new AssertionError(width + "@" + first + " -> " + landed + " lands on " + item.spot);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void aHeldButtonLandsCentredUnderTheFingerAndSettled() {
+        Geometry g = geometry();
+        int width = C;
+        // Over free room of row 2 (x of unit 7.5 cells): centred on the finger.
+        DockEditorGestures.Drop drop = DockEditorGestures.place(g, width, px(7 * C + C / 2), 190);
+        assertEquals(2, drop.row);
+        assertEquals(7 * C + C / 2 - width / 2, drop.first, 3);
+        // Over an occupied place it slides to the free room beside it, never onto the item.
+        DockEditorGestures.Drop over = DockEditorGestures.place(g, width, px(3 * C + 80), 130);
+        assertEquals(0, over.row);
+        assertTrue(over.first >= C && over.first + width <= 3 * C);
+        // Between the rows' bounds but inside the card: the nearest row.
+        assertEquals(0, DockEditorGestures.place(g, width, 100, 105).row);
+    }
+
+    @Test
+    public void aHeldButtonOutsideTheDockLandsNowhere() {
+        Geometry g = geometry();
+        assertNull(DockEditorGestures.place(g, C, 200, 50));
+        assertNull(DockEditorGestures.place(g, C, 500, 130));
+        assertNull(DockEditorGestures.place(Geometry.EMPTY, C, 200, 130));
+    }
+
+    @Test
+    public void aBarHandleFollowsTheFingerAndNeverGoesUnderTheLeastNorPastANeighbourOrTheLineEnd() {
+        Geometry g = geometry();
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        int least = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        Item wide = g.item(DockEdit.Spot.of(0, 0, 3 * C));
+        Item esc = g.item(DockEdit.Spot.of(0, 0, 0));
+        // Dragged far past its far end the right edge stops at the least width.
+        DockEditorGestures.Span narrow = DockEditorGestures.resize(g, wide, false, px(0));
+        assertEquals(3 * C, narrow.first);
+        assertEquals(least, narrow.width);
+        // Dragged far right it stops at the line's end (nothing stands to its right).
+        assertEquals(units - 3 * C, DockEditorGestures.resize(g, wide, false, 600).width);
+        // Esc's right edge stops at the wide item's start.
+        assertEquals(3 * C, DockEditorGestures.resize(g, esc, false, 600).width);
+        // The left edge stops at Esc's end, and at the least width the other way.
+        assertEquals(C, DockEditorGestures.resize(g, wide, true, px(0)).first);
+        DockEditorGestures.Span far = DockEditorGestures.resize(g, wide, true, 600);
+        assertEquals(5 * C - least, far.first);
+        assertEquals(least, far.width);
+        // Within the snap distance of a neighbour's edge the edge clicks flush to it.
+        assertEquals(C, DockEditorGestures.resize(g, wide, true, px(C + SNAP / 2)).first);
+        // Free between: the edge follows the finger to the unit.
+        int to = 2 * C - 17;
+        DockEditorGestures.Span free = DockEditorGestures.resize(g, wide, true, px(to));
+        assertEquals(g.row(0).unitAt(px(to)), free.first);
+        assertEquals(5 * C - free.first, free.width);
     }
 
     @Test
@@ -166,44 +300,13 @@ public class DockEditorGesturesTest {
         // Held by its lower line, let go over the lower line: its top lands on the first line.
         DockEditorGestures.Drop drop = DockEditorGestures.drop(g, tall, 0, 1, 145, 290);
         assertEquals(1, drop.row);
-        assertEquals(3, drop.first);
+        assertEquals(g.row(1).unitAt(145), drop.first, SNAP);
         assertEquals(0, drop.line);
         // Held by its upper line over the lower line: its top lands there (the model refuses it).
         assertEquals(1, DockEditorGestures.drop(g, tall, 0, 0, 145, 290).line);
         // Never above the row's first line.
         assertEquals(0, DockEditorGestures.drop(g, tall, 0, 1, 145, 230).line);
-        assertEquals("Drop{1/0/3 line 1}", DockEditorGestures.drop(g, tall, 0, 0, 145, 290).toString());
-    }
-
-    @Test
-    public void aHeldButtonLandsOnTheCellUnderTheFinger() {
-        Geometry g = geometry();
-        // Over cell 7 of row 2 (x 300 is cell 7): that cell, whether or not the model will accept it.
-        assertEquals("Drop{2/0/7}", DockEditorGestures.place(g, 1, 320, 190).toString());
-        // Over an occupied cell: still that cell (the model says no or swaps).
-        assertEquals("Drop{0/0/0}", DockEditorGestures.place(g, 1, 45, 130).toString());
-        // Two cells wide at the right end: kept inside the grid.
-        assertEquals("Drop{2/0/8}", DockEditorGestures.place(g, 2, 415, 190).toString());
-        // Between the rows' bounds but inside the card: the nearest row.
-        assertEquals(0, DockEditorGestures.place(g, 1, 100, 105).row);
-    }
-
-    @Test
-    public void aHeldButtonOutsideTheDockLandsNowhere() {
-        Geometry g = geometry();
-        assertNull(DockEditorGestures.place(g, 1, 200, 50));
-        assertNull(DockEditorGestures.place(g, 1, 500, 130));
-        assertNull(DockEditorGestures.place(Geometry.EMPTY, 1, 200, 130));
-    }
-
-    @Test
-    public void barHandlesGiveWholeCells() {
-        Geometry g = geometry();
-        Item wide = g.item(DockEdit.Spot.of(0, 0, 3 * C));
-        assertEquals("Span{3+4}", DockEditorGestures.resize(g, wide, false, 283).toString());
-        assertEquals("Span{3+1}", DockEditorGestures.resize(g, wide, false, 20).toString());
-        assertEquals("Span{1+4}", DockEditorGestures.resize(g, wide, true, 62).toString());
-        assertEquals("Span{4+1}", DockEditorGestures.resize(g, wide, true, 400).toString());
+        assertEquals(1, DockEditorGestures.drop(g, tall, 0, 0, 145, 290).line);
     }
 
     @Test

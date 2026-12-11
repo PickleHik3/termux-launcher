@@ -74,7 +74,8 @@ public class TopStatusBarTest {
     public void thePillsAreAsFarFromTheEndsAsFromTheTop() {
         float bar = StatusPlacement.MIN_TOP_BAR_DP * DENSITY;
         float pill = PageSegments.heightPx(bar, DENSITY);
-        assertEquals(8f * DENSITY, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
+        // The least bar (32 dp) holds a 28 dp pill: 2 dp to the ends and to the top.
+        assertEquals(2f * DENSITY, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
         assertEquals((bar - pill) / 2f, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
         // The bar is a capsule (corner bar/2), the pill's corner pill/2: concentric at that gap.
         assertEquals(bar / 2f - TopStatusBar.endPadPx(bar, DENSITY), pill / 2f, 1e-3f);

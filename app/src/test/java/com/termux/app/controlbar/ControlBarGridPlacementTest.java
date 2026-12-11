@@ -122,8 +122,8 @@ public class ControlBarGridPlacementTest {
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         float density = activity.getResources().getDisplayMetrics().density;
-        // Status (36), keys (44), apps (68) inside the padding: the room is the grid's.
-        assertEquals(8 + 36 + 44 + 68, bar.layoutDp(false), 0f);
+        // Status (32), keys (44), apps (68) inside the padding: the room is the grid's.
+        assertEquals(8 + 32 + 44 + 68, bar.layoutDp(false), 0f);
         // Esc and Tab are buttons; the apps row's Navigation and Search are the tools' own cells.
         assertEquals(2, view.mButtonItems.size());
         assertEquals("esc", view.mButtonItems.get(0).button().tap().value());
@@ -157,8 +157,9 @@ public class ControlBarGridPlacementTest {
         assertTrue(bar.azRowAsked());
         float band = ControlBarPlacement.AZ_ROW_DP * density;
         // The strip is the first row: it stands at the padding, and the apps row moved down by it.
-        assertEquals(ControlBarPlacement.PAD_DP * density, view.azItem().top, 1f);
-        assertEquals(band, view.azItem().height(), 1f);
+        float air = DockButtonRows.ITEM_AIR_DP * density;
+        assertEquals(ControlBarPlacement.PAD_DP * density + air, view.azItem().top, 1f);
+        assertEquals(band - 2 * air, view.azItem().height(), 1f);
         assertEquals(appsTopWithout + band, view.zoneBounds(ControlBarRows.Zone.SEARCH).top, 2f);
         // The letters' view follows the row: laid out at the foot, it is moved up to the strip.
         float footTop = view.getHeight() - ControlBarPlacement.PAD_DP * density - band;
@@ -187,8 +188,9 @@ public class ControlBarGridPlacementTest {
         assertFalse("the item is placed", item.isEmpty());
         RectF esc = view.mButtonCells.get(0);
         // The row's own height (the layout's row height), not the letters' thin band.
-        assertEquals(esc.height(), item.height(), 1f);
-        assertEquals(esc.top, item.top, 1f);
+        float air = DockButtonRows.ITEM_AIR_DP * density;
+        assertEquals(esc.height() - 2 * air, item.height(), 1f);
+        assertEquals(esc.top + air, item.top, 1f);
         // Its cells: to the right of the button, six cells wide of ten.
         assertTrue(item.left > esc.right);
         assertEquals(0.6f, item.width() / (view.getWidth() - 2 * ControlBarView.SIDE_PAD_DP * density), 0.08f);

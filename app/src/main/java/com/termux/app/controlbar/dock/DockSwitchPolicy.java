@@ -129,6 +129,6 @@ public final class DockSwitchPolicy {
     @NonNull
     private static DockItem drawerAt(int first) {
         return DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))),
-            first, 1);
+            first, DockCellLayouts.SHIPPED_KEY_WIDTH);
     }
 }

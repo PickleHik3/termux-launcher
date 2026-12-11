@@ -329,13 +329,13 @@ public class DockLimitsTest {
     public void aBlockNarrowerThanItsSmallestWidthIsRefusedNamingTheBlock() {
         DockLimits.Problem problem = check(layout(always(block(DockBlock.PINNED_APPS, 0, 2))));
         assertEquals(DockLimits.Reason.BAD_WIDTH, problem.reason());
-        assertEquals("The Pinned apps must be at least 3 cells wide.", problem.message());
-        // The place chip alone is the Workspaces reel: one cell is enough.
+        assertEquals("The Pinned apps cannot be narrower.", problem.message());
+        // The place chip alone is the Workspaces reel: the least width is enough.
         assertFalse(check(layout(always(block(DockBlock.PLACE, 0, 1)))).isProblem());
-        assertEquals("The Pinned apps must be at least 3 cells wide.",
+        assertEquals("The Pinned apps cannot be narrower.",
             check(layout(always(block(DockBlock.PINNED_APPS, 0, 1)))).message());
         assertFalse(check(layout(always(block(DockBlock.PINNED_APPS, 0, 3)))).isProblem());
-        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS, DockBlock.AZ.leastWidth());
+        assertEquals(com.termux.app.launcher.az.AzFold.MIN_CELLS * DockLayout.LEAST_WIDTH, DockBlock.AZ.leastWidth());
         for (DockBlock each : DockBlock.values()) assertTrue(each.leastWidth() >= 1);
     }
 

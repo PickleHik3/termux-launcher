@@ -180,7 +180,7 @@ public class ControlBarEditorStageTest {
         assertTrue("two lines tall", last.top > first.bottom - 1f);
         assertEquals(first.centerY() - half, plate.top, 0.5f);
         assertEquals(last.centerY() + half, plate.bottom, 0.5f);
-        assertEquals(first.left, plate.left, 0.5f);
+        assertEquals(first.left + DockButtonRows.ITEM_AIR_DP * density, plate.left, 0.5f);
         assertEquals(1, view.mButtonDividers.size());
         RectF rule = view.mButtonDividers.get(0);
         assertTrue("on the second line", rule.top > first.bottom - 1f);
@@ -720,7 +720,9 @@ public class ControlBarEditorStageTest {
             if (pill != null) {
                 assertNotNull("a pilled key stands in its pill", pill);
                 float half = Math.min(plate, pill.height()) / 2f;
-                want = new RectF(cell.left, pill.centerY() - half, cell.right, pill.centerY() + half);
+                // A group's plate stands its air in from its room: its ends are the plate's.
+                want = new RectF(Math.max(cell.left, pill.left), pill.centerY() - half, Math.min(cell.right, pill.right),
+                    pill.centerY() + half);
                 corner = half;
             } else {
                 float half = Math.min(plate, cell.height()) / 2f;

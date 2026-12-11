@@ -23,9 +23,12 @@ import java.util.List;
  */
 public class DockPlacementCaseTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static DockRow keys(DockRow.Show show, String... names) {
         List<DockItem> items = new ArrayList<>();
-        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i * C, C));
         return DockRow.of(show, true, items);
     }
 
@@ -69,9 +72,9 @@ public class DockPlacementCaseTest {
         DockLayout home = DockLayoutDefaults.home(true, false, false);
         // The place chip moved to the right end of the status row.
         List<DockItem> status = new ArrayList<>();
-        status.add(DockItem.block(DockBlock.MARKS, 0, 6));
-        status.add(DockItem.block(DockBlock.CPU, 6, 2));
-        status.add(DockItem.block(DockBlock.PLACE, 8, 2));
+        status.add(DockItem.block(DockBlock.MARKS, 0, 6 * C));
+        status.add(DockItem.block(DockBlock.CPU, 6 * C, 2 * C));
+        status.add(DockItem.block(DockBlock.PLACE, 8 * C, 2 * C));
         List<DockRow> rows = new ArrayList<>(home.rows());
         rows.set(0, DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, status));
         assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(home.withRows(rows), false));

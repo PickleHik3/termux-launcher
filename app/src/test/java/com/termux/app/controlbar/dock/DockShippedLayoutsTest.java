@@ -17,12 +17,14 @@ import java.util.List;
 /** The Docks that ship: the set Use as picks, status where its setting stands (spec dock-defaults-2026-12-10). */
 public class DockShippedLayoutsTest {
 
-    /** Each item of {@code row} as "what at first*width", in written order. */
+    /** Each item of {@code row} as "what at first*width", in written order, in the shipped ten cells. */
     private static List<String> itemsOf(DockRow row) {
         List<String> out = new ArrayList<>();
         for (DockItem item : row.itemsOf(0)) {
             String what = item.isBlock() ? item.block().id() : item.button().tap().value();
-            out.add(what + "@" + item.first() + "*" + item.width());
+            assertEquals(what, 0, item.first() % DockTestKit.C);
+            assertEquals(what, 0, item.width() % DockTestKit.C);
+            out.add(what + "@" + item.first() / DockTestKit.C + "*" + item.width() / DockTestKit.C);
         }
         return out;
     }

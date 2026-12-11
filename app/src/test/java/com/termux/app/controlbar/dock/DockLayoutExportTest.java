@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -12,6 +13,9 @@ import java.util.Map;
 
 /** "Copy as terl.conf": one layout's lines, the buttons it uses first. */
 public class DockLayoutExportTest {
+
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
 
     private static Map<String, String> parseLines(String text) {
         Map<String, String> lines = new LinkedHashMap<>();
@@ -29,8 +33,8 @@ public class DockLayoutExportTest {
         DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
         String text = DockLayoutExport.lines(shipped, DockLayoutKind.TERMINAL);
         Map<String, String> lines = parseLines(text);
-        assertEquals("10", lines.get("bar.terminal.cells"));
-        assertEquals("44", lines.get("bar.terminal.row_height"));
+        assertFalse("no grid is written any more", lines.containsKey("bar.terminal.cells"));
+        assertFalse("no row height is written any more", lines.containsKey("bar.terminal.row_height"));
         assertTrue(lines.containsKey("bar.terminal.row.1"));
         assertEquals("always, every page", lines.get("bar.terminal.row.1.show"));
         for (String id : lines.keySet()) assertTrue(id, id.startsWith("bar.terminal."));
@@ -43,7 +47,7 @@ public class DockLayoutExportTest {
         DockLayouts base = DockLayoutDefaults.shipped(false, false, false).withButton(gs).withButton(spare);
         DockLayout terminal = base.of(DockLayoutKind.TERMINAL);
         List<DockRow> rows = new ArrayList<>(terminal.rows());
-        rows.add(DockTestKit.row(DockRow.Show.ALWAYS, false, DockItem.button(gs, 0)));
+        rows.add(DockTestKit.row(DockRow.Show.ALWAYS, false, DockItem.button(gs, 0, C)));
         DockLayouts layouts = base.with(DockLayoutKind.TERMINAL, terminal.withRows(rows));
 
         String text = DockLayoutExport.lines(layouts, DockLayoutKind.TERMINAL);

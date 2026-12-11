@@ -34,6 +34,9 @@ import java.util.Map;
 /** The Dock layouts through the registry and {@code terl.conf}: line by line, all or none. */
 public class DockLayoutSettingsAdapterTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private final Map<String, String> file = new LinkedHashMap<>();
     private final DockLayoutStore store = new DockLayoutStore(new DockLayoutStore.Storage() {
         @Override public Map<String, String> read() { return new LinkedHashMap<>(file); }
@@ -86,7 +89,7 @@ public class DockLayoutSettingsAdapterTest {
      */
     private static DockLayouts shipped(boolean statusInDock) {
         java.util.List<com.termux.app.controlbar.dock.DockItem> items = java.util.Arrays.asList(
-            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PLACE, 0, 2),
+            com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PLACE, 0, 2 * C),
             tool("new_terminal", 2), tool("mouse_mode", 3), tool("navigation", 8), tool("search", 9));
         return DockLayouts.linked(DockLayoutDefaults.home(statusInDock, false, false),
             com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(
@@ -123,12 +126,12 @@ public class DockLayoutSettingsAdapterTest {
         for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_KEYBOARD_DOWN; i++) {
             rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN,
                 false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
-                    DockButton.of(DockAct.key("esc")), 0))));
+                    DockButton.of(DockAct.key("esc")), 0, C))));
         }
         for (int i = 0; i < com.termux.app.controlbar.dock.DockLimits.MAX_ROWS_TYPING; i++) {
             rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
                 false, Collections.singletonList(com.termux.app.controlbar.dock.DockItem.button(
-                    DockButton.of(DockAct.key("esc")), 0))));
+                    DockButton.of(DockAct.key("esc")), 0, C))));
         }
         DockLayouts now = store.current();
         assertNull(store.update(now.with(DockLayoutKind.TERMINAL,

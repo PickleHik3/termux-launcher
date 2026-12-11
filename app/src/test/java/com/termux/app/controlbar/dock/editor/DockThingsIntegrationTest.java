@@ -1512,7 +1512,7 @@ public class DockThingsIntegrationTest {
         DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
             DockItem.block(DockBlock.PINNED_APPS, 0, 3 * C),
             DockItem.button(DockButton.of(DockAct.key("a")), 3 * C, C),
-            DockItem.button(DockButton.of(DockAct.app("com.example.none")), 4)))));
+            DockItem.button(DockButton.of(DockAct.app("com.example.none")), 4 * C, C)))));
         store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
         openAsStored();
         List<int[]> faces = new ArrayList<>();

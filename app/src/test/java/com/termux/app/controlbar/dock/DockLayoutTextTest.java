@@ -78,14 +78,14 @@ public class DockLayoutTextTest {
     @Test
     public void theShippedTerminalIsTheSpecsLine() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*2 marks*5 cpu memory weather", text.get("bar.terminal.row.1"));
+        assertEquals("chip*20% marks*50% cpu*10% memory*10% weather*10%", text.get("bar.terminal.row.1"));
         assertEquals("keyboard down, every page", text.get("bar.terminal.row.1.show"));
-        assertEquals("new apps*6 (navigation search keyboard)", text.get("bar.terminal.row.2"));
+        assertEquals("new*10% apps*60% (navigation*10% search*10% keyboard*10%)", text.get("bar.terminal.row.2"));
         assertEquals("always, every page", text.get("bar.terminal.row.2.show"));
-        assertEquals("10", text.get("bar.terminal.cells"));
-        assertEquals("44", text.get("bar.terminal.row_height"));
+        assertFalse("no grid is written any more", text.containsKey("bar.terminal.cells"));
+        assertFalse("no row height is written any more", text.containsKey("bar.terminal.row_height"));
         // Linux apps ships as its own layout, with Mouse mode after New window.
-        assertEquals("new mouse apps*5 (navigation search keyboard)", text.get("bar.linux_apps.row.2"));
+        assertEquals("new*10% mouse*10% apps*50% (navigation*10% search*10% keyboard*10%)", text.get("bar.linux_apps.row.2"));
         assertFalse(text.containsKey("bar.terminal.row.3"));
         assertFalse(text.containsKey("bar.linux_apps"));
     }
@@ -93,11 +93,11 @@ public class DockLayoutTextTest {
     @Test
     public void theShippedHomeReadsAsTodaysRows() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*2 marks*5 cpu memory weather", text.get("bar.home.row.1"));
+        assertEquals("chip*20% marks*50% cpu*10% memory*10% weather*10%", text.get("bar.home.row.1"));
         assertEquals("keyboard down, every page", text.get("bar.home.row.1.show"));
-        assertEquals("drawer apps*8 search", text.get("bar.home.row.2"));
+        assertEquals("drawer*10% apps*80% search*10%", text.get("bar.home.row.2"));
         assertEquals("always, every page", text.get("bar.home.row.2.show"));
-        assertEquals("az*10", text.get("bar.home.row.3"));
+        assertEquals("one item as wide as the line needs no width", "az", text.get("bar.home.row.3"));
         assertEquals("always, every page", text.get("bar.home.row.3.show"));
     }
 
@@ -106,6 +106,129 @@ public class DockLayoutTextTest {
         for (int flags = 0; flags < 8; flags++) {
             assertRoundTrip(DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
         }
+    }
+
+    // ---- format 3 reads onto units, format 4 round trips ----------------------------------------
+
+    private static final java.util.regex.Pattern WIDTH = java.util.regex.Pattern.compile("(\\.?)\\*(\\d+(?:\\.\\d+)?)%");
+
+    /** A row line of format 4 written on a line of ten cells: every {@code *W%} becomes {@code W / 10} cells. */
+    private static String onTenCells(String row) {
+        java.util.regex.Matcher m = WIDTH.matcher(row);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            double cells = Double.parseDouble(m.group(2)) / 10.0;
+            int n = (int) Math.rint(cells);
+            assertEquals(row, cells, n, 1e-9);
+            String text = m.group(1).isEmpty() ? "*" + n : String.join(" ", Collections.nCopies(n, "."));
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(text));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** A line of tokens with no width at all shares the ten cells evenly: each token's share, written out. */
+    private static String withTheWidthsLeftOut(String row) {
+        if (row.contains("%") || row.isEmpty()) return row;
+        String[] tokens = row.split(" ");
+        if (10 % tokens.length != 0) return row;
+        StringBuilder out = new StringBuilder();
+        for (String token : tokens) {
+            if (out.length() > 0) out.append(' ');
+            out.append(token.matches("[A-Za-z0-9_.:+]+") ? token + "*" + (100 / tokens.length) + "%" : token);
+        }
+        return out.toString();
+    }
+
+    /** A row line of format 4 as format 3 wrote it on ten cells: one-cell widths left out. */
+    private static String inCells(String row) {
+        return onTenCells(row).replaceAll("\\*1(?=[ )]|$)", "");
+    }
+
+    /**
+     * {@code layouts} written the way format 3 wrote them: the same rows counted in the cells of a
+     * ten-cell line, with a cells line and a row height line for every layout that has its own lines.
+     */
+    private static Map<String, String> asFormatThree(DockLayouts layouts) {
+        Map<String, String> old = new LinkedHashMap<>();
+        for (Map.Entry<String, String> line : DockLayoutText.format(layouts).entrySet()) {
+            String id = line.getKey();
+            boolean rowLine = id.matches("bar\\.(home|terminal|linux_apps)\\.(row\\.\\d+(\\.page\\.\\d+)?(\\.line\\.\\d+)?|top)");
+            old.put(id, rowLine ? onTenCells(withTheWidthsLeftOut(line.getValue())) : line.getValue());
+            if (id.matches("bar\\.(home|terminal|linux_apps)\\.row\\.1") && !old.containsKey(id.replace("row.1", "cells"))) {
+                old.put(id.replace("row.1", "cells"), "10");
+                old.put(id.replace("row.1", "row_height"), "44");
+            }
+        }
+        return old;
+    }
+
+    /**
+     * Every shipped set, written in the old form with its cells line, reads back as itself on units.
+     * {@code DockLayoutDefaults} draws each set in ten cells and puts it onto units through
+     * {@link DockCellLayouts#toUnits}, so equal to the shipped set is equal to its cell layout converted.
+     */
+    @Test
+    public void everyShippedSetInTheOldFormReadsBackAsItsCellLayoutOnUnits() {
+        for (int flags = 0; flags < 8; flags++) {
+            DockLayouts linked = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
+            for (DockLayouts shipped : Arrays.asList(linked, linked.split())) {
+                Map<String, String> old = asFormatThree(shipped);
+                assertTrue(old.toString(), old.containsKey("bar.terminal.cells"));
+                DockLayoutText.Result result = DockLayoutText.parse(old);
+                assertTrue("flags " + flags + " " + result.problems(), result.ok());
+                for (DockLayoutKind kind : DockLayoutKind.values()) {
+                    assertEquals("flags " + flags + " " + kind, shipped.of(kind), result.layouts().of(kind));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void anOldFormLayoutReadsItsWidthsInCellsOfItsOwnLine() {
+        // Twelve cells across: a button is a twelfth of the line, the empty cell too.
+        Map<String, String> old = lines("bar.terminal.cells", "12", "bar.terminal.row_height", "50",
+            "bar.terminal.row.1", "esc . apps*8 tab");
+        List<DockItem> items = parsed(old).of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
+        int cell = DockLayout.UNITS / 12;
+        assertEquals(0, items.get(0).first());
+        assertEquals(cell, items.get(0).width());
+        assertEquals(2 * cell, items.get(1).first());
+        assertEquals(8 * cell, items.get(1).width());
+        assertEquals(10 * cell, items.get(2).first());
+        // Written again it is format 4: no cells or row height line.
+        Map<String, String> text = DockLayoutText.format(parsed(old));
+        assertFalse(text.containsKey("bar.terminal.cells"));
+        assertFalse(text.containsKey("bar.terminal.row_height"));
+    }
+
+    @Test
+    public void formatFourWritesWidthsAsPercentsAndLeavesThemOutOnlyWhenOneWidthFillsTheLine() {
+        DockLayout fill = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("a")), 0, DockLayout.UNITS / 2),
+            DockItem.button(DockButton.of(DockAct.key("b")), DockLayout.UNITS / 2, DockLayout.UNITS / 2)))));
+        assertEquals("a b", DockLayoutText.format(DockLayouts.linked(fill, fill)).get("bar.terminal.row.1"));
+        DockLayout uneven = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("a")), 0, DockLayout.UNITS / 4),
+            DockItem.button(DockButton.of(DockAct.key("b")), DockLayout.UNITS / 2, DockLayout.UNITS / 4)))));
+        assertEquals("a*25% .*25% b*25%", DockLayoutText.format(DockLayouts.linked(uneven, uneven)).get("bar.terminal.row.1"));
+    }
+
+    @Test
+    public void aLayoutWithUnevenWidthsEmptyRoomATallItemAndAGroupRoundTripsExactly() {
+        DockItem a = DockItem.button(DockButton.of(DockAct.key("a")), 0, 300);
+        DockItem b = DockItem.button(DockButton.of(DockAct.key("b")), 450, 777);
+        DockItem tall = DockItem.block(DockBlock.CLOCK, 1400, 500).withHeight(2);
+        DockItem c = DockItem.button(DockButton.of(DockAct.key("c")), 0, 421).withLine(1);
+        DockRow row = TestGroups.grouped(new DockRow(Collections.singletonList(Arrays.asList(a, b, tall, c)),
+            DockRow.Show.KEYBOARD_DOWN, true, 2), 0, TestGroups.group(0, 0, 1227));
+        DockLayout layout = DockLayout.of(Collections.singletonList(row));
+        assertRoundTrip(DockLayouts.linked(layout, layout));
+        // A page of its own, and a steady layout, keep their widths too.
+        DockRow turning = new DockRow(Arrays.asList(Collections.singletonList(a),
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("d")), 1000, 1111))),
+            DockRow.Show.ALWAYS, false);
+        assertRoundTrip(DockLayouts.linked(layout.withSteady(true), DockLayout.of(Collections.singletonList(turning))));
     }
 
     // ---- a layout with every token kind ---------------------------------------------------------
@@ -208,10 +331,11 @@ public class DockLayoutTextTest {
     @Test
     public void everyLineOfTheLayoutsFollowsItsKeysOrder() {
         List<String> keys = new ArrayList<>(DockLayoutText.format(everything()).keySet());
-        assertTrue(keys.indexOf("bar.home.cells") < keys.indexOf("bar.home.row.1"));
+        assertFalse("no grid line is written", keys.contains("bar.home.cells"));
+        assertTrue(keys.indexOf("bar.home.row.1") < keys.indexOf("bar.home.row.2"));
         assertTrue(keys.indexOf("bar.home.row.2.page.3") < keys.indexOf("bar.home.row.3"));
-        assertTrue(keys.indexOf("bar.home.row.3") < keys.indexOf("bar.terminal.cells"));
-        assertTrue(keys.indexOf("bar.terminal.row.2") < keys.indexOf("bar.linux_apps.cells"));
+        assertTrue(keys.indexOf("bar.home.row.3") < keys.indexOf("bar.terminal.row.1"));
+        assertTrue(keys.indexOf("bar.terminal.row.2") < keys.indexOf("bar.linux_apps.row.1"));
         assertTrue(keys.indexOf("bar.linux_apps.row.1") < keys.indexOf("bar.button.gs"));
         assertTrue(DockLayoutText.format(everything()).containsKey("bar.home.row.2.page.4"));
     }
@@ -238,7 +362,7 @@ public class DockLayoutTextTest {
         assertEquals(8, keys.itemsOf(0).size());
         assertEquals(10, keys.itemsOf(1).size());
         assertEquals(DockAct.key("ctrl+c"), keys.itemsOf(0).get(2).button().tap());
-        assertEquals(4, keys.itemsOf(0).get(3).first());
+        assertEquals(4 * DockTestKit.C, keys.itemsOf(0).get(3).first());
         DockButton gs = parsed(map).buttons().get("gs");
         assertEquals(DockAct.text("git status", true), gs.tap());
         assertEquals(DockAct.text("git stash", true), gs.up());
@@ -293,10 +417,11 @@ public class DockLayoutTextTest {
     public void emptyCellsWidthsAndPillsPlaceTheItems() {
         List<DockItem> items = parsed(lines("bar.terminal.row.1", ". a*2 (b c) . (d)"))
             .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
-        assertEquals(Arrays.asList(1, 3, 4, 6), Arrays.asList(items.get(0).first(), items.get(1).first(),
+        int c = DockTestKit.C;
+        assertEquals(Arrays.asList(c, 3 * c, 4 * c, 6 * c), Arrays.asList(items.get(0).first(), items.get(1).first(),
             items.get(2).first(), items.get(3).first()));
-        assertEquals(2, items.get(0).width());
-        assertEquals(Arrays.asList(new DockGroup(0, 3, 1, 2), new DockGroup(0, 6, 1, 1)),
+        assertEquals(2 * c, items.get(0).width());
+        assertEquals(Arrays.asList(new DockGroup(0, 3 * c, 1, 2 * c), new DockGroup(0, 6 * c, 1, c)),
             parsed(lines("bar.terminal.row.1", ". a*2 (b c) . (d)")).of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups());
     }
 
@@ -305,7 +430,8 @@ public class DockLayoutTextTest {
         List<DockItem> items = parsed(lines("bar.terminal.row.1", "(a b)(c)d"))
             .of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0);
         assertEquals(4, items.size());
-        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2), new DockGroup(0, 2, 1, 1)),
+        int c = DockTestKit.C;
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2 * c), new DockGroup(0, 2 * c, 1, c)),
             parsed(lines("bar.terminal.row.1", "(a b)(c)d")).of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups());
     }
 
@@ -348,7 +474,8 @@ public class DockLayoutTextTest {
         DockLayoutText.Result result = DockLayoutText.parse(map, fallback, null);
         assertTrue(result.problems().toString(), result.ok());
         assertEquals(fallback.of(DockLayoutKind.HOME), result.layouts().of(DockLayoutKind.HOME));
-        assertEquals(fallback.of(DockLayoutKind.TERMINAL), result.layouts().of(DockLayoutKind.TERMINAL));
+        // A layout with a cells line and no row lines is one with no rows, as the old form wrote it.
+        assertTrue(result.layouts().of(DockLayoutKind.TERMINAL).rows().isEmpty());
         assertEquals(fallback.of(DockLayoutKind.LINUX_APPS), result.layouts().of(DockLayoutKind.LINUX_APPS));
     }
 
@@ -428,7 +555,6 @@ public class DockLayoutTextTest {
     @Test
     public void aNumberThatIsNotANumberIsAProblem() {
         assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "ten")).id());
-        assertEquals("bar.home.row_height", only(lines("bar.home.row_height", "")).id());
     }
 
     @Test
@@ -485,8 +611,7 @@ public class DockLayoutTextTest {
 
     @Test
     public void theLimitsComeBackAsProblemsOnTheRightLine() {
-        assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "5")).id());
-        assertEquals("bar.home.row_height", only(lines("bar.home.row_height", "99")).id());
+        assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "13")).id());
         assertEquals("bar.terminal.row.1", only(lines("bar.terminal.row.1", "a*11")).id());
         assertEquals("bar.terminal.row.1.page.2",
             only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.page.2", "a*11")).id());
@@ -522,7 +647,7 @@ public class DockLayoutTextTest {
     @Test
     public void redefinesButtonUsedByFallbackLayout() {
         DockButton old = DockButton.of(DockAct.key("tab")).withName("a");
-        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(old, 3)));
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(old, 3 * DockTestKit.C, DockTestKit.C)));
         Map<String, DockButton> defined = new LinkedHashMap<>();
         defined.put("a", old);
         DockLayouts fallback = new DockLayouts(home, home, null, defined);
@@ -532,7 +657,7 @@ public class DockLayoutTextTest {
         DockLayoutText.Result result = DockLayoutText.parse(text, fallback, null);
         assertTrue(result.problems().toString(), result.ok());
         DockItem placed = result.layouts().of(DockLayoutKind.HOME).itemsOf(0, 0).get(0);
-        assertEquals(3, placed.first());
+        assertEquals(3 * DockTestKit.C, placed.first());
         assertEquals("f5", placed.button().tap().value());
         assertTrue(DockLimits.all(result.layouts()).isEmpty());
     }
@@ -543,7 +668,7 @@ public class DockLayoutTextTest {
         // refuses the button and no text form is ever written for it.
         for (String bad : new String[] {"\"", "\\", "a\"b"}) {
             DockButton button = DockButton.of(DockAct.key(bad)).withName("q");
-            DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(button, 0)));
+            DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(button, 0, DockTestKit.C)));
             Map<String, DockButton> defined = new LinkedHashMap<>();
             defined.put("q", button);
             DockLayouts layouts = new DockLayouts(home, home, null, defined);
@@ -555,7 +680,7 @@ public class DockLayoutTextTest {
     public void namedActionWithAShortNameIdIsRefusedBeforeFormatting() {
         // Chosen: refused by DockLimits, since "action menu" would read back as window_menu.
         DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
-        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(menu, 0)));
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(menu, 0, DockTestKit.C)));
         Map<String, DockButton> defined = new LinkedHashMap<>();
         defined.put("m", menu);
         assertFalse(DockLimits.all(new DockLayouts(home, home, null, defined)).isEmpty());
@@ -568,7 +693,7 @@ public class DockLayoutTextTest {
             @Override public boolean isAction(String id) { return NAMES.isAction(id); }
         };
         DockButton shared = DockButton.of(DockAct.key("palette.open"));
-        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(shared, 0)));
+        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(shared, 0, DockLayout.UNITS)));
         DockLayouts layouts = DockTestKit.linked(home, home);
         Map<String, String> text = DockLayoutText.format(layouts, both);
         assertEquals("key:palette.open", text.get("bar.home.row.1"));
@@ -595,7 +720,7 @@ public class DockLayoutTextTest {
             assertNull(items.get(1).button().name());
             assertEquals(DockAct.key("esc"), items.get(1).button().tap());
             Map<String, String> text = DockLayoutText.format(result.layouts(), names);
-            assertEquals("esc key:esc", text.get("bar.home.row.1"));
+            assertEquals("esc*10% key:esc*10%", text.get("bar.home.row.1"));
             DockLayoutText.Result again = DockLayoutText.parse(text, null, names);
             assertTrue(again.problems().toString(), again.ok());
             assertEquals(result.layouts(), again.layouts());
@@ -678,7 +803,7 @@ public class DockLayoutTextTest {
         List<DockItem> items = layouts.of(DockLayoutKind.HOME).itemsOf(0, 0);
         assertEquals(DockAct.key("paste"), items.get(0).button().tap());
         assertEquals(DockAct.key("scroll"), items.get(1).button().tap());
-        assertEquals("paste scroll", DockLayoutText.format(layouts, DockNames.INSTANCE).get("bar.home.row.1"));
+        assertEquals("paste scroll", inCells(DockLayoutText.format(layouts, DockNames.INSTANCE).get("bar.home.row.1")));
     }
 
     private static DockLayouts parsedWith(Map<String, String> lines) {
@@ -695,13 +820,14 @@ public class DockLayoutTextTest {
         DockLayouts layouts = parsed(lines);
         DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
         assertEquals(2, row.lines());
-        assertEquals(Arrays.asList(new DockGroup(0, 0, 2, 3), new DockGroup(1, 3, 1, 2)), row.trim(0).groups());
-        assertEquals(Arrays.asList(new DockDivider(0, 4), new DockDivider(1, 3)), row.trim(0).dividers());
-        assertEquals(1, row.itemAt(0, 1, 1).line());
+        int c = DockTestKit.C;
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 2, 3 * c), new DockGroup(1, 3 * c, 1, 2 * c)), row.trim(0).groups());
+        assertEquals(Arrays.asList(new DockDivider(0, 4 * c), new DockDivider(1, 3 * c)), row.trim(0).dividers());
+        assertEquals(1, row.itemAt(0, 1, c).line());
         assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
         Map<String, String> written = DockLayoutText.format(layouts, null);
-        assertEquals("(a . b)x2 c divider d", written.get("bar.terminal.row.1"));
-        assertEquals(". e . divider (f g)", written.get("bar.terminal.row.1.line.2"));
+        assertEquals("(a . b)x2 c divider d", inCells(written.get("bar.terminal.row.1")));
+        assertEquals(". e . divider (f g)", inCells(written.get("bar.terminal.row.1.line.2")));
         assertEquals(layouts, parsed(written));
     }
 
@@ -710,11 +836,12 @@ public class DockLayoutTextTest {
     public void aGroupOfFreeCellsAndAPagesOwnGroupsAreKept() {
         DockLayouts layouts = parsed(lines("bar.terminal.row.1", "a . (. .)", "bar.terminal.row.1.page.2", "(b c)"));
         DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
-        assertEquals(Arrays.asList(new DockGroup(0, 2, 1, 2)), row.trim(0).groups());
-        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2)), row.trim(1).groups());
+        int c = DockTestKit.C;
+        assertEquals(Arrays.asList(new DockGroup(0, 2 * c, 1, 2 * c)), row.trim(0).groups());
+        assertEquals(Arrays.asList(new DockGroup(0, 0, 1, 2 * c)), row.trim(1).groups());
         Map<String, String> written = DockLayoutText.format(layouts, null);
-        assertEquals("a . (. .)", written.get("bar.terminal.row.1"));
-        assertEquals("(b c)", written.get("bar.terminal.row.1.page.2"));
+        assertEquals("a . (. .)", inCells(written.get("bar.terminal.row.1")));
+        assertEquals("(b c)", inCells(written.get("bar.terminal.row.1.page.2")));
     }
 
     /** A group that cuts an item, or a divider at a row's end, is a problem and nothing is kept. */
@@ -746,16 +873,17 @@ public class DockLayoutTextTest {
         assertEquals(3, top.itemsOf(0).size());
         assertEquals(1, top.trim(0).groups().size());
         assertEquals(1, top.trim(0).dividers().size());
-        assertEquals("(esc tab) divider cpu", DockLayoutText.format(layouts, null).get("bar.home.top"));
+        assertEquals("(esc tab) divider cpu", inCells(DockLayoutText.format(layouts, null).get("bar.home.top")));
     }
 
-    /** A divider after the last item is written with the cell it stands before, and comes back. */
+    /** A divider after the last item stands where the item ends, and comes back. */
     @Test
     public void aDividerAfterTheLastItemIsKept() {
         DockLayouts layouts = parsed(lines("bar.terminal.row.1", "esc divider ."));
         DockRow row = layouts.of(DockLayoutKind.TERMINAL).rows().get(0);
-        assertEquals(Collections.singletonList(new DockDivider(0, 1)), row.trim(0).dividers());
-        assertEquals("esc divider .", DockLayoutText.format(layouts).get("bar.terminal.row.1"));
+        assertEquals(Collections.singletonList(new DockDivider(0, DockTestKit.C)), row.trim(0).dividers());
+        // The width the item is written with says where the divider stands: no empty room is written after it.
+        assertEquals("esc divider", inCells(DockLayoutText.format(layouts).get("bar.terminal.row.1")));
     }
 
     /** A button a user named divider keeps the word: the row still holds the button. */

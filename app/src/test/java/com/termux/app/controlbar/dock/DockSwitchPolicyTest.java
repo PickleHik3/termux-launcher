@@ -18,6 +18,9 @@ import java.util.Map;
 /** A switch flip reaches an edited Home layout: the Drawer item, nothing else moves. */
 public class DockSwitchPolicyTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static final Switches OFF = new Switches(false);
     private static final Switches DRAWER = new Switches(true);
 
@@ -40,14 +43,14 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void drawerOnTakesTheNearestFreeSlot() {
-        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 5);
+        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 0, 5 * C);
         DockLayout edited = DockLayout.of(Collections.singletonList(
             DockRow.of(DockRow.Show.ALWAYS, true, DockTestKit.items(apps, DockTestKit.key("esc", 6)))));
         DockLayout out = DockSwitchPolicy.apply(edited, OFF, DRAWER);
         List<DockItem> items = out.rows().get(0).itemsOf(0);
         assertEquals(apps, items.get(0));
-        assertEquals(5, items.get(1).first());
-        assertEquals(6, items.get(2).first());
+        assertEquals(5 * C, items.get(1).first());
+        assertEquals(6 * C, items.get(2).first());
     }
 
     @Test

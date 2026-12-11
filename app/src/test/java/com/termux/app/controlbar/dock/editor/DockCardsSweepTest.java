@@ -43,6 +43,9 @@ import java.util.Map;
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class DockCardsSweepTest extends SweepBase {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private static final int CELL = 40;
     /** The line across, px: the stage draws ten cells of {@link #CELL}. */
     private static final int WIDTH_PX = 10 * CELL;
@@ -210,12 +213,12 @@ public class DockCardsSweepTest extends SweepBase {
     static DockLayout testLayout() {
         return DockLayout.of(java.util.Arrays.asList(
             DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
-                DockItem.button(DockButton.of(DockAct.key("a")), 0),
-                DockItem.button(DockButton.of(DockAct.key("b")), 1),
-                DockItem.button(DockButton.of(DockAct.key("c")), 3))),
+                DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("b")), C, C),
+                DockItem.button(DockButton.of(DockAct.key("c")), 3 * C, C))),
             DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
-                DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 2),
-                DockItem.button(DockButton.of(DockAct.key("d")), 4)))));
+                DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0, 2 * C),
+                DockItem.button(DockButton.of(DockAct.key("d")), 4 * C, C)))));
     }
 
     @Override protected Rig newRig(int front) {

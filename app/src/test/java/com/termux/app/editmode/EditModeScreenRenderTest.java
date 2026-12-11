@@ -54,6 +54,9 @@ import java.util.Locale;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeScreenRenderTest extends SweepBase {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     @Before public void onlyWhenAsked() {
         ReportRenders.assumeRequested();
     }
@@ -285,14 +288,14 @@ public class EditModeScreenRenderTest extends SweepBase {
         return com.termux.app.controlbar.dock.DockLayout.of(java.util.Arrays.asList(
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4, 4))),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 4 * C, 4 * C))),
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Arrays.asList(
                     com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0),
-                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, 1, 5),
+                        com.termux.app.controlbar.dock.DockAct.action("drawer")), 0, C),
+                    com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, C, 5 * C),
                     com.termux.app.controlbar.dock.DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                        com.termux.app.controlbar.dock.DockAct.action("search")), 7))),
+                        com.termux.app.controlbar.dock.DockAct.action("search")), 7 * C, C))),
             com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                 java.util.Collections.<com.termux.app.controlbar.dock.DockItem>emptyList())));
     }
@@ -367,7 +370,7 @@ public class EditModeScreenRenderTest extends SweepBase {
             java.util.Arrays.asList(
                 com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, false,
                     java.util.Arrays.asList(com.termux.app.controlbar.dock.DockItem.button(
-                        longButton, 7)))));
+                        longButton, 7 * C, C)))));
         ArrangeRig rig = new ArrangeRig(com.termux.app.controlbar.dock.DockLayouts.linked(layout, layout).withButton(longButton));
         rig.arrange();
         rig.controller.select(com.termux.app.controlbar.dock.editor.DockThings.itemId(
