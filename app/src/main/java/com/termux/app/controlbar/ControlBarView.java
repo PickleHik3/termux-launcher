@@ -4902,7 +4902,10 @@ public final class ControlBarView extends View {
     private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
         if (!mSwipeNavigates || mDownHeld) return false;
         JoystickSteps.Dir way = DockSwipePolicy.wayOf(x - mDownX, y - mDownY, dp(DockSwipePolicy.FIRE_DP));
-        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, mDownOnTurning, way)
+        // A sideways swipe on a row that turns pages is the row's: the turning button rows, and the
+        // apps deck with more than one page (its empty room too), however fast the flick.
+        boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
+        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, way)
                 != DockSwipePolicy.Answer.NAVIGATE) {
             return false;
         }

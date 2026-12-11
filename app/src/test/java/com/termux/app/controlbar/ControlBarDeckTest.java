@@ -49,6 +49,9 @@ public class ControlBarDeckTest {
                 heard.add("held " + index);
             }
             @Override public void onBarHeld() { heard.add("bar held"); }
+            @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+                heard.add("flick " + dir);
+            }
         });
         List<ControlBarView.PinnedApp> apps = new ArrayList<>();
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
@@ -101,6 +104,37 @@ public class ControlBarDeckTest {
         assertEquals(Arrays.asList("app 6"), heard);
         swipe(iconX(0), iconX(3), y);
         assertEquals(0, view.appPage());
+    }
+
+    /**
+     * Developer, 12-11: with "Swipe on the Dock to move" on, the empty room after the last pin
+     * moves between places, but on a deck of pages a sideways flick there, however fast, is still
+     * the deck's page flip; up from it moves.
+     */
+    @Test public void aFastSidewaysFlickInTheDecksEmptyRoomFlipsPages() {
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 8; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
+        view.setPinnedApps(apps);
+        view.setSwipeNavigates(true);
+        view.layout(0, 0, WIDTH, HEIGHT);
+        float y = deck().iconCentreY;
+        swipe(iconX(3), iconX(0), y);
+        assertEquals(1, view.appPage());
+        // Page two holds two apps: slot 4 is empty room.
+        float room = iconX(4);
+        // A fast flick: its first move is already past where a swipe between places fires.
+        touch(MotionEvent.ACTION_DOWN, room, y, 0);
+        touch(MotionEvent.ACTION_MOVE, room + 60f, y, 8L);
+        touch(MotionEvent.ACTION_MOVE, room + 120f, y, 16L);
+        touch(MotionEvent.ACTION_MOVE, room + 180f, y, 24L);
+        touch(MotionEvent.ACTION_UP, room + 180f, y, 32L);
+        assertEquals("flipped back, not moved", 0, view.appPage());
+        assertTrue(heard.toString(), heard.isEmpty());
+        swipe(iconX(3), iconX(0), y);
+        touch(MotionEvent.ACTION_DOWN, room, y, 0);
+        touch(MotionEvent.ACTION_MOVE, room, y - 160f, 16L);
+        touch(MotionEvent.ACTION_UP, room, y - 160f, 32L);
+        assertEquals(Arrays.asList("flick UP"), heard);
     }
 
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {
