@@ -8463,6 +8463,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * and the readable picture is one worth blurring. Every glass gate asks this, so with the
      * switch off no chrome surface holds a wallpaper frame, blurred or sharp.
      */
+    /**
+     * Whether a stored wallpaper frame can be made at all: the wallpaper is sampleable and Android
+     * has not refused the launcher its picture. False is a lasting state, not a frame still baking.
+     */
+    boolean wallpaperStillPossible() {
+        return wallpaperSampleable() && !mWallpaperReadPermissionDenied;
+    }
+
     boolean wallpaperSampleable() {
         return com.termux.app.chrome.WallpaperPicturePolicy.sampleable(
             mPreferences == null || mPreferences.isUseSystemWallpaperEnabled(), mWallpaperPicture);
@@ -41218,6 +41226,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTerlWindowGlass = new com.termux.app.chrome.TerlWindowGlass(terlGlassWear(),
             new com.termux.app.chrome.TerlWindowGlass.Frames() {
                 @Override public boolean sampleable() { return wallpaperSampleable(); }
+                @Override public boolean stillPossible() { return wallpaperStillPossible(); }
                 @Nullable @Override public Object frame(int blurDp) { return windowGlassFrame(blurDp); }
             },
             new com.termux.app.chrome.TerlWindowGlass.Dress() {
@@ -43134,12 +43143,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the Terl Tint read now (Auto mixes none).
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(surface, terlLooks());
         Bitmap frame = live != null ? null : terlGlassFrame(blurDp, opacityPercent);
-        // A floored or raised glass with no still to stand on draws the scene's published frame
-        // while one is out; with neither it covers with its fill alone (coverOpacityPercent): a
-        // raised one stands over other glass and text, and with no picture to blur it has only its
-        // fill to hide them (Live off, a system wallpaper Android will not hand over).
-        boolean covers = (floored || com.termux.app.look.TerlGlass.coversWithoutPicture(surface))
-            && live == null;
+        // A floored glass with no still to stand on draws the scene's published frame while one is
+        // out; with neither it covers with its fill alone (coverOpacityPercent). So does a raised
+        // one where no still can be made at all (Show wallpaper off, a system wallpaper Android
+        // will not hand over): it stands over other glass and text, and with no picture to blur
+        // only its fill hides them. A still that is only baking leaves its fill as it is, so
+        // nothing turns solid for a moment on start-up.
+        boolean covers = live == null && (floored
+            || (com.termux.app.look.TerlGlass.coversWithoutPicture(surface) && !wallpaperStillPossible()));
         boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
         int fillPercent = covers
             ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent,

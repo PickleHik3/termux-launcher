@@ -45,16 +45,20 @@ public class TerlWindowGlassTest {
     private FrameLayout window;
     @Nullable private Object baked;
     private boolean sampleable = true;
+    private boolean stillPossible = true;
     private final List<Object> storedWith = new ArrayList<>();
+    private final List<Integer> tintedAt = new ArrayList<>();
 
     private TerlWindowGlass windows() {
         return new TerlWindowGlass(wear, new TerlWindowGlass.Frames() {
             @Override public boolean sampleable() { return sampleable; }
+            @Override public boolean stillPossible() { return stillPossible; }
             @Nullable @Override public Object frame(int blurDp) { return baked; }
         }, new TerlWindowGlass.Dress() {
             @NonNull @Override public Drawable stored(float radiusPx, @NonNull View anchor, int blurDp,
                                                       int tintPercent, @Nullable Object frame) {
                 storedWith.add(frame == null ? "none" : frame);
+                tintedAt.add(tintPercent);
                 return new ColorDrawable(0x40000000);
             }
             @NonNull @Override public Drawable live(float radiusPx, int blurDp, int tintPercent,
@@ -92,6 +96,33 @@ public class TerlWindowGlassTest {
         wear.refreshStored();
         assertSame("the frame that landed reaches the drawable the window wears", baked,
             storedWith.get(storedWith.size() - 1));
+    }
+
+    /**
+     * 2026-12-11, the emulator: Android refused the system wallpaper and Live was off, so a Float's
+     * titlebar was its thin tint over the widgets' text. A Float with no still to be had covers.
+     */
+    @Test
+    public void aFloatWithNoStillToBeHadCoversWithItsFill() {
+        View floating = attached();
+        View tile = attached();
+        baked = null;
+        stillPossible = false;
+        windows().glass(28f, floating, 12, 0, 4, true);
+        assertEquals(Integer.valueOf(com.termux.app.look.TerlGlass.BARE_COVER_OPACITY_PERCENT),
+            tintedAt.get(tintedAt.size() - 1));
+        windows().glass(28f, tile, 12, 0, 3, false);
+        assertEquals("a tile stands on the wallpaper only: its tint as it is", Integer.valueOf(0),
+            tintedAt.get(tintedAt.size() - 1));
+    }
+
+    @Test
+    public void aFloatWhoseFrameOnlyBakesKeepsItsTint() {
+        View floating = attached();
+        baked = null;
+        windows().glass(28f, floating, 12, 0, 4, true);
+        assertEquals("nothing turns solid while a frame bakes", Integer.valueOf(0),
+            tintedAt.get(tintedAt.size() - 1));
     }
 
     @Test

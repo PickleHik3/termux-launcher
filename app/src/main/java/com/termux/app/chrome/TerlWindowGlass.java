@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.glass.GlassEntry;
+import com.termux.app.look.TerlGlass;
 import com.termux.app.window.WindowLayer;
 
 /**
@@ -30,6 +31,9 @@ public final class TerlWindowGlass {
 
         /** The stored frame at {@code blurDp} now; null while it bakes. */
         @Nullable Object frame(int blurDp);
+
+        /** Whether a stored frame can be made at all (false: Android refused the wallpaper's picture). */
+        default boolean stillPossible() { return sampleable(); }
     }
 
     /** How a window's glass is drawn, in one material for both routes. */
@@ -71,8 +75,13 @@ public final class TerlWindowGlass {
         return mWear.wear(anchor, TerlGlassWear.windowElement(windowId), WindowLayer.PAGES, priority,
             blurDp * mDensity, true, new TerlGlassWear.Builder() {
                 @Nullable @Override public Drawable build(@Nullable LivePicture live) {
-                    return live != null ? mDress.live(radiusPx, blurDp, tintPercent, live)
-                        : mDress.stored(radiusPx, anchor, blurDp, tintPercent, mFrames.frame(blurDp));
+                    if (live != null) return mDress.live(radiusPx, blurDp, tintPercent, live);
+                    // A Float stands over tiles, widgets and other Floats: where no still can ever be
+                    // made it has no picture to blur them with, so its glass covers with its fill
+                    // (titlebar included). A frame only baking leaves the tint as it is.
+                    int tint = floating && !mFrames.stillPossible()
+                        ? TerlGlass.coverOpacityPercent(tintPercent, false) : tintPercent;
+                    return mDress.stored(radiusPx, anchor, blurDp, tint, mFrames.frame(blurDp));
                 }
 
                 @Nullable @Override public Object frameNow() {
