@@ -502,9 +502,13 @@ public final class AzScrubRowView extends AppCompatTextView {
             float along = letterCenterAlongPx(i);
             float glyphAlpha = 1f;
             if (folded) {
-                // A folded letter shows where the fan reaches it and has parted it; the held one always.
-                glyphAlpha = !touching ? (fold.stands(i) ? 1f : 0f)
-                    : i == activeIndex ? 1f : fold.shown(i, fingerSlot, readPitch, fanGain);
+                // A folded letter shows where the fan reaches it and has parted it. The letter under
+                // the thumb shows as long as the fan is open; a letter locked while the thumb is on
+                // the apps (inline) stands under no fan, so only the parting shows it.
+                float shown = touching ? fold.shown(i, fingerSlot, readPitch, fanGain) : (fold.stands(i) ? 1f : 0f);
+                boolean underThumb = touching && i == activeIndex
+                    && interactionMode != InteractionMode.INLINE_EMPHASIS_TRACK;
+                glyphAlpha = underThumb ? Math.max(shown, fanGain) : shown;
                 if (glyphAlpha <= 0.02f) continue;
                 // One map for drawing and touch; the fan is a lens on the resting places.
                 along = touching
