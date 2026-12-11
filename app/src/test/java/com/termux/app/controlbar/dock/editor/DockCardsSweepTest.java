@@ -44,6 +44,8 @@ import java.util.Map;
 public class DockCardsSweepTest extends SweepBase {
 
     private static final int CELL = 40;
+    /** The line across, px: the stage draws ten cells of {@link #CELL}. */
+    private static final int WIDTH_PX = 10 * CELL;
     private static final int ROW = 48;
     private static final int LEFT = 80;
     private static final int TOP = 400;
@@ -84,20 +86,16 @@ public class DockCardsSweepTest extends SweepBase {
                 DockRow row = all.get(index);
                 if (!row.shows(mTyping)) continue;
                 int page = DockPages.rowPage(row, mPage);
-                List<Box> cells = new ArrayList<>();
-                for (int c = 0; c < layout.cells(); c++) {
-                    cells.add(new Box(LEFT + c * CELL, top, LEFT + (c + 1) * CELL, top + ROW));
-                }
                 List<Item> items = new ArrayList<>();
                 for (DockItem item : row.itemsOf(page)) {
                     items.add(new Item(DockEdit.Spot.of(index, page, item.first()),
-                        new Box(LEFT + item.first() * CELL, top, LEFT + item.end() * CELL, top + ROW), item.width()));
+                        new Box(px(item.first()), top, px(item.end()), top + ROW), item.width()));
                 }
-                rows.add(new Row(index, new Box(LEFT, top, LEFT + layout.cells() * CELL, top + ROW), page,
-                    row.pageCount(), cells, items));
+                rows.add(new Row(index, new Box(LEFT, top, LEFT + WIDTH_PX, top + ROW), page,
+                    row.pageCount(), items));
                 top += ROW;
             }
-            mGeometry = new Geometry(new Box(0, TOP, LEFT + layout.cells() * CELL, top + 28), rows);
+            mGeometry = new Geometry(new Box(0, TOP, LEFT + WIDTH_PX, top + 28), rows);
             if (mListener != null) mListener.onGeometryChanged();
         }
     }
@@ -271,11 +269,19 @@ public class DockCardsSweepTest extends SweepBase {
         return null;
     }
 
+    /** Where unit edge {@code unit} stands, px. */
+    private static int px(int unit) {
+        return LEFT + (int) ((long) unit * WIDTH_PX / DockLayout.UNITS);
+    }
+
     private static float cx(@NonNull DockEditorStage.Box box) { return box.centerX(); }
 
     @NonNull
     private static DockEditorStage.Box cell(@NonNull DockRig rig, int row, int cell) {
-        return rig.stage.geometry().row(row).cells.get(cell);
+        DockEditorStage.Row stageRow = rig.stage.geometry().row(row);
+        int unit = DockLayout.UNITS / 10;
+        return new DockEditorStage.Box(Math.round(stageRow.xOf(cell * unit)), stageRow.bounds.top,
+            Math.round(stageRow.xOf((cell + 1) * unit)), stageRow.bounds.bottom);
     }
 
     private static void sendTo(@NonNull android.view.View view, int action, float x, float y) {
@@ -442,11 +448,9 @@ public class DockCardsSweepTest extends SweepBase {
         return field;
     }
 
-    /** Cells 11, Row height 52, a drag, a key's tap and label: the edits of the developer's visit. */
+    /** A new row, a drag, a key's tap and label: the edits of the developer's visit. */
     private static void dockEdits(@NonNull DockRig rig) {
-        rig.things.controller().setCells(11);
-        rig.idle();
-        rig.things.controller().setRowHeight(52);
+        rig.things.controller().addRow();
         rig.idle();
         rig.stage.land(rig.activity);
         dragKey(rig);
@@ -458,7 +462,7 @@ public class DockCardsSweepTest extends SweepBase {
     /** Every edit of a visit on one page, then Revert: the Dock is back as the visit found it. */
     @Test public void revertOnePage() {
         String section = "Dock: Revert";
-        String name = "Cells, Row height, drag, Tap, Label, then Revert";
+        String name = "New row, drag, Tap, Label, then Revert";
         scenario(section, name, 0, rig -> {
             Map<String, String> s0 = rig.snapshot();
             dockEdits(rig);
@@ -481,7 +485,7 @@ public class DockCardsSweepTest extends SweepBase {
             }
             rig.things.controller().tapLink();
             rig.idle();
-            rig.things.controller().setRowHeight(56);
+            rig.things.controller().addRow();
             rig.idle();
             Map<String, String[]> left = revertTo(rig, s0);
             gesture(section, name, left.isEmpty() ? "restored" : "NOT restored: " + describe(left), left.isEmpty());
@@ -555,7 +559,7 @@ public class DockCardsSweepTest extends SweepBase {
                 throw new AssertionError("the status place setting did not derive Terminal's layout again");
             }
             // The next Dock step meets the store changed under it.
-            rig.things.controller().setRowHeight(48);
+            rig.things.controller().addRow();
             rig.idle();
             Map<String, String[]> left = revertTo(rig, s0);
             left.keySet().removeIf(key -> !key.equals("dock.layout.HOME") && !key.equals("dock.buttons"));
@@ -582,7 +586,7 @@ public class DockCardsSweepTest extends SweepBase {
                 themeChip(rig, "Dark").performClick();
                 rig.idle();
                 if (!"true".equals(rig.snapshot().get("wallpaper.theme"))) throw new AssertionError("Dark not worn");
-                // Cells, Row height, the drag, the Tap, the Label, the look, the Theme.
+                // The new row, the drag, the Tap, the Label, the look, the Theme.
                 int steps = 7;
                 rig.rebuild();
                 rig.stage.land(rig.activity);

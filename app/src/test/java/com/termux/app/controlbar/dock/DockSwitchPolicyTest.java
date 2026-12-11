@@ -155,13 +155,13 @@ public class DockSwitchPolicyTest {
         // A two-line band: a key in every cell of line 1, the Pinned apps on line 2 from cell 2.
         // Read column by column it is full; cells 0 and 1 of line 2 are free.
         DockLayout base = DockLayoutDefaults.home(false, false, false);
-        int cells = base.cells();
+        int cells = 10;
         List<DockItem> items = new ArrayList<>();
         for (int c = 0; c < cells; c++) items.add(DockTestKit.key("k" + c, c));
-        DockItem apps = DockItem.block(DockBlock.PINNED_APPS, 2, cells - 2).withLine(1);
+        DockItem apps = DockTestKit.block(DockBlock.PINNED_APPS, 2, cells - 2).withLine(1);
         items.add(apps);
         DockLayout home = DockLayout.of(Collections.singletonList(
-            new DockRow(Collections.singletonList(items), DockRow.Show.ALWAYS, true, 2))).withCells(cells);
+            new DockRow(Collections.singletonList(items), DockRow.Show.ALWAYS, true, 2)));
         assertFalse(DockLimits.check(home).toString(), DockLimits.check(home).isProblem());
         DockLayout out = DockSwitchPolicy.apply(home, OFF, DRAWER);
         assertFalse(DockLimits.check(out).toString(), DockLimits.check(out).isProblem());
@@ -171,19 +171,19 @@ public class DockSwitchPolicyTest {
             drawer != null && !drawer.isBlock() && drawer.button().tap().value().equals("drawer"));
         assertEquals(1, drawer.line());
         assertTrue("the apps keep their cells", band.itemsOf(0).contains(apps));
-        for (int c = 0; c < cells; c++) assertEquals(DockTestKit.key("k" + c, c), band.itemAt(0, 0, c));
+        for (int c = 0; c < cells; c++) assertEquals(DockTestKit.key("k" + c, c), band.itemAt(0, 0, c * DockTestKit.C));
     }
 
     @Test
     public void drawerOnWithAppsStoredBelowTheBandStaysInTheBand() {
         DockLayout base = DockLayoutDefaults.home(false, false, false);
-        int cells = base.cells();
+        int cells = 10;
         List<DockItem> items = new ArrayList<>();
         items.add(DockTestKit.key("k0", 0));
         items.add(DockTestKit.key("k1", 1));
-        items.add(DockItem.block(DockBlock.PINNED_APPS, 2, cells - 2).withLine(3));
+        items.add(DockTestKit.block(DockBlock.PINNED_APPS, 2, cells - 2).withLine(3));
         DockLayout home = DockLayout.of(Collections.singletonList(
-            new DockRow(Collections.singletonList(items), DockRow.Show.ALWAYS, true, 1))).withCells(cells);
+            new DockRow(Collections.singletonList(items), DockRow.Show.ALWAYS, true, 1)));
         DockLayout out = DockSwitchPolicy.apply(home, OFF, DRAWER);
         DockRow band = out.rows().get(0);
         for (DockItem item : band.itemsOf(0)) {

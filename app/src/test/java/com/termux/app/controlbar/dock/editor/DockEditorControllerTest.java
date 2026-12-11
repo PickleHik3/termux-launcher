@@ -238,22 +238,6 @@ public class DockEditorControllerTest {
         assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
     }
 
-    /** A grid step that takes the aimed cell away drops the aim; an aim that still stands is kept. */
-    @Test
-    public void gridStepClearsAnAimThatNoLongerExists() {
-        controller.open();
-        int cells = stored.of(DockLayoutKind.TERMINAL).cells();
-        controller.aimAt(emptyCell(0, 1));
-        assertNotNull(controller.addAim());
-        controller.stepCells(-1);
-        assertEquals(cells - 1, stored.of(DockLayoutKind.TERMINAL).cells());
-        assertNotNull("an aim on a cell that stays survives", controller.addAim());
-        controller.aimAt(emptyCell(0, cells - 2));
-        controller.stepCells(-1);
-        assertEquals(cells - 2, stored.of(DockLayoutKind.TERMINAL).cells());
-        assertNull("the aimed cell went with the column", controller.addAim());
-    }
-
     /** A row that stops showing, or goes, takes the shelf's aim with it: the next pick lands in a visible row. */
     @Test
     public void hidingOrRemovingTheAimedRowClearsTheAim() {
@@ -304,10 +288,12 @@ public class DockEditorControllerTest {
     public void aRefusedStepSaysTheModelsWordsAndLeavesTheStoreAlone() {
         controller.open();
         DockLayouts before = stored;
-        controller.stepCells(10);
+        DockEdit.Spot first = DockEdit.Spot.of(0, 0, 0);
+        controller.resize(first, new DockEditorGestures.Span(0, DockLayout.UNITS + 1));
         assertEquals(before, stored);
         assertFalse(screen.notices.isEmpty());
-        assertEquals(DockEdit.setCells(before, DockLayoutKind.TERMINAL, 20).message(), screen.notices.get(0));
+        assertEquals(DockEdit.resize(before, DockLayoutKind.TERMINAL, first, 0, DockLayout.UNITS + 1).message(),
+            screen.notices.get(0));
         refuseSaves = true;
         controller.picked(entry("key:tab"));
         assertEquals(before, stored);
@@ -613,16 +599,13 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void cellsAndRowHeightSetInOneStepEachAndASameValueIsNoStep() {
+    public void steadySetsInOneStepAndASameValueIsNoStep() {
         controller.open();
-        int cells = controller.layout().cells();
-        controller.setCells(cells);
+        controller.setSteady(false);
         assertEquals(0, controller.changes());
-        controller.setCells(cells + 1);
-        assertEquals(cells + 1, stored.of(DockLayoutKind.TERMINAL).cells());
-        controller.setRowHeight(DockLayout.MAX_ROW_HEIGHT_DP);
-        assertEquals(DockLayout.MAX_ROW_HEIGHT_DP, stored.of(DockLayoutKind.TERMINAL).rowHeightDp());
-        assertEquals(2, controller.changes());
+        controller.setSteady(true);
+        assertTrue(stored.of(DockLayoutKind.TERMINAL).steady());
+        assertEquals(1, controller.changes());
     }
 
     /** A number button's form steps its number, 1 to the greatest, keeping its swipe up and label; Undo takes a step back. */
@@ -956,12 +939,12 @@ public class DockEditorControllerTest {
         extra = keys("[[ESC,TAB]]", null);
         controller.open();
         // The import is the history's last step when it is full: a size-based mark reads it as step 50.
-        for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS - 1; i++) controller.stepRowHeight(i % 2 == 0 ? 1 : -1);
+        for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS - 1; i++) controller.setSteady(i % 2 == 0);
         controller.addExtraKeys();
         String fingerprint = answered;
         assertEquals(DockEditSession.MAX_UNDO_STEPS, controller.changes());
         // One more edit evicts the oldest step; Undo of just that edit leaves the keys on the Dock.
-        controller.stepRowHeight(1);
+        controller.setSteady(true);
         controller.undo();
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().size());
         assertFalse(controller.extraKeysCardShown());
@@ -1184,15 +1167,9 @@ public class DockEditorControllerTest {
     }
 
     private DockEditorStage.Geometry laterPageGeometry() {
-        java.util.List<DockEditorStage.Box> cells0 = new java.util.ArrayList<>();
-        java.util.List<DockEditorStage.Box> cells1 = new java.util.ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            cells0.add(new DockEditorStage.Box(20 + i * 40, 110, 20 + (i + 1) * 40, 160));
-            cells1.add(new DockEditorStage.Box(20 + i * 40, 170, 20 + (i + 1) * 40, 210));
-        }
-        DockEditorStage.Row r0 = new DockEditorStage.Row(0, new DockEditorStage.Box(20, 110, 420, 160), 1, 2, cells0,
+        DockEditorStage.Row r0 = new DockEditorStage.Row(0, new DockEditorStage.Box(20, 110, 420, 160), 1, 2,
             Collections.<DockEditorStage.Item>emptyList());
-        DockEditorStage.Row r1 = new DockEditorStage.Row(1, new DockEditorStage.Box(20, 170, 420, 210), 1, 2, cells1,
+        DockEditorStage.Row r1 = new DockEditorStage.Row(1, new DockEditorStage.Box(20, 170, 420, 210), 1, 2,
             Collections.<DockEditorStage.Item>emptyList());
         return new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 220), java.util.Arrays.asList(r0, r1));
     }
@@ -1553,11 +1530,9 @@ public class DockEditorControllerTest {
     public void aCarriedButtonLandsOnTheLowerLineUnderAnOccupiedCell() {
         storeTerminalBand(key("esc", 4));
         controller.open();
-        List<DockEditorStage.Box> cells = new ArrayList<>();
-        for (int i = 0; i < 10; i++) cells.add(new DockEditorStage.Box(20 + i * 40, 110, 20 + (i + 1) * 40, 190));
         stage.geometry = new DockEditorStage.Geometry(new DockEditorStage.Box(0, 100, 440, 220),
             Collections.singletonList(new DockEditorStage.Row(0, new DockEditorStage.Box(20, 110, 420, 190), 0, 1,
-                cells, Collections.<DockEditorStage.Item>emptyList(), 2)));
+                Collections.<DockEditorStage.Item>emptyList(), 2)));
         controller.openSheet();
         assertTrue(controller.beginHold(DockButton.of(DockAct.key("tab")), null));
         // Cell 4, the lower half of the band: line 2.

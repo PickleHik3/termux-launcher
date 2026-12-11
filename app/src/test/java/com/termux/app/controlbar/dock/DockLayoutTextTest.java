@@ -110,6 +110,11 @@ public class DockLayoutTextTest {
 
     // ---- a layout with every token kind ---------------------------------------------------------
 
+    /** A key one cell wide: {@code everything()} is drawn in cells, then put onto units. */
+    private static DockItem cellKey(String name, int first) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+    }
+
     private static DockLayouts everything() {
         DockButton gs = new DockButton(DockAct.text("git status", true),
             DockAct.text("git stash", true), "gs", "gs");
@@ -128,7 +133,7 @@ public class DockLayoutTextTest {
         DockRow top = TestGroups.grouped(new DockRow(Collections.singletonList(first), DockRow.Show.ALWAYS, true),
             0, TestGroups.group(0, 2, 4));
         List<DockItem> keys = Arrays.asList(
-            DockTestKit.key("esc", 0), DockTestKit.key("tab", 1), DockTestKit.key("ctrl+c", 2),
+            cellKey("esc", 0), cellKey("tab", 1), cellKey("ctrl+c", 2),
             DockItem.button(DockButton.of(DockAct.modifier("alt")), 4),
             DockItem.button(DockButton.of(DockAct.modifier("fn")), 5, 1),
             DockItem.button(DockButton.of(DockAct.action("window_menu")), 6, 1),
@@ -136,9 +141,9 @@ public class DockLayoutTextTest {
             DockItem.button(DockButton.of(DockAct.action("keyboard")), 8, 2),
             DockItem.button(DockButton.of(DockAct.action("app.command_palette")), 11));
         DockRow keyRow = new DockRow(Arrays.asList(keys, Arrays.asList(
-            DockTestKit.key("f1", 0), DockTestKit.key("f2", 1), DockTestKit.key("f5", 2)),
+            cellKey("f1", 0), cellKey("f2", 1), cellKey("f5", 2)),
             Collections.<DockItem>emptyList(),
-            Arrays.asList(DockTestKit.key("pgup", 9))), DockRow.Show.KEYBOARD_DOWN, false)
+            Arrays.asList(cellKey("pgup", 9))), DockRow.Show.KEYBOARD_DOWN, false)
             .withTrim(0, DockTrim.of(Arrays.asList(TestGroups.group(0, 5, 2), TestGroups.group(0, 8, 2)),
                 Collections.<DockDivider>emptyList()));
         DockRow named = DockRow.of(DockRow.Show.TYPING, false, Arrays.asList(
@@ -150,10 +155,11 @@ public class DockLayoutTextTest {
             DockItem.button(DockButton.of(DockAct.app("com.termux", "com.termux.app.TermuxActivity")), 0),
             DockItem.button(DockButton.of(DockAct.textField()), 2),
             DockItem.block(DockBlock.PINNED_APPS, 4, 6)));
-        DockLayout home = new DockLayout(12, 40, Arrays.asList(top, keyRow, named));
-        DockLayout terminal = new DockLayout(10, 56, Arrays.asList(top.withShow(DockRow.Show.KEYBOARD_DOWN), apps));
-        DockLayout linux = new DockLayout(6, 36, Collections.singletonList(
-            DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(DockTestKit.key("esc", 0), DockTestKit.key("tab", 1)))));
+        DockLayout home = DockCellLayouts.toUnits(DockLayout.of(Arrays.asList(top, keyRow, named)), 12);
+        DockLayout terminal = DockCellLayouts.toUnits(
+            DockLayout.of(Arrays.asList(top.withShow(DockRow.Show.KEYBOARD_DOWN), apps)), 10);
+        DockLayout linux = DockCellLayouts.toUnits(DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(cellKey("esc", 0), cellKey("tab", 1))))), 6);
         Map<String, DockButton> buttons = new LinkedHashMap<>();
         for (DockButton button : Arrays.asList(gs, quoted, labelled, palette, browser, ctrl, field, spare)) {
             buttons.put(button.name(), button);
@@ -170,14 +176,14 @@ public class DockLayoutTextTest {
     public void thePlaceReelRoundTripsAtEverySize() {
         // One cell one line (square), two cells (wide, as a stored chip stays) and two lines tall.
         DockRow ones = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
-            DockItem.block(DockBlock.PLACE, 0, 1), DockTestKit.key("esc", 1)));
+            DockItem.block(DockBlock.PLACE, 0, 1), cellKey("esc", 1)));
         DockRow wide = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
             DockItem.block(DockBlock.PLACE, 0, 2)));
         DockRow tall = new DockRow(Collections.singletonList(Arrays.asList(
-            DockItem.block(DockBlock.PLACE, 0, 1).withHeight(2), DockTestKit.key("esc", 1))),
+            DockItem.block(DockBlock.PLACE, 0, 1).withHeight(2), cellKey("esc", 1))),
             DockRow.Show.ALWAYS, false, 2);
         for (DockRow row : Arrays.asList(ones, wide, tall)) {
-            DockLayout home = new DockLayout(12, 40, Collections.singletonList(row));
+            DockLayout home = DockCellLayouts.toUnits(DockLayout.of(Collections.singletonList(row)), 12);
             assertRoundTrip(new DockLayouts(home, home, home, Collections.<String, DockButton>emptyMap()));
         }
     }
@@ -187,7 +193,7 @@ public class DockLayoutTextTest {
         DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         assertRoundTrip(shipped);
         assertRoundTrip(shipped.split());
-        assertRoundTrip(shipped.split().with(DockLayoutKind.LINUX_APPS, DockLayout.empty().withCells(8)));
+        assertRoundTrip(shipped.split().with(DockLayoutKind.LINUX_APPS, DockLayout.empty()));
     }
 
     @Test
@@ -342,7 +348,7 @@ public class DockLayoutTextTest {
         DockLayoutText.Result result = DockLayoutText.parse(map, fallback, null);
         assertTrue(result.problems().toString(), result.ok());
         assertEquals(fallback.of(DockLayoutKind.HOME), result.layouts().of(DockLayoutKind.HOME));
-        assertEquals(8, result.layouts().of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(fallback.of(DockLayoutKind.TERMINAL), result.layouts().of(DockLayoutKind.TERMINAL));
         assertEquals(fallback.of(DockLayoutKind.LINUX_APPS), result.layouts().of(DockLayoutKind.LINUX_APPS));
     }
 

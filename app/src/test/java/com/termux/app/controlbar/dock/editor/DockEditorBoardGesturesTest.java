@@ -26,6 +26,9 @@ import java.util.List;
 /** The Dock board's gestures: hold then carry, the bin, the corner handle's size, off-Dock drops. */
 public class DockEditorBoardGesturesTest {
 
+    /** One cell of the ten 40 px cells these geometries draw, in units. */
+    private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+
     private final DockEditorGestures ltr = new DockEditorGestures(24f, 16f, 44f, false);
     private final DockEditorGestures rtl = new DockEditorGestures(24f, 16f, 44f, true);
 
@@ -35,16 +38,14 @@ public class DockEditorBoardGesturesTest {
      * row 2 (y 270-320) too.
      */
     private static Geometry geometry() {
-        Item tall = new Item(DockEdit.Spot.of(0, 0, 0), new Box(20, 110, 60, 210), 1, 2);
-        Item one = new Item(DockEdit.Spot.of(0, 0, 3), new Box(140, 110, 220, 160), 2, 1);
+        Item tall = new Item(DockEdit.Spot.of(0, 0, 0), new Box(20, 110, 60, 210), C, 2);
+        Item one = new Item(DockEdit.Spot.of(0, 0, 3 * C), new Box(140, 110, 220, 160), 2 * C, 1);
         return new Geometry(new Box(0, 100, 440, 330), Arrays.asList(
             row(0, 110, 210, 2, tall, one), row(1, 215, 265, 1), row(2, 270, 320, 1)));
     }
 
     private static Row row(int index, int top, int bottom, int lines, Item... items) {
-        List<Box> cells = new ArrayList<>();
-        for (int i = 0; i < 10; i++) cells.add(new Box(20 + i * 40, top, 20 + (i + 1) * 40, bottom));
-        return new Row(index, new Box(20, top, 420, bottom), 0, 1, cells, Arrays.asList(items), lines);
+        return new Row(index, new Box(20, top, 420, bottom), 0, 1, Arrays.asList(items), lines);
     }
 
     // ------------------------------------------------------------------ hold then carry

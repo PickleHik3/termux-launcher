@@ -95,7 +95,7 @@ public class DockEditSessionTest {
     @Test
     public void aStepThatChangesNothingIsNotKept() {
         DockEditSession session = session();
-        assertNull(session.apply(DockEdit.setCells(session.current(), T, session.current().of(T).cells())));
+        assertNull(session.apply(DockEdit.setSteady(session.current(), T, session.current().of(T).steady())));
         assertEquals(0, session.changes());
         assertTrue(saved.isEmpty());
     }
@@ -122,8 +122,7 @@ public class DockEditSessionTest {
         DockEditSession session = session();
         int steps = DockEditSession.MAX_UNDO_STEPS + 5;
         for (int i = 0; i < steps; i++) {
-            int height = DockLayout.MIN_ROW_HEIGHT_DP + i % (DockLayout.MAX_ROW_HEIGHT_DP - DockLayout.MIN_ROW_HEIGHT_DP + 1);
-            assertNull(session.apply(DockEdit.setRowHeight(session.current(), T, height)));
+            assertNull(session.apply(DockEdit.setSteady(session.current(), T, i % 2 == 0)));
         }
         assertTrue(session.changes() <= DockEditSession.MAX_UNDO_STEPS);
         assertEquals(DockEditSession.MAX_UNDO_STEPS, session.changes());
@@ -188,7 +187,7 @@ public class DockEditSessionTest {
         assertNull(session.apply(addKey(session, "esc")));
         DockLayouts edited = session.current();
         // The shipped Home changes (a setting moved) while the editor is open.
-        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withSteady(true));
         DockLayout home = live.of(DockLayoutKind.HOME);
         // Undo takes back this session's step and keeps the Home changed elsewhere.
         assertNull(session.undo());
@@ -210,7 +209,7 @@ public class DockEditSessionTest {
         DockEditSession session = session();
         assertNull(session.apply(addKey(session, "esc")));
         DockEdit.Result stale = addKey(session, "tab");
-        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withRowHeightDp(50));
+        live = live.with(DockLayoutKind.HOME, live.of(DockLayoutKind.HOME).withSteady(true));
         DockLayout home = live.of(DockLayoutKind.HOME);
         int writes = saved.size();
         assertEquals("The Dock was changed elsewhere. The editor now shows it.", session.apply(stale).message());

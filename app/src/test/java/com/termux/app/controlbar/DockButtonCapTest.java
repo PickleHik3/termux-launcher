@@ -162,7 +162,7 @@ public class DockButtonCapTest {
         float up = DENSITY * DockButtonLook.UP_TOP_DP;
         float plate = DENSITY * DockButtonLook.PLATE_DP;
         float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
-        for (float rowDp : new float[] {56f, com.termux.app.controlbar.dock.DockLayout.DEFAULT_ROW_HEIGHT_DP}) {
+        for (float rowDp : new float[] {56f, DockBands.STANDARD_DP}) {
             RectF cell = new RectF(0f, 100f, 160f, 100f + rowDp * DENSITY);
             RectF cap = new RectF();
             DockButtonDrawer.capRect(cell, plate, inset, cap);

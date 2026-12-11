@@ -34,15 +34,19 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class DockButtonRowsTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    static final int C = DockLayout.UNITS / 10;
+
+    /** A key one cell wide from cell {@code first}. */
     static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
     }
 
     /** esc tab ctrl alt . left down up right enter. */
     static DockRow keyRow(DockRow.Show show) {
         return DockRow.of(show, true, Arrays.asList(key("esc", 0), key("tab", 1),
-            DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 2),
-            DockItem.button(DockButton.of(DockAct.modifier("alt")), 3), key("left", 5), key("down", 6),
+            DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 2 * C, C),
+            DockItem.button(DockButton.of(DockAct.modifier("alt")), 3 * C, C), key("left", 5), key("down", 6),
             key("up", 7), key("right", 8), key("enter", 9)));
     }
 
@@ -59,8 +63,8 @@ public class DockButtonRowsTest {
         // esc tab (new mouse): two keys and a pill of two tools, under Terminal's shipped row.
         DockLayout terminal = DockLayoutDefaults.terminal();
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(key("esc", 0), key("tab", 1),
-            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))), 2),
-            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE))), 3)));
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))), 2 * C, C),
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE))), 3 * C, C)));
         List<DockRow> list = new ArrayList<>(terminal.rows());
         list.add(row);
         DockButtonRows rows = DockButtonRows.of(DockLayout.of(list));
@@ -100,15 +104,15 @@ public class DockButtonRowsTest {
         assertEquals(2 * ControlBarPlacement.PAD_DP + rows.gridRowDp(false, 0) + 44f, rows.layoutDp(false), 0f);
         assertEquals(0f, DockButtonRows.ROW_GAP_DP, 0f);
 
-        // An always row shows in both states, at the layout's row height.
+        // An always row shows in both states, as tall as its keys ask.
         List<DockRow> list = new ArrayList<>();
         list.add(keyRow(DockRow.Show.ALWAYS));
         list.addAll(terminalWithKeys().rows());
-        DockButtonRows more = DockButtonRows.of(DockLayout.of(list).withRowHeightDp(40));
+        DockButtonRows more = DockButtonRows.of(DockLayout.of(list));
         assertEquals(3, more.gridRows(false).size());
         assertEquals(3, more.gridRows(true).size());
-        assertEquals(40f, more.gridRowDp(false, 0), 0f);
-        assertEquals(40f, more.gridRowDp(true, 0), 0f);
+        assertEquals(44f, more.gridRowDp(false, 0), 0f);
+        assertEquals(44f, more.gridRowDp(true, 0), 0f);
     }
 
     @Test
@@ -128,8 +132,8 @@ public class DockButtonRowsTest {
 
         // A wide button spans its cells; a pill is one run from its first member to its last.
         DockRow wide = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
-            DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2),
-            DockItem.button(DockButton.of(DockAct.key("tab")), 2, 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 3));
+            DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2 * C),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 2 * C, C))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 3 * C));
         items.clear();
         cells.clear();
         rows.place(wide, 0, 0f, 400f, 0f, 44f, 0f, items, cells, pills);

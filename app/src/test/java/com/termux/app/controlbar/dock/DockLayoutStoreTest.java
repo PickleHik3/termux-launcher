@@ -175,9 +175,8 @@ public class DockLayoutStoreTest {
 
     @Test
     public void statusRowValidatesAtEveryAllowedCellCount() {
-        for (int cells = DockLayout.MIN_CELLS; cells <= DockLayout.MAX_CELLS; cells++) {
-            DockLayout home = DockLayout.of(Collections.singletonList(DockLayoutDefaults.statusRow(cells)))
-                .withCells(cells);
+        for (int cells = 6; cells <= 12; cells++) {
+            DockLayout home = DockLayout.of(Collections.singletonList(DockLayoutDefaults.statusRow(cells)));
             assertFalse("cells " + cells, DockLimits.check(
                 DockLayoutDefaults.shipped(false, false, false).with(DockLayoutKind.HOME, home)).isProblem());
             for (DockItem item : DockLayoutDefaults.statusRow(cells).itemsOf(0)) {

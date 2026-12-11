@@ -56,6 +56,9 @@ import java.util.concurrent.TimeUnit;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class ControlBarGridPlacementTest {
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private Activity activity;
     private ControlBar bar;
     private ControlBarView view;
@@ -108,7 +111,7 @@ public class ControlBarGridPlacementTest {
 
     private static DockRow keys(String... names) {
         List<DockItem> items = new ArrayList<>();
-        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i));
+        for (int i = 0; i < names.length; i++) items.add(DockItem.button(DockButton.of(DockAct.key(names[i])), i * C, C));
         return DockRow.of(DockRow.Show.ALWAYS, true, items);
     }
 
@@ -149,7 +152,7 @@ public class ControlBarGridPlacementTest {
         int topRow = 0;
         while (topRow < rows.size() && rows.get(topRow).isTop()) topRow++;
         rows.add(topRow, DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertTrue(bar.azRowAsked());
         float band = ControlBarPlacement.AZ_ROW_DP * density;
@@ -175,8 +178,8 @@ public class ControlBarGridPlacementTest {
         float density = activity.getResources().getDisplayMetrics().density;
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         List<DockItem> items = new ArrayList<>();
-        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
-        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 3, 6));
+        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0, C));
+        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 3 * C, 6 * C));
         rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, items));
         show(rows);
         assertTrue(bar.azRowAsked());
@@ -188,7 +191,7 @@ public class ControlBarGridPlacementTest {
         assertEquals(esc.top, item.top, 1f);
         // Its cells: to the right of the button, six cells wide of ten.
         assertTrue(item.left > esc.right);
-        assertEquals(6f / DockLayout.DEFAULT_CELLS, item.width() / (view.getWidth() - 2 * ControlBarView.SIDE_PAD_DP * density), 0.08f);
+        assertEquals(0.6f, item.width() / (view.getWidth() - 2 * ControlBarView.SIDE_PAD_DP * density), 0.08f);
         assertEquals(View.VISIBLE, row.getVisibility());
         // The press band still holds the row (the item is not a thin band apart from it).
         assertEquals(item.left, row.getTranslationX(), 1f);
@@ -201,8 +204,8 @@ public class ControlBarGridPlacementTest {
     @Test
     public void searchMovedIntoAKeyRowIsTheSearchTool() {
         List<DockItem> items = new ArrayList<>();
-        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
-        items.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), 1));
+        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0, C));
+        items.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SEARCH))), C, C));
         show(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, true, items)));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonItems.size());
@@ -231,7 +234,7 @@ public class ControlBarGridPlacementTest {
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         rows.add(1, keys("esc"));
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azFollowsGrid());
@@ -280,7 +283,7 @@ public class ControlBarGridPlacementTest {
         // A strip shown with the keyboard down only: the thickness predicted for typing has no letters.
         List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
-            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.DEFAULT_CELLS))));
+            DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azRowAsked(false));

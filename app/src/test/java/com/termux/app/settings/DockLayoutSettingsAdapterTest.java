@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -62,6 +63,11 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     /** The Dock's own rows: every row but the top row. */
+    /** The width of the first item of Dock row {@code row}: an old file counted cells, read onto units. */
+    private static int firstWidth(com.termux.app.controlbar.dock.DockLayout layout, int row) {
+        return dockRows(layout).get(row).itemsOf(0).get(0).width();
+    }
+
     private static java.util.List<com.termux.app.controlbar.dock.DockRow> dockRows(com.termux.app.controlbar.dock.DockLayout layout) {
         java.util.List<com.termux.app.controlbar.dock.DockRow> rows = new java.util.ArrayList<>();
         for (com.termux.app.controlbar.dock.DockRow row : layout.rows()) if (!row.isTop()) rows.add(row);
@@ -88,7 +94,7 @@ public class DockLayoutSettingsAdapterTest {
     }
 
     private static com.termux.app.controlbar.dock.DockItem tool(String id, int first) {
-        return com.termux.app.controlbar.dock.DockItem.button(DockButton.of(DockAct.action(id)), first);
+        return com.termux.app.controlbar.dock.DockItem.button(DockButton.of(DockAct.action(id)), first * DockLayout.UNITS / 10, DockLayout.UNITS / 10);
     }
 
     @Test
@@ -97,7 +103,7 @@ public class DockLayoutSettingsAdapterTest {
             + "bar.terminal.row.2.show = keyboard down\nbar.linux_apps = follow\n");
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
         DockLayouts layouts = store.current();
-        assertEquals(12, layouts.of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(DockLayout.UNITS / 12, firstWidth(layouts.of(DockLayoutKind.TERMINAL), 1));
         assertEquals(2, dockRows(layouts.of(DockLayoutKind.TERMINAL)).size());
         DockButton gs = layouts.buttons().get("gs");
         assertNotNull(gs);
@@ -169,12 +175,12 @@ public class DockLayoutSettingsAdapterTest {
     public void cellsMayComeBeforeOrAfterTheRowsThatUseThem() {
         String wide = ". . . . . . . . . . . esc";
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.cells = 12\nbar.terminal.row.2 = " + wide + "\n").kind);
-        assertEquals(12, store.current().of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(DockLayout.UNITS / 12, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 1));
         assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
         assertNull(store.resetAll());
         TerlConf.Outcome out = sync("bar.terminal.row.2 = " + wide + "\nbar.terminal.cells = 12\n# again\n");
         assertEquals(out.errors.toString(), TerlConf.Kind.APPLIED, out.kind);
-        assertEquals(12, store.current().of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(DockLayout.UNITS / 12, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 1));
         assertEquals(2, dockRows(store.current().of(DockLayoutKind.TERMINAL)).size());
     }
 
@@ -478,7 +484,7 @@ public class DockLayoutSettingsAdapterTest {
     public void exportRoundTripsNarrowAndEmptyLayouts() {
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
             + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\nbar.terminal.cells = 8\n").kind);
-        assertEquals(8, store.current().of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(DockLayout.UNITS / 8, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 0));
         String narrow = com.termux.app.controlbar.dock.DockLayoutExport.lines(store.current(), DockLayoutKind.TERMINAL);
         DockLayoutSettingsAdapterTest fresh = new DockLayoutSettingsAdapterTest();
         TerlConf.Outcome out = fresh.sync(narrow);
@@ -533,7 +539,7 @@ public class DockLayoutSettingsAdapterTest {
             + "bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
             + "bar.terminal.row.2 = f1 f2 f3\nbar.terminal.row.2.show = typing\n"
             + "bar.home.row.2 = default\nbar.home.row.1 = default\n").kind);
-        assertEquals(8, store.current().of(DockLayoutKind.TERMINAL).cells());
+        assertEquals(DockLayout.UNITS / 8, firstWidth(store.current().of(DockLayoutKind.TERMINAL), 0));
         assertTrue(dockRows(store.current().of(DockLayoutKind.HOME)).isEmpty());
         String exported = SettingsFile.export(registry);
 

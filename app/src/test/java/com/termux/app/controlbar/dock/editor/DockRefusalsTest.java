@@ -39,18 +39,21 @@ public class DockRefusalsTest {
 
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
+    /** One cell of the shipped ten-cell grid, in units. */
+    private static final int C = DockLayout.UNITS / 10;
+
     private static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
     }
 
     /** Terminal: one row of two pages, the second page full of keys. */
     private static DockLayouts fullSecondPage() {
         List<DockItem> full = new java.util.ArrayList<>();
-        for (int i = 0; i < DockLayout.DEFAULT_CELLS; i++) full.add(key("k" + i, i));
+        for (int i = 0; i < 10; i++) full.add(key("k" + i, i));
         DockRow row = new DockRow(Arrays.asList(Collections.singletonList(key("esc", 0)), full),
             DockRow.Show.ALWAYS, false);
         DockLayout home = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)))));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)))));
         return DockLayouts.linked(home, DockLayout.of(Collections.singletonList(row)));
     }
 
@@ -72,10 +75,11 @@ public class DockRefusalsTest {
     @Test
     public void numbersCarryOver() {
         DockLayouts layouts = fullSecondPage();
-        DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, 40);
+        DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, DockLayout.UNITS + 1);
         assertEquals(DockRefusal.ROW_WIDTH, wide.reason());
-        assertArrayEquals(new Object[] {layouts.of(T).cells()}, wide.args());
-        assertArrayEquals(new Object[] {layouts.of(T).cells()}, wide.reason().wordsArgs(wide.args()));
+        // The row's width is the line, which is no number to say: the refusal takes no arguments.
+        assertArrayEquals(new Object[0], wide.args());
+        assertArrayEquals(new Object[0], wide.reason().wordsArgs(wide.args()));
     }
 
     @Test

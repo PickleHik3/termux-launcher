@@ -197,17 +197,6 @@ public class DockGroupsTest {
     }
 
     @Test
-    public void fewerCellsTakeAwayWhatWouldStandPastTheLast() {
-        DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(key("a", 0)));
-        DockLayouts one = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
-            DockLayout.of(Collections.singletonList(row)));
-        DockLayouts trimmed = ok(DockEdit.toggleDivider(ok(DockEdit.group(one, T, spot(0, 8, 0), spot(0, 9, 0))), T,
-            spot(0, 9, 0)));
-        DockLayouts narrow = ok(DockEdit.setCells(trimmed, T, 8));
-        assertTrue(rows(narrow).get(0).trim(0).isEmpty());
-    }
-
-    @Test
     public void theTopRowTakesGroupsAndDividersAsAnyRow() {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));

@@ -226,9 +226,7 @@ public class EditSessionJournalTest {
         Dock dock = new Dock();
         dock.session.attachJournal(journal);
         for (int i = 0; i < DockEditSession.MAX_UNDO_STEPS + 3; i++) {
-            int height = DockLayout.MIN_ROW_HEIGHT_DP
-                + i % (DockLayout.MAX_ROW_HEIGHT_DP - DockLayout.MIN_ROW_HEIGHT_DP + 1);
-            dock.session.apply(DockEdit.setRowHeight(dock.session.current(), T, height));
+            dock.session.apply(DockEdit.setSteady(dock.session.current(), T, i % 2 == 0));
         }
         assertTrue(journal.size() <= DockEditSession.MAX_UNDO_STEPS);
         assertEquals(dock.session.changes(), journal.size());

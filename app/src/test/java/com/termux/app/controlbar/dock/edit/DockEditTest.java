@@ -31,13 +31,15 @@ import java.util.Map;
 public class DockEditTest {
 
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
+    /** One cell of the shipped ten-cell grid, in units: the helpers below count in these. */
+    private static final int C = DockLayout.UNITS / 10;
 
     private static DockItem key(String name, int first) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
     }
 
     private static DockItem key(String name, int first, int width) {
-        return DockItem.button(DockButton.of(DockAct.key(name)), first, width);
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, width * C);
     }
 
     private static DockLayout layout(DockRow... rows) {
@@ -54,7 +56,7 @@ public class DockEditTest {
         DockRow pages = new DockRow(Arrays.asList(Arrays.asList(key("left", 0)), Arrays.asList(key("right", 0))),
             DockRow.Show.KEYBOARD_DOWN, false);
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)));
         return DockLayouts.linked(layout(apps), layout(keys, pages));
     }
 
@@ -93,7 +95,7 @@ public class DockEditTest {
     }
 
     private static DockEdit.Spot spot(int row, int page, int first) {
-        return DockEdit.Spot.of(row, page, first);
+        return DockEdit.Spot.of(row, page, first * C);
     }
 
     // ---- add ----
@@ -228,7 +230,7 @@ public class DockEditTest {
     public void shippedLayoutsSurviveAddThenRemoveForEveryFlagSet() {
         int added = 0;
         for (int flags = 0; flags < 8; flags++) {
-            DockLayouts shipped = roomy(DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0));
+            DockLayouts shipped = DockLayoutDefaults.shipped((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0);
             for (DockLayoutKind kind : new DockLayoutKind[]{DockLayoutKind.HOME, T}) {
                 DockLayout layout = shipped.of(kind);
                 for (int r = 0; r < layout.rows().size(); r++) {
@@ -277,7 +279,7 @@ public class DockEditTest {
         DockRow b = new DockRow(Arrays.asList(Arrays.asList(key("left", 0)), Arrays.asList(key("right", 0)),
             Arrays.asList(key("down", 0))), DockRow.Show.ALWAYS, false);
         DockLayouts layouts = DockLayouts.linked(layout(DockRow.of(DockRow.Show.ALWAYS, false,
-            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)))), layout(a, b));
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)))), layout(a, b));
         DockLayouts next = ok(DockEdit.remove(layouts, T, spot(0, 1, 0)));
         assertEquals(3, term(next).rows().get(0).pages().size());
         assertTrue(items(next, 0, 1).isEmpty());
@@ -556,32 +558,6 @@ public class DockEditTest {
 
     // ---- the layout ----
 
-    @Test
-    public void setCellsRefusedNamingTheRowThatWouldNotFit() {
-        String message = refused(DockEdit.setCells(base(), T, 7));
-        assertTrue(message, message.contains("Row 1"));
-        refused(DockEdit.setCells(base(), T, 3));
-        refused(DockEdit.setCells(base(), T, 13));
-        assertEquals(12, term(ok(DockEdit.setCells(base(), T, 12))).cells());
-        assertEquals(8, term(ok(DockEdit.setCells(base(), T, 8))).cells());
-    }
-
-    @Test
-    public void setCellsNamesALaterRowAndPage() {
-        DockLayouts layouts = ok(DockEdit.move(base(), T, spot(1, 1, 0), 1, 1, 9));
-        String message = refused(DockEdit.setCells(layouts, T, 8));
-        assertTrue(message, message.contains("Row 1") || message.contains("Row 2"));
-        DockLayouts tight = ok(DockEdit.remove(base(), T, spot(0, 0, 7)));
-        assertEquals(6, term(ok(DockEdit.setCells(tight, T, 6))).cells());
-    }
-
-    @Test
-    public void setRowHeightWithinRange() {
-        assertEquals(50, term(ok(DockEdit.setRowHeight(base(), T, 50))).rowHeightDp());
-        refused(DockEdit.setRowHeight(base(), T, 20));
-        refused(DockEdit.setRowHeight(base(), T, 80));
-    }
-
     // ---- link ----
 
     @Test
@@ -589,7 +565,6 @@ public class DockEditTest {
         String message = refused(DockEdit.add(base(), DockLayoutKind.LINUX_APPS, 0, 0, DockButton.of(DockAct.key("home"))));
         assertTrue(message, message.contains("Unlink"));
         refused(DockEdit.remove(base(), DockLayoutKind.LINUX_APPS, spot(0, 0, 0)));
-        refused(DockEdit.setCells(base(), DockLayoutKind.LINUX_APPS, 8));
         refused(DockEdit.addRow(base(), DockLayoutKind.LINUX_APPS, 0, DockRow.Show.ALWAYS));
     }
 
@@ -618,7 +593,7 @@ public class DockEditTest {
 
     @Test
     public void resetPutsOneKindBackToShipped() {
-        DockLayouts shipped = roomy(DockLayoutDefaults.shipped(true, false, false));
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
         DockLayouts edited = ok(DockEdit.add(shipped, T, 0, 0, DockButton.of(DockAct.key("home"))));
         edited = ok(DockEdit.addRow(edited, DockLayoutKind.HOME, 0, DockRow.Show.TYPING));
         edited = ok(DockEdit.add(edited, DockLayoutKind.HOME, 1, 0, DockButton.of(DockAct.key("tab"))));
@@ -641,13 +616,6 @@ public class DockEditTest {
     }
 
     // ---- helpers ----
-
-    /** {@code layouts} with every Dock row's cells widened to the most: the shipped rows fill theirs. */
-    private static DockLayouts roomy(DockLayouts layouts) {
-        return layouts.with(DockLayoutKind.HOME, layouts.of(DockLayoutKind.HOME).withCells(DockLayout.MAX_CELLS))
-            .with(T, layouts.of(T).withCells(DockLayout.MAX_CELLS))
-            .with(DockLayoutKind.LINUX_APPS, layouts.of(DockLayoutKind.LINUX_APPS).withCells(DockLayout.MAX_CELLS));
-    }
 
     private static void assertRoundTrips(DockLayouts layouts) {
         Map<String, String> lines = DockLayoutText.format(layouts, DockNames.INSTANCE);
@@ -690,7 +658,7 @@ public class DockEditTest {
 
     @Test
     public void theAppsRowsAzSwitchSeesAnAzItemThatSharesARow() {
-        int cells = DockLayout.DEFAULT_CELLS;
+        int cells = 10;
         DockRow shared = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
             DockItem.block(DockBlock.PINNED_APPS, 0, cells - 3),
             DockItem.block(DockBlock.AZ, cells - 3, 3)));
