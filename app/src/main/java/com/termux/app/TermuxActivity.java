@@ -16740,7 +16740,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * own Back (#434): it is one of the bar's sheets in the Back order (SHEET).
      */
     private boolean terlWidgetPickerOpen() {
-        return isTerlDesktopOn() && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen();
+        return mWidgetPaneController != null
+            && com.termux.app.launcher.widget.WidgetPaneController.terlPickerHoldsBack(isTerlDesktopOn(),
+                mWidgetPaneController.isPickerOpen(),
+                mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
     }
 
     /** Puts Home's widget picker away under Terl; false when it was not up. */
@@ -33756,9 +33759,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The launcher's keyboard up for a Float just opened to type into, raised as text entry so the
-     * Float's leaving (or Back) puts it down; nothing when it is already up or the phone's own
-     * keyboard is the one in use (the terminal's focus raises that).
+     * The launcher's keyboard up for a Float just opened to type into; nothing when it is already up
+     * or the phone's own keyboard is the one in use (the terminal's focus raises that). Back puts it
+     * down; the Float closing leaves it as it is, as every Float's close does (the keyboard model,
+     * 2026-12-03: a close is not focus let go).
      */
     private void raiseKeyboardForNewFloat() {
         if (mInAppKeyboard != null && isInAppKeyboardEnabled() && !mInAppKeyboard.isVisible()) {
@@ -43632,6 +43636,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean was = mFrontCommittedHome;
         boolean home = front.isHome();
         mFrontCommittedHome = home;
+        // Home's widget picker belongs to Home: a Workspace in front puts it away, so nothing hidden
+        // spends that Workspace's Back.
+        if (!home && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen()) {
+            mWidgetPaneController.closePickerNow();
+        }
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.

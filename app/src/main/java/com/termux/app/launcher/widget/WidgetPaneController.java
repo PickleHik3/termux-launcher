@@ -2523,6 +2523,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     /** Whether the widget picker is up over Home. */
+    /**
+     * Whether Home's picker, up under Terl, is one of the bar's sheets in the Back order: only while
+     * Home is in front. A Workspace in front hides Home, so its Back, keys and Enter are its own.
+     */
+    public static boolean terlPickerHoldsBack(boolean terlOn, boolean pickerOpen, boolean homeInFront) {
+        return terlOn && pickerOpen && homeInFront;
+    }
+
     public boolean isPickerOpen() {
         return pane.picker().isOpen();
     }
