@@ -18,12 +18,9 @@ public class WorkspaceReelGeometryTest {
     public void shapeFollowsTheBlocksCellsAndLines() {
         assertEquals(WorkspaceReelGeometry.Shape.SQUARE, WorkspaceReelGeometry.shapeOf(1, 1));
         assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(2, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(3, 1));
-        assertEquals("four cells: every place in a row", WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(4, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(5, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.ROW, WorkspaceReelGeometry.shapeOf(4, 2));
-        assertEquals("three lines: every place in a column", WorkspaceReelGeometry.Shape.COLUMN,
-            WorkspaceReelGeometry.shapeOf(1, 3));
+        assertEquals("no flat row: Workspaces stand one under another", WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(5, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(4, 2));
+        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(1, 3));
         assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(3, 4));
         assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(1, 2));
         assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(3, 2));
@@ -36,7 +33,7 @@ public class WorkspaceReelGeometryTest {
         assertEquals(40f, WorkspaceReelGeometry.Shape.WIDE.height, 0f);
         assertEquals(76f, WorkspaceReelGeometry.Shape.TALL.height, 0f);
         assertEquals(23f, WorkspaceReelGeometry.Shape.SQUARE.radius, 0f);
-        assertEquals(34f, WorkspaceReelGeometry.Shape.WIDE.radius, 0f);
+        assertEquals("turning up and down as the square one", 23f, WorkspaceReelGeometry.Shape.WIDE.radius, 0f);
         assertEquals(34f, WorkspaceReelGeometry.Shape.TALL.radius, 0f);
     }
 
@@ -52,7 +49,7 @@ public class WorkspaceReelGeometryTest {
     @Test
     public void axisByShape() {
         assertTrue(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.TALL, true));
-        assertFalse(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.WIDE, false));
+        assertTrue("the wide reel turns up and down too", WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.WIDE, false));
         assertTrue(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.SQUARE, false));
         assertFalse(WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.SQUARE, true));
     }

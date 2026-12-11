@@ -1309,6 +1309,9 @@
     <string name="control_bar_keyboard_pill_show">Show keyboard</string>
     <string name="control_bar_keyboard_pill_hide">Put keyboard away</string>
     <string name="keyboard_handle_close">Close</string>
+    <!-- A Dock window mark's hold: name the window, or close its panes. -->
+    <string name="dock_window_rename">Rename</string>
+    <string name="dock_window_close">Close</string>
     <string name="keyboard_handle_floating">Floating</string>
     <string name="keyboard_handle_docked">Docked</string>
     <string name="window_menu_workspace">Workspace %1$d</string>

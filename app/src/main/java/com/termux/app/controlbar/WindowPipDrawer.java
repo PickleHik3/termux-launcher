@@ -16,11 +16,11 @@ import com.termux.app.tiling.WindowMarkLook;
 import java.util.Map;
 
 /**
- * Draws a Workspace's window pips in the control bar (#486) on the Workspaces capsule's lit plate
- * ({@link WorkspaceCapsule}): a round pip per window shown, from the rows' {@code pipFirst}. A pip draws the whole tiling small ({@link
- * TileMiniature}) with its window's tile filled and the others as faint outlines; a window alone
- * in the tiling, or one with no tile (minimised, floating), wears its app glyph instead. The
- * focused window's pip is filled with the accent, its content in the ink that reads on it; the
+ * Draws a Workspace's window marks in the control bar on the Workspaces capsule's lit plate
+ * ({@link WorkspaceCapsule}): a round pip per window (the code's bay) shown, from the rows' {@code pipFirst}.
+ * A pip draws its window's split small ({@link ControlBarRows.Mark#picture}) with the pane in front
+ * filled and the others as faint outlines; a window of one pane wears its app glyph instead. The
+ * window holding the focused pane has its pip filled with the accent, its content in the ink that reads on it; the
  * carried one is tinted with the accent; a minimised one is dimmed. A window's state (#488) stands
  * on its pip's top right: a solid dot for needs attention, a ring for finished. Geometry is {@link WindowPips}'s;
  * nothing is allocated per frame.
@@ -88,7 +88,6 @@ final class WindowPipDrawer {
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
-        TileMiniature tiles = rows.tiles;
         for (int i = 0; i < n; i++) {
             ControlBarRows.Mark mark = rows.marks.get(first + i);
             float start = stripStart + strip.cellStart(i);
@@ -104,10 +103,11 @@ final class WindowPipDrawer {
             }
             int ink = !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
-            if (tiles == null || mark.tile < 0 || tiles.alone()) {
+            TileMiniature picture = mark.picture;
+            if (picture == null || mark.tile < 0 || picture.alone()) {
                 mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
             } else {
-                drawMiniature(canvas, tiles, mark.tile, scale, ink);
+                drawMiniature(canvas, picture, mark.tile, scale, ink);
             }
             if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }

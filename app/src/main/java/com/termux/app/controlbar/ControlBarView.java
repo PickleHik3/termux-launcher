@@ -93,6 +93,14 @@ public final class ControlBarView extends View {
             onPinnedAppHeld(index, cell);
         }
 
+        /**
+         * Whether a held mark is carried when the finger moves: a pane's mark is (reorder, or up
+         * to the Switcher); a window's mark (the code's bay) is not, its hold only opens its card.
+         */
+        default boolean markCarries(int index) {
+            return true;
+        }
+
         default void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
             onMarkHeld(index, cell);
         }
@@ -2225,10 +2233,10 @@ public final class ControlBarView extends View {
     private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
                            float from, float to, float top, float bottom) {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
-        // The square reel turns the way the places stand: up and down under Below Home, sideways
-        // under Beside Home (and down the landscape rail).
+        // The reel turns up and down, Workspaces standing one under another either way (the
+        // developer, 2026-12-12); only the landscape rail's square one turns sideways.
         mReelDrawer.place(mReelBlock, com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(),
-            mKit.form.isRail() || mListener.placesSideways(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
         mBadge.set(mReelDrawer.rect());
         mPlace.unfitBadge();
         int first = mListener.placeFirst();
@@ -4993,6 +5001,14 @@ public final class ControlBarView extends View {
         if (mTouch == TOUCH_MARKS) {
             int index = mTouchIndex;
             if (!pipShown(index) || mSlide.sliding()) return;
+            if (!mListener.markCarries(index)) {
+                // A window's mark: its hold opens its card and the rest of the touch is spent.
+                mTouch = TOUCH_NONE;
+                mSlide.cancel();
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                mListener.onMarkHeld(this, index, markCell(index));
+                return;
+            }
             mMarkHeld = true;
             // The tap that would follow is spent; the finger now carries the mark if it moves.
             mSlide.cancel();

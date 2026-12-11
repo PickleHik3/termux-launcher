@@ -77,6 +77,27 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         void onRenameEnded(@NonNull TerminalRenameTarget target, boolean committed);
     }
 
+    /**
+     * A rename the caller owns rather than the host: a Terl window named from its Dock mark. The
+     * chip stands just above {@link #anchorInWindow} (below it when there is no room above), starts
+     * from {@link #current} and hands the committed name to {@link #named}; nothing of the host's
+     * name or anchor is read. The anchor is read again after every layout and when the keyboard
+     * settles ({@link #reposition}), so the chip follows a Dock that rides the keyboard up.
+     */
+    public static final class Request {
+        /** Where the renamed thing stands now, in window coordinates; null while it does not show. */
+        @NonNull final java.util.function.Supplier<Rect> anchorInWindow;
+        @Nullable final String current;
+        @NonNull final java.util.function.Consumer<String> named;
+
+        public Request(@NonNull java.util.function.Supplier<Rect> anchorInWindow, @Nullable String current,
+                       @NonNull java.util.function.Consumer<String> named) {
+            this.anchorInWindow = anchorInWindow;
+            this.current = current;
+            this.named = named;
+        }
+    }
+
     private static final long ENTER_DURATION_MS = 180L;
     private static final long EXIT_DURATION_MS = 110L;
     private static final float ANCHOR_GAP_DP = 6f;
@@ -88,6 +109,8 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
     /** A Home exit is closing the chip: it goes at once rather than playing its own shrink. */
     private boolean instantHide;
     @Nullable private TerminalRenameTarget target;
+    /** The rename in progress when the caller owns it ({@link #begin(TerminalRenameTarget, Request)}). */
+    @Nullable private Request request;
 
     public TerminalRenameCoordinator(@NonNull Host host, @NonNull ClipboardText clipboardSource) {
         this.host = host;
@@ -109,15 +132,27 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
      * @return true when a rename surface is now up.
      */
     public boolean begin(@NonNull TerminalRenameTarget target) {
+        return begin(target, null);
+    }
+
+    /**
+     * Opens the chip for a rename the caller owns ({@code request}), typed with the in-app
+     * keyboard and never a system dialog: false, opening nothing, when no in-app keyboard can
+     * serve it. A null {@code request} is {@link #begin(TerminalRenameTarget)}.
+     */
+    public boolean begin(@NonNull TerminalRenameTarget target, @Nullable Request request) {
         // Any live chip is torn down before either surface opens, so a fallback dialog can never
         // stack on top of a still-active chip that would fight it for the interceptor and the name.
         if (controller.isActive()) controller.cancel();
         ViewGroup container = host.chipHost();
         if (container == null || !host.ensureTypingKeyboard()) {
+            if (request != null) return false;
             host.promptRenameWithDialog(target);
             return true;
         }
         this.target = target;
+        this.request = request;
+        if (request != null) follow(container);
         TerminalRenameChipView view = obtainChip(container);
         int[] colors = host.chipColors();
         view.setColors(colors.length > 0 ? colors[0] : 0xFFFFFFFF,
@@ -126,7 +161,8 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         // The face the panes are drawing with, so a name previews in the font its tab will use.
         view.setTypeface(com.termux.app.terminal.TerminalLabelFaces.current().regular);
         view.setBackground(host.chipBackground());
-        controller.begin(host.currentName(target), TerminalNamePolicy.maxCodePointsFor(target), this);
+        controller.begin(request != null ? request.current : host.currentName(target),
+            TerminalNamePolicy.maxCodePointsFor(target), this);
         host.installRenameInterceptor(controller);
         container.setVisibility(View.VISIBLE);
         view.setVisibility(View.VISIBLE);
@@ -218,15 +254,49 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
     @Override
     public void onRenameEnded(boolean committed, @Nullable String committedName) {
         TerminalRenameTarget ended = target;
+        Request owned = request;
         target = null;
+        request = null;
+        unfollow();
         host.installRenameInterceptor(null);
         hideChip();
         if (ended == null) return;
+        if (owned != null) {
+            if (committed) owned.named.accept(committedName == null ? "" : committedName);
+            return;
+        }
         if (committed) host.applyName(ended, committedName);
         host.onRenameEnded(ended, committed);
     }
 
     // ------------------------------------------------------------------ internals
+
+    /** The tree whose layouts a caller-owned rename watches for its anchor moving; null while none does. */
+    @Nullable private android.view.ViewTreeObserver followed;
+    /** The anchor the chip was last placed against. */
+    @Nullable private Rect lastAnchor;
+    private final android.view.ViewTreeObserver.OnGlobalLayoutListener follower = () -> {
+        Request owned = request;
+        Rect now = owned == null ? null : owned.anchorInWindow.get();
+        // Placed again only when the anchor moved.
+        if (now != null && !now.equals(lastAnchor)) {
+            lastAnchor = new Rect(now);
+            reposition();
+        }
+    };
+
+    private void follow(@NonNull ViewGroup container) {
+        unfollow();
+        lastAnchor = null;
+        followed = container.getViewTreeObserver();
+        followed.addOnGlobalLayoutListener(follower);
+    }
+
+    private void unfollow() {
+        if (followed != null && followed.isAlive()) followed.removeOnGlobalLayoutListener(follower);
+        followed = null;
+        lastAnchor = null;
+    }
 
     private void redraw() {
         TerminalRenameChipView view = chip;
@@ -341,7 +411,8 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         float gap = ANCHOR_GAP_DP * container.getResources().getDisplayMetrics().density;
         int left;
         int top;
-        Rect anchorRect = anchorRectIn(container, host.anchorFor(target));
+        Request owned = request;
+        Rect anchorRect = owned != null ? requestRectIn(container, owned) : anchorRectIn(container, host.anchorFor(target));
         if (anchorRect == null) {
             left = Math.round((container.getWidth() - width) / 2f);
             top = Math.round((container.getHeight() - height) / 2f);
@@ -350,7 +421,12 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
             // A pane is the surface itself rather than a label above one, so its chip sits just
             // inside its top edge; a bar's chip hangs below the bar, and flips above it when there
             // is no room underneath.
-            if (target == TerminalRenameTarget.PANE) {
+            if (owned != null) {
+                // A caller's rename stands just above what it names (a Dock mark sits low, over the
+                // keyboard), and just below it when that is at the top with no room above.
+                top = Math.round(anchorRect.top - gap - height);
+                if (top < margin) top = Math.round(anchorRect.bottom + gap);
+            } else if (target == TerminalRenameTarget.PANE) {
                 top = Math.round(anchorRect.top + gap);
             } else {
                 top = Math.round(anchorRect.bottom + gap);
@@ -378,6 +454,17 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
                 view.setLayoutParams(margins);
             }
         }
+    }
+
+    @Nullable
+    private static Rect requestRectIn(@NonNull ViewGroup container, @NonNull Request owned) {
+        Rect now = owned.anchorInWindow.get();
+        if (now == null) return null;
+        int[] containerLocation = new int[2];
+        container.getLocationInWindow(containerLocation);
+        Rect rect = new Rect(now);
+        rect.offset(-containerLocation[0], -containerLocation[1]);
+        return rect;
     }
 
     @Nullable

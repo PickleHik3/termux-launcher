@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
@@ -66,6 +67,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The bays of the Workspace in front, as its miniatures draw them; empty on Home. */
         @NonNull default List<com.termux.app.tiling.Bays.Shape> frontBays() {
             return java.util.Collections.emptyList();
+        }
+
+        /**
+         * Names the window (the code's bay) of the Workspace in front that holds pane {@code pane},
+         * blank to clear; false when no window holds it any more.
+         */
+        default boolean renameFrontBay(long pane, @Nullable String name) {
+            return false;
+        }
+
+        /** Closes every pane and tab of the front Workspace's window holding {@code pane}; false when none does. */
+        default boolean closeFrontBay(long pane) {
+            return false;
         }
 
         /** The Display place's level (ADR 0055), 0 for none: the bar names the Workspaces around it. */
@@ -311,6 +325,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Nullable @Override public String frontName() { return desktop.frontName(); }
             @Override public int displayLevel() { return desktop.displayPlaceNumber(); }
             @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return desktop.frontBays(); }
+            @Override public boolean renameFrontBay(long pane, @Nullable String name) { return desktop.renameFrontBay(pane, name); }
+            @Override public boolean closeFrontBay(long pane) { return desktop.closeFrontBay(pane); }
             @NonNull @Override public com.termux.app.terminal.WindowStateMark windowMark(long windowId) {
                 return desktop.windowMark(windowId);
             }
@@ -538,6 +554,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWatch = watch;
     }
 
+    /**
+     * Asks for a name in the launcher's own rename field, typed with the in-app keyboard, clear of
+     * the bar ({@code inWindow}, window coordinates), starting from {@code current}; {@code named}
+     * takes what was chosen (blank to clear). False when no in-app keyboard can serve it.
+     */
+    public interface NameAsker {
+        boolean ask(@Nullable String current, @NonNull java.util.function.Supplier<android.graphics.Rect> inWindow,
+                    @NonNull java.util.function.Consumer<String> named);
+    }
+
+    /** The rename field a window's Rename uses; null offers no rename. */
+    public void setNameAsker(@Nullable NameAsker asker) {
+        mNameAsker = asker;
+    }
+
+    @Nullable private NameAsker mNameAsker;
+
     /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
     public void setAiPage(@Nullable AiPage aiPage) {
         mAiPage = aiPage;
@@ -637,6 +670,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The mark last held, whose window a carry up moves; -1 for none. */
     private int mHeldMark = -1;
     @Nullable private WindowMenuView mWindowMenu;
+    /** A window's card (Rename, Close), from a hold on its Dock mark. */
+    @NonNull private final PillCapsule mBayCard = new PillCapsule();
     /** The window the open menu is for, or -1. */
     private long mMenuWindow = -1L;
     /** A carried mark raised the Switcher (#425): a drop there moves its window. */
@@ -3120,6 +3155,20 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (actions != null) actions.cardShown(window, open);
     }
 
+    /** The window (the code's bay) a Workspace's mark stands for, or -1 for a pane's mark, a dot or no mark. */
+    private int bayOfMark(int index) {
+        ControlBarRows rows = mRows;
+        if (rows == null || rows.home || index < 0 || index >= rows.marks.size()) return -1;
+        return rows.marks.get(index).bay;
+    }
+
+    /** Mark {@code index}'s cell in the bar, or the bar itself while it is not laid out. */
+    @NonNull
+    private android.graphics.Rect markCellOf(int index) {
+        android.graphics.Rect cell = mView.markCell(index);
+        return cell.isEmpty() ? new android.graphics.Rect(0, 0, mView.getWidth(), mView.getHeight()) : cell;
+    }
+
     /** The window a mark stands for, or -1 for a Home page's dot or no mark. */
     private long windowOfMark(int index) {
         ControlBarRows rows = mRows;
@@ -3133,7 +3182,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Override
+    public boolean markCarries(int index) {
+        return bayOfMark(index) < 0;
+    }
+
+    @Override
     public void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull android.graphics.Rect cell) {
+        int bay = bayOfMark(index);
+        if (bay >= 0) {
+            openBayCard(from, bay, cell);
+            return;
+        }
         long window = windowOfMark(index);
         if (window < 0) return;
         mHeldMark = index;
@@ -3142,6 +3201,50 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarRows rows = mRows;
         if (rows != null && !rows.marks.get(index).dim) mDesktop.focusWindow(window);
         openWindowMenu(from, window, cell);
+    }
+
+    /**
+     * A window's card (the code's bay), from a hold on its Dock mark: two pills just above the mark,
+     * Rename and Close (the developer, 2026-12-12). Rename types into the launcher's own field with
+     * the in-app keyboard, above the mark; Close closes the window's panes, each asking first when a
+     * program runs.
+     */
+    private void openBayCard(@NonNull ControlBarView from, int bay, @NonNull android.graphics.Rect cell) {
+        closeWindowMenu();
+        // The window is named by its lead pane, not its place in the row: a row that changes under
+        // the open card cannot turn Rename or Close onto another window.
+        long pane = leadOfBay(bay);
+        if (pane < 0) return;
+        List<PillCapsule.Pill> pills = new ArrayList<>(2);
+        pills.add(new PillCapsule.Pill(R.string.dock_window_rename, R.drawable.ic_ms_edit, () -> renameBay(from, pane, cell)));
+        pills.add(new PillCapsule.Pill(R.string.dock_window_close, R.drawable.ic_rl_close, () -> mDesktop.closeFrontBay(pane)));
+        mBayCard.show(from, cell.left, cell.top, cell.width(), cell.height(), pills);
+    }
+
+    /** Window {@code bay}'s lead pane, or -1 when the front Workspace has no such window. */
+    private long leadOfBay(int bay) {
+        List<com.termux.app.tiling.Bays.Shape> bays = mDesktop.frontBays();
+        return bay < 0 || bay >= bays.size() ? -1 : bays.get(bay).lead;
+    }
+
+    /** The name of the window holding {@code pane}, asked for clear of its mark at {@code cell} (in {@code from}). */
+    private void renameBay(@NonNull ControlBarView from, long pane, @NonNull android.graphics.Rect cell) {
+        com.termux.app.tiling.Bays.Shape shape = null;
+        for (com.termux.app.tiling.Bays.Shape s : mDesktop.frontBays()) if (s.holds(pane)) shape = s;
+        if (shape == null) return;
+        // The mark across, the whole bar up and down: the field stands clear of the bar, not on it,
+        // read where the bar stands now (it rides the keyboard up as the field opens).
+        android.graphics.Rect cellAcross = new android.graphics.Rect(cell);
+        java.util.function.Supplier<android.graphics.Rect> inWindow = () -> {
+            if (!from.isShown()) return null;
+            int[] at = new int[2];
+            from.getLocationInWindow(at);
+            android.graphics.Rect rect = new android.graphics.Rect(cellAcross.left, 0, cellAcross.right, from.getHeight());
+            rect.offset(at[0], at[1]);
+            return rect;
+        };
+        NameAsker asker = mNameAsker;
+        if (asker != null) asker.ask(shape.name, inWindow, name -> mDesktop.renameFrontBay(pane, name));
     }
 
     /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
@@ -3342,6 +3445,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     @Override
     public List<WindowMenu.Row> markActions(int index) {
+        // A window's mark (the code's bay) offers its card's two: Rename and Close.
+        if (bayOfMark(index) >= 0) return java.util.Arrays.asList(WindowMenu.Row.of(WindowMenu.Action.RENAME),
+            WindowMenu.Row.of(WindowMenu.Action.CLOSE));
         long window = windowOfMark(index);
         WindowActions actions = window < 0 ? null : mDesktop.windowActions();
         WindowMenu.Subject subject = actions == null ? null : actions.menuOf(window);
@@ -3350,6 +3456,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Override
     public void onMarkAction(int index, @NonNull WindowMenu.Row row) {
+        int bay = bayOfMark(index);
+        if (bay >= 0) {
+            long pane = leadOfBay(bay);
+            if (pane < 0) return;
+            if (row.action == WindowMenu.Action.CLOSE) mDesktop.closeFrontBay(pane);
+            else if (row.action == WindowMenu.Action.RENAME) renameBay(mView, pane, markCellOf(index));
+            return;
+        }
         long window = windowOfMark(index);
         if (window >= 0) onWindowMenuRow(window, row);
     }

@@ -57,7 +57,7 @@ public final class ControlBarRows {
     public enum Zone {
         /** The place badge: Home, or the Workspace's number and its main window's icon. */
         PLACE,
-        /** A mark per window (a dot per Home page on Home). */
+        /** A mark per window, a Workspace's bay (a dot per Home page on Home). */
         MARKS,
         /** The tools for what is in front ({@link #tools}); on Home the pinned apps. */
         TOOLS,
@@ -70,23 +70,31 @@ public final class ControlBarRows {
     /** The Assistant mark's {@link Mark#target}: the AI page, left of Home 1 (ADR 0043). */
     public static final long ASSISTANT = -2L;
 
-    /** One mark of the top row. */
+    /**
+     * One mark of the top row. On a Workspace with bays a mark stands for a window (in user words;
+     * the code's bay): it goes to the pane focused there last, and draws the window's own split
+     * with that pane lit (the developer, 2026-12-12: the panes are on the screen, no mark each).
+     */
     public static final class Mark {
-        /** The window's id on a Workspace; the Home page's index on Home, or {@link #ASSISTANT}. */
-        public final long target;
-        /** The window's kind; null for a Home page's dot. */
-        @Nullable public final WindowKind kind;
-        /** The focused window, or the Home page in front. */
-        public final boolean lit;
-        /** The window's name, for its spoken label; null for a dot or a window with none. */
-        @Nullable public final String name;
-        /** A minimised window's mark, drawn dimmed (#425). */
-        public final boolean dim;
         /**
-         * Its tile in the rows' {@link ControlBarRows#tiles}, which its pip draws filled; -1 for a
-         * window with no tile (minimised, floating, a front without bays) or a Home page's dot.
+         * The pane a tap focuses: the focused one in the window in front, else the window's lead
+         * (focused there last); the Home page's index on Home, or {@link #ASSISTANT}.
          */
+        public final long target;
+        /** The kind of {@link #target}'s pane, whose glyph a window of one pane wears; null for a Home page's dot. */
+        @Nullable public final WindowKind kind;
+        /** The window holding the focused pane, or the Home page in front. */
+        public final boolean lit;
+        /** The name of {@link #target}'s pane, for the spoken label; null for a dot or a pane with none. */
+        @Nullable public final String name;
+        /** A minimised pane's mark, drawn dimmed (#425); only on a Workspace without bays. */
+        public final boolean dim;
+        /** The window's own split, which the mark draws; null for a dot, a window of one pane, or a front without bays. */
+        @Nullable public final TileMiniature picture;
+        /** {@link #target}'s tile in {@link #picture}, drawn filled; -1 with no picture. */
         public final int tile;
+        /** The window's place among the Workspace's windows (the code's bay index); -1 for a dot or a front without bays. */
+        public final int bay;
         /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
         @NonNull public final WindowStateMark state;
 
@@ -104,6 +112,13 @@ public final class ControlBarRows {
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim, int tile,
              @NonNull WindowStateMark state) {
+            this(target, kind, lit, name, dim, null, tile, state, -1);
+        }
+
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim,
+             @Nullable TileMiniature picture, int tile, @NonNull WindowStateMark state, int bay) {
+            this.bay = bay;
+            this.picture = picture;
             this.target = target;
             this.kind = kind;
             this.lit = lit;
@@ -124,12 +139,12 @@ public final class ControlBarRows {
             Mark that = (Mark) other;
             return target == that.target && kind == that.kind && lit == that.lit
                 && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile
-                && state == that.state;
+                && state == that.state && Objects.equals(picture, that.picture) && bay == that.bay;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(target, kind, lit, name, dim, tile, state);
+            return Objects.hash(target, kind, lit, name, dim, tile, state, picture);
         }
     }
 
@@ -145,11 +160,6 @@ public final class ControlBarRows {
      */
     @Nullable public final String placeName;
     @NonNull public final List<Mark> marks;
-    /**
-     * A Workspace's whole tiling, which every window's pip draws with its own {@link Mark#tile}
-     * filled (#486); null on Home or a front without bays.
-     */
-    @Nullable public final TileMiniature tiles;
     /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
     @NonNull public final List<ControlBarFront.Workspace> workspaces;
     /** The first window whose pip shows ({@link WorkspaceCapsule#firstPip}); 0 on Home. */
@@ -177,25 +187,19 @@ public final class ControlBarRows {
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
                            @Nullable String placeName, @NonNull List<Mark> marks,
                            @NonNull List<ControlBarTool> tools) {
-        this(home, workspaceNumber, badgeKind, placeName, marks, null, tools);
-    }
-
-    private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
-                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
-                           @NonNull List<ControlBarTool> tools) {
-        this(home, workspaceNumber, badgeKind, placeName, marks, tiles, tools,
+        this(home, workspaceNumber, badgeKind, placeName, marks, tools,
             Collections.<ControlBarFront.Workspace>emptyList(), Collections.<ControlBarFront.FoldTab>emptyList());
     }
 
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
-                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
+                           @Nullable String placeName, @NonNull List<Mark> marks,
                            @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
                            @NonNull List<ControlBarFront.FoldTab> foldTabs) {
-        this(home, workspaceNumber, badgeKind, placeName, marks, tiles, tools, workspaces, foldTabs, 0);
+        this(home, workspaceNumber, badgeKind, placeName, marks, tools, workspaces, foldTabs, 0);
     }
 
     private ControlBarRows(boolean home, int workspaceNumber, @Nullable WindowKind badgeKind,
-                           @Nullable String placeName, @NonNull List<Mark> marks, @Nullable TileMiniature tiles,
+                           @Nullable String placeName, @NonNull List<Mark> marks,
                            @NonNull List<ControlBarTool> tools, @NonNull List<ControlBarFront.Workspace> workspaces,
                            @NonNull List<ControlBarFront.FoldTab> foldTabs, int displayLevel) {
         this.displayLevel = home ? 0 : Math.max(0, displayLevel);
@@ -219,7 +223,6 @@ public final class ControlBarRows {
             }
             hiddenState = hidden;
         }
-        this.tiles = tiles;
         this.placeName = placeName;
         this.home = home;
         this.workspaceNumber = workspaceNumber;
@@ -239,14 +242,14 @@ public final class ControlBarRows {
         List<ControlBarTool> first = new ArrayList<>(tools.size() + 1);
         first.add(tool);
         for (ControlBarTool other : tools) if (other != tool) first.add(other);
-        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
+        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks,
             Collections.unmodifiableList(first), workspaces, foldTabs, displayLevel);
     }
 
     /** These rows with {@code tool} as the only tool: a Workspace's tools row given over to the apps. */
     @NonNull
     public ControlBarRows withToolsOnly(@NonNull ControlBarTool tool) {
-        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks, tiles,
+        return new ControlBarRows(home, workspaceNumber, badgeKind, placeName, marks,
             Collections.singletonList(tool), workspaces, foldTabs, displayLevel);
     }
 
@@ -286,37 +289,44 @@ public final class ControlBarRows {
         List<Mark> marks = new ArrayList<>(front.windows.size());
         WindowKind focusedKind = null;
         for (ControlBarFront.Window window : front.windows) if (window.id == front.focusedId) focusedKind = window.kind;
-        TileMiniature tiles = null;
         if (front.bays.isEmpty()) {
             for (ControlBarFront.Window window : front.windows) {
                 marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised,
                     -1, window.state));
             }
         } else {
-            // A pip per window (#486), in the bays' fill order: each draws the whole tiling with its
-            // own tile filled; a window with no tile (minimised, floating) stands after them.
-            tiles = TileMiniature.of(front.bays);
+            // A mark per window, the code's bay, left to right (the developer, 2026-12-12): each
+            // draws its own split with its pane in front lit. Panes get no mark of their own, and
+            // a pane outside the bays (minimised, floating) none here: Overview and the Switcher
+            // reach those.
             java.util.Map<Long, ControlBarFront.Window> byId = new java.util.HashMap<>();
             for (ControlBarFront.Window window : front.windows) byId.put(window.id, window);
-            java.util.Set<Long> placed = new java.util.HashSet<>();
-            for (com.termux.app.tiling.Bays.Shape shape : front.bays) {
-                for (long id : shape.ids) {
-                    ControlBarFront.Window window = byId.get(id);
-                    if (window == null || !placed.add(id)) continue;
-                    marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                        window.minimised, tiles.tileOf(window.id), window.state));
+            for (int b = 0; b < front.bays.size(); b++) {
+                com.termux.app.tiling.Bays.Shape shape = front.bays.get(b);
+                boolean lit = shape.holds(front.focusedId);
+                long target = lit ? front.focusedId : shape.lead;
+                ControlBarFront.Window window = byId.get(target);
+                if (window == null) {
+                    for (long id : shape.ids) if (window == null) window = byId.get(id);
+                    if (window == null) continue;
+                    target = window.id;
                 }
-            }
-            for (ControlBarFront.Window window : front.windows) {
-                if (placed.contains(window.id)) continue;
-                marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name,
-                    window.minimised, -1, window.state));
+                WindowStateMark state = WindowStateMark.NONE;
+                for (long id : shape.ids) {
+                    ControlBarFront.Window pane = byId.get(id);
+                    if (pane != null) state = WindowStateMark.fold(state, pane.state);
+                }
+                TileMiniature picture = TileMiniature.of(java.util.Collections.singletonList(shape));
+                if (picture.alone()) picture = null;
+                // The window's own name when the user gave it one, else its pane's (for the spoken label).
+                marks.add(new Mark(target, window.kind, lit, shape.name != null ? shape.name : window.name, false,
+                    picture, picture == null ? -1 : picture.tileOf(target), state, b));
             }
         }
         // With no window focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.windows.isEmpty()) focusedKind = front.windows.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
-            marks, tiles, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
+            marks, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
     }
 
     /**
@@ -390,7 +400,7 @@ public final class ControlBarRows {
         ControlBarRows that = (ControlBarRows) other;
         return home == that.home && workspaceNumber == that.workspaceNumber && displayLevel == that.displayLevel
             && badgeKind == that.badgeKind && java.util.Objects.equals(placeName, that.placeName)
-            && marks.equals(that.marks) && tools.equals(that.tools) && Objects.equals(tiles, that.tiles)
+            && marks.equals(that.marks) && tools.equals(that.tools)
             && workspaces.equals(that.workspaces) && foldTabs.equals(that.foldTabs);
     }
 

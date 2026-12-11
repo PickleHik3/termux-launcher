@@ -20,46 +20,65 @@ public class StackAxisTest {
     }
 
     @Test
-    public void aPlaceStandsOnYBelowAndOnXBeside() {
+    public void belowEveryPlaceStandsOnY() {
         assertEquals(800f, StackAxis.BELOW.offsetYPx(1, 0f, 800), 0f);
         assertEquals(0f, StackAxis.BELOW.offsetXPx(1, 0f, 400), 0f);
+        assertEquals(-400f, StackAxis.BELOW.offsetYPx(1, 1.5f, 800), 0f);
+    }
+
+    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec windows-and-workspaces-2026-12-12). */
+    @Test
+    public void besideWorkspaceOneIsRightOfHomeAndTheRestBelowIt() {
+        // From Home: Workspace 1 one width right, Workspace 2 below that.
         assertEquals(400f, StackAxis.BESIDE.offsetXPx(1, 0f, 400), 0f);
         assertEquals(0f, StackAxis.BESIDE.offsetYPx(1, 0f, 800), 0f);
-        // Mid-move: the place in front leaves by the fraction of one extent.
-        assertEquals(-200f, StackAxis.BESIDE.offsetXPx(1, 1.5f, 400), 0f);
-        assertEquals(-400f, StackAxis.BELOW.offsetYPx(1, 1.5f, 800), 0f);
+        assertEquals(400f, StackAxis.BESIDE.offsetXPx(2, 0f, 400), 0f);
+        assertEquals(800f, StackAxis.BESIDE.offsetYPx(2, 0f, 800), 0f);
+        // Half way from Home to Workspace 1: a sideways slide.
+        assertEquals(-200f, StackAxis.BESIDE.offsetXPx(0, 0.5f, 400), 0f);
+        assertEquals(0f, StackAxis.BESIDE.offsetYPx(0, 0.5f, 800), 0f);
+        // Half way from Workspace 1 to 2: a slide up, nothing sideways.
+        assertEquals(0f, StackAxis.BESIDE.offsetXPx(1, 1.5f, 400), 0f);
+        assertEquals(-400f, StackAxis.BESIDE.offsetYPx(1, 1.5f, 800), 0f);
+        assertEquals(400f, StackAxis.BESIDE.offsetYPx(2, 1.5f, 800), 0f);
+        assertEquals("Home stays left of it", -400f, StackAxis.BESIDE.offsetXPx(0, 1.5f, 400), 0f);
     }
 
     @Test
     public void aPlaceIsOneScreenExtentFromTheNext() {
-        assertEquals(800, StackAxis.BELOW.extentPx(400, 800));
-        assertEquals(400, StackAxis.BESIDE.extentPx(400, 800));
+        assertEquals(800, StackAxis.BELOW.extentPx(0f, 1f, 400, 800));
+        assertEquals(400, StackAxis.BESIDE.extentPx(0f, 1f, 400, 800));
+        assertEquals("down the Workspaces", 800, StackAxis.BESIDE.extentPx(1f, 2f, 400, 800));
+        assertTrue(StackAxis.BESIDE.onHomesLine(0.5f));
+        assertFalse(StackAxis.BESIDE.onHomesLine(1f));
+        assertFalse(StackAxis.BELOW.onHomesLine(0.5f));
     }
 
     @Test
-    public void aDragMovesTheStackAlongItsAxisOnly() {
-        assertEquals(30f, StackAxis.BELOW.stackPanPx(10f, 30f), 0f);
-        assertEquals(10f, StackAxis.BESIDE.stackPanPx(10f, 30f), 0f);
-    }
-
-    @Test
-    public void aThrowFollowsTheFingerAlongTheAxis() {
+    public void aThrowFollowsTheFingerAlongTheStep() {
         // A finger moving down (+y) moves the view toward the places above: negative.
-        assertEquals(-1f, StackAxis.BELOW.placeVelocity(500f, 800f, 800), 0f);
-        assertEquals(-1.25f, StackAxis.BESIDE.placeVelocity(500f, 800f, 400), 0f);
-        assertEquals(0f, StackAxis.BESIDE.placeVelocity(500f, 800f, 0), 0f);
+        assertEquals(-1f, StackAxis.BELOW.placeVelocity(500f, 800f, 0.5f, 400, 800), 0f);
+        assertEquals("along Home's line", -1.25f, StackAxis.BESIDE.placeVelocity(500f, 800f, 0.5f, 400, 800), 0f);
+        assertEquals("down the Workspaces", -1f, StackAxis.BESIDE.placeVelocity(500f, 800f, 1.5f, 400, 800), 0f);
+        assertEquals(0f, StackAxis.BESIDE.placeVelocity(500f, 800f, 0.5f, 0, 800), 0f);
+        assertEquals(0f, StackAxis.BESIDE.settleCrossVelocity(800f, 0.5f), 0f);
+        assertEquals(800f, StackAxis.BESIDE.settleCrossVelocity(800f, 1.5f), 0f);
     }
 
     @Test
-    public void aFocusDirectionStepsThroughThePlacesOnlyAlongTheAxis() {
-        assertEquals(-1, StackAxis.BELOW.stepOf(Bays.UP));
-        assertEquals(1, StackAxis.BELOW.stepOf(Bays.DOWN));
-        assertEquals(0, StackAxis.BELOW.stepOf(Bays.LEFT));
-        assertEquals(0, StackAxis.BELOW.stepOf(Bays.RIGHT));
-        assertEquals(-1, StackAxis.BESIDE.stepOf(Bays.LEFT));
-        assertEquals(1, StackAxis.BESIDE.stepOf(Bays.RIGHT));
-        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.UP));
-        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.DOWN));
+    public void aFocusDirectionStepsAsThePlacesStand() {
+        assertEquals(-1, StackAxis.BELOW.stepOf(Bays.UP, 1));
+        assertEquals(1, StackAxis.BELOW.stepOf(Bays.DOWN, 1));
+        assertEquals(0, StackAxis.BELOW.stepOf(Bays.LEFT, 1));
+        assertEquals(0, StackAxis.BELOW.stepOf(Bays.RIGHT, 2));
+        assertEquals("Home's last page to Workspace 1", 1, StackAxis.BESIDE.stepOf(Bays.RIGHT, 0));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.DOWN, 0));
+        assertEquals("Workspace 1 back to Home", -1, StackAxis.BESIDE.stepOf(Bays.LEFT, 1));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.UP, 1));
+        assertEquals(1, StackAxis.BESIDE.stepOf(Bays.DOWN, 1));
+        assertEquals("nothing right of a Workspace", 0, StackAxis.BESIDE.stepOf(Bays.RIGHT, 1));
+        assertEquals(-1, StackAxis.BESIDE.stepOf(Bays.UP, 2));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.LEFT, 2));
     }
 
     @Test
@@ -85,14 +104,5 @@ public class StackAxisTest {
     public void onlyBelowDriftsTheWallpaperDown() {
         assertTrue(StackAxis.BELOW.wallpaperDriftsDown());
         assertFalse(StackAxis.BESIDE.wallpaperDriftsDown());
-    }
-
-    @Test
-    public void besideRightDwellCrossesWorkspace() {
-        // At a row's end with a next Workspace, Beside crosses; the last Workspace arms a new bay.
-        assertTrue("below always arms at the end", StackAxis.BELOW.rightDwellArmsNewBay(true, true));
-        assertFalse(StackAxis.BESIDE.rightDwellArmsNewBay(true, true));
-        assertTrue(StackAxis.BESIDE.rightDwellArmsNewBay(true, false));
-        assertFalse("not at the end nothing arms", StackAxis.BESIDE.rightDwellArmsNewBay(false, false));
     }
 }

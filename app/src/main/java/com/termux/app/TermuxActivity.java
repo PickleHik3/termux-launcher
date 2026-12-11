@@ -5888,7 +5888,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Beside, the scene spans the whole strip: Home's pages and then the Workspaces.
             mScene.setPageOffset(mTilingDesktop != null && mStackAxis.sideways()
                 ? com.termux.app.wall.WallCanvas.besidePageFraction(mPaneWallController.rowPosition(),
-                    rowCount, mStackPosition, mStackFirstLevel, mStackLastLevel)
+                    rowCount, homesLinePosition(), mStackFirstLevel, homesLineLastLevel())
                 : com.termux.app.wall.WallParallax.pageFraction(mPaneWallController.rowPosition(), rowCount));
             syncSceneBesidePan(mWallpaperParallaxSparePx);
         }
@@ -6023,6 +6023,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Tells the Starfield pane look whether the wallpaper is the bundled Starfield; from onStart. */
     @Nullable private com.termux.app.terminal.StarSkyFeed.Watch mStarSkyWatch;
 
+    /**
+     * Beside, the stack's position along Home's line: Home's pages, then Workspace 1 at its end.
+     * The Workspaces below Workspace 1 hold the sideways pan where Workspace 1 left it.
+     */
+    private float homesLinePosition() {
+        return Math.min(mStackPosition, Math.max(mStackFirstLevel, 1));
+    }
+
+    /** Beside, the last level on Home's line: Workspace 1 at most ({@link com.termux.app.tiling.PlaceMap}). */
+    private int homesLineLastLevel() {
+        return Math.min(mStackLastLevel, Math.max(mStackFirstLevel, 1));
+    }
+
     /** The scene pan last given, to write it only when it moves. */
     private float mSceneBesidePanPx = Float.NaN;
 
@@ -6041,8 +6054,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         float panPx = com.termux.app.chrome.scene.SceneController.besideScenePanPx(true,
             getResources().getDisplayMetrics().widthPixels, mPaneWallController.rowPosition(),
-            mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), mStackPosition,
-            mStackFirstLevel, mStackLastLevel);
+            mPaneWallController.rowCount(), mPaneWallController.homeRowStop(0), homesLinePosition(),
+            mStackFirstLevel, homesLineLastLevel());
         if (panPx == mSceneBesidePanPx) return;
         mSceneBesidePanPx = panPx;
         setScenePanPx(panPx);
@@ -6065,8 +6078,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null && mStackAxis.sideways()) {
             return com.termux.app.wall.WallCanvas.besidePanPx(mWallpaperPanAnchored,
                 mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
-                mPaneWallController.homeRowStop(0), mStackPosition, mStackFirstLevel,
-                mStackLastLevel, mWallpaperPanLeftPx, sparePx);
+                mPaneWallController.homeRowStop(0), homesLinePosition(), mStackFirstLevel,
+                homesLineLastLevel(), mWallpaperPanLeftPx, sparePx);
         }
         return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
             mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
@@ -31511,6 +31524,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Home pill takes the pose of the keyboard's end, whatever progress last reached it.
         com.termux.app.terminal.extrakeys.HomePillLayer pillLayer = mHomePillLayer;
         if (pillLayer != null) pillLayer.keyboardDock().onKeyboardSettled();
+        // A Dock window's rename field stands clear of the Dock where the keyboard left it.
+        if (mRenameCoordinator != null && mRenameCoordinator.isActive()) mRenameCoordinator.reposition();
     }
 
     // ---- The keyboard's one move (#490, controlbar/KeyboardMove) ---------------------------------
@@ -41436,6 +41451,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Every door of Overview opens the stack's rows now (#430).
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
+        // Overview lays its lines as the places stand, with the AI page before Home's pages.
+        stackOverview.setPlaces(new com.termux.app.overview.StackOverview.Places() {
+            @NonNull @Override public com.termux.app.tiling.StackAxis axis() {
+                return mTilingDesktop != null ? mTilingDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
+            }
+            @Override public boolean aiPageOn() {
+                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+            }
+            @Override public boolean aiPageFront() {
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+            }
+            @Override public void goToAiPage() {
+                if (aiPageOn()) terlAiPageHost().goToPage();
+            }
+        });
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
         stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
@@ -41832,6 +41863,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setTintSource(this::controlBarTint);
+        // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
+        mControlBar.setNameAsker((current, inWindow, named) -> getRenameCoordinator().begin(
+            com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
+            new com.termux.app.terminal.rename.TerminalRenameCoordinator.Request(inWindow, current, named)));
         // The listener told the desktop's answer before the bar existed: the bar starts from it.
         mControlBar.setDisplayOpen(mTilingDesktop.hasDisplay());
         // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.

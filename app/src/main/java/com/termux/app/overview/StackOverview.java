@@ -47,9 +47,37 @@ public final class StackOverview {
     }
 
     /** The tiling desktop and the launcher, as Overview reads and asks them. */
+    /** Where the places stand, as Overview lays its lines ({@link com.termux.app.tiling.PlaceMap}), and the AI page. */
+    public interface Places {
+        /** Where Workspaces stand from Home. */
+        @NonNull com.termux.app.tiling.StackAxis axis();
+        /** Whether the AI page stands before Home's pages. */
+        boolean aiPageOn();
+        /** Whether the AI page is the page in front. */
+        boolean aiPageFront();
+        /** Goes to the AI page. */
+        void goToAiPage();
+    }
+
+    /** Below Home, no AI page. */
+    public static final Places BELOW_NO_AI = new Places() {
+        @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return com.termux.app.tiling.StackAxis.BELOW; }
+        @Override public boolean aiPageOn() { return false; }
+        @Override public boolean aiPageFront() { return false; }
+        @Override public void goToAiPage() {}
+    };
+
+    @NonNull private Places mPlaces = BELOW_NO_AI;
+
+    /** Where the places stand and the AI page; read at each opening. */
+    public void setPlaces(@NonNull Places places) {
+        mPlaces = places;
+    }
+
     public interface Host extends PageMenu {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
+
         /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long windowId);
         /** Window {@code windowId} moves to {@code place}, last in it; false when nothing moved. */
@@ -455,7 +483,8 @@ public final class StackOverview {
 
     @NonNull
     private StackOverviewModel read() {
-        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName);
+        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName,
+            mPlaces.axis(), mPlaces.aiPageOn(), mPlaces.aiPageFront());
         // The Home page count the menu's rule reads, taken once per read.
         mHomePages = 0;
         for (StackOverviewModel.Row row : model.rows()) if (row.isHome()) mHomePages = row.homePages;
@@ -476,6 +505,11 @@ public final class StackOverview {
         @Override public void onPlace(@NonNull Place place) {
             close();
             mHost.goTo(place);
+        }
+
+        @Override public void onAiPage() {
+            close();
+            mPlaces.goToAiPage();
         }
 
         @Override public void onDismiss() {

@@ -57,6 +57,8 @@ final class StackOverviewView extends FrameLayout {
         void onCard(long windowId);
         /** A tap on a row's title. */
         void onPlace(@NonNull Place place);
+        /** The AI page's card was tapped. */
+        default void onAiPage() {}
         /** A finger came down on {@code place}'s row (null: it lifted or left): a predicted landing. */
         default void onPlaceTouched(@Nullable Place place) {}
         /** A tap on the empty room around the sheet, or Esc: Overview closes as Back closes it. */
@@ -331,13 +333,35 @@ final class StackOverviewView extends FrameLayout {
         mSelRow = -1;
         mSelCol = -1;
         int gap = res(R.dimen.overview_row_gap);
-        for (int r = 0; r < model.rows().size(); r++) {
-            RowViews row = buildRow(model, r);
-            mRows.add(row);
+        // Each line as the stack stands (PlaceMap): one place a line, but Beside Home, where Home
+        // and Workspace 1 share one, side by side in one scrolling line.
+        boolean[] shared = new boolean[model.rows().size()];
+        for (List<Integer> line : model.lines()) {
+            if (line.size() > 1) for (int r : line) shared[r] = true;
+        }
+        for (int r = 0; r < model.rows().size(); r++) mRows.add(buildRow(model, r, shared[r]));
+        boolean[] placed = new boolean[mRows.size()];
+        for (List<Integer> line : model.lines()) {
+            boolean pinned = false;
+            for (int r : line) pinned |= model.rows().get(r).isHome();
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             params.bottomMargin = gap;
-            (model.rows().get(r).isHome() ? mPinned : mColumn).addView(row.block, params);
+            View lineView;
+            if (line.size() == 1) {
+                lineView = mRows.get(line.get(0)).block;
+            } else {
+                lineView = buildSharedLine(line);
+            }
+            for (int r : line) placed[r] = true;
+            (pinned ? mPinned : mColumn).addView(lineView, params);
+        }
+        for (int r = 0; r < mRows.size(); r++) {
+            if (placed[r]) continue;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = gap;
+            (model.rows().get(r).isHome() ? mPinned : mColumn).addView(mRows.get(r).block, params);
         }
         mColumn.addView(buildSavedRow(), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -445,17 +469,53 @@ final class StackOverviewView extends FrameLayout {
     /** Scrolls so row {@code index} stands at the bottom of the room, when the rows overflow it. */
     private void showRow(int index) {
         if (index >= mRows.size()) return;
-        View block = mRows.get(index).block;
+        View block = lineOf(mRows.get(index).block);
         // Home's row is pinned in sight: nothing to scroll to.
         if (block.getParent() != mColumn) return;
         int y = block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight();
         int[] tops = new int[mRows.size()];
         for (int i = 0; i < tops.length; i++) {
-            View other = mRows.get(i).block;
+            View other = lineOf(mRows.get(i).block);
             tops[i] = other.getParent() == mColumn ? other.getTop() : Integer.MAX_VALUE;
         }
         int max = Math.max(0, mColumn.getHeight() - mScroll.getHeight());
         mScroll.scrollTo(0, snapToRow(Math.max(0, y), tops, max));
+    }
+
+    /** The view standing in the column for {@code block}: its shared line, else the block itself. */
+    @NonNull
+    private View lineOf(@NonNull View block) {
+        View view = block;
+        while (view.getParent() instanceof View && view.getParent() != mColumn && view.getParent() != mPinned) {
+            view = (View) view.getParent();
+        }
+        return view;
+    }
+
+    /**
+     * Rows {@code line} side by side in one scrolling line (Beside Home: Home's pages, then
+     * Workspace 1's windows), each its own rounded place with its title strip; the line's scroller is
+     * each one's for a drag's edge scroll.
+     */
+    @NonNull
+    private View buildSharedLine(@NonNull List<Integer> line) {
+        Context context = getContext();
+        HorizontalScrollView scroller = new HorizontalScrollView(context);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setOverScrollMode(OVER_SCROLL_NEVER);
+        LinearLayout places = new LinearLayout(context);
+        places.setOrientation(LinearLayout.HORIZONTAL);
+        int gap = res(R.dimen.overview_row_gap);
+        for (int i = 0; i < line.size(); i++) {
+            RowViews views = mRows.get(line.get(i));
+            views.scroller = scroller;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) params.setMarginStart(gap);
+            places.addView(views.block, params);
+        }
+        scroller.addView(places);
+        return scroller;
     }
 
     /**
@@ -473,19 +533,18 @@ final class StackOverviewView extends FrameLayout {
     }
 
     @NonNull
-    private RowViews buildRow(@NonNull StackOverviewModel model, int index) {
+    private RowViews buildRow(@NonNull StackOverviewModel model, int index, boolean shared) {
         Context context = getContext();
         StackOverviewModel.Row row = model.rows().get(index);
-        // The prototype's row (round 5): the place on the left (its number and the glyph of its
-        // window in focus, Home's glyph on Home, the Workspace's windows in a small picture as
-        // they are laid out), its window cards to the right.
+        // The place's rounded block: a thin title strip along its top (as a pane's titlebar), its
+        // cards under it, one for each of its windows (Home: the AI page and Home's pages first).
         LinearLayout block = new LinearLayout(context);
-        block.setOrientation(LinearLayout.HORIZONTAL);
+        block.setOrientation(LinearLayout.VERTICAL);
         RowViews views = new RowViews(block);
         views.face = rowFace(row.front);
         block.setBackground(views.face);
+        block.setClipToOutline(true);
         int pad = res(R.dimen.overview_stack_row_padding);
-        block.setPadding(pad, pad, pad, pad);
         String label = rowLabel(context, row);
         boolean offersHome = !row.waiting && !row.isHome() && mListener.offersHome(row.place);
         // The Display place's row is held for its menu (Remove), as Workspace 1's is for Set as home.
@@ -523,15 +582,25 @@ final class StackOverviewView extends FrameLayout {
         } else {
             block.setContentDescription(label);
         }
-        block.addView(buildSide(row, label), new LinearLayout.LayoutParams(dp(SIDE_DP),
-            ViewGroup.LayoutParams.WRAP_CONTENT));
+        block.addView(buildTitleStrip(row), new LinearLayout.LayoutParams(
+            shared ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.MATCH_PARENT, dp(TITLE_STRIP_DP)));
 
         LinearLayout cards = new LinearLayout(context);
         cards.setOrientation(LinearLayout.HORIZONTAL);
+        cards.setPadding(pad, pad, pad - res(R.dimen.overview_card_gap), pad);
         int gap = res(R.dimen.overview_card_gap);
-        // Home's row: a card per Home page (a tap goes to it), then Home's Floats.
+        // Home's row: the AI page, a card per Home page (a tap goes to it), then Home's Floats.
+        if (row.isHome() && model.aiPage()) {
+            View item = buildAiCard(model.aiFront());
+            if (model.aiFront()) views.frontNav = views.nav.size();
+            views.nav.add(item);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(gap);
+            cards.addView(item, params);
+        }
         for (int page = 0; page < row.homePages; page++) {
-            boolean pageFront = row.front && row.place.homePage() == page;
+            boolean pageFront = row.front && !model.aiFront() && row.place.homePage() == page;
             View item = buildPageCard(page, pageFront,
                 page < row.pageNames.size() ? row.pageNames.get(page) : null);
             if (pageFront) views.frontNav = views.nav.size();
@@ -550,78 +619,77 @@ final class StackOverviewView extends FrameLayout {
             params.setMarginEnd(gap);
             cards.addView(item, params);
         }
-        if (row.waiting) cards.addView(buildDropHere(), new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, res(R.dimen.overview_stack_picture_height)));
-        if (cards.getChildCount() > 0) {
+        if (row.waiting) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, res(R.dimen.overview_stack_picture_height));
+            params.setMarginEnd(gap);
+            cards.addView(buildDropHere(), params);
+        }
+        if (!row.waiting) {
+            cards.setOnClickListener(v -> mListener.onPlace(row.place));
+            cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+            // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
+            if (held) {
+                cards.setOnLongClickListener(v -> {
+                    mListener.onWorkspaceHeld(row.place, block);
+                    return true;
+                });
+            }
+            cards.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        if (shared) {
+            // Its line scrolls the places together: the cards stand in the block as they are.
+            block.addView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
             HorizontalScrollView scroller = new HorizontalScrollView(context);
             scroller.setHorizontalScrollBarEnabled(false);
             scroller.setOverScrollMode(OVER_SCROLL_NEVER);
-            if (!row.waiting) {
-                // The room beside the cards is the row's too: the scroller would eat its tap.
-                scroller.setFillViewport(true);
-                cards.setOnClickListener(v -> mListener.onPlace(row.place));
-                cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
-                // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
-                if (held) {
-                    cards.setOnLongClickListener(v -> {
-                        mListener.onWorkspaceHeld(row.place, block);
-                        return true;
-                    });
-                }
-                cards.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            }
+            // The room beside the cards is the row's too: the scroller would eat its tap.
+            if (!row.waiting) scroller.setFillViewport(true);
             scroller.addView(cards);
-            block.addView(scroller, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            block.addView(scroller, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
             views.scroller = scroller;
         }
         return views;
     }
 
-    /** The row's left column, wide enough for a number, a glyph and the layout's picture. */
+    /** The saved Workspaces row's left column, as wide as a place's word. */
     private static final float SIDE_DP = 76f;
-    /** The layout's picture: a portrait room, as the card's mark is. */
-    private static final float LAYOUT_WIDTH_DP = 36f;
-    private static final float LAYOUT_HEIGHT_DP = 52f;
+
+    /** The thin strip along a place's top that says what it is, as a pane's titlebar does. */
+    static final float TITLE_STRIP_DP = 26f;
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     /**
-     * The place's side of its row: Home's glyph; a Workspace's number (and its name under it when
-     * it has one) with its window in focus's glyph, then its windows in a small picture laid out as
-     * they are. Not read on its own: the row says where it goes.
+     * A place's title strip: Home's glyph and word; a Workspace's number, the glyph of its window in
+     * focus and its name when it has one; the Display place's glyph and name. Not read on its own:
+     * the row says where it goes.
      */
     @NonNull
-    private View buildSide(@NonNull StackOverviewModel.Row row, @NonNull String label) {
+    private View buildTitleStrip(@NonNull StackOverviewModel.Row row) {
         Context context = getContext();
-        LinearLayout side = new LinearLayout(context);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        int ink = row.front ? mLook.accent : mLook.onSurface;
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        if (row.isHome() || row.display) {
-            // Home's row says its name beside its glyph (review P3-4); the Display place's too.
-            TextView word = new TextView(context);
-            word.setText(row.display ? R.string.display_place_name : R.string.overview_stack_home);
-            word.setTextColor(ink);
-            word.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            word.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
-            word.setSingleLine(true);
-            word.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams wordParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            wordParams.setMarginStart(dp(6f));
-            head.addView(word, wordParams);
-        } else {
+        head.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int pad = res(R.dimen.overview_stack_row_padding);
+        head.setPadding(pad, 0, pad, 0);
+        GradientDrawable strip = new GradientDrawable();
+        strip.setColor((mLook.onSurface & 0x00FFFFFF) | 0x12000000);
+        head.setBackground(strip);
+        int ink = row.front ? mLook.accent : mLook.onSurface;
+        float text = resF(R.dimen.overview_label_text) * 0.9f;
+        if (!row.isHome() && !row.display) {
             TextView number = new TextView(context);
             number.setText(String.valueOf(row.shownNumber));
             number.setTextColor(ink);
             number.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            number.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
+            number.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
             number.setSingleLine(true);
             LinearLayout.LayoutParams numberParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -635,33 +703,26 @@ final class StackOverviewView extends FrameLayout {
             ImageView glyph = new ImageView(context);
             glyph.setImageResource(glyphRes);
             glyph.setColorFilter(ink);
-            int size = dp(16f);
-            // Home's glyph leads its word; a Workspace's follows its number.
-            head.addView(glyph, row.isHome() || row.display ? 0 : head.getChildCount(),
-                new LinearLayout.LayoutParams(size, size));
+            int size = dp(14f);
+            LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(size, size);
+            glyphParams.setMarginEnd(dp(6f));
+            head.addView(glyph, glyphParams);
         }
-        side.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            res(R.dimen.overview_stack_title_height)));
-        if (row.name != null && !row.isHome()) {
-            TextView name = new TextView(context);
-            name.setText(row.name);
-            name.setTextColor(mLook.onSurfaceVariant);
-            name.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text) * 0.85f);
-            name.setSingleLine(true);
+        String words = row.isHome() ? context.getString(R.string.overview_stack_home)
+            : row.display ? context.getString(R.string.display_place_name) : row.name;
+        if (words != null) {
+            TextView word = new TextView(context);
+            word.setText(words);
+            word.setTextColor(row.isHome() || row.display ? ink : mLook.onSurfaceVariant);
+            if (row.isHome() || row.display) word.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            word.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
+            word.setSingleLine(true);
             // A long name keeps its start and its end ("Build … server"): review P3-4.
-            name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            side.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+            word.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            word.setMinWidth(0);
+            head.addView(word, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        if (row.layoutFacts != null && !row.waiting) {
-            CardView picture = new CardView(context, mLook.onSurface, mLook.accent);
-            picture.setFacts(row.layoutFacts);
-            LinearLayout.LayoutParams pictureParams = new LinearLayout.LayoutParams(
-                dp(LAYOUT_WIDTH_DP), dp(LAYOUT_HEIGHT_DP));
-            pictureParams.topMargin = dp(4f);
-            side.addView(picture, pictureParams);
-        }
-        return side;
+        return head;
     }
 
     /** A row's face: a pane of the ink on the sheet, ringed in the accent for the place in front. */
@@ -751,7 +812,14 @@ final class StackOverviewView extends FrameLayout {
         Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP
             ? mListener.appIcon(card.appId) : null;
         tile.bind(card.kind, own, name, card.facts, card.front);
-        tile.setPicture(mListener.picture(card.windowId));
+        if (card.panes.length > 1) {
+            // A window of several panes shows its split, not one pane's picture.
+            tile.setSplit(card.facts);
+        } else {
+            tile.setPicture(mListener.picture(card.windowId));
+            // A window's own card is the window: no mark of its place in the layout.
+            tile.setMarkShown(card.bay == null);
+        }
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
         if (into != null) {
@@ -767,7 +835,19 @@ final class StackOverviewView extends FrameLayout {
      * window's card is; a tap goes to that page. Lit when it is the page in front.
      */
     @NonNull
-    private View buildPageCard(int page, boolean front, @Nullable String own) {
+    private View buildAiCard(boolean front) {
+        Context context = getContext();
+        String name = context.getString(R.string.switcher_ai_page);
+        View item = placeTile(R.drawable.ic_ms_auto_awesome, name, front);
+        View tile = ((ViewGroup) item).getChildAt(0);
+        tile.setContentDescription(name);
+        tile.setOnClickListener(v -> mListener.onAiPage());
+        return item;
+    }
+
+    /** A place's tile (a Home page's, the AI page's): its glyph over its name, card-high. */
+    @NonNull
+    private View placeTile(int glyphRes, @NonNull String name, boolean front) {
         Context context = getContext();
         LinearLayout tile = new LinearLayout(context);
         tile.setOrientation(LinearLayout.VERTICAL);
@@ -779,28 +859,12 @@ final class StackOverviewView extends FrameLayout {
         face.setColor(OverviewLook.cardFace(mLook.onSurface));
         if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
         tile.setBackground(face);
-        String name = own != null ? own : context.getString(R.string.overview_stack_home_page, page + 1);
         tile.setClickable(true);
         tile.setFocusable(true);
-        tile.setContentDescription(context.getString(R.string.overview_stack_card, name,
-            context.getString(R.string.overview_stack_home)));
-        tile.setOnClickListener(v -> mListener.onPlace(Place.home(page)));
-        tile.setOnLongClickListener(v -> {
-            mListener.onPageHeld(page, v);
-            return true;
-        });
-        // TalkBack takes the menu's rows as actions, as a window card takes its moves.
-        for (PageCardMenuPolicy.Action action : mListener.pageActions(page)) {
-            ViewCompat.addAccessibilityAction(tile, context.getString(pageActionLabel(action)),
-                (AccessibilityViewCommand) (v, arguments) -> {
-                    mListener.onPageAction(page, action);
-                    return true;
-                });
-        }
         int glyph = res(R.dimen.overview_stack_tile_icon);
         ImageView icon = new ImageView(context);
         icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        icon.setImageResource(R.drawable.ic_ms_home);
+        icon.setImageResource(glyphRes);
         icon.setColorFilter(front ? mLook.accent : mLook.onSurface);
         tile.addView(icon, new LinearLayout.LayoutParams(glyph, glyph));
         TextView label = new TextView(context);
@@ -819,6 +883,30 @@ final class StackOverviewView extends FrameLayout {
         item.setOrientation(LinearLayout.VERTICAL);
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
+        return item;
+    }
+
+    @NonNull
+    private View buildPageCard(int page, boolean front, @Nullable String own) {
+        Context context = getContext();
+        String name = own != null ? own : context.getString(R.string.overview_stack_home_page, page + 1);
+        View item = placeTile(R.drawable.ic_ms_home, name, front);
+        View tile = ((ViewGroup) item).getChildAt(0);
+        tile.setContentDescription(context.getString(R.string.overview_stack_card, name,
+            context.getString(R.string.overview_stack_home)));
+        tile.setOnClickListener(v -> mListener.onPlace(Place.home(page)));
+        tile.setOnLongClickListener(v -> {
+            mListener.onPageHeld(page, v);
+            return true;
+        });
+        // TalkBack takes the menu's rows as actions, as a window card takes its moves.
+        for (PageCardMenuPolicy.Action action : mListener.pageActions(page)) {
+            ViewCompat.addAccessibilityAction(tile, context.getString(pageActionLabel(action)),
+                (AccessibilityViewCommand) (v, arguments) -> {
+                    mListener.onPageAction(page, action);
+                    return true;
+                });
+        }
         return item;
     }
 
@@ -1083,8 +1171,9 @@ final class StackOverviewView extends FrameLayout {
         boolean inPinned = contains(mPinned, rawX, rawY);
         for (int r = 0; (inRows || inPinned) && r < mRows.size(); r++) {
             RowViews views = mRows.get(r);
-            // Home's pinned row counts where it stands; the others only inside the scroll's room.
-            boolean pinned = views.block.getParent() == mPinned;
+            // Home's pinned line counts where it stands (Beside, Workspace 1's block shares it);
+            // the others only inside the scroll's room.
+            boolean pinned = lineOf(views.block).getParent() == mPinned;
             if (pinned ? !inPinned : !inRows) continue;
             if (!contains(views.block, rawX, rawY)) continue;
             row = r;

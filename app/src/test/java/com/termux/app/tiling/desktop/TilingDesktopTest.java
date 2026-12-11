@@ -3288,6 +3288,33 @@ public class TilingDesktopTest {
         assertEquals(TileGroup.Mode.TABS, desktop.stack().workspace(1).groups().get(0).mode());
     }
 
+    /** A window closed from its Dock mark takes every tab of its tab groups, not only the tab in front. */
+    @Test public void closingAWindowTakesEveryTabOfIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertEquals(3, desktop.stack().workspace(1).windows().size());
+        float[] from = centreOf(frame(desktop, 3));
+        float[] one = centreOf(frame(desktop, 1));
+        desktop.toggleNavigation();
+        idle();
+        carry(from[0], from[1], one[0], one[1]);
+        desktop.toggleNavigation();
+        idle();
+        assertEquals("a tab group and a pane", 2, desktop.stack().workspace(1).groups().size());
+        List<com.termux.app.tiling.Bays.Shape> bays = desktop.frontBays();
+        assertEquals(1, bays.size());
+
+        assertTrue(desktop.closeFrontBay(bays.get(0).lead));
+        idle();
+
+        for (long id = 1; id <= 3; id++) assertNull("pane " + id + " closed", desktop.stack().placeOf(id));
+        assertFalse("no window holds that pane any more", desktop.closeFrontBay(bays.get(0).lead));
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
@@ -6097,25 +6124,26 @@ public class TilingDesktopTest {
         assertTrue(desktop.onTool(com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FLOAT));
         idle();
         assertTrue("a place is there to step to", desktop.canStepPlace(1));
-        desktop.run(TilingInput.Command.RIGHT);
+        // Workspace 2 stands below Workspace 1 (spec windows-and-workspaces-2026-12-12).
+        desktop.run(TilingInput.Command.DOWN);
         idle();
         assertEquals("the step canStep promised is taken from a Float", Place.workspace(2),
             desktop.stack().current());
     }
 
-    @Test public void besideMoveWindowKeysMoveAcrossTheStripsEndOnly() {
+    @Test public void besideMoveWindowKeysMoveDownBetweenWorkspaces() {
         TilingDesktop desktop = besideWithTwoWorkspaces();
         // A new full-screen bay to the right: the focused window is the strip's last (Workspace 1
         // keeps another, so it does not close up and renumber).
         desktop.run(TilingInput.Command.NEW_WINDOW);
         idle();
         assertEquals(2, desktop.stack().workspace(1).windows().size());
-        desktop.run(TilingInput.Command.MOVE_DOWN);
-        idle();
-        assertEquals("up and down stay within the Workspace", 2, desktop.stack().workspace(1).windows().size());
         desktop.run(TilingInput.Command.MOVE_RIGHT);
         idle();
-        assertEquals("past the strip's end the window goes to the next Workspace", 2,
+        assertEquals("nothing right of the strip's end", 2, desktop.stack().workspace(1).windows().size());
+        desktop.run(TilingInput.Command.MOVE_DOWN);
+        idle();
+        assertEquals("down the window goes to the Workspace below", 2,
             desktop.stack().workspace(2).windows().size());
         assertEquals(Place.workspace(2), desktop.stack().current());
     }

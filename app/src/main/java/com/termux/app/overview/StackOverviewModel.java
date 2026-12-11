@@ -4,7 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
+import com.termux.app.tiling.PlaceMap;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
+import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.TileGroup;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWindow;
@@ -49,8 +51,12 @@ public final class StackOverviewModel {
     /** No Home page is named. */
     public static final PageNames NO_PAGE_NAMES = page -> null;
 
-    /** One window's card. */
+    /**
+     * One card: on a Workspace laid out in windows (the code's bays), a window and its split panes,
+     * standing for the pane focused there (last); else one pane, a Float or one outside every window.
+     */
     public static final class Card {
+        /** The pane the card stands for: a tap focuses it, a drag carries it. */
         public final long windowId;
         @NonNull public final WindowKind kind;
         /**
@@ -71,14 +77,27 @@ public final class StackOverviewModel {
         public final int group;
         /** Its group shows its windows as tabs. */
         public final boolean tabs;
-        /** Its Workspace's layout with its own tile lit. */
+        /** A window's own split with its pane in front lit; else the Workspace's layout with this pane lit. */
         @NonNull public final CardFacts.Workspace facts;
+        /** Every pane the card holds: its window's, tabs included; else the pane alone. */
+        @NonNull public final long[] panes;
+        /** The window's shape, as the Switcher's map draws it; null for a card of one pane outside every window. */
+        @Nullable public final com.termux.app.tiling.Bays.Shape bay;
 
         Card(@NonNull TilingWindow window, @Nullable String title, boolean front, int group,
              boolean tabs, @NonNull CardFacts.Workspace facts) {
+            this(window, title, front, group, tabs, facts, new long[] {window.id()}, null);
+        }
+
+        Card(@NonNull TilingWindow window, @Nullable String title, boolean front, int group,
+             boolean tabs, @NonNull CardFacts.Workspace facts, @NonNull long[] panes,
+             @Nullable com.termux.app.tiling.Bays.Shape bay) {
             this.windowId = window.id();
             this.kind = window.kind();
-            String name = window.kind() == WindowKind.SHELL && !blank(title) ? title.trim() : window.name();
+            this.panes = panes;
+            this.bay = bay;
+            String name = bay != null && bay.name != null ? bay.name
+                : window.kind() == WindowKind.SHELL && !blank(title) ? title.trim() : window.name();
             this.name = blank(name) ? null : name.trim();
             this.appId = window.appId();
             this.floating = window.isFloat();
@@ -86,6 +105,12 @@ public final class StackOverviewModel {
             this.group = group;
             this.tabs = tabs;
             this.facts = facts;
+        }
+
+        /** Whether pane {@code id} is one of the card's. */
+        public boolean holds(long id) {
+            for (long pane : panes) if (pane == id) return true;
+            return false;
         }
     }
 
@@ -183,9 +208,17 @@ public final class StackOverviewModel {
     static final float FLOAT_SIZE = 0.5f;
 
     @NonNull private final List<Row> mRows;
+    /** The rows standing on each line, top to bottom ({@link PlaceMap}). */
+    @NonNull private final List<List<Integer>> mLines;
+    private final boolean mAiPage;
+    private final boolean mAiFront;
 
-    private StackOverviewModel(@NonNull List<Row> rows) {
+    private StackOverviewModel(@NonNull List<Row> rows, @NonNull List<List<Integer>> lines, boolean aiPage,
+                               boolean aiFront) {
         mRows = Collections.unmodifiableList(rows);
+        mLines = Collections.unmodifiableList(lines);
+        mAiPage = aiPage;
+        mAiFront = aiFront;
     }
 
     /** The rows of {@code stack}: Home (when it has Home), then every Workspace, top to bottom. */
@@ -204,6 +237,17 @@ public final class StackOverviewModel {
     @NonNull
     public static StackOverviewModel of(@NonNull TilingStack stack, @NonNull Titles titles,
             @NonNull PageNames pageNames) {
+        return of(stack, titles, pageNames, StackAxis.BELOW, false, false);
+    }
+
+    /**
+     * {@link #of(TilingStack, Titles, PageNames)} laid out as the stack stands ({@link PlaceMap}):
+     * by {@code axis}, with the AI page before Home's pages when {@code aiPage} ({@code aiFront}
+     * when it is the page in front).
+     */
+    @NonNull
+    public static StackOverviewModel of(@NonNull TilingStack stack, @NonNull Titles titles,
+            @NonNull PageNames pageNames, @NonNull StackAxis axis, boolean aiPage, boolean aiFront) {
         Place current = stack.current();
         long focused = stack.focusedWindowId();
         List<Row> rows = new ArrayList<>();
@@ -231,12 +275,14 @@ public final class StackOverviewModel {
             if (workspace == null) continue;
             Place place = Place.workspace(number);
             boolean inFront = place.equals(current);
-            List<Card> cards = new ArrayList<>();
+            List<Card> cards = windowCards(workspace, titles, inFront, focused);
             List<TileGroup> groups = workspace.groups();
             for (int g = 0; g < groups.size(); g++) {
                 TileGroup group = groups.get(g);
                 boolean tabs = group.mode() == TileGroup.Mode.TABS && group.windows().size() > 1;
                 for (TilingWindow window : group.windows()) {
+                    // A pane outside every window (minimised) keeps a card of its own.
+                    if (held(cards, window.id())) continue;
                     cards.add(new Card(window, titles.titleOf(window.id()),
                         inFront && window.id() == focused, g, tabs, schematic(workspace, window.id())));
                 }
@@ -254,7 +300,115 @@ public final class StackOverviewModel {
                 display ? null : schematic(workspace, TilingStack.NO_WINDOW), frontKind,
                 Collections.<String>emptyList(), display, stack.shownNumber(number)));
         }
-        return new StackOverviewModel(rows);
+        boolean hasHome = stack.homePageCount() > 0;
+        PlaceMap map = PlaceMap.of(stack.homePageCount(), count, aiPage, axis);
+        List<List<Integer>> lines = new ArrayList<>();
+        for (List<PlaceMap.Stop> line : map.lines()) {
+            List<Integer> held = new ArrayList<>();
+            for (PlaceMap.Stop stop : line) {
+                int row = stop.kind == PlaceMap.Kind.WORKSPACE ? stop.number - 1 + (hasHome ? 1 : 0)
+                    : hasHome ? 0 : -1;
+                if (row >= 0 && row < rows.size() && !held.contains(row)) held.add(row);
+            }
+            if (!held.isEmpty()) lines.add(Collections.unmodifiableList(held));
+        }
+        boolean ai = aiPage && hasHome;
+        return new StackOverviewModel(rows, lines, ai, ai && aiFront && current.isHome());
+    }
+
+    /**
+     * A card for each window of {@code workspace} (ADR 0048, the code's bays), left to right: its
+     * split as it stands, the pane focused there lit, standing for that pane (else the one focused
+     * there last). Empty when the Workspace keeps no windows.
+     */
+    @NonNull
+    private static List<Card> windowCards(@NonNull TilingWorkspace workspace, @NonNull Titles titles,
+                                          boolean inFront, long focused) {
+        List<Card> cards = new ArrayList<>();
+        TilingWindow focusedHere = workspace.focusedWindow();
+        if (focusedHere != null && focusedHere.isMaximised() && !focusedHere.isFloat()) return cards;
+        com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.decode(workspace.layoutState());
+        List<long[]> tileIds = com.termux.app.tiling.Bays.tilesOf(workspace);
+        if (saved == null || tileIds.isEmpty()) return cards;
+        com.termux.app.tiling.Bays.State state = com.termux.app.tiling.Bays.sync(tileIds, saved,
+            com.termux.app.tiling.Bays.NONE, SCHEMATIC, workspace.autoTile());
+        java.util.Map<Long, long[]> tileOf = new java.util.HashMap<>();
+        for (long[] tile : tileIds) tileOf.put(tile[0], tile);
+        List<com.termux.app.tiling.Bays.Shape> shapes = com.termux.app.tiling.Bays.shapes(state, SCHEMATIC);
+        List<TileGroup> groups = workspace.groups();
+        for (int b = 0; b < shapes.size(); b++) {
+            com.termux.app.tiling.Bays.Shape shape = shapes.get(b);
+            List<Long> panes = new ArrayList<>();
+            for (long id : shape.ids) {
+                long[] tile = tileOf.get(id);
+                if (tile == null) panes.add(id);
+                else for (long member : tile) panes.add(member);
+            }
+            long lit = focusedHere != null && panes.contains(focusedHere.id()) ? focusedHere.id() : shape.lead;
+            TilingWindow window = null;
+            int group = -1;
+            boolean tabs = false;
+            for (int g = 0; g < groups.size() && window == null; g++) {
+                for (TilingWindow w : groups.get(g).windows()) {
+                    if (w.id() != lit) continue;
+                    window = w;
+                    group = g;
+                    tabs = groups.get(g).mode() == TileGroup.Mode.TABS && groups.get(g).windows().size() > 1;
+                }
+            }
+            if (window == null) continue;
+            long[] ids = new long[panes.size()];
+            for (int i = 0; i < ids.length; i++) ids[i] = panes.get(i);
+            CardFacts.Node split = windowPicture(state, b, tileOf, lit);
+            cards.add(new Card(window, titles.titleOf(window.id()), inFront && panes.contains(focused), group, tabs,
+                new CardFacts.Workspace(split, Collections.<CardFacts.Floating>emptyList()), ids, shape));
+        }
+        return cards;
+    }
+
+    /** Window {@code bay} of {@code state} as a card draws it, the tile holding {@code lit} lit. */
+    @Nullable
+    private static CardFacts.Node windowPicture(@NonNull com.termux.app.tiling.Bays.State state, int bay,
+                                                @NonNull java.util.Map<Long, long[]> tileOf, long lit) {
+        List<CardFacts.Node> drawn = com.termux.app.tiling.Bays.fold(state,
+            new com.termux.app.tiling.Bays.Folder<CardFacts.Node>() {
+                @NonNull @Override public CardFacts.Node leaf(long id) {
+                    long[] tile = tileOf.get(id);
+                    boolean on = id == lit;
+                    if (tile != null) for (long member : tile) on |= member == lit;
+                    return pane(on);
+                }
+                @NonNull @Override public CardFacts.Node split(boolean sideBySide, float share,
+                                                              @NonNull CardFacts.Node first,
+                                                              @NonNull CardFacts.Node second) {
+                    return new CardFacts.Split(sideBySide, share, 1f - share, first, second);
+                }
+            });
+        return bay >= 0 && bay < drawn.size() ? drawn.get(bay) : null;
+    }
+
+    private static boolean held(@NonNull List<Card> cards, long id) {
+        for (Card card : cards) if (card.holds(id)) return true;
+        return false;
+    }
+
+    /**
+     * The rows standing on each line, top to bottom ({@link PlaceMap}): one row a line, but Beside
+     * Home, where Workspace 1 shares Home's.
+     */
+    @NonNull
+    public List<List<Integer>> lines() {
+        return mLines;
+    }
+
+    /** Whether the AI page stands before Home's pages. */
+    public boolean aiPage() {
+        return mAiPage;
+    }
+
+    /** Whether the AI page is the page in front. */
+    public boolean aiFront() {
+        return mAiFront;
     }
 
     /** The rows, top to bottom. */
@@ -266,7 +420,7 @@ public final class StackOverviewModel {
     /** The row holding window {@code windowId}, or -1. */
     public int rowOf(long windowId) {
         for (int r = 0; r < mRows.size(); r++) {
-            for (Card card : mRows.get(r).cards) if (card.windowId == windowId) return r;
+            for (Card card : mRows.get(r).cards) if (card.holds(windowId)) return r;
         }
         return -1;
     }
@@ -276,7 +430,7 @@ public final class StackOverviewModel {
     public Card card(long windowId) {
         int row = rowOf(windowId);
         if (row < 0) return null;
-        for (Card card : mRows.get(row).cards) if (card.windowId == windowId) return card;
+        for (Card card : mRows.get(row).cards) if (card.holds(windowId)) return card;
         return null;
     }
 
