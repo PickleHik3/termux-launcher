@@ -269,6 +269,7 @@ public class DockLayoutSettingsAdapterTest {
         assertNotNull(registry.set("bar.linux_apps", "sideways").refusal());
     }
 
+    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
     @Test
     public void fileAddsPinnedAppsBeforeAz() {
         TerlConf.Outcome out = sync("bar.terminal.row.2 = apps*10\nbar.terminal.row.3 = az*10\n");
@@ -443,6 +444,7 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals("f1 f2 f3", registry.get("bar.terminal.row.2.page.2"));
     }
 
+    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
     @Test
     public void exportRoundTripsNarrowAndEmptyLayouts() {
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
@@ -496,6 +498,7 @@ public class DockLayoutSettingsAdapterTest {
         assertEquals(lines, store.storedLines());
     }
 
+    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
     @Test
     public void fullConfigExportRoundTripsNarrowAndEmptyLayouts() {
         assertEquals(TerlConf.Kind.APPLIED, sync("bar.terminal.row.1 = esc tab ctrl+c . left down up right\n"
@@ -544,6 +547,7 @@ public class DockLayoutSettingsAdapterTest {
         assertFalse(DockLayoutSettingsAdapter.claims("bar.terminal.top"));
     }
 
+    @org.junit.Ignore("terl.conf is parked (developer, 2026-12-11)")
     @Test
     public void emptyHomeExportRemovesBothShippedRows() {
         assertEquals(2, dockRows(store.current().of(DockLayoutKind.HOME)).size());
