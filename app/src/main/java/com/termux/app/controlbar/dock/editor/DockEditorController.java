@@ -95,10 +95,17 @@ public final class DockEditorController {
         void closeSheet();
         /** Takes the views away. */
         void dispose();
+        /**
+         * A tap on the item already selected alone: its card opens. False when the screen has no
+         * card for it, and the tap lets it go as before.
+         */
+        default boolean openItemForm() {
+            return false;
+        }
     }
 
     /** The cards. */
-    public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
+    public enum Card { BUTTON, ROW, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
     public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
@@ -114,7 +121,10 @@ public final class DockEditorController {
     @Nullable private DockEditSession mSession;
     @Nullable private Screen mScreen;
     @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
+    /** The keyboard state the board shows: the one asked for, except keyboard-down on a steady layout. */
     private boolean mTyping;
+    /** The keyboard state asked for (the host's at open, then the head's keyboard). */
+    private boolean mTypingWanted;
     private int mPage;
     @NonNull private Selection mSelection = Selection.NONE;
     /** The label session being typed ({@link #setLabel(DockEdit.Spot, String, Object)}), what the layouts were before it, and after its last step. */
@@ -166,7 +176,8 @@ public final class DockEditorController {
         mSession.setJournalSteps(mJournalSteps);
         mTool = Tool.NONE;
         mKind = mHost.frontKind();
-        mTyping = mHost.typing();
+        mTypingWanted = mHost.typing();
+        mTyping = shownTyping();
         mPage = 0;
         mSelection = Selection.NONE;
         mCard = null;
@@ -505,13 +516,34 @@ public final class DockEditorController {
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
+        mTyping = shownTyping();
         mStage.show(mKind, mTyping, mPage);
         refresh();
     }
 
+    /** A steady layout is arranged keyboard-down, the only rows its Dock ever shows; else as asked. */
+    private boolean shownTyping() {
+        return mTypingWanted && !steady();
+    }
+
+    /** What the board is asked to show (the head's keyboard), whatever the layout in front shows. */
+    public boolean typingWanted() {
+        return mTypingWanted;
+    }
+
+    /** Asks for the keyboard state {@code typing}; a steady layout still shows its keyboard-down rows. */
+    public void setTyping(boolean typing) {
+        if (!isOpen()) return;
+        mTypingWanted = typing;
+        if (shownTyping() != mTyping) toggleShown();
+    }
+
     /** Switches the previewed keyboard state. */
     public void toggleTyping() {
-        if (!isOpen()) return;
+        setTyping(!mTyping);
+    }
+
+    private void toggleShown() {
         closeCardQuietly();
         mTyping = !mTyping;
         mSelection = Selection.NONE;
@@ -620,6 +652,12 @@ public final class DockEditorController {
         if (target.kind == DockEditorGestures.Kind.EMPTY_CELL && mSelection.equals(Selection.NONE)
             && target.row >= 0 && !railed()) {
             aimAt(target);
+            return;
+        }
+        // Tap once selects, tap again opens its card.
+        Screen screen = mScreen;
+        if (target.kind == DockEditorGestures.Kind.ITEM && target.item != null && screen != null
+            && target.item.spot.equals(mSelection.single()) && screen.openItemForm()) {
             return;
         }
         select(DockEditorGestures.tap(mSelection, target));
@@ -924,6 +962,7 @@ public final class DockEditorController {
         answerExtraKeys();
         closeCardQuietly();
         mKind = DockLayoutKind.TERMINAL;
+        mTypingWanted = false;
         mTyping = false;
         mPage = 0;
         mSelection = Selection.NONE;
@@ -1109,6 +1148,7 @@ public final class DockEditorController {
     public void picked(@NonNull DockPickerCatalogue.Entry entry) {
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
+            else if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else openCard(Card.APP);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
             // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
@@ -1513,7 +1553,17 @@ public final class DockEditorController {
         step(DockEdit.setRowHeight(layouts(), mKind, dp), null);
     }
 
-    /** The Grid card's "Row height" stepper. */
+    /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
+    public boolean steady() {
+        return isOpen() && layout().steady();
+    }
+
+    /** The keyboard glyph held: the layout stops (or starts again) changing as a keyboard comes up. */
+    public void setSteady(boolean steady) {
+        if (!isOpen() || layout().steady() == steady) return;
+        step(DockEdit.setSteady(layouts(), mKind, steady), null);
+    }
+
     public void stepRowHeight(int delta) {
         step(DockEdit.setRowHeight(layouts(), mKind, layout().rowHeightDp() + delta * ROW_HEIGHT_STEP_DP), null);
     }
@@ -1716,6 +1766,12 @@ public final class DockEditorController {
     }
 
     private void clampPage() {
+        // A step (Undo, Revert, a paste) made the layout steady or not: the board shows what that allows.
+        if (mTyping != shownTyping()) {
+            mTyping = shownTyping();
+            mSelection = Selection.NONE;
+            mStage.show(mKind, mTyping, mPage);
+        }
         int last = pageCount() - 1;
         if (mPage > last) {
             mPage = Math.max(0, last);

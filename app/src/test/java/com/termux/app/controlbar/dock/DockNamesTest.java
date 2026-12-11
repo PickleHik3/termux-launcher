@@ -33,6 +33,7 @@ public class DockNamesTest {
         assertTrue(DockNames.INSTANCE.isAction("keyboard.set_form:form=split"));
         assertTrue(DockNames.INSTANCE.isAction("keyboard.select_layout:layout=main"));
         assertFalse(DockNames.INSTANCE.isAction("no.such_action:form=split"));
+        assertFalse("the tool key's own prefix is no action", DockNames.INSTANCE.isAction("tool:drawer"));
         DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), DockLayoutDefaults.terminal());
         DockLayouts withRow = com.termux.app.controlbar.dock.edit.DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0,
             DockRow.Show.TYPING).layouts();

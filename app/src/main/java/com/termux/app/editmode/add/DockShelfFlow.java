@@ -109,6 +109,8 @@ final class DockShelfFlow extends ViewGroup {
             label.setTextColor(EditSurfaceLook.ink(context));
             label.setMaxLines(2);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            // A word wider than the tile (Notifications at a large font) breaks with a hyphen, not at any letter.
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             label.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);

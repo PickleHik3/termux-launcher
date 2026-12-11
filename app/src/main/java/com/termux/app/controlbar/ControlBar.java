@@ -1423,7 +1423,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         DockLayouts layouts = mDockLayouts;
         DockLayout layout = null;
         try {
-            if (layouts != null) layout = layouts.of(mDockKind);
+            // A steady layout keeps its keyboard-down rows while typing (DockLayout#atRest).
+            if (layouts != null) layout = layouts.of(mDockKind).atRest();
         } catch (RuntimeException e) {
             // A layout that cannot be read leaves no Dock.
             layout = null;
@@ -1541,8 +1542,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private int mStagePage;
     /** The stage brought a hidden Dock up ({@link #raise}); {@link #clearStage} lowers it again. */
     private boolean mStageRaised;
-    /** Whether the stage stands as the editor's board (every row, the page line); the editor's default. */
-    private boolean mStageBoard = true;
+    /** Whether the stage stands as the editor's board (every row, the page line): only while Arrange says so; else the miniature's Dock in use. */
+    private boolean mStageBoard;
     /** Whether the Dock is the Dock editor's stage now. */
     public boolean isStaged() {
         return mStageKind != null;
@@ -1616,7 +1617,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void clearStage() {
         if (mStageKind == null) return;
         mStageKind = null;
-        mStageBoard = true;
+        mStageBoard = false;
         if (mStageRaised) {
             mStageRaised = false;
             lower();
@@ -1632,12 +1633,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (kind == null) return;
         DockLayout staged = dockLayout(kind);
         ControlBarPlacement.Place place = ControlBarPlacement.Place.of(kind == DockLayoutKind.HOME);
+        // A steady layout stands keyboard-down: the rows it shows at rest, at their stored indices
+        // (the editor's spots name the stored rows, so the miniature is not built from atRest()).
+        boolean typing = mStageTyping && (staged == null || !staged.steady());
         DockButtonRows rows = mStageBoard || staged == null
-            ? DockButtonRows.staged(staged, mStageTyping, place)
-            : DockButtonRows.stagedInUse(staged, staged, mStageTyping, place);
+            ? DockButtonRows.staged(staged, typing, place)
+            : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
         mView.setButtonRows(rows);
-        mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(mStageTyping) - 1)));
+        mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }
 
     /**

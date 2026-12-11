@@ -592,6 +592,8 @@ public class MiniatureShellTest {
         }
         @Nullable Runnable formChanged;
         @Override public boolean formOpen() { return form; }
+        int itemForms;
+        @Override public boolean openItemForm() { itemForms++; return true; }
         @Override public boolean dockBack() {
             if (!form) return false;
             form = false;
@@ -621,6 +623,10 @@ public class MiniatureShellTest {
         @Override public void showTyping(boolean shown) { typing = shown; }
         int resets;
         @Override public void askReset() { resets++; }
+        int helps;
+        @Override public void showHelp() { helps++; }
+        int holds;
+        @Override public void holdKeyboard() { holds++; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeCells() { return 7; }
@@ -678,20 +684,17 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void resetAtTheGridRowAsksTheBoard() {
+    @Test public void theHeadsHelpAsksTheBoardAndItsKeyboardHoldKeepsTheDockSteady() {
         FakeBoard board = arrange();
-        View reset = controller.resetButton();
-        assertNotNull(reset);
-        assertTrue("Reset is in view at the top of the sheet, not under the table", reset.isShown());
-        reset.performClick();
-        assertEquals(1, board.resets);
-        // The Grid row and Reset are one line: whatever hides the row hides Reset with it.
-        View grid = controller.gridSummary();
-        assertNotNull(grid);
-        View line = (View) reset.getParent();
-        android.view.ViewParent up = grid.getParent();
-        while (up != null && up != line) up = up.getParent();
-        assertEquals("the Grid row stands in Reset's line", line, up);
+        View help = controller.helpButton();
+        assertNotNull(help);
+        assertTrue("Help stands in the head", help.isShown());
+        help.performClick();
+        assertEquals(1, board.helps);
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        assertTrue(typing.performLongClick());
+        assertEquals(1, board.holds);
         controller.leave();
     }
 
@@ -804,14 +807,15 @@ public class MiniatureShellTest {
     /** A sub-page stands in the same sheet under the editor's back arrow, which closes it; the hint and the Grid row give way. */
     @Test public void aSubPageStandsUnderABackArrowThatClosesIt() {
         FakeBoard board = arrange();
-        String hint = layer.getContext().getString(com.termux.R.string.dock_board_hint);
-        assertTrue(says(layer, hint));
+        View grid = controller.gridSummary();
+        assertNotNull(grid);
+        assertTrue(grid.isShown());
         assertFalse(says(layer, "Swipe up"));
         board.sub = "Swipe up";
         board.formChanged.run();
         ShadowLooper.idleMainLooper();
         assertTrue("the sub-page's title", says(layer, "Swipe up"));
-        assertFalse("the strip gives way", says(layer, hint));
+        assertFalse("the Grid row gives way", grid.isShown());
         assertTrue("still the Layout tab", controller.isArranging());
         View back = controller.subPageBack();
         assertNotNull(back);
@@ -820,7 +824,7 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         org.junit.Assert.assertNull(board.sub);
         assertFalse(says(layer, "Swipe up"));
-        assertTrue(says(layer, hint));
+        assertTrue(grid.isShown());
         controller.leave();
     }
 
@@ -857,6 +861,31 @@ public class MiniatureShellTest {
         assertFalse("Back takes the form away", says(layer, "FORM"));
         assertEquals("the selected item stays selected", board.key.id, controller.selectedThing());
         assertTrue(controller.isArranging());
+    }
+
+    /** The Dock itself, whose parent reads as the Dock in Arrange, leaves the board on Appearance; its rows and items never do. */
+    @Test public void theDockStandsTheBoardOnlyOnItsLayoutTab() {
+        Thing dockInArrange = new Thing(ThingIds.DOCK, ThingIds.DOCK, ThingIds.DOCK, "Dock", () -> null);
+        Thing dockAtRest = new Thing(ThingIds.DOCK, ThingIds.DOCK, ThingIds.HOME, "Dock", () -> null);
+        Thing item = new Thing("dock:0.0.0", "dock-item", ThingIds.DOCK, "Esc", () -> null);
+        assertFalse(EditModeController.standsOnBoard(dockInArrange, 0));
+        assertTrue(EditModeController.standsOnBoard(dockInArrange, 1));
+        assertFalse(EditModeController.standsOnBoard(dockAtRest, 0));
+        assertTrue(EditModeController.standsOnBoard(dockAtRest, 1));
+        assertTrue(EditModeController.standsOnBoard(item, 0));
+        assertFalse(EditModeController.standsOnBoard(null, 1));
+    }
+
+    /** A press on a Dock item selects it; a second press on it, through the touch target, opens its card. */
+    @Test public void aSecondPressOnTheSelectedDockItemOpensItsCard() {
+        FakeBoard board = arrange();
+        com.termux.app.things.ThingRegistry.Hit hit = new com.termux.app.things.ThingRegistry.Hit(board, board.key, null);
+        controller.touchTarget().select(hit);
+        ShadowLooper.idleMainLooper();
+        assertEquals(board.key.id, controller.selectedThing());
+        assertEquals("the first press only selects", 0, board.itemForms);
+        controller.touchTarget().select(hit);
+        assertEquals("the second press opens the card", 1, board.itemForms);
     }
 
     /** The bar reads Home > Dock > Arrange whatever of the Dock is selected. */

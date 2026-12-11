@@ -106,14 +106,14 @@ public class DockPickerCatalogueTest {
     }
 
     @Test
-    public void appAndMacroOpenAForm() {
+    public void appTextAndMacroOpenAForm() {
         int forms = 0;
         for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(null, DockLayoutKind.HOME)) {
             if (!entry.opensForm()) continue;
             forms++;
             assertEquals(DockPickerCatalogue.Group.CUSTOM, entry.group);
         }
-        assertEquals("Open app and Macro", 2, forms);
+        assertEquals("Open app, Type text and Macro", 3, forms);
     }
 
     @Test

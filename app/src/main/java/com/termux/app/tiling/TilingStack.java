@@ -380,6 +380,8 @@ public final class TilingStack {
      */
     public long lastDisplayWindow() {
         if (current < 0 && homePage >= 0 && homePage < homeFloats.size()) {
+            TilingWindow focused = homeFocus.get(homePage);
+            if (focused != null && showsDisplay(focused)) return focused.id();
             for (TilingWindow window : homeFloats.get(homePage)) if (showsDisplay(window)) return window.id();
         }
         List<TilingWorkspace> order = new ArrayList<>();

@@ -30,6 +30,7 @@ public final class DockPickerCatalogue {
 
     /** Id of the entry that opens the Macro form (a key sequence). */
     public static final String FORM_MACRO = DockCatalogue.MACRO;
+    public static final String FORM_TEXT = DockCatalogue.TEXT;
 
     /** One thing the sheet offers. Exactly one of {@link #button} and {@link #block} is set, or neither for a form. */
     public static final class Entry {
@@ -96,7 +97,8 @@ public final class DockPickerCatalogue {
         }
         for (DockCatalogue.Button button : DockCatalogue.buttons()) {
             String action = button.action();
-            if (button.value == DockCatalogue.Value.APP || DockCatalogue.MACRO.equals(button.id)) {
+            if (button.value == DockCatalogue.Value.APP || DockCatalogue.MACRO.equals(button.id)
+                || DockCatalogue.TEXT.equals(button.id)) {
                 out.add(new Entry(Group.CUSTOM, button.id, null, null, button.section));
             } else if (button.value == DockCatalogue.Value.NUMBER && action != null) {
                 String numbered = action + nextFree(editing, action);

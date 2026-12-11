@@ -36,7 +36,7 @@ import java.util.Locale;
 
 /**
  * The Dock editor's cards, built as edit mode's are (24 dp corners, a label before each control,
- * segment chips): Button, Row, Grid, New text, Combination, App, Help and the two questions. Each
+ * segment chips): Button, Row, New text, Combination, App, Help and the two questions. Each
  * control steps the controller at once; the card is built again when what it shows changes.
  */
 public final class DockEditorCards {
@@ -49,7 +49,6 @@ public final class DockEditorCards {
         switch (card) {
             case BUTTON:
             case ROW:
-            case GRID:
                 return Arrays.asList(card, controller.cardLayouts(), controller.kind(), controller.selection(),
                     controller.typing());
             default:
@@ -64,15 +63,10 @@ public final class DockEditorCards {
         switch (card) {
             case BUTTON: buttonCard(context, holder, controller, apps); break;
             case ROW: rowCard(context, holder, controller); break;
-            case GRID: gridCard(context, holder, controller); break;
             case TEXT: textCard(context, holder, controller, apps); break;
             case COMBINATION: combinationCard(context, holder, controller, apps); break;
             case APP: appCard(context, holder, controller, apps); break;
-            case HELP: {
-                LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
-                column.addView(DockEditorLook.sentence(context, context.getString(R.string.dock_editor_help_text)));
-                break;
-            }
+            case HELP: helpCard(context, holder, controller); break;
             case CONFIRM_RESET:
                 question(context, holder, R.string.dock_editor_reset_ask, R.string.dock_editor_reset_text,
                     R.string.dock_editor_reset_do, controller::confirmReset, controller);
@@ -83,6 +77,28 @@ public final class DockEditorCards {
                     R.string.dock_editor_link_do, controller::confirmLink, controller);
                 break;
         }
+    }
+
+    // ------------------------------------------------------------------------------ Help
+
+    /** The head's Help: one line per gesture, then Reset this layout and Copy as terl.conf. */
+    private static void helpCard(@NonNull Context context, @NonNull ViewGroup holder,
+                                 @NonNull DockEditorController controller) {
+        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
+        for (int line : new int[] {R.string.dock_editor_help_select, R.string.dock_board_hint,
+            R.string.dock_editor_help_group, R.string.dock_editor_help_divider, R.string.dock_editor_help_keyboard}) {
+            TextView sentence = DockEditorLook.sentence(context, context.getString(line));
+            sentence.setPadding(0, 0, 0, DockEditorLook.dp(context, 8));
+            column.addView(sentence);
+        }
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
+        column.addView(actions);
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_reset), false,
+            v -> controller.askReset());
+        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
+            v -> controller.copyAsConf());
     }
 
     // ------------------------------------------------------------------------------ extra keys
@@ -96,7 +112,8 @@ public final class DockEditorCards {
         actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
         column.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        android.widget.ImageButton hide = DockEditorLook.glyphButton(context, R.drawable.ic_rl_close,
+        // The editor's back arrow (as at the edit bar's top left): the offer goes back where it came from.
+        android.widget.ImageButton hide = DockEditorLook.glyphButton(context, R.drawable.ic_category_back_arrow,
             context.getString(R.string.dock_editor_extra_hide), DockEditorLook.ink(context));
         hide.setOnClickListener(v -> controller.dismissExtraKeys());
         int touch = DockEditorLook.dp(context, DockEditorLook.TOUCH_DP);
@@ -310,29 +327,6 @@ public final class DockEditorCards {
         column.addView(actions);
         DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_add_page), false,
             v -> controller.addPageToRow());
-    }
-
-    // ------------------------------------------------------------------------------ Grid
-
-    private static void gridCard(@NonNull Context context, @NonNull ViewGroup holder,
-                                 @NonNull DockEditorController controller) {
-        DockLayout layout = controller.layout();
-        LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_grid));
-        stepper(context, column, R.string.dock_editor_cells_across, String.valueOf(layout.cells()),
-            () -> controller.stepCells(-1), () -> controller.stepCells(1));
-        stepper(context, column, R.string.dock_editor_rows, String.valueOf(controller.rowsShown()),
-            () -> controller.stepRows(-1), () -> controller.stepRows(1));
-        stepper(context, column, R.string.dock_editor_row_height,
-            context.getString(R.string.dock_editor_dp, layout.rowHeightDp()),
-            () -> controller.stepRowHeight(-1), () -> controller.stepRowHeight(1));
-        LinearLayout actions = new LinearLayout(context);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setPadding(0, DockEditorLook.dp(context, 8), 0, 0);
-        column.addView(actions);
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_reset), false,
-            v -> controller.askReset());
-        DockEditorLook.chip(context, actions, context.getString(R.string.dock_editor_copy), false,
-            v -> controller.copyAsConf());
     }
 
     /** The slider rows' label width, dp: edit mode's inline label (EditModeController.INLINE_LABEL_DP). */
@@ -661,8 +655,11 @@ public final class DockEditorCards {
     @NonNull
     public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
         if (entry.section != null && entry.button == null) {
-            return context.getString(com.termux.app.controlbar.dock.DockCatalogue.MACRO.equals(entry.id)
-                ? R.string.dock_shelf_macro : R.string.dock_shelf_app);
+            String id = entry.id;
+            return context.getString(com.termux.app.controlbar.dock.DockCatalogue.MACRO.equals(id)
+                ? R.string.dock_shelf_macro
+                : com.termux.app.controlbar.dock.DockCatalogue.TEXT.equals(id) ? R.string.dock_shelf_text
+                : R.string.dock_shelf_app);
         }
         if (entry.block != null) return blockName(context, entry.block);
         if (entry.button != null) {

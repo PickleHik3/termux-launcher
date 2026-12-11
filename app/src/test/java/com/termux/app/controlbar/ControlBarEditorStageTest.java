@@ -420,6 +420,25 @@ public class ControlBarEditorStageTest {
         assertEquals(1, told[0]);
     }
 
+    /** A steady layout's miniature keeps the stored row indices: the editor's spots name the stored rows. */
+    @Test
+    public void aSteadyMiniatureKeepsTheStoredRowIndices() {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(keys("esc"));
+        rows.add(keys("tab").withShow(DockRow.Show.TYPING));
+        rows.add(keys("f1").withShow(DockRow.Show.KEYBOARD_DOWN));
+        DockLayout terminal = DockLayoutDefaults.terminal().withRows(rows).withSteady(true);
+        front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME), terminal));
+        stage.setBoard(false);
+        stage.show(DockLayoutKind.TERMINAL, true, 0);
+        lay();
+        DockEditorStage.Geometry geometry = stage.geometry();
+        List<Integer> indices = new ArrayList<>();
+        for (DockEditorStage.Row row : geometry.rows) indices.add(row.index);
+        assertEquals(java.util.Arrays.asList(0, 2), indices);
+        assertNotNull(geometry.item(DockEdit.Spot.of(2, 0, 0)));
+    }
+
     @Test
     public void pageTwoPutsPageTwosItemsInTheGeometry() {
         DockRow turning = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
@@ -447,6 +466,8 @@ public class ControlBarEditorStageTest {
         float rows = 0f;
         for (DockRow row : home.rows()) if (row.shows(false)) rows += DockPlacement.rowDp(row, home,
             ControlBarPlacement.Place.HOME);
+        // The board form stands only when Arrange asks for it; else the miniature's Dock in use.
+        stage.setBoard(true);
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
         float density = activity.getResources().getDisplayMetrics().density;
@@ -464,6 +485,7 @@ public class ControlBarEditorStageTest {
         DockLayout empty = DockLayoutDefaults.terminal().withRows(Collections.<DockRow>emptyList());
         front(Place.workspace(1), DockLayouts.linked(shipped.of(DockLayoutKind.HOME), empty));
         assertEquals(DockPlacement.Case.EMPTY, view.placement());
+        stage.setBoard(true);
         stage.show(DockLayoutKind.TERMINAL, false, 0);
         lay();
         assertEquals(2 * ControlBarPlacement.PAD_DP + DockButtonRows.STAGE_LINE_DP, bar.layoutDp(false), 0f);

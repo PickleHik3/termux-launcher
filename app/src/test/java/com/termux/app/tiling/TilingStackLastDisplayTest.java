@@ -32,6 +32,16 @@ public class TilingStackLastDisplayTest {
     }
 
     @Test
+    public void onHomeTheFocusedDisplayComesFirst() {
+        TilingStack stack = TilingStack.empty(1);
+        stack.openIn(Place.home(0), WindowSpec.display(), false);
+        long second = stack.openIn(Place.home(0), WindowSpec.linuxApp("org.x.app", "App"), false);
+        stack.goTo(Place.home(0));
+        stack.focusWindow(second);
+        assertEquals(second, stack.lastDisplayWindow());
+    }
+
+    @Test
     public void ofSeveralTheOneInThePlaceVisitedLastWins() {
         TilingStack stack = TilingStack.empty(1);
         long first = stack.openIn(Place.workspace(1), WindowSpec.display(), false);

@@ -1195,6 +1195,14 @@ public final class DockEdit {
         return finish(layouts, kind, layouts.of(kind).withRowHeightDp(dp), null);
     }
 
+    /** The Dock keeps its keyboard-down rows while a keyboard is up ({@link DockLayout#steady}), or swaps again. */
+    @NonNull
+    public static Result setSteady(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind, boolean steady) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        return finish(layouts, kind, layouts.of(kind).withSteady(steady), null);
+    }
+
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */
     @NonNull
     public static Result link(@Nullable DockLayouts layouts) {

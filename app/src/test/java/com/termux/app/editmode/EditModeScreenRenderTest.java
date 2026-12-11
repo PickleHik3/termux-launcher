@@ -418,6 +418,57 @@ public class EditModeScreenRenderTest extends SweepBase {
         return null;
     }
 
+    /** Terminal's layout shows the link too: every glyph of the head, Help last, stands whole inside it. */
+    @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
+    public void arrangeHeadFitsOnTerminalWithTheLink() {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        View homeHelp = rig.controller.helpButton();
+        assertNotNull(homeHelp);
+        int homeSwitch = ((ViewGroup) homeHelp.getParent()).getChildAt(0).getWidth();
+        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.chooseKind(rig.things,
+            com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        for (int i = 0; i < 3; i++) {
+            rig.stage.land(rig.activity);
+            rig.settle();
+        }
+        View help = rig.controller.helpButton();
+        assertNotNull(help);
+        ViewGroup head = (ViewGroup) help.getParent();
+        int shown = 0;
+        for (int i = 0; i < head.getChildCount(); i++) {
+            View child = head.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            shown++;
+            assertTrue("child " + i + " ends inside the head: " + child.getRight() + " > " + head.getWidth(),
+                child.getRight() <= head.getWidth() - head.getPaddingRight());
+            // A glyph squeezed by the row is drawn cut off: each keeps its touch width.
+            if (child instanceof EditGlyphButton) {
+                float density = child.getResources().getDisplayMetrics().density;
+                assertTrue("glyph " + i + " keeps its touch width: " + child.getWidth(),
+                    child.getWidth() >= Math.round(40 * density));
+            }
+        }
+        assertTrue("the switch, Group, Divider, the link, the keyboard and Help: " + shown, shown >= 6);
+        org.junit.Assert.assertEquals("the switch keeps its width on Home and Terminal", homeSwitch,
+            head.getChildAt(0).getWidth());
+        rig.controller.leave();
+    }
+
+    /** The Layout page's Appearance chip leaves the board for the Dock card's Appearance tab. */
+    @Test public void arrangeAppearanceChipLeavesTheBoard() {
+        ArrangeRig rig = new ArrangeRig();
+        rig.arrange();
+        assertTrue(rig.controller.isArranging());
+        EditCardTabs tabs = rig.controller.layoutTabs();
+        assertNotNull(tabs);
+        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
+        rig.settle();
+        org.junit.Assert.assertFalse("Appearance leaves the board", rig.controller.isArranging());
+        org.junit.Assert.assertEquals(0, rig.controller.dockTab());
+        rig.controller.leave();
+    }
+
     /** The row a free-cell tap aimed at goes: the aim clears, Arrange and its shelf stay. */
     @Test public void arrangeRemovingAimedRowKeepsShelf() {
         ArrangeRig rig = new ArrangeRig();

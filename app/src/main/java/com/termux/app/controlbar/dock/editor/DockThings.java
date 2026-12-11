@@ -412,7 +412,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || !controller.isOpen()) return false;
         Card card = controller.card();
         return controller.sheetOpen() || sub() != null
-            || (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) || itemFormOpen();
+            || (card != null && card != Card.BUTTON && card != Card.ROW) || itemFormOpen();
     }
 
     /** Whether Arrange's strip for the selected item is open as its full form. */
@@ -440,7 +440,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null) return false;
         Card card = controller.card();
-        boolean question = card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
+        boolean question = card != null && card != Card.BUTTON && card != Card.ROW;
         // A form a sub-page opened (App, Macro) goes first, then the sub-page, then the item's form.
         if (question) controller.closeCard();
         else if (sub() != null) closeSubPage();
@@ -974,7 +974,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public boolean formOpen() {
         DockEditorController controller = mController;
         Card card = controller == null || !controller.isOpen() ? null : controller.card();
-        return card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID;
+        return card != null && card != Card.BUTTON && card != Card.ROW;
     }
 
     @Nullable @Override
@@ -1036,8 +1036,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     /** Whether edit mode stands the Dock as Arrange's board: the overlay draws it then, and only then. */
     private boolean mArranging;
-    /** Whether the board shows the typing rows because Arrange's Keyboard preview asked (not the keyboard). */
-    private boolean mTypingPreview;
+    /** The keyboard state asked for before Arrange: leaving puts it back (the head's previews go with Arrange). */
+    private boolean mTypingBeforeArrange;
     @Nullable private DockEditorOverlay.CarryHost mCarryHost;
 
     @Override
@@ -1054,6 +1054,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void arrange(boolean on, @Nullable com.termux.app.editmode.DockBoard.Bin bin) {
+        boolean wasArranging = mArranging;
+        if (on && !wasArranging && mController != null) mTypingBeforeArrange = mController.typingWanted();
         mArranging = on;
         mStripOpen = false;
         if (mController != null) mController.setBoard(on);
@@ -1131,7 +1133,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             if (!on) overlay.setBoardTransform(1f, 0f, 0f, 0f, 0f);
         }
         // The typing rows the preview brought go with Arrange, and so does the cell the board aimed at.
-        if (!on && mTypingPreview) showTyping(!typingShown());
+        if (!on && wasArranging && mController != null) mController.setTyping(mTypingBeforeArrange);
         if (!on && mController != null) mController.clearAim();
     }
 
@@ -1231,11 +1233,52 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
+    public void tapKeyboard() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        Context context = context();
+        if (controller.steady()) {
+            if (context != null) notice(context.getString(R.string.dock_board_keyboard_steady_tap));
+            return;
+        }
+        showTyping(!typingShown());
+        if (context != null) {
+            notice(context.getString(typingShown() ? R.string.dock_board_keyboard_up : R.string.dock_board_keyboard_down));
+        }
+    }
+
+    @Override
+    public void holdKeyboard() {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        boolean steady = !controller.steady();
+        // Steady, the board shows the Dock as it always is: the keyboard-down state; let go, the
+        // board stays as it is until the keyboard is tapped.
+        showTyping(false);
+        controller.setSteady(steady);
+        Context context = context();
+        if (context != null) {
+            notice(context.getString(steady ? R.string.dock_board_keyboard_steady : R.string.dock_board_keyboard_follows));
+        }
+    }
+
+    @Override
+    public boolean steady() {
+        DockEditorController controller = mController;
+        return controller != null && controller.steady();
+    }
+
+    @Override
+    public void showHelp() {
+        DockEditorController controller = mController;
+        if (controller != null && controller.isOpen()) controller.openCard(Card.HELP);
+    }
+
+    @Override
     public void showTyping(boolean typing) {
         DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen() || controller.typing() == typing) return;
-        mTypingPreview = !mTypingPreview;
-        controller.toggleTyping();
+        if (controller == null || !controller.isOpen()) return;
+        controller.setTyping(typing);
     }
 
     @Override
@@ -1449,7 +1492,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (holder == mFormHolder && !formOpen()) return;
         boolean dock = holder == mDockHolder;
         Object shows;
-        if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
+        if (card != null && card != Card.BUTTON && card != Card.ROW) {
             shows = DockEditorCards.shows(card, controller);
         } else if (dock) {
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
@@ -1467,7 +1510,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mHolderShows = shows;
         mShownForm = dock ? formShown() : null;
         holder.removeAllViews();
-        if (card != null && card != Card.BUTTON && card != Card.ROW && card != Card.GRID) {
+        if (card != null && card != Card.BUTTON && card != Card.ROW) {
             DockEditorCards.build(card, holder, controller, host);
         } else if (dock) {
             DockThingCards.dock(holder, controller, mEditMode);
@@ -1637,7 +1680,36 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mCarried = null;
         if (mOverlay != null) mOverlay.clearHold();
         DockEdit.Spot spot = placed ? controller.selection().single() : null;
+        // Dropped, a button that goes somewhere chosen opens its card as a tapped tile does.
+        openFormIfAsked(spot);
         return spot == null ? null : itemId(spot);
+    }
+
+    /**
+     * Selects the button at {@code spot} with its form open when its card picks where it goes
+     * ({@link #asksValue}); false, changing nothing, for any other item.
+     */
+    private boolean openFormIfAsked(@Nullable DockEdit.Spot spot) {
+        DockEditorController controller = mController;
+        if (spot == null || controller == null || !asksValue(controller.itemAt(spot))) return false;
+        if (!spot.equals(controller.selection().single())) {
+            controller.select(com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection.item(spot));
+        }
+        return openItemForm();
+    }
+
+    /** The selected item's form opens over the shelf (a second tap on it, or a button placed that asks a value). */
+    @Override
+    public boolean openItemForm() {
+        DockEditorController controller = mController;
+        if (!mArranging || controller == null || controller.selection().single() == null) return false;
+        if (itemFormOpen()) return true;
+        mStripFor = controller.selection();
+        mStripOpen = true;
+        mHolderShows = null;
+        render();
+        if (mFormChanged != null) mFormChanged.run();
+        return true;
     }
 
     @Override
@@ -1677,16 +1749,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
         DockEdit.Spot spot = spotOf(thingId);
-        if (spot != null && spot.equals(controller.selection().single()) && asksValue(controller.itemAt(spot))) {
-            // A button that goes somewhere chosen (which pane, which layout) stays selected with its
-            // form open: the choice is the next thing to make.
-            mStripFor = controller.selection();
-            mStripOpen = true;
-            mHolderShows = null;
-            render();
-            if (mFormChanged != null) mFormChanged.run();
-            return;
-        }
+        // A button that goes somewhere chosen (which pane, which layout) stays selected with its
+        // form open: the choice is the next thing to make.
+        if (openFormIfAsked(spot)) return;
         // The model selected what it placed; the Dock lays its place out in a pass after this
         // one. Until then edit mode is not told of the selection: the item flashes, never a ring.
         mFlashSpot = spot;

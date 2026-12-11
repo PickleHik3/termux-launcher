@@ -355,8 +355,8 @@ final class DockThingCards {
 
     /** A quiet word-action: plain muted text at the touch height, no pill. */
     /**
-     * The rows that end the Layout tab: the extra keys card while it is offered, then Copy as
-     * terl.conf as a quiet word (Reset stands in the tab's head). Built again only when the card comes or goes.
+     * The rows that end the Layout tab: the extra keys card while it is offered (Reset this layout
+     * and Copy as terl.conf are on the head's Help). Built again only when the card comes or goes.
      */
     static void layoutFooter(@NonNull ViewGroup holder, @NonNull DockEditorController controller) {
         Boolean keys = controller.extraKeysCardShown();
@@ -369,22 +369,6 @@ final class DockThingCards {
         holder.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         if (keys) DockEditorCards.extraKeys(column, controller);
-        LinearLayout actions = new LinearLayout(context);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        column.addView(actions);
-        quiet(context, actions, R.string.dock_editor_copy, controller::copyAsConf, 0xB3);
-    }
-
-    private static void quiet(@NonNull Context context, @NonNull LinearLayout row, int label,
-                              @NonNull Runnable act, int inkAlpha) {
-        TextView word = DockEditorLook.text(context, context.getString(label), 14);
-        word.setTextColor(DockEditorLook.withAlpha(DockEditorLook.ink(context), inkAlpha));
-        word.setGravity(Gravity.CENTER_VERTICAL);
-        word.setMinHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP));
-        word.setPadding(0, 0, DockEditorLook.dp(context, 20), 0);
-        word.setOnClickListener(v -> act.run());
-        row.addView(word);
     }
 
     /**
