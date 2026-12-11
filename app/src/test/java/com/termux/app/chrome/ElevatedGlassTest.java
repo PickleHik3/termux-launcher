@@ -124,4 +124,22 @@ public class ElevatedGlassTest {
         assertEquals(raised.tintPercent, spec.tintPercent);
         assertTrue(spec.slabShown());
     }
+
+    /** Under Terl the page bar's popup is raised over the worn Look's sheets, not v1's. */
+    @org.junit.Test
+    public void underTerlThePopupIsRaisedOverTheLooksSheets() {
+        com.termux.app.look.TerlLookStore store =
+            new com.termux.app.look.StoredTerlLookStore(new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TerlLooks.PRISM, true);
+        com.termux.app.look.TerlGlass.Worn sheets = com.termux.app.look.TerlGlass.resolve(
+            com.termux.app.look.TerlSurface.SHEETS, store);
+        ElementGlass material = SheetGlass.of(new com.termux.shared.termux.settings.preferences.LookGrid(
+            new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
+        ElementGlass raised = ElevatedGlass.ofTerl(material, sheets);
+        org.junit.Assert.assertEquals(ElevatedGlass.opacityPercent(sheets.opacityPercent), raised.opacityPercent);
+        // A sheet under Prism is raised (it blurs at the Tint stop), so the popup over it blurs more.
+        org.junit.Assert.assertEquals(com.termux.app.look.TerlGlass.RAISED_BLUR_DP, sheets.blurDp);
+        org.junit.Assert.assertEquals(ElevatedGlass.blurDp(sheets.blurDp), raised.blurDp);
+        org.junit.Assert.assertEquals(ElevatedGlass.grainPercent(sheets.grainPercent), raised.grainPercent);
+    }
 }

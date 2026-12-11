@@ -21,10 +21,12 @@ public class TerlGlassTest {
             for (TerlSurface surface : TerlSurface.values()) {
                 TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
                 int opacity = store.global(TerlProperty.OPACITY);
-                opacity = TerlGlass.readableOpacityPercent(surface, opacity);
+                opacity = TerlGlass.readableOpacityPercent(surface, opacity, store.floorShare());
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
-                assertEquals(id + " " + surface, store.global(TerlProperty.BLUR), worn.blurDp);
-                assertEquals(TerlBlurStops.grainPercent(worn.blurDp), worn.grainPercent);
+                int blur = store.global(TerlProperty.BLUR);
+                if (TerlGlass.isRaised(surface)) blur = TerlGlass.raisedBlurDp(blur, opacity);
+                assertEquals(id + " " + surface, blur, worn.blurDp);
+                assertEquals(TerlBlurStops.grainPercent(store.global(TerlProperty.BLUR)), worn.grainPercent);
                 assertEquals(store.cornerRadiusDp(), worn.cornersDp);
                 assertEquals(true, worn.rim);
             }
@@ -72,20 +74,60 @@ public class TerlGlassTest {
     }
 
     @Test
-    public void barAndKeyboardKeepClearAboveALowFloorSheetsKeepTheirOwn() {
-        store.pick(TerlLooks.CLEAR, true);
-        int look = store.global(TerlProperty.OPACITY);
+    public void aLookThatWearsItsFloorsHoldsBarAndKeyboardToTheReadableFloorAndSheetsToTheirOwn() {
+        store.setCustomValue(TerlProperty.OPACITY, 8);
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(TerlGlass.FULL_FLOOR, store.floorShare());
         assertEquals(30, TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
-        assertEquals(true, look < TerlGlass.READABLE_OPACITY_FLOOR_PERCENT);
         assertEquals(30, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent);
         assertEquals(30, TerlGlass.resolve(TerlSurface.KEYBOARD, store).opacityPercent);
         assertEquals(60, TerlGlass.resolve(TerlSurface.SHEETS, store).opacityPercent);
-        assertEquals(look, TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent);
-        assertEquals(look, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
-        // Above the floor the Look's own number stands (Frosted is not touched).
+        assertEquals(8, TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent);
+        assertEquals(8, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).opacityPercent);
+        // Above the floor the Look's own number stands.
         store.setCustomValue(TerlProperty.OPACITY, 45);
-        store.pick(TerlLookStore.CUSTOM, true);
         assertEquals(45, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent);
+    }
+
+    /** 2026-12-11: Prism showed only on the Home widgets; the floors had lifted every other surface. */
+    @Test
+    public void clearAndPrismOwnTheirFloorSoEverySurfaceWearsTheirTransparency() {
+        for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.PRISM}) {
+            store.pick(id, true);
+            assertEquals(id, 0, store.floorShare());
+            int opacity = store.global(TerlProperty.OPACITY);
+            int blur = store.global(TerlProperty.BLUR);
+            for (TerlSurface surface : TerlSurface.values()) {
+                TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
+                assertEquals(id + " " + surface, opacity, worn.opacityPercent);
+                // The raised ones blur what is beneath them; opacity is the Look's on every one.
+                assertEquals(id + " " + surface, TerlGlass.isRaised(surface)
+                    ? TerlGlass.RAISED_BLUR_DP : blur, worn.blurDp);
+            }
+            TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+            assertEquals(id + " drawer", opacity, drawer.opacityPercent);
+            assertEquals(id + " drawer", TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
+        }
+    }
+
+    @Test
+    public void frostedTintedAndSolidWearTheFloorsWhole() {
+        for (String id : new String[] {TerlLooks.FROSTED, TerlLooks.TINTED, TerlLooks.SOLID}) {
+            store.pick(id, true);
+            assertEquals(id, TerlGlass.FULL_FLOOR, store.floorShare());
+        }
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(TerlGlass.FULL_FLOOR, store.floorShare());
+    }
+
+    @Test
+    public void aFloorLiftsTheShareOfTheWayItIsGiven() {
+        assertEquals(30, TerlGlass.lift(10, 30, 100));
+        assertEquals(20, TerlGlass.lift(10, 30, 50));
+        assertEquals(10, TerlGlass.lift(10, 30, 0));
+        assertEquals(45, TerlGlass.lift(45, 30, 100));
+        assertEquals(30, TerlGlass.lift(10, 30, 250));
+        assertEquals(10, TerlGlass.lift(10, 30, -5));
     }
 
     @Test
@@ -145,24 +187,172 @@ public class TerlGlassTest {
     }
 
     @Test
-    public void flooredSheetsKeepTheSheetsFloorAndAFrostInEveryLook() {
+    public void editSurfacesKeepTheSheetsFloorAndAFrostInEveryLook() {
         for (String id : SHIPPED) {
             store.pick(id, true);
-            TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, store);
-            TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
-            assertEquals(id, Math.max(60, sheet.opacityPercent), edit.opacityPercent);
-            assertEquals(id, Math.max(sheet.blurDp, TerlGlass.FLOOR_BLUR_DP), edit.blurDp);
+            int opacity = store.global(TerlProperty.OPACITY);
+            int blur = store.global(TerlProperty.BLUR);
+            TerlGlass.Worn edit = TerlGlass.resolveEditFloored(store);
+            assertEquals(id, Math.max(60, opacity), edit.opacityPercent);
+            assertEquals(id, Math.max(blur, TerlGlass.FLOOR_BLUR_DP), edit.blurDp);
             assertEquals(id, TerlBlurStops.grainPercent(edit.blurDp), edit.grainPercent);
             assertEquals(id, true, SheetGlass.samplesBackdrop(edit.blurDp, edit.opacityPercent));
         }
     }
 
     @Test
-    public void liquidFlooredSheetsWearTheFloorAndTheFrost() {
+    public void theDrawerWearsTheFloorAndTheFrostWhereTheLookWearsItsFloors() {
+        for (String id : new String[] {TerlLooks.FROSTED, TerlLooks.TINTED, TerlLooks.SOLID}) {
+            store.pick(id, true);
+            TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, store);
+            TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+            assertEquals(id, Math.max(60, sheet.opacityPercent), drawer.opacityPercent);
+            assertEquals(id, Math.max(sheet.blurDp, TerlGlass.FLOOR_BLUR_DP), drawer.blurDp);
+        }
+    }
+
+    @Test
+    public void prismsEditSurfacesWearTheFloorAndTheFrostItsDrawerDoesNot() {
         store.pick(TerlLooks.PRISM, true);
-        TerlGlass.Worn edit = TerlGlass.resolveFloored(store);
+        TerlGlass.Worn edit = TerlGlass.resolveEditFloored(store);
         assertEquals(60, edit.opacityPercent);
         assertEquals(TerlGlass.FLOOR_BLUR_DP, edit.blurDp);
+        TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+        assertEquals(4, drawer.opacityPercent);
+        assertEquals(TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
+    }
+
+    // ---- raised surfaces: nothing beneath reads into what stands over it (2026-12-11) --------
+
+    @Test
+    public void theRaisedBlurIsTheTintStop() {
+        assertEquals(12, TerlGlass.RAISED_BLUR_DP);
+        assertEquals(TerlGlass.RAISED_BLUR_DP, TerlBlurStops.snap(TerlGlass.RAISED_BLUR_DP));
+    }
+
+    /** The palette grew in Prism's bar glass, 4% and no blur, over the Home widgets' text. */
+    @Test
+    public void everyRaisedSurfaceBlursWhatIsBeneathItInEveryShippedLook() {
+        for (String id : SHIPPED) {
+            store.pick(id, true);
+            int lookBlur = store.global(TerlProperty.BLUR);
+            for (TerlSurface surface : new TerlSurface[] {TerlSurface.CONTROL_BAR, TerlSurface.KEYBOARD,
+                    TerlSurface.SHEETS}) {
+                TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
+                assertEquals(id + " " + surface, Math.max(lookBlur, TerlGlass.RAISED_BLUR_DP), worn.blurDp);
+                assertEquals(id + " " + surface + " samples what is beneath", true,
+                    SheetGlass.samplesBackdrop(worn.blurDp, worn.opacityPercent));
+            }
+            TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+            assertEquals(id + " drawer", true, drawer.blurDp >= TerlGlass.RAISED_BLUR_DP);
+            TerlGlass.Worn floating = TerlGlass.resolveFloat(store);
+            assertEquals(id + " Float", Math.max(lookBlur, TerlGlass.RAISED_BLUR_DP), floating.blurDp);
+            assertEquals(id + " Float", TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent,
+                floating.opacityPercent);
+        }
+    }
+
+    @Test
+    public void theContentLayerWearsTheLookAsItIs() {
+        store.pick(TerlLooks.PRISM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
+        assertEquals(0, TerlGlass.global(store).blurDp);
+        store.pick(TerlLooks.CLEAR, true);
+        assertEquals(7, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(7, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
+    }
+
+    @Test
+    public void aRaisedBlurKeepsTheLooksGrain() {
+        store.pick(TerlLooks.PRISM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.SHEETS, store).grainPercent);
+        assertEquals(0, TerlGlass.resolveFloat(store).grainPercent);
+        assertEquals(0, TerlGlass.resolveFloored(store).grainPercent);
+        store.pick(TerlLooks.CLEAR, true);
+        assertEquals(TerlBlurStops.grainPercent(7), TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).grainPercent);
+    }
+
+    @Test
+    public void anOwnBlurIsWornAsSetEvenOnARaisedSurface() {
+        store.pick(TerlLooks.FROSTED, true);
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR, 0);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 0);
+        store.setOwn(TerlSurface.WINDOWS, TerlProperty.BLUR, 0);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.KEYBOARD, store).blurDp);
+        assertEquals(0, TerlGlass.resolveFloat(store).blurDp);
+    }
+
+    @Test
+    public void anOpaqueRaisedSurfaceNeedsNoPicture() {
+        store.setCustomValue(TerlProperty.OPACITY, 100);
+        store.setCustomValue(TerlProperty.BLUR, 0);
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.SHEETS, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).blurDp);
+        assertEquals(0, TerlGlass.resolveFloat(store).blurDp);
+        assertEquals(0, TerlGlass.raisedBlurDp(0, 100));
+        assertEquals(TerlGlass.RAISED_BLUR_DP, TerlGlass.raisedBlurDp(0, 99));
+        assertEquals(25, TerlGlass.raisedBlurDp(25, 10));
+    }
+
+    /** On the emulator (Live off, a system wallpaper Android would not hand over) the palette was a bare 60% tint. */
+    @Test
+    public void aRaisedSurfaceWithNoPictureCoversWithItsFill() {
+        for (TerlSurface surface : TerlSurface.values()) {
+            assertEquals(surface.toString(), TerlGlass.isRaised(surface), TerlGlass.coversWithoutPicture(surface));
+        }
+        store.pick(TerlLooks.PRISM, true);
+        int bar = TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).opacityPercent;
+        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, TerlGlass.coverOpacityPercent(bar, false));
+        assertEquals(bar, TerlGlass.coverOpacityPercent(bar, true));
+    }
+
+    /** The review of 2026-12-11: the cover decision, pulled out of the activity, by case. */
+    @Test
+    public void aGlassCoversWithoutLiveOnlyWhereNoStillCanBeMade() {
+        // A raised glass whose frame only bakes keeps its fill: nothing turns solid and clears.
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.CONTROL_BAR, false, true));
+        assertEquals(4, TerlGlass.fillWithoutLivePercent(false, false, 12, 4));
+        // Android refused the wallpaper, or there is none to sample: it covers.
+        assertEquals(true, TerlGlass.coversWithoutLive(TerlSurface.SHEETS, false, false));
+        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, TerlGlass.fillWithoutLivePercent(true, false, 12, 4));
+        // Over the scene's frame it stands on that picture at its own fill.
+        assertEquals(4, TerlGlass.fillWithoutLivePercent(true, true, 12, 4));
+        // A glass that samples nothing on purpose keeps its fill: an own Blur of 0, or opaque.
+        assertEquals(30, TerlGlass.fillWithoutLivePercent(true, false, 0, 30));
+        assertEquals(100, TerlGlass.fillWithoutLivePercent(true, false, 12, 100));
+        // The content layer never covers; a floored sheet always may.
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.HOME_WIDGETS, false, false));
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.WINDOWS, false, false));
+        assertEquals(true, TerlGlass.coversWithoutLive(TerlSurface.SHEETS, true, true));
+    }
+
+    /** The A-Z pull tab and its letters' sheet stand over text: their floor is the element fill. */
+    @Test
+    public void theAzTabsFloorIsTheElementFill() {
+        assertEquals(TerlGlass.ELEMENT_FILL_PERCENT,
+            Math.round(com.termux.app.launcher.az.AzTabPolicy.MIN_GLASS_OPACITY * 100f));
+    }
+
+    @Test
+    public void aFlatElementOverTextIsAFill() {
+        assertEquals(85f, TerlGlass.elementFillPercent(4f), 0f);
+        assertEquals(85f, TerlGlass.elementFillPercent(60f), 0f);
+        assertEquals(92f, TerlGlass.elementFillPercent(92f), 0f);
+    }
+
+    @Test
+    public void globalIsTheLooksOwnGlassWithNoFloor() {
+        store.pick(TerlLooks.PRISM, true);
+        TerlGlass.Worn global = TerlGlass.global(store);
+        assertEquals(4, global.opacityPercent);
+        assertEquals(0, global.blurDp);
+        store.setCustomValue(TerlProperty.OPACITY, 12);
+        store.pick(TerlLookStore.CUSTOM, true);
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 90);
+        assertEquals(12, TerlGlass.global(store).opacityPercent);
     }
 
     @Test

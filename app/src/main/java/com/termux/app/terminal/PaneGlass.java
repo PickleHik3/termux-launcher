@@ -232,6 +232,22 @@ public final class PaneGlass {
     }
 
     /**
+     * The window tab's grain: a transient control over the pane (a Home float's too), so Global's
+     * grain as it is, with no sheet floor (ADR 0031); under Terl the windows' Blur stop's, as the
+     * window it stands on wears it.
+     */
+    static int tabGrainPercent(
+            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        if (preferences == null) return 0;
+        com.termux.app.look.TerlLookStore terl = com.termux.app.chrome.SheetLook.terlLook(preferences);
+        if (terl != null) {
+            return com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terl)
+                .grainPercent;
+        }
+        return com.termux.app.chrome.SheetGlass.global(preferences).grainPercent;
+    }
+
+    /**
      * Hand a frame's corner tab the app's wallpaper blur, so the tab is glass wherever it comes
      * out. The tab's material is its own fixed recipe — the blur under a panel scrim — and
      * follows none of the frame's tint or radius (its grain is the dock's, set here); this passes the shared frame, its
@@ -246,16 +262,16 @@ public final class PaneGlass {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 tab.getContext(), false);
-        // The window tab is a transient control over the pane (a Home float's too): Global's
-        // grain as it is, with no sheet floor (ADR 0031).
-        tab.setGrainPercent(preferences == null ? 0
-            : com.termux.app.chrome.SheetGlass.global(preferences).grainPercent);
+        tab.setGrainPercent(tabGrainPercent(preferences));
         if (style == null) {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        tab.setPaneGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
-            style.paneGlassFrostFilter(), style.wallpaperParallax(), style.paneGlassRefraction());
+        // Under Terl the tab wears what a window wears (the Windows Blur's frame and frost); with
+        // Terl off the style answers itself.
+        PaneSurfaceStyle worn = style.forHomeFloat();
+        tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),
+            worn.paneGlassFrostFilter(), worn.wallpaperParallax(), worn.paneGlassRefraction());
     }
 
     private static final android.graphics.Rect EMPTY_RECT = new android.graphics.Rect();

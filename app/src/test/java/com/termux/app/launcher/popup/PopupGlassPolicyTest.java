@@ -61,4 +61,17 @@ public class PopupGlassPolicyTest {
         assertEquals(255, PopupGlassPolicy.fillAlpha(true, 140));
         assertEquals(0x99123456, PopupGlassPolicy.fillColor(0xFF123456, true, 60));
     }
+
+    /** 2026-12-11: a Look with no Blur (Prism) made every popup a solid card; in the layer it is clear. */
+    @Test
+    public void aHostedPopupWithNoBlurIsTheLooksFillOverWhatIsBeneath() {
+        assertEquals(PopupGlassPolicy.Kind.LIVE, PopupGlassPolicy.kind(true, true, 12));
+        assertEquals(PopupGlassPolicy.Kind.CLEAR, PopupGlassPolicy.kind(true, true, 0));
+        assertEquals(PopupGlassPolicy.Kind.SOLID, PopupGlassPolicy.kind(true, false, 0));
+        assertEquals(PopupGlassPolicy.Kind.SOLID, PopupGlassPolicy.kind(true, false, 12));
+        assertEquals(PopupGlassPolicy.Kind.SOLID, PopupGlassPolicy.kind(false, true, 0));
+        assertTrue(PopupGlassPolicy.Kind.CLEAR.seesThrough());
+        assertTrue(PopupGlassPolicy.Kind.LIVE.seesThrough());
+        assertFalse(PopupGlassPolicy.Kind.SOLID.seesThrough());
+    }
 }

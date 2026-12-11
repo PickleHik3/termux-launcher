@@ -463,4 +463,14 @@ public class LayerPopupWindowTest {
     private static void idle() {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
+
+    @Test
+    public void aClearSlabWearsTheLooksOpacityAndTakesNoPicture() {
+        PopupGlass.Look look = new PopupGlass.Look(4, 0, 0, 24f, 0x00336699);
+        PopupGlass glass = new PopupGlass(activity, owner, look, PopupGlassPolicy.Kind.CLEAR);
+        assertFalse(glass.isLive());
+        assertEquals("Prism's 4%", 0x0A336699, glass.fillColorForTest());
+        glass.setLiveForTest(false);
+        assertEquals("a detach keeps it clear", 0x0A336699, glass.fillColorForTest());
+    }
 }

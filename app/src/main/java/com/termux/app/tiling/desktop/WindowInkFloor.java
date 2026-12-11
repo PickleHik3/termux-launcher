@@ -13,7 +13,8 @@ import com.termux.app.chrome.OnGlass;
  * colour, just enough for the palette's foreground to reach the body-text target
  * ({@link OnGlass#TARGET_BODY_TEXT}) on what the window stands on: the widgets' veil
  * ({@link OnGlass#resolveWidget}), spent in the ground's alpha. Where pale ink is not forced, or the
- * ink already reads, the Windows Opacity stands as it is.
+ * ink already reads, the Windows Opacity stands as it is. The worn Look owns how far the floor
+ * lifts the ground (its floor share): Clear and Prism keep their own Opacity.
  *
  * <p>Asked when the pane is dressed, never per frame; the wallpaper under the window comes from the
  * ink engine's per-rect memo.</p>
@@ -34,6 +35,24 @@ public final class WindowInkFloor {
      */
     public static int groundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,
                                   @ColorInt int ground, @ColorInt int foreground) {
+        return groundAlpha(paleInkForced, lookAlpha, backdrop, ground, foreground,
+            com.termux.app.look.TerlGlass.FULL_FLOOR);
+    }
+
+    /**
+     * {@link #groundAlpha(boolean, int, int, int, int)} with the floor lifting the ground only
+     * {@code floorShare} percent of the way, as the worn Look owns it
+     * ({@link com.termux.app.look.TerlLookStore#floorShare}): 0 leaves {@code lookAlpha}.
+     */
+    public static int groundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,
+                                  @ColorInt int ground, @ColorInt int foreground, int floorShare) {
+        if (floorShare <= 0) return lookAlpha;
+        int floored = fullGroundAlpha(paleInkForced, lookAlpha, backdrop, ground, foreground);
+        return com.termux.app.look.TerlGlass.lift(lookAlpha, floored, floorShare);
+    }
+
+    private static int fullGroundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,
+                                       @ColorInt int ground, @ColorInt int foreground) {
         if (!paleInkForced || lookAlpha >= 255 || Color.alpha(backdrop) == 0) return lookAlpha;
         int body = OnGlass.withAlpha(ground, Math.max(0, lookAlpha));
         // Body text only: the foreground stands for the graphic ink too, so nothing darkens for it.

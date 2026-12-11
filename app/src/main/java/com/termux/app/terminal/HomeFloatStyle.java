@@ -38,6 +38,11 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         /** The ground a float wears at Blur 0 or Solid: the rule a window's flat ground uses, so Auto leaves the surface plain. */
         int flatTint(@NonNull TerlGlass.Worn windows);
         @Nullable Drawable grainLayer(int percent);
+        /**
+         * The clearer frame a float's bent edge shows at {@code blurDp} (the Windows Blur), or
+         * null when that Blur asks for none or it is not baked yet.
+         */
+        @Nullable default Bitmap clearFrame(int blurDp) { return null; }
         /** The legibility veil of the terminal pane {@code key} names over a ground tinted {@code tint}. */
         int veil(@NonNull Rect rootRect, int tint, int opacityPercent);
         /** The even-out matrix the float at {@code rootRect} is drawn through, solved by {@link #veil}; null for none. */
@@ -130,6 +135,11 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public int wallBehindColor() { return mBase.wallBehindColor(); }
     @Nullable @Override public WallpaperParallax wallpaperParallax() { return mBase.wallpaperParallax(); }
     @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return mBase.paneGlassRefraction(); }
-    @Nullable @Override public Bitmap paneGlassClearFrame() { return mBase.paneGlassClearFrame(); }
+    /** Under Terl the clearer edge frame at the Windows Blur, not the terminal's. */
+    @Nullable @Override public Bitmap paneGlassClearFrame() {
+        TerlGlass.Worn w = mSource.windows();
+        if (w == null) return mBase.paneGlassClearFrame();
+        return mSource.wallpaperMode() ? mSource.clearFrame(HomeFloatGlass.blurDp(w, 0)) : null;
+    }
     @Nullable @Override public LookGlassStyle lookGlass() { return mBase.lookGlass(); }
 }

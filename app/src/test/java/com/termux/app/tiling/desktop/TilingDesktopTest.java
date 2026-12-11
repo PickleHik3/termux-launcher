@@ -5330,6 +5330,48 @@ public class TilingDesktopTest {
         assertNull(frame(desktop, 1).getBackground());
     }
 
+    /**
+     * 2026-12-11: under Prism (no Blur) a Float on Home was a solid card, its ground drawn under a
+     * window that wore no glass; a tile was clear. The Float's ground stands under a picture only.
+     */
+    @Test public void aFloatsSolidGroundStandsOnlyUnderAGlassPicture() {
+        TilingDesktop desktop = start();
+        final android.graphics.drawable.ColorDrawable worn = new android.graphics.drawable.ColorDrawable(0x40000000);
+        final int[] blur = {7};
+        desktop.setWindowLook(lookWithBlur(blur, worn));
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        desktop.toggleFrontFloat();
+        idle();
+        TilingDesktopView.FloatFrame floating = floatFrame(desktop, 2);
+        assertTrue("under a glass picture the ground is drawn", floating.backingDraws());
+        blur[0] = 0;
+        desktop.setWindowLook(lookWithBlur(blur, worn));
+        idle();
+        floating = floatFrame(desktop, 2);
+        assertNull(floating.mContent.getBackground());
+        assertFalse("no picture: the window's own ground is all there is", floating.backingDraws());
+    }
+
+    @NonNull private static WindowLook.Source lookWithBlur(@NonNull int[] blur,
+                                                           @NonNull android.graphics.drawable.Drawable worn) {
+        return new WindowLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 4; }
+            @Override public int glassBlurDp() { return blur[0]; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor,
+                                                                      int tintPercent, long windowId, boolean floating) {
+                return blur[0] > 0 ? worn : null;
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        };
+    }
+
     // ---- the Workspace cursor on the chrome: a finger's touch, handed through the views -------------
 
     /** Workspace Trackpad mode on over the Workspace in front: the cursor's hands. */

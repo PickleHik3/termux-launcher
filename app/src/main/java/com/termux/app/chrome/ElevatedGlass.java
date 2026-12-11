@@ -48,6 +48,16 @@ public final class ElevatedGlass {
         return of(SheetGlass.of(preferences));
     }
 
+    /**
+     * The raised glass over the Terl sheets' glass ({@code sheets}, from {@code TerlGlass.resolve}
+     * for the sheets), on {@code material}'s ink, tint and rim: the page bar's popup under Terl.
+     */
+    @NonNull
+    public static ElementGlass ofTerl(@NonNull ElementGlass material,
+                                      @NonNull com.termux.app.look.TerlGlass.Worn sheets) {
+        return of(material.withBody(sheets.blurDp, sheets.opacityPercent, sheets.grainPercent));
+    }
+
     /** {@code sheet} raised: denser in blur, grain and body, by {@link #blurDp}, {@link #grainPercent} and {@link #opacityPercent}. */
     @NonNull
     public static ElementGlass of(@NonNull ElementGlass sheet) {

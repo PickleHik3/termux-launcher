@@ -121,7 +121,7 @@ public final class KeyboardHandleMenu {
             : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
                 pill / 2f, terlLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, owner, look,
-            PopupGlassPolicy.asksLive(terl, layered, look.blurDp));
+            PopupGlassPolicy.kind(terl, layered, look.blurDp));
         // The slab stays inside the host that places it: the layer host (window coordinates) for a
         // layer popup, else the window on the screen (a plain popup places in screen coordinates).
         ViewGroup host = layered

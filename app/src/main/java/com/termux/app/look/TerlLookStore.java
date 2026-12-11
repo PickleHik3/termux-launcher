@@ -199,6 +199,12 @@ public interface TerlLookStore {
     int tintAmountPercent();
 
     /**
+     * How far the legibility floors lift the worn Look now, percent ({@link
+     * TerlLookSource.Look#floorShare}): a shipped Look's own; Custom wears them whole.
+     */
+    int floorShare();
+
+    /**
      * Depth, 0 to 100, app-wide (ADR 0033): the position the slab's thickness reads as, keeping
      * the one last set while it still writes that thickness.
      */

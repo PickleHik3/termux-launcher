@@ -84,12 +84,15 @@ public final class WindowLookSettings implements WindowLook.Source {
 
     @Override public int glassBlurDp() { return mLooks.value(TerlSurface.WINDOWS, TerlProperty.BLUR); }
 
+    @Override public int floatGlassBlurDp() { return com.termux.app.look.TerlGlass.floatBlurDp(mLooks); }
+
     @Nullable @Override
     public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull android.view.View anchor,
                                                     int tintPercent, long windowId, boolean floating) {
         // Asked at no blur too, so the factory lets go of a glass the window wore before.
         return mGlass == null ? null
-            : mGlass.build(radiusPx, anchor, Math.max(0, glassBlurDp()), tintPercent, windowId, floating);
+            : mGlass.build(radiusPx, anchor, Math.max(0, floating ? floatGlassBlurDp() : glassBlurDp()),
+                tintPercent, windowId, floating);
     }
 
     @Nullable private WindowGroundTint mGroundTint;

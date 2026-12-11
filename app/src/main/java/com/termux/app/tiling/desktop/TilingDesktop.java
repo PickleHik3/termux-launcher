@@ -3751,7 +3751,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                                                          @NonNull List<Long> shown, int level) {
         List<TilingDesktopView.FloatSpec> specs = new ArrayList<>();
         float distance = level == PINNED_LEVEL ? 0f : mResidency.levelDistance(level);
-        int margin = windowMarginPx();
+        int margin = floatMarginPx();
         boolean landing = level != PINNED_LEVEL && mResidency.isLanding(level);
         for (TilingWindow window : windows) {
             FloatGeometry.Box box = FloatGeometry.clamp(boxOf(window, room), room);
@@ -3775,6 +3775,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     /** The Windows Blur in px: the margin each side of a window's effect layer. */
     private int windowMarginPx() {
         return Math.round(Math.max(0, mLook.glassBlurDp()) * mDensity);
+    }
+
+    /** A Float's Blur in px (raised, {@link WindowLook.Source#floatGlassBlurDp}): its effect layer's margin. */
+    private int floatMarginPx() {
+        return Math.round(Math.max(0, mLook.floatGlassBlurDp()) * mDensity);
     }
 
     /**

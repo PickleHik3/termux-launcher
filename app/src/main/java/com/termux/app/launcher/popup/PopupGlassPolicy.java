@@ -1,5 +1,6 @@
 package com.termux.app.launcher.popup;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.window.WindowLayer;
@@ -15,9 +16,11 @@ import com.termux.app.window.WindowLayer;
  *   the Dock and the icons beneath it. A popup opened from the editor or the notices (layers the
  *   recorder does not reach, and that would stand over a popup in the sheets) or from a view in no
  *   layer keeps a window of its own. With Terl off every popup keeps its window.</li>
- *   <li><b>What</b>: under Terl the popup is the Look's glass where it holds a Live picture, and a
- *   solid card in the Tint colour everywhere else (no slot, no blur, no recorder, a window of its
- *   own): never the stored wallpaper frame, never a frozen Snapshot.</li>
+ *   <li><b>What</b>: under Terl the popup is the Look's glass where it holds a Live picture; a
+ *   Look with no Blur (Prism, Solid) in the layer is the Look's fill over what is really beneath
+ *   it, which needs no picture ({@link Kind#CLEAR}, 2026-12-11); a solid card in the Tint colour
+ *   everywhere else (no slot, no blur, no recorder, a window of its own): never the stored
+ *   wallpaper frame, never a frozen Snapshot.</li>
  * </ul>
  */
 public final class PopupGlassPolicy {
@@ -35,6 +38,31 @@ public final class PopupGlassPolicy {
         return terl && hostLayer != null && !hostLayer.isAbove(LAYER);
     }
 
+    /** What a popup's glass is made of. */
+    public enum Kind {
+        /** The Look's fill over a Live picture of what is beneath, cut at its Blur. */
+        LIVE,
+        /**
+         * The Look's fill alone over what is really beneath: a popup in the layer under a Look
+         * with no Blur, which an unblurred picture would only repeat.
+         */
+        CLEAR,
+        /** The solid card in the Tint colour. */
+        SOLID;
+
+        /** Whether what is beneath shows through the fill, so the fill wears the Look's opacity. */
+        public boolean seesThrough() {
+            return this != SOLID;
+        }
+    }
+
+    /** {@link Kind} of a popup under {@code terl}, {@code hostedInLayer}, at {@code blurDp}. */
+    @NonNull
+    public static Kind kind(boolean terl, boolean hostedInLayer, int blurDp) {
+        if (!terl || !hostedInLayer) return Kind.SOLID;
+        return blurDp > 0 ? Kind.LIVE : Kind.CLEAR;
+    }
+
     /**
      * Whether the popup asks for a Live picture at all: under Terl, standing in the layer, with a
      * blur to cut it at. Otherwise it is the solid card from the start.
@@ -44,8 +72,8 @@ public final class PopupGlassPolicy {
     }
 
     /**
-     * The alpha, 0..255, of the Tint fill laid over the popup: the Look's opacity over a Live
-     * picture, fully solid without one.
+     * The alpha, 0..255, of the Tint fill laid over the popup: the Look's opacity where what is
+     * beneath shows ({@code live}: a Live picture, or {@link Kind#CLEAR}), fully solid otherwise.
      */
     public static int fillAlpha(boolean live, int opacityPercent) {
         if (!live) return 255;

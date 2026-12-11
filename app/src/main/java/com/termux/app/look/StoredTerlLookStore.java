@@ -196,6 +196,12 @@ public final class StoredTerlLookStore implements TerlLookStore {
     }
 
     @Override
+    public int floorShare() {
+        TerlLookSource.Look worn = preset(look());
+        return worn == null ? TerlGlass.FULL_FLOOR : worn.floorShare;
+    }
+
+    @Override
     public int depth() {
         int bend = physical.bendDp();
         int set = store.getInt(KEY_DEPTH_SET, -1);

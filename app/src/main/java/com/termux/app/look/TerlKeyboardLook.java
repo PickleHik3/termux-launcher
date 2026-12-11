@@ -50,21 +50,27 @@ public final class TerlKeyboardLook {
         return mSwitch.isOn();
     }
 
-    /** The keyboard's blur radius in dp. */
+    /**
+     * The keyboard's blur radius in dp: under Terl a raised surface's ({@link TerlGlass#blurDp}),
+     * so a Floating card over windows hides them and the Docked one matches the bar it joins.
+     */
     public int blurDp(int v1) {
-        return worn() ? mStore.value(surface(), TerlProperty.BLUR) : v1;
+        return worn() ? TerlGlass.blurDp(surface(), mStore, opacityPercent(0)) : v1;
     }
 
-    /** The keyboard's grain in percent: under Terl its Blur stop's, which it moves with. */
+    /** The keyboard's grain in percent: under Terl the Look's Blur stop's, which it moves with. */
     public int grainPercent(int v1) {
         return worn() ? TerlBlurStops.grainPercent(mStore.value(surface(), TerlProperty.BLUR))
             : v1;
     }
 
-    /** The keyboard's tint opacity in percent, never under the readable floor under Terl. */
+    /**
+     * The keyboard's tint opacity in percent: under Terl lifted toward the readable floor as far as
+     * the worn Look lets it ({@link TerlLookStore#floorShare}).
+     */
     public int opacityPercent(int v1) {
         return worn() ? TerlGlass.readableOpacityPercent(surface(),
-            mStore.value(surface(), TerlProperty.OPACITY)) : v1;
+            mStore.value(surface(), TerlProperty.OPACITY), mStore.floorShare()) : v1;
     }
 
     /**

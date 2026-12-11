@@ -270,6 +270,15 @@ public final class ChromeRenderer {
             return effectiveDockBlurRadiusDp();
         }
 
+        /**
+         * The terminal sheet plane's blur radius: the top glass's ({@link
+         * WallpaperFrostPainter#topGlassFrostRadiusDp}) unless the sheets follow another look.
+         */
+        default int terminalSheetBlurRadiusDp() {
+            int radiusDp = effectiveDockBlurRadiusDp();
+            return radiusDp > 0 ? radiusDp : effectiveStatusBarBlurRadiusDp();
+        }
+
         /** The status bar's own effective blur radius; tuned apart from the dock's. */
         int effectiveStatusBarBlurRadiusDp();
 

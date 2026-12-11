@@ -357,7 +357,7 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         if (look != null) {
             com.termux.app.launcher.popup.PopupGlass glass =
                 new com.termux.app.launcher.popup.PopupGlass(context, this, look,
-                    com.termux.app.launcher.popup.PopupGlassPolicy.asksLive(true, layered,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, layered,
                         look.blurDp));
             row.setBackground(null);
             row.setElevation(0f);

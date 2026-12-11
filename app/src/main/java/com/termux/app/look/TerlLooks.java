@@ -13,7 +13,10 @@ import java.util.List;
  * The shipped Looks as Terl wears them (ADR 0033's presets): Opacity and Blur, and the slab's
  * thickness, Edge brightness and tint mix. Frosted, Tinted and Solid are v1's presets number for
  * number ({@code SurfacePresets}; a test holds them together); Clear and Prism are Terl's own
- * since 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile).
+ * since 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile). Clear and Prism
+ * own their floor (2026-12-11): the legibility floors leave them as they are on every surface, so
+ * the bar, keyboard, sheets and windows wear their transparency as the Home widgets do; Frosted,
+ * Tinted and Solid wear the floors whole.
  */
 public final class TerlLooks {
 
@@ -31,15 +34,19 @@ public final class TerlLooks {
      */
     public static final String RETIRED_LIQUID = "liquid";
 
+    /** How far the floors lift Clear and Prism ({@link TerlLookSource.Look#floorShare}): not at all. */
+    static final int CLEAR_FLOOR_SHARE = 0;
+    static final int PRISM_FLOOR_SHARE = 0;
+
     private static final TerlLookSource SHIPPED = () -> Collections.unmodifiableList(Arrays.asList(
         new TerlLookSource.Look(CLEAR, 8, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
-            GlassMaterial.bendForDepth(90), 85, 0),
+            GlassMaterial.bendForDepth(90), 85, 0, CLEAR_FLOOR_SHARE),
         new TerlLookSource.Look(FROSTED, 60, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.MIST)),
             GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0),
         new TerlLookSource.Look(TINTED, 46, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.TINT)),
             21, GlassMaterial.SHINE_DEFAULT, GlassMaterial.TINT_LOOK_PERCENT),
         new TerlLookSource.Look(SOLID, 92, 0, 0, 30, 0),
-        new TerlLookSource.Look(PRISM, 4, 0, GlassMaterial.bendForDepth(100), 100, 0)));
+        new TerlLookSource.Look(PRISM, 4, 0, GlassMaterial.bendForDepth(100), 100, 0, PRISM_FLOOR_SHARE)));
 
     @NonNull
     public static TerlLookSource shipped() {

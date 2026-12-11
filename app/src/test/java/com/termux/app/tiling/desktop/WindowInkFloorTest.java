@@ -61,6 +61,16 @@ public class WindowInkFloorTest {
     }
 
     @Test
+    public void aLookThatOwnsNoFloorKeepsItsOpacityAndAPartShareLiftsPartWay() {
+        int whole = WindowInkFloor.groundAlpha(true, ALPHA_40, WHITE, GROUND, PALE);
+        assertTrue(whole > ALPHA_40);
+        assertEquals(ALPHA_40, WindowInkFloor.groundAlpha(true, ALPHA_40, WHITE, GROUND, PALE, 0));
+        assertEquals(whole, WindowInkFloor.groundAlpha(true, ALPHA_40, WHITE, GROUND, PALE, 100));
+        int half = WindowInkFloor.groundAlpha(true, ALPHA_40, WHITE, GROUND, PALE, 50);
+        assertTrue(half > ALPHA_40 && half < whole);
+    }
+
+    @Test
     public void theExtremesOfWindowsOpacity() {
         assertEquals("opaque stays opaque", 255,
             WindowInkFloor.groundAlpha(true, 255, WHITE, GROUND, PALE));

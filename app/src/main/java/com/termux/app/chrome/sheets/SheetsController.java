@@ -142,6 +142,11 @@ public final class SheetsController {
         @NonNull com.termux.app.chrome.WallpaperFrostPainter chromeFrost();
         /** The chrome renderer's glass builder ({@code mChrome.glass()}). */
         @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass();
+        /**
+         * A sheet card's glass under Terl (the sheets' glass of the worn Look) at
+         * {@code cornerRadiusPx}; null with Terl off, where the card wears v1's sheet glass.
+         */
+        @Nullable android.graphics.drawable.Drawable terlSheetSurface(float cornerRadiusPx);
         /** The half the wall rests on, or the one a crossing is arriving at. */
         int restingPage();
         float dpToPx(float dp);
@@ -1083,6 +1088,9 @@ public final class SheetsController {
      */
     @NonNull
     public android.graphics.drawable.Drawable buildTerminalSheetSurface() {
+        android.graphics.drawable.Drawable terl = mHost.terlSheetSurface(
+            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp()));
+        if (terl != null) return terl;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031).

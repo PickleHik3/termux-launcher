@@ -202,7 +202,7 @@ public final class StatusCardHost {
         if (look != null) {
             com.termux.app.launcher.popup.PopupGlass glass =
                 new com.termux.app.launcher.popup.PopupGlass(context, anchor, look,
-                    com.termux.app.launcher.popup.PopupGlassPolicy.asksLive(true, layered,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, layered,
                         look.blurDp));
             container.addView(glass.root(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
