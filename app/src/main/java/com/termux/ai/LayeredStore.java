@@ -469,6 +469,15 @@ public final class LayeredStore {
         return last;
     }
 
+    /**
+     * {@code dir} was set as the wallpaper now: among several made of one photo,
+     * {@link #madeFromIn} takes the one set or changed last. Its choices are not rewritten.
+     */
+    public static void markSet(@NonNull File dir) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(dir, CHOICES_FILE).setLastModified(System.currentTimeMillis());
+    }
+
     /** True when two files of one length hold the same bytes. */
     private static boolean sameBytes(@NonNull File a, @NonNull File b) {
         byte[] one = new byte[1 << 16];

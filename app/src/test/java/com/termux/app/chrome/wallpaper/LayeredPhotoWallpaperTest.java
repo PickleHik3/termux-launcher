@@ -220,9 +220,14 @@ public class LayeredPhotoWallpaperTest {
     public void applyingAMovingWallpaperAwayMakesItAPhoto() throws IOException {
         madeFolder(ID);
         ShaderStore.apply(app, sharedPrefs(), WallpaperMotion.shader("s1"));
+        java.io.File choices = new java.io.File(com.termux.ai.LayeredStore.dir(app, ID),
+            com.termux.ai.LayeredStore.CHOICES_FILE);
+        assertTrue(choices.setLastModified(1_000_000L));
         assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, photo) -> null));
         assertEquals(WallpaperMotion.Kind.PHOTO, ShaderStore.readMotion(sharedPrefs()).kind);
         assertEquals(ID, LayeredPhotoWallpaper.activeId(sharedPrefs()));
+        assertTrue("it is the one set last: a photo chosen again takes these layers back",
+            choices.lastModified() > 1_000_000L);
     }
 
     @Test
