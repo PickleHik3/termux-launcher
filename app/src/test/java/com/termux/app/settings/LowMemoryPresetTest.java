@@ -60,7 +60,7 @@ public class LowMemoryPresetTest {
     @Test
     public void otherSurfacesKeepSolidsOpacity() {
         LowMemoryPreset.turnOn(preferences);
-        assertEquals(92, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
+        assertEquals(100, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
         assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.OPACITY));
     }
 

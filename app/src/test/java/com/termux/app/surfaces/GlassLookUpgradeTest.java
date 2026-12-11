@@ -83,4 +83,34 @@ public class GlassLookUpgradeTest {
         assertEquals(shine, grid.value(LookGrid.Property.SHINE, null));
         assertEquals(10, shine);
     }
+
+    private static LookGrid oldSolid() {
+        LookGrid grid = grid();
+        grid.write(LookGrid.Property.FROST, null, FrostStops.SOLID);
+        grid.write(LookGrid.Property.OPACITY, null, 92);
+        grid.write(LookGrid.Property.TINT, null, 0);
+        grid.write(LookGrid.Property.DEPTH, null, 0);
+        grid.write(LookGrid.Property.SHINE, null, 30);
+        return grid;
+    }
+
+    /** Solid became opaque (format 5): a look that is the old Solid stays Solid, at 100. */
+    @Test
+    public void theOldSolidBecomesOpaque() {
+        LookGrid grid = oldSolid();
+        assertEquals(true, GlassLookUpgrade.solidOpaque(grid));
+        assertEquals(100, grid.value(LookGrid.Property.OPACITY, null));
+    }
+
+    @Test
+    public void aLookThatIsNotTheOldSolidIsLeftAsItIs() {
+        LookGrid shinier = oldSolid();
+        shinier.write(LookGrid.Property.SHINE, null, 50);
+        assertFalse(GlassLookUpgrade.solidOpaque(shinier));
+        assertEquals(92, shinier.value(LookGrid.Property.OPACITY, null));
+        LookGrid frosted = oldSolid();
+        frosted.write(LookGrid.Property.FROST, null, FrostStops.MIST);
+        assertFalse(GlassLookUpgrade.solidOpaque(frosted));
+        assertEquals(92, frosted.value(LookGrid.Property.OPACITY, null));
+    }
 }

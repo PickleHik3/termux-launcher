@@ -318,7 +318,9 @@ public final class TerlGlass {
     @NonNull
     private static Worn floored(@NonNull TerlLookStore look, int floorShare) {
         Worn w = resolve(TerlSurface.SHEETS, look, floorShare);
-        int lifted = lift(w.blurDp, FLOOR_BLUR_DP, floorShare);
+        // An opaque sheet hides what is beneath without a picture: no frost to lift (as
+        // raisedBlurDp), so no frame or Live slot is held under a fill nothing shows through.
+        int lifted = w.opacityPercent >= 100 ? w.blurDp : lift(w.blurDp, FLOOR_BLUR_DP, floorShare);
         int blur = lifted == w.blurDp ? w.blurDp : TerlBlurStops.snap(lifted);
         int opacity = lift(w.opacityPercent, SHEETS_OPACITY_FLOOR_PERCENT, floorShare);
         if (blur == w.blurDp && opacity == w.opacityPercent) return w;

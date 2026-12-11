@@ -91,7 +91,7 @@ public class EditorScreenLookTest {
             TERMINAL_PAGE);
         assertEquals(AppearanceLooks.CUSTOM_STOP, model(editor).value(Row.LOOK));
         tapLook(editor, SOLID);
-        assertEquals(92, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
+        assertEquals(100, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
         tapLook(editor, AppearanceLooks.CUSTOM_STOP);
 
         assertCustomValues();

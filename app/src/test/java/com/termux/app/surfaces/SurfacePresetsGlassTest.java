@@ -84,7 +84,7 @@ public class SurfacePresetsGlassTest {
         // thinnest pane, Solid a flat slab with a quiet rim, Liquid the dramatic one.
         assertRecipe(preset("minimal"), 7, 10, 0, 27, 50);
         assertRecipe(preset("stock"), 12, 46, 4, 21, 50);
-        assertRecipe(preset("solid"), 0, 92, 0, 0, 30);
+        assertRecipe(preset("solid"), 0, 100, 0, 0, 30);
         assertRecipe(preset("frost"), 25, 60, 7, 27, 50);
         assertRecipe(preset("liquid"), 7, 8, 0, 41, 85);
     }

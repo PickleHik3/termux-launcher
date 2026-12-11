@@ -62,10 +62,28 @@ public final class GlassLookUpgrade {
                 && rim == LookGrid.RIM_HAIRLINE && edge == 0)
             return new Mapped(21, GlassMaterial.SHINE_DEFAULT, "stock");
         // Solid: opaque, no blur, no edge.
-        if (frostStop == FrostStops.SOLID && opacity == 92 && bendDp == 0
+        if (frostStop == FrostStops.SOLID && opacity == OLD_SOLID_OPACITY && bendDp == 0
                 && rim == LookGrid.RIM_HAIRLINE && edge == 0)
             return new Mapped(0, 30, "solid");
         return new Mapped(bendDp, shine, null);
+    }
+
+    /** Solid's Opacity before it became opaque (2026-12-11): what {@link #solidOpaque} recognises. */
+    static final int OLD_SOLID_OPACITY = 92;
+
+    /**
+     * Solid made opaque (format 5): a look that is the old Solid exactly (Frost Solid, Opacity 92,
+     * no Depth, Shine 30, no Tint) takes Opacity 100, so it stays Solid rather than reading as
+     * Custom. Any other look is left as it is. Whether it changed.
+     */
+    public static boolean solidOpaque(@NonNull LookGrid grid) {
+        if (grid.value(LookGrid.Property.FROST, null) != FrostStops.SOLID
+                || grid.value(LookGrid.Property.OPACITY, null) != OLD_SOLID_OPACITY
+                || grid.value(LookGrid.Property.DEPTH, null) != 0
+                || grid.value(LookGrid.Property.SHINE, null) != 30
+                || grid.value(LookGrid.Property.TINT, null) != 0) return false;
+        grid.write(LookGrid.Property.OPACITY, null, 100);
+        return true;
     }
 
     /**

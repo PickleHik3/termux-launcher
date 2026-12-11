@@ -64,8 +64,9 @@ public class SheetLookTest {
             SheetLook.Look drawer = SheetLook.drawer(terl, v1);
             assertEquals(id, Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent),
                 drawer.opacityPercent);
-            assertEquals(id, Math.max(sheets.blurDp, com.termux.app.look.TerlGlass.FLOOR_BLUR_DP),
-                drawer.blurDp);
+            // An opaque drawer (Solid) takes no frost: nothing would show it.
+            assertEquals(id, drawer.opacityPercent >= 100 ? sheets.blurDp
+                : Math.max(sheets.blurDp, com.termux.app.look.TerlGlass.FLOOR_BLUR_DP), drawer.blurDp);
             assertEquals(id, sheets.cornersDp, drawer.cornersDp);
             assertEquals(id, sheets.tintPercent, drawer.tintPercent);
         }

@@ -39,8 +39,8 @@ public class StoredTerlLookStoreTest {
         assertFalse(store.setOwn(TerlSurface.SHEETS, TerlProperty.OPACITY, 5));
         assertFalse(store.setOwn(TerlSurface.HOME_WIDGETS, TerlProperty.BLUR, 5));
         store.pick(TerlLooks.SOLID, true);
-        assertEquals(92, store.value(TerlSurface.SHEETS, TerlProperty.OPACITY));
-        assertEquals(92, store.value(TerlSurface.HOME_WIDGETS, TerlProperty.OPACITY));
+        assertEquals(100, store.value(TerlSurface.SHEETS, TerlProperty.OPACITY));
+        assertEquals(100, store.value(TerlSurface.HOME_WIDGETS, TerlProperty.OPACITY));
         assertTrue(backing.keys().isEmpty() || !backing.keys().contains("terl.look.own.sheets.opacity"));
     }
 
@@ -117,7 +117,7 @@ public class StoredTerlLookStoreTest {
         store.pick(TerlLookStore.CUSTOM, true);
         assertEquals(71, store.global(TerlProperty.OPACITY));
         store.pick(TerlLooks.SOLID, true);
-        assertEquals(92, store.global(TerlProperty.OPACITY));
+        assertEquals(100, store.global(TerlProperty.OPACITY));
         assertEquals(71, store.customValue(TerlProperty.OPACITY));
         store.pick(TerlLooks.CLEAR, true);
         store.pick(TerlLookStore.CUSTOM, true);
@@ -136,7 +136,7 @@ public class StoredTerlLookStoreTest {
     public void editingCustomWhileAnotherLookIsWornDoesNotChangeTheLook() {
         store.pick(TerlLooks.SOLID, true);
         store.setCustomValue(TerlProperty.OPACITY, 5);
-        assertEquals(92, store.global(TerlProperty.OPACITY));
+        assertEquals(100, store.global(TerlProperty.OPACITY));
         assertEquals(TerlLooks.SOLID, store.look());
     }
 
