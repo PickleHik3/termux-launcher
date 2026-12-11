@@ -624,7 +624,7 @@ public class MiniatureShellTest {
         int resets;
         @Override public void askReset() { resets++; }
         int helps;
-        @Override public void showHelp() { helps++; }
+        @Override public void toggleHelp() { helps++; }
         int holds;
         @Override public void holdKeyboard() { holds++; }
         int link = DockBoard.LINK_NONE;

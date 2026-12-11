@@ -628,10 +628,31 @@ public class DockThingsIntegrationTest {
     public void helpOpensItsCardAndBackClosesIt() {
         open();
         things.arrange(true, null);
-        things.showHelp();
+        things.toggleHelp();
         assertEquals(DockEditorController.Card.HELP, controller().card());
         assertTrue(things.onBack());
         assertNull(controller().card());
+    }
+
+    /**
+     * Developer, 12-11: the help card had no way out on screen. The bar's Help is the way: lit
+     * while the card is open, a second tap closes it; Back closes only the card.
+     */
+    @Test
+    public void helpIsAToggleAndShowsItIsOpen() {
+        open();
+        things.arrange(true, null);
+        assertFalse(things.helpShown());
+        things.toggleHelp();
+        assertTrue(things.helpShown());
+        things.toggleHelp();
+        assertFalse("a second tap closes it", things.helpShown());
+        assertNull(controller().card());
+        assertTrue("the editor is still open", controller().isOpen());
+        things.toggleHelp();
+        assertTrue(things.onBack());
+        assertFalse(things.helpShown());
+        assertTrue("Back closed only the card", controller().isOpen());
     }
 
     /** Type text is on the table and opens the Text card. */

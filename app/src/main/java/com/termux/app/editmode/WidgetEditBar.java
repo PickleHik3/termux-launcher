@@ -400,10 +400,24 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
      * Shows edit mode's Help beside Undo while the Dock's board stands (its gestures want
      * explaining); elsewhere edit mode's bar has none. Sets only on a change.
      */
-    public void showHelp(boolean shown) {
+    public void showHelp(boolean shown, boolean open) {
         int visibility = shown ? VISIBLE : GONE;
         if (mHelp.getVisibility() != visibility) mHelp.setVisibility(visibility);
+        // Lit while its card is open: the same button closes it.
+        if (open != mHelpOpen) {
+            mHelpOpen = open;
+            if (open) mHelp.fill();
+            else mHelp.dim(true);
+            mHelp.setSelected(open);
+        }
     }
+
+    /** Whether Help shows its card open (lit). */
+    boolean helpOpen() {
+        return mHelpOpen;
+    }
+
+    private boolean mHelpOpen;
 
     /**
      * Words the bar's own users other than widget editing put on it (the Dock editor: "Button" on

@@ -2765,7 +2765,9 @@ public final class EditModeController {
             @Override public void onHelp() {
                 // Shown only while the board stands: how its gestures work.
                 DockBoard board = mArranging ? board() : null;
-                if (board != null) board.showHelp();
+                if (board == null) return;
+                board.toggleHelp();
+                refresh();
             }
             @Override public void onUndo() {
                 EditJournal journal = mJournal;
@@ -4513,9 +4515,10 @@ public final class EditModeController {
             path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
             path.add(new BarPath.Segment(null, context.getString(R.string.edit_mode_tab_layout), true));
             bar.setPath(path);
-            bar.showHelp(true);
+            DockBoard dockBoard = board();
+            bar.showHelp(true, dockBoard != null && dockBoard.helpShown());
         } else {
-            bar.showHelp(false);
+            bar.showHelp(false, false);
             bar.setPath(BarPath.of(mThings, mSelection, placeThing(),
                 context.getString(R.string.edit_mode_title),
                 count -> context.getString(R.string.edit_mode_several, count)));
