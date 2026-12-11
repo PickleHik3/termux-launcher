@@ -4848,7 +4848,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
             int ground = cutGroundColour();
             // The ink reads on the ground it sits on: a shell's palette, not the launcher's theme, decides it.
-            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.5
+            // 0.18 is where black and white read equally well against the ground.
+            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.18
                 ? Color.BLACK : Color.WHITE;
             mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
         }
