@@ -46,7 +46,8 @@ public class DockLayoutSteadyTest {
         DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), layout().withSteady(true));
         Map<String, String> lines = DockLayoutText.format(layouts);
         assertEquals("steady", lines.get("bar.terminal.keyboard"));
-        assertFalse("a Dock that follows the keyboard writes no line", lines.containsKey("bar.home.keyboard"));
+        // An empty Dock that follows the keyboard says so, so it reads back empty rather than missing.
+        assertEquals("follows", lines.get("bar.home.keyboard"));
         DockLayoutText.Result back = DockLayoutText.parse(lines, null, DockNames.INSTANCE);
         assertTrue(back.problems().toString(), back.ok());
         assertTrue(back.layouts().of(DockLayoutKind.TERMINAL).steady());
