@@ -38,7 +38,7 @@ public class EditSurfaceLookRulesTest {
         // A colour swatch's dot and a row marker: their fill is the data (the colour they show).
         // The carried Dock item's ghost: its fill is the item's own picture, not a surface.
         // The Layout board's row header takes the theme's press ripple (interaction only).
-        ALLOWED.put("app/editmode/EditModeController.java", 6);
+        ALLOWED.put("app/editmode/EditModeController.java", 5);
         // The cards' rows: each in its capsule, the Settings pages' group fill from the theme.
         ALLOWED.put("app/editmode/RowCapsules.java", 1);
         // The Dock editor's glyph button takes the theme's borderless ripple (interaction only),
