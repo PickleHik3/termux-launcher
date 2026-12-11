@@ -20,7 +20,7 @@ public class GlyphLineFitTest {
         float[] cells = new float[whole.length];
         java.util.Arrays.fill(cells, CELL);
         GlyphLineFit.Line out = new GlyphLineFit.Line();
-        GlyphLineFit.line(whole, bare, cells, whole.length, EDGE, out);
+        GlyphLineFit.line(whole, bare, cells, whole.length, EDGE, GlyphLineFit.LEAST_SCALE, out);
         return out;
     }
 
@@ -71,6 +71,30 @@ public class GlyphLineFitTest {
     @Test public void theLeastSizeIsThePaneRowsReadingSize() {
         assertEquals(com.termux.app.statusbar.PaneRowPolicy.READING_SP,
             BarType.READING_SP * GlyphLineFit.LEAST_SCALE, 1e-4f);
+    }
+
+    /**
+     * A larger font never takes a number away: the least size stays the pane row's at font scale
+     * 1, so as the font grows the pair may shrink further before its number goes (pong 2026-12-11:
+     * Weather and Battery lost their numbers at 1.3 with room beside them, every number at 2.0).
+     */
+    @Test public void theLeastSizeHoldsStillAsTheFontGrows() {
+        assertEquals(GlyphLineFit.LEAST_SCALE, GlyphLineFit.leastScale(1f), 1e-6f);
+        assertEquals(GlyphLineFit.LEAST_SCALE / 1.3f, GlyphLineFit.leastScale(1.3f), 1e-6f);
+        assertEquals(GlyphLineFit.LEAST_SCALE / 2f, GlyphLineFit.leastScale(2f), 1e-6f);
+        assertEquals("a font below 1 keeps its own least size",
+            GlyphLineFit.LEAST_SCALE, GlyphLineFit.leastScale(0.85f), 1e-6f);
+    }
+
+    /** A pair that needs less than the old least size keeps its number at a larger font. */
+    @Test public void atALargerFontAPairShrinksPastTheOldLeastSize() {
+        float needs = ROOM / (GlyphLineFit.LEAST_SCALE * 0.8f);
+        float[] cells = {CELL};
+        GlyphLineFit.Line fit = new GlyphLineFit.Line();
+        GlyphLineFit.line(new float[] {needs}, new float[] {needs}, cells, 1, EDGE,
+            GlyphLineFit.leastScale(1.3f), fit);
+        assertFalse("the number stands", GlyphLineFit.alone(needs, CELL, EDGE, fit));
+        assertEquals(GlyphLineFit.LEAST_SCALE * 0.8f, fit.scale, 1e-4f);
     }
 
     @Test public void aReadingsNumberEndsBeforeItsUnit() {

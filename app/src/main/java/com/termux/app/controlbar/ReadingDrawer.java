@@ -933,7 +933,7 @@ final class ReadingDrawer {
                 mNeedWhole[0] = mNeedPair[0];
                 mNeedBare[0] = mNeedPair[1];
                 mNeedCell[0] = cell.width();
-                GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, 1, itemEdgePx(), mOwnLine);
+                GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, 1, itemEdgePx(), leastScale(), mOwnLine);
                 mOwnLine.scale = Math.min(mOwnLine.scale, heightScale(cell));
             }
         }
@@ -985,6 +985,11 @@ final class ReadingDrawer {
      */
     private float itemEdgePx() {
         return Math.max(0f, DockMetrics.edgePx(itemNumberPx()) - dp(DockButtonRows.ITEM_AIR_DP));
+    }
+
+    /** The least a glyph-and-number pair shrinks to before its number goes ({@link GlyphLineFit#leastScale}). */
+    private float leastScale() {
+        return GlyphLineFit.leastScale(mKit.fontScale);
     }
 
     /** The scale at which a glyph and a number stand inside {@code cell}'s height, at most 1. */
@@ -1045,7 +1050,7 @@ final class ReadingDrawer {
                 height = Math.min(height, heightScale(cell.rect));
             }
             GlyphLineFit.Line shared = first.line;
-            GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, shared);
+            GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, leastScale(), shared);
             shared.scale = Math.min(shared.scale, height);
             for (int j = i + 1; j < n; j++) {
                 StatusItemCells.Cell cell = items.get(j);

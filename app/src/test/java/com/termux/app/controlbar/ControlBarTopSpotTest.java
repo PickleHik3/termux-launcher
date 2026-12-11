@@ -269,13 +269,14 @@ public class ControlBarTopSpotTest {
 
     /**
      * In a cramped cell a full reading loses its "%" before its number, and its neighbours on the
-     * line lose theirs with it, at the same size: at a tenth of the line at a font scale of 1.15
+     * line lose theirs with it, at the same size: at a tenth of the line at a font scale of 3
      * "100%" does not fit beside its glyph even at the least size, "100" does (pong 12-10, 24.png:
-     * Memory bare beside a CPU that kept its unit, at another size).
+     * Memory bare beside a CPU that kept its unit, at another size). Since the least size holds
+     * still as the font grows (pong 2026-12-11), "100%" fits whole past 2.
      */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void aCrampedReadingDropsItsUnitBeforeItsNumber() {
-        RuntimeEnvironment.setFontScale(1.15f);
+        RuntimeEnvironment.setFontScale(3f);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         ControlBarView bar = laidOut(activity);
         int units = DockLayout.UNITS;
@@ -292,6 +293,37 @@ public class ControlBarTopSpotTest {
         assertEquals("neighbours stand at one size", canvas.sizes.get(0), canvas.sizes.get(1), 0.01f);
         float middle = bar.getHeight() / 2f;
         for (float m : canvas.middles) assertEquals("beside its glyph", middle, m, 1.5f);
+    }
+
+    /**
+     * Four one-cell readings keep their numbers as the font grows, at one size (pong 2026-12-11:
+     * at 1.3 every number in the top row went, and Weather and Battery lost theirs in the Dock).
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void fourOneCellReadingsKeepTheirNumbersAtLargerFonts() {
+        for (float scale : new float[] {1f, 1.3f, 2f}) {
+            RuntimeEnvironment.setFontScale(scale);
+            Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+            ControlBarView bar = laidOut(activity);
+            int units = DockLayout.UNITS;
+            showTop(bar, Arrays.asList(
+                DockItem.block(DockBlock.WEATHER, units - 4 * C, C),
+                DockItem.block(DockBlock.CPU, units - 3 * C, C),
+                DockItem.block(DockBlock.MEMORY, units - 2 * C, C),
+                DockItem.block(DockBlock.BATTERY, units - 1 * C, C)));
+            bar.setStatusStyle(false);
+            ReadingGlyphs glyphs = new ReadingGlyphs();
+            glyphs.update(40, 61, 100, false, "16°");
+            bar.setReadingGlyphs(glyphs);
+            Recording canvas = new Recording(Bitmap.createBitmap(BAR_W, bar.getHeight(), Bitmap.Config.ARGB_8888));
+            bar.draw(canvas);
+            List<String> stems = new ArrayList<>();
+            for (String text : canvas.texts) stems.add(text.replace("%", ""));
+            assertEquals("every number stands at font scale " + scale,
+                Arrays.asList("16°", "40", "61", "100"), stems);
+            for (float size : canvas.sizes)
+                assertEquals("one size on the line at " + scale, canvas.sizes.get(0), size, 0.01f);
+        }
     }
 
     /**
