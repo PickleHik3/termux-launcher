@@ -456,7 +456,6 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
         }
     }
 
-    @NonNull
     @Nullable
     private static Rect requestRectIn(@NonNull ViewGroup container, @NonNull Request owned) {
         Rect now = owned.anchorInWindow.get();

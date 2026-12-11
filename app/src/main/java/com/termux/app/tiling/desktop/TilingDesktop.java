@@ -1451,8 +1451,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Names window {@code bay} of the Workspace in front (in user words a window; the code's bay),
-     * blank to clear it; its Dock mark and Overview card say it. False when there is no such window.
+     * Names the window (the code's bay) of the Workspace in front that holds pane {@code pane},
+     * blank to clear it; its Dock mark and Overview card say it. False when no window holds it.
      */
     public boolean renameFrontBay(long pane, @Nullable String name) {
         TilingWorkspace workspace = !mDestroyed && isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
@@ -1467,8 +1467,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Closes every pane of window {@code bay} of the Workspace in front, each as its own Close does
-     * (a running program asks first). False when there is no such window.
+     * Closes every pane and tab of the front Workspace's window holding pane {@code pane}, each as
+     * its own Close does (a running program asks first). False when no window holds it.
      */
     public boolean closeFrontBay(long pane) {
         List<Bays.Shape> bays = frontBays();
@@ -1481,6 +1481,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             panes.add(id);
             if (workspace == null) continue;
             for (TileGroup group : workspace.groups()) {
+                // Only tabs hide behind a leaf: a stack's members are panes of their own, maybe of another window.
+                if (group.mode() != TileGroup.Mode.TABS) continue;
                 boolean holds = false;
                 for (TilingWindow w : group.windows()) holds |= w.id() == id;
                 if (holds) for (TilingWindow w : group.windows()) panes.add(w.id());

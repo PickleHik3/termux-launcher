@@ -776,9 +776,9 @@ public class StackOverviewTest {
         mController.open();
         idle();
         View one = (View) side("Workspace 1").getParent();
-        if (one.getParent().getParent() instanceof android.widget.HorizontalScrollView) {
-            ((android.widget.HorizontalScrollView) one.getParent().getParent()).scrollTo(one.getLeft(), 0);
-        }
+        assertTrue("Workspace 1 stands on Home's shared line",
+            one.getParent().getParent() instanceof android.widget.HorizontalScrollView);
+        ((android.widget.HorizontalScrollView) one.getParent().getParent()).scrollTo(one.getLeft(), 0);
         idle();
 
         drag(card(mThird), one, side("Workspace 1"));
