@@ -2714,8 +2714,12 @@ public final class PaneWallLayout extends ViewGroup
         mBorderVelocity = VelocityTracker.obtain();
         // The glow is full from here until the drag ends.
         syncBorderGlow();
-        beginDrag(true, fingerX);
-        engageSink(mBorderDrag.border());
+        // A swipe on the AI page's own body or seam band is a Home page's plain swipe: no weight
+        // on the page, so it leaves and arrives as Home's pages do (PaneWallPolicy#claimWeighsPage).
+        boolean weighs = PaneWallPolicy.claimWeighsPage(mCurrent,
+            mBorderDrag.bodySlides() || mBorderDrag.seamSlides());
+        beginDrag(weighs, fingerX);
+        if (weighs) engageSink(mBorderDrag.border());
         dragTo(0f);
         return true;
     }

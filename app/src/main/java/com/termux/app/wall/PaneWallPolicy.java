@@ -92,6 +92,17 @@ public final class PaneWallPolicy {
             || page == PageKind.ASSISTANT || page == PageKind.LINUX;
     }
 
+    /**
+     * Whether a drag the wall claimed gives {@code page} the border's weight: the sink under the
+     * finger and, under Slide, the plank's tip ({@link PageSink}). A press on a border or its hold
+     * does. A swipe that sets off from the page's body or seam band ({@code fromBody}) does not
+     * on the AI page, which pages as a Home page's grid does, so a Home page's plain swipe and
+     * the AI page's are one motion from the finger to the settle.
+     */
+    public static boolean claimWeighsPage(@Nullable PageKind page, boolean fromBody) {
+        return !(fromBody && page == PageKind.ASSISTANT);
+    }
+
     /** Whether {@code page} is a Home page. */
     public static boolean isHomePlace(@Nullable PageKind page) {
         return page == PageKind.HOME;

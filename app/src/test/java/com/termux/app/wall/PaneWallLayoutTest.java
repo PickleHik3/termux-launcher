@@ -1316,6 +1316,42 @@ public class PaneWallLayoutTest {
     }
 
     @Test
+    public void aBodySwipeOnTheAiPageSlidesAsHomesDoesWithNoSinkAndNoPlank() {
+        buildWithContent();
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View ai = new FrameLayout(activity);
+        wall.addView(ai);
+        wall.setPageView(PageKind.ASSISTANT, ai);
+        wall.setCells(java.util.Arrays.asList(
+            new PaneWallLayout.Cell(5, PageKind.ASSISTANT, "AI"),
+            new PaneWallLayout.Cell(1, PageKind.HOME, "Home")));
+        wall.bind(PageKind.ASSISTANT, 5);
+        wall.bind(PageKind.HOME, 1);
+        wall.goToCell(5, false);
+        wall.setReducedMotion(false);
+        wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        wall.layout(0, 0, WIDTH, HEIGHT);
+        assertTrue("the AI page is laid out", ai.getWidth() > 0);
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isPlankTiltEnabled(PageKind page) { return true; }
+            @Override public boolean isBorderPagingEnabled(PageKind page) { return true; }
+            @Override public boolean isBodySwipePaging(PageKind page, float rawX, float rawY) {
+                return true;
+            }
+        });
+        float y = HEIGHT / 2f;
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, y, 0L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f - 200f, y,
+            50L));
+        assertTrue("the swipe is the wall's", wall.isDragging());
+        assertNull("the page does not sink under the finger", wall.sinkPage());
+        assertTrue("the page does not tip", wall.tiltPages().isEmpty());
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f - 200f, y,
+            80L));
+    }
+
+    @Test
     public void theBorderDragEngagesThePlankAndAFlatDragDoesNot() {
         buildWithContent();
         wall.setListener(new PaneWallLayout.Listener() {
