@@ -1350,9 +1350,11 @@ public final class EditModeController {
         mSession.attachJournal(mJournal);
         mSelection.clear();
 
-        FrameLayout overlay = new FrameLayout(context);
+        SheetTouchFrame overlay = new SheetTouchFrame(context);
         // Takes no touch of its own: the touch owner inside it claims presses on things, and the
-        // desktop under it still moves for everything else.
+        // desktop under it still moves for everything else. A drag up or down that starts on the
+        // sheet's card raises or lowers the sheet, as a bottom sheet does (SheetDrag).
+        overlay.setSheet(mSheetDrags);
         overlay.setClickable(false);
         overlay.setFocusable(false);
         // The sheet's card reaches the screen's bottom edge, under the navigation bar: the padding
@@ -5127,6 +5129,30 @@ public final class EditModeController {
     EditCardTabs tabsOf(@NonNull Card card) {
         return mTabs[card.ordinal()];
     }
+
+    /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card raises or lowers it. */
+    @NonNull private final SheetTouchFrame.Sheet mSheetDrags = new SheetTouchFrame.Sheet() {
+        @Override public boolean isSheetCard(@NonNull View child) {
+            for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard,
+                mList, mShelfCard}) {
+                if (card == child) return true;
+            }
+            return mThingCardViews.containsValue(child);
+        }
+
+        @Override public boolean twoHeights() {
+            MiniatureGeometry.Pose pose = mPose;
+            return !mArranging && pose != null && pose.handleHeight > 0;
+        }
+
+        @Override public boolean raised() {
+            return mSheetRaised;
+        }
+
+        @Override public void setRaised(boolean raised) {
+            setSheetRaised(raised);
+        }
+    };
 
     /** The sheet stands raised or at rest; the miniature glides to its size for it. */
     @androidx.annotation.VisibleForTesting
