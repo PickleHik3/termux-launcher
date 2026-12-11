@@ -275,6 +275,21 @@ public class ControlBarViewTest {
         assertEquals(Collections.emptyList(), heard);
     }
 
+    /**
+     * Developer, 12-11: with "Swipe on the Dock to move" on, the marks' empty room is the Dock's,
+     * as every item's empty room is: a swipe there moves, as the four-arrow button's flick does,
+     * and steps no window.
+     */
+    @Test public void withDockSwipingTheMarksEmptyRoomMoves() {
+        view.setSwipeNavigates(true);
+        float free = markX(2) + 60f;
+        swipe(free, 26f, free + 60f, 28f);
+        assertEquals(Arrays.asList("flick RIGHT"), heard);
+        heard.clear();
+        swipe(free, 26f, free, -60f);
+        assertEquals(Arrays.asList("flick UP"), heard);
+    }
+
     /** A swipe from the last mark outward reaches no mark, and still goes one window along. */
     @Test public void aSwipeFromTheLastMarkOutwardStillSteps() {
         swipe(markX(2), 26f, markX(2) + 50f, 26f);

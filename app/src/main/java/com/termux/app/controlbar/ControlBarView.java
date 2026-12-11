@@ -4596,7 +4596,9 @@ public final class ControlBarView extends View {
                 } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
                     // The "+n" after a Dock item's window marks: the Switcher lists them all.
                     mTouch = TOUCH_MARKS_MORE;
-                } else if (onMarkRow(x, y)) {
+                } else if (!mSwipeNavigates && onMarkRow(x, y)) {
+                    // The marks' empty room steps windows sideways only while a swipe on the Dock
+                    // does not move: with it on, empty room is the Dock's like any other.
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
@@ -4649,7 +4651,9 @@ public final class ControlBarView extends View {
                     mTouch = TOUCH_BAR;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 }
-                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch), mDownOnDeck);
+                // Only the pins' run is the apps row's: the empty room after the last pin is the
+                // Dock's, as every item's empty room is (developer, 12-11).
+                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch), mDeckShown && onPinsRun(x, y));
                 // The bar keeps every touch that lands on it, so nothing under it moves.
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -6596,6 +6600,21 @@ public final class ControlBarView extends View {
     }
 
     /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
+    /** Whether ({@code x}, {@code y}) is on the pins' run: from the first pin's start to the last pin's end. */
+    private boolean onPinsRun(float x, float y) {
+        if (mPinnedCells.isEmpty()) return false;
+        float left = Float.MAX_VALUE, right = -Float.MAX_VALUE, top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+        for (int i = 0; i < mPinnedCells.size(); i++) {
+            RectF cell = mPinnedCells.get(i);
+            if (cell.isEmpty()) continue;
+            left = Math.min(left, cell.left);
+            right = Math.max(right, cell.right);
+            top = Math.min(top, cell.top);
+            bottom = Math.max(bottom, cell.bottom);
+        }
+        return x >= left && x <= right && y >= top && y <= bottom;
+    }
+
     private boolean onMarkRow(float x, float y) {
         if (mRows == null || mRows.home || mStrip.count() == 0 || !inStripBand(x, y)) return false;
         float along = alongStrip(x, y);

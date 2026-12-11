@@ -53,12 +53,13 @@ final class DockSwipePolicy {
     }
 
     /**
-     * A press anywhere in the apps row's band (the gaps between icons, its empty cells) is the apps
-     * row too, so it never navigates; the bar's own touches keep theirs.
+     * A press on the pins' run (an icon or the gap between two) is the apps row too, so it never
+     * navigates; the empty room after the last pin is the Dock's, as every item's empty room is
+     * (developer, 12-11). The bar's own touches keep theirs.
      */
     @NonNull
-    static Start inAppsRow(@NonNull Start start, boolean onDeck) {
-        return onDeck && start == Start.OPEN ? Start.APPS_ROW : start;
+    static Start inAppsRow(@NonNull Start start, boolean onPins) {
+        return onPins && start == Start.OPEN ? Start.APPS_ROW : start;
     }
 
     /**
