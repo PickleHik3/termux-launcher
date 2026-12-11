@@ -1318,7 +1318,7 @@ final class DockEditorOverlay extends View {
                 if (mOwnedElsewhere) {
                     Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
                     if (empty.kind == DockEditorGestures.Kind.DOCK_GRIP) {
-                        beginGrip(empty, y);
+                        beginGrip(empty, event.getY());
                         return true;
                     }
                     if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
@@ -1336,7 +1336,7 @@ final class DockEditorOverlay extends View {
                 }
                 Target target = mGestures.hit(mGeometry, mSelection, x, y);
                 if (target.kind == DockEditorGestures.Kind.DOCK_GRIP) {
-                    beginGrip(target, y);
+                    beginGrip(target, event.getY());
                     return true;
                 }
                 // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
@@ -1356,9 +1356,11 @@ final class DockEditorOverlay extends View {
             }
             case MotionEvent.ACTION_MOVE: {
                 if (mDrag == Drag.GRIP) {
-                    if (!mDragging && Math.abs(y - mDownY) < mSlop) return true;
+                    // On screen, not undrawn: each row moves the board's matrix, which would read
+                    // the same finger as a longer drag.
+                    if (!mDragging && Math.abs(event.getY() - mDownY) < mSlop) return true;
                     mDragging = true;
-                    stepGrip(y);
+                    stepGrip(event.getY());
                     return true;
                 }
                 if (mOwnedElsewhere) {
@@ -1465,28 +1467,30 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * The Dock's grip is pressed: rows follow the finger from here, one per standard line it travels
-     * ({@link #stepGrip}).
+     * The Dock's grip is pressed at {@code viewY} (this view's own coordinates, as drawn): rows follow
+     * the finger from here, one per standard line it travels ({@link #stepGrip}).
      */
-    private void beginGrip(@NonNull Target grip, float y) {
+    private void beginGrip(@NonNull Target grip, float viewY) {
         endRowSwipe(true);
         resetTouch();
         mDown = grip;
         mDrag = Drag.GRIP;
-        mDownY = y;
+        mDownY = viewY;
         mGripRows = 0;
         mGripRefused = false;
         getParent().requestDisallowInterceptTouchEvent(true);
     }
 
     /**
-     * The grip dragged to {@code y}: a row more for every standard line's height above the press,
+     * The grip dragged to {@code viewY} (as drawn): a row more for every standard line's height, as
+     * drawn, above the press,
      * the empty bottom row away for every one below, each its own step as the finger crosses it.
      * A row the model refuses is said once per drag.
      */
-    private void stepGrip(float y) {
-        float rowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity;
-        int want = DockEditorGestures.gripRows(mDownY - y, rowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    private void stepGrip(float viewY) {
+        float rowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity
+            * (mBoard ? mBoardMatrix.mapRadius(1f) : 1f);
+        int want = DockEditorGestures.gripRows(mDownY - viewY, rowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
         while (mGripRows != want) {
             int delta = want > mGripRows ? 1 : -1;
             if (!mController.canStepRows(delta)) {
