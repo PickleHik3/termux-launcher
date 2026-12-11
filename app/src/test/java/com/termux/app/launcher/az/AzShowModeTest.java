@@ -57,4 +57,13 @@ public class AzShowModeTest {
         assertFalse("a shared sheet is not the strip's to draw",
             AzShowMode.ownGlassShown(true, true));
     }
+
+    /** 2026-12-11: under Terl a side A-Z column is letters on the wallpaper, whatever v1 stored. */
+    @org.junit.Test
+    public void underTerlTheStripNeverWearsV1sGlass() {
+        org.junit.Assert.assertFalse(AzShowMode.glassShown(true, true));
+        org.junit.Assert.assertFalse(AzShowMode.glassShown(true, false));
+        org.junit.Assert.assertTrue(AzShowMode.glassShown(false, true));
+        org.junit.Assert.assertFalse(AzShowMode.glassShown(false, false));
+    }
 }

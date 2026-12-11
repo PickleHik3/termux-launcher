@@ -97,12 +97,20 @@ public final class ControlBarLegibility {
     public static ControlBarTint.Result[] crossing(@NonNull LegibilityStore store, long here,
                                                    long there, @ColorInt int tintColour,
                                                    @ColorInt int themeInk, double target) {
+        return crossing(store, here, there, tintColour, themeInk, target, ControlBarTint.DEEPEN);
+    }
+
+    /** {@link #crossing(LegibilityStore, long, long, int, int, double)} with the layer capped at {@code deepen}. */
+    @Nullable
+    public static ControlBarTint.Result[] crossing(@NonNull LegibilityStore store, long here,
+                                                   long there, @ColorInt int tintColour,
+                                                   @ColorInt int themeInk, double target, int deepen) {
         LegibilityCorrection from = store.peek(here, LegibilityBand.DOCK);
         LegibilityCorrection to = store.peek(there, LegibilityBand.DOCK);
         if (from == null || to == null) return null;
         return new ControlBarTint.Result[] {
-            tinted(from.face(0), tintColour, themeInk, target),
-            tinted(to.face(0), tintColour, themeInk, target)};
+            tinted(from.face(0), tintColour, themeInk, target, deepen),
+            tinted(to.face(0), tintColour, themeInk, target, deepen)};
     }
 
     /** The bar's ink {@code share} of the way across (ADR 0029 section 8: ink blends with the glass). */
@@ -127,6 +135,16 @@ public final class ControlBarLegibility {
     public static ControlBarTint.Result tinted(@ColorInt int face, @ColorInt int tintColour,
                                                @ColorInt int themeInk, double target) {
         return ControlBarTint.decide(face, tintColour, themeInk, target);
+    }
+
+    /**
+     * {@link #tinted(int, int, int, double)} with the layer capped at {@code deepen} of 255: the
+     * worn Look's share of {@link ControlBarTint#DEEPEN} ({@link ControlBarTint#deepenFor}).
+     */
+    @NonNull
+    public static ControlBarTint.Result tinted(@ColorInt int face, @ColorInt int tintColour,
+                                               @ColorInt int themeInk, double target, int deepen) {
+        return ControlBarTint.decide(face, tintColour, themeInk, target, deepen);
     }
 
     /**

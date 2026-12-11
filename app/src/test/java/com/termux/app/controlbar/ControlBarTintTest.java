@@ -86,4 +86,22 @@ public class ControlBarTintTest {
         assertEquals(ControlBarTint.decide(WHITE, DARK_SCHEME_TINT, PALE_INK, TEXT).layer,
             ControlBarTint.decide(WHITE, 0x331C1B1F, PALE_INK, TEXT).layer);
     }
+
+    /** 2026-12-11: a Look that owns no floor (Clear, Prism) gets no tint layer; the ink alone reads. */
+    @Test
+    public void aLookThatOwnsNoFloorGetsNoLayerAndTheInkMovesInstead() {
+        assertEquals(ControlBarTint.DEEPEN, ControlBarTint.deepenFor(100));
+        assertEquals(0, ControlBarTint.deepenFor(0));
+        int white = 0xFFFFFFFF;
+        ControlBarTint.Result whole = ControlBarTint.decide(white, DARK_SCHEME_TINT, PALE_INK, TEXT);
+        org.junit.Assert.assertTrue("over white the pale ink buys a layer", alpha(whole) > 0);
+        ControlBarTint.Result none = ControlBarTint.decide(white, DARK_SCHEME_TINT, PALE_INK, TEXT,
+            ControlBarTint.deepenFor(0));
+        assertEquals(0, alpha(none));
+        org.junit.Assert.assertTrue("the ink moves to read on the bare face",
+            com.termux.app.chrome.OnGlass.ratio(none.ink, white) >= TEXT - 0.01);
+        ControlBarTint.Result half = ControlBarTint.decide(white, DARK_SCHEME_TINT, PALE_INK, TEXT,
+            ControlBarTint.deepenFor(50));
+        org.junit.Assert.assertTrue(alpha(half) <= ControlBarTint.deepenFor(50));
+    }
 }

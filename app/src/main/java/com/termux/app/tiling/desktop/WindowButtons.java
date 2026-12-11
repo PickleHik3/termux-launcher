@@ -123,7 +123,7 @@ final class WindowButtons {
             : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
                 size / 2f, terlLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, mOwner, look,
-            PopupGlassPolicy.asksLive(terl, layered, look.blurDp));
+            PopupGlassPolicy.kind(terl, layered, look.blurDp));
         LinearLayout row = new LinearLayout(context) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {

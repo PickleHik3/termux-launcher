@@ -42,6 +42,8 @@ public final class PaneStyleKey {
     @Nullable private final Bitmap mFloatFrame;
     private final int mFloatTint;
     private final int mFloatGrainStrength;
+    /** The clearer frame a float's bent edge shows, at the Windows Blur under Terl. */
+    @Nullable private final Bitmap mFloatClearFrame;
 
     private PaneStyleKey(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
         mGlass = style.isPaneGlassActive();
@@ -70,6 +72,7 @@ public final class PaneStyleKey {
         mFloatFrame = own ? floats.paneGlassBlurFrame() : null;
         mFloatTint = own ? floats.paneGlassTintColor() : 0;
         mFloatGrainStrength = own ? floats.paneGlassGrainStrength() : 0;
+        mFloatClearFrame = own ? floats.paneGlassClearFrame() : null;
     }
 
     @NonNull
@@ -86,7 +89,7 @@ public final class PaneStyleKey {
         "glass", "border", "frame", "frameRect", "frostFilter", "tint", "rim", "openingLine",
         "grainStrength", "cornerRadiusPx", "cornerRadiusDp", "gapDp", "wallBehind",
         "wallBehindColor", "refraction", "clearFrame", "lookGlass", "floatGlass", "floatFrame",
-        "floatTint", "floatGrain"
+        "floatTint", "floatGrain", "floatClearFrame"
     };
     private static final int WALL_GROUND = 13;
 
@@ -113,7 +116,8 @@ public final class PaneStyleKey {
             case 17: return mFloatGlass == that.mFloatGlass;
             case 18: return mFloatFrame == that.mFloatFrame;
             case 19: return mFloatTint == that.mFloatTint;
-            default: return mFloatGrainStrength == that.mFloatGrainStrength;
+            case 20: return mFloatGrainStrength == that.mFloatGrainStrength;
+            default: return mFloatClearFrame == that.mFloatClearFrame;
         }
     }
 
@@ -159,6 +163,7 @@ public final class PaneStyleKey {
             System.identityHashCode(mFrostFilter), mTint, mRim, mOpeningLine, mGrainStrength, mCornerRadiusPx,
             mCornerRadiusDp, mGapDp, System.identityHashCode(mWallBehind), mWallBehindColor,
             mRefraction, System.identityHashCode(mClearFrame), mLookGlass, mFloatGlass,
-            System.identityHashCode(mFloatFrame), mFloatTint, mFloatGrainStrength);
+            System.identityHashCode(mFloatFrame), mFloatTint, mFloatGrainStrength,
+            System.identityHashCode(mFloatClearFrame));
     }
 }

@@ -336,7 +336,7 @@ public final class AnchoredMenu {
         int tintBase = card.groupShades.length == 0 ? 0 : card.groupShades[0];
         PopupGlass.Look look = popupLook(tintBase, 0);
         PopupGlass glass = new PopupGlass(host.getContext(), host, look,
-            PopupGlassPolicy.asksLive(true, layered, look.blurDp));
+            PopupGlassPolicy.kind(true, layered, look.blurDp));
         card.view.wearGlass(glass.root());
         return layered;
     }
@@ -351,8 +351,10 @@ public final class AnchoredMenu {
         if (corner < 0f) {
             PopupGlass.Look terl = PopupGlass.terlLook(host.getContext(), tintBase);
             if (terl != null) {
+                // The menu's own minimum lifts it as far as the worn Look lets its floors.
                 return new PopupGlass.Look(AnchoredMenuGeometry.clamp(
-                    Math.max(terl.opacityPercent, minimumOpacityPercent), 0, 100),
+                    com.termux.app.look.TerlGlass.lift(terl.opacityPercent, minimumOpacityPercent,
+                        PopupGlass.terlFloorShare(host.getContext())), 0, 100),
                     terl.blurDp, terl.grainPercent, terl.cornerRadiusPx, terl.tintRgb);
             }
             corner = 0f;
@@ -718,7 +720,7 @@ public final class AnchoredMenu {
             // Under Terl: the Look's glass, Live in the window's layer, else the solid Tint card.
             PopupGlass.Look look = popupLook(spec.tintBase, spec.minimumOpacityPercent);
             PopupGlass glass = new PopupGlass(host.getContext(), host, look,
-                PopupGlassPolicy.asksLive(true, layered, look.blurDp));
+                PopupGlassPolicy.kind(true, layered, look.blurDp));
             FrameLayout popupRoot = glass.root();
             popupRoot.addView(scrollView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
             float elevation = host.getResources().getDimension(

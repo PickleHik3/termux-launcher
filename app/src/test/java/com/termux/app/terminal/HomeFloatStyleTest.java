@@ -61,6 +61,8 @@ public class HomeFloatStyleTest {
         @Nullable @Override public Drawable grainLayer(int percent) { return null; }
         @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0x99; }
         @Nullable @Override public ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
+        int clearAskedAt = -1;
+        @Nullable @Override public Bitmap clearFrame(int blurDp) { clearAskedAt = blurDp; return null; }
     }
 
     private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
@@ -155,5 +157,22 @@ public class HomeFloatStyleTest {
         source.windows = TerlGlass.resolve(TerlSurface.WINDOWS, store);
         assertTrue(source.windows.blurDp > 0);
         assertEquals(0x7F000000, style.paneGlassTintColor());
+    }
+
+    /** Under Terl a float's bent edge shows the clearer frame for the Windows Blur, not the terminal's. */
+    @Test
+    public void underTerlTheClearFrameIsAskedAtTheWindowsBlur() {
+        Base base = new Base();
+        Source source = new Source();
+        HomeFloatStyle style = new HomeFloatStyle(base, source);
+        style.paneGlassClearFrame();
+        assertEquals("Terl off: the base answers, the source is not asked", -1, source.clearAskedAt);
+        source.windows = windows();
+        style.paneGlassClearFrame();
+        assertEquals(HomeFloatGlass.blurDp(source.windows, 0), source.clearAskedAt);
+        source.clearAskedAt = -1;
+        source.wallpaper = false;
+        assertNull("off the wallpaper no frame", style.paneGlassClearFrame());
+        assertEquals("and none asked for", -1, source.clearAskedAt);
     }
 }

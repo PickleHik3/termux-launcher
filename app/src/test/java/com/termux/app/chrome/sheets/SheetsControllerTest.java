@@ -427,6 +427,7 @@ public class SheetsControllerTest {
     }
 
     private static final class FakeHost implements SheetsController.Host {
+        @Override public android.graphics.drawable.Drawable terlSheetSurface(float cornerRadiusPx) { return null; }
         final Activity activity;
         int systemImeRequests;
         int typingKeyboardAsks;

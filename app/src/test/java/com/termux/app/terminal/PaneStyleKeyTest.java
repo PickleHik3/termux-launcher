@@ -224,4 +224,22 @@ public class PaneStyleKeyTest {
         Style style = new Style();
         assertEquals(PaneStyleKey.of(style, false), PaneStyleKey.of(style, true));
     }
+
+    /** A float's clearer edge frame moving re-dresses the floats (it is the Windows Blur's under Terl). */
+    @Test
+    public void theFloatsClearFrameMovesTheKey() {
+        Style base = new Style();
+        Style floats = new Style() {
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() { return this; }
+        };
+        Style withFloat = new Style() {
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey before = PaneStyleKey.of(withFloat, true);
+        floats.clearFrame = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        PaneStyleKey after = PaneStyleKey.of(withFloat, true);
+        org.junit.Assert.assertNotEquals(before, after);
+        org.junit.Assert.assertEquals("no float on screen asks nothing of it",
+            PaneStyleKey.of(withFloat, false), PaneStyleKey.of(withFloat, false));
+    }
 }

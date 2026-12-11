@@ -65,6 +65,16 @@ public final class PopupGlass {
     }
 
     /**
+     * How far a popup's own minimum opacity lifts it under Terl: the worn Look's floor share
+     * ({@link com.termux.app.look.TerlLookStore#floorShare}); whole with Terl off.
+     */
+    public static int terlFloorShare(@NonNull Context context) {
+        com.termux.app.look.TerlLookStore terl = SheetLook.terlLook(
+            TermuxAppSharedPreferences.build(context, false));
+        return terl == null ? com.termux.app.look.TerlGlass.FULL_FLOOR : terl.floorShare();
+    }
+
+    /**
      * The sheets' glass of the Terl Look for a popup whose own surface colour is {@code tintBase}
      * (what Auto keeps); null with Terl off.
      */
@@ -105,6 +115,8 @@ public final class PopupGlass {
     @NonNull private final ColorDrawable mFill;
     @NonNull private final Look mLook;
     private boolean mLive;
+    /** Whether the fill stands over what is really beneath with no picture ({@link PopupGlassPolicy.Kind#CLEAR}). */
+    private final boolean mClear;
 
     /**
      * @param anchor   a view in the launcher's window, through which the slab finds the recorder
@@ -113,6 +125,17 @@ public final class PopupGlass {
      */
     public PopupGlass(@NonNull Context context, @NonNull View anchor, @NonNull Look look,
                       boolean asksLive) {
+        this(context, anchor, look, asksLive ? PopupGlassPolicy.Kind.LIVE : PopupGlassPolicy.Kind.SOLID);
+    }
+
+    /**
+     * @param kind what the slab is made of ({@link PopupGlassPolicy#kind}): a Live picture asked
+     *             for, the Look's fill over what is beneath, or the solid card
+     */
+    public PopupGlass(@NonNull Context context, @NonNull View anchor, @NonNull Look look,
+                      @NonNull PopupGlassPolicy.Kind kind) {
+        boolean asksLive = kind == PopupGlassPolicy.Kind.LIVE;
+        mClear = kind == PopupGlassPolicy.Kind.CLEAR;
         mLook = look;
         mRoot = new Slab(context);
         final float corner = Math.max(0f, look.cornerRadiusPx);
@@ -130,7 +153,7 @@ public final class PopupGlass {
             PanelBackdrop backdrop = new PanelBackdrop(surface, anchor,
                 "popup@" + Integer.toHexString(System.identityHashCode(surface)));
             final float radiusPx = look.blurDp * context.getResources().getDisplayMetrics().density;
-            backdrop.setKindListener(kind -> setLive(kind == PanelBackdropPolicy.Kind.LIVE));
+            backdrop.setKindListener(granted -> setLive(granted == PanelBackdropPolicy.Kind.LIVE));
             // Taken each time the popup shows, given back however it goes.
             surface.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(@NonNull View v) {
@@ -150,7 +173,7 @@ public final class PopupGlass {
         } else {
             mBackdrop = null;
         }
-        mFill = new ColorDrawable(PopupGlassPolicy.fillColor(look.tintRgb, false, look.opacityPercent));
+        mFill = new ColorDrawable(PopupGlassPolicy.fillColor(look.tintRgb, mClear, look.opacityPercent));
         View fill = new View(context);
         fill.setBackground(mFill);
         mRoot.addView(fill, match());
@@ -195,7 +218,7 @@ public final class PopupGlass {
 
     private void setLive(boolean live) {
         mLive = live;
-        int color = PopupGlassPolicy.fillColor(mLook.tintRgb, live, mLook.opacityPercent);
+        int color = PopupGlassPolicy.fillColor(mLook.tintRgb, live || mClear, mLook.opacityPercent);
         if (mFill.getColor() != color) mFill.setColor(color);
     }
 

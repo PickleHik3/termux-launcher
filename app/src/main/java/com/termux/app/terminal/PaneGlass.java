@@ -267,8 +267,11 @@ public final class PaneGlass {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        tab.setPaneGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
-            style.paneGlassFrostFilter(), style.wallpaperParallax(), style.paneGlassRefraction());
+        // Under Terl the tab wears what a window wears (the Windows Blur's frame and frost); with
+        // Terl off the style answers itself.
+        PaneSurfaceStyle worn = style.forHomeFloat();
+        tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),
+            worn.paneGlassFrostFilter(), worn.wallpaperParallax(), worn.paneGlassRefraction());
     }
 
     private static final android.graphics.Rect EMPTY_RECT = new android.graphics.Rect();

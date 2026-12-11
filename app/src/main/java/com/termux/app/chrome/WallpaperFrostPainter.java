@@ -220,15 +220,15 @@ public final class WallpaperFrostPainter {
     }
 
     /**
-     * Wallpaper frost for the sheet plane's glass: the palette's material and radius, since a
-     * sheet is a prompt in the same kit, aimed for the whole plane rather than the glass. The
+     * Wallpaper frost for the sheet plane's glass: the palette's material and radius (under Terl
+     * the sheets' Look, {@code terminalSheetBlurRadiusDp}), since a sheet is a prompt in the same kit, aimed for the whole plane rather than the glass. The
      * glass is inset above the keyboard and clips the frost, which keeps the plane's full height
      * so the wallpaper stays in register. Its own rect entry, because the two planes are different
      * heights and sharing the palette's made every alternation between them re-aim.
      */
     public boolean applyTerminalSheet(@NonNull ImageView frost) {
         return applyFrost(new ImageSlot(frost), glassOf(frost, mSurfaces.findChromeView(R.id.terminal_sheet_host)),
-            topGlassFrostRadiusDp(),
+            mSurfaces.terminalSheetBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);

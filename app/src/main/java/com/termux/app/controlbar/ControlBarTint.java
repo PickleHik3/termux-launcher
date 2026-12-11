@@ -50,23 +50,40 @@ public final class ControlBarTint {
     @NonNull
     public static Result decide(@ColorInt int face, @ColorInt int tintColour, @ColorInt int themeInk,
                                 double target) {
+        return decide(face, tintColour, themeInk, target, DEEPEN);
+    }
+
+    /**
+     * The most the layer may reach for a Look that owns {@code floorShare} percent of its floors
+     * ({@code TerlLookStore#floorShare}): {@link #DEEPEN} whole, none at 0 (Clear and Prism keep
+     * their own clearness and the ink alone reads on the bare face).
+     */
+    public static int deepenFor(int floorShare) {
+        return com.termux.app.look.TerlGlass.lift(0, DEEPEN, floorShare);
+    }
+
+    /** {@link #decide(int, int, int, double)} with the layer capped at {@code deepen} (of 255). */
+    @NonNull
+    public static Result decide(@ColorInt int face, @ColorInt int tintColour, @ColorInt int themeInk,
+                                double target, int deepen) {
         int rgb = tintColour & 0x00FFFFFF;
+        int cap = Math.max(0, Math.min(DEEPEN, deepen));
         if ((face >>> 24) == 0) return new Result(rgb, themeInk);
         int under = OnGlass.opaque(face);
         int ink = OnGlass.opaque(themeInk);
         int chosen = 0;
         double none = OnGlass.ratio(ink, under);
         if (none < target) {
-            for (int a = STEP; a <= DEEPEN; a += STEP) {
+            for (int a = STEP; a <= cap; a += STEP) {
                 if (OnGlass.ratio(ink, OnGlass.composite((a << 24) | rgb, under)) >= target) {
                     chosen = a;
                     break;
                 }
             }
-            if (chosen == 0
-                    && OnGlass.ratio(ink, OnGlass.composite((DEEPEN << 24) | rgb, under)) > none) {
+            if (chosen == 0 && cap > 0
+                    && OnGlass.ratio(ink, OnGlass.composite((cap << 24) | rgb, under)) > none) {
                 // None holds: the cap, only when it reads better than nothing.
-                chosen = DEEPEN;
+                chosen = cap;
             }
         }
         int layer = (chosen << 24) | rgb;

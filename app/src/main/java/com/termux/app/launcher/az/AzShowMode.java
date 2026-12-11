@@ -69,6 +69,15 @@ public enum AzShowMode {
         return prefs == null ? DEFAULT_GLASS : prefs.getBoolean(KEY_GLASS, DEFAULT_GLASS);
     }
 
+    /**
+     * Whether the strip's own capsule wears glass: the stored switch ({@link #glassOf}) with Terl
+     * off; never under Terl, where a side column is letters on the wallpaper and the switch is
+     * v1's alone (decided 2026-12-11).
+     */
+    public static boolean glassShown(boolean terl, boolean stored) {
+        return !terl && stored;
+    }
+
     /** Whether the strip takes a band on its edge; the pull tab's letters stand over Home. */
     public boolean claimsBand() {
         return this != PULL_TAB;
