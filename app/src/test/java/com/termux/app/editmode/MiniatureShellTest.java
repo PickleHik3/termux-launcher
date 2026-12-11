@@ -624,7 +624,7 @@ public class MiniatureShellTest {
         int resets;
         @Override public void askReset() { resets++; }
         int helps;
-        @Override public void showHelp() { helps++; }
+        @Override public void toggleHelp() { helps++; }
         int holds;
         @Override public void holdKeyboard() { holds++; }
         int link = DockBoard.LINK_NONE;
@@ -684,11 +684,11 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void theHeadsHelpAsksTheBoardAndItsKeyboardHoldKeepsTheDockSteady() {
+    @Test public void theBarsHelpAsksTheBoardAndTheHeadsKeyboardHoldKeepsTheDockSteady() {
         FakeBoard board = arrange();
         View help = controller.helpButton();
         assertNotNull(help);
-        assertTrue("Help stands in the head", help.isShown());
+        assertTrue("Help stands in the bar while the board stands", help.isShown());
         help.performClick();
         assertEquals(1, board.helps);
         View typing = controller.layoutTypingButton();

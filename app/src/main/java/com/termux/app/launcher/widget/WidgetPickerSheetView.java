@@ -286,9 +286,22 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
     private int listBaseBottom;
     private int listNavBottom;
 
-    /** The list's extra bottom padding: the navigation bar's height less what the dock band covers. */
-    static int listExtraBottomPx(int navigationPx, int dockReservePx) {
-        return Math.max(0, Math.max(0, navigationPx) - Math.max(0, dockReservePx));
+    /**
+     * The list's extra bottom padding: the navigation bar's height less the room between the
+     * list's foot and the window's bottom (the Dock band, or a keyboard the sheet ends above).
+     */
+    static int listExtraBottomPx(int navigationPx, int roomBelowPx) {
+        return Math.max(0, Math.max(0, navigationPx) - Math.max(0, roomBelowPx));
+    }
+
+    private final int[] listInWindow = new int[2];
+
+    /** The room between the list's foot and the window's bottom, where it is laid out now. */
+    private int roomBelowList() {
+        View root = list.getRootView();
+        if (root == null || root == list || !list.isAttachedToWindow()) return getPaddingBottom();
+        list.getLocationInWindow(listInWindow);
+        return root.getHeight() - (listInWindow[1] + list.getHeight());
     }
 
     private void applyListBottomFromWindow() {
@@ -300,7 +313,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     private void applyListBottom(int navigationPx) {
         listNavBottom = navigationPx;
-        int bottom = listBaseBottom + listExtraBottomPx(listNavBottom, getPaddingBottom());
+        int bottom = listBaseBottom + listExtraBottomPx(listNavBottom, roomBelowList());
         if (list.getPaddingBottom() != bottom) {
             list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), bottom);
         }

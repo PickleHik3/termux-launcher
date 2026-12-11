@@ -114,7 +114,7 @@ public final class HomeHoldMenuView extends FrameLayout {
 
     private static int iconOf(@NonNull HomeHoldMenu.Row row) {
         switch (row) {
-            case EDIT: return R.drawable.ic_home_menu_edit;
+            case EDIT: return R.drawable.ic_symbol_palette;
             case ADD_WIDGET: return R.drawable.ic_home_menu_add_widget;
             case FLOAT_TERMINAL: return R.drawable.ic_home_menu_terminal;
             case WALLPAPER: return R.drawable.ic_home_menu_wallpaper;

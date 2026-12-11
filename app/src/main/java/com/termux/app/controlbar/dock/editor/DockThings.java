@@ -1269,9 +1269,17 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public void showHelp() {
+    public void toggleHelp() {
         DockEditorController controller = mController;
-        if (controller != null && controller.isOpen()) controller.openCard(Card.HELP);
+        if (controller == null || !controller.isOpen()) return;
+        if (controller.card() == Card.HELP) controller.closeCard();
+        else controller.openCard(Card.HELP);
+    }
+
+    @Override
+    public boolean helpShown() {
+        DockEditorController controller = mController;
+        return controller != null && controller.isOpen() && controller.card() == Card.HELP;
     }
 
     @Override

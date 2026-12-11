@@ -1348,7 +1348,6 @@
     <string name="notice_reply_not_sent_unknown">Not sent: the program is no longer waiting</string>
     <string name="notice_reply_copy">Tap to copy your reply</string>
     <string name="action_open_settings">Settings</string>
-    <string name="action_wallpaper_style">Appearance</string>
     <string name="action_layout_editor">Layout</string>
     <string name="msg_generating_report">Generating report</string>
     <string name="msg_add_termux_debug_info">Add &TERMUX_APP_NAME; debug info to report?</string>

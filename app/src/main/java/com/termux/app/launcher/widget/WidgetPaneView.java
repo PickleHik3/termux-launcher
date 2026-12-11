@@ -388,7 +388,90 @@ public final class WidgetPaneView extends FrameLayout
             }
         });
         picker.setId(R.id.widget_picker_sheet);
-        addView(picker, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        pickerLayer = new PickerLayer(context);
+        pickerLayer.addView(picker, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // Out in the sheets layer the picker's top follows this pane's (under the top bar), after
+        // each layout: set only on a change, so it asks for one more layout at most.
+        addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> alignPickerTop());
+    }
+
+    private final int[] paneOnScreen = new int[2];
+    private final int[] layerOnScreen = new int[2];
+
+    private void alignPickerTop() {
+        if (!pickerInSheets()) return;
+        getLocationOnScreen(paneOnScreen);
+        ((View) pickerLayer.getParent()).getLocationOnScreen(layerOnScreen);
+        pickerLayer.alignTop(Math.max(0, paneOnScreen[1] - layerOnScreen[1]));
+    }
+
+    /**
+     * The picker's frame. Attached, it stands in the window's sheets layer, over the Dock and down
+     * to the screen's bottom edge behind the navigation bar; without that layer (a test's bare
+     * window) it stays in this pane. Either way a widget carried out of it is this pane's stream
+     * ({@link #beginCarry}): a press on the picker reaches this frame first, not the pane.
+     */
+    private final class PickerLayer extends FrameLayout {
+        PickerLayer(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+            // In the pane the pane's own dispatch already gave the carry its part. Out in the
+            // sheets layer a carry's stream goes through that same dispatch, moved into the pane's
+            // frame: a second finger turns pages and the carrying finger's lift still drops it.
+            if (getParent() == WidgetPaneView.this) return super.dispatchTouchEvent(event);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // A fresh press: whatever the last stream left (a carry, a paging finger) is over.
+                if (carry != null) takeCarried(event);
+                endDragSwipe();
+                return super.dispatchTouchEvent(event);
+            }
+            if (carry == null && pagingFingers == 0) return super.dispatchTouchEvent(event);
+            MotionEvent moved = MotionEvent.obtain(event);
+            try {
+                getLocationOnScreen(layerOnScreen);
+                WidgetPaneView.this.getLocationOnScreen(paneOnScreen);
+                moved.offsetLocation(layerOnScreen[0] - paneOnScreen[0], layerOnScreen[1] - paneOnScreen[1]);
+                return WidgetPaneView.this.dispatchTouchEvent(moved);
+            } finally {
+                moved.recycle();
+            }
+        }
+
+        /** Starts the picker {@code px} down the layer: where the pane's top stands, so only its foot moves. */
+        void alignTop(int px) {
+            if (getPaddingTop() != px) setPadding(0, px, 0, 0);
+        }
+
+        /** The cancel an intercepting parent would send the picker's rows. */
+        void cancelRows(@NonNull MotionEvent cancel) {
+            super.dispatchTouchEvent(cancel);
+        }
+    }
+
+    @NonNull private final PickerLayer pickerLayer;
+
+    /** Stands the picker's frame over the others of its layer, as the picker opens. */
+    public void raisePicker() {
+        com.termux.app.window.WindowLayers.raiseWithin(pickerLayer);
+    }
+
+    /** Whether the picker stands in the sheets layer (over the Dock), not in this pane. */
+    private boolean pickerInSheets() {
+        return pickerLayer.getParent() != null && pickerLayer.getParent() != this;
+    }
+
+    /** Puts the picker's frame in the window's sheets layer, when the window has one. */
+    private void placePickerLayer() {
+        View found = getRootView().findViewById(com.termux.app.window.WindowLayer.SHEETS.hostId());
+        if (!(found instanceof ViewGroup) || pickerLayer.getParent() == found) return;
+        ViewParent old = pickerLayer.getParent();
+        if (old instanceof ViewGroup) ((ViewGroup) old).removeView(pickerLayer);
+        ((ViewGroup) found).addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        picker.setDockReservePx(0);
+        alignPickerTop();
     }
 
     private WidgetPickerAdapter.Listener providerListener;
@@ -424,6 +507,7 @@ public final class WidgetPaneView extends FrameLayout
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         getViewTreeObserver().addOnPreDrawListener(hintCoverCheck);
+        placePickerLayer();
     }
 
     /**
@@ -657,7 +741,8 @@ public final class WidgetPaneView extends FrameLayout
         dockReservePx = wanted;
         dockEdgeGapPx = wantedGap;
         applyBand();
-        if (reserveMoved) picker.setDockReservePx(wanted);
+        // In the sheets layer the picker stands over the Dock, so it keeps no band for it.
+        if (reserveMoved && !pickerInSheets()) picker.setDockReservePx(wanted);
     }
 
     /** Whether a keyboard is up on Home; see {@link #setKeyboardUp}. */
@@ -743,11 +828,13 @@ public final class WidgetPaneView extends FrameLayout
     public void beginCarry(@NonNull CarryListener listener) {
         if (carry != null) return;
         carry = listener;
-        ViewParent parent = getParent();
+        boolean inSheets = pickerInSheets();
+        ViewParent parent = inSheets ? pickerLayer.getParent() : getParent();
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
         long now = SystemClock.uptimeMillis();
         MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
-        super.dispatchTouchEvent(cancel);
+        if (inSheets) pickerLayer.cancelRows(cancel);
+        else super.dispatchTouchEvent(cancel);
         cancel.recycle();
     }
 
@@ -960,32 +1047,36 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The stream as the pane always took it: the picker's carry first, then the children. */
     private boolean dispatchCarriedTouch(@NonNull MotionEvent event) {
-        CarryListener carried = carry;
-        if (carried != null) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    carried.onCarryMove(event.getRawX(), event.getRawY());
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), false);
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
-                    return true;
-                case MotionEvent.ACTION_DOWN:
-                    // A press with no lift before it: the carrying finger was lost somewhere this
-                    // view never heard about. End the carry and let the new press through.
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
-                    break;
-                default:
-                    // Second fingers belong to nobody while one is carrying a widget.
-                    return true;
-            }
-        }
+        if (carry != null && takeCarried(event)) return true;
         return super.dispatchTouchEvent(event);
+    }
+
+    /** The carry's part of {@code event}: true when the carry took it and it goes no further. */
+    private boolean takeCarried(@NonNull MotionEvent event) {
+        CarryListener carried = carry;
+        if (carried == null) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                carried.onCarryMove(event.getRawX(), event.getRawY());
+                return true;
+            case MotionEvent.ACTION_UP:
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), false);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
+                return true;
+            case MotionEvent.ACTION_DOWN:
+                // A press with no lift before it: the carrying finger was lost somewhere this
+                // view never heard about. End the carry and let the new press through.
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
+                return false;
+            default:
+                // Second fingers belong to nobody while one is carrying a widget.
+                return true;
+        }
     }
 
     /**
@@ -2067,6 +2158,9 @@ public final class WidgetPaneView extends FrameLayout
         runAfterSettle();
         if (pagingVelocity != null) { pagingVelocity.recycle(); pagingVelocity = null; }
         if (seamVelocity != null) { seamVelocity.recycle(); seamVelocity = null; }
+        // The picker's frame stays in the sheets layer: the pane and that layer leave with their
+        // window together, and the next attach moves the frame to the new window's layer.
+        carry = null;
         super.onDetachedFromWindow();
     }
 

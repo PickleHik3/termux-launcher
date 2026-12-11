@@ -408,23 +408,23 @@ public class EditModeScreenRenderTest extends SweepBase {
         return null;
     }
 
-    /** Terminal's layout shows the link too: every glyph of the head, Help last, stands whole inside it. */
+    /** Terminal's layout shows the link too: every glyph of the head stands whole inside it. */
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
     public void arrangeHeadFitsOnTerminalWithTheLink() {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
-        View homeHelp = rig.controller.helpButton();
-        assertNotNull(homeHelp);
-        int homeSwitch = ((ViewGroup) homeHelp.getParent()).getChildAt(0).getWidth();
+        View homeTyping = rig.controller.layoutTypingButton();
+        assertNotNull(homeTyping);
+        int homeSwitch = ((ViewGroup) homeTyping.getParent()).getChildAt(0).getWidth();
         com.termux.app.controlbar.dock.editor.ArrangeTestHooks.chooseKind(rig.things,
             com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
             rig.settle();
         }
-        View help = rig.controller.helpButton();
-        assertNotNull(help);
-        ViewGroup head = (ViewGroup) help.getParent();
+        View typing = rig.controller.layoutTypingButton();
+        assertNotNull(typing);
+        ViewGroup head = (ViewGroup) typing.getParent();
         int shown = 0;
         for (int i = 0; i < head.getChildCount(); i++) {
             View child = head.getChildAt(i);
@@ -439,7 +439,7 @@ public class EditModeScreenRenderTest extends SweepBase {
                     child.getWidth() >= Math.round(40 * density));
             }
         }
-        assertTrue("the switch, Group, Divider, the link, the keyboard and Help: " + shown, shown >= 6);
+        assertTrue("the switch, Group, Divider, the link and the keyboard: " + shown, shown >= 5);
         org.junit.Assert.assertEquals("the switch keeps its width on Home and Terminal", homeSwitch,
             head.getChildAt(0).getWidth());
         rig.controller.leave();

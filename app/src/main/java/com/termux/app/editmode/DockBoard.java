@@ -124,8 +124,13 @@ public interface DockBoard {
         return false;
     }
 
-    /** The head's Help: how the board works, with Reset this layout and Copy as terl.conf. */
-    default void showHelp() {
+    /** The bar's Help: opens the card on how the board works, or closes it when it is open. */
+    default void toggleHelp() {
+    }
+
+    /** Whether the help card is open: the bar's Help is lit, and a tap on it closes the card. */
+    default boolean helpShown() {
+        return false;
     }
 
     /** The board's free room now, in units: the table refreshes when it changes. */
