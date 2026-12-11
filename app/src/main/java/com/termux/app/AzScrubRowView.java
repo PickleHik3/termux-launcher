@@ -511,6 +511,9 @@ public final class AzScrubRowView extends AppCompatTextView {
                 along = touching
                     ? fold.fannedPosOf(i, fingerSlot, readPitch, fanGain)
                     : fold.posOf(i);
+                // A glyph the fan pushes past the item's end slides out fading.
+                if (touching) glyphAlpha *= com.termux.app.launcher.az.AzFold.edgeFade(along, trackLength, readPitch);
+                if (glyphAlpha <= 0.02f) continue;
             }
             float distance = Math.abs(along - anchorAlong) / Math.max(1f, slot);
             float envelope = ScrubWave.envelope(distance);
@@ -605,6 +608,11 @@ public final class AzScrubRowView extends AppCompatTextView {
             if (Float.isNaN(along)) continue;
             float offset = fold.indexOf(along) - fingerSlot;
             float alpha = touching ? 1f - com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 1f;
+            if (touching) {
+                // The dots move with the standing letters through the same lens.
+                along = fold.fannedAt(along, fingerSlot, readPitch, fanGain);
+                alpha *= com.termux.app.launcher.az.AzFold.edgeFade(along, letterTrackLengthPx(), readPitch);
+            }
             if (alpha <= 0.02f) continue;
             letterPaint.setColor(baseColor);
             letterPaint.setAlpha(Math.round(Color.alpha(baseColor) * alpha * 0.8f));
