@@ -51,7 +51,7 @@ public final class DockLimits {
         BAD_LINES,
         /**
          * A block spans more lines than it may ({@link #mostLines}): one for the marks and the A-Z
-         * strip, three for a sized item.
+         * letters, three for a sized item.
          */
         ONE_LINE,
         /** An item reaches before the first cell or past the last. */
@@ -65,9 +65,7 @@ public final class DockLimits {
         BAD_DIVIDER,
         /** An act that cannot be stored: an empty or multi-word key, text with a line break. */
         BAD_ACT,
-        /** The A-Z block shares its row with another item, or sits on a later page: it is a strip alone. */
-        AZ_NOT_ALONE,
-        /** The A-Z strip shows where no row of Pinned apps shows with it: in a keyboard state, or on a page. */
+        /** A row standing beside Home that is not the A-Z item alone, or a second one. */
         BAD_SIDE_ROW,
         /** A block shows twice at once: in one keyboard state, on one page. The Dock has one of each. */
         BLOCK_TWICE,
@@ -181,7 +179,6 @@ public final class DockLimits {
                 case BAD_ACT: return DockRefusal.BAD_ACT;
                 case BAD_SIDE_ROW: return DockRefusal.BAD_SIDE_ROW;
                 case BLOCK_TWICE: return DockRefusal.BLOCK_TWICE;
-                case AZ_NOT_ALONE: return DockRefusal.AZ_NOT_ALONE;
                 case BAD_TOP_ROW: return DockRefusal.BAD_TOP_ROW;
                 case BUTTON_TWICE: return DockRefusal.BUTTON_TWICE;
                 case BAD_NAME: return DockRefusal.BAD_NAME;
@@ -353,16 +350,13 @@ public final class DockLimits {
         boolean typingReported = false;
         for (int r = 0; r < layout.rows().size(); r++) {
             DockRow row = layout.rows().get(r);
-            if (row.holds(DockBlock.AZ) && !row.isAzStrip()) {
-                out.add(new Problem(kind, Reason.AZ_NOT_ALONE, r, NONE, NONE, null));
-            }
             if (row.lines() < 1) out.add(new Problem(kind, Reason.BAD_LINES, r, NONE, NONE, null));
             if (row.isTop()) {
                 if (tops++ > 0 || !StatusItems.fitsTop(row)) {
                     out.add(new Problem(kind, Reason.BAD_TOP_ROW, r, NONE, NONE, null));
                 }
             }
-            if (row.isSide() && (!row.isAzStrip() || sides++ > 0)) {
+            if (row.isSide() && (!row.holdsOnlyAz() || sides++ > 0)) {
                 out.add(new Problem(kind, Reason.BAD_SIDE_ROW, r, NONE, NONE, null));
             }
             if (row.countsAsRow()) {
@@ -420,6 +414,8 @@ public final class DockLimits {
      */
     private static void collectBlocksTwice(@NonNull DockLayout layout, @Nullable DockLayoutKind kind,
                                            @NonNull List<Problem> out) {
+        // A side A-Z beside an A-Z item in the Dock is not checked here: a stored layout that has both
+        // still loads, and DockEdit refuses to make one (it counts the side column as the A-Z).
         Set<DockBlock> reported = EnumSet.noneOf(DockBlock.class);
         Map<DockBlock, Integer> first = new EnumMap<>(DockBlock.class);
         for (int s = 0; s < 2; s++) {
@@ -476,7 +472,7 @@ public final class DockLimits {
             DockBlock narrow = item.block();
             if (item.width() < 1 || item.height() < 1) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, null));
-            } else if (narrow != null && item.width() < narrow.minCells()) {
+            } else if (narrow != null && narrow != DockBlock.AZ && item.width() < narrow.minCells()) {
                 out.add(new Problem(kind, Reason.BAD_WIDTH, row, page, i, narrow.id()));
             } else if (item.first() < 0 || item.end() > cells || item.line() < 0 || item.lineEnd() > lines) {
                 out.add(new Problem(kind, Reason.ITEM_OUTSIDE_CELLS, row, page, i, null));
@@ -500,7 +496,7 @@ public final class DockLimits {
                                     @NonNull List<Problem> out) {
         DockTrim trim = row.trim(page);
         if (trim.isEmpty()) return;
-        boolean none = row.isAzStrip();
+        boolean none = row.holdsOnlyAz();
         List<DockItem> items = row.pages().get(page);
         List<DockGroup> groups = trim.groups();
         for (int g = 0; g < groups.size(); g++) {

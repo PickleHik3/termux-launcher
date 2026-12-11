@@ -154,11 +154,48 @@ public class ControlBarGridPlacementTest {
         assertTrue(bar.azRowAsked());
         float band = ControlBarPlacement.AZ_ROW_DP * density;
         // The strip is the first row: it stands at the padding, and the apps row moved down by it.
-        assertEquals(ControlBarPlacement.PAD_DP * density, view.azRowTopPx(), 1f);
+        assertEquals(ControlBarPlacement.PAD_DP * density, view.azItem().top, 1f);
+        assertEquals(band, view.azItem().height(), 1f);
         assertEquals(appsTopWithout + band, view.zoneBounds(ControlBarRows.Zone.SEARCH).top, 2f);
         // The letters' view follows the row: laid out at the foot, it is moved up to the strip.
         float footTop = view.getHeight() - ControlBarPlacement.PAD_DP * density - band;
-        assertEquals(view.azRowTopPx() - footTop, row.getTranslationY(), 1f);
+        assertEquals(view.azItem().top - footTop, row.getTranslationY(), 1f);
+    }
+
+    /**
+     * The A-Z item is an item like any other (az-engine spec, item decision): in a row with buttons
+     * it stands in its own cells, a line tall like them, and the letters' view is placed over those
+     * cells and nowhere else.
+     */
+    @Test
+    public void anAzItemSharingARowStandsInItsOwnCellsAsTallAsTheRow() {
+        View row = new View(activity);
+        row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(1, 1));
+        bar.setAzRow(row);
+        float density = activity.getResources().getDisplayMetrics().density;
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0));
+        items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 3, 6));
+        rows.add(1, DockRow.of(DockRow.Show.ALWAYS, true, items));
+        show(rows);
+        assertTrue(bar.azRowAsked());
+        RectF item = view.azItem();
+        assertFalse("the item is placed", item.isEmpty());
+        RectF esc = view.mButtonCells.get(0);
+        // The row's own height (the layout's row height), not the letters' thin band.
+        assertEquals(esc.height(), item.height(), 1f);
+        assertEquals(esc.top, item.top, 1f);
+        // Its cells: to the right of the button, six cells wide of ten.
+        assertTrue(item.left > esc.right);
+        assertEquals(6f / DockLayout.DEFAULT_CELLS, item.width() / (view.getWidth() - 2 * ControlBarView.SIDE_PAD_DP * density), 0.08f);
+        assertEquals(View.VISIBLE, row.getVisibility());
+        // The press band still holds the row (the item is not a thin band apart from it).
+        assertEquals(item.left, row.getTranslationX(), 1f);
+        // Sized in the same pass that placed it, with no posted layout waiting: its bounds are the cells.
+        assertEquals(Math.round(item.width()), row.getWidth());
+        assertEquals(Math.round(item.height()), row.getHeight());
+        assertEquals(Math.round(item.width()), row.getLayoutParams().width);
     }
 
     @Test

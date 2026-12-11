@@ -59,14 +59,26 @@ public class ControlBarAzRowTest {
         assertEquals(View.GONE, row.getVisibility());
 
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true));
+        lay();
 
         assertTrue(bar.azRowAsked());
         assertTrue(bar.carriesAzRow());
+        assertEquals("placed over the item's cells", false, ((ControlBarView) bar.view()).azItem().isEmpty());
         assertEquals(View.VISIBLE, row.getVisibility());
         float density = activity.getResources().getDisplayMetrics().density;
         assertEquals("the card keeps the letters' band at its bottom",
             Math.round(ControlBarPlacement.AZ_ROW_DP * density), ((ControlBarView) bar.view()).azBandPx());
         assertEquals("the layout hears the bar grow", 1, relayouts);
+    }
+
+    /** Measures and lays the bar out as the window would, so the grid places its cells. */
+    private void lay() {
+        ControlBarView view = (ControlBarView) bar.view();
+        int height = Math.max(0, view.morphBoundsPx());
+        view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 388, height);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
     }
 
     @Test public void onAWorkspaceTheBarGivesTheRowBack() {

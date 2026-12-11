@@ -44,11 +44,11 @@ public final class StatusItems {
 
     /**
      * Whether {@code row} may be the top row: one line on one page, as any Dock row of that size,
-     * with no A-Z strip. The pinned apps stand there as one line of icons, one page, no dots.
+     * without the A-Z letters (the fan opens away from the screen's edge, and one line is too thin to hold it). The pinned apps stand there as one line of icons, one page, no dots.
      */
     public static boolean fitsTop(@NonNull DockRow row) {
-        // The A-Z strip stands in the Dock or on a side of Home, never on top (a one-line rule).
-        if (row.lines() != 1 || row.pages().size() != 1 || row.isAzStrip() || row.holds(DockBlock.AZ)) return false;
+        // The A-Z letters stand in the Dock or on a side of Home, never on top: their fan needs room that a one-line capsule at the screen's edge does not leave.
+        if (row.lines() != 1 || row.pages().size() != 1 || row.holdsOnlyAz() || row.holds(DockBlock.AZ)) return false;
         for (DockItem item : row.itemsOf(0)) {
             DockBlock block = item.block();
             if (block == DockBlock.AZ) return false;

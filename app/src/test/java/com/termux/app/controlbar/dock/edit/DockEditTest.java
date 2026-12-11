@@ -17,6 +17,7 @@ import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockNames;
+import com.termux.app.controlbar.dock.DockRefusal;
 import com.termux.app.controlbar.dock.DockRow;
 
 import org.junit.Test;
@@ -55,6 +56,14 @@ public class DockEditTest {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8)));
         return DockLayouts.linked(layout(apps), layout(keys, pages));
+    }
+
+    private static final DockLayoutKind H = DockLayoutKind.HOME;
+
+    /** Home with one row of two keys (the A-Z letters are drawn on Home only); Terminal as in {@link #base()}. */
+    private static DockLayouts homeBase() {
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0), key("tab", 1)));
+        return DockLayouts.linked(layout(keys), base().of(T));
     }
 
     private static DockLayouts ok(DockEdit.Result result) {
@@ -131,9 +140,10 @@ public class DockEditTest {
 
     @Test
     public void addABlockTheModelRefusesPassesTheModelsWords() {
-        // The A-Z strip is a row of its own, and a layout holds one.
-        DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
-        String message = refused(DockEdit.add(withStrip, T, 0, 0, DockBlock.AZ));
+        // A layout holds one A-Z item.
+        DockLayouts withStrip = ok(DockEdit.add(homeBase(), H, 0, 0, DockBlock.AZ));
+        DockLayouts room = ok(DockEdit.addRow(withStrip, H, 0, DockRow.Show.ALWAYS));
+        String message = refused(DockEdit.add(room, H, 1, 0, DockBlock.AZ));
         assertTrue(message, message.contains("A-Z"));
         // The Pinned apps block twice at once.
         DockLayouts withApps = ok(DockEdit.add(base(), T, 0, 0, DockBlock.PINNED_APPS));
@@ -141,22 +151,55 @@ public class DockEditTest {
     }
 
     @Test
-    public void theStripIsAddedAsARowOfItsOwnBeforeTheTopRowAndMovesLikeOne() {
-        DockLayouts withStrip = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
-        List<DockRow> rows = withStrip.of(T).rows();
-        int at = -1;
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).isAzStrip()) at = i;
-        assertTrue(at >= 0);
-        assertEquals(DockRow.Show.ALWAYS, rows.get(at).show());
-        // Its Show applies: a side of Home, and back.
-        DockLayouts left = ok(DockEdit.setShow(withStrip, T, at, DockRow.Show.LEFT));
-        assertTrue(left.of(T).rows().get(at).isSide());
-        ok(DockEdit.setShow(left, T, at, DockRow.Show.ALWAYS));
-        // It stands in the Dock or beside Home, never on top.
-        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.setShow(withStrip, T, at, DockRow.Show.TOP)));
+    public void theAzItemIsAddedLikeAnyBlockAndSharesItsRow() {
+        DockLayouts withAz = ok(DockEdit.add(homeBase(), H, 0, 0, DockBlock.AZ));
+        DockRow row = withAz.of(H).rows().get(0);
+        assertTrue(row.holds(DockBlock.AZ));
+        // It takes the fold's least width, wherever the row has room, beside the row's own items.
+        for (DockItem item : row.itemsOf(0)) {
+            if (item.block() == DockBlock.AZ) assertEquals(DockBlock.AZ.minCells(), item.width());
+        }
         // The table offers it until the layout holds one.
-        assertTrue(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
-        assertFalse(DockPickerCatalogue.addable(withStrip.of(T), T, DockBlock.AZ));
+        assertTrue(DockPickerCatalogue.addable(homeBase().of(H), H, DockBlock.AZ));
+        assertFalse(DockPickerCatalogue.addable(withAz.of(H), H, DockBlock.AZ));
+        // It is never narrower than the fold's least, and grows by cells like any block.
+        DockItem az = null;
+        for (DockItem item : row.itemsOf(0)) if (item.block() == DockBlock.AZ) az = item;
+        assertNotNull(az);
+        refused(DockEdit.resize(withAz, H, spot(0, 0, az.first()), az.first(), az.width() - 1));
+    }
+
+    @Test
+    public void theAzItemOfItsOwnRowTakesTheRowsShowAndNeverStandsOnTop() {
+        // A row of nothing but the item: a side of Home is a Show it may take, and back.
+        DockLayouts layouts = ok(DockEdit.addRow(homeBase(), H, 0, DockRow.Show.ALWAYS));
+        layouts = ok(DockEdit.add(layouts, H, 1, 0, DockBlock.AZ));
+        DockLayouts left = ok(DockEdit.setShow(layouts, H, 1, DockRow.Show.LEFT));
+        assertTrue(left.of(H).rows().get(1).isSide());
+        ok(DockEdit.setShow(left, H, 1, DockRow.Show.ALWAYS));
+        // It stands in the Dock or beside Home, never on top.
+        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.setShow(layouts, H, 1, DockRow.Show.TOP)));
+        // Beside others the row is no side column.
+        DockLayouts shared = ok(DockEdit.add(homeBase(), H, 0, 0, DockBlock.AZ));
+        refused(DockEdit.setShow(shared, H, 0, DockRow.Show.LEFT));
+    }
+
+    @Test
+    public void theAzItemIsRefusedOnTerminalAndLinuxAppsAndNotOffered() {
+        assertEquals(DockRefusal.AZ_ONLY_ON_HOME.english, refused(DockEdit.add(base(), T, 0, 0, DockBlock.AZ)));
+        assertFalse(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
+        assertFalse(DockPickerCatalogue.addable(base().of(T), DockLayoutKind.LINUX_APPS, DockBlock.AZ));
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(base().of(T), null, T)) {
+            assertFalse(entry.id, entry.id.equals("block:" + DockBlock.AZ.id()));
+        }
+    }
+
+    @Test
+    public void addingTheAzItemToTheTopRowIsRefusedByName() {
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("esc", 0), key("tab", 1)));
+        DockRow top = DockRow.of(DockRow.Show.TOP, false, Collections.<DockItem>emptyList());
+        DockLayouts withTop = DockLayouts.linked(layout(keys, top), base().of(T));
+        assertEquals(DockEdit.AZ_NOT_ON_TOP, refused(DockEdit.add(withTop, H, 1, 0, DockBlock.AZ)));
     }
 
     @Test
@@ -629,16 +672,37 @@ public class DockEditTest {
     @Test
     public void everyBlockIsAddedAtItsOwnSmallestWidthAndNoNarrower() {
         for (DockBlock block : DockBlock.values()) {
-            if (block == DockBlock.AZ) continue; // a row of its own, not a cell of one
-            DockLayouts layouts = ok(DockEdit.addRow(base(), T, 1, DockRow.Show.TYPING));
-            DockEdit.Result added = DockEdit.add(layouts, T, 2, 0, block);
+            // The A-Z letters are drawn on Home only; every other block goes into Terminal.
+            DockLayoutKind kind = block == DockBlock.AZ ? H : T;
+            DockLayouts layouts = block == DockBlock.AZ ? ok(DockEdit.addRow(homeBase(), H, 0, DockRow.Show.TYPING))
+                : ok(DockEdit.addRow(base(), T, 1, DockRow.Show.TYPING));
+            int at = block == DockBlock.AZ ? 1 : 2;
+            DockEdit.Result added = DockEdit.add(layouts, kind, at, 0, block);
             DockLayouts next = ok(added);
-            DockItem item = items(next, 2, 0).get(0);
+            DockItem item = next.of(kind).rows().get(at).pages().get(0).get(0);
             // Status is added with room for its three pieces; it can still be narrowed to its least.
             assertEquals(block.toString(), block.addCells(), item.width());
             if (block.minCells() > 1) {
-                refused(DockEdit.resize(next, T, added.spot(), item.first(), block.minCells() - 1));
+                refused(DockEdit.resize(next, kind, added.spot(), item.first(), block.minCells() - 1));
             }
         }
+    }
+
+    @Test
+    public void theAppsRowsAzSwitchSeesAnAzItemThatSharesARow() {
+        int cells = DockLayout.DEFAULT_CELLS;
+        DockRow shared = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
+            DockItem.block(DockBlock.PINNED_APPS, 0, cells - 3),
+            DockItem.block(DockBlock.AZ, cells - 3, 3)));
+        DockLayouts layouts = DockLayouts.linked(layout(shared), DockLayoutDefaults.terminal());
+        DockLayoutKind home = DockLayoutKind.HOME;
+        assertTrue(DockEdit.hasAzStrip(layouts.of(home), 0));
+        // Turning it on with one standing changes nothing; turning it off takes the item away.
+        DockEdit.Result on = DockEdit.setAzStrip(layouts, home, 0, true);
+        assertTrue(on.isOk());
+        assertEquals(layouts.of(home), on.layouts().of(home));
+        DockLayouts off = ok(DockEdit.setAzStrip(layouts, home, 0, false));
+        assertFalse(DockEdit.hasAzStrip(off.of(home), 0));
+        assertTrue(off.of(home).rows().get(0).holds(DockBlock.PINNED_APPS));
     }
 }

@@ -157,3 +157,17 @@ always the floating strip: the limit that asked for a Pinned apps row to fill is
 the scrub and the fan are one engine (`AzStripMatches` holds the fan's state) whose ways in are the
 strip, the pull tab and Search's slide up
 (`project-docs/active/az-engine-2026-12-10.md`).
+
+## Amended 2026-12-11: the A-Z letters are an item, not a row
+
+The developer decided the A-Z letters are an ordinary Dock item: added from the editor, placed in any
+row among other items, given a width in cells (three at the least, where the letters fold), moved,
+carried and resized. The rule that the strip be alone in its row (`AZ_NOT_ALONE`) is gone, as is the
+band the Dock reserved for a view the activity laid over it: the Dock places the item in its cells
+and the engine's letters view stands over exactly those cells and owns the touch. A row holding only
+the item stays the letters' thin band and does not count toward the row limit (`DockRow.holdsOnlyAz`);
+one sharing its line is an ordinary row. A side column (a row's Show `left` or `right`) still holds
+only the item. The saved format does not change: a stored strip row is an item of the row's width.
+`home.az_edge` is retired: it is read once by `AzEdgeMigration` and then neither read nor written,
+and the landscape fallback that drew the letters from it is replaced by the item turning with its
+column on the rail (`project-docs/active/az-engine-2026-12-10.md`).

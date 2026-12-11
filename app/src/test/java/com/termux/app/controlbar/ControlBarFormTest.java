@@ -61,4 +61,10 @@ public class ControlBarFormTest {
         // Home keeps its two rows.
         assertEquals(ControlBarForm.TWO_ROWS, ControlBarForm.of(false, false, false, false, false));
     }
+
+    @Test
+    public void theAzItemTurnsWithTheOrientationItIsAskedFor() {
+        assertTrue(ControlBarForm.azItemRunsDownColumn(true));
+        assertFalse(ControlBarForm.azItemRunsDownColumn(false));
+    }
 }

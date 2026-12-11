@@ -153,7 +153,7 @@ public final class DockExtraKeysImport {
         int down = 0;
         int typing = 0;
         for (DockRow row : layout.rows()) {
-            if (row.isAzStrip()) continue;
+            if (row.holdsOnlyAz()) continue;
             if (row.shows(false)) down++;
             if (row.shows(true)) typing++;
         }

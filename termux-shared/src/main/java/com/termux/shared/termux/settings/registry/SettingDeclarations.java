@@ -493,20 +493,6 @@ public final class SettingDeclarations {
         .notOffered();
 
     /**
-     * Under the Terl desktop, the edge Home's A–Z letters stand along: off by default (the Home
-     * card's A–Z row). Terl's own value; v1's stored layout is not read for it.
-     */
-    @NonNull
-    public static final SettingDeclaration HOME_AZ_EDGE = SettingDeclaration.choice(
-        "home.az_edge", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_HOME_AZ_EDGE, Arrays.asList("off", "left", "right", "bottom"),
-        Arrays.asList(TERMUX_APP.TERL_HOME_AZ_EDGE_OFF, TERMUX_APP.TERL_HOME_AZ_EDGE_LEFT,
-            TERMUX_APP.TERL_HOME_AZ_EDGE_RIGHT, TERMUX_APP.TERL_HOME_AZ_EDGE_BOTTOM),
-        "off", false, SettingRefresh.RESTYLE).described("A–Z letters",
-        "Where Home's A–Z letters stand: off, or along the left, right or bottom edge.")
-        .saidAs("show the alphabet on Home", "put the letters on the right").notOffered();
-
-    /**
      * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
      * off by default. Its row is Terl Settings › Home; not offered by the Assistant until the
      * switch-over, as {@link #TERL_DESKTOP} is not.
@@ -930,7 +916,7 @@ public final class SettingDeclarations {
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
             TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION, DOCK_SWIPE_NAVIGATES,
-            HOME_AZ_EDGE, HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
+            HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,

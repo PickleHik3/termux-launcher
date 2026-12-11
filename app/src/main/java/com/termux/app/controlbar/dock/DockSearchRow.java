@@ -27,7 +27,7 @@ public final class DockSearchRow {
         int first = APPEARS;
         for (int i = 0; i < rows.size(); i++) {
             DockRow row = rows.get(i);
-            if (!row.shows(typing) || row.isAzStrip()) continue;
+            if (!row.shows(typing) || row.holdsOnlyAz()) continue;
             if (holdsOn(row, page)) return i;
             if (first == APPEARS) first = i;
         }

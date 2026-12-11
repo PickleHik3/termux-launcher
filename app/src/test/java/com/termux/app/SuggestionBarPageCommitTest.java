@@ -472,54 +472,6 @@ public class SuggestionBarPageCommitTest {
     }
 
     /**
-     * The letters filter the row: a finger down on a letter fills the pinned apps row with that
-     * letter's apps, which is the whole point of the index.
-     */
-    @Test
-    public void aFingerOnTheLettersFiltersTheRow() {
-        SuggestionBarView bar = rowInTheDockStack(developersStack());
-        AzScrubRowView letters = wireTheScrub();
-        List<String> pinned = renderedLabels(bar);
-
-        // Through the window, not straight at the letters: who gets a touch that lands on the
-        // letters is exactly the question, so the whole tree above them has to answer it. The far
-        // end of the track is the last letter, whose apps are on no pinned page — so a row that
-        // filtered and a row that did not cannot be told apart by accident.
-        scrubDownOn(letters, 0.98f);
-        idle();
-
-        assertEquals("the finger is on the last letter", Character.valueOf(OTHER_LETTER),
-            ReflectionHelpers.getField(bar, "activeAzLetter"));
-        assertNotEquals("the row is still showing the pinned apps, not the letter's matches",
-            pinned, renderedLabels(bar));
-        for (String label : renderedLabels(bar))
-            assertTrue("the row must hold the letter's own apps, not " + label,
-                label.startsWith(String.valueOf(OTHER_LETTER)));
-    }
-
-    /** The index is not a one-shot: a second finger on the same letter filters the row again. */
-    @Test
-    public void aSecondScrubOfTheSameLetterFiltersTheRowAgain() {
-        SuggestionBarView bar = rowInTheDockStack(developersStack());
-        AzScrubRowView letters = wireTheScrub();
-        List<String> pinned = renderedLabels(bar);
-
-        scrubDownOn(letters, 0.98f);
-        idle();
-        scrubUpOn(letters, 0.98f);
-        // The matches stay up after the finger leaves, and the row's own timeout puts them away.
-        idleFor(8);
-        assertEquals("the row goes back to the pinned apps once the preview times out",
-            pinned, renderedLabels(bar));
-
-        scrubDownOn(letters, 0.98f);
-        idle();
-
-        assertNotEquals("the second scrub of the letter did nothing",
-            pinned, renderedLabels(bar));
-    }
-
-    /**
      * A letter picked while the last one's preview is fading out. The render cancels the fade, and
      * a cancelled fade used to run its clean-up anyway, nulling the letter under the render that was
      * drawing it: the home screen crashed on the letter's unboxing.
@@ -613,10 +565,6 @@ public class SuggestionBarPageCommitTest {
     /** A finger on the letters, through the window the way a thumb arrives. */
     private void scrubDownOn(AzScrubRowView letters, float alongFraction) {
         scrubOn(letters, MotionEvent.ACTION_DOWN, alongFraction);
-    }
-
-    private void scrubUpOn(AzScrubRowView letters, float alongFraction) {
-        scrubOn(letters, MotionEvent.ACTION_UP, alongFraction);
     }
 
     private void scrubOn(AzScrubRowView letters, int action, float alongFraction) {

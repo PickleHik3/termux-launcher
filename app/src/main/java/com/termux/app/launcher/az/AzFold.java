@@ -1,0 +1,295 @@
+package com.termux.app.launcher.az;
+
+import androidx.annotation.Nullable;
+
+/**
+ * How the A-Z item draws its letters when its cells are too few for all of them at a readable
+ * pitch (az-engine spec, decision 2): every {@code group}-th letter stands, the letters between
+ * them are one dot, and the letters a thumb is near fan out to the pitch that reads, so the finger
+ * always sees the letter it is on. One position map ({@link Plan#posOf} and its inverse
+ * {@link Plan#indexOf}) serves the drawing and the touch, so a touch on a drawn letter picks it.
+ *
+ * <p>Pure: no {@code View}, no {@code Canvas}; the item turns the answers into glyphs.
+ */
+public final class AzFold {
+
+    /** The fewest cells the item stands in: three hold the letters folded to about every third. */
+    public static final int MIN_CELLS = 3;
+
+    /** The pitch a letter reads at, in text sizes: the widest letter (M, W) and a gap beside it. */
+    public static final float PITCH_EM = 1.05f;
+
+    /** A standing letter and the dot after it need this many letter pitches of room. */
+    static final float STANDING_ROOM = 1.5f;
+
+    /** Letters either side of the thumb that are fanned to the full pitch. */
+    public static final float FAN_RADIUS = 2f;
+
+    /** Slots past the fan over which the fan lets go of the letters (and of their shift). */
+    public static final float FAN_FALLOFF = 3f;
+
+    /**
+     * The most the fan stretches the steps between glyphs. Twice would put the glyph under the
+     * finger on the edge of its own touch range (it moves by gain - 1 of its distance from the
+     * finger, at most half a step); a little under keeps it inside.
+     */
+    public static final float MAX_FAN_GAIN = 1.9f;
+
+    private AzFold() {}
+
+    /**
+     * The fan's move of a glyph {@code offset} steps from the finger, in glyph steps: {@code gain - 1}
+     * times the offset inside the fan's radius, falling to nothing over the fall-off. Sloped gently
+     * enough (never past one step in {@code gain - 1} radii of fall-off) that glyph order holds.
+     */
+    public static float fanShift(float offset, float gain) {
+        float extra = gain - 1f;
+        float d = Math.abs(offset);
+        float shift;
+        if (d <= FAN_RADIUS) {
+            shift = extra * d;
+        } else if (d >= FAN_RADIUS + FAN_FALLOFF) {
+            shift = 0f;
+        } else {
+            shift = extra * FAN_RADIUS * (1f - (d - FAN_RADIUS) / FAN_FALLOFF);
+        }
+        return offset < 0f ? -shift : shift;
+    }
+
+    /**
+     * The fold of one row of glyphs: which stand at rest, where each stands along the track, and
+     * where the dots for the hidden ones between them go. Unfolded, every glyph stands at its
+     * slot's centre and there are no dots.
+     */
+    public static final class Plan {
+        private final int mGroup;
+        private final boolean[] mStands;
+        private final float[] mAlong;
+        private final float[] mDots;
+        private final float mTrack;
+        /** The standing glyphs' indexes and drawn places: the knots of the position map. */
+        private final int[] mKnotIndex;
+        private final float[] mKnotPos;
+
+        Plan(int group, boolean[] stands, float[] along, float[] dots, float trackPx) {
+            mGroup = group;
+            mStands = stands;
+            mAlong = along;
+            mDots = dots;
+            mTrack = AzLetterTrack.trackLengthPx(trackPx);
+            int[] at = indexesOf(stands);
+            mKnotIndex = at;
+            mKnotPos = new float[at.length];
+            for (int k = 0; k < at.length; k++) mKnotPos[k] = along[at[k]];
+        }
+
+        /** Letters one standing letter stands for; 1 when nothing is folded. */
+        public int group() {
+            return mGroup;
+        }
+
+        public boolean folded() {
+            return mGroup > 1;
+        }
+
+        /** Whether glyph {@code index} stands at rest. */
+        public boolean stands(int index) {
+            return index >= 0 && index < mStands.length && mStands[index];
+        }
+
+        /** Where standing glyph {@code index} is drawn along the track, px; NaN for a hidden one. */
+        public float along(int index) {
+            return index >= 0 && index < mAlong.length ? mAlong[index] : Float.NaN;
+        }
+
+        /** Where the dot after standing glyph {@code index} is drawn, px; NaN when none hidden follow it. */
+        public float dotAlong(int index) {
+            return index >= 0 && index < mDots.length ? mDots[index] : Float.NaN;
+        }
+
+        // ---- The position map: one answer to "where is glyph u" and "which glyph is at p". ----
+        // Piecewise linear and strictly increasing through the standing glyphs' places; the hidden
+        // glyphs between two standing ones are spread evenly. Unfolded, every glyph stands at its
+        // slot's centre, so the map is the even track. Past the first and last standing glyph the
+        // map goes on at the end segment's slope.
+
+        /** The drawn place of (fractional) glyph index {@code u} along the track, px. */
+        public float posOf(float u) {
+            int m = mKnotIndex.length;
+            if (m < 2) return mTrack / Math.max(1, mStands.length) * (u + 0.5f);
+            int k = 0;
+            while (k < m - 2 && u > mKnotIndex[k + 1]) k++;
+            float di = mKnotIndex[k + 1] - mKnotIndex[k];
+            return mKnotPos[k] + (mKnotPos[k + 1] - mKnotPos[k]) * ((u - mKnotIndex[k]) / di);
+        }
+
+        /** The (fractional) glyph index at {@code posPx} along the track: the inverse of {@link #posOf}. */
+        public float indexOf(float posPx) {
+            int m = mKnotIndex.length;
+            if (m < 2) return posPx / (mTrack / Math.max(1, mStands.length)) - 0.5f;
+            int k = 0;
+            while (k < m - 2 && posPx > mKnotPos[k + 1]) k++;
+            float dp = mKnotPos[k + 1] - mKnotPos[k];
+            if (!(dp > 0f)) return mKnotIndex[k];
+            return mKnotIndex[k] + (mKnotIndex[k + 1] - mKnotIndex[k]) * ((posPx - mKnotPos[k]) / dp);
+        }
+
+        /** The glyph whose touch range {@code posPx} is in, clamped to the glyphs there are. */
+        public int pickIndex(float posPx) {
+            int n = mStands.length;
+            int i = (int) Math.floor(indexOf(posPx) + 0.5f);
+            return Math.max(0, Math.min(Math.max(0, n - 1), i));
+        }
+
+        /**
+         * {@code posPx} turned into the place the even track would have the same glyph at, so
+         * {@link AzLetterTrack}'s hysteresis (written for even slots) works in mapped space.
+         */
+        public float evenAlong(float posPx) {
+            int n = Math.max(1, mStands.length);
+            return (indexOf(posPx) + 0.5f) * (mTrack / n);
+        }
+
+        /** How many px one glyph step spans around index {@code u}, over the fan's radius. */
+        public float localPitchPx(float u) {
+            return (posOf(u + FAN_RADIUS) - posOf(u - FAN_RADIUS)) / (2f * FAN_RADIUS);
+        }
+
+        /**
+         * Where glyph {@code index} is drawn while a finger is on fractional glyph {@code t}: its
+         * own index moved by {@link #fanShift}, then put through the map ({@code strength}, 0 to 1,
+         * is how far the fan has opened). The move is in glyph
+         * steps and never past half a step for the glyph under the finger, so that glyph is drawn
+         * inside its own touch range, and the map keeps the order.
+         */
+        public float fannedPosOf(int index, float finger, float pitchPx, float strength) {
+            // A finger past the end glyphs (in the item's margin) is on the end glyph.
+            float t = Math.max(0f, Math.min(Math.max(0, mStands.length - 1), finger));
+            float gain = 1f + (fanGain(t, pitchPx) - 1f) * strength;
+            return posOf(index + fanShift(index - t, gain));
+        }
+
+        /** How much the fan stretches the glyph steps around {@code t}, 1 (none) to {@link #MAX_FAN_GAIN}. */
+        public float fanGain(float t, float pitchPx) {
+            float local = Math.max(0.01f, localPitchPx(t));
+            return Math.max(1f, Math.min(MAX_FAN_GAIN, pitchPx / local));
+        }
+    }
+
+    /**
+     * Folds {@code count} glyphs on a track of {@code trackPx}. The first {@code lead} glyphs (the
+     * ☆ key) and the last glyph (the #, or the Z where there is none) always stand, as does the
+     * first letter after the lead; the letters between them stand every {@code group}-th, with a
+     * dot for the hidden ones between. Standing glyphs keep {@code pitchPx} (a dot's room 1.5
+     * times that) from each other and half a pitch from the track's ends, so nothing crowds or
+     * touches the item's edge; the group is the least that makes them fit.
+     *
+     * @param trackPx the track's length along the letters, px
+     * @param count   how many glyphs the item holds
+     * @param lead    how many glyphs at the front are keys, not letters (the ☆ is one)
+     * @param pitchPx the pitch a glyph reads at: its widest letter plus a gap, from the text size
+     */
+    public static Plan plan(float trackPx, int count, int lead, float pitchPx) {
+        int n = Math.max(0, count);
+        boolean[] all = new boolean[n];
+        float[] centres = new float[n];
+        float[] noDots = new float[n];
+        float slot = n == 0 ? 0f : AzLetterTrack.slotSizePx(trackPx, n);
+        for (int i = 0; i < n; i++) {
+            all[i] = true;
+            centres[i] = AzLetterTrack.centerPx(i, trackPx, n);
+            noDots[i] = Float.NaN;
+        }
+        if (n <= 2 || !(pitchPx > 0f) || slot >= pitchPx) return new Plan(1, all, centres, noDots, trackPx);
+        int keys = Math.max(0, Math.min(lead, n - 1));
+        for (int group = 2; ; group++) {
+            boolean[] stands = standsFor(n, keys, group);
+            boolean last = group >= n;
+            Plan plan = place(trackPx, n, group, stands, centres, pitchPx);
+            if (plan != null || last) {
+                return plan != null ? plan : spread(trackPx, n, group, stands, pitchPx);
+            }
+        }
+    }
+
+    /** The standing glyphs of a fold of {@code group}: the keys, the first letter, every group-th after, the last. */
+    static boolean[] standsFor(int n, int keys, int group) {
+        boolean[] stands = new boolean[n];
+        for (int i = 0; i < keys; i++) stands[i] = true;
+        for (int i = keys; i < n - 1; i += group) stands[i] = true;
+        stands[n - 1] = true;
+        // A standing letter too near the last glyph for both to have their room gives way to it.
+        for (int i = n - 2; i > keys; i--) {
+            if (stands[i]) {
+                if (n - 1 - i < group) stands[i] = false;
+                break;
+            }
+        }
+        return stands;
+    }
+
+    /** The positions of {@code stands} kept {@code pitchPx} apart, or null when the track has not the room. */
+    @Nullable
+    private static Plan place(float trackPx, int n, int group, boolean[] stands, float[] centres, float pitchPx) {
+        int[] at = indexesOf(stands);
+        float margin = pitchPx * 0.5f;
+        float[] pos = new float[at.length];
+        float[] sep = new float[at.length];
+        float need = 2f * margin;
+        for (int k = 0; k + 1 < at.length; k++) {
+            sep[k] = at[k + 1] - at[k] > 1 ? STANDING_ROOM * pitchPx : pitchPx;
+            need += sep[k];
+        }
+        if (need > trackPx + 0.01f) return null;
+        for (int k = 0; k < at.length; k++) {
+            pos[k] = Math.max(centres[at[k]], k == 0 ? margin : pos[k - 1] + sep[k - 1]);
+        }
+        pos[at.length - 1] = Math.min(pos[at.length - 1], trackPx - margin);
+        for (int k = at.length - 2; k >= 0; k--) pos[k] = Math.min(pos[k], pos[k + 1] - sep[k]);
+        return build(group, n, stands, at, pos, trackPx);
+    }
+
+    /** The fold of last resort, when no group fits: the standing glyphs shared out along the track evenly. */
+    private static Plan spread(float trackPx, int n, int group, boolean[] stands, float pitchPx) {
+        int[] at = indexesOf(stands);
+        float[] pos = new float[at.length];
+        float margin = Math.min(pitchPx * 0.5f, trackPx / (2f * at.length));
+        float step = at.length == 1 ? 0f : (trackPx - 2f * margin) / (at.length - 1);
+        for (int k = 0; k < at.length; k++) pos[k] = at.length == 1 ? trackPx / 2f : margin + step * k;
+        return build(group, n, stands, at, pos, trackPx);
+    }
+
+    private static Plan build(int group, int n, boolean[] stands, int[] at, float[] pos, float trackPx) {
+        float[] along = new float[n];
+        float[] dots = new float[n];
+        for (int i = 0; i < n; i++) {
+            along[i] = Float.NaN;
+            dots[i] = Float.NaN;
+        }
+        for (int k = 0; k < at.length; k++) {
+            along[at[k]] = pos[k];
+            if (k + 1 < at.length && at[k + 1] - at[k] > 1) dots[at[k]] = (pos[k] + pos[k + 1]) / 2f;
+        }
+        return new Plan(group, stands, along, dots, trackPx);
+    }
+
+    private static int[] indexesOf(boolean[] stands) {
+        int count = 0;
+        for (boolean stand : stands) if (stand) count++;
+        int[] out = new int[count];
+        int k = 0;
+        for (int i = 0; i < stands.length; i++) if (stands[i]) out[k++] = i;
+        return out;
+    }
+
+    /**
+     * How much of the fan a letter {@code distance} slots from the thumb is in, 0 to 1: whole inside
+     * the fan's radius, none past the fall-off.
+     */
+    public static float reveal(float distance) {
+        float d = Math.abs(distance);
+        if (d <= FAN_RADIUS) return 1f;
+        if (d >= FAN_RADIUS + FAN_FALLOFF) return 0f;
+        return 1f - (d - FAN_RADIUS) / FAN_FALLOFF;
+    }
+}

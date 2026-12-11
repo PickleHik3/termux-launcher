@@ -46,6 +46,8 @@ public final class DockBands {
         for (List<DockItem> page : row.pages()) {
             for (DockItem item : page) {
                 if (!item.isBlock()) continue;
+                // The A-Z item is a line tall like its neighbours; only a row of its own is the thin band.
+                if (item.block() == DockBlock.AZ && !row.holdsOnlyAz()) continue;
                 any = true;
                 blocks = Math.max(blocks, blockRowDp(item.block(), place));
             }

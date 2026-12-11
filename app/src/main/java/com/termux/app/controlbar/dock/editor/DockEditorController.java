@@ -1506,7 +1506,7 @@ public final class DockEditorController {
         if (delta > 0) return DockEdit.addRow(layouts(), mKind, gridBottom(), newRowShow()).isOk();
         for (int i = rows.size() - 1; i >= 0; i--) {
             DockRow row = rows.get(i);
-            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            if (!row.shows(mTyping) || row.holdsOnlyAz()) continue;
             return empty(row);
         }
         return false;
@@ -1531,7 +1531,7 @@ public final class DockEditorController {
         List<DockRow> rows = layout().rows();
         int last = rows.size() - 1;
         // Home's top row is held last and is no row of the grid either.
-        while (last >= 0 && (rows.get(last).isAzStrip() || rows.get(last).isTop())) last--;
+        while (last >= 0 && (rows.get(last).holdsOnlyAz() || rows.get(last).isTop())) last--;
         return last;
     }
 
@@ -1545,7 +1545,7 @@ public final class DockEditorController {
         // Only the bottom row goes, and only when it is empty (the A-Z strip is not a row of the grid).
         for (int i = rows.size() - 1; i >= 0; i--) {
             DockRow row = rows.get(i);
-            if (!row.shows(mTyping) || row.isAzStrip()) continue;
+            if (!row.shows(mTyping) || row.holdsOnlyAz()) continue;
             if (!empty(row)) break;
             if (row.lines() > 1) {
                 step(DockEdit.whole(layouts().with(mKind, layout().withRows(withRow(rows, i, shorter(row))))), null);

@@ -22,8 +22,8 @@ public enum DockBlock {
     /** The app deck: one shared block, the same pins, pages and folders wherever it is placed. */
     PINNED_APPS("apps", 3, new Kind("Pinned apps", R.string.dock_editor_block_apps, R.drawable.ic_rl_apps)
         .tallAsRows()),
-    /** The A-Z strip; a row holding only this is not counted toward the row limit. */
-    AZ("az", 1, new Kind("A-Z strip", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
+    /** The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit. */
+    AZ("az", com.termux.app.launcher.az.AzFold.MIN_CELLS, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
     /** The place chip: the Workspace number with its window dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
     PLACE("chip", 1, new Kind("place chip", R.string.dock_editor_block_place, R.drawable.ic_rl_home)
         .tallAsRows().status()),
@@ -112,7 +112,7 @@ public enum DockBlock {
     /** The width a newly added Place block takes: the wide reel, as the chip was. It may be narrowed to one cell. */
     static final int PLACE_ADD_CELLS = 2;
 
-    /** Whether a row holding only this block takes a row of the Dock's limit: the A-Z strip does not. */
+    /** Whether a row holding only this block takes a row of the Dock's limit: the A-Z letters' does not. */
     public boolean countsAsRow() {
         return this != AZ;
     }
@@ -128,8 +128,8 @@ public enum DockBlock {
     }
 
     /**
-     * The fewest cells the block is drawn in. The A-Z strip has its own rule (alone in its row) and
-     * stays at one.
+     * The fewest cells the block is drawn in. The A-Z letters' is the fewest that still hold them
+     * folded ({@link com.termux.app.launcher.az.AzFold#MIN_CELLS}).
      */
     public int minCells() {
         return mMinCells;

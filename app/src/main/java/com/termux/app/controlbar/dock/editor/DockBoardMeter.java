@@ -41,7 +41,7 @@ public final class DockBoardMeter {
         int free = 0;
         int cells = layout.cells();
         for (DockRow row : layout.rowsShown(typing)) {
-            if (row.isAzStrip()) continue;
+            if (row.holdsOnlyAz()) continue;
             List<DockItem> items = row.itemsOf(DockPages.rowPage(row, page));
             int lines = Math.max(1, row.lines());
             for (int line = 0; line < lines; line++) {

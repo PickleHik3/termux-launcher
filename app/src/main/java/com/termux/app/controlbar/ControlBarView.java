@@ -1837,8 +1837,9 @@ public final class ControlBarView extends View {
      * own cell), and each block in the rectangle of its cells at its own size there, as the fixed
      * rows draw it: Home's place chip from the span's start, a Workspace's capsule from its start
      * at most the span long, the marks along the span, the readings at its end, the app deck
-     * filling it. The A–Z row stands under every other row, where the letters' own view is laid
-     * out over the card ({@link #setAzBandPx}). The rows' band is where buttons take a press; a
+     * filling it. The A–Z item stands in its cells like any block, as tall as its line (a row of
+     * the item alone is the letters' thin band); the letters themselves are the engine's view, laid
+     * over those cells ({@link #azItem}). The rows' band is where buttons take a press; a
      * press beside them falls through to the blocks.
      */
     /**
@@ -1865,21 +1866,11 @@ public final class ControlBarView extends View {
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
             && !gridHoldsOwnPlace(grid);
         float y = startY;
+        float pressEnd = startY;
         boolean staged = mButtonRows.staged();
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            // The A–Z strip stands where its row stands: a band of its own height, the letters
-            // being the engine's own view laid over it (azRowTopPx). Staged for the editor the
-            // board draws the letters itself, in the row's own band.
-            if (!staged && holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) {
-                if (mAzBandPx > 0) {
-                    mAzRowTopPx = y;
-                    y += mAzBandPx;
-                    mAzRowLast = i == grid.size() - 1;
-                }
-                continue;
-            }
             float bottom = y + gridRowPx(typing, i);
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
@@ -1888,6 +1879,7 @@ public final class ControlBarView extends View {
                 placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
                     cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density));
                 y = bottom;
+                if (!row.holdsOnlyAz()) pressEnd = y;
                 continue;
             }
             int placed = mButtonItems.size();
@@ -1945,9 +1937,10 @@ public final class ControlBarView extends View {
                 }
             }
             y = bottom;
+            if (!row.holdsOnlyAz()) pressEnd = y;
         }
-        // The press band is the rows' own: a strip at the foot is not one of them.
-        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, mAzRowLast ? y - mAzBandPx : y);
+        // The press band is the rows' own: the letters' thin band at the foot is not one of them.
+        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
@@ -1958,7 +1951,7 @@ public final class ControlBarView extends View {
      * its band on the grid, the first row the furthest from the rail's outer side, and its cells run
      * from the rail's top to its bottom. Buttons stand at their cells as on the grid; the place, the
      * marks, the pinned apps and an older readings cluster stand in their span as the rail draws them
-     * (along its length); a status item fills its cell. The rail carries no A-Z letters and its rows
+     * (along its length); a status item fills its cell. The A-Z item runs down its cells and its rows
      * do not turn pages: each shows the page in front.
      */
     private void placeGridRail(@NonNull ControlBarRows rows, int width, int height) {
@@ -1975,7 +1968,6 @@ public final class ControlBarView extends View {
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            if (holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
             float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
             float centre = (x + right) / 2f;
             float tool = Math.min(dp(TOOL_DP), right - x);
@@ -2012,6 +2004,8 @@ public final class ControlBarView extends View {
                             span.from, span.to);
                         break;
                     case AZ:
+                        // The letters turn with the column: they run down its cells.
+                        mAzItem.set(x, span.from, right, span.to);
                         break;
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
@@ -2025,6 +2019,7 @@ public final class ControlBarView extends View {
         }
         // The columns' band is where buttons take a press, all along the rail.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
+        if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
         if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
     }
@@ -2128,8 +2123,12 @@ public final class ControlBarView extends View {
                 settleDeck();
                 break;
             case AZ:
-                // Staged for the editor: the board shows the letters in the strip's band.
+                // Staged for the editor: the board shows the letters in the item's cells; else the
+                // engine's view stands over them.
                 if (mButtonRows.staged()) mAzStage.set(from, top, to, bottom);
+                else {
+                    mAzItem.set(from, top, to, bottom);
+                }
                 break;
             default:
                 // A status item of its own stands in its cells; anything else has no place here.
@@ -2883,7 +2882,7 @@ public final class ControlBarView extends View {
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
         for (int i = grid.size() - 1; i >= 0; i--) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
-            if (row.isTop() || holdsBlock(row, com.termux.app.controlbar.dock.DockBlock.AZ)) continue;
+            if (row.isTop() || row.holdsOnlyAz()) continue;
             return i;
         }
         return -1;
@@ -3706,8 +3705,7 @@ public final class ControlBarView extends View {
         mButtonsBand.setEmpty();
         mStageRowRects.clear();
         mAzStage.setEmpty();
-        mAzRowTopPx = -1f;
-        mAzRowLast = false;
+        mAzItem.setEmpty();
         ControlBarRows rows = placedRows();
         if (rows == null || width <= 0 || height <= 0) return;
         // Every layout stands on its grid; an empty one places nothing (no room).
@@ -4254,22 +4252,24 @@ public final class ControlBarView extends View {
 
     /** The A–Z strip's band on the editor's board, view px; empty when the layout is not staged or holds none. */
     private final RectF mAzStage = new RectF();
-    /** The strip's row top where the grid placed it, view px; -1 when the letters are not a row of the card. */
-    private float mAzRowTopPx = -1f;
-    /** Whether the strip is the last row of the grid, so the rows' press band stops above it. */
-    private boolean mAzRowLast;
+    /** The A-Z item's cells where the grid placed them, view px; empty when none is placed (or the board is staged). */
+    private final RectF mAzItem = new RectF();
     @Nullable private Paint mAzStagePaint;
 
-    /** Who is told the strip's row was placed (the letters' view follows it). */
+    /** Who is told the item was placed (the letters' view follows it). */
     @Nullable private Runnable mAzPlaced;
 
     void setAzPlacedListener(@Nullable Runnable listener) {
         mAzPlaced = listener;
     }
 
-    /** Where the strip's row stands in the card, px from the view's top; -1 when it is not carried. */
-    float azRowTopPx() {
-        return mAzRowTopPx;
+    /**
+     * Where the A-Z item stands in the card, view px (empty when there is none): the cells the
+     * letters' view covers.
+     */
+    @NonNull
+    RectF azItem() {
+        return mAzItem;
     }
 
     /** The strip as the editor's board draws it: the letters in the band, a miniature of the real strip. */
@@ -4284,8 +4284,16 @@ public final class ControlBarView extends View {
         paint.setTextSize(Math.min(mAzStage.height() * 0.62f, dp(12f)));
         float slot = mAzStage.width() / 26f;
         float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
+        // The board folds the letters as the item does: the standing ones, a dot for the rest.
+        com.termux.app.launcher.az.AzFold.Plan fold = com.termux.app.launcher.az.AzFold.plan(
+            mAzStage.width(), 26, 0, paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
         for (int i = 0; i < 26; i++) {
-            canvas.drawText(String.valueOf((char) ('A' + i)), mAzStage.left + slot * (i + 0.5f), base, paint);
+            if (fold.stands(i)) {
+                float centre = mAzStage.left + (fold.folded() ? fold.along(i) : slot * (i + 0.5f));
+                canvas.drawText(String.valueOf((char) ('A' + i)), centre, base, paint);
+            }
+            float dot = fold.dotAlong(i);
+            if (!Float.isNaN(dot)) canvas.drawText("\u00B7", mAzStage.left + dot, base, paint);
         }
     }
 

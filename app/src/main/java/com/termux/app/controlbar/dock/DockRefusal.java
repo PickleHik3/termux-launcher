@@ -68,10 +68,10 @@ public enum DockRefusal {
     TOP_ONE_PAGE("The top row shows one page.", R.string.dock_refusal_top_one_page),
     BAD_TOP_ROW("The top row is one line on one page.", R.string.dock_refusal_top_row),
     TOO_BIG_FOR_TOP("Only a row one line tall on one page fits on top.", R.string.dock_refusal_too_big_for_top),
-    AZ_NOT_ON_TOP("The A-Z strip stands in the Dock or beside Home, not on top.", R.string.dock_refusal_az_not_on_top),
-    BLOCK_TWICE_HERE("The A-Z strip is already in this layout.", R.string.dock_refusal_az_twice),
-    AZ_NOT_ALONE("The A-Z strip is a row of its own, on one page.", R.string.dock_refusal_az_alone),
-    BAD_SIDE_ROW("Only the A-Z strip stands beside Home, on one side.", R.string.dock_refusal_side_row),
+    AZ_NOT_ON_TOP("The A-Z letters stand in the Dock or beside Home, not on top.", R.string.dock_refusal_az_not_on_top),
+    AZ_ONLY_ON_HOME("The A-Z letters are drawn on Home only.", R.string.dock_refusal_az_only_home),
+    BLOCK_TWICE_HERE("The A-Z letters are already in this layout.", R.string.dock_refusal_az_twice),
+    BAD_SIDE_ROW("Only the A-Z letters stand beside Home, on one side.", R.string.dock_refusal_side_row),
     /** Arguments: the block's title, where it shows twice (a phrase). The translated words take none. */
     BLOCK_TWICE("The %1$s would show %2$s at once, and the Dock has one: keep it in one row, or show those rows at"
         + " different times or on different pages.", R.string.dock_refusal_block_twice, new int[0]),

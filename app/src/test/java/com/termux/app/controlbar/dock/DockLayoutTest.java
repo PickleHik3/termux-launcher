@@ -112,10 +112,10 @@ public class DockLayoutTest {
 
     @Test
     public void aRowOfOnlyTheAzBlockIsTheStrip() {
-        assertTrue(always(block(DockBlock.AZ, 0, 10)).isAzStrip());
-        assertFalse(always(block(DockBlock.AZ, 0, 5), key("a", 5)).isAzStrip());
-        assertFalse(always(block(DockBlock.PINNED_APPS, 0, 10)).isAzStrip());
-        assertFalse(always(block(DockBlock.AZ, 0, 10)).withPage(1, items(key("a", 0))).isAzStrip());
+        assertTrue(always(block(DockBlock.AZ, 0, 10)).holdsOnlyAz());
+        assertFalse(always(block(DockBlock.AZ, 0, 5), key("a", 5)).holdsOnlyAz());
+        assertFalse(always(block(DockBlock.PINNED_APPS, 0, 10)).holdsOnlyAz());
+        assertFalse(always(block(DockBlock.AZ, 0, 10)).withPage(1, items(key("a", 0))).holdsOnlyAz());
     }
 
     @Test

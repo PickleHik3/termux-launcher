@@ -35,6 +35,14 @@ public enum ControlBarForm {
         return landscape && !wide ? RAIL : ONE_ROW;
     }
 
+    /**
+     * Whether Home's A-Z item runs down a rail's column. Known from the orientation alone, so a
+     * rotation's first pass reads the answer for the screen it lands on, not the bar's last one.
+     */
+    public static boolean azItemRunsDownColumn(boolean landscape) {
+        return of(landscape, false, false).isRail();
+    }
+
     /** Whether the bar stands down a side, not along the bottom. */
     public boolean isRail() {
         return this == RAIL;
