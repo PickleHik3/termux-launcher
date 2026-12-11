@@ -84,7 +84,7 @@ public class DockButtonCapTest {
             }
         };
         drawer.draw(recorder, items, cells, Collections.emptyList(),
-            new DockButtonLook.State[DockAct.MODIFIERS.size()], true,
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, true,
             new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { }), -1);
         assertEquals("one cap over the two-cell span, nothing else at rest", 1, rects.size());
         float inset = DENSITY * ControlBarView.INNER_GAP_DP / 2f;
@@ -138,7 +138,7 @@ public class DockButtonCapTest {
             }
         };
         drawer.draw(recorder, items, cells, Collections.emptyList(),
-            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, art, -1);
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, true, art, -1);
         return rects;
     }
 
@@ -194,7 +194,7 @@ public class DockButtonCapTest {
             }
         };
         drawer.draw(recorder, items, cells, Collections.emptyList(),
-            new DockButtonLook.State[DockAct.MODIFIERS.size()], true,
+            new DockButtonLook.State[DockAct.MODIFIERS.size()], true, true,
             new DockButtonArt(context.getResources(), Runnable::run, Runnable::run, () -> { }), -1);
         assertEquals(1, rects.size());
         assertTrue("the cap starts below the cell top", rects.get(0).top > cell.top + 1f);

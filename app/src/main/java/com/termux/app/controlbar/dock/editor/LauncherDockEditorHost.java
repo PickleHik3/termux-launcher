@@ -89,20 +89,6 @@ public final class LauncherDockEditorHost implements DockEditorController.Host, 
     @NonNull @Override public DockLayouts layouts() { return mStore.current(); }
     @NonNull @Override public DockLayouts shipped() { return mStore.shipped(); }
     @NonNull @Override public DockEditSession.Sink sink() { return new DockLayoutSink(mStore); }
-    @NonNull @Override public List<String> launcherActions() { return withFace(mActivity, DockNames.INSTANCE.actionIds()); }
-
-    /** The ids that have a name or an icon to show: nothing nameless is offered. */
-    @NonNull
-    static List<String> withFace(@NonNull Context context, @NonNull List<String> ids) {
-        List<String> out = new ArrayList<>();
-        for (String id : ids) {
-            if (com.termux.app.controlbar.ControlBar.actionName(context, id) != null
-                || com.termux.app.controlbar.ControlBar.toolGlyph(context, com.termux.app.controlbar.dock.DockAct.action(id)) != null) {
-                out.add(id);
-            }
-        }
-        return out;
-    }
     @NonNull @Override public DockLayoutKind frontKind() { return mFrontKind.get(); }
     @Override public boolean typing() { return mTyping.getAsBoolean(); }
     @Override public int dockInk() { return mDockInk.getAsInt(); }

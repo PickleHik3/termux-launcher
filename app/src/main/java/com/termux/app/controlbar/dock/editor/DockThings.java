@@ -1676,11 +1676,33 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public void tablePlaced(@NonNull String thingId) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
+        DockEdit.Spot spot = spotOf(thingId);
+        if (spot != null && spot.equals(controller.selection().single()) && asksValue(controller.itemAt(spot))) {
+            // A button that goes somewhere chosen (which pane, which layout) stays selected with its
+            // form open: the choice is the next thing to make.
+            mStripFor = controller.selection();
+            mStripOpen = true;
+            mHolderShows = null;
+            render();
+            if (mFormChanged != null) mFormChanged.run();
+            return;
+        }
         // The model selected what it placed; the Dock lays its place out in a pass after this
         // one. Until then edit mode is not told of the selection: the item flashes, never a ring.
-        mFlashSpot = spotOf(thingId);
+        mFlashSpot = spot;
         mFlashWaitsOn = null;
         flashPlaced(controller);
+    }
+
+    /** Whether {@code item} is a button whose card picks where it goes: a number, a keyboard layout or type. */
+    static boolean asksValue(@Nullable com.termux.app.controlbar.dock.DockItem item) {
+        if (item == null || item.isBlock()) return false;
+        com.termux.app.controlbar.dock.DockAct tap = item.button().tap();
+        if (tap.kind() != com.termux.app.controlbar.dock.DockAct.Kind.ACTION) return false;
+        com.termux.app.controlbar.dock.DockCatalogue.Button listed =
+            com.termux.app.controlbar.dock.DockCatalogue.ofAction(tap.value());
+        return listed != null && (listed.value == com.termux.app.controlbar.dock.DockCatalogue.Value.NUMBER
+            || listed.argument() != null);
     }
 
     /**
@@ -1735,7 +1757,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public boolean sizes(@NonNull AddItem item, @NonNull int[] out) {
         DockPickerCatalogue.Entry entry = entryOf(item);
-        if (entry == null || entry.opens() != null) return false;
+        if (entry == null) return false;
         DockBlock block = blockOf(item);
         out[0] = block == null ? 1 : block.addCells();
         out[1] = 1;
@@ -1751,9 +1773,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen() || controller.railed()) return false;
         if (!AddItem.KIND_DOCK.equals(item.kind) && !AddItem.KIND_APP.equals(item.kind)) return false;
-        // A door to quick add's Extra keys or Custom page turns the sheet's list; it places nothing.
-        DockPickerCatalogue.Entry door = entryOf(item);
-        if (door != null && door.opens() != null) return true;
         DockButton button = buttonOf(item);
         DockBlock block = blockOf(item);
         if (replacing == null) return button != null || block != null || entryOf(item) != null;
@@ -1786,7 +1805,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         LauncherDockEditorHost host = mHost;
         if (controller == null || host == null || !controller.isOpen()) return null;
-        return DockAddEntries.items(context, controller.layout(), controller.kind());
+        return DockAddEntries.shelf(context, controller.layout(), controller.kind());
     }
 
     @Nullable
@@ -1794,8 +1813,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public String place(@NonNull AddItem item, @Nullable String replacing) {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return null;
-        DockPickerCatalogue.Entry door = entryOf(item);
-        if (door != null && door.opens() != null) return null;
         DockButton button = buttonOf(item);
         DockBlock block = blockOf(item);
         if (replacing != null) {

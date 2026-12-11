@@ -34,9 +34,8 @@ final class DockActionFace {
         // The catalogue's glyph first: a button looks the same in the table and on the Dock.
         com.termux.app.controlbar.dock.DockCatalogue.Button listed = act.kind() == DockAct.Kind.ACTION
             ? com.termux.app.controlbar.dock.DockCatalogue.ofAction(act.value()) : null;
-        if (listed == null && act.kind() == DockAct.Kind.TEXT_FIELD) {
-            listed = com.termux.app.controlbar.dock.DockCatalogue.of(com.termux.app.controlbar.dock.DockCatalogue.FIELD);
-        }
+        // The Text field is no longer offered; one already placed keeps its glyph.
+        if (act.kind() == DockAct.Kind.TEXT_FIELD) return com.termux.R.drawable.ic_dk_text_field;
         if (listed != null && listed.glyph != 0) return listed.glyph;
         ControlBarTool tool = DockButtonLook.toolOf(act);
         if (tool != null) {
@@ -55,16 +54,43 @@ final class DockActionFace {
     static String name(@NonNull Context context, @NonNull String id) {
         String base = baseOf(id);
         String label = null;
+        com.termux.app.controlbar.dock.DockCatalogue.Button listed =
+            com.termux.app.controlbar.dock.DockCatalogue.ofAction(base);
         ControlBarTool tool = ControlBarToolOrder.tool(base);
-        if (tool != null) {
+        if (listed != null && listed.name != 0) {
+            // The Dock's own name, where it differs from the palette's (Go to Workspace, App drawer).
+            label = context.getString(listed.name);
+        } else if (tool != null) {
             label = context.getString(ControlBarView.toolLabel(tool));
         } else {
             LauncherToolRegistry.ToolMetadata meta = LauncherToolRegistry.getInstance().getTool(base);
             if (meta != null && meta.titleRes != 0) label = context.getString(meta.titleRes);
         }
         if (label == null || label.isEmpty()) return null;
+        String chosen = listed == null ? null : listed.valueIn(id);
+        if (chosen != null) return label + ARGUMENT_SEPARATOR + valueName(context, listed, chosen);
+        if (listed != null && listed.argument() != null) return label;
         int colon = id.indexOf(':');
         return colon < 0 || colon == id.length() - 1 ? label : label + ARGUMENT_SEPARATOR + id.substring(colon + 1);
+    }
+
+    /** A carried value as the button's card says it: the layout's name, the keyboard type's word. */
+    @NonNull
+    public static String valueName(@NonNull Context context, @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button listed,
+                                   @NonNull String chosen) {
+        switch (listed.value) {
+            case LAYOUT:
+                return com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.labelFor(context.getResources(), chosen);
+            case FORM:
+                switch (chosen) {
+                    case "docked": return context.getString(com.termux.R.string.appearance_form_docked);
+                    case "floating": return context.getString(com.termux.R.string.appearance_form_floating);
+                    case "split": return context.getString(com.termux.R.string.appearance_form_split);
+                    default: return chosen;
+                }
+            default:
+                return chosen;
+        }
     }
 
     @NonNull

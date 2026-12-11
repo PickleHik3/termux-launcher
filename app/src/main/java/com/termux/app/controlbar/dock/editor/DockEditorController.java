@@ -45,8 +45,6 @@ public final class DockEditorController {
         @NonNull DockLayouts shipped();
         /** Where each step is saved. */
         @NonNull DockEditSession.Sink sink();
-        /** The launcher's action ids the picker may offer ({@code DockNames.actionIds()} that have a name or an icon). */
-        @NonNull List<String> launcherActions();
         /** The layout of the window in front when the editor opens. */
         @NonNull DockLayoutKind frontKind();
         /** Whether the keyboard is up when the editor opens. */
@@ -381,12 +379,6 @@ public final class DockEditorController {
     /** Whether the Add under way went on from the sheet to one of the Dock's forms, which now holds its aim. */
     public boolean addInForm() {
         return mAdd != null && mAdd.inForm;
-    }
-
-    /** The "Add button" sheet's entries for the layout being arranged. */
-    @NonNull
-    public List<DockPickerCatalogue.Entry> entries() {
-        return DockPickerCatalogue.entries(layout(), mHost.launcherActions(), mKind);
     }
 
     /** The item at {@code spot} in the layout being arranged, or null. */
@@ -1115,12 +1107,9 @@ public final class DockEditorController {
 
     /** An entry of the sheet was tapped. */
     public void picked(@NonNull DockPickerCatalogue.Entry entry) {
-        // A door to another page of quick add's list places nothing; the list turns.
-        if (entry.opens() != null) return;
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
-            else if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
-            else if (DockPickerCatalogue.FORM_APP.equals(entry.id) || entry.section != null) openCard(Card.APP);
+            else openCard(Card.APP);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
             // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
             if (mPick == null && isForm(mCard)) {
@@ -1456,6 +1445,36 @@ public final class DockEditorController {
         String action = ToolAliases.canonical(current.tap().value());
         String prefix = action.substring(0, action.length() - String.valueOf(now).length());
         step(DockEdit.setButton(layouts(), mKind, spot, current.withTap(DockAct.action(prefix + number))), spot);
+    }
+
+    /**
+     * The catalogue's entry for the selected button when its action carries a value its card picks
+     * (a keyboard layout, a keyboard type), else null.
+     */
+    @Nullable
+    public DockCatalogue.Button selectedValued() {
+        DockButton current = selectedButton();
+        if (current == null || current.tap().kind() != DockAct.Kind.ACTION) return null;
+        DockCatalogue.Button listed = DockCatalogue.ofAction(current.tap().value());
+        return listed != null && listed.argument() != null ? listed : null;
+    }
+
+    /** The value the selected button carries now ({@code floating} for Keyboard type · floating), or null for none. */
+    @Nullable
+    public String selectedArgument() {
+        DockButton current = selectedButton();
+        DockCatalogue.Button listed = selectedValued();
+        return current == null || listed == null ? null : listed.valueIn(current.tap().value());
+    }
+
+    /** The selected valued button carries {@code value} instead: its action becomes {@code tool:arg=value}. */
+    public void setArgument(@NonNull String value) {
+        DockButton current = selectedButton();
+        DockEdit.Spot spot = mSelection.single();
+        DockCatalogue.Button listed = selectedValued();
+        if (current == null || spot == null || listed == null || !DockAct.isWord(value)) return;
+        if (value.equals(selectedArgument())) return;
+        step(DockEdit.setButton(layouts(), mKind, spot, current.withTap(DockAct.action(listed.carrying(value)))), spot);
     }
 
     /** The Row card's "Shows". */

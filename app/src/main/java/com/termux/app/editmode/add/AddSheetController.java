@@ -111,15 +111,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     @Nullable private WidgetPickerSheetView mView;
     @Nullable private AddEntryAdapter mEntries;
-    /** The Dock section's table, and the list's two layouts: one line each, and caps across. */
-    @Nullable private DockTableAdapter mTable;
+    /** The list's layout: one entry a line. */
     @Nullable private androidx.recyclerview.widget.RecyclerView.LayoutManager mLinear;
-    @Nullable private androidx.recyclerview.widget.RecyclerView.LayoutManager mGrid;
     @Nullable private String mReplacing;
     @Nullable private String mContextThing;
     @NonNull private AddSheetPolicy.Section mSection = AddSheetPolicy.Section.WIDGETS;
-    /** The page of quick add the Dock part shows: null for the short list, else Extra keys or Custom. */
-    @Nullable private String mDockPage;
     @NonNull private String mQuery = "";
     @NonNull private List<AddSheetPolicy.Section> mSections = Collections.emptyList();
     private final List<MaterialButton> mChips = new ArrayList<>();
@@ -157,7 +153,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mReplacing = replacing;
         mContextThing = replacing != null ? replacing : selected == null ? null : selected.id;
         mQuery = "";
-        mDockPage = null;
         if (view.isOpen()) view.close();
         mSections = AddSheetPolicy.sections(replacing);
         mSection = replacing != null ? mSections.get(0)
@@ -231,12 +226,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
             }
         };
         mEntries = new AddEntryAdapter(entryListener, mHost::iconOf);
-        DockTableAdapter table = new DockTableAdapter(entryListener, mHost::iconOf);
-        mTable = table;
         mLinear = view.list().getLayoutManager();
-        DockTableAdapter.Grid grid = new DockTableAdapter.Grid(view.getContext());
-        grid.setSpanSizeLookup(table.spans(grid));
-        mGrid = grid;
         mView = view;
         return view;
     }
@@ -287,7 +277,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     private static int sectionName(@NonNull AddSheetPolicy.Section section) {
         switch (section) {
-            case DOCK: return R.string.add_section_dock;
             case APPS: return R.string.add_section_apps;
             case PAGES: return R.string.add_section_pages;
             default: return R.string.add_section_widgets;
@@ -303,7 +292,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
         WidgetPickerSheetView view = mView;
         if (view == null) return;
         mSection = section;
-        mDockPage = null;
         view.setSearchHint(view.getContext().getString(AddSheetPolicy.searchHint(section)));
         view.setSearchShown(AddSheetPolicy.searchable(section));
         for (MaterialButton chip : mChips) {
@@ -338,16 +326,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
             return;
         }
         mWidgetCatalogue = false;
-        boolean table = section == AddSheetPolicy.Section.DOCK && mTable != null;
-        layoutOf(view, table ? mGrid : mLinear);
-        // The table starts where the search field and the chips do; a cap carries its own gap inside.
-        int side = table ? DockTableAdapter.listSidePx(view.getContext()) : 0;
-        androidx.recyclerview.widget.RecyclerView list = view.list();
-        if (list.getPaddingLeft() != side) {
-            list.setPadding(side, list.getPaddingTop(), side, list.getPaddingBottom());
-            list.setClipToPadding(false);
-        }
-        view.list().setAdapter(table ? mTable : mEntries);
+        layoutOf(view, mLinear);
+        view.list().setAdapter(mEntries);
         showEntries();
     }
 
@@ -385,7 +365,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
     @androidx.annotation.StringRes
     static int noMatchesText(@NonNull AddSheetPolicy.Section section) {
         switch (section) {
-            case DOCK: return R.string.add_dock_no_matches;
             case APPS: return R.string.add_apps_no_matches;
             case PAGES: return R.string.add_pages_no_matches;
             default: return R.string.widget_picker_no_matches;
@@ -395,23 +374,16 @@ public final class AddSheetController implements EditModeController.AddSheet {
     private void showEntries() {
         WidgetPickerSheetView view = mView;
         AddEntryAdapter entries = mEntries;
-        DockTableAdapter table = mTable;
-        if (view == null || entries == null || table == null) return;
+        if (view == null || entries == null) return;
         Context context = view.getContext();
         String query = AddSheetPolicy.searchable(mSection) ? mQuery : "";
-        boolean caps = mSection == AddSheetPolicy.Section.DOCK;
-        List<AddItem> items = caps ? itemsOf(mSection, context)
-            : AddSheetPolicy.filter(itemsOf(mSection, context), query);
+        List<AddItem> items = AddSheetPolicy.filter(itemsOf(mSection, context), query);
         List<AddItem> placeable = new ArrayList<>(items.size());
         for (AddItem item : items) if (targetFor(item) != null) placeable.add(item);
-        // The Dock's table keeps what the search matches, by name or by what the cap sends.
-        List<DockTable.Cell> cells = caps ? DockTable.quickCells(placeable, query, mDockPage,
-            context.getString(R.string.dock_quick_back)) : null;
-        if (cells != null) table.submit(cells);
-        else entries.submit(placeable);
+        entries.submit(placeable);
         if (mSection == AddSheetPolicy.Section.WIDGETS) {
             view.showNotice(context.getString(R.string.add_widgets_unavailable));
-        } else if (cells != null ? cells.isEmpty() : placeable.isEmpty()) {
+        } else if (placeable.isEmpty()) {
             view.showNotice(context.getString(query.isEmpty() ? R.string.add_nothing_fits
                 : noMatchesText(mSection)));
         } else {
@@ -422,7 +394,6 @@ public final class AddSheetController implements EditModeController.AddSheet {
     @NonNull
     private List<AddItem> itemsOf(@NonNull AddSheetPolicy.Section section, @NonNull Context context) {
         switch (section) {
-            case DOCK: return mHost.dockItems();
             case APPS: return mHost.apps();
             case PAGES:
                 List<AddItem> pages = new ArrayList<>(2);
@@ -472,22 +443,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         return out;
     }
 
-    /** Whether {@code item} is a quick add door or Back: it turns the list and carries nothing. */
-    private static boolean isDoor(@NonNull AddItem item) {
-        return AddItem.KIND_DOCK.equals(item.kind)
-            && (DockTable.pageOpenedBy(item.key) != null || DockTable.BACK_KEY.equals(item.key));
-    }
-
     private void pick(@NonNull AddItem item) {
-        // Quick add's doors and Back turn the Dock part's list; they place nothing.
-        if (AddItem.KIND_DOCK.equals(item.kind)) {
-            String page = DockTable.pageOpenedBy(item.key);
-            if (page != null || DockTable.BACK_KEY.equals(item.key)) {
-                mDockPage = page;
-                showEntries();
-                return;
-            }
-        }
         AddTarget target = targetFor(item);
         if (target == null) {
             Context context = mHost.context();
@@ -544,7 +500,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
      */
     private void hold(@NonNull AddItem item, float rawX, float rawY) {
         WidgetPickerSheetView view = mView;
-        if (view == null || mReplacing != null || AddItem.KIND_PAGE.equals(item.kind) || isDoor(item)
+        if (view == null || mReplacing != null || AddItem.KIND_PAGE.equals(item.kind)
             || targetFor(item) == null) {
             pick(item);
             return;
@@ -806,7 +762,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
                 String group = cell.group == null ? "" : cell.group;
                 boolean shut = folded.contains(group) && mShelfQuery.trim().isEmpty();
                 android.widget.TextView heading = DockShelfFlow.heading(context,
-                    DockTableAdapter.groupName(context, group), shut);
+                    DockShelf.groupName(context, group), shut);
                 heading.setOnClickListener(view -> toggleFold(group));
                 flow.addView(heading);
                 continue;

@@ -653,6 +653,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.add(mView);
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.statusStyle.keep(true);
+        mFeed.displayOpen.keep(true);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
@@ -1226,6 +1227,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         /** Opens the app as a pinned icon's tap opens it; {@code activity} null for its launcher one. */
         void openApp(@NonNull String packageName, @Nullable String activity);
+
+        /**
+         * The Dock's Close pane: the focused pane closes, asking first while a program runs in it.
+         * False when the sender leaves it to the action as any caller runs it.
+         */
+        default boolean closeFocusedPaneAsking() {
+            return false;
+        }
     }
 
     @Nullable private DockSender mDockSender;
@@ -1274,6 +1283,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 ControlBarTool tool = ControlBarToolOrder.tool(act.value());
                 if (tool != null) {
                     onTool(from, tool);
+                    return;
+                }
+                // Close pane asks first while a program runs; launcherctl and the palette ask their own way.
+                if (com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED.equals(
+                    com.termux.shared.termux.tools.ToolAliases.canonical(act.value()))
+                    && sender != null && sender.closeFocusedPaneAsking()) {
+                    used();
                     return;
                 }
                 // Any other launcher action runs as the strip's tool keys run it.
@@ -1564,6 +1580,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable
     public static String actionName(@NonNull Context context, @NonNull String id) {
         return DockActionFace.name(context, id);
+    }
+
+    /** A valued button's value as its card says it ({@link DockActionFace#valueName}). */
+    @NonNull
+    public static String actionValueName(@NonNull Context context,
+                                         @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button listed,
+                                         @NonNull String chosen) {
+        return DockActionFace.valueName(context, listed, chosen);
     }
 
     /** The layout kind of the window in front ({@link DockButtonRows#kindOf}). */
@@ -2848,6 +2872,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
         mFeed.listEnabled.set(true);
+    }
+
+    /** Whether Go to Display has somewhere to go; its Dock buttons dim while it has not. */
+    public void setDisplayOpen(boolean open) {
+        mFeed.displayOpen.set(open);
     }
 
     /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */

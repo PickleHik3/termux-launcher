@@ -29,6 +29,7 @@ import com.termux.app.controlbar.dock.edit.DockPickerCatalogue;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Slot;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -121,6 +122,8 @@ public final class DockEditorCards {
                 number < com.termux.app.controlbar.dock.DockCatalogue.MAX_NUMBER,
                 () -> controller.setNumber(number - 1), () -> controller.setNumber(number + 1));
         }
+        com.termux.app.controlbar.dock.DockCatalogue.Button valued = controller.selectedValued();
+        if (valued != null) valueChoices(context, column, controller, valued);
         valueRow(context, column, context.getString(R.string.dock_editor_tap), describe(context, button.tap()),
             false, v -> controller.pickFor(Slot.TAP), null);
         valueRow(context, column, context.getString(R.string.dock_editor_swipe_up), button.up() == null
@@ -151,6 +154,47 @@ public final class DockEditorCards {
         column.addView(labelHelp(context));
         com.termux.app.controlbar.dock.DockItem item = controller.itemAt(spot);
         if (spot != null && item != null) DockThingCards.height(context, column, controller, spot, item);
+    }
+
+    /**
+     * A valued button's choices: the keyboard types, or the layouts the keyboard switches between.
+     * The one the button carries is chosen; a tap carries another.
+     */
+    private static void valueChoices(@NonNull Context context, @NonNull LinearLayout column,
+                                     @NonNull DockEditorController controller,
+                                     @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button valued) {
+        String chosen = controller.selectedArgument();
+        List<String> values = new ArrayList<>();
+        if (valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM) {
+            values.addAll(Arrays.asList(com.termux.app.controlbar.dock.DockCatalogue.KEYBOARD_FORMS));
+        } else {
+            values.addAll(keyboardLayouts(context));
+            // A layout no longer in the keyboard's list still shows, chosen, until another is picked.
+            if (chosen != null && !values.contains(chosen)) values.add(chosen);
+        }
+        boolean segment = values.size() <= 3;
+        LinearLayout controls = DockEditorLook.row(context, column, context.getString(
+            valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM
+                ? R.string.dock_editor_value_form : R.string.dock_editor_value_layout), segment);
+        if (!segment) controls.setOrientation(LinearLayout.VERTICAL);
+        for (String value : values) {
+            TextView chip = DockEditorLook.chip(context, controls,
+                ControlBar.actionValueName(context, valued, value), value.equals(chosen),
+                v -> controller.setArgument(value));
+            if (!segment) {
+                chip.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    DockEditorLook.dp(context, DockEditorLook.TOUCH_DP)));
+            }
+        }
+    }
+
+    /** The layouts the in-app keyboard switches between, in its order; the launcher's own when none is set. */
+    @NonNull
+    private static List<String> keyboardLayouts(@NonNull Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
+        return com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.parseSelection(context.getResources(),
+            preferences == null ? null : preferences.getInAppKeyboardLayouts());
     }
 
     /** The card's title for a button of {@code kind}: what it is. */
@@ -613,53 +657,29 @@ public final class DockEditorCards {
         }
     }
 
-    /** The sheet's name for an entry. */
+    /** The table's name for an entry. */
     @NonNull
     public static String entryName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
         if (entry.section != null && entry.button == null) {
             return context.getString(com.termux.app.controlbar.dock.DockCatalogue.MACRO.equals(entry.id)
                 ? R.string.dock_shelf_macro : R.string.dock_shelf_app);
         }
-        if (entry.group == DockPickerCatalogue.Group.QUICK || entry.page() == DockPickerCatalogue.Page.CUSTOM) {
-            String quick = quickName(context, entry);
-            if (quick != null) return quick;
-        }
-        if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) return context.getString(R.string.dock_editor_new_text);
-        if (DockPickerCatalogue.FORM_APP.equals(entry.id)) return context.getString(R.string.dock_editor_app);
         if (entry.block != null) return blockName(context, entry.block);
         if (entry.button != null) {
             DockAct tap = entry.button.tap();
-            if (tap.kind() == DockAct.Kind.KEY && DockNames.PASTE.equals(tap.value())) {
-                return context.getString(R.string.dock_editor_paste);
-            }
             if (tap.kind() == DockAct.Kind.KEY && DockNames.SCROLL.equals(tap.value())) {
                 return context.getString(R.string.dock_editor_scroll);
+            }
+            // A button whose card picks its value is named for what it does, not the value it starts with.
+            com.termux.app.controlbar.dock.DockCatalogue.Button listed = tap.kind() == DockAct.Kind.ACTION
+                ? com.termux.app.controlbar.dock.DockCatalogue.ofAction(tap.value()) : null;
+            if (listed != null && listed.argument() != null) {
+                String bare = ControlBar.actionName(context, listed.action());
+                if (bare != null) return bare;
             }
             return buttonName(context, entry.button);
         }
         return entry.id;
-    }
-
-    /** Quick add's words for an entry of its short list or of its Custom page; null for any other. */
-    @Nullable
-    static String quickName(@NonNull Context context, @NonNull DockPickerCatalogue.Entry entry) {
-        switch (entry.id) {
-            case DockPickerCatalogue.PAGE_KEYS: return context.getString(R.string.dock_quick_extra_keys);
-            case DockPickerCatalogue.PAGE_CUSTOM: return context.getString(R.string.dock_quick_custom);
-            case DockPickerCatalogue.FORM_MACRO: return context.getString(R.string.dock_quick_macro);
-            case DockPickerCatalogue.FORM_TEXT: return context.getString(R.string.dock_quick_text);
-            case DockPickerCatalogue.FORM_APP: return context.getString(R.string.dock_quick_app);
-            default: break;
-        }
-        if (entry.block == DockBlock.PINNED_APPS) return context.getString(R.string.dock_quick_apps_row);
-        if (entry.block == DockBlock.PLACE) {
-            return context.getString(R.string.dock_quick_status);
-        }
-        if (entry.button != null && entry.button.tap().kind() == DockAct.Kind.ACTION) {
-            if ("drawer".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_drawer);
-            if ("search".equals(entry.button.tap().value())) return context.getString(R.string.dock_quick_search);
-        }
-        return null;
     }
 
     @NonNull

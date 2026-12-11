@@ -189,7 +189,7 @@ public class DockEditTest {
         assertEquals(DockRefusal.AZ_ONLY_ON_HOME.english, refused(DockEdit.add(base(), T, 0, 0, DockBlock.AZ)));
         assertFalse(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
         assertFalse(DockPickerCatalogue.addable(base().of(T), DockLayoutKind.LINUX_APPS, DockBlock.AZ));
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(base().of(T), null, T)) {
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(base().of(T), T)) {
             assertFalse(entry.id, entry.id.equals("block:" + DockBlock.AZ.id()));
         }
     }

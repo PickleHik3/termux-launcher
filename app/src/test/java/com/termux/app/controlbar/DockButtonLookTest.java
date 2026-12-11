@@ -131,6 +131,12 @@ public class DockButtonLookTest {
     public void keysWithNoWindowInFrontAreDimmedInPlace() {
         assertTrue(DockButtonLook.dimmed(key("esc"), false));
         assertFalse(DockButtonLook.dimmed(key("esc"), true));
+        com.termux.app.controlbar.dock.DockButton display = com.termux.app.controlbar.dock.DockButton.of(
+            com.termux.app.controlbar.dock.DockAct.action("wall.display"));
+        assertTrue("Go to Display dims with no display open", DockButtonLook.looksDimmed(display, true, false));
+        assertFalse(DockButtonLook.looksDimmed(display, true, true));
+        assertFalse("its tap still says why", DockButtonLook.dimmed(display, true));
+        assertFalse(DockButtonLook.looksDimmed(key("esc"), true, false));
         assertFalse(DockButtonLook.dimmed(
             DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.SPLIT))), false));
         assertEquals(DockButtonLook.Ink.DIM, DockButtonLook.ink(DockButtonLook.State.REST, true));

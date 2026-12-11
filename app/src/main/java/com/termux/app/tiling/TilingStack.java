@@ -373,6 +373,34 @@ public final class TilingStack {
         return null;
     }
 
+    /**
+     * The display window Go to Display brings in front when there is no Display place: an X11
+     * Display or a Linux app window, the one in the place visited last (the one in front first,
+     * its focused window first), else Home's Floats; {@link #NO_WINDOW} when no display is open.
+     */
+    public long lastDisplayWindow() {
+        if (current < 0 && homePage >= 0 && homePage < homeFloats.size()) {
+            for (TilingWindow window : homeFloats.get(homePage)) if (showsDisplay(window)) return window.id();
+        }
+        List<TilingWorkspace> order = new ArrayList<>();
+        if (current >= 0 && current < workspaces.size()) order.add(workspaces.get(current));
+        for (TilingWorkspace workspace : visited) {
+            if (!order.contains(workspace) && workspaces.contains(workspace)) order.add(workspace);
+        }
+        for (TilingWorkspace workspace : workspaces) if (!order.contains(workspace)) order.add(workspace);
+        for (TilingWorkspace workspace : order) {
+            if (workspace.focused != null && showsDisplay(workspace.focused)) return workspace.focused.id();
+            for (TilingWindow window : workspace.windows()) if (showsDisplay(window)) return window.id();
+        }
+        for (List<TilingWindow> page : homeFloats)
+            for (TilingWindow window : page) if (showsDisplay(window)) return window.id();
+        return NO_WINDOW;
+    }
+
+    private static boolean showsDisplay(@NonNull TilingWindow window) {
+        return window.kind() == WindowKind.DISPLAY || window.kind() == WindowKind.LINUX_APP;
+    }
+
     // ---- opening, closing, moving ----------------------------------------------------------------
 
     /**

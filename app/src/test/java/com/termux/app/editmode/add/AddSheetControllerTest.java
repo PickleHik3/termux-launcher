@@ -58,22 +58,15 @@ public class AddSheetControllerTest {
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", null);
     private static final AddItem APP = new AddItem(AddItem.KIND_APP, "pkg/Main", "Mail", null);
 
-    @Test public void dockEntriesReplaceButtonsAndAreNotOfferedWhenAdding() {
+    @Test public void theSheetHasNoDockSectionTheLayoutTableAddsAndReplaces() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         f.providers.add(dock);
 
         f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
         WidgetPickerSheetView view = f.view();
-        assertEquals("adding, the sheet has no Dock section: the Layout tab's table adds", 3,
+        assertEquals("Widgets, Apps and Pages: the Dock's items are the Layout table's", 3,
             view.sectionBar().getChildCount());
-
-        String old = ThingIds.DOCK_ITEM_PREFIX + "old";
-        f.sheet.open(null, old);
-        assertEquals("replace mode lists the Dock's entries too", 2,
-            view.list().getAdapter().getItemCount());
-        f.sheet.pickForTest(TAB);
-        assertEquals("the pick stands in for the replaced button", old, dock.replacing.get(0));
     }
 
     /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */

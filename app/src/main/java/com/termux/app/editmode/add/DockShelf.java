@@ -7,6 +7,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.R;
 import com.termux.app.things.AddItem;
 
 import java.util.ArrayList;
@@ -25,6 +26,21 @@ public final class DockShelf {
     public static final int COLUMNS = 4;
 
     private DockShelf() {}
+
+    /** A section's heading: its name in the table's words. */
+    @NonNull
+    static String groupName(@NonNull Context context, String group) {
+        if (group == null) return "";
+        switch (group) {
+            case "ITEMS": return context.getString(R.string.dock_table_items);
+            case "MULTIPLEXER": return context.getString(R.string.dock_table_multiplexer);
+            case "LAUNCHER": return context.getString(R.string.dock_table_launcher);
+            case "TERMINAL": return context.getString(R.string.dock_table_terminal);
+            case "EXTRA_KEYS": return context.getString(R.string.dock_table_extra_keys);
+            case "MACRO": return context.getString(R.string.dock_table_macro);
+            default: return group;
+        }
+    }
 
     /**
      * The table's cells: {@code items} in their order, a header where the group changes, then the

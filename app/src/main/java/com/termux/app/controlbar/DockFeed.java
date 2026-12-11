@@ -130,6 +130,8 @@ final class DockFeed {
     });
     final Slot<Art> art = slot((view, a) -> view.setButtonArtSource(a.source, a.catalogue));
     final Slot<Boolean> keyTarget;
+    /** Whether Go to Display has somewhere to go: the Display place, or a display window open. */
+    final Slot<Boolean> displayOpen = slot(ControlBarView::setDisplayOpen);
     final Slot<ControlBarTool> litTool;
     final Slot<Boolean> listEnabled = slot(ControlBarView::setListEnabled);
     final Slot<Boolean> quickReplyEnabled = slot(ControlBarView::setQuickReplyEnabled);

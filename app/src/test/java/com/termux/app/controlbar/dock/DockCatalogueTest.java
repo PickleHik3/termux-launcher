@@ -68,11 +68,47 @@ public class DockCatalogueTest {
         }
     }
 
+    /** A keyboard layout or type is the button's value: carried as the tool key's argument, read back the same. */
+    @Test
+    public void aValuedButtonCarriesItsValueAsTheToolsArgument() {
+        DockCatalogue.Button form = DockCatalogue.ofAction("keyboard.set_form");
+        assertNotNull(form);
+        assertEquals(DockCatalogue.Value.FORM, form.value);
+        assertEquals("keyboard.set_form:form=split", form.carrying("split"));
+        assertSame(form, DockCatalogue.ofAction("keyboard.set_form:form=split"));
+        assertEquals("split", form.valueIn("keyboard.set_form:form=split"));
+        assertNull("no value carried", form.valueIn("keyboard.set_form"));
+        assertNotNull(form.defaultValue());
+        DockCatalogue.Button layout = DockCatalogue.ofAction("keyboard.select_layout");
+        assertNotNull(layout);
+        assertEquals(DockCatalogue.Value.LAYOUT, layout.value);
+        assertEquals("qwerty", layout.valueIn(layout.carrying("qwerty")));
+        assertTrue(DockAct.isWord(layout.carrying("user-my-layout")));
+        DockCatalogue.Button plain = DockCatalogue.ofAction("window.new");
+        assertNotNull(plain);
+        assertNull(plain.argument());
+        assertEquals("window.new", plain.carrying("x"));
+    }
+
+    /** Where the Dock says it differently from the palette, the catalogue names it. */
+    @Test
+    public void theDockNamesItsOwnWhereThePaletteDiffers() {
+        assertEquals(com.termux.R.string.dock_quick_drawer, DockCatalogue.ofAction("drawer").name);
+        assertEquals(com.termux.R.string.dock_name_go_workspace, DockCatalogue.ofAction("wall.terminal").name);
+        assertEquals("the registry's title", 0, DockCatalogue.ofAction("window.new").name);
+        assertEquals("New window is the plain plus the app uses", com.termux.R.drawable.ic_rl_add,
+            DockCatalogue.ofAction("window.new").glyph);
+    }
+
     @Test
     public void anOldIdFindsItsSuccessorsButtonAndACutOneFindsNone() {
         assertSame(DockCatalogue.of("action:pane.close_focused"), DockCatalogue.ofAction("window.close"));
         assertSame(DockCatalogue.of("action:pane.go."), DockCatalogue.ofAction("window.go.3"));
         assertNull("Root shell is not offered", DockCatalogue.ofAction("pane.root_shell"));
+        assertNull("New pane is Split's", DockCatalogue.ofAction("pane.new"));
+        assertNull(DockCatalogue.ofAction("keyboard.show"));
+        assertNull(DockCatalogue.ofAction("app.page_switcher"));
+        assertNull("the Text field sent nothing", DockCatalogue.of(DockCatalogue.FIELD));
         assertNull(DockCatalogue.ofAction("wall.go:terminal"));
         assertNotNull("a Dock tool", DockCatalogue.of("action:drawer"));
         assertNotNull(DockCatalogue.of("key:esc"));

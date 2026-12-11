@@ -85,7 +85,6 @@ public class DockEditorControllerTest {
                     @NonNull @Override public DockLayouts live() { return stored; }
                 };
             }
-            @NonNull @Override public List<String> launcherActions() { return Collections.emptyList(); }
             @NonNull @Override public DockLayoutKind frontKind() { return front; }
             @Override public boolean typing() { return typing; }
             @Override public void copyText(@NonNull String text) { copied = text; }
@@ -218,6 +217,25 @@ public class DockEditorControllerTest {
         controller.revert();
         assertEquals(start, stored);
         assertTrue(controller.selection().isEmpty());
+    }
+
+    /** A valued button's card sets its value: the tap carries the pick as the tool key's argument. */
+    @Test
+    public void aValuedButtonTakesItsValueFromTheCard() {
+        controller.open();
+        controller.picked(entry("action:keyboard.set_form:form=floating"));
+        List<DockItem> items = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0);
+        int at = -1;
+        for (int i = 0; i < items.size(); i++) {
+            DockButton button = items.get(i).button();
+            if (button != null && button.tap().value().startsWith("keyboard.set_form")) at = i;
+        }
+        assertTrue("placed", at >= 0);
+        DockEdit.Spot spot = DockEdit.Spot.of(0, 0, at);
+        controller.select(Selection.item(spot));
+        assertEquals("floating", controller.selectedArgument());
+        controller.setArgument("split");
+        assertEquals(DockAct.action("keyboard.set_form:form=split"), controller.itemAt(spot).button().tap());
     }
 
     /** A grid step that takes the aimed cell away drops the aim; an aim that still stands is kept. */
@@ -1393,7 +1411,9 @@ public class DockEditorControllerTest {
     }
 
     private DockPickerCatalogue.Entry entry(@NonNull String id) {
-        for (DockPickerCatalogue.Entry entry : controller.entries()) if (entry.id.equals(id)) return entry;
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(controller.layout(), controller.kind())) {
+            if (entry.id.equals(id)) return entry;
+        }
         throw new AssertionError("no entry " + id);
     }
 

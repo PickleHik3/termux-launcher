@@ -8,179 +8,138 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
+import com.termux.app.controlbar.dock.DockRow;
 
 import org.junit.Test;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** The Add button sheet's data. */
+/** The Layout tab's table as data: the one list of what the Dock can hold. */
 public class DockPickerCatalogueTest {
 
-    private static List<DockPickerCatalogue.Entry> of(DockPickerCatalogue.Group group, DockLayout layout) {
-        List<DockPickerCatalogue.Entry> out = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(layout)) if (entry.group == group) out.add(entry);
+    private static List<String> ids(List<DockPickerCatalogue.Entry> entries) {
+        List<String> out = new ArrayList<>();
+        for (DockPickerCatalogue.Entry entry : entries) out.add(entry.id);
         return out;
     }
 
-    private static boolean has(List<DockPickerCatalogue.Entry> entries, String id) {
-        for (DockPickerCatalogue.Entry entry : entries) if (entry.id.equals(id)) return true;
-        return false;
-    }
-
     @Test
-    public void groupsComeInOrder() {
-        List<DockPickerCatalogue.Group> seen = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(DockLayout.empty())) {
-            if (seen.isEmpty() || seen.get(seen.size() - 1) != entry.group) seen.add(entry.group);
+    public void statusAndWidgetsComeFirstThenEverySectionInOrder() {
+        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(DockLayout.empty(), DockLayoutKind.HOME);
+        List<DockCatalogue.Section> seen = new ArrayList<>();
+        boolean blocksOver = false;
+        for (DockPickerCatalogue.Entry entry : table) {
+            if (entry.block != null) {
+                assertFalse("blocks stand together, first", blocksOver);
+                assertNull(entry.section);
+                continue;
+            }
+            blocksOver = true;
+            if (seen.isEmpty() || seen.get(seen.size() - 1) != entry.section) seen.add(entry.section);
         }
-        assertEquals(java.util.Arrays.asList(DockPickerCatalogue.Group.KEYS, DockPickerCatalogue.Group.MODIFIERS,
-            DockPickerCatalogue.Group.ACTIONS, DockPickerCatalogue.Group.BLOCKS, DockPickerCatalogue.Group.CUSTOM), seen);
+        assertEquals(Arrays.asList(DockCatalogue.Section.values()), seen);
     }
 
     @Test
-    public void keysHoldTheCommonTerminalKeys() {
-        List<DockPickerCatalogue.Entry> keys = of(DockPickerCatalogue.Group.KEYS, DockLayout.empty());
-        for (String name : new String[]{"esc", "tab", "up", "down", "left", "right", "home", "end", "pgup", "pgdn",
-            "enter", "bksp", "del", "ins", "f1", "f12", "/", "-", "|", "~"}) {
-            assertTrue(name, has(keys, "key:" + name));
+    public void placedBlocksStayListedAndTextSizeIsTheButtons() {
+        List<String> home = ids(DockPickerCatalogue.table(DockLayoutDefaults.home(true, false, true), DockLayoutKind.HOME));
+        assertTrue("the table dims a placed block, it does not drop it", home.contains("block:apps"));
+        assertFalse("Switch text size does what the Text size item did", home.contains("block:text_size"));
+        assertTrue(home.contains("action:terminal.font_size_toggle_compact"));
+        assertFalse("A-Z is Home's only",
+            ids(DockPickerCatalogue.table(DockLayout.empty(), DockLayoutKind.TERMINAL)).contains("block:az"));
+    }
+
+    @Test
+    public void theCutButtonsAreNotOffered() {
+        Set<String> offered = new HashSet<>(ids(DockPickerCatalogue.table(null, DockLayoutKind.TERMINAL)));
+        for (String cut : new String[] {"action:pane.new", "action:pane.focus_first", "action:pane.focus_last",
+            "action:pane.width_increase", "action:pane.width_decrease", "action:pane.height_increase",
+            "action:pane.height_decrease", "action:app.page_switcher", "action:app.open_help",
+            "action:app.key_inspector", "action:appearance.toggle_wallpaper", "action:appearance.toggle_cursor_trail",
+            "action:keyboard.show", "action:keyboard.hide", "field", "key:paste"}) {
+            assertFalse(cut, offered.contains(cut));
         }
-        for (DockPickerCatalogue.Entry entry : keys) {
-            assertEquals(DockAct.Kind.KEY, entry.button.tap().kind());
-            assertTrue(entry.id, entry.button.tap().isValid());
+        assertTrue("Paste stays, once", offered.contains("action:clipboard.paste"));
+    }
+
+    @Test
+    public void aNumberButtonOffersTheNextFreeNumber() {
+        DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), DockLayoutDefaults.terminal());
+        List<String> before = ids(DockPickerCatalogue.table(layouts.of(DockLayoutKind.TERMINAL), DockLayoutKind.TERMINAL));
+        assertTrue(before.contains("action:pane.go.1"));
+        DockLayouts withRow = DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0, DockRow.Show.TYPING).layouts();
+        DockEdit.Result result = DockEdit.add(withRow, DockLayoutKind.TERMINAL, 1, 0,
+            com.termux.app.controlbar.dock.DockButton.of(DockAct.action("pane.go.1")));
+        assertTrue(result.message(), result.isOk());
+        DockLayouts placed = result.layouts();
+        List<String> after = ids(DockPickerCatalogue.table(placed.of(DockLayoutKind.TERMINAL), DockLayoutKind.TERMINAL));
+        assertTrue(after.contains("action:pane.go.2"));
+        assertFalse(after.contains("action:pane.go.1"));
+    }
+
+    @Test
+    public void aValuedButtonIsPlacedCarryingItsDefault() {
+        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(null, DockLayoutKind.TERMINAL);
+        DockPickerCatalogue.Entry form = null;
+        DockPickerCatalogue.Entry layout = null;
+        for (DockPickerCatalogue.Entry entry : table) {
+            if (entry.button == null || entry.button.tap().kind() != DockAct.Kind.ACTION) continue;
+            if (entry.button.tap().value().startsWith("keyboard.set_form")) form = entry;
+            if (entry.button.tap().value().startsWith("keyboard.select_layout")) layout = entry;
         }
+        assertNotNull(form);
+        assertNotNull(layout);
+        assertEquals("keyboard.set_form:form=floating", form.button.tap().value());
+        assertEquals("keyboard.select_layout:layout=main", layout.button.tap().value());
+        assertTrue("an argument is one word of a row line", form.button.tap().isValid());
     }
 
     @Test
-    public void modifiersAreTheFourModifiers() {
-        List<DockPickerCatalogue.Entry> modifiers = of(DockPickerCatalogue.Group.MODIFIERS, DockLayout.empty());
-        assertEquals(4, modifiers.size());
-        for (DockPickerCatalogue.Entry entry : modifiers) assertEquals(DockAct.Kind.MODIFIER, entry.button.tap().kind());
-    }
-
-    @Test
-    public void actionsHoldEveryToolActionPasteAndScroll() {
-        List<DockPickerCatalogue.Entry> actions = of(DockPickerCatalogue.Group.ACTIONS, DockLayout.empty());
-        for (String id : DockAct.TOOL_ACTIONS) assertTrue(id, has(actions, "action:" + id));
-        assertTrue(has(actions, "action:keyboard"));
-        assertTrue(has(actions, "key:paste"));
-        assertTrue(has(actions, "key:scroll"));
-    }
-
-    @Test
-    public void blocksAreOnlyThoseNotAlreadyPlaced() {
-        List<DockPickerCatalogue.Entry> all = of(DockPickerCatalogue.Group.BLOCKS, DockLayout.empty());
-        // The Apps row, then each status item; the A–Z strip, no older form of status.
-        assertEquals(java.util.Arrays.asList("block:apps", "block:az", "block:chip", "block:marks", "block:cpu", "block:memory",
-            "block:gpu", "block:battery", "block:weather", "block:notifications", "block:text_size", "block:clock",
-            "block:media"), blockIds(all));
-        DockLayout home = DockLayoutDefaults.home(true, false, true);
-        Set<String> offered = new HashSet<>();
-        for (DockPickerCatalogue.Entry entry : of(DockPickerCatalogue.Group.BLOCKS, home)) offered.add(entry.id);
-        assertFalse(offered.contains("block:apps"));
-        assertFalse("the layout holds a strip", offered.contains("block:az"));
-        assertFalse(offered.contains("block:chip"));
-        assertFalse(offered.contains("block:marks"));
-        assertFalse(offered.contains("block:readings"));
-        assertFalse(offered.contains("block:status"));
-        assertFalse(offered.contains("block:cpu"));
-        // What the shipped Home does not hold is still offered.
-        assertEquals(new HashSet<>(java.util.Arrays.asList("block:gpu", "block:notifications", "block:text_size",
-            "block:clock", "block:battery", "block:media")), offered);
-        // Null reads as an empty layout.
-        assertEquals(all.size(), of(DockPickerCatalogue.Group.BLOCKS, null).size());
-    }
-
-    @Test
-    public void aBlockRemovedEarlierCanBeAddedBack() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
-        DockLayoutKind home = DockLayoutKind.HOME;
-        DockEdit.Result removed = DockEdit.remove(shipped, home, DockEdit.Spot.of(0, 0, 0));
-        assertTrue(removed.message(), removed.isOk());
-        DockLayout layout = removed.layouts().of(home);
-        assertTrue(has(of(DockPickerCatalogue.Group.BLOCKS, layout), "block:chip"));
-    }
-
-    @Test
-    public void theTwoFormsOpenAForm() {
-        List<DockPickerCatalogue.Entry> custom = of(DockPickerCatalogue.Group.CUSTOM, DockLayout.empty());
-        assertEquals(2, custom.size());
-        assertEquals(DockPickerCatalogue.FORM_TEXT, custom.get(0).id);
-        assertEquals(DockPickerCatalogue.FORM_APP, custom.get(1).id);
-        for (DockPickerCatalogue.Entry entry : custom) {
-            assertTrue(entry.opensForm());
-            assertNull(entry.button);
-            assertNull(entry.block);
+    public void appAndMacroOpenAForm() {
+        int forms = 0;
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(null, DockLayoutKind.HOME)) {
+            if (!entry.opensForm()) continue;
+            forms++;
+            assertEquals(DockPickerCatalogue.Group.CUSTOM, entry.group);
         }
+        assertEquals("Open app and Macro", 2, forms);
     }
 
     @Test
     public void idsAreUniqueAndEveryButtonEntryAddsCleanly() {
         Set<String> ids = new HashSet<>();
         DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), DockLayoutDefaults.terminal());
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.entries(layouts.of(DockLayoutKind.TERMINAL))) {
+        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(layouts.of(DockLayoutKind.TERMINAL),
+            DockLayoutKind.TERMINAL)) {
             assertTrue("duplicate " + entry.id, ids.add(entry.id));
             if (entry.button == null) continue;
-            DockLayouts withRow = DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0, com.termux.app.controlbar.dock.DockRow.Show.TYPING).layouts();
+            DockLayouts withRow = DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0, DockRow.Show.TYPING).layouts();
             assertNotNull(withRow);
             DockEdit.Result result = DockEdit.add(withRow, DockLayoutKind.TERMINAL, 1, 0, entry.button);
             assertTrue(entry.id + ": " + result.message(), result.isOk());
             assertFalse(DockLimits.check(result.layouts()).isProblem());
         }
-        assertTrue(EnumSet.allOf(DockPickerCatalogue.Group.class).size() == 6);
     }
 
     @Test
-    public void noRootRestartIsOffered() {
-        List<String> ids = java.util.Arrays.asList("device.restart", "device.restart_recovery",
-            "device.restart_bootloader", "wall.go", "wall.widgets");
-        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.entries(null, ids);
-        for (DockPickerCatalogue.Entry entry : all) {
-            assertFalse(entry.id, entry.id.startsWith("action:device."));
-        }
-        assertTrue(has(all, "action:wall.go"));
-    }
-
-    @Test
-    public void offersTextFieldAndNonBarActions() {
-        List<DockPickerCatalogue.Entry> plain = DockPickerCatalogue.entries(null);
-        assertTrue(has(plain, "field"));
-        for (DockPickerCatalogue.Entry entry : plain) {
-            if (entry.id.equals("field")) {
-                assertEquals(DockPickerCatalogue.Group.ACTIONS, entry.group);
-                assertEquals(DockAct.textField(), entry.button.tap());
-            }
-        }
-        List<String> ids = java.util.Arrays.asList("wall.go", DockAct.TOOL_ACTIONS.get(0), "wall.go");
-        List<DockPickerCatalogue.Entry> all = DockPickerCatalogue.entries(null, ids);
-        assertTrue(has(all, "action:wall.go"));
-        int count = 0;
-        for (DockPickerCatalogue.Entry entry : all) if (entry.id.equals("action:wall.go")) count++;
-        assertEquals(1, count);
-        count = 0;
-        for (DockPickerCatalogue.Entry entry : all) if (entry.id.equals("action:" + DockAct.TOOL_ACTIONS.get(0))) count++;
-        assertEquals(1, count);
-    }
-
-    private static List<String> blockIds(List<DockPickerCatalogue.Entry> entries) {
-        List<String> ids = new ArrayList<>();
-        for (DockPickerCatalogue.Entry entry : entries) if (entry.group == DockPickerCatalogue.Group.BLOCKS) ids.add(entry.id);
-        return ids;
-    }
-
-    @Test
-    public void anOldActionIdIsNotOfferedBesideItsSuccessor() {
-        List<String> tools = java.util.Arrays.asList("window.new_left", "window.new");
-        List<DockPickerCatalogue.Entry> entries = DockPickerCatalogue.entries(null, tools, DockLayoutKind.HOME);
-        assertTrue(has(entries, "action:window.new"));
-        assertFalse(has(entries, "action:window.new_left"));
+    public void aBlockIsAddableOnlyWhileTheLayoutHoldsNone() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        DockLayout home = shipped.of(DockLayoutKind.HOME);
+        assertFalse(DockPickerCatalogue.addable(home, DockLayoutKind.HOME, DockBlock.PLACE));
+        DockEdit.Result removed = DockEdit.remove(shipped, DockLayoutKind.HOME, DockEdit.Spot.of(0, 0, 0));
+        assertTrue(removed.message(), removed.isOk());
+        assertTrue(DockPickerCatalogue.addable(removed.layouts().of(DockLayoutKind.HOME), DockLayoutKind.HOME,
+            DockBlock.PLACE));
     }
 }
