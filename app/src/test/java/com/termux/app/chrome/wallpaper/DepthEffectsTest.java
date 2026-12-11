@@ -1677,15 +1677,16 @@ public class DepthEffectsTest {
             ThingIds.WALLPAPER, "Clock", () -> null));
     }
 
-    @Test public void theFaceChipsAreTheBoardsThree() {
-        assertEquals(3, WallpaperClockArt.CARD_FACES.length);
+    @Test public void theFaceChipsAreAllEightFaces() {
+        assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.values().length,
+            new java.util.HashSet<>(java.util.Arrays.asList(WallpaperClockArt.CARD_FACES)).size());
         List<View> all = new ArrayList<>();
         collect(clockCard(), all);
         int chips = 0;
         for (View v : all) {
             if (v instanceof android.widget.Button && !(v instanceof CompoundButton) && v.getTag() instanceof String) chips++;
         }
-        assertEquals(3, chips);
+        assertEquals(8, chips);
     }
 
     @Test public void sevenSwatchesIncludingFromThePhotoAreTheSameSize() {
