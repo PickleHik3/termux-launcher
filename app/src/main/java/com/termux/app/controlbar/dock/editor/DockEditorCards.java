@@ -87,9 +87,7 @@ public final class DockEditorCards {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
         for (int line : new int[] {R.string.dock_editor_help_select, R.string.dock_board_hint,
             R.string.dock_editor_help_group, R.string.dock_editor_help_divider, R.string.dock_editor_help_keyboard}) {
-            TextView sentence = DockEditorLook.sentence(context, context.getString(line));
-            sentence.setPadding(0, 0, 0, DockEditorLook.dp(context, 8));
-            column.addView(sentence);
+            column.addView(DockEditorLook.sentence(context, context.getString(line)));
         }
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
