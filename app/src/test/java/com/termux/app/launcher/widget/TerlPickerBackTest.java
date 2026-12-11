@@ -21,4 +21,13 @@ public class TerlPickerBackTest {
         assertFalse(WidgetPaneController.terlPickerHoldsBack(false, true, true));
         assertFalse(WidgetPaneController.terlPickerHoldsBack(true, false, true));
     }
+
+    @Test public void aWorkspaceCommittedInFrontPutsThePickerAway() {
+        assertTrue(WidgetPaneController.closesOnFrontCommitted(false, true));
+    }
+
+    @Test public void homeCommittedAgainLeavesThePickerUp() {
+        assertFalse(WidgetPaneController.closesOnFrontCommitted(true, true));
+        assertFalse(WidgetPaneController.closesOnFrontCommitted(false, false));
+    }
 }

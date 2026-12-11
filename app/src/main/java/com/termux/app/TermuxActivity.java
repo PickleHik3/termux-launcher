@@ -13994,12 +13994,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The App menu's Widgets: the picker opens on the Home page, as Home's own Add widget
             // opens it, listing only this app's widgets.
             @Override public boolean canOpenWidgets() {
-                return mWidgetPaneController != null && mPaneWallController != null;
+                return mWidgetPaneController != null && (mTilingDesktop != null || mPaneWallController != null);
             }
             @Override public void onOpenWidgets(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
-                if (mWidgetPaneController == null || mPaneWallController == null) return;
-                mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+                if (mWidgetPaneController == null) return;
+                // Under Terl Home is the desktop's place, brought forward over any Workspace (the
+                // picker would open hidden behind it); on v1 it is the wall's Home page.
+                if (mTilingDesktop != null) mTilingDesktop.home();
+                else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
+                else return;
                 mWidgetPaneController.openPicker(entry.appRef.packageName);
             }
         });
@@ -43858,7 +43862,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrontCommittedHome = home;
         // Home's widget picker belongs to Home: a Workspace in front puts it away, so nothing hidden
         // spends that Workspace's Back.
-        if (!home && mWidgetPaneController != null && mWidgetPaneController.isPickerOpen()) {
+        if (mWidgetPaneController != null && com.termux.app.launcher.widget.WidgetPaneController
+                .closesOnFrontCommitted(home, mWidgetPaneController.isPickerOpen())) {
             mWidgetPaneController.closePickerNow();
         }
         if (mInAppKeyboard == null) return;

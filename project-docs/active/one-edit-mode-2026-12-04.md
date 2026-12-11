@@ -113,7 +113,7 @@ The build must:
   sheet (`DockEditorSheet`, `DockPickerCatalogue`), Overview's add (`OverviewAddPolicy`: a Home page
   needs a hold today; in the sheet it is a tap like the rest). Opens on what fits the selection.
 - **Doors** open edit mode on a thing (a thing id replaces the `Card` enum): Home hold menu
-  (`HomeHoldMenu` ~41: Edit, Wallpaper | New terminal, Settings), widget long-press
+  (`HomeHoldMenu`: Edit, Add widget, Wallpaper | Float terminal, Settings), widget long-press
   (`WidgetPaneController.editWidgets` ~848), Settings › Arrange the Dock
   (`TermuxActivity.openDockEditor` ~16956), Overview's Edit (`StackOverview` ~438), search
   (`CommandPaletteTerlSet` ~255), `EditModeDoor`.
