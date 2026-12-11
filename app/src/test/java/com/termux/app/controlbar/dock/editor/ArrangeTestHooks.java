@@ -28,4 +28,10 @@ public final class ArrangeTestHooks {
         DockEditorController controller = things.controller();
         if (controller != null) controller.removeSelected();
     }
+
+    /** Puts {@code kind}'s layout on the board, as the head's Home | Terminal switch does. */
+    public static void chooseKind(@NonNull DockThings things, @NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
+        DockEditorController controller = things.controller();
+        if (controller != null) controller.chooseKind(kind);
+    }
 }

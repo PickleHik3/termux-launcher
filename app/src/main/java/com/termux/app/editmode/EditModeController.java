@@ -3069,11 +3069,7 @@ public final class EditModeController {
         if (id == null && !mTearingDown) id = placeThing();
         Thing chosen = mThings.find(id);
         if (id != null && chosen == null) return;
-        // A Dock row or item is worked on on the Layout tab's board, at full size; the Dock itself
-        // stands there while its card is on that tab; anything else leaves the board.
-        boolean dockThing = chosen != null && ThingIds.DOCK.equals(chosen.parentId);
-        boolean onLayout = board() != null && (dockThing
-            || (ThingIds.DOCK.equals(id) && mCardTab[Card.BAR.ordinal()] == DOCK_LAYOUT_TAB));
+        boolean onLayout = board() != null && standsOnBoard(chosen, mCardTab[Card.BAR.ordinal()]);
         if (onLayout) {
             mCardTab[Card.BAR.ordinal()] = DOCK_LAYOUT_TAB;
             beginArrange();
@@ -3194,7 +3190,6 @@ public final class EditModeController {
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
     /** The head's title (prototype 4's 17 px) and the Home | Terminal switch's width (170 px), sp and dp. */
-    private static final int LAYOUT_SWITCH_DP = 189;
     /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
     private static final int BOARD_LINE_SP = 12;
     private static final int BOARD_STEP_DP = 24;
@@ -3257,6 +3252,18 @@ public final class EditModeController {
 
     /** The Dock card's Layout tab. */
     private static final int DOCK_LAYOUT_TAB = 1;
+
+    /**
+     * Whether picking {@code chosen} stands the Layout tab's board: a Dock row or item, worked on at
+     * full size, always; the Dock itself while its card is on Layout ({@code dockTab}); anything else
+     * leaves it. In Arrange the Dock's own parent reads as the Dock ({@link #placeThing}), so the Dock
+     * is told apart by its id, never by its parent.
+     */
+    static boolean standsOnBoard(@Nullable Thing chosen, int dockTab) {
+        if (chosen == null) return false;
+        if (ThingIds.DOCK.equals(chosen.id)) return dockTab == DOCK_LAYOUT_TAB;
+        return ThingIds.DOCK.equals(chosen.parentId);
+    }
 
     /** Arrange's pose for the Dock as it is laid out now, or null while it has no rect (a rail). */
     @Nullable
@@ -3593,9 +3600,12 @@ public final class EditModeController {
                 if (index == 0) showPlace(EditPlaces.HOME);
                 else showWorkspace();
             });
-            head.addView(layouts.row(), new LinearLayout.LayoutParams(dp(LAYOUT_SWITCH_DP),
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+            // The switch takes the room the glyphs leave (its labels shrink to fit), so the head holds
+            // every glyph whole whether the link shows or not.
+            head.addView(layouts.row(), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             mLayoutSwitch = layouts;
+        } else {
+            head.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
         }
         com.termux.app.surfaces.EditSurfaceLook.StageLook stage =
             com.termux.app.surfaces.EditSurfaceLook.stageLook(context);
@@ -3603,8 +3613,6 @@ public final class EditModeController {
         int[] tools = {DockBoard.TOOL_GROUP, DockBoard.TOOL_DIVIDER};
         int[] glyphs = {R.drawable.ic_dk_group, R.drawable.ic_dk_divider};
         int[] names = {R.string.dock_board_group, R.string.dock_board_divider};
-        View space = new View(context);
-        head.addView(space, new LinearLayout.LayoutParams(0, 1, 1f));
         for (int i = 0; i < tools.length; i++) {
             int tool = tools[i];
             EditGlyphButton button = new EditGlyphButton(context, glyphs[i], stage.ink, stage.accent, stage.onAccent);

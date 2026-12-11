@@ -863,6 +863,19 @@ public class MiniatureShellTest {
         assertTrue(controller.isArranging());
     }
 
+    /** The Dock itself, whose parent reads as the Dock in Arrange, leaves the board on Appearance; its rows and items never do. */
+    @Test public void theDockStandsTheBoardOnlyOnItsLayoutTab() {
+        Thing dockInArrange = new Thing(ThingIds.DOCK, ThingIds.DOCK, ThingIds.DOCK, "Dock", () -> null);
+        Thing dockAtRest = new Thing(ThingIds.DOCK, ThingIds.DOCK, ThingIds.HOME, "Dock", () -> null);
+        Thing item = new Thing("dock:0.0.0", "dock-item", ThingIds.DOCK, "Esc", () -> null);
+        assertFalse(EditModeController.standsOnBoard(dockInArrange, 0));
+        assertTrue(EditModeController.standsOnBoard(dockInArrange, 1));
+        assertFalse(EditModeController.standsOnBoard(dockAtRest, 0));
+        assertTrue(EditModeController.standsOnBoard(dockAtRest, 1));
+        assertTrue(EditModeController.standsOnBoard(item, 0));
+        assertFalse(EditModeController.standsOnBoard(null, 1));
+    }
+
     /** A press on a Dock item selects it; a second press on it, through the touch target, opens its card. */
     @Test public void aSecondPressOnTheSelectedDockItemOpensItsCard() {
         FakeBoard board = arrange();
