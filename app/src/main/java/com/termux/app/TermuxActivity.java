@@ -5164,7 +5164,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.look.TerlGlass.Worn homeFloatWindowsLook() {
         if (!isTerlDesktopOn() || mChrome == null) return null;
-        return com.termux.app.look.TerlGlass.resolveFloat(terlLooks(), wallpaperStillPossible());
+        // Its Opacity is its tint over whatever picture it holds, so it takes no no-picture cover
+        // here: one that did would wear 94% over a Live picture or a frame too.
+        return com.termux.app.look.TerlGlass.resolveFloat(terlLooks());
     }
 
     /**
@@ -28482,6 +28484,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void applyHomeWallpaperInPlace(boolean photo) {
         if (isFinishing() || isDestroyed()) return;
         refreshWallpaperPicture();
+        // The launcher's own picture needs no read from Android: a refusal of the system's ends.
+        if (appOnlyWallpaperOnScreen()) setWallpaperStillRefused(false);
         if (appOnlyWallpaperOnScreen()) {
             // A picture Android never got brings no colours callback: the glass and the
             // self-drawn backdrop are moved to it here.

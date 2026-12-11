@@ -329,17 +329,6 @@ public class TerlGlassTest {
         assertEquals(true, TerlGlass.coversWithoutLive(TerlSurface.SHEETS, true, true));
     }
 
-    @Test
-    public void aFloatWithNoStillToBeHadWearsTheCover() {
-        store.pick(TerlLooks.PRISM, true);
-        TerlGlass.Worn covered = TerlGlass.resolveFloat(store, false);
-        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, covered.opacityPercent);
-        assertEquals(TerlGlass.RAISED_BLUR_DP, covered.blurDp);
-        TerlGlass.Worn baking = TerlGlass.resolveFloat(store, true);
-        assertEquals(4, baking.opacityPercent);
-        assertEquals(TerlGlass.resolveFloat(store).opacityPercent, baking.opacityPercent);
-    }
-
     /** The A-Z pull tab and its letters' sheet stand over text: their floor is the element fill. */
     @Test
     public void theAzTabsFloorIsTheElementFill() {

@@ -266,23 +266,11 @@ public final class TerlGlass {
      */
     @NonNull
     public static Worn resolveFloat(@NonNull TerlLookStore look) {
-        return resolveFloat(look, true);
-    }
-
-    /**
-     * {@link #resolveFloat(TerlLookStore)} where {@code stillPossible} says whether a stored frame
-     * can be made at all: where none can, a Float has no picture to blur what is beneath with, so
-     * its Opacity is the cover ({@link #coversWithoutLive}). What the pane-controller Home floats
-     * wear, which paint from the stored frame only.
-     */
-    @NonNull
-    public static Worn resolveFloat(@NonNull TerlLookStore look, boolean stillPossible) {
         Worn w = resolve(TerlSurface.WINDOWS, look);
-        int blur = look.holdsOwn(TerlSurface.WINDOWS, TerlProperty.BLUR) ? w.blurDp
-            : raisedBlurDp(w.blurDp, w.opacityPercent);
-        int opacity = fillWithoutLivePercent(!stillPossible, false, blur, w.opacityPercent);
-        if (blur == w.blurDp && opacity == w.opacityPercent) return w;
-        return new Worn(opacity, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
+        if (look.holdsOwn(TerlSurface.WINDOWS, TerlProperty.BLUR)) return w;
+        int blur = raisedBlurDp(w.blurDp, w.opacityPercent);
+        if (blur == w.blurDp) return w;
+        return new Worn(w.opacityPercent, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
             w.cornersDp, w.rim);
     }
 
