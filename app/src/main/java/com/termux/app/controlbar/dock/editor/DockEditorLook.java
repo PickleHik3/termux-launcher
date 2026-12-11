@@ -164,6 +164,17 @@ final class DockEditorLook {
         return view;
     }
 
+    /** A run of a card's rows, each its own capsule as edit mode's cards have them: rows go into what this returns. */
+    @NonNull
+    static LinearLayout capsuleRows(@NonNull Context context, @NonNull LinearLayout column) {
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        column.addView(rows, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        com.termux.app.editmode.RowCapsules.dress(rows);
+        return rows;
+    }
+
     /** A sentence in a card: wraps. */
     @NonNull
     static TextView sentence(@NonNull Context context, @NonNull CharSequence words) {

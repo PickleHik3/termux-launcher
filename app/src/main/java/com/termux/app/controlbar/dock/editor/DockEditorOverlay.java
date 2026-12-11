@@ -1138,7 +1138,8 @@ final class DockEditorOverlay extends View {
     boolean bracketHit(float x, float y) {
         if (!mBoard || !mHasSingle) return false;
         boolean rtl = mGestures.rtl();
-        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+            BRACKET_ARM_DP * mDensity, rtl, mVertex);
         float scale = mBoardMatrix.mapRadius(1f);
         float hit = CORNER_HIT_DP * mDensity / (scale > 0f ? scale : 1f);
         return ArrangeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
@@ -1147,7 +1148,8 @@ final class DockEditorOverlay extends View {
     /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
     private void drawBracket(@NonNull Canvas canvas) {
         boolean rtl = mGestures.rtl();
-        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity, rtl, mVertex);
+        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+            BRACKET_ARM_DP * mDensity, rtl, mVertex);
         float arm = BRACKET_ARM_DP * mDensity;
         float x = mVertex[0];
         float y = mVertex[1];

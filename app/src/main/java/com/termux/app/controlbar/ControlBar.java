@@ -902,6 +902,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setAzRow(@Nullable View row) {
         mAzRow = row;
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
+        mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
+            ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);
         syncAzRow();
     }
 

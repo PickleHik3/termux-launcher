@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -15,6 +16,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
@@ -1392,6 +1394,29 @@ public class DockEditorControllerTest {
         screen.onCloseCard = () -> controller.setLabel(a, "typed");
         controller.close();
         assertEquals("typed", stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0).button().label());
+    }
+
+    /**
+     * With every Dock row full the A-Z found no room, and the board said it cannot stand on top
+     * (pong 2026-12-11): the top row is only the last resort, so the Dock rows' refusal is said.
+     */
+    @Test
+    public void anAzWithEveryRowFullSaysThereIsNoRoomNotThatItCannotStandOnTop() {
+        DockItem[] full = new DockItem[DockLayout.UNITS / C];
+        for (int i = 0; i < full.length; i++) full[i] = key("k" + i, i);
+        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, false);
+        stored = DockLayouts.linked(DockLayout.of(Arrays.asList(
+            row(DockRow.Show.TOP, false), row(DockRow.Show.ALWAYS, false, full))),
+            shipped.of(DockLayoutKind.TERMINAL));
+        DockLayouts before = stored;
+        controller.open();
+        controller.chooseKind(DockLayoutKind.HOME);
+        controller.setBoard(true);
+        controller.picked(entry("block:" + DockBlock.AZ.id()));
+        assertEquals(before, stored);
+        String said = screen.notices.get(screen.notices.size() - 1);
+        assertNotEquals(DockEdit.AZ_NOT_ON_TOP, said);
+        assertEquals("the Dock row's refusal: no room", com.termux.app.controlbar.dock.DockRefusal.NO_ROOM.english, said);
     }
 
     private DockPickerCatalogue.Entry entry(@NonNull String id) {

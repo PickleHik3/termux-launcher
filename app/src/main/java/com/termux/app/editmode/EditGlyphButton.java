@@ -34,6 +34,7 @@ final class EditGlyphButton extends FrameLayout {
     private int mAccent;
     private int mOnAccent;
     private int mFace;
+    @DrawableRes private int mGlyphRes;
     /** The colour the disc is filled with now (0: none, a ring), for tests. */
     private int mShownFill;
 
@@ -50,6 +51,7 @@ final class EditGlyphButton extends FrameLayout {
         setPadding(gap, gap, gap, gap);
         mGlyph = new ImageView(context);
         mGlyph.setImageResource(glyph);
+        mGlyphRes = glyph;
         mGlyph.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         int pad = px(8);
         mGlyph.setPadding(pad, pad, pad, pad);
@@ -84,6 +86,19 @@ final class EditGlyphButton extends FrameLayout {
 
     /** The share of the button's side a rounded square's corner takes (the preview buttons'). */
     static final float SQUARE_CORNER_SHARE = 11f / 34f;
+
+    /** Shows {@code glyph}, for a button whose glyph says its state; the same glyph again changes nothing. */
+    void glyph(@DrawableRes int glyph) {
+        if (glyph == mGlyphRes) return;
+        mGlyphRes = glyph;
+        mGlyph.setImageResource(glyph);
+    }
+
+    /** The glyph shown now, for tests. */
+    @DrawableRes
+    int glyphRes() {
+        return mGlyphRes;
+    }
 
     /** A rounded square instead of a circle: the preview buttons beside the miniature. */
     void square() {

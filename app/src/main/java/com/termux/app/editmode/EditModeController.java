@@ -3509,7 +3509,11 @@ public final class EditModeController {
             showLink(link, state != DockBoard.LINK_NONE);
             lightPreview(link, state == DockBoard.LINK_ON);
         }
-        if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
+        if (mTypingButton != null) {
+            lightPreview(mTypingButton, board.typingShown());
+            // Held, the Dock stays put with the keyboard: the glyph says so, not only the notice.
+            mTypingButton.glyph(board.steady() ? R.drawable.ic_ms_keyboard_lock : R.drawable.ic_ms_keyboard);
+        }
         if (mToolButtons[0] != null) lightPreview(mToolButtons[0], board.tool() == DockBoard.TOOL_GROUP);
         if (mToolButtons[1] != null) lightPreview(mToolButtons[1], board.tool() == DockBoard.TOOL_DIVIDER);
         refreshStripHint();
@@ -4740,6 +4744,7 @@ public final class EditModeController {
                 mAtWindow[1] + overlay.getHeight());
         }
         mIme = ime;
+        mCardWholePx = ime > 0 ? focusedCardWholePx(overlay) : 0;
         // Every view stands where the pose comes to rest; a glide carries them there by translation
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
@@ -4780,7 +4785,7 @@ public final class EditModeController {
             // The crop frames the picture the miniature shows: it stands on the miniature.
             setFrame(under, pose.left, pose.top, -1, pose.bottom - pose.top, pose.right - pose.left);
         }
-        int cardTop = pose.cardTop(room, ime);
+        int cardTop = pose.cardTop(room, ime, mCardWholePx);
         if (mMeter != null && mMeter.getVisibility() == View.VISIBLE) {
             // Above the sheet, so it never moves a slider under the finger.
             int above = overlay.getHeight() - cardTop + gap / 2;
@@ -4848,8 +4853,8 @@ public final class EditModeController {
             under.setTranslationY(top - to.top);
         }
         int ime = mIme;
-        int fromTop = from.cardTop(room, ime);
-        int toTop = to.cardTop(room, ime);
+        int fromTop = from.cardTop(room, ime, mCardWholePx);
+        int toTop = to.cardTop(room, ime, mCardWholePx);
         int cardBottom = to.cardBottom(room, ime);
         // While a lowering sheet glides the card keeps the taller height it leaves, so no gap opens
         // under it; at rest it has its own.
@@ -4944,6 +4949,38 @@ public final class EditModeController {
         FrameLayout overlay = mOverlay;
         if (overlay != null) overlay.post(this::place);
     }
+
+    /**
+     * The whole height of the card holding the focused field, px, for {@link
+     * MiniatureGeometry.Pose#cardTop(MiniatureGeometry.Room, int, int)}; 0 when no field in a card
+     * has focus. The card's chrome around its scroll plus everything the scroll holds; not the
+     * scroll's bottom padding, which keeps the navigation bar clear at rest and none above a keyboard.
+     */
+    private int focusedCardWholePx(@NonNull FrameLayout overlay) {
+        View focus = overlay.findFocus();
+        if (!(focus instanceof android.widget.EditText)) return 0;
+        View card = focus;
+        while (card.getParent() instanceof View && card.getParent() != overlay) card = (View) card.getParent();
+        if (card.getParent() != overlay) return 0;
+        ScrollView scroll = firstScroll(card);
+        if (scroll == null || scroll.getChildCount() == 0) return 0;
+        return card.getHeight() - scroll.getHeight() + scroll.getPaddingTop() + scroll.getChildAt(0).getHeight();
+    }
+
+    @Nullable
+    private static ScrollView firstScroll(@NonNull View view) {
+        if (view instanceof ScrollView) return (ScrollView) view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            ScrollView found = firstScroll(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** {@link #focusedCardWholePx} as {@link #place} last read it; {@link #stand} reads the same. */
+    private int mCardWholePx;
 
     /** The system keyboard's reach up from the window's bottom, px; 0 while it is down. */
     private int mImeBottomPx;

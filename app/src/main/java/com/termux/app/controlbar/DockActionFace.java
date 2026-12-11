@@ -80,6 +80,10 @@ final class DockActionFace {
                                    @NonNull String chosen) {
         switch (listed.value) {
             case LAYOUT:
+                // The launcher's own layout by its short name: the settings list's long one names a file.
+                if (com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.LAYOUT_MAIN.equals(chosen)) {
+                    return context.getString(com.termux.R.string.settings_keyboard_layout_main_short);
+                }
                 return com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.labelFor(context.getResources(), chosen);
             case FORM:
                 switch (chosen) {

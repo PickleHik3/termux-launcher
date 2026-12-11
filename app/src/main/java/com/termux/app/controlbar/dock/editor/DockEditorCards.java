@@ -87,9 +87,7 @@ public final class DockEditorCards {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
         for (int line : new int[] {R.string.dock_editor_help_select, R.string.dock_board_hint,
             R.string.dock_editor_help_group, R.string.dock_editor_help_divider, R.string.dock_editor_help_keyboard}) {
-            TextView sentence = DockEditorLook.sentence(context, context.getString(line));
-            sentence.setPadding(0, 0, 0, DockEditorLook.dp(context, 8));
-            column.addView(sentence);
+            column.addView(DockEditorLook.sentence(context, context.getString(line)));
         }
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -189,7 +187,8 @@ public final class DockEditorCards {
             // A layout no longer in the keyboard's list still shows, chosen, until another is picked.
             if (chosen != null && !values.contains(chosen)) values.add(chosen);
         }
-        boolean segment = values.size() <= 3;
+        // A lone choice is a plain chip at its own width: a segment of one squeezes its name.
+        boolean segment = values.size() > 1 && values.size() <= 3;
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(
             valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM
                 ? R.string.dock_editor_value_form : R.string.dock_editor_value_layout), segment);
@@ -454,12 +453,13 @@ public final class DockEditorCards {
     private static void textCard(@NonNull Context context, @NonNull ViewGroup holder,
                                  @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_text));
-        LinearLayout textRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_text), false);
+        LinearLayout rows = DockEditorLook.capsuleRows(context, column);
+        LinearLayout textRow = DockEditorLook.row(context, rows, context.getString(R.string.dock_editor_text), false);
         EditText text = DockEditorLook.field(context, null, null);
         imeOnFocus(text, apps);
         textRow.addView(text);
         boolean[] enter = {false};
-        LinearLayout enterRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_ends_enter), true);
+        LinearLayout enterRow = DockEditorLook.row(context, rows, context.getString(R.string.dock_editor_ends_enter), true);
         TextView[] chips = new TextView[2];
         Runnable dress = () -> {
             DockEditorLook.dressChip(chips[0], !enter[0]);
@@ -469,7 +469,7 @@ public final class DockEditorCards {
             v -> { enter[0] = false; dress.run(); });
         chips[1] = DockEditorLook.chip(context, enterRow, context.getString(R.string.dock_editor_on), false,
             v -> { enter[0] = true; dress.run(); });
-        LinearLayout labelRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        LinearLayout labelRow = DockEditorLook.row(context, rows, context.getString(R.string.dock_editor_label), false);
         EditText label = DockEditorLook.field(context, null, null);
         imeOnFocus(label, apps);
         labelRow.addView(label);
@@ -484,12 +484,13 @@ public final class DockEditorCards {
                                         @NonNull DockEditorController controller, @NonNull DockEditorApps apps) {
         LinearLayout column = DockEditorLook.card(context, holder,
             context.getString(R.string.dock_editor_card_combination));
-        LinearLayout keysRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_keys), false);
+        LinearLayout rows = DockEditorLook.capsuleRows(context, column);
+        LinearLayout keysRow = DockEditorLook.row(context, rows, context.getString(R.string.dock_editor_keys), false);
         EditText keys = DockEditorLook.field(context, null, context.getString(R.string.dock_editor_keys_hint));
         keys.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         imeOnFocus(keys, apps);
         keysRow.addView(keys);
-        LinearLayout labelRow = DockEditorLook.row(context, column, context.getString(R.string.dock_editor_label), false);
+        LinearLayout labelRow = DockEditorLook.row(context, rows, context.getString(R.string.dock_editor_label), false);
         EditText label = DockEditorLook.field(context, null, null);
         imeOnFocus(label, apps);
         labelRow.addView(label);

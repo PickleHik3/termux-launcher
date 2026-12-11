@@ -152,6 +152,26 @@ public class ControlBarEditorStageTest {
         }
     }
 
+    /**
+     * Pins in the top row drew page dashes on the board that the live top row does not (pong
+     * 2026-12-11): on the board the top row's deck is one line, one page, as in the top spot.
+     */
+    @Test public void theBoardsTopRowPinsAreOneLineAsTheLiveTopRowsAre() {
+        DockLayout home = DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.TOP, false,
+                java.util.Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS))),
+            keys("esc", "tab")));
+        front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertTrue(view.staged());
+        assertTrue("the top row's deck is one line on the board", view.mDeck.oneLine);
+        assertEquals(1, view.mDeck.pages);
+        stage.clear();
+        stage.setBoard(false);
+    }
+
     /** A tall group is one plate from its first line's cap to its last line's, and a divider a rule between two cells. */
     @Test public void aTallGroupIsOnePlateAndADividerARule() {
         DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
@@ -227,6 +247,35 @@ public class ControlBarEditorStageTest {
         List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
         rows.add(1, keys("esc", "tab"));
         return DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows), DockLayoutDefaults.terminal());
+    }
+
+    /**
+     * The board drew a 3-cell A-Z as A·G·M·S·Z, the alphabet alone, beside a Dock reading ☆A·F·L·R·#
+     * (pong 2026-12-11): it draws the item's own glyphs, the pinned-apps mark first.
+     */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void theBoardDrawsTheAzItemsOwnGlyphsThePinnedMarkFirst() {
+        List<DockRow> rows = new ArrayList<>(shipped.of(DockLayoutKind.HOME).rows());
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
+            java.util.Collections.singletonList(DockItem.block(DockBlock.AZ, 0, 3 * C))));
+        front(Place.home(0), DockLayouts.linked(shipped.of(DockLayoutKind.HOME).withRows(rows),
+            DockLayoutDefaults.terminal()));
+        bar.setAzRow(new com.termux.app.AzScrubRowView(activity));
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        StringBuilder drawn = new StringBuilder();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+            388, Math.max(1, view.getHeight()), android.graphics.Bitmap.Config.ARGB_8888)) {
+            @Override public void drawText(@NonNull char[] text, int index, int count, float x, float y,
+                                           @NonNull android.graphics.Paint paint) {
+                drawn.append(text, index, count);
+                super.drawText(text, index, count, x, y, paint);
+            }
+        };
+        view.draw(canvas);
+        String letters = drawn.toString();
+        assertTrue("the pinned-apps mark leads: " + letters, letters.startsWith("\u2606"));
+        assertTrue("the # stands at the end: " + letters, letters.endsWith("#"));
     }
 
     /** Full screen hides the Dock; staged it is visible, and clearing puts the hidden state back. */
