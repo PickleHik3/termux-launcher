@@ -23,8 +23,10 @@ public class TerlGlassTest {
                 int opacity = store.global(TerlProperty.OPACITY);
                 opacity = TerlGlass.readableOpacityPercent(surface, opacity, store.floorShare());
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
-                assertEquals(id + " " + surface, store.global(TerlProperty.BLUR), worn.blurDp);
-                assertEquals(TerlBlurStops.grainPercent(worn.blurDp), worn.grainPercent);
+                int blur = store.global(TerlProperty.BLUR);
+                if (TerlGlass.isRaised(surface)) blur = TerlGlass.raisedBlurDp(blur, opacity);
+                assertEquals(id + " " + surface, blur, worn.blurDp);
+                assertEquals(TerlBlurStops.grainPercent(store.global(TerlProperty.BLUR)), worn.grainPercent);
                 assertEquals(store.cornerRadiusDp(), worn.cornersDp);
                 assertEquals(true, worn.rim);
             }
@@ -98,11 +100,13 @@ public class TerlGlassTest {
             for (TerlSurface surface : TerlSurface.values()) {
                 TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
-                assertEquals(id + " " + surface, blur, worn.blurDp);
+                // The raised ones blur what is beneath them; opacity is the Look's on every one.
+                assertEquals(id + " " + surface, TerlGlass.isRaised(surface)
+                    ? TerlGlass.RAISED_BLUR_DP : blur, worn.blurDp);
             }
             TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
             assertEquals(id + " drawer", opacity, drawer.opacityPercent);
-            assertEquals(id + " drawer", blur, drawer.blurDp);
+            assertEquals(id + " drawer", TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
         }
     }
 
@@ -215,7 +219,89 @@ public class TerlGlassTest {
         assertEquals(TerlGlass.FLOOR_BLUR_DP, edit.blurDp);
         TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
         assertEquals(4, drawer.opacityPercent);
-        assertEquals(0, drawer.blurDp);
+        assertEquals(TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
+    }
+
+    // ---- raised surfaces: nothing beneath reads into what stands over it (2026-12-11) --------
+
+    @Test
+    public void theRaisedBlurIsTheTintStop() {
+        assertEquals(12, TerlGlass.RAISED_BLUR_DP);
+        assertEquals(TerlGlass.RAISED_BLUR_DP, TerlBlurStops.snap(TerlGlass.RAISED_BLUR_DP));
+    }
+
+    /** The palette grew in Prism's bar glass, 4% and no blur, over the Home widgets' text. */
+    @Test
+    public void everyRaisedSurfaceBlursWhatIsBeneathItInEveryShippedLook() {
+        for (String id : SHIPPED) {
+            store.pick(id, true);
+            int lookBlur = store.global(TerlProperty.BLUR);
+            for (TerlSurface surface : new TerlSurface[] {TerlSurface.CONTROL_BAR, TerlSurface.KEYBOARD,
+                    TerlSurface.SHEETS}) {
+                TerlGlass.Worn worn = TerlGlass.resolve(surface, store);
+                assertEquals(id + " " + surface, Math.max(lookBlur, TerlGlass.RAISED_BLUR_DP), worn.blurDp);
+                assertEquals(id + " " + surface + " samples what is beneath", true,
+                    SheetGlass.samplesBackdrop(worn.blurDp, worn.opacityPercent));
+            }
+            TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+            assertEquals(id + " drawer", true, drawer.blurDp >= TerlGlass.RAISED_BLUR_DP);
+            TerlGlass.Worn floating = TerlGlass.resolveFloat(store);
+            assertEquals(id + " Float", Math.max(lookBlur, TerlGlass.RAISED_BLUR_DP), floating.blurDp);
+            assertEquals(id + " Float", TerlGlass.resolve(TerlSurface.WINDOWS, store).opacityPercent,
+                floating.opacityPercent);
+        }
+    }
+
+    @Test
+    public void theContentLayerWearsTheLookAsItIs() {
+        store.pick(TerlLooks.PRISM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
+        assertEquals(0, TerlGlass.global(store).blurDp);
+        store.pick(TerlLooks.CLEAR, true);
+        assertEquals(7, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(7, TerlGlass.resolve(TerlSurface.WINDOWS, store).blurDp);
+    }
+
+    @Test
+    public void aRaisedBlurKeepsTheLooksGrain() {
+        store.pick(TerlLooks.PRISM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.SHEETS, store).grainPercent);
+        assertEquals(0, TerlGlass.resolveFloat(store).grainPercent);
+        assertEquals(0, TerlGlass.resolveFloored(store).grainPercent);
+        store.pick(TerlLooks.CLEAR, true);
+        assertEquals(TerlBlurStops.grainPercent(7), TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).grainPercent);
+    }
+
+    @Test
+    public void anOwnBlurIsWornAsSetEvenOnARaisedSurface() {
+        store.pick(TerlLooks.FROSTED, true);
+        store.setOwn(TerlSurface.CONTROL_BAR, TerlProperty.BLUR, 0);
+        store.setOwn(TerlSurface.KEYBOARD, TerlProperty.BLUR, 0);
+        store.setOwn(TerlSurface.WINDOWS, TerlProperty.BLUR, 0);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.KEYBOARD, store).blurDp);
+        assertEquals(0, TerlGlass.resolveFloat(store).blurDp);
+    }
+
+    @Test
+    public void anOpaqueRaisedSurfaceNeedsNoPicture() {
+        store.setCustomValue(TerlProperty.OPACITY, 100);
+        store.setCustomValue(TerlProperty.BLUR, 0);
+        store.pick(TerlLookStore.CUSTOM, true);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.SHEETS, store).blurDp);
+        assertEquals(0, TerlGlass.resolve(TerlSurface.CONTROL_BAR, store).blurDp);
+        assertEquals(0, TerlGlass.resolveFloat(store).blurDp);
+        assertEquals(0, TerlGlass.raisedBlurDp(0, 100));
+        assertEquals(TerlGlass.RAISED_BLUR_DP, TerlGlass.raisedBlurDp(0, 99));
+        assertEquals(25, TerlGlass.raisedBlurDp(25, 10));
+    }
+
+    @Test
+    public void aFlatElementOverTextIsAFill() {
+        assertEquals(85f, TerlGlass.elementFillPercent(4f), 0f);
+        assertEquals(85f, TerlGlass.elementFillPercent(60f), 0f);
+        assertEquals(92f, TerlGlass.elementFillPercent(92f), 0f);
     }
 
     @Test

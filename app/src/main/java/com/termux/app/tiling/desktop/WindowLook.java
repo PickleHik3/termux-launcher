@@ -42,6 +42,12 @@ public final class WindowLook {
         default int glassBlurDp() { return 0; }
 
         /**
+         * A Float's Blur in dp: the windows' raised, as a Float stands over tiles, widgets and
+         * other Floats ({@code TerlGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
+         */
+        default int floatGlassBlurDp() { return glassBlurDp(); }
+
+        /**
          * The glass window {@code windowId}'s ground wears at {@code tintPercent} of tint: Live
          * through the glass service (live window residency), the stored frame at the same strength
          * on the parity route, the recorder's layers on the effect route; {@code floating} for a
@@ -135,7 +141,7 @@ public final class WindowLook {
      */
     @NonNull
     public static String fingerprint(@NonNull Source look) {
-        return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.rimOn() + "/"
+        return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
             + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration();
     }

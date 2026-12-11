@@ -114,3 +114,17 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   windows' contrast floor. Frosted, Tinted, Solid and Custom wear them whole; Clear and Prism
   wear none, so their transparency reaches every surface, not only the Home widgets. Edit mode's
   own surfaces and the first-run tip card keep their floor in every Look.
+
+- 2026-12-11 (amended again, Terl): surfaces stack in two tiers. The content layer (the Home
+  widgets, the tiled windows) wears the Look as it is. A raised surface, one that stands over the
+  content layer or over another raised one (the control bar, whose glass the palette grows in,
+  with its pills and peek card; the keyboard; every sheet, menu and card in the sheets layer; the
+  Floats), wears at least the Tint stop's Blur (12 dp) in every Look, so what is beneath it reads
+  as colour, never as text under its own. Its Opacity, Tint and Grain stay the Look's, so Clear
+  and Prism keep their thin tint and Prism its bend. A raised surface wears that Blur from its
+  first frame wherever it stands, so its glass never changes while it opens, grows or moves. An
+  own Blur set on the bar, the keyboard or the windows is worn as set, and an opaque surface needs
+  no picture. Flat elements with no picture of their own that stand over text (the rename chip,
+  the scrollback find strip) are fills of at least 85%. Research and alternatives:
+  `docs/research/glass-layering-inventory-2026-12-11.md`,
+  `docs/research/stacked-glass-guidance-2026-12-11.md`.

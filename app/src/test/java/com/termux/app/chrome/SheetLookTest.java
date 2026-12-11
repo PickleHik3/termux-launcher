@@ -77,7 +77,9 @@ public class SheetLookTest {
             terl.pick(id, true);
             SheetLook.Look drawer = SheetLook.drawer(terl, v1);
             assertEquals(id, terl.global(TerlProperty.OPACITY), drawer.opacityPercent);
-            assertEquals(id, terl.global(TerlProperty.BLUR), drawer.blurDp);
+            // Their tint, at a raised surface's Blur: Home's widgets never read through its labels.
+            assertEquals(id, com.termux.app.look.TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
+            assertEquals(id, com.termux.app.look.TerlGlass.RAISED_BLUR_DP, SheetLook.sheets(terl, v1).blurDp);
             assertEquals(id, terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
         }
     }

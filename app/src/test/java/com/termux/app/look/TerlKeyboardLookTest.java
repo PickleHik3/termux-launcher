@@ -60,6 +60,18 @@ public class TerlKeyboardLookTest {
         assertEquals(12, look.opacityPercent(71));
     }
 
+    /** A Floating card stands over windows: under a Look with little or no Blur it still hides them. */
+    @Test
+    public void underPrismAndClearTheKeyboardIsRaisedAndKeepsTheLooksGrain() {
+        on = true;
+        for (String id : new String[] {TerlLooks.PRISM, TerlLooks.CLEAR}) {
+            store.pick(id, true);
+            assertEquals(id, TerlGlass.RAISED_BLUR_DP, look.blurDp(18));
+            assertEquals(id, TerlBlurStops.grainPercent(store.global(TerlProperty.BLUR)), look.grainPercent(18));
+            assertEquals(id, TerlGlass.resolve(TerlSurface.KEYBOARD, store).blurDp, look.blurDp(18));
+        }
+    }
+
     @Test
     public void switchedOnWithNoOwnValueTheKeyboardWearsGlobal() {
         on = true;

@@ -137,7 +137,9 @@ public class ElevatedGlassTest {
             new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
         ElementGlass raised = ElevatedGlass.ofTerl(material, sheets);
         org.junit.Assert.assertEquals(ElevatedGlass.opacityPercent(sheets.opacityPercent), raised.opacityPercent);
-        org.junit.Assert.assertEquals("blur off stays off", 0, raised.blurDp);
+        // A sheet under Prism is raised (it blurs at the Tint stop), so the popup over it blurs more.
+        org.junit.Assert.assertEquals(com.termux.app.look.TerlGlass.RAISED_BLUR_DP, sheets.blurDp);
+        org.junit.Assert.assertEquals(ElevatedGlass.blurDp(sheets.blurDp), raised.blurDp);
         org.junit.Assert.assertEquals(ElevatedGlass.grainPercent(sheets.grainPercent), raised.grainPercent);
     }
 }

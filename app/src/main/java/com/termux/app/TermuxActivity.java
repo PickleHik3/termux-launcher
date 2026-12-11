@@ -5150,11 +5150,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             | (resolveTerminalSurfaceColor() & 0x00FFFFFF);
     }
 
-    /** The Windows surface's numbers a Home float wears: null with Terl off, or before the chrome is up. */
+    /**
+     * The numbers a Home float wears: the Windows surface's raised as a Float's ({@link
+     * com.termux.app.look.TerlGlass#resolveFloat}); null with Terl off, or before the chrome is up.
+     */
     @Nullable
     private com.termux.app.look.TerlGlass.Worn homeFloatWindowsLook() {
         if (!isTerlDesktopOn() || mChrome == null) return null;
-        return com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terlLooks());
+        return com.termux.app.look.TerlGlass.resolveFloat(terlLooks());
     }
 
     /**
@@ -25234,10 +25237,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // what is behind it; this strip is read alongside the transcript it is searching, and the
             // row of matches directly above it has to stay legible through the glass.
             if (isTerlDesktopOn()) {
-                // Under Terl the bar's own glass, as the worn Look dresses the control bar.
+                // Under Terl the bar's tint, as the worn Look dresses the control bar, as a fill: the
+                // strip stands over the transcript's last line, and a flat element over text is a
+                // fill (TerlGlass#elementFillPercent), not the thin v1 strip.
                 com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
                     com.termux.app.look.TerlSurface.CONTROL_BAR, terlLooks());
-                return terlTintSurface(worn, findBarOpacityPercent(worn.opacityPercent), 0f);
+                return terlTintSurface(worn, com.termux.app.look.TerlGlass.elementFillPercent(
+                    worn.opacityPercent), 0f);
             }
             float barAlpha = mPreferences != null ? mPreferences.getAppBarOpacity(terminalLookPageId()) / 100f : 0.5f;
             return mChrome.glass().dockSurface(findBarOpacityPercent(barAlpha * 100f) / 100f, 0f, 1f, false);
@@ -25372,7 +25378,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (isTerlDesktopOn()) {
                 com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
                     com.termux.app.look.TerlSurface.SHEETS, terlLooks());
-                return terlTintSurface(worn, worn.opacityPercent, dpToPx(20f));
+                // It stands over a pane or a titlebar's text: a fill, as every flat element over text.
+                return terlTintSurface(worn, com.termux.app.look.TerlGlass.elementFillPercent(
+                    worn.opacityPercent), dpToPx(20f));
             }
             com.termux.app.chrome.ElementGlass sheets = com.termux.app.chrome.SheetGlass.of(mPreferences);
             float barAlpha = mPreferences != null ? sheets.tintAlpha() : 0.5f;

@@ -4166,7 +4166,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void setLinuxOpacity(int percent) {
             int tintAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
             if (mLinuxOpacity == percent && mGround == GROUND_LINUX && mGroundWorn
-                && mGlassAlpha == tintAlpha && mGlassBlur == mLook.glassBlurDp()) return;
+                && mGlassAlpha == tintAlpha && mGlassBlur == lookBlurDp()) return;
             mLinuxOpacity = percent;
             if (mPendingBar != null && mPendingBar.setLinuxOpacity(percent) && mJoinHost != null) {
                 mPendingBar.prepare();
@@ -4190,13 +4190,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The Display and the Assistant stand on the same glass, at the Windows Opacity and Blur. */
         void setCardGround() {
             if (mGround == GROUND_CARD && mGroundWorn && mGlassAlpha == WindowLook.glassAlpha(mLook.glassOpacity())
-                && mGlassBlur == mLook.glassBlurDp()) return;
+                && mGlassBlur == lookBlurDp()) return;
             mGround = GROUND_CARD;
             wearGround();
         }
 
         private int mGlassAlpha = -1;
         private int mGlassBlur = -1;
+
+        /** The Blur this frame's glass wears: a Float's raised, a tile's the windows' own. */
+        private int lookBlurDp() {
+            return mInFloat ? mLook.floatGlassBlurDp() : mLook.glassBlurDp();
+        }
 
         /**
          * The ground as the look has it: over the shared blurred wallpaper when the Windows Blur is
@@ -4206,7 +4211,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void wearGround() {
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = WindowLook.glassAlpha(mLook.glassOpacity());
-            mGlassBlur = mLook.glassBlurDp();
+            mGlassBlur = lookBlurDp();
             mGroundWorn = true;
             // Live through the glass service: the route the desktop set at rest picks the draw.
             // Asked at no blur too: the glass service lets the window's entry go.

@@ -14,6 +14,12 @@ import androidx.annotation.Nullable;
  * floors lift it ({@link TerlLookStore#floorShare}, {@link #lift}): Clear and Prism are not lifted,
  * so their transparency reaches every surface. Grain is the Blur stop's, and the Tint colour and
  * amount (Custom's while Custom is worn) are Global's, one for every surface.
+ *
+ * <p>Two tiers stack: the content layer (the Home widgets and the tiled windows) wears the Look as
+ * it is; every raised surface, one that stands over the content layer or over another raised one
+ * (the control bar with its pills and peek card, the keyboard, every sheet and menu, the Floats),
+ * wears at least {@link #RAISED_BLUR_DP} of Blur ({@link #raisedBlurDp}), so what is beneath it
+ * reads as colour and never as text under its own.
  */
 public final class TerlGlass {
 
@@ -35,6 +41,30 @@ public final class TerlGlass {
     public static final int FLOOR_BLUR_DP =
         com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
             com.termux.shared.termux.settings.preferences.FrostStops.MIST);
+
+    /**
+     * The least Blur a raised surface wears, dp: Frost's Tint stop, the first at which the text of
+     * what is beneath (a widget's, a terminal's, the drawer's labels) turns to colour, while a light
+     * Look still reads light and Prism's bend still shows. A raised surface wears it from its first
+     * frame wherever it stands, so its glass never changes while it opens, grows or moves; a Blur the
+     * person set on the surface itself is worn as set.
+     */
+    public static final int RAISED_BLUR_DP =
+        com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
+            com.termux.shared.termux.settings.preferences.FrostStops.TINT);
+
+    /**
+     * The least fill a flat element wears, percent: one with no picture of its own that stands over
+     * text (the rename chip over a pane, the scrollback find strip over the transcript). Elements
+     * on glass are fills, not more glass, so what is beneath never reads into their text; this is
+     * the A-Z tab's floor.
+     */
+    public static final int ELEMENT_FILL_PERCENT = 85;
+
+    /** A flat element's fill from the surface's {@code opacityPercent}: at least {@link #ELEMENT_FILL_PERCENT}. */
+    public static float elementFillPercent(float opacityPercent) {
+        return Math.max(ELEMENT_FILL_PERCENT, opacityPercent);
+    }
 
     /**
      * A floored sheet's fill, percent, where it has no wallpaper frame to stand on ({@link
@@ -81,6 +111,36 @@ public final class TerlGlass {
      */
     public static int coverOpacityPercent(int wornOpacityPercent, boolean framed) {
         return framed ? wornOpacityPercent : Math.max(BARE_COVER_OPACITY_PERCENT, wornOpacityPercent);
+    }
+
+    /**
+     * Whether {@code surface} is raised: it stands over the content layer or over another raised
+     * surface. The control bar (the palette grows inside its glass), the keyboard (Docked it joins
+     * the bar; Floating it stands over windows) and the sheets are; the windows are raised only as
+     * Floats ({@link #resolveFloat}); the Home widgets never.
+     */
+    public static boolean isRaised(@NonNull TerlSurface surface) {
+        return surface == TerlSurface.CONTROL_BAR || surface == TerlSurface.KEYBOARD
+            || surface == TerlSurface.SHEETS;
+    }
+
+    /**
+     * {@code blurDp} as a raised surface wears it: at least {@link #RAISED_BLUR_DP} (a Frost stop,
+     * so a stop stays a stop), unless the surface is opaque ({@code opacityPercent} 100), which shows
+     * nothing beneath and so needs no picture.
+     */
+    public static int raisedBlurDp(int blurDp, int opacityPercent) {
+        return opacityPercent >= 100 ? blurDp : Math.max(blurDp, RAISED_BLUR_DP);
+    }
+
+    /**
+     * The Blur {@code surface} wears under {@code look} at {@code opacityPercent}: its own where it
+     * holds one, as set; else the Look's, raised for a raised surface ({@link #raisedBlurDp}).
+     */
+    public static int blurDp(@NonNull TerlSurface surface, @NonNull TerlLookStore look, int opacityPercent) {
+        boolean own = surface.acceptsOwn && look.holdsOwn(surface, TerlProperty.BLUR);
+        int blur = surface.acceptsOwn ? look.value(surface, TerlProperty.BLUR) : look.global(TerlProperty.BLUR);
+        return own || !isRaised(surface) ? blur : raisedBlurDp(blur, opacityPercent);
     }
 
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
@@ -153,13 +213,36 @@ public final class TerlGlass {
         // Own values only where the surface may hold one; the Look's number otherwise.
         int opacity = surface.acceptsOwn ? look.value(surface, TerlProperty.OPACITY)
             : look.global(TerlProperty.OPACITY);
-        int blur = surface.acceptsOwn ? look.value(surface, TerlProperty.BLUR)
+        int lookBlur = surface.acceptsOwn ? look.value(surface, TerlProperty.BLUR)
             : look.global(TerlProperty.BLUR);
         opacity = readableOpacityPercent(surface, opacity, floorShare);
+        // Grain stays the Look's Blur stop's: a raised Blur clears what is beneath, it does not
+        // roughen a Look that wears none (Prism).
+        int blur = blurDp(surface, look, opacity);
         String tint = look.tint();
         String hue = TerlLookStore.tintAmountPercent(tint) == 0 ? null : tint;
-        return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), hue,
+        return new Worn(opacity, blur, TerlBlurStops.grainPercent(lookBlur), hue,
             look.tintAmountPercent(), look.cornerRadiusDp(), true);
+    }
+
+    /**
+     * What a Float wears (a Workspace's or Home's): the windows' glass raised ({@link
+     * #raisedBlurDp}), as it stands over the tiles, the widgets and other Floats; the windows' own
+     * Blur, where they hold one, as set. A tiled window wears {@code resolve(WINDOWS, look)}.
+     */
+    @NonNull
+    public static Worn resolveFloat(@NonNull TerlLookStore look) {
+        Worn w = resolve(TerlSurface.WINDOWS, look);
+        if (look.holdsOwn(TerlSurface.WINDOWS, TerlProperty.BLUR)) return w;
+        int blur = raisedBlurDp(w.blurDp, w.opacityPercent);
+        if (blur == w.blurDp) return w;
+        return new Worn(w.opacityPercent, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
+            w.cornersDp, w.rim);
+    }
+
+    /** The Blur a Float wears, dp ({@link #resolveFloat}). */
+    public static int floatBlurDp(@NonNull TerlLookStore look) {
+        return resolveFloat(look).blurDp;
     }
 
     /**
@@ -205,7 +288,8 @@ public final class TerlGlass {
         int blur = lifted == w.blurDp ? w.blurDp : TerlBlurStops.snap(lifted);
         int opacity = lift(w.opacityPercent, SHEETS_OPACITY_FLOOR_PERCENT, floorShare);
         if (blur == w.blurDp && opacity == w.opacityPercent) return w;
-        return new Worn(opacity, blur, TerlBlurStops.grainPercent(blur), w.tintHue,
+        int grain = blur == w.blurDp ? w.grainPercent : TerlBlurStops.grainPercent(blur);
+        return new Worn(opacity, blur, grain, w.tintHue,
             w.tintAmountPercent, w.cornersDp, w.rim);
     }
 }
