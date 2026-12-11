@@ -84,7 +84,7 @@ bar.terminal.top        = chip*16.67% marks*25% .*25% cpu*16.67% battery*16.67%
   reading; line heights from the items; the item air when placing; the rail. The Cells, Rows and Row
   height controls go from the editor.
 - **3b, the canvas in the editor.** Free move and corner resize with flush snapping, rows snapping;
-  the Dock's top grip adding and removing rows (a tap adds one; TalkBack has both as actions) under
+  the Dock's top grip adding and removing rows (a tap does nothing; TalkBack has both as actions) under
   the row limits `DockLimits` already keeps; the top bar's height from its items and its dashed empty
   form. The amber cap line waits for pong: the limits stay counted in rows until the third of the
   screen is measured there.

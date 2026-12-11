@@ -504,7 +504,6 @@ public final class DockLayoutText {
         return new Reader(lines, fallback, names).read();
     }
 
-    /** One reading of the lines: what has been used, what is defined, what went wrong. */
     /** The most cells across the old form had. */
     private static final int MOST_OLD_CELLS = 12;
 
@@ -526,6 +525,7 @@ public final class DockLayoutText {
         }
     }
 
+    /** One reading of the lines: what has been used, what is defined, what went wrong. */
     private static final class Reader {
         private final Map<String, String> mLines;
         @Nullable private final DockLayouts mFallback;

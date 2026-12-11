@@ -243,6 +243,8 @@ final class DockEditorOverlay extends View {
     private int mRowTarget = -1;
     /** Rows the grip drag has added (taken away when below zero) so far. */
     private int mGripRows;
+    /** One standard line as drawn at the grip's press, px: the board's scale changes as rows come and go. */
+    private float mGripRowPx;
     private final RectF mGripRect = new RectF();
     /** Whether this grip drag has said its refusal. */
     private boolean mGripRefused;
@@ -1477,20 +1479,20 @@ final class DockEditorOverlay extends View {
         mDrag = Drag.GRIP;
         mDownY = viewY;
         mGripRows = 0;
+        mGripRowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity
+            * (mBoard ? mBoardMatrix.mapRadius(1f) : 1f);
         mGripRefused = false;
         getParent().requestDisallowInterceptTouchEvent(true);
     }
 
     /**
      * The grip dragged to {@code viewY} (as drawn): a row more for every standard line's height, as
-     * drawn, above the press,
+     * drawn at the press, above the press,
      * the empty bottom row away for every one below, each its own step as the finger crosses it.
      * A row the model refuses is said once per drag.
      */
     private void stepGrip(float viewY) {
-        float rowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity
-            * (mBoard ? mBoardMatrix.mapRadius(1f) : 1f);
-        int want = DockEditorGestures.gripRows(mDownY - viewY, rowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        int want = DockEditorGestures.gripRows(mDownY - viewY, mGripRowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
         while (mGripRows != want) {
             int delta = want > mGripRows ? 1 : -1;
             if (!mController.canStepRows(delta)) {

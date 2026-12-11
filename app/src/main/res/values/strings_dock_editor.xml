@@ -257,7 +257,6 @@
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
-    <!-- The meter line under the board: ^1 cells used of ^2. -->
     <string name="dock_board_top">Top</string>
     <string name="dock_board_status_look">Status look</string>
     <string name="dock_board_status_classic">Classic</string>

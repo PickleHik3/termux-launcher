@@ -210,15 +210,15 @@ public class DockButtonRowsTest {
         com.termux.app.controlbar.dock.DockRow row = null;
         for (com.termux.app.controlbar.dock.DockRow each : terminal.rows()) if (!each.isTop()) row = each;
         org.junit.Assert.assertNotNull(row);
-        // A 200 px column, no gaps, a glyph's room 28 px: the chip keeps one glyph's room whatever
-        // its width, the four buttons 28 each, the marks share the 60 left.
+        // A 200 px column, no gaps, a glyph's room 28 px: the chip's two shipped keys keep 56, the
+        // four buttons 28 each, the marks share the 32 left.
         com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, 28f);
         for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
             float length = grid.span(item).length();
             if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                assertEquals(28f, length, 0.01f);
+                assertEquals(56f, length, 0.01f);
             } else if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS) {
-                assertEquals(60f, length, 0.01f);
+                assertEquals(32f, length, 0.01f);
             } else if (!item.isBlock()) {
                 assertEquals(28f, length, 0.01f);
             }

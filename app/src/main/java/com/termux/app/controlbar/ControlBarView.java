@@ -2066,7 +2066,8 @@ public final class ControlBarView extends View {
                             boolean capsule, float appsScale) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
-        float badge = dp(BADGE_HEIGHT_DP);
+        // At most its line's room: the line stands its air in from each neighbour.
+        float badge = Math.min(dp(BADGE_HEIGHT_DP), Math.max(0f, bottom - top));
         switch (block) {
             case PLACE:
                 if (rows.home) {

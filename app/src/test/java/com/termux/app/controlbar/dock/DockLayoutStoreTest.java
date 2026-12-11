@@ -148,6 +148,16 @@ public class DockLayoutStoreTest {
         assertTrue(kept.isStored(DockLayoutKind.TERMINAL));
     }
 
+    /** A Dock emptied of every row stays empty after a restart, not the shipped Dock again. */
+    @Test
+    public void anEmptiedLayoutReadsBackEmptyAfterARestart() {
+        DockLayoutStore before = store();
+        before.update(before.current().with(DockLayoutKind.TERMINAL, DockLayout.empty()));
+        DockLayoutStore after = store();
+        assertEquals(0, dockRows(after.current().of(DockLayoutKind.TERMINAL)));
+        assertTrue(after.isStored(DockLayoutKind.TERMINAL));
+    }
+
     private static List<DockBlock> blocksOf(List<DockItem> items) {
         List<DockBlock> out = new ArrayList<>();
         for (DockItem item : items) out.add(item.block());

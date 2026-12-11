@@ -918,4 +918,45 @@ public class MiniatureShellTest {
         assertTrue("let go: it goes", ghost.getVisibility() != View.VISIBLE);
     }
 
+    /** On a 411 dp phone with the link showing, every glyph of the board's head stands whole inside it. */
+    @Test public void theHeadFitsWithTheLinkShowing() {
+        FakeBoard linked = new FakeBoard();
+        linked.link = DockBoard.LINK_ON;
+        arrange(linked);
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
+        layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
+        ViewGroup head = (ViewGroup) typing.getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        for (int i = 0; i < head.getChildCount(); i++) {
+            View child = head.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
+        }
+        assertTrue("the typing rows button keeps its touch width: " + typing.getWidth(),
+            typing.getWidth() >= Math.round(40 * density));
+        controller.leave();
+    }
+
+    /** A rotation or a theme change on the Layout tab: the board stands again on that tab, and Appearance still answers. */
+    @Test public void theLayoutTabSurvivesARebuild() {
+        arrange();
+        String carried = controller.carry();
+        assertNotNull(carried);
+        controller.leaveForRebuild();
+        controller.reopen(carried);
+        ShadowLooper.idleMainLooper();
+        assertTrue("the board stands again", controller.isArranging());
+        assertEquals("on the Layout tab", 1, controller.dockTab());
+        EditCardTabs tabs = controller.layoutTabs();
+        assertNotNull(tabs);
+        ((ViewGroup) tabs.row()).getChildAt(0).performClick();
+        ShadowLooper.idleMainLooper();
+        assertFalse("the Appearance chip leaves the board", controller.isArranging());
+        assertEquals(0, controller.dockTab());
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        controller.leave();
+    }
 }
