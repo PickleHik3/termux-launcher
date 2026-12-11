@@ -478,6 +478,28 @@ public final class LayeredStore {
         new File(dir, CHOICES_FILE).setLastModified(System.currentTimeMillis());
     }
 
+    /**
+     * Removes the made Layered photos under {@code root} that can no longer come back: every one
+     * not in {@code keep} whose choices were last written before {@code keepSinceMs}. Folders
+     * that are not made (a make running or failed) are left to {@link #deleteUnfinishedIn}.
+     *
+     * @return how many were removed
+     */
+    public static int pruneIn(@NonNull File root, @NonNull java.util.Set<String> keep, long keepSinceMs) {
+        File[] dirs = root.listFiles();
+        if (dirs == null) return 0;
+        int removed = 0;
+        for (File dir : dirs) {
+            String id = dir.getName();
+            if (!dir.isDirectory() || !safeName(id) || keep.contains(id)) continue;
+            if (new File(dir, CHOICES_FILE).lastModified() >= keepSinceMs) continue;
+            Choices choices = readChoices(dir);
+            if (choices == null || !choices.made) continue;
+            if (deleteDir(dir)) removed++;
+        }
+        return removed;
+    }
+
     /** True when two files of one length hold the same bytes. */
     private static boolean sameBytes(@NonNull File a, @NonNull File b) {
         byte[] one = new byte[1 << 16];

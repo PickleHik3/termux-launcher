@@ -256,4 +256,19 @@ public class LayeredStoreTest {
         assertNull(LayeredStore.madeFromIn(root, photo, ""));
         assertNull(LayeredStore.madeFromIn(root, new File(context.getCacheDir(), "gone.png"), ""));
     }
+
+    @Test
+    public void pruningRemovesOnlyOldMadeOnesNobodyKeeps() throws IOException {
+        File root = LayeredStore.root(context);
+        File kept = madeOf("lkept", new byte[] {1}, 10_000L, true);
+        File old = madeOf("lold", new byte[] {2}, 10_000L, true);
+        File fresh = madeOf("lfresh", new byte[] {3}, 90_000L, true);
+        File unfinished = madeOf("lhalf", new byte[] {4}, 10_000L, false);
+        assertEquals(1, LayeredStore.pruneIn(root, new java.util.HashSet<>(Arrays.asList("lkept")), 50_000L));
+        assertTrue(kept.isDirectory());
+        assertFalse(old.exists());
+        assertTrue("written since: it may still be set", fresh.isDirectory());
+        assertTrue("a make that is not finished is not this one's to remove", unfinished.isDirectory());
+        assertEquals(0, LayeredStore.pruneIn(new File(root, "nowhere"), new java.util.HashSet<String>(), 50_000L));
+    }
 }

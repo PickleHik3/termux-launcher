@@ -252,6 +252,7 @@ public final class LayeredPhotoWallpaper {
         remember(prefs, dir.getName());
         // A photo chosen again takes back the layers set last, not ones made and left.
         LayeredStore.markSet(dir);
+        prune(app);
         // Applied again after the making screen changed its front: the held pictures are stale.
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
@@ -269,6 +270,44 @@ public final class LayeredPhotoWallpaper {
             WallpaperSlots.recents(app).keepSource(framed, photo, System.currentTimeMillis());
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the Layered photo's photo as recent failed", e);
+        }
+    }
+
+    /**
+     * How long a made Layered photo that was never set is kept: its make may still be set, from
+     * its notice or by a script working with its id.
+     */
+    static final long UNSET_KEPT_MS = 24L * 60L * 60L * 1000L;
+
+    /**
+     * Removes the made Layered photos that can no longer come back, so the store holds a handful
+     * and not every make there ever was (about 10 to 18 MB each). Kept: the wallpaper now, the
+     * one each recent photo takes back when chosen again ({@link LayeredStore#madeFromIn}), and
+     * any written within {@link #UNSET_KEPT_MS}. Run when a Layered photo is set and before edit
+     * mode makes a new one. Blocking; never on the main thread.
+     *
+     * @return how many were removed
+     */
+    @WorkerThread
+    public static int prune(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        try {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
+            if (preferences == null) return 0;
+            String active = activeId(preferences.getSharedPreferences());
+            File root = LayeredStore.root(app);
+            java.util.Set<String> keep = new java.util.HashSet<>();
+            if (!active.isEmpty()) keep.add(active);
+            for (File recent : WallpaperSlots.recentPhotos(app)) {
+                String id = LayeredStore.madeFromIn(root, recent, active);
+                if (id != null) keep.add(id);
+            }
+            int removed = LayeredStore.pruneIn(root, keep, System.currentTimeMillis() - UNSET_KEPT_MS);
+            if (removed > 0) Logger.logInfo(LOG_TAG, "Removed " + removed + " Layered photos that cannot come back");
+            return removed;
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Removing old Layered photos failed", e);
+            return 0;
         }
     }
 

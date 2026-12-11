@@ -2073,6 +2073,8 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             @Nullable private LayeredMaker.Listener mListener;
 
             @NonNull @Override public Started start(@Nullable File photo, @Nullable String retryId) {
+                // Room for the new one: what can no longer come back goes first.
+                if (retryId == null) LayeredPhotoWallpaper.prune(app);
                 LayeredMaker.Started s = LayeredMaker.get(app).start(photo, retryId, Float.NaN, true);
                 return new Started(s.accepted, s.id, s.code);
             }
