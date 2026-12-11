@@ -1304,18 +1304,15 @@ public final class DockEditorController {
             say(Say.NO_ROW_SHOWS);
             return false;
         }
+        // What is said is a Dock row's refusal where one was tried: the top row is only the last
+        // resort, and its own refusal (the A-Z never stands on top) is not why the item found no room.
         DockEdit.Result last = null;
         for (int row : rows) {
             int page = pageOf(row);
             Grown grown = grow(layouts(), row, page);
-            if (grown.failed != null) {
-                last = grown.failed;
-                continue;
-            }
-            DockLayouts base = grown.base;
-            DockEdit.Result result = adding.into(base, row, page);
+            DockEdit.Result result = grown.failed != null ? grown.failed : adding.into(grown.base, row, page);
             if (result.isOk()) return step(result, result.spot());
-            last = result;
+            if (last == null || !all.get(row).isTop()) last = result;
         }
         return step(last, null);
     }
