@@ -112,6 +112,7 @@ public class DockFeedTest {
         values.put(feed.dotPackages, Collections.singleton("pkg"));
         values.put(feed.reading, new DockFeed.Reading(true, true, true));
         values.put(feed.topShown, true);
+        values.put(feed.displayOpen, true);
         for (DockFeed.Slot<?> slot : feed.slots()) {
             assertTrue("a value for " + nameOf(feed, slot) + " in this test", values.containsKey(slot));
             ((DockFeed.Slot) slot).set(values.get(slot));
