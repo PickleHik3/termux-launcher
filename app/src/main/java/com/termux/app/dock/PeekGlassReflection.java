@@ -272,7 +272,7 @@ public final class PeekGlassReflection {
      * The card, the row and where it stands, and how strongly to show: anything that moved is
      * drawn again (live) or captured again after the settle (still); the same values do nothing.
      *
-     * @param alpha the reflection's strength at its top ({@link PeekGlassGeometry#reflectionAlpha})
+     * @param alpha the reflection's strength at its top ({@link PeekGlassGeometry#REFLECTION_ALPHA})
      * @param live  whether the live path draws it: Android 13 and Fancier glass active
      */
     public void update(@NonNull PeekGlassGeometry.Card card, @NonNull Row row, float rowDx,

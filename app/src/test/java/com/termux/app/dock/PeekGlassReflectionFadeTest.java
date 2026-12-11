@@ -86,7 +86,7 @@ public class PeekGlassReflectionFadeTest {
         CountingRow row = new CountingRow();
         // Home's rest: drawn for its card, all of it shown, the mirror on the card's cut.
         reflection.update(card, row, 0f, 0f,
-            PeekGlassGeometry.reflectionAlpha(PeekGlassGeometry.REFLECTION_DEFAULT), false);
+            PeekGlassGeometry.REFLECTION_ALPHA, false);
         settle();
         int restVisibility = view.getVisibility();
         float restAlpha = view.getAlpha();

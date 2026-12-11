@@ -49,7 +49,7 @@ final class CardExpectations {
         global.put("Colours from wallpaper", new String[] {"wallpaper.colours"});
         global.put("Terminal colours", new String[] {"colours.", "keyedView.scheme"});
         // Reading: Adaptive legibility moved here from the Workspace card.
-        global.put("Adaptive legibility", keyed("adaptive_legibility"));
+        global.put("Keep text readable", keyed("adaptive_legibility"));
         // Moving one under a shipped Look makes Custom of the worn Look first, then moves it.
         global.put("Opacity", new String[] {"look.custom.", "look.global.", "look.look"});
         global.put("Blur", new String[] {"look.custom.", "look.global.", "look.look"});
@@ -90,8 +90,7 @@ final class CardExpectations {
         dock.put("Blur", new String[] {"look.own.CONTROL_BAR.BLUR"});
         dock.put("Apps per page", new String[] {"bar.appsPerPage"});
         dock.put("Frequent apps in dock", keyed("most_used_page"));
-        dock.put("Reflection", new String[] {"bar.reflection"});
-        dock.put("Rail side in landscape", new String[] {"bar.rail"});
+        dock.put("Dock side in landscape", new String[] {"bar.rail"});
         dock.put("Cells across", new String[] {"dock."});
         dock.put("Row height", new String[] {"dock."});
         dock.put("Form", keyed("dock_form"));
@@ -99,18 +98,18 @@ final class CardExpectations {
         Map<String, String[]> status = card("Status bar");
         status.put("Position", new String[] {"bar.statusPlace"});
         status.put("Status style", new String[] {"bar.style"});
-        status.put("Readings look", new String[] {"bar.detail"});
+        status.put("Status items look", new String[] {"bar.detail"});
         status.put("Shows", new String[] {"bar.readings"});
 
         Map<String, String[]> ws = card("Workspace");
         ws.put("Opacity", new String[] {"look.own.WINDOWS.OPACITY"});
         ws.put("Blur", new String[] {"look.own.WINDOWS.BLUR"});
-        ws.put("Rim colour", keyed("rim_colour"));
+        ws.put("Border colour", keyed("rim_colour"));
         ws.put("Corner radius", keyed("window_corners"));
         ws.put("Padding", keyed("tile_gap"));
         ws.put("Title bar position", keyed("title_bar"));
         ws.put("Workspaces", keyed("workspaces_place"));
-        ws.put("Unfocused dim", keyed("unfocused_dim"));
+        ws.put("Dim other windows", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
         // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.
         ws.put("Font", NONE);

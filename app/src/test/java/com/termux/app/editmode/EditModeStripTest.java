@@ -542,7 +542,7 @@ public class EditModeStripTest {
         int[] at = new int[2];
         layer.getLocationOnScreen(at);
         homeOnScreen = new EditOutlines.Box(at[0], at[1], at[0] + 400, at[1] + 700);
-        controller.open(null);
+        controller.open(Card.HOME);
         idle();
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
@@ -647,8 +647,8 @@ public class EditModeStripTest {
         assertEquals(View.VISIBLE, bar.addChip().getVisibility());
         assertEquals(View.GONE, bar.gridChip().getVisibility());
         assertEquals(View.GONE, bar.helpButton().getVisibility());
-        assertEquals("nothing selected: the bar names the page",
-            java.util.Arrays.asList(label(com.termux.R.string.edit_mode_card_home)), path());
+        assertEquals("opened from Home with nothing named: Global, the look of everything",
+            java.util.Arrays.asList(label(com.termux.R.string.edit_mode_global_thing)), path());
         // The things' names stand in the strip under the miniature, not in the bar.
         assertNull("no chips in the bar", find(bar, label(com.termux.R.string.edit_mode_card_global)));
         assertNull(find(bar, label(com.termux.R.string.edit_mode_card_keyboard)));
@@ -666,7 +666,7 @@ public class EditModeStripTest {
     }
 
     @Test public void theSelectionOpensTheListAndAChoiceRaisesItsCard() {
-        controller.open(null);
+        controller.open(Card.HOME);
         idle();
         tapPath(label(com.termux.R.string.edit_mode_card_home));
         android.widget.LinearLayout rows = controller.listRows();

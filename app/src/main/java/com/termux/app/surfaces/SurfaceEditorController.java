@@ -36,8 +36,6 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.chrome.GlassMotion;
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.PeekGlassGeometry;
-import com.termux.app.dock.PeekGlassPreferences;
 import com.termux.app.fragments.settings.termux.AppearanceSettingsStore;
 import com.termux.app.fragments.settings.termux.HomePreferencesFragment;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
@@ -2917,7 +2915,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case CORNERS: return AppearanceLooks.cornersDp(prefs.getLayoutCornersDp(false));
                 case MARGIN: return AppearanceLooks.marginDp(prefs.getGlobalMarginDp());
                 case DEPTH: return GlassEdgeControls.read(prefs.getFancierGlassBendDp(), mDepthSet);
-                case REFLECTION: return PeekGlassPreferences.reflection(prefs.getSharedPreferences());
                 case TEXT_SIZE:
                     return Control.TEXT_SIZE.clamp(Math.round(prefs.getTextSizePercent()
                         / (float) Control.TEXT_SIZE.step) * Control.TEXT_SIZE.step);
@@ -2991,7 +2988,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public int from(@NonNull Row row) {
             switch (row) {
                 case DEPTH: return GlassEdgeControls.MIN;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_MIN;
                 case TEXT_SIZE: return Control.TEXT_SIZE.min;
                 case KEY_OPACITY: return Control.KEY_OPACITY.min;
                 case LOOK: return 0;
@@ -3010,7 +3006,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case CORNERS: return AppearanceLooks.CORNERS_MAX_DP;
                 case MARGIN: return AppearanceLooks.MARGIN_MAX_DP;
                 case DEPTH: return GlassEdgeControls.MAX;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_MAX;
                 case TEXT_SIZE: return Control.TEXT_SIZE.max;
                 case SPLIT_GAP: return Control.SPLIT_GAP.max;
                 case KEY_OPACITY: return Control.KEY_OPACITY.max;
@@ -3025,7 +3020,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public int step(@NonNull Row row) {
             switch (row) {
                 case TEXT_SIZE: return Control.TEXT_SIZE.step;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_STEP;
                 default: return 1;
             }
         }
@@ -3041,7 +3035,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case TEXT_SIZE:
                 case KEY_OPACITY:
                 case SHINE:
-                case REFLECTION:
                 case WALLPAPER_DIM:
                 case TERMINAL_OPACITY:
                     return getString(R.string.appearance_readout_percent, value);
@@ -3259,11 +3252,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public boolean shown(@NonNull Row row) {
             if (com.termux.app.surfaces.cards.PaneBordersCard.owns(row))
                 return com.termux.app.surfaces.cards.PaneBordersCard.shown(row, mPaneBordersHost);
-            // Reflection is Peek glass's own knob: it stands only while that is the design.
-            if (row == Row.REFLECTION) {
-                LayoutEditorController layout = mHost.layoutEditor();
-                return layout != null && layout.dockStyle() == DockStyle.PEEK_GLASS;
-            }
             // Search field and Drawer icon are the dock's: they stand where an apps row does.
             if (row == Row.SEARCH_FIELD || row == Row.DRAWER_ICON) {
                 LayoutEditorController layout = mHost.layoutEditor();
@@ -3611,11 +3599,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case DESIGN:
                 if (layout != null && value >= 0 && value < DockStyle.CHOICES.size())
                     layout.setDockStyle(DockStyle.CHOICES.get(value));
-                // Peek glass's Reflection stands with that design alone.
-                if (mSheet != null) mSheet.restate(Row.REFLECTION);
-                break;
-            case REFLECTION:
-                PeekGlassPreferences.setReflection(prefs.getSharedPreferences(), value);
                 break;
             case CORNERS: writeCorners(value); break;
             case MARGIN: writeMargin(value); break;
@@ -6643,8 +6626,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             LayoutEditorController layout = mHost.layoutEditor();
             if (layout != null && index >= 0 && index < DockStyle.CHOICES.size())
                 layout.setDockStyle(DockStyle.CHOICES.get(index));
-            // Peek's Reflection stands with that type alone.
-            if (mSheet != null) mSheet.restate(Row.REFLECTION);
         }
 
         @Override public boolean option(

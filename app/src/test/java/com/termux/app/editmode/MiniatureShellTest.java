@@ -237,12 +237,13 @@ public class MiniatureShellTest {
         assertEquals("restored on leaving", before, shell.getImportantForAccessibility());
     }
 
-    @Test public void openingWithNothingAskedShowsThePlacesCard() {
+    /** From Home, a door that names nothing opens Global, the look of everything (2026-12-11). */
+    @Test public void openingWithNothingAskedFromHomeShowsGlobal() {
         openAndLayOut();
-        assertEquals(ThingIds.HOME, controller.selectedThing());
+        assertEquals(ThingIds.GLOBAL, controller.selectedThing());
         EditThingStrip strip = controller.thingStrip();
         assertNotNull(strip);
-        assertEquals(ThingIds.HOME, strip.lit());
+        assertEquals(ThingIds.GLOBAL, strip.lit());
         controller.leave();
     }
 

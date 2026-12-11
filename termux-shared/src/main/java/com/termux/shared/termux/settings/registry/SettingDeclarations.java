@@ -376,7 +376,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration TERMINAL_ADAPTIVE_LEGIBILITY = SettingDeclaration.bool(
         "terminal.adaptive_legibility", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY, false, SettingRefresh.RESTYLE)
-        .described("Adaptive legibility",
+        .described("Keep text readable",
             "Shifts the terminal's colours with what is behind the glass, so text stays readable.")
         .saidAs("text is hard to read on my wallpaper", "the terminal text gets lost on the glass")
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -487,9 +487,9 @@ public final class SettingDeclarations {
         "bar.rail_side", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
         Arrays.asList(TERMUX_APP.TERL_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TERL_BAR_RAIL_SIDE_LEFT),
-        "right", false, SettingRefresh.RESTYLE).described("Rail side",
-        "Which side of the screen the control bar stands down in landscape.")
-        .saidAs("move the bar to the left in landscape", "put the rail on the other side")
+        "right", false, SettingRefresh.RESTYLE).described("Dock side in landscape",
+        "Which side of the screen the Dock stands on when the phone is turned sideways.")
+        .saidAs("move the dock to the left in landscape", "put the dock on the other side")
         .notOffered();
 
     /**
@@ -731,16 +731,6 @@ public final class SettingDeclarations {
         "Shows the indicators and weather in the dock, in a bar at the top, or not at all.")
         .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
 
-    /**
-     * The strength of the reflection under the dock's apps (#501), 0 (off) to 100; 50 is the soft
-     * glint the dock has always had. The Dock card's Reflection slider writes it.
-     */
-    @NonNull
-    public static final SettingDeclaration DOCK_REFLECTION = SettingDeclaration.integer(
-        "dock.reflection", SettingDeclaration.Store.APP_PREFERENCES, "dock_peek_reflection",
-        0, 100, 5, 50, SettingRefresh.RESTYLE).described("Reflection",
-        "How strongly the dock's apps reflect below them, from off to full.")
-        .saidAs("turn off the reflection under the dock", "make the dock's reflection stronger");
 
     /**
      * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
@@ -788,8 +778,8 @@ public final class SettingDeclarations {
         Arrays.asList("primary", "secondary", "tertiary"),
         Arrays.asList("primary", "secondary", "tertiary"),
         "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
-        .described("Rim colour",
-        "The colour of the focused window's rim: one of the theme's colours, or a custom colour in edit mode.")
+        .described("Border colour",
+        "The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode.")
         .saidAs("change the window border colour", "the focused window outline colour").notOffered();
 
     private static final String[] LEGACY_RIM_NAMES = {"white", "red", "orange", "green", "blue"};
@@ -853,7 +843,7 @@ public final class SettingDeclarations {
         TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM,
         TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, 5,
         TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
-        .described("Unfocused dim", "How much the windows without the keys are darkened, in percent.")
+        .described("Dim other windows", "How much the windows you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
     /** A Linux window's opacity in percent (#423); an app may have its own. */
@@ -915,7 +905,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_REFLECTION, DOCK_SWIPE_NAVIGATES,
+            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

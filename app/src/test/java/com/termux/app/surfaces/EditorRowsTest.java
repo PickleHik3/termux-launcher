@@ -57,11 +57,11 @@ public class EditorRowsTest {
     public void theDockCardOpensOnItsStyleItsBarsAndItsGlass() {
         assertEquals(Arrays.asList(Row.DOCK_TYPE, Row.DOCK_APP_ICONS),
             EditorRows.tier(EditorCard.DOCK, ALL, 1));
-        // Bars keep order and settings; Appearance holds the dock's own Opacity and Blur and
-        // Peek's Reflection (spec §3, Dock). No Links: Global is the pill's.
+        // Bars keep order and settings; Appearance holds the dock's own Opacity and Blur (spec §3,
+        // Dock; Peek's Reflection retired 2026-12-11). No Links: Global is the pill's.
         assertEquals(Arrays.asList(Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME,
             Row.DOCK_MOST_USED), EditorRows.tier(EditorCard.DOCK, ALL, 2));
-        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.REFLECTION),
+        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST),
             EditorRows.tier(EditorCard.DOCK, ALL, 3));
         List<Row> rows = rowsOf(EditorCard.DOCK, ALL);
         assertFalse("no dock-wide Style or Design rows", rows.contains(Row.STYLE)
@@ -77,7 +77,7 @@ public class EditorRowsTest {
             Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME, Row.DOCK_MOST_USED})
             assertFalse(row + " stands without an apps row", rows.contains(row));
         // No empty section: Bars and Appearance are the card's own and stay, headers with rows.
-        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST, Row.REFLECTION), rows);
+        assertEquals(Arrays.asList(Row.OPACITY, Row.FROST), rows);
 
         EditorRows.Offers appsRow = new EditorRows.Offers(true, true, true, false, false, true);
         assertEquals(rowsOf(EditorCard.DOCK, ALL), rowsOf(EditorCard.DOCK, appsRow));
@@ -121,7 +121,6 @@ public class EditorRowsTest {
         assertEquals(EditorRows.Form.LINKS, formOf(EditorCard.STATUS, Row.PINNED_NOTIFICATIONS));
         assertEquals(EditorRows.Form.PAIR, formOf(EditorCard.DOCK, Row.OPACITY));
         assertEquals(EditorRows.Form.PAIR, formOf(EditorCard.DOCK, Row.FROST));
-        assertEquals(EditorRows.Form.PLAIN, formOf(EditorCard.DOCK, Row.REFLECTION));
         assertEquals(EditorRows.Form.PAIR, formOf(EditorCard.KEYBOARD, Row.KEY_SPACING));
         assertEquals(EditorRows.Form.PAIR, formOf(EditorCard.KEYBOARD, Row.KEY_CORNERS));
         assertEquals(EditorRows.Form.PAIR, formOf(EditorCard.KEYBOARD, Row.KEYBOARD_WIDTH));

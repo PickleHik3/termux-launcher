@@ -27,6 +27,13 @@ public class EditModeDoorTest {
         assertEquals(EditModeDoor.WINDOWS, EditModeDoor.extraOf(screen));
     }
 
+    /** A door at rest opens Global from Home and the Workspace's card from a Workspace (2026-12-11). */
+    @Test
+    public void aDoorAtRestOpensGlobalFromHomeAndTheWorkspaceFromAWorkspace() {
+        assertEquals(com.termux.app.things.ThingIds.GLOBAL, EditModeDoor.thingAtRest(true));
+        assertEquals(com.termux.app.things.ThingIds.WORKSPACE, EditModeDoor.thingAtRest(false));
+    }
+
     /** One edit mode: every door names a thing; the earlier card names still open their thing. */
     @Test
     public void everyDoorNamesAThing() {

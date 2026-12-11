@@ -45,8 +45,9 @@ public class EditorCardSheetScrollTest {
     private EditorCardSheet mSheet;
     private long mTime = 1000L;
 
+    /** A card taller than the sheet at full: the Terminal card (the Dock card fits since Reflection left it). */
     private void setUp() {
-        setUp(EditorCard.DOCK);
+        setUp(EditorCard.TERMINAL);
     }
 
     private void setUp(EditorCard card) {

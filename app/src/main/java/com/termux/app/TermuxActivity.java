@@ -6779,13 +6779,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         (v, l, t, r, b, ol, ot, or, ob) -> schedulePeekRefresh();
     /** The one wait for the host's next draw that a layout asked for ({@link #schedulePeekRefresh}). */
     @Nullable private com.termux.app.window.FirstLayout.Handle mPeekWait;
-    /** The Reflection knob moved: the reflection is drawn at its new strength. */
-    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener mPeekReflectionKnob =
-        (preferences, key) -> {
-            if (com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key))
-                syncPeekReflection();
-        };
-    @Nullable private android.content.SharedPreferences mPeekReflectionKnobStore;
 
     /** The host clipped to the card: its top corners rounded, its lower ones off screen. */
     private final ViewOutlineProvider mPeekOutline = new ViewOutlineProvider() {
@@ -7018,15 +7011,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The reflection set to the card, the row and the Reflection knob as they are now: drawn on
-     * the host and on the strip under the pill while a card stands and the knob is above 0, put
-     * away otherwise. Live (the row's render node through an AGSL fade) while Fancier glass is
+     * The reflection set to the card and the row as they are now: drawn on the host and on the
+     * strip under the pill while a card stands, put away otherwise. Always at full strength (the
+     * Reflection knob was retired 2026-12-11). Live (the row's render node through an AGSL fade) while Fancier glass is
      * active, still bitmaps otherwise. Nothing is redrawn for the same values.
      */
     private void syncPeekReflection() {
         com.termux.app.dock.PeekGlassGeometry.Card card = mPeekAim.card();
-        int strength = mPreferences == null ? 0 : com.termux.app.dock.PeekGlassPreferences
-            .reflection(mPreferences.getSharedPreferences());
         SuggestionBarView row = mSuggestionBarView;
         View host = findViewById(R.id.accessory_surface_host);
         View container = findViewById(R.id.accessory_stack_container);
@@ -7034,7 +7025,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Terminal's rows up) it is kept as Home's rest drew it, parked with the card, so it is
         // there for the whole slide back and the landing finds it right (PeekGlassReflection#syncFor).
         com.termux.app.dock.PeekGlassReflection.Sync sync =
-            com.termux.app.dock.PeekGlassReflection.syncFor(card != null, strength > 0,
+            com.termux.app.dock.PeekGlassReflection.syncFor(card != null, true,
                 row != null && host instanceof ViewGroup && container != null,
                 mSideCards.hostLook() != null, peekHomeRowStands());
         if (sync == com.termux.app.dock.PeekGlassReflection.Sync.CLEAR) {
@@ -7055,14 +7046,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPeekReflection = new com.termux.app.dock.PeekGlassReflection(
                 getResources().getDisplayMetrics().density);
         }
-        // The knob is heard while a reflection exists.
-        android.content.SharedPreferences store = mPreferences.getSharedPreferences();
-        if (store != null && mPeekReflectionKnobStore != store) {
-            if (mPeekReflectionKnobStore != null)
-                com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mPeekReflectionKnobStore, mPeekReflectionKnob);
-            com.termux.shared.settings.preferences.PreferenceDraft.listen(store, mPeekReflectionKnob);
-            mPeekReflectionKnobStore = store;
-        }
         com.termux.app.dock.PeekGlassReflection reflection = mPeekReflection;
         reflection.attachHost((ViewGroup) host, findViewById(R.id.extrakeys_background));
         // The card's foot under the pill is the host's own glass now (DockSpec): nothing to attach.
@@ -7077,7 +7060,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's rest's whichever page is in front (PeekCardAim#set), so the same aim compares equal
         // and the Terminal's rest re-aims nothing.
         reflection.update(card, mPeekRow, rowAt[0] - hostAt[0], mPeekAim.rowsPx(),
-            com.termux.app.dock.PeekGlassGeometry.reflectionAlpha(strength), live);
+            com.termux.app.dock.PeekGlassGeometry.REFLECTION_ALPHA, live);
         reflection.setHeld(false);
     }
 
@@ -7087,14 +7070,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return row != null && row.isShown();
     }
 
-    /** The reflection and its views let go, and the knob no longer heard; for the activity's end. */
+    /** The reflection and its views let go; for the activity's end. */
     private void releasePeekReflection() {
         if (mPeekReflection != null) mPeekReflection.release();
         mPeekReflection = null;
-        if (mPeekReflectionKnobStore != null) {
-            com.termux.shared.settings.preferences.PreferenceDraft.unlisten(mPeekReflectionKnobStore, mPeekReflectionKnob);
-            mPeekReflectionKnobStore = null;
-        }
     }
 
     private void rebuildBackdropGlassEffectForLens() {
@@ -12459,9 +12438,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mSuggestionBarView == null ? null : mTerminalPeekRow;
         }
         @Override public float peekReflectionAlpha() {
-            return mPreferences == null ? 0f : com.termux.app.dock.PeekGlassGeometry.reflectionAlpha(
-                com.termux.app.dock.PeekGlassPreferences.reflection(
-                    mPreferences.getSharedPreferences()));
+            return com.termux.app.dock.PeekGlassGeometry.REFLECTION_ALPHA;
         }
     }
 
@@ -17248,17 +17225,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int appsPerPageCapacity() {
                 return mControlBar == null ? 0 : mControlBar.appsPerPageCapacity();
-            }
-
-            @Override public int reflection() {
-                return mPreferences == null ? REFLECTION_DEFAULT
-                    : com.termux.app.dock.PeekGlassPreferences.reflection(mPreferences.getSharedPreferences());
-            }
-
-            @Override public void setReflection(int strength) {
-                if (mPreferences == null) return;
-                com.termux.app.dock.PeekGlassPreferences.setReflection(mPreferences.getSharedPreferences(), strength);
-                applyBarDeck();
             }
 
             @NonNull @Override public String readingDetail() {
@@ -41836,7 +41802,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
-                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_APP_LAUNCHER_MOST_USED_PAGE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL.equals(key)
                 || key.startsWith("terl_bar_tools_"))) {
@@ -41845,8 +41810,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES.equals(key)
-                || com.termux.app.dock.PeekGlassPreferences.KEY_REFLECTION.equals(key)) {
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
             // The Most-used apps page comes or goes at once.
@@ -42176,13 +42140,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
-    /** Hands the bar its deck's apps per page and reflection (#501), and whether a swipe on it moves. */
+    /** Hands the bar its deck's apps per page, and whether a swipe on it moves. */
     private void applyBarDeck() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTerlBarAppsPerPage());
         mControlBar.setSwipeNavigates(mPreferences.isTerlDockSwipeNavigates());
-        mControlBar.setReflection(com.termux.app.dock.PeekGlassPreferences.reflection(
-            mPreferences.getSharedPreferences()));
     }
 
     /**

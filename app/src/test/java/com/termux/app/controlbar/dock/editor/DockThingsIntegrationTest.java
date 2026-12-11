@@ -946,7 +946,10 @@ public class DockThingsIntegrationTest {
         assertEquals("Layout is edit mode's: it stands the board", 1, editMode.tab);
     }
 
-    /** The Dock card's Appearance rows stand apart by spacing, with no line between them. */
+    /**
+     * The Dock card's Appearance rows stand apart by spacing, with no line between them, each in its
+     * capsule; Form is one line, its label and its two choices (2026-12-11).
+     */
     @Test
     public void dockAppearanceTabHasNoRowLines() {
         open();
@@ -957,7 +960,8 @@ public class DockThingsIntegrationTest {
         TextView form = labelled(view, activity.getString(R.string.dock_things_form));
         assertNotNull(form);
         assertNull("Form draws no line", form.getForeground());
-        ViewGroup appearance = (ViewGroup) form.getParent();
+        assertTrue("Form is one line", form.getParent() instanceof com.termux.app.editmode.LabelRow);
+        ViewGroup appearance = (ViewGroup) form.getParent().getParent();
         assertTrue("the Appearance tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(appearance));
     }
 

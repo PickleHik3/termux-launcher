@@ -7,7 +7,7 @@ import com.termux.app.launcher.icon.AppDeckGeometry;
 
 import org.junit.Test;
 
-/** Apps per page stops at what fits (#501); the reflection is sized from the icon and soft by default. */
+/** Apps per page stops at what fits (#501); the reflection is sized from the icon and always at full strength. */
 public class AppDeckPerPageTest {
 
     @Test
@@ -59,11 +59,9 @@ public class AppDeckPerPageTest {
     }
 
     @Test
-    public void reflectionRunsFromOffToFullWithTodaysSoftGlintByDefault() {
-        assertEquals(0f, AppDeckGeometry.reflectionAlpha(0), 0f);
-        assertEquals(AppDeckGeometry.REFLECTION_ALPHA, AppDeckGeometry.reflectionAlpha(50), 1e-6f);
-        assertEquals(2f * AppDeckGeometry.REFLECTION_ALPHA, AppDeckGeometry.reflectionAlpha(100), 1e-6f);
-        assertTrue(AppDeckGeometry.reflectionAlpha(100) <= 1f);
+    public void theReflectionIsAlwaysAtFullStrength() {
+        // The Dock card's Reflection slider retired (2026-12-11): what was its 100% is the only strength.
+        assertEquals(0.70f, AppDeckGeometry.REFLECTION_ALPHA, 1e-6f);
     }
 
     @Test

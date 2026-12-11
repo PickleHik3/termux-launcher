@@ -94,16 +94,6 @@ final class DeckDrawer {
         mReflection.setAlpha(Math.round(255f * AppDeckGeometry.REFLECTION_ALPHA));
     }
 
-    /** The reflections' strength, 0 (off) to 100 ({@link AppDeckGeometry#reflectionAlpha}). */
-    private int mReflectionStrength = com.termux.app.dock.PeekGlassGeometry.REFLECTION_DEFAULT;
-
-    /** Sets the reflections' strength (#501); the deck is recorded again when it moved. */
-    void setReflectionStrength(int strength) {
-        if (strength == mReflectionStrength) return;
-        mReflectionStrength = strength;
-        mReflection.setAlpha(Math.round(255f * AppDeckGeometry.reflectionAlpha(strength)));
-        mDirty = true;
-    }
 
     /**
      * An app is carried over the deck: icon i draws {@code shifts[i]} px aside and {@code hidden}
@@ -335,7 +325,7 @@ final class DeckDrawer {
         float ox = x + (g.targetPx - d) / 2f;
         float oy = g.iconCentreY - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
-        boolean reflections = source.reflections() && mReflectionStrength > 0;
+        boolean reflections = source.reflections();
         if (art != null) {
             Bitmap shadow = source.shadow();
             if (shadow != null) {

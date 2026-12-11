@@ -183,18 +183,6 @@ public class PeekGlassGeometryTest {
     }
 
     @Test
-    public void theReflectionKnobRunsFromOffToStrongWithAVisibleDefault() {
-        assertEquals(0f, PeekGlassGeometry.reflectionAlpha(0), 0f);
-        assertEquals(PeekGlassGeometry.REFLECTION_MAX_ALPHA,
-            PeekGlassGeometry.reflectionAlpha(PeekGlassGeometry.REFLECTION_MAX), 0.0001f);
-        float middle = PeekGlassGeometry.reflectionAlpha(PeekGlassGeometry.REFLECTION_DEFAULT);
-        assertTrue(middle > 0.2f && middle < PeekGlassGeometry.REFLECTION_MAX_ALPHA);
-        assertEquals(100, PeekGlassGeometry.clampReflection(140));
-        assertEquals(0, PeekGlassGeometry.clampReflection(-3));
-        assertEquals(55, PeekGlassGeometry.clampReflection(53));
-    }
-
-    @Test
     public void theDocksRowTakesTheCardsInsetUnderPeekGlass() {
         int cardInset = PeekGlassGeometry.rowSideInsetPx(SCREEN_W, DENSITY);
         DockLayout docked = DockLayoutPolicy.compute(inputs(false, DockSurfaceSpec.PEEK_GLASS));

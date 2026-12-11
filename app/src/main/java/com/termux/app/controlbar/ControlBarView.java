@@ -2791,11 +2791,6 @@ public final class ControlBarView extends View {
         return !mButtonsBand.isEmpty() && y >= mButtonsBand.top && y < mButtonsBand.bottom;
     }
 
-    /** The reflections' strength under the deck's apps, 0 (off) to 100 (#501); never moves a bound. */
-    void setReflection(int strength) {
-        mDeckDrawer.setReflectionStrength(strength);
-        invalidate();
-    }
 
     /** The most apps a deck page holds here as last placed; 0 before the deck was placed. */
     int appsPerPageCapacity() {

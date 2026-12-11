@@ -126,7 +126,6 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
-        list.add(new Control(EditSession.Setting.BAR_REFLECTION, bar, "dock.reflection", R.string.edit_mode_reflection));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
             "dock.style", R.string.dock_things_form));
         // Workspace: the Window tab, then the Terminal tab. The rim is always drawn: Rim colour has

@@ -81,6 +81,16 @@ public final class EditModeDoor {
         return extra;
     }
 
+    /**
+     * The thing a door that names none ({@link #AT_REST}: Home's hold menu, Overview's Edit, the
+     * palette, Settings) opens on: Global from Home, so the first card is the look of everything,
+     * and the Workspace's own card from a Workspace (decided 2026-12-11).
+     */
+    @NonNull
+    public static String thingAtRest(boolean onHome) {
+        return onHome ? ThingIds.GLOBAL : ThingIds.WORKSPACE;
+    }
+
     /** The thing edit mode's own {@code card} shows. */
     @NonNull
     public static String thingOf(@NonNull EditModeController.Card card) {

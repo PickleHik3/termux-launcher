@@ -76,7 +76,7 @@ public class DockSpecTest {
         assertEquals(0.34f, spec.tintAlpha, 1e-6f);
         assertEquals(FrostStops.blurDpFor(2), spec.blurDp);
         assertTrue(spec.rim);
-        assertEquals(PeekGlassGeometry.reflectionAlpha(PeekGlassGeometry.REFLECTION_DEFAULT),
+        assertEquals(PeekGlassGeometry.REFLECTION_ALPHA,
             spec.reflectionAlpha, 1e-6f);
     }
 

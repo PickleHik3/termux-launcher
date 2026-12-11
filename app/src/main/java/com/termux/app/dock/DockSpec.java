@@ -109,8 +109,6 @@ public final class DockSpec {
         /** The pinned-apps row's drawn icon boxes (left, top, right, bottom each), screen px. */
         @Nullable public float[] iconBoxes;
         public int iconCount;
-        /** {@code dock_peek_reflection}, 0..100. */
-        public int peekReflection = PeekGlassGeometry.REFLECTION_DEFAULT;
     }
 
     /** The design this dock draws (D11: the page kind's own, whatever the keyboard). */
@@ -257,7 +255,7 @@ public final class DockSpec {
         // The bottom edge is a seam whenever something continues it: the foot, or the stack.
         int seams = base == Base.AIR ? 0 : GlassRefraction.SEAM_BOTTOM;
         float bottomCorner = base == Base.AIR ? topCorner : 0f;
-        float reflection = card != null ? PeekGlassGeometry.reflectionAlpha(in.peekReflection) : 0f;
+        float reflection = card != null ? PeekGlassGeometry.REFLECTION_ALPHA : 0f;
         return new DockSpec(design, surface, floats, foot, footHeight, base, left, top, right,
             bottom, topCorner, bottomCorner, seams, card, reflection, in.look);
     }

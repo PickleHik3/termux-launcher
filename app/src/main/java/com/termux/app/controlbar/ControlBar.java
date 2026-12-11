@@ -2651,11 +2651,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setSwipeNavigates(on);
     }
 
-    /** The reflections under the deck's apps, 0 (off) to 100 (#501). */
-    public void setReflection(int strength) {
-        mView.setReflection(strength);
-    }
-
     /**
      * Whether status stands in the dock (#492). Without it Home's dock is its app row alone and
      * stands lower; the pages read the bar's top again through the layout.

@@ -105,8 +105,8 @@
     <string name="dock_editor_scroll">Scroll</string>
     <string name="dock_editor_block_apps">Pinned apps</string>
     <string name="dock_editor_block_az">A–Z</string>
-    <string name="dock_editor_block_place">Place chip</string>
-    <string name="dock_editor_block_marks">Window marks</string>
+    <string name="dock_editor_block_place">Home and Workspaces</string>
+    <string name="dock_editor_block_marks">Open windows</string>
     <string name="dock_item_cpu">CPU</string>
     <string name="dock_item_memory">Memory</string>
     <string name="dock_item_gpu">GPU</string>
@@ -292,7 +292,7 @@
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>
     <string name="dock_table_items">Items</string>
-    <string name="dock_table_multiplexer">Multiplexer</string>
+    <string name="dock_table_multiplexer">Windows and panes</string>
     <string name="dock_table_launcher">Launcher</string>
     <string name="dock_table_terminal">Terminal</string>
     <string name="dock_table_extra_keys">Extra keys</string>
