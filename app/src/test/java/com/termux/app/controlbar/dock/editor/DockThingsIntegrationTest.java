@@ -100,7 +100,7 @@ public class DockThingsIntegrationTest {
     @Nullable
     private LauncherDockEditorHost host() {
         LauncherDockEditorHost host = new LauncherDockEditorHost(activity, stage, () -> front, () -> false,
-            () -> { }, () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF);
+            () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF);
         host.setSearchFocus(editor -> searchFocus.add(editor != null));
         return host;
     }
@@ -665,6 +665,46 @@ public class DockThingsIntegrationTest {
         assertEquals(activity.getString(R.string.dock_shelf_text), text.label);
         assertNull("a form places nothing by itself", things.place(text, null));
         assertEquals(DockEditorController.Card.TEXT, controller().card());
+    }
+
+    /**
+     * The Text card's fields get the system keyboard through the same hand-off as quick add's
+     * search (it lets the window take the keyboard); moving from Text to Label keeps it, and it
+     * goes back once no field holds the focus. Pong 12-12: the fields focused, no keyboard came.
+     */
+    @Test
+    public void textCardFieldsTakeTheKeyboardThroughTheHandOff() {
+        open();
+        things.arrange(true, null);
+        things.place(tableItem("form:text"), null);
+        assertEquals(DockEditorController.Card.TEXT, controller().card());
+        FrameLayout holder = new FrameLayout(activity);
+        editorLayer.addView(holder);
+        DockEditorCards.build(DockEditorController.Card.TEXT, holder, controller(), host());
+        layout();
+        List<android.widget.EditText> fields = new ArrayList<>();
+        collectFields(holder, fields);
+        assertTrue("the Text card holds Text and Label", fields.size() >= 2);
+        searchFocus.clear();
+        fields.get(0).requestFocus();
+        layout();
+        assertEquals(Collections.singletonList(true), searchFocus);
+        fields.get(1).requestFocus();
+        layout();
+        assertEquals("moving to Label keeps the keyboard", java.util.Arrays.asList(true, true), searchFocus);
+        root.setFocusableInTouchMode(true);
+        root.requestFocus();
+        layout();
+        assertEquals("no field focused: the keyboard goes back", Boolean.FALSE,
+            searchFocus.get(searchFocus.size() - 1));
+    }
+
+    private static void collectFields(@NonNull View view, @NonNull List<android.widget.EditText> out) {
+        if (view instanceof android.widget.EditText && view.isShown()) out.add((android.widget.EditText) view);
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) collectFields(group.getChildAt(i), out);
+        }
     }
 
     /** With nothing aimed, a shelf tap adds at the first free cell of the board, not in the selected item's row. */
