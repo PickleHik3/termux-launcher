@@ -122,6 +122,12 @@ public class DepthEffectsTest {
         final java.util.Map<Byte, String> savedByMark = new java.util.HashMap<>();
 
         @Nullable String lastPrefer;
+        /** What each make was asked to leave in the store, in order. */
+        final List<java.util.Set<String>> roomKept = new ArrayList<>();
+
+        @Override public void makeRoom(@NonNull java.util.Set<String> held) {
+            roomKept.add(new java.util.TreeSet<>(held));
+        }
 
         @Nullable @Override public String saved(@NonNull File photo, @NonNull String prefer) {
             lastPrefer = prefer;
@@ -642,6 +648,23 @@ public class DepthEffectsTest {
         depth.shown(a);
         drain();
         assertFalse("what Undo took off stays off", depth.values().on && "m1".equals(depth.values().id));
+    }
+
+    /** A new make clears out old Layered photos, never one this visit has had in its draft. */
+    @Test public void aNewMakeLeavesWhatTheVisitHoldsInTheStore() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        made("old", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        maker.savedByMark.put((byte) 7, "old");
+        open();
+        // A photo chosen again takes its old layers back; then another photo is made.
+        depth.shown(photo("again.png", (byte) 7));
+        drain();
+        assertEquals("old", depth.values().id);
+        makeFor(photo("fresh.png", (byte) 8), "m1");
+        assertEquals(1, maker.roomKept.size());
+        assertTrue(maker.roomKept.get(0).toString(), maker.roomKept.get(0).contains("old"));
+        assertTrue(maker.roomKept.get(0).contains("act"));
     }
 
     /** Among several made of one photo, the wallpaper Home has now is the one asked for first. */

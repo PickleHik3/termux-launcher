@@ -115,12 +115,14 @@ public final class RecentWallpapers {
      * {@code cut} was set as a picture cut from {@code photo} (a Layered photo's framed picture):
      * the recents keep the photo and not the cut, so the photo is listed once and chosen again
      * it is the one its layers were made of. The cut's entry goes; the photo moves to the front
-     * with the home view record it has, or is added.
+     * with the home view record it has, or is added with the record of {@code framedAs} (the
+     * picture whose record holds the photo's framing; the photo itself where it has its own).
      *
      * @return the kept copy of the photo
      */
     @NonNull
-    public synchronized File keepSource(@NonNull File cut, @NonNull File photo, long nowMs) throws IOException {
+    public synchronized File keepSource(@NonNull File cut, @NonNull File photo, @NonNull File framedAs,
+                                        long nowMs) throws IOException {
         if (!photo.isFile()) throw new IOException("No such file: " + photo);
         String cutHash = cut.isFile() ? sha256(cut) : "";
         String hash = sha256(photo);
@@ -146,7 +148,7 @@ public final class RecentWallpapers {
             while (target.exists()) target = new File(mDir, (++stamp) + ".png");
             copy(photo, target);
             keep = new Entry(target.getName(), hash);
-            WallCanvasRecord.carry(photo, target);
+            WallCanvasRecord.carry(framedAs, target);
         }
         entries.add(0, keep);
         while (entries.size() > MAX) {

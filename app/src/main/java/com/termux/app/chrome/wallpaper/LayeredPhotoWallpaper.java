@@ -238,8 +238,10 @@ public final class LayeredPhotoWallpaper {
                 new File(dir, HOME_VIEW_NAME))) {
                 return "stage_failed";
             }
+            // Marked before the set: a removal of old ones running beside this set leaves it be.
+            LayeredStore.markSet(dir);
             error = setter.set(app, framed);
-            if (error == null) recentSource(app, framed, photo);
+            if (error == null) recentSource(app, framed, photo, new File(dir, HOME_VIEW_NAME));
         } finally {
             framed.delete();
             WallCanvasRecord.fileFor(framed).delete();
@@ -250,9 +252,7 @@ public final class LayeredPhotoWallpaper {
             ShaderStore.apply(app, prefs, WallpaperMotion.photo());
         }
         remember(prefs, dir.getName());
-        // A photo chosen again takes back the layers set last, not ones made and left.
-        LayeredStore.markSet(dir);
-        prune(app);
+        prune(app, java.util.Collections.<String>emptySet());
         // Applied again after the making screen changed its front: the held pictures are stale.
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
@@ -265,11 +265,16 @@ public final class LayeredPhotoWallpaper {
      * whose layers come back when it is chosen again.
      */
     @WorkerThread
-    private static void recentSource(@NonNull Context app, @NonNull File framed, @NonNull File photo) {
+    private static void recentSource(@NonNull Context app, @NonNull File framed, @NonNull File photo,
+                                     @NonNull File homeView) {
+        // Under the one wallpaper lock, as every set writes the recents: two never cross.
+        WallpaperMutationLock.lock();
         try {
-            WallpaperSlots.recents(app).keepSource(framed, photo, System.currentTimeMillis());
+            WallpaperSlots.recents(app).keepSource(framed, photo, homeView, System.currentTimeMillis());
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the Layered photo's photo as recent failed", e);
+        } finally {
+            WallpaperMutationLock.unlock();
         }
     }
 
@@ -282,33 +287,55 @@ public final class LayeredPhotoWallpaper {
     /**
      * Removes the made Layered photos that can no longer come back, so the store holds a handful
      * and not every make there ever was (about 10 to 18 MB each). Kept: the wallpaper now, the
-     * one each recent photo takes back when chosen again ({@link LayeredStore#madeFromIn}), and
-     * any written within {@link #UNSET_KEPT_MS}. Run when a Layered photo is set and before edit
-     * mode makes a new one. Blocking; never on the main thread.
+     * one Home's photo and each recent photo take back when Depth effects is turned on or the
+     * photo is chosen again ({@link LayeredStore#madeFromIn}), the ones saved shaders are built
+     * on, {@code held} (what an open edit mode visit works with), and any written within
+     * {@link #UNSET_KEPT_MS}. Nothing is removed while the recent photos cannot be listed. Run
+     * when a Layered photo is set and before edit mode makes a new one, under the wallpaper
+     * lock so no set changes the recents meanwhile. Blocking; never on the main thread.
      *
      * @return how many were removed
      */
     @WorkerThread
-    public static int prune(@NonNull Context context) {
+    public static int prune(@NonNull Context context, @NonNull java.util.Set<String> held) {
         Context app = context.getApplicationContext();
+        WallpaperMutationLock.lock();
         try {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
             if (preferences == null) return 0;
             String active = activeId(preferences.getSharedPreferences());
             File root = LayeredStore.root(app);
-            java.util.Set<String> keep = new java.util.HashSet<>();
+            java.util.Set<String> keep = new java.util.HashSet<>(held);
             if (!active.isEmpty()) keep.add(active);
-            for (File recent : WallpaperSlots.recentPhotos(app)) {
-                String id = LayeredStore.madeFromIn(root, recent, active);
+            RecentWallpapers recents = WallpaperSlots.recents(app);
+            java.util.List<File> photos = new java.util.ArrayList<>(recents.list());
+            // An index that lists nothing beside pictures it should list is not read: not now.
+            if (photos.isEmpty() && holdsPictures(recents.directory())) return 0;
+            File home = PhotoOriginals.of(app).current();
+            if (home != null) photos.add(home);
+            for (File photo : photos) {
+                String id = LayeredStore.madeFromIn(root, photo, active);
                 if (id != null) keep.add(id);
             }
+            keep.addAll(com.termux.app.chrome.scene.ShaderLayeredLink.layeredIds(app));
             int removed = LayeredStore.pruneIn(root, keep, System.currentTimeMillis() - UNSET_KEPT_MS);
             if (removed > 0) Logger.logInfo(LOG_TAG, "Removed " + removed + " Layered photos that cannot come back");
             return removed;
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Removing old Layered photos failed", e);
             return 0;
+        } finally {
+            WallpaperMutationLock.unlock();
         }
+    }
+
+    private static boolean holdsPictures(@NonNull File dir) {
+        String[] names = dir.list();
+        if (names == null) return false;
+        for (String name : names) {
+            if (name.endsWith(".png")) return true;
+        }
+        return false;
     }
 
     /** The wallpaper stays the same photo, drawn plain: no Layered photo is active. */

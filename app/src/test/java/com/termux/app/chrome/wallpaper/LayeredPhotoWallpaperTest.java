@@ -1013,6 +1013,41 @@ public class LayeredPhotoWallpaperTest {
         assertTrue("a recent photo's", ofARecent.isDirectory());
         assertTrue("made within the day", justMade.isDirectory());
         assertFalse("nothing can bring it back", ofNothing.exists());
-        assertEquals("nothing more to remove", 0, LayeredPhotoWallpaper.prune(app));
+        assertEquals("nothing more to remove", 0,
+            LayeredPhotoWallpaper.prune(app, java.util.Collections.<String>emptySet()));
+    }
+
+    @Test
+    public void pruneKeepsWhatAShaderHomesPhotoOrAnOpenVisitStillUses() throws IOException {
+        long old = System.currentTimeMillis() - 2 * LayeredPhotoWallpaper.UNSET_KEPT_MS;
+        File ofAShader = madeOf("lshader", "a shader's photo", old);
+        File ofHome = madeOf("lhome", "Home's photo, Depth effects off", old);
+        File held = madeOf("lheld", "taken back in edit mode", old);
+        File ofNothing = madeOf("lnothing", "a photo set long ago", old);
+        // A saved shader built on a Layered photo: no active id, not a recent photo.
+        File shader = com.termux.app.chrome.scene.ShaderStore.shaderDir(app, "s1");
+        assertTrue(shader.isDirectory() || shader.mkdirs());
+        Files.write(new File(shader, com.termux.app.chrome.scene.ShaderStore.SOURCE_FILE).toPath(),
+            "void main() {}".getBytes(StandardCharsets.UTF_8));
+        com.termux.app.chrome.scene.ShaderLayeredLink.write(app, "s1",
+            new com.termux.app.chrome.scene.ShaderLayeredLink("photo.png", "lshader"));
+        PhotoOriginals.keepSet(app, new File(ofHome, "photo.png"), true);
+
+        assertEquals(1, LayeredPhotoWallpaper.prune(app, java.util.Collections.singleton("lheld")));
+        assertTrue("the shader reads its mask and clock from it", ofAShader.isDirectory());
+        assertTrue("turning Depth effects on takes it back", ofHome.isDirectory());
+        assertTrue("Undo may bring it back", held.isDirectory());
+        assertFalse(ofNothing.exists());
+    }
+
+    @Test
+    public void pruneRemovesNothingWhileTheRecentPhotosCannotBeListed() throws IOException {
+        long old = System.currentTimeMillis() - 2 * LayeredPhotoWallpaper.UNSET_KEPT_MS;
+        File ofARecent = madeOf("lrecent", "a recent photo", old);
+        RecentWallpapers recents = WallpaperSlots.recents(app);
+        recents.add(new File(ofARecent, "photo.png"), 1000);
+        assertTrue(new File(recents.directory(), RecentWallpapers.INDEX).delete());
+        assertEquals(0, LayeredPhotoWallpaper.prune(app, java.util.Collections.<String>emptySet()));
+        assertTrue(ofARecent.isDirectory());
     }
 }

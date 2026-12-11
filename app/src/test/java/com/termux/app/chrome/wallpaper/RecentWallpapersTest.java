@@ -205,7 +205,7 @@ public class RecentWallpapersTest {
         File keptOther = store.add(picture("b.png", "bravo"), 2000);
         File keptCut = store.add(cut, 3000);
 
-        File kept = store.keepSource(cut, photo, 4000);
+        File kept = store.keepSource(cut, photo, photo, 4000);
         assertEquals("the copy it had, moved to the front", keptPhoto, kept);
         assertEquals(java.util.Arrays.asList(keptPhoto, keptOther), store.list());
         assertFalse("the cut is not a recent photo", keptCut.exists());
@@ -214,14 +214,20 @@ public class RecentWallpapersTest {
         File other = picture("other.png", "another photo");
         File otherCut = picture("other-cut.png", "cut from another");
         store.add(otherCut, 5000);
-        File keptNew = store.keepSource(otherCut, other, 6000);
+        // Its framing is kept under another name, as a Layered photo keeps it.
+        File framing = new File(tmp.getRoot(), "home");
+        Files.write(com.termux.app.chrome.WallCanvasRecord.fileFor(framing).toPath(),
+            "the framing".getBytes(StandardCharsets.UTF_8));
+        File keptNew = store.keepSource(otherCut, other, framing, 6000);
         List<File> list = store.list();
         assertEquals(3, list.size());
         assertEquals(keptNew, list.get(0));
         assertEquals("another photo", read(keptNew));
+        assertEquals("the framing comes with it", "the framing",
+            read(com.termux.app.chrome.WallCanvasRecord.fileFor(keptNew)));
 
         // A cut that was never kept (or is gone) changes nothing but the order.
-        store.keepSource(new File(tmp.getRoot(), "nothing.png"), photo, 7000);
+        store.keepSource(new File(tmp.getRoot(), "nothing.png"), photo, photo, 7000);
         assertEquals(java.util.Arrays.asList(keptPhoto, keptNew, keptOther), store.list());
     }
 }
