@@ -381,12 +381,23 @@ public final class OnGlass {
         return mostLegibleInk(ground, Color.WHITE, Color.BLACK);
     }
 
-    /** The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so. */
+    /**
+     * The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so.
+     * An ink the walk carries across to the pale side of {@code surface} is white, as dark theme's
+     * ink is, not the first grey that clears the floor (the developer, 2026-12-11).
+     */
     @ColorInt
     private static int toneOf(@ColorInt int surface, @ColorInt int seed, double target,
                               @Nullable Boolean paleSide) {
-        return paleSide == null ? inkOn(surface, seed, target)
+        int toned = paleSide == null ? inkOn(surface, seed, target)
             : inkOn(surface, seed, target, paleSide);
+        return crossedToPale(surface, seed, toned) ? Color.WHITE : toned;
+    }
+
+    /** Whether {@code toned} stands on the pale side of {@code surface} while {@code seed} did not. */
+    private static boolean crossedToPale(@ColorInt int surface, @ColorInt int seed, @ColorInt int toned) {
+        double band = SchemeTone.tone(opaque(surface));
+        return !onSide(band, SchemeTone.tone(seed), true) && onSide(band, SchemeTone.tone(toned), true);
     }
 
     // ---------------------------------------------------------------- veil
