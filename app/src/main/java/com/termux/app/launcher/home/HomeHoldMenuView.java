@@ -105,7 +105,8 @@ public final class HomeHoldMenuView extends FrameLayout {
     static int labelOf(@NonNull HomeHoldMenu.Row row) {
         switch (row) {
             case EDIT: return R.string.home_hold_menu_edit;
-            case NEW_TERMINAL: return R.string.home_hold_menu_new_terminal;
+            case ADD_WIDGET: return R.string.home_hold_menu_add_widget;
+            case FLOAT_TERMINAL: return R.string.home_hold_menu_float_terminal;
             case WALLPAPER: return R.string.home_hold_menu_wallpaper;
             default: return R.string.home_hold_menu_settings;
         }
@@ -114,7 +115,8 @@ public final class HomeHoldMenuView extends FrameLayout {
     private static int iconOf(@NonNull HomeHoldMenu.Row row) {
         switch (row) {
             case EDIT: return R.drawable.ic_home_menu_edit;
-            case NEW_TERMINAL: return R.drawable.ic_home_menu_terminal;
+            case ADD_WIDGET: return R.drawable.ic_home_menu_add_widget;
+            case FLOAT_TERMINAL: return R.drawable.ic_home_menu_terminal;
             case WALLPAPER: return R.drawable.ic_home_menu_wallpaper;
             default: return R.drawable.ic_home_menu_settings;
         }

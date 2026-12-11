@@ -11,9 +11,10 @@ import java.util.List;
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *
- * <p>The rows (one edit mode, 2026-12-04): Edit, Wallpaper | New terminal, Settings, in two
- * groups, what changes Home first and the rest after a divider. Edit pages stands among the first
- * until the pages view's pinch is wired; that view removes it.
+ * <p>The rows (2026-12-11): Edit, Add widget, Wallpaper | Float terminal, Settings, in two
+ * groups, what changes Home first and the rest after a divider. Add widget opens the widget
+ * picker straight over Home, without edit mode's Add sheet; Float terminal opens a terminal as a
+ * Float on the Home page in view, its glass over the widgets beneath.
  */
 public final class HomeHoldMenu {
 
@@ -23,16 +24,27 @@ public final class HomeHoldMenu {
     public enum Row {
         /** Opens edit mode with nothing selected: the bar names the page, every thing a tap away. */
         EDIT,
+        /** Opens the widget picker over the Home page in view; a picked widget lands on it. */
+        ADD_WIDGET,
         /** Opens edit mode with the wallpaper selected and its card up. */
         WALLPAPER,
-        /** Opens a new terminal, as the bar's + tool does. */
-        NEW_TERMINAL,
+        /** Opens a terminal as a Float on the Home page in view, focused. */
+        FLOAT_TERMINAL,
         /** Opens Settings. */
         SETTINGS
     }
 
+    /** What the rows run; the activity answers. */
+    public interface Actions {
+        void edit();
+        void addWidget();
+        void wallpaper();
+        void floatTerminal();
+        void settings();
+    }
+
     private static final List<Row> ROWS = Collections.unmodifiableList(
-        Arrays.asList(Row.EDIT, Row.WALLPAPER, Row.NEW_TERMINAL, Row.SETTINGS));
+        Arrays.asList(Row.EDIT, Row.ADD_WIDGET, Row.WALLPAPER, Row.FLOAT_TERMINAL, Row.SETTINGS));
 
     /** The rows, top to bottom. */
     @NonNull
@@ -42,7 +54,19 @@ public final class HomeHoldMenu {
 
     /** Whether a divider stands above {@code row}: it opens the second group, the non-Home rows. */
     public static boolean startsGroup(@NonNull Row row) {
-        return row == Row.NEW_TERMINAL;
+        return row == Row.FLOAT_TERMINAL;
+    }
+
+    /** Runs what {@code row} does through {@code actions}. */
+    public static void run(@NonNull Row row, @NonNull Actions actions) {
+        switch (row) {
+            case EDIT: actions.edit(); break;
+            case ADD_WIDGET: actions.addWidget(); break;
+            case WALLPAPER: actions.wallpaper(); break;
+            case FLOAT_TERMINAL: actions.floatTerminal(); break;
+            case SETTINGS:
+            default: actions.settings(); break;
+        }
     }
 
     /**

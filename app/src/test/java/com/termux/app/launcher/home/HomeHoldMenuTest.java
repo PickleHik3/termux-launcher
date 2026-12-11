@@ -38,7 +38,7 @@ import java.util.List;
 
 /**
  * A hold on empty Home under Terl opens a small menu, not edit mode (decided 2026-11-28): Edit,
- * Wallpaper, a divider, New terminal and Settings, on a solid
+ * Add widget, Wallpaper, a divider, Float terminal and Settings (2026-12-11), on a solid
  * physical surface in the sheets layer, anchored at the press and kept on screen.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -46,12 +46,25 @@ import java.util.List;
 public class HomeHoldMenuTest {
 
     @Test public void theRowsAreHomeActionsThenADividerThenTheRest() {
-        assertEquals(Arrays.asList(HomeHoldMenu.Row.EDIT, HomeHoldMenu.Row.WALLPAPER,
-            HomeHoldMenu.Row.NEW_TERMINAL, HomeHoldMenu.Row.SETTINGS),
+        assertEquals(Arrays.asList(HomeHoldMenu.Row.EDIT, HomeHoldMenu.Row.ADD_WIDGET,
+            HomeHoldMenu.Row.WALLPAPER, HomeHoldMenu.Row.FLOAT_TERMINAL, HomeHoldMenu.Row.SETTINGS),
             HomeHoldMenu.rows());
         List<HomeHoldMenu.Row> starts = new ArrayList<>();
         for (HomeHoldMenu.Row row : HomeHoldMenu.rows()) if (HomeHoldMenu.startsGroup(row)) starts.add(row);
-        assertEquals("one divider, above New terminal", Arrays.asList(HomeHoldMenu.Row.NEW_TERMINAL), starts);
+        assertEquals("one divider, above Float terminal", Arrays.asList(HomeHoldMenu.Row.FLOAT_TERMINAL), starts);
+    }
+
+    @Test public void eachRowRunsItsOwnAction() {
+        List<String> ran = new ArrayList<>();
+        HomeHoldMenu.Actions actions = new HomeHoldMenu.Actions() {
+            @Override public void edit() { ran.add("edit"); }
+            @Override public void addWidget() { ran.add("addWidget"); }
+            @Override public void wallpaper() { ran.add("wallpaper"); }
+            @Override public void floatTerminal() { ran.add("floatTerminal"); }
+            @Override public void settings() { ran.add("settings"); }
+        };
+        for (HomeHoldMenu.Row row : HomeHoldMenu.rows()) HomeHoldMenu.run(row, actions);
+        assertEquals(Arrays.asList("edit", "addWidget", "wallpaper", "floatTerminal", "settings"), ran);
     }
 
     @Test public void theCardStandsAtThePressAndFlipsAtTheEdges() {
@@ -91,16 +104,17 @@ public class HomeHoldMenuTest {
         PhysicalSurface.Spec spec = ((PhysicalSurfaceDrawable) menu.surface()).spec();
         assertEquals("never see-through", 0xFF, spec.fill >>> 24);
         assertEquals(Arrays.asList(activity.getString(R.string.home_hold_menu_edit),
+            activity.getString(R.string.home_hold_menu_add_widget),
             activity.getString(R.string.home_hold_menu_wallpaper),
-            activity.getString(R.string.home_hold_menu_new_terminal),
+            activity.getString(R.string.home_hold_menu_float_terminal),
             activity.getString(R.string.home_hold_menu_settings)), menu.rowLabels());
 
-        // Four 48 dp rows with a divider between Wallpaper and New terminal.
+        // Five 48 dp rows with a divider between Wallpaper and Float terminal.
         List<View> children = menu.cardChildren();
-        assertEquals(5, children.size());
+        assertEquals(6, children.size());
         for (int i = 0; i < children.size(); i++) {
             View child = children.get(i);
-            if (i == 2) {
+            if (i == 3) {
                 assertFalse("the divider", child instanceof TextView);
                 assertEquals(1, child.getHeight());
             } else {
@@ -119,7 +133,7 @@ public class HomeHoldMenuTest {
         row.setPressed(false);
 
         menu.clickRow(1);
-        assertEquals("Wallpaper is chosen", Arrays.asList(HomeHoldMenu.Row.WALLPAPER), chosen);
+        assertEquals("Add widget is chosen", Arrays.asList(HomeHoldMenu.Row.ADD_WIDGET), chosen);
         assertFalse("a row closes the card", menu.isOpen());
 
         // A touch outside the card closes it, and does nothing else.

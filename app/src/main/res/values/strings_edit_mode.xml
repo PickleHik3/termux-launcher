@@ -5,7 +5,8 @@
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
     <string name="home_hold_menu_edit">Edit</string>
-    <string name="home_hold_menu_new_terminal">New terminal</string>
+    <string name="home_hold_menu_add_widget">Add widget</string>
+    <string name="home_hold_menu_float_terminal">Float terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
     <string name="home_hold_menu_settings">Settings</string>
     <!-- One edit mode: the bar, the selection's path and the list of everything (2026-12-04). -->

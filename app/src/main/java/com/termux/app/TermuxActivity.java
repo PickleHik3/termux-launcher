@@ -16741,26 +16741,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void onHomeHoldMenuRow(@NonNull com.termux.app.launcher.home.HomeHoldMenu.Row row) {
-        switch (row) {
-            case EDIT:
-                openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
-                break;
-            case NEW_TERMINAL:
-                // As the bar's + tool: a new terminal window on the desktop.
-                if (mTilingDesktop != null) {
-                    mTilingDesktop.run(com.termux.app.tiling.TilingInput.Command.NEW_PANE);
-                }
-                break;
-            case WALLPAPER:
-                // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
-                openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
-                break;
-            case SETTINGS:
-            default:
-                openSettingsHome();
-                break;
-        }
+        com.termux.app.launcher.home.HomeHoldMenu.run(row, mHomeHoldMenuActions);
     }
+
+    /** What the Home hold menu's rows run. */
+    private final com.termux.app.launcher.home.HomeHoldMenu.Actions mHomeHoldMenuActions =
+        new com.termux.app.launcher.home.HomeHoldMenu.Actions() {
+            @Override public void edit() {
+                openEditMode(com.termux.app.editmode.EditModeDoor.AT_REST);
+            }
+
+            // The widget picker straight over the Home page held, as the App menu's Widgets and
+            // the palette's Add widget open it: a picked widget lands on that page.
+            @Override public void addWidget() {
+                if (mWidgetPaneController != null) mWidgetPaneController.openPicker();
+            }
+
+            // Edit mode with the wallpaper selected: its card is the picker (one edit mode).
+            @Override public void wallpaper() {
+                openEditMode(com.termux.app.things.ThingIds.WALLPAPER);
+            }
+
+            // A terminal as a Float on the Home page held (#421), focused, its glass over what is
+            // beneath it: the same door as the palette's Open terminal here.
+            @Override public void floatTerminal() {
+                openHomeFloatHere();
+            }
+
+            @Override public void settings() {
+                openSettingsHome();
+            }
+        };
 
     /** Opens edit mode where a Settings search hit on a look asks for it. */
     private void handleEditModeIntent(@Nullable Intent intent) {

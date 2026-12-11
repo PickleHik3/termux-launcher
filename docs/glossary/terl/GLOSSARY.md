@@ -485,8 +485,9 @@ Revert drops everything since edit mode opened. One slider drag is one step, and
 Look pick, a page move and a newly picked wallpaper picture. A setting changed from outside
 (terl.conf, launcherctl, the Assistant) after the session last changed it stays as the outside set
 it: Undo and Revert leave it alone. A card whose thing is hidden brings it up while the card is open.
-Doors, each opening on the thing it came from: holding empty Home (Edit, Wallpaper | New terminal,
-Settings), a widget long press, Settings > Dock layout, the Edit button in **Overview**, and
+Doors, each opening on the thing it came from: holding empty Home (Edit, Add widget, Wallpaper | Float
+terminal, Settings; Add widget opens the widget picker straight over Home and Float terminal opens a
+**Float** on the Home page held), a widget long press, Settings > Dock layout, the Edit button in **Overview**, and
 search. (The leader+comma door once named here has no binding in the code.)
 Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Keyboard (#482,
 2026-12-01) stay. The Workspace card holds Opacity, Blur, Gap, Rim colour (an override of the

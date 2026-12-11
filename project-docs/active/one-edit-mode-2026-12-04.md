@@ -37,7 +37,7 @@ one Add sheet, one Undo and one Done.
 | The wallpaper picker | Lives in the Wallpaper card; the live screen is the preview; a new picture goes into Undo. |
 | Which Dock layout is edited | The one of the page in front (Home, Terminal, Linux apps). The layout pills go. The Terminal↔Linux apps link and the keyboard switch are glyphs on the Dock's card. |
 | Adding and reordering pages | Pinch in inside edit mode. Overview keeps going to a page or session. |
-| Holding empty Home | Edit, Wallpaper \| New terminal, Settings. |
+| Holding empty Home | Edit, Add widget, Wallpaper \| Float terminal, Settings (2026-12-11: Add widget opens the widget picker over Home; Float terminal opens a Float on the Home page). |
 | Where Workspaces sit | A setting: Below Home (default) or Beside Home. |
 | The status bar at the top | The status row is one row that stands in the Dock or at the top, never both; its items are offered only to the bar that holds it. |
 | Taps on the picture while Depth effects is selected | Choose the subject until the user steps out with the bar or Done. |
