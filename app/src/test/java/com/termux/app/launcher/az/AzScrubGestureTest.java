@@ -193,6 +193,20 @@ public class AzScrubGestureTest {
         assertFalse("no strip is laid out", decision.persistPreview);
     }
 
+    /** A double tap's second touch lands on the star with no DOWN: sliding on to a letter starts nothing. */
+    @Test
+    public void aDoubleTapsSecondTouchOnTheStarStartsNothing() {
+        down(AzScrubGesture.PINNED_APPS_SYMBOL, 20f);
+        gesture.reset();
+        up(AzScrubGesture.PINNED_APPS_SYMBOL, 20f, 16L);
+        gesture.reset();
+        move(AzScrubGesture.PINNED_APPS_SYMBOL, 0, 500f, 20f, 16L);
+        gesture.reset();
+        Decision decision = move('C', 2, 560f, 20f, 16L);
+        assertEquals(Mode.IDLE, decision.mode);
+        assertFalse(decision.persistPreview);
+    }
+
     /** A touch that began on the star and lifted leaves nothing to start the next touch's moves. */
     @Test
     public void aStarTouchThatLiftedStartsNothingAfter() {

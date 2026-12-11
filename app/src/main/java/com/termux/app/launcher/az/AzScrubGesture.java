@@ -531,7 +531,8 @@ public final class AzScrubGesture {
         mLastAnchorRawY = g.azRowTopRaw + (g.azRowHeightPx * 0.5f);
 
         if (letter == PINNED_APPS_SYMBOL) {
-            if (phase != Phase.UP) mStarLeftIdle = true;
+            // Only a live touch arms the restart: a double tap's second touch (no DOWN) finds it idle.
+            if (phase != Phase.UP && mMode != Mode.IDLE) mStarLeftIdle = true;
             return Decision.pinnedReset();
         }
 
