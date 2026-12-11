@@ -1875,6 +1875,7 @@ public final class ControlBarView extends View {
         int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
         for (int i = 0; i < grid.size(); i++) {
             com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            mPlacingTopRow = row.isTop();
             float bottom = y + gridRowPx(typing, i);
             if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
             if (i == givesWay) {
@@ -1952,6 +1953,7 @@ public final class ControlBarView extends View {
             y = bottom;
             if (!row.holdsOnlyAz()) pressEnd = y;
         }
+        mPlacingTopRow = false;
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
@@ -2057,6 +2059,9 @@ public final class ControlBarView extends View {
         }
     }
 
+    /** Whether the grid row being placed is the top row ({@link #placeBlock} on the editor's board). */
+    private boolean mPlacingTopRow;
+
     /**
      * One block of a grid row in its span: {@code from} to {@code to} along the row, {@code top}
      * to {@code bottom} across it.
@@ -2126,8 +2131,9 @@ public final class ControlBarView extends View {
                 // layout's buttons beside it are those).
                 // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
                 boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
-                // On the top row the deck is one line of icons, as many as fit, on one page.
-                mDeck.oneLine = mTopSpot != null;
+                // On the top row the deck is one line of icons, as many as fit, on one page: in the
+                // top spot, and on the editor's board, which stands the top row in this view.
+                mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
                     carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale);

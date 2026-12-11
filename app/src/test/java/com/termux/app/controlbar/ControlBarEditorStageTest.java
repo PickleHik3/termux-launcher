@@ -152,6 +152,26 @@ public class ControlBarEditorStageTest {
         }
     }
 
+    /**
+     * Pins in the top row drew page dashes on the board that the live top row does not (pong
+     * 2026-12-11): on the board the top row's deck is one line, one page, as in the top spot.
+     */
+    @Test public void theBoardsTopRowPinsAreOneLineAsTheLiveTopRowsAre() {
+        DockLayout home = DockLayout.of(java.util.Arrays.asList(
+            DockRow.of(DockRow.Show.TOP, false,
+                java.util.Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, DockLayout.UNITS))),
+            keys("esc", "tab")));
+        front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
+        stage.setBoard(true);
+        stage.show(DockLayoutKind.HOME, false, 0);
+        lay();
+        assertTrue(view.staged());
+        assertTrue("the top row's deck is one line on the board", view.mDeck.oneLine);
+        assertEquals(1, view.mDeck.pages);
+        stage.clear();
+        stage.setBoard(false);
+    }
+
     /** A tall group is one plate from its first line's cap to its last line's, and a divider a rule between two cells. */
     @Test public void aTallGroupIsOnePlateAndADividerARule() {
         DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
