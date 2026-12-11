@@ -91,9 +91,6 @@ public class StackOverviewTest {
         mController = new OverviewController(activity, new V1Host());
         StackOverview overview = new StackOverview(activity, new StackOverview.Host() {
             @NonNull @Override public TilingStack stack() { return mStack; }
-            @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mAxis; }
-            @Override public boolean aiPageOn() { return mAiPage; }
-            @Override public void goToAiPage() { mAsked.add("ai"); }
             @Nullable @Override public String titleOf(long windowId) { return mTitles.get(windowId); }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
@@ -152,6 +149,12 @@ public class StackOverviewTest {
                 mAsked.add("open at start " + name + " " + on);
                 onChanged.run();
             }
+        });
+        overview.setPlaces(new StackOverview.Places() {
+            @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return mAxis; }
+            @Override public boolean aiPageOn() { return mAiPage; }
+            @Override public boolean aiPageFront() { return false; }
+            @Override public void goToAiPage() { mAsked.add("ai"); }
         });
         mController.setStack(overview);
         mStackOverview = overview;

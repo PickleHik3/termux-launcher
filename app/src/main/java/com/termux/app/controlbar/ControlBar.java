@@ -432,16 +432,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** How many Home pages there are. */
         int homePageCount();
 
-        /**
-         * Asks for a name in the launcher's own rename field, typed with the in-app keyboard, just
-         * above {@code inWindow} (window coordinates), starting from {@code current}; {@code named}
-         * takes what was chosen (blank to clear). False when no in-app keyboard can serve it.
-         */
-        default boolean askNameInline(@Nullable String current, @NonNull android.graphics.Rect inWindow,
-                                      @NonNull java.util.function.Consumer<String> named) {
-            return false;
-        }
-
         /** Which Home page is in front, from 0. */
         int homePageInFront();
 
@@ -560,6 +550,23 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setGestureWatch(@Nullable GestureWatch watch) {
         mWatch = watch;
     }
+
+    /**
+     * Asks for a name in the launcher's own rename field, typed with the in-app keyboard, clear of
+     * the bar ({@code inWindow}, window coordinates), starting from {@code current}; {@code named}
+     * takes what was chosen (blank to clear). False when no in-app keyboard can serve it.
+     */
+    public interface NameAsker {
+        boolean ask(@Nullable String current, @NonNull android.graphics.Rect inWindow,
+                    @NonNull java.util.function.Consumer<String> named);
+    }
+
+    /** The rename field a window's Rename uses; null offers no rename. */
+    public void setNameAsker(@Nullable NameAsker asker) {
+        mNameAsker = asker;
+    }
+
+    @Nullable private NameAsker mNameAsker;
 
     /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
     public void setAiPage(@Nullable AiPage aiPage) {
@@ -3214,7 +3221,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // The mark across, the whole bar up and down: the field stands clear of the bar, not on it.
         android.graphics.Rect inWindow = new android.graphics.Rect(cell.left, 0, cell.right, from.getHeight());
         inWindow.offset(at[0], at[1]);
-        mHost.askNameInline(bays.get(bay).name, inWindow, name -> mDesktop.renameFrontBay(bay, name));
+        NameAsker asker = mNameAsker;
+        if (asker != null) asker.ask(bays.get(bay).name, inWindow, name -> mDesktop.renameFrontBay(bay, name));
     }
 
     /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */

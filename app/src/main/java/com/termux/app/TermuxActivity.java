@@ -38167,19 +38167,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Overview under the Terl switch (#430): the stack's rows, read from and acted on through the tiling desktop. */
     private final class StackOverviewHost implements com.termux.app.overview.StackOverview.Host {
-        @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() {
-            return mDesktop != null ? mDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
-        }
-        @Override public boolean aiPageOn() {
-            return mPreferences != null && mPreferences.isTerlAiPageEnabled();
-        }
-        @Override public boolean aiPageFront() {
-            return mPaneWallController != null
-                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
-        }
-        @Override public void goToAiPage() {
-            if (aiPageOn()) terlAiPageHost().goToPage();
-        }
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
         @NonNull private final com.termux.app.tiling.desktop.SavedWorkspaces mSaved;
 
@@ -41436,6 +41423,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Every door of Overview opens the stack's rows now (#430).
         com.termux.app.overview.StackOverview stackOverview = new com.termux.app.overview.StackOverview(this,
             new StackOverviewHost(mTilingDesktop, mSavedWorkspaces));
+        // Overview lays its lines as the places stand, with the AI page before Home's pages.
+        stackOverview.setPlaces(new com.termux.app.overview.StackOverview.Places() {
+            @NonNull @Override public com.termux.app.tiling.StackAxis axis() {
+                return mTilingDesktop != null ? mTilingDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
+            }
+            @Override public boolean aiPageOn() {
+                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+            }
+            @Override public boolean aiPageFront() {
+                return mPaneWallController != null
+                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+            }
+            @Override public void goToAiPage() {
+                if (aiPageOn()) terlAiPageHost().goToPage();
+            }
+        });
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
         stackOverview.setPictures(mTilingDesktop::pictureOf, mTilingDesktop::pictureVisible);
@@ -41832,6 +41835,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (saved != null) saved.askToSave();
             }));
         mControlBar.setTintSource(this::controlBarTint);
+        // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
+        mControlBar.setNameAsker((current, inWindow, named) -> getRenameCoordinator().begin(
+            com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
+            new com.termux.app.terminal.rename.TerminalRenameCoordinator.Request(inWindow, current, named)));
         // The listener told the desktop's answer before the bar existed: the bar starts from it.
         mControlBar.setDisplayOpen(mTilingDesktop.hasDisplay());
         // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
@@ -43517,14 +43524,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** What the control bar reads and does through the activity. */
     private final class ControlBarHost implements com.termux.app.controlbar.ControlBar.Host {
-        @Override public boolean askNameInline(@Nullable String current, @NonNull android.graphics.Rect inWindow,
-                                               @NonNull java.util.function.Consumer<String> named) {
-            // The launcher's own rename chip, typed with the in-app keyboard: never a system dialog.
-            return getRenameCoordinator().begin(
-                com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW,
-                new com.termux.app.terminal.rename.TerminalRenameCoordinator.Request(inWindow, current, named));
-        }
-
         @NonNull @Override public com.termux.app.controlbar.KeyboardHandle.Listener keyboardHandle() {
             return mKeyboardHandleListener;
         }
