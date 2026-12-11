@@ -154,6 +154,29 @@ public final class TerlGlass {
         return isRaised(surface);
     }
 
+    /**
+     * Whether a glass that holds no Live picture covers with its fill: a floored sheet always (it
+     * stands on the stored frame or covers); a raised surface only where no still can ever be made
+     * ({@code stillPossible} false: the wallpaper is not sampleable, or Android refused its picture),
+     * a lasting state. A frame that is only baking never makes a glass cover, so nothing turns
+     * solid for a moment and clears again.
+     */
+    public static boolean coversWithoutLive(@NonNull TerlSurface surface, boolean floored, boolean stillPossible) {
+        return floored || (coversWithoutPicture(surface) && !stillPossible);
+    }
+
+    /**
+     * The fill a glass with no Live picture wears, percent: its own {@code opacityPercent} unless
+     * it {@code covers}, then {@link #coverOpacityPercent} with {@code pictured} (a stored frame or
+     * the scene's under it); a glass that samples nothing on purpose (no Blur, or opaque) keeps its
+     * own fill.
+     */
+    public static int fillWithoutLivePercent(boolean covers, boolean pictured, int blurDp, int opacityPercent) {
+        if (!covers) return opacityPercent;
+        boolean samples = blurDp > 0 && opacityPercent < 100;
+        return coverOpacityPercent(opacityPercent, pictured || !samples);
+    }
+
     /** Whether {@code surface} is held to {@link #READABLE_OPACITY_FLOOR_PERCENT}. */
     public static boolean isReadableFirst(@NonNull TerlSurface surface) {
         return surface == TerlSurface.CONTROL_BAR || surface == TerlSurface.SHEETS
@@ -243,11 +266,23 @@ public final class TerlGlass {
      */
     @NonNull
     public static Worn resolveFloat(@NonNull TerlLookStore look) {
+        return resolveFloat(look, true);
+    }
+
+    /**
+     * {@link #resolveFloat(TerlLookStore)} where {@code stillPossible} says whether a stored frame
+     * can be made at all: where none can, a Float has no picture to blur what is beneath with, so
+     * its Opacity is the cover ({@link #coversWithoutLive}). What the pane-controller Home floats
+     * wear, which paint from the stored frame only.
+     */
+    @NonNull
+    public static Worn resolveFloat(@NonNull TerlLookStore look, boolean stillPossible) {
         Worn w = resolve(TerlSurface.WINDOWS, look);
-        if (look.holdsOwn(TerlSurface.WINDOWS, TerlProperty.BLUR)) return w;
-        int blur = raisedBlurDp(w.blurDp, w.opacityPercent);
-        if (blur == w.blurDp) return w;
-        return new Worn(w.opacityPercent, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
+        int blur = look.holdsOwn(TerlSurface.WINDOWS, TerlProperty.BLUR) ? w.blurDp
+            : raisedBlurDp(w.blurDp, w.opacityPercent);
+        int opacity = fillWithoutLivePercent(!stillPossible, false, blur, w.opacityPercent);
+        if (blur == w.blurDp && opacity == w.opacityPercent) return w;
+        return new Worn(opacity, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
             w.cornersDp, w.rim);
     }
 

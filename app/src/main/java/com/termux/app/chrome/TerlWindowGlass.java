@@ -69,7 +69,11 @@ public final class TerlWindowGlass {
                           boolean floating) {
         if (blurDp <= 0 || !mFrames.sampleable()) {
             mWear.letGo(anchor);
-            return null;
+            // A Float stands over tiles, widgets and other Floats: with no wallpaper to sample it
+            // has no picture to blur them with, so its glass is its fill, covering (titlebar too).
+            if (blurDp <= 0 || !floating) return null;
+            return mDress.stored(radiusPx, anchor, blurDp,
+                TerlGlass.fillWithoutLivePercent(true, false, blurDp, tintPercent), null);
         }
         int priority = floating ? GlassEntry.PRIORITY_FLOAT : GlassEntry.PRIORITY_TILE;
         return mWear.wear(anchor, TerlGlassWear.windowElement(windowId), WindowLayer.PAGES, priority,
@@ -79,13 +83,16 @@ public final class TerlWindowGlass {
                     // A Float stands over tiles, widgets and other Floats: where no still can ever be
                     // made it has no picture to blur them with, so its glass covers with its fill
                     // (titlebar included). A frame only baking leaves the tint as it is.
-                    int tint = floating && !mFrames.stillPossible()
-                        ? TerlGlass.coverOpacityPercent(tintPercent, false) : tintPercent;
-                    return mDress.stored(radiusPx, anchor, blurDp, tint, mFrames.frame(blurDp));
+                    Object frame = mFrames.frame(blurDp);
+                    int tint = TerlGlass.fillWithoutLivePercent(floating && !mFrames.stillPossible(),
+                        frame != null, blurDp, tintPercent);
+                    return mDress.stored(radiusPx, anchor, blurDp, tint, frame);
                 }
 
+                // The still turning impossible (Android refused the wallpaper) dresses a Float again.
                 @Nullable @Override public Object frameNow() {
-                    return mFrames.frame(blurDp);
+                    Object frame = mFrames.frame(blurDp);
+                    return frame == null && floating && !mFrames.stillPossible() ? TerlGlassWear.NO_STILL : frame;
                 }
             });
     }

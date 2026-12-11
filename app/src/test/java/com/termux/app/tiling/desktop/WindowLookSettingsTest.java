@@ -69,8 +69,13 @@ public class WindowLookSettingsTest {
         look.glass(10f, anchor, 0, 1L, false);
         look.glass(10f, anchor, 0, 2L, true);
         assertEquals(java.util.Arrays.asList(0, com.termux.app.look.TerlGlass.RAISED_BLUR_DP), asked);
-        assertTrue("a Float's Blur restyles the windows",
-            WindowLook.fingerprint(look).contains("/" + com.termux.app.look.TerlGlass.RAISED_BLUR_DP + "/"));
+        // The fingerprint moves with the Float's Blur alone: an own Windows Blur of 0 keeps the tiles'
+        // Blur (0 under Prism) and takes the Float's down from 12.
+        String raised = WindowLook.fingerprint(look);
+        looks.setOwn(com.termux.app.look.TerlSurface.WINDOWS, com.termux.app.look.TerlProperty.BLUR, 0);
+        assertEquals(0, look.glassBlurDp());
+        assertEquals(0, look.floatGlassBlurDp());
+        assertFalse("a Float's Blur restyles the windows", raised.equals(WindowLook.fingerprint(look)));
     }
 
     @Test public void anAppsOwnOpacityBeatsTheGlobalOne() {

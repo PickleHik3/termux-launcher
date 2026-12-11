@@ -214,6 +214,12 @@ public final class TerlGlassWear {
         return worn.glass;
     }
 
+    /**
+     * What a glass's {@link Builder#frameNow} answers while no stored frame can ever be made (the
+     * wallpaper's picture refused): a covered glass is dressed again when that turns, either way.
+     */
+    public static final Object NO_STILL = new Object();
+
     /** Dresses every stored-frame glass again whose frame moved ({@link #restores}). */
     public void refreshStored() {
         if (mWorn.isEmpty()) return;

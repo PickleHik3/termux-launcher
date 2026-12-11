@@ -117,6 +117,32 @@ public class TerlWindowGlassTest {
     }
 
     @Test
+    public void aFloatWithNoWallpaperToSampleStillCoversATileLetsGo() {
+        View floating = attached();
+        View tile = attached();
+        sampleable = false;
+        Drawable worn = windows().glass(28f, floating, 12, 0, 4, true);
+        assertNotNull("a Float wears its covering fill, so its ground and titlebar hide what is beneath", worn);
+        assertEquals(Integer.valueOf(com.termux.app.look.TerlGlass.BARE_COVER_OPACITY_PERCENT),
+            tintedAt.get(tintedAt.size() - 1));
+        assertNull("no entry: there is nothing to sample", glass.entry(TerlGlassWear.windowElement(4)));
+        assertNull(windows().glass(28f, tile, 12, 0, 3, false));
+    }
+
+    @Test
+    public void aFloatIsDressedAgainWhenTheWallpaperIsRefusedLater() {
+        View floating = attached();
+        baked = null;
+        windows().glass(28f, floating, 12, 0, 4, true);
+        assertEquals(Integer.valueOf(0), tintedAt.get(tintedAt.size() - 1));
+        // Android refuses the picture after the first dress: the frame-ready pass covers it.
+        stillPossible = false;
+        wear.refreshStored();
+        assertEquals(Integer.valueOf(com.termux.app.look.TerlGlass.BARE_COVER_OPACITY_PERCENT),
+            tintedAt.get(tintedAt.size() - 1));
+    }
+
+    @Test
     public void aFloatWhoseFrameOnlyBakesKeepsItsTint() {
         View floating = attached();
         baked = null;

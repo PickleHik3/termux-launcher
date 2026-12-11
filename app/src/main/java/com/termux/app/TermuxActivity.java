@@ -2004,6 +2004,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.place.StackLayout.Result mAppliedStack;
     /** Set when {@link WallpaperManager#getDrawable()} threw for want of the storage permission. */
     private boolean mWallpaperReadPermissionDenied;
+    /**
+     * Android refused the launcher the system wallpaper's picture on the last read: no stored frame
+     * can be made until a read succeeds or the wallpaper changes ({@link #wallpaperStillPossible}).
+     * Not the prompt's flag, which is cleared again while the read still fails. Written on the
+     * main thread.
+     */
+    private boolean mWallpaperStillRefused;
     private boolean mWallpaperReadPermissionPromptShowing;
     /**
      * Which picture every glass in the app is cut from, cached because resolving it opens a file
@@ -5157,7 +5164,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.look.TerlGlass.Worn homeFloatWindowsLook() {
         if (!isTerlDesktopOn() || mChrome == null) return null;
-        return com.termux.app.look.TerlGlass.resolveFloat(terlLooks());
+        return com.termux.app.look.TerlGlass.resolveFloat(terlLooks(), wallpaperStillPossible());
     }
 
     /**
@@ -8459,18 +8466,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The one answer to "is there a wallpaper image any surface may sample": Show wallpaper is on
-     * and the readable picture is one worth blurring. Every glass gate asks this, so with the
-     * switch off no chrome surface holds a wallpaper frame, blurred or sharp.
-     */
-    /**
      * Whether a stored wallpaper frame can be made at all: the wallpaper is sampleable and Android
      * has not refused the launcher its picture. False is a lasting state, not a frame still baking.
      */
     boolean wallpaperStillPossible() {
-        return wallpaperSampleable() && !mWallpaperReadPermissionDenied;
+        return wallpaperSampleable() && !mWallpaperStillRefused;
     }
 
+    /**
+     * The one answer to "is there a wallpaper image any surface may sample": Show wallpaper is on
+     * and the readable picture is one worth blurring. Every glass gate asks this, so with the
+     * switch off no chrome surface holds a wallpaper frame, blurred or sharp.
+     */
     boolean wallpaperSampleable() {
         return com.termux.app.chrome.WallpaperPicturePolicy.sampleable(
             mPreferences == null || mPreferences.isUseSystemWallpaperEnabled(), mWallpaperPicture);
@@ -8496,7 +8503,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             facts.systemWallpaperId, facts.appOnlyOnScreen());
         if (picture == mWallpaperPicture) return false;
         mWallpaperPicture = picture;
+        // A new picture is read afresh: a refusal of the last one says nothing about it.
+        mWallpaperStillRefused = false;
         return true;
+    }
+
+    /**
+     * Whether Android refuses the wallpaper's picture changed: the glasses that cover where no still
+     * can be made (raised surfaces, Floats) are dressed again, once, in the frame-ready pass.
+     */
+    private void setWallpaperStillRefused(boolean refused) {
+        if (mWallpaperStillRefused == refused) return;
+        mWallpaperStillRefused = refused;
+        View root = findViewById(R.id.activity_termux_root_view);
+        if (root != null) root.post(this::updateTerminalGlassFrost);
     }
 
     /** {@link #refreshWallpaperPicture()} on an arrival, re-dressing the glass only if it moved. */
@@ -10762,6 +10782,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * are never prompted at all.
      */
     private void onSystemWallpaperReadDenied() {
+        setWallpaperStillRefused(true);
         if (mWallpaperReadPermissionDenied) {
             return;
         }
@@ -10857,7 +10878,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             runOnUiThread(this::onSystemWallpaperReadDenied);
             return null;
         }
-        runOnUiThread(() -> mWallpaperReadPermissionDenied = false);
+        runOnUiThread(() -> {
+            mWallpaperReadPermissionDenied = false;
+            setWallpaperStillRefused(false);
+        });
         if (wallpaper == null) {
             return null;
         }
@@ -14584,12 +14608,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int base = resolveAccessoryGlassBaseColor();
         if (isTerlDesktopOn()) {
             // Under Terl the tab and its letters' sheet are the Dock's glass as the worn Look dresses
-            // the control bar, a tint with no backdrop, so there is always glass; the tab's floor
-            // lifts it as far as the Look lets it.
+            // the control bar, a tint with no backdrop: flat elements over terminal and widget
+            // text, so fills in every Look (TerlGlass#elementFillPercent, the tab's own floor).
             com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
                 com.termux.app.look.TerlSurface.CONTROL_BAR, terlLooks());
-            int percent = com.termux.app.look.TerlGlass.lift(worn.opacityPercent,
-                Math.round(AzTabPolicy.MIN_GLASS_OPACITY * 100f), terlLooks().floorShare());
+            int percent = Math.round(com.termux.app.look.TerlGlass.elementFillPercent(worn.opacityPercent));
             layer.setGlass(terlTintSurface(worn, percent, 0f), terlTintSurface(worn, percent, 0f),
                 AzTabPolicy.tabFill(true, base), base);
             return;
@@ -15613,10 +15636,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * What a page's dock face depends on beyond the wallpaper and its rest rectangle: the dock's
-     * opacity and tint under that page's look. A look edit makes the page's correction stale.
-     */
-    /**
      * What a page's keyboard face depends on beyond the wallpaper and its rest rectangle: under
      * Terl the keyboard's own glass as the worn Look dresses it (one Look, every page), so a Look
      * edit makes the kept legends stale; else the dock's ({@link #dockLegibilityLook}).
@@ -15632,6 +15651,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? dress * 31 + groundOfWallPage(page.kind) : dress;
     }
 
+    /**
+     * What a page's dock face depends on beyond the wallpaper and its rest rectangle: the dock's
+     * opacity and tint under that page's look. A look edit makes the page's correction stale.
+     */
     private int dockLegibilityLook(@NonNull com.termux.app.wall.PageRef page) {
         if (mPreferences == null) return 0;
         int look = lookIdOf(page);
@@ -43118,10 +43141,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
                 @Nullable @Override public Object frameNow() {
                     Bitmap frame = terlGlassFrame(blurDp, opacityPercent);
-                    if (frame == null && floored && sceneFrameStands(blurDp, opacityPercent)) {
-                        return SCENE_FRAME_STANDS;
-                    }
-                    return frame;
+                    if (frame != null) return frame;
+                    // What buildTerlGlass stands a covering glass on: the scene's frame, else its
+                    // fill; a change either way (the scene out or gone, the wallpaper refused or
+                    // read again) dresses it anew.
+                    boolean covers = com.termux.app.look.TerlGlass.coversWithoutLive(surface, floored,
+                        wallpaperStillPossible());
+                    if (covers && sceneFrameStands(blurDp, opacityPercent)) return SCENE_FRAME_STANDS;
+                    return covers && !floored ? com.termux.app.chrome.TerlGlassWear.NO_STILL : null;
                 }
 
                 // A wallpaper change's new frame is being blurred: the glass keeps the old one.
@@ -43149,14 +43176,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // will not hand over): it stands over other glass and text, and with no picture to blur
         // only its fill hides them. A still that is only baking leaves its fill as it is, so
         // nothing turns solid for a moment on start-up.
-        boolean covers = live == null && (floored
-            || (com.termux.app.look.TerlGlass.coversWithoutPicture(surface) && !wallpaperStillPossible()));
+        boolean covers = live == null && com.termux.app.look.TerlGlass.coversWithoutLive(surface,
+            floored, wallpaperStillPossible());
         boolean sceneOnly = covers && frame == null && sceneFrameStands(blurDp, opacityPercent);
-        int fillPercent = covers
-            ? com.termux.app.look.TerlGlass.coverOpacityPercent(opacityPercent,
-                frame != null || sceneOnly || !com.termux.app.chrome.SheetGlass.samplesBackdrop(
-                    blurDp, opacityPercent))
-            : opacityPercent;
+        int fillPercent = com.termux.app.look.TerlGlass.fillWithoutLivePercent(covers,
+            frame != null || sceneOnly, blurDp, opacityPercent);
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TerlGlassSpecs.surface(
             global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
             worn.rim);

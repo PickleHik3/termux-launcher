@@ -309,6 +309,44 @@ public class TerlGlassTest {
         assertEquals(bar, TerlGlass.coverOpacityPercent(bar, true));
     }
 
+    /** The review of 2026-12-11: the cover decision, pulled out of the activity, by case. */
+    @Test
+    public void aGlassCoversWithoutLiveOnlyWhereNoStillCanBeMade() {
+        // A raised glass whose frame only bakes keeps its fill: nothing turns solid and clears.
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.CONTROL_BAR, false, true));
+        assertEquals(4, TerlGlass.fillWithoutLivePercent(false, false, 12, 4));
+        // Android refused the wallpaper, or there is none to sample: it covers.
+        assertEquals(true, TerlGlass.coversWithoutLive(TerlSurface.SHEETS, false, false));
+        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, TerlGlass.fillWithoutLivePercent(true, false, 12, 4));
+        // Over the scene's frame it stands on that picture at its own fill.
+        assertEquals(4, TerlGlass.fillWithoutLivePercent(true, true, 12, 4));
+        // A glass that samples nothing on purpose keeps its fill: an own Blur of 0, or opaque.
+        assertEquals(30, TerlGlass.fillWithoutLivePercent(true, false, 0, 30));
+        assertEquals(100, TerlGlass.fillWithoutLivePercent(true, false, 12, 100));
+        // The content layer never covers; a floored sheet always may.
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.HOME_WIDGETS, false, false));
+        assertEquals(false, TerlGlass.coversWithoutLive(TerlSurface.WINDOWS, false, false));
+        assertEquals(true, TerlGlass.coversWithoutLive(TerlSurface.SHEETS, true, true));
+    }
+
+    @Test
+    public void aFloatWithNoStillToBeHadWearsTheCover() {
+        store.pick(TerlLooks.PRISM, true);
+        TerlGlass.Worn covered = TerlGlass.resolveFloat(store, false);
+        assertEquals(TerlGlass.BARE_COVER_OPACITY_PERCENT, covered.opacityPercent);
+        assertEquals(TerlGlass.RAISED_BLUR_DP, covered.blurDp);
+        TerlGlass.Worn baking = TerlGlass.resolveFloat(store, true);
+        assertEquals(4, baking.opacityPercent);
+        assertEquals(TerlGlass.resolveFloat(store).opacityPercent, baking.opacityPercent);
+    }
+
+    /** The A-Z pull tab and its letters' sheet stand over text: their floor is the element fill. */
+    @Test
+    public void theAzTabsFloorIsTheElementFill() {
+        assertEquals(TerlGlass.ELEMENT_FILL_PERCENT,
+            Math.round(com.termux.app.launcher.az.AzTabPolicy.MIN_GLASS_OPACITY * 100f));
+    }
+
     @Test
     public void aFlatElementOverTextIsAFill() {
         assertEquals(85f, TerlGlass.elementFillPercent(4f), 0f);
