@@ -121,6 +121,29 @@ public class RowFoldAndCapsulesTest {
         assertEquals(60, chips.getWidth());
     }
 
+    /** TalkBack hears the row's label before the choice in force, and the choice as it changes. */
+    @Test
+    public void theMenuSaysItsLabelBeforeTheChoice() {
+        Context context = context();
+        LinearLayout chips = new LinearLayout(context);
+        chip(context, chips, "None", true);
+        TextView comet = chip(context, chips, "Comet", false);
+        TextView label = new TextView(context);
+        label.setText("Trail");
+        ChoiceMenu menu = ChoiceMenu.offer(new LabelRow(context, label, chips, 8, 52, 12, 4), chips);
+        assertNotNull(menu);
+        assertEquals("Trail, None", menu.getContentDescription().toString());
+        comet.performClick();
+        assertEquals("Trail, Comet", menu.getContentDescription().toString());
+
+        LinearLayout bare = new LinearLayout(context);
+        chip(context, bare, "Off", true);
+        ChoiceMenu unnamed = ChoiceMenu.offer(new LabelRow(context, box(context, 100, 20), bare, 8, 52, 12, 4), bare);
+        assertNotNull(unnamed);
+        assertEquals("a label that is not text leaves the choice alone", "Off",
+            unnamed.getContentDescription().toString());
+    }
+
     @Test
     public void picksInTheMenuTapTheChipAndTheMenuFollows() {
         Context context = context();

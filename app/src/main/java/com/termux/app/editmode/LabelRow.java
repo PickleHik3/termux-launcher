@@ -58,16 +58,16 @@ public final class LabelRow extends ViewGroup {
         addView(controls, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
     }
 
-    /**
-     * Gives the row {@code menu} to show on the label's row where the controls do not fit there,
-     * in place of standing them under the label.
-     */
     /** The row's label. */
     @NonNull
     public View label() {
         return mLabel;
     }
 
+    /**
+     * Gives the row {@code menu} to show on the label's row where the controls do not fit there,
+     * in place of standing them under the label.
+     */
     public void setMenu(@NonNull View menu) {
         if (mMenu != null) removeView(mMenu);
         mMenu = menu;

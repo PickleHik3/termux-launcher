@@ -5568,7 +5568,7 @@ public final class EditModeController {
 
     /**
      * The Dock card with no grid section (no Dock to arrange): its own tab row under the card's
-     * title, Appearance holding Opacity, Blur, Form and the Dock's side in landscape, Layout the rows edit mode keeps.
+     * title, Appearance holding Opacity, Blur and the Dock's side in landscape, Layout the rows edit mode keeps.
      */
     private void standBareDockTabs() {
         LinearLayout look = mDockLookRows;
@@ -5600,7 +5600,7 @@ public final class EditModeController {
         return mDockLookRows;
     }
 
-    /** The Dock card's Form and side-in-landscape rows, and the Pinned apps item's rows (Apps per page, Frequent apps), kept for the Dock's cards to stand. */
+    /** The Dock card's side-in-landscape row, kept for the Dock's cards to stand. */
     @Nullable public View dockAppearanceRows() {
         return mDockAppearanceRows;
     }
