@@ -654,6 +654,16 @@ public final class AzScrubRowView extends AppCompatTextView {
     }
 
     @Nullable private LetterChosenListener letterChosenListener;
+    /**
+     * The glyphs the row stands now, the pinned-apps mark first: what the editor's board draws for
+     * the item, so the board and the Dock show one A-Z. Read only; replaced, never changed, when
+     * the letters change.
+     */
+    @NonNull
+    public char[] shownLetters() {
+        return visibleLetters;
+    }
+
     /** The letter TalkBack is on: an index into {@link #visibleLetters}, never the pinned-apps mark. */
     private int a11yLetterIndex = 1;
 

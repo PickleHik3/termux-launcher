@@ -4284,7 +4284,21 @@ public final class ControlBarView extends View {
         return mAzItem;
     }
 
-    /** The strip as the editor's board draws it: the letters in the band, a miniature of the real strip. */
+    /** The letters the A-Z item's view stands (the pinned-apps mark first), or null for the whole set. */
+    @Nullable private java.util.function.Supplier<char[]> mAzLetters;
+
+    void setAzLetters(@Nullable java.util.function.Supplier<char[]> letters) {
+        mAzLetters = letters;
+    }
+
+    /** Every glyph an A-Z item can stand, the pinned-apps mark first: the board's letters with no view to ask. */
+    private static final char[] AZ_ALL = "\u2606ABCDEFGHIJKLMNOPQRSTUVWXYZ#".toCharArray();
+
+    /**
+     * The strip as the editor's board draws it: the item's own glyphs in the band, the pinned-apps
+     * mark first, folded as the item folds them (pong 2026-12-11: the board read A·G·M·S·Z beside a
+     * Dock reading ☆A·F·L·R·#).
+     */
     private void drawAzStage(@NonNull Canvas canvas) {
         if (mAzStage.isEmpty()) return;
         if (mAzStagePaint == null) {
@@ -4294,15 +4308,18 @@ public final class ControlBarView extends View {
         Paint paint = mAzStagePaint;
         paint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 200));
         paint.setTextSize(Math.min(mAzStage.height() * 0.62f, dp(12f)));
-        float slot = mAzStage.width() / 26f;
+        char[] letters = mAzLetters == null ? null : mAzLetters.get();
+        if (letters == null || letters.length == 0) letters = AZ_ALL;
+        int count = letters.length;
+        float slot = mAzStage.width() / count;
         float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
         // The board folds the letters as the item does: the standing ones, a dot for the rest.
         com.termux.app.launcher.az.AzFold.Plan fold = com.termux.app.launcher.az.AzFold.plan(
-            mAzStage.width(), 26, 0, paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
-        for (int i = 0; i < 26; i++) {
+            mAzStage.width(), count, 1, paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
+        for (int i = 0; i < count; i++) {
             if (fold.stands(i)) {
                 float centre = mAzStage.left + (fold.folded() ? fold.along(i) : slot * (i + 0.5f));
-                canvas.drawText(String.valueOf((char) ('A' + i)), centre, base, paint);
+                canvas.drawText(letters, i, 1, centre, base, paint);
             }
             float dot = fold.dotAlong(i);
             if (!Float.isNaN(dot)) canvas.drawText("\u00B7", mAzStage.left + dot, base, paint);
