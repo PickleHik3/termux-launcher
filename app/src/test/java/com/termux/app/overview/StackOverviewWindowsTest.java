@@ -88,4 +88,31 @@ public class StackOverviewWindowsTest {
         assertFalse(StackOverviewModel.of(TilingStack.empty(0), StackOverviewModel.NO_TITLES,
             StackOverviewModel.NO_PAGE_NAMES, StackAxis.BELOW, true, false).aiPage());
     }
+
+    /** A whole window, taken by its title bar, moves to another Workspace, never to Home or onto a card. */
+    @Test public void aWholeWindowDropsOnlyOnAnotherWorkspace() {
+        StackOverviewModel model = StackOverviewModel.of(stack);
+        int home = -1;
+        int waiting = -1;
+        for (int r = 0; r < model.rows().size(); r++) {
+            Place place = model.rows().get(r).place;
+            if (place.isHome()) home = r;
+            else if (!Place.workspace(1).equals(place)) waiting = r;
+        }
+        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.windowDrop(model, c, waiting);
+        assertEquals(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
+        assertEquals(c, drop.windowId);
+        assertEquals(OverviewDropPolicy.StackDrop.Type.NONE, OverviewDropPolicy.windowDrop(model, c, home).type);
+        assertEquals("its own Workspace", OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.windowDrop(model, c, model.rowOf(c)).type);
+    }
+
+    /** A pane taken out of its window's split and let go over its own window's card stays put. */
+    @Test public void aPaneLetGoOverItsOwnWindowsCardStays() {
+        StackOverviewModel model = StackOverviewModel.of(stack);
+        assertEquals(OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, c, model.rowOf(c), b).type);
+        assertEquals("over the other window's card it joins as a tab", OverviewDropPolicy.StackDrop.Type.TAB,
+            OverviewDropPolicy.stackDrop(model, c, model.rowOf(c), d).type);
+    }
 }

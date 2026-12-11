@@ -3315,6 +3315,70 @@ public class TilingDesktopTest {
         assertFalse("no window holds that pane any more", desktop.closeFrontBay(bays.get(0).lead));
     }
 
+    /** A window carried whole (Overview's title bar) keeps its split and its name in its new Workspace. */
+    @Test public void aWholeWindowMovesWithItsSplitAndName() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        List<com.termux.app.tiling.Bays.Shape> bays = desktop.frontBays();
+        assertEquals(2, bays.size());
+        com.termux.app.tiling.Bays.Shape split = bays.get(1);
+        assertEquals(2, split.ids.length);
+        assertTrue(desktop.renameFrontBay(split.lead, "Logs"));
+
+        assertTrue(desktop.moveBay(split.lead, Place.workspace(2)));
+        idle();
+
+        assertEquals("the other window stays", 1, desktop.frontBays().size());
+        for (long id : split.ids) assertEquals(Place.workspace(2), desktop.stack().placeOf(id));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        List<com.termux.app.tiling.Bays.Shape> there = desktop.frontBays();
+        assertEquals("one window, not two", 1, there.size());
+        assertEquals(2, there.get(0).ids.length);
+        assertEquals("Logs", there.get(0).name);
+        assertFalse("never to Home", desktop.moveBay(split.lead, Place.home(0)));
+    }
+
+    /** A window carried whole keeps its tabs in order, the tab each showed, and its lit pane. */
+    @Test public void aWholeWindowKeepsItsTabsAndItsLitPane() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        com.termux.app.tiling.Bays.Shape split = desktop.frontBays().get(1);
+        long top = split.ids[0];
+        long bottom = split.ids[1];
+        // Two more tabs with the bottom pane: [bottom, t1, t2], bottom shown; the top pane lit.
+        long t1 = desktop.stack().openIn(Place.workspace(1), com.termux.app.tiling.WindowSpec.shell("/t1"), false);
+        long t2 = desktop.stack().openIn(Place.workspace(1), com.termux.app.tiling.WindowSpec.shell("/t2"), false);
+        assertTrue(desktop.joinTab(t1, bottom));
+        assertTrue(desktop.joinTab(t2, t1));
+        idle();
+        assertTrue(desktop.focusWindow(bottom));
+        assertTrue(desktop.focusWindow(top));
+        idle();
+        assertEquals(2, desktop.frontBays().get(1).ids.length);
+
+        assertTrue(desktop.moveBay(top, Place.workspace(2)));
+        idle();
+
+        com.termux.app.tiling.TilingWorkspace two = desktop.stack().workspace(2);
+        TileGroup tabs = null;
+        for (TileGroup group : two.groups()) if (group.windows().size() == 3) tabs = group;
+        assertNotNull("the tab group came whole", tabs);
+        assertEquals(Arrays.asList(bottom, t1, t2), Arrays.asList(tabs.windows().get(0).id(),
+            tabs.windows().get(1).id(), tabs.windows().get(2).id()));
+        assertEquals("the tab it showed", bottom, tabs.active().id());
+        assertEquals("the lit pane", top, two.focusedWindow().id());
+        assertEquals("the place in front stays", Place.workspace(1), desktop.stack().current());
+    }
+
     @Test public void aDropLandsWhereTheFingerLiftsNotWhereItLastMoved() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
