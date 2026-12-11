@@ -194,7 +194,8 @@ public class TerlGlassTest {
             int blur = store.global(TerlProperty.BLUR);
             TerlGlass.Worn edit = TerlGlass.resolveEditFloored(store);
             assertEquals(id, Math.max(60, opacity), edit.opacityPercent);
-            assertEquals(id, Math.max(blur, TerlGlass.FLOOR_BLUR_DP), edit.blurDp);
+            assertEquals(id, edit.opacityPercent >= 100 ? blur
+                : Math.max(blur, TerlGlass.FLOOR_BLUR_DP), edit.blurDp);
             assertEquals(id, TerlBlurStops.grainPercent(edit.blurDp), edit.grainPercent);
             // A frost to stand on in every Look that lets anything through; opaque Solid is a plain card.
             assertEquals(id, opacity < 100, SheetGlass.samplesBackdrop(edit.blurDp, edit.opacityPercent));
@@ -208,7 +209,8 @@ public class TerlGlassTest {
             TerlGlass.Worn sheet = TerlGlass.resolve(TerlSurface.SHEETS, store);
             TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
             assertEquals(id, Math.max(60, sheet.opacityPercent), drawer.opacityPercent);
-            assertEquals(id, Math.max(sheet.blurDp, TerlGlass.FLOOR_BLUR_DP), drawer.blurDp);
+            assertEquals(id, drawer.opacityPercent >= 100 ? sheet.blurDp
+                : Math.max(sheet.blurDp, TerlGlass.FLOOR_BLUR_DP), drawer.blurDp);
         }
     }
 
@@ -248,7 +250,8 @@ public class TerlGlassTest {
                     SheetGlass.samplesBackdrop(worn.blurDp, worn.opacityPercent));
             }
             TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
-            assertEquals(id + " drawer", true, drawer.blurDp >= TerlGlass.RAISED_BLUR_DP);
+            assertEquals(id + " drawer", drawer.opacityPercent < 100,
+                drawer.blurDp >= TerlGlass.RAISED_BLUR_DP);
             TerlGlass.Worn floating = TerlGlass.resolveFloat(store);
             assertEquals(id + " Float", floating.opacityPercent >= 100 ? lookBlur
                 : Math.max(lookBlur, TerlGlass.RAISED_BLUR_DP), floating.blurDp);
@@ -339,6 +342,17 @@ public class TerlGlassTest {
     public void theAzTabsFloorIsTheElementFill() {
         assertEquals(TerlGlass.ELEMENT_FILL_PERCENT,
             Math.round(com.termux.app.launcher.az.AzTabPolicy.MIN_GLASS_OPACITY * 100f));
+    }
+
+    /** An opaque Look (Solid) holds no frost under its sheets: nothing would show it. */
+    @Test
+    public void anOpaqueDrawerTakesNoFrost() {
+        store.pick(TerlLooks.SOLID, true);
+        TerlGlass.Worn drawer = TerlGlass.resolveFloored(store);
+        assertEquals(100, drawer.opacityPercent);
+        assertEquals(0, drawer.blurDp);
+        TerlGlass.Worn edit = TerlGlass.resolveEditFloored(store);
+        assertEquals(0, edit.blurDp);
     }
 
     @Test

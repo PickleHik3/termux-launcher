@@ -56,9 +56,11 @@ public final class GlassControlsMigration {
      * value is removed (every earlier format takes that in the same edit) and the saved Custom
      * look sheds it on the rewrite ({@link SurfacePresets#RETIRED_SHADE_KEY}).
      */
-    static final int FORMAT = 4;
+    static final int FORMAT = 5;
     /** The format that brought Frost, Depth and Shine. */
     private static final int FORMAT_SHINE = 4;
+    /** Solid is opaque: a look that is the old Solid at 92 takes 100 ({@link GlassLookUpgrade#solidOpaque}). */
+    private static final int FORMAT_SOLID_OPAQUE = 5;
     /** The format that stretched the Tint scale. */
     private static final int FORMAT_TINT_SCALE = 2;
 
@@ -119,6 +121,7 @@ public final class GlassControlsMigration {
             for (String key : RETIRED_EDGE_KEYS)
                 batch.edit().remove(key).apply();
         }
+        if (from < FORMAT_SOLID_OPAQUE && !freshInstall) GlassLookUpgrade.solidOpaque(into.lookGrid());
         String custom = into.getSurfaceCustomPreset();
         if (!custom.isEmpty()) {
             Map<String, Object> look = SurfacePresets.deserialize(custom);
