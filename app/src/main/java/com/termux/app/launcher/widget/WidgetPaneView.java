@@ -423,7 +423,9 @@ public final class WidgetPaneView extends FrameLayout
             // frame: a second finger turns pages and the carrying finger's lift still drops it.
             if (getParent() == WidgetPaneView.this) return super.dispatchTouchEvent(event);
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // A fresh press: whatever the last stream left (a carry, a paging finger) is over.
                 if (carry != null) takeCarried(event);
+                endDragSwipe();
                 return super.dispatchTouchEvent(event);
             }
             if (carry == null && pagingFingers == 0) return super.dispatchTouchEvent(event);
@@ -2156,14 +2158,9 @@ public final class WidgetPaneView extends FrameLayout
         runAfterSettle();
         if (pagingVelocity != null) { pagingVelocity.recycle(); pagingVelocity = null; }
         if (seamVelocity != null) { seamVelocity.recycle(); seamVelocity = null; }
-        // The picker's frame goes back into the pane, so a pane that leaves leaves no card behind.
-        if (pickerInSheets()) {
-            carry = null;
-            ((ViewGroup) pickerLayer.getParent()).removeView(pickerLayer);
-            addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            pickerLayer.alignTop(0);
-            picker.setDockReservePx(dockReservePx);
-        }
+        // The picker's frame stays in the sheets layer: the pane and that layer leave with their
+        // window together, and the next attach moves the frame to the new window's layer.
+        carry = null;
         super.onDetachedFromWindow();
     }
 

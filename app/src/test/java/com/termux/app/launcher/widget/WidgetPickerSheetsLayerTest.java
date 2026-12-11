@@ -79,11 +79,44 @@ public class WidgetPickerSheetsLayerTest {
         assertEquals(HEIGHT, frame.getBottom());
     }
 
-    @Test public void aPaneThatLeavesTakesItsCardBack() {
-        pickerFrame();
+    /** A window that comes again (the activity made anew) gets the card in its own sheets layer. */
+    @Test public void aNewWindowGetsTheCardInItsSheetsLayer() {
+        View frame = pickerFrame();
+        // The window's whole content goes, as when the activity is destroyed.
+        activity.setContentView(new FrameLayout(activity));
+        assertTrue("nothing left attached to the window that went", !pane.picker().isAttachedToWindow());
         ((ViewGroup) pane.getParent()).removeView(pane);
-        assertEquals("no card left in the sheets layer", 0, sheets.getChildCount());
-        assertSame(pane, pane.picker().getParent().getParent());
+        FrameLayout root = new FrameLayout(activity);
+        FrameLayout fresh = new FrameLayout(activity);
+        root.addView(pane);
+        fresh.setId(WindowLayer.SHEETS.hostId());
+        sheets.setId(View.NO_ID);
+        root.addView(fresh);
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(root);
+        assertSame(fresh, frame.getParent());
+        assertEquals(0, sheets.getChildCount());
+        assertTrue(pane.picker().isAttachedToWindow());
+    }
+
+    /**
+     * A second finger's tap during the carry names its point on screen: the stream moved into the
+     * pane's frame (under the top bar) and back gives the screen point it started as.
+     */
+    @Test public void aSecondFingerTapDuringTheCarryNamesTheScreenPoint() {
+        View frame = pickerFrame();
+        List<String> taps = new ArrayList<>();
+        pane.setDragPager(new WidgetPaneView.DragPager() {
+            @Override public boolean dragTurnsPages() { return false; }
+            @Override public void turnDragPage(int direction) { }
+            @Override public void tapDuringDrag(float rawX, float rawY) {
+                taps.add((int) rawX + "," + (int) rawY);
+            }
+        });
+        carry();
+        send(frame, MotionEvent.ACTION_POINTER_DOWN, 1, new float[][] {{500, 900}, {300, 1400}});
+        send(frame, MotionEvent.ACTION_POINTER_UP, 1, new float[][] {{500, 900}, {300, 1400}});
+        assertEquals(java.util.Collections.singletonList("300,1400"), taps);
+        assertTrue("still carried", pane.carrying());
     }
 
     @Test public void theCarryingFingerLiftingFirstIsTheDrop() {
