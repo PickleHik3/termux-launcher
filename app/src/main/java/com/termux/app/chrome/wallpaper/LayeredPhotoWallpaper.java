@@ -239,6 +239,7 @@ public final class LayeredPhotoWallpaper {
                 return "stage_failed";
             }
             error = setter.set(app, framed);
+            if (error == null) recentSource(app, framed, photo);
         } finally {
             framed.delete();
             WallCanvasRecord.fileFor(framed).delete();
@@ -255,6 +256,20 @@ public final class LayeredPhotoWallpaper {
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
+    }
+
+    /**
+     * The recent photos keep the photo a Layered photo was made of, not the picture cut from it
+     * for the set ({@link RecentWallpapers#keepSource}): one entry per wallpaper, and the one
+     * whose layers come back when it is chosen again.
+     */
+    @WorkerThread
+    private static void recentSource(@NonNull Context app, @NonNull File framed, @NonNull File photo) {
+        try {
+            WallpaperSlots.recents(app).keepSource(framed, photo, System.currentTimeMillis());
+        } catch (IOException | RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the Layered photo's photo as recent failed", e);
+        }
     }
 
     /** The wallpaper stays the same photo, drawn plain: no Layered photo is active. */

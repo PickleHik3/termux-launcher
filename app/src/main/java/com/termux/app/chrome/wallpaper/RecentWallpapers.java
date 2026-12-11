@@ -111,6 +111,56 @@ public final class RecentWallpapers {
         return kept;
     }
 
+    /**
+     * {@code cut} was set as a picture cut from {@code photo} (a Layered photo's framed picture):
+     * the recents keep the photo and not the cut, so the photo is listed once and chosen again
+     * it is the one its layers were made of. The cut's entry goes; the photo moves to the front
+     * with the home view record it has, or is added.
+     *
+     * @return the kept copy of the photo
+     */
+    @NonNull
+    public synchronized File keepSource(@NonNull File cut, @NonNull File photo, long nowMs) throws IOException {
+        if (!photo.isFile()) throw new IOException("No such file: " + photo);
+        String cutHash = cut.isFile() ? sha256(cut) : "";
+        String hash = sha256(photo);
+        List<Entry> entries = live(readIndex());
+        Entry keep = null;
+        for (java.util.Iterator<Entry> it = entries.iterator(); it.hasNext(); ) {
+            Entry e = it.next();
+            if (e.hash.equals(hash)) {
+                keep = e;
+                it.remove();
+            } else if (e.hash.equals(cutHash)) {
+                it.remove();
+                //noinspection ResultOfMethodCallIgnored
+                new File(mDir, e.name).delete();
+                //noinspection ResultOfMethodCallIgnored
+                WallCanvasRecord.fileFor(new File(mDir, e.name)).delete();
+            }
+        }
+        if (keep == null) {
+            if (!mDir.isDirectory() && !mDir.mkdirs()) throw new IOException("Cannot create " + mDir);
+            long stamp = nowMs;
+            File target = new File(mDir, stamp + ".png");
+            while (target.exists()) target = new File(mDir, (++stamp) + ".png");
+            copy(photo, target);
+            keep = new Entry(target.getName(), hash);
+            WallCanvasRecord.carry(photo, target);
+        }
+        entries.add(0, keep);
+        while (entries.size() > MAX) {
+            Entry gone = entries.remove(entries.size() - 1);
+            //noinspection ResultOfMethodCallIgnored
+            new File(mDir, gone.name).delete();
+            //noinspection ResultOfMethodCallIgnored
+            WallCanvasRecord.fileFor(new File(mDir, gone.name)).delete();
+        }
+        writeIndex(entries);
+        sweep(entries);
+        return new File(mDir, keep.name);
+    }
+
     // --- internals ---
 
     /** One kept photo: its file name and content hash. */
