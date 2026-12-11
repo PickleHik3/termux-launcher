@@ -126,7 +126,7 @@ public class LayeredPhotoWallpaperTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "lold").commit();
         WallCanvasRecord[] seen = new WallCanvasRecord[1];
         // The real photo path clears the id as it replaces the picture; the record comes after.
-        String error = LayeredPhotoWallpaper.applyNow(app, ID, (context, picture) -> {
+        String error = LayeredPhotoWallpaper.applyNow(app, ID, (context, picture, recentAs) -> {
             LayeredPhotoWallpaper.forget(sharedPrefs());
             assertEquals(LayeredPhotoWallpaper.FRAMED_FILE, picture.getName());
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
@@ -223,7 +223,7 @@ public class LayeredPhotoWallpaperTest {
         java.io.File choices = new java.io.File(com.termux.ai.LayeredStore.dir(app, ID),
             com.termux.ai.LayeredStore.CHOICES_FILE);
         assertTrue(choices.setLastModified(1_000_000L));
-        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, photo) -> null));
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, photo, recentAs) -> null));
         assertEquals(WallpaperMotion.Kind.PHOTO, ShaderStore.readMotion(sharedPrefs()).kind);
         assertEquals(ID, LayeredPhotoWallpaper.activeId(sharedPrefs()));
         assertTrue("it is the one set last: a photo chosen again takes these layers back",
@@ -234,13 +234,13 @@ public class LayeredPhotoWallpaperTest {
     public void aFailedSetRecordsNothing() throws IOException {
         madeFolder(ID);
         assertEquals("wallpaper_failed",
-            LayeredPhotoWallpaper.applyNow(app, ID, (context, photo) -> "wallpaper_failed"));
+            LayeredPhotoWallpaper.applyNow(app, ID, (context, photo, recentAs) -> "wallpaper_failed"));
         assertEquals("", LayeredPhotoWallpaper.activeId(sharedPrefs()));
     }
 
     @Test
     public void onlyAMadeLayeredPhotoCanBeApplied() throws IOException {
-        LayeredPhotoWallpaper.PhotoSetter never = (context, photo) -> {
+        LayeredPhotoWallpaper.PhotoSetter never = (context, photo, recentAs) -> {
             throw new AssertionError("nothing is set");
         };
         assertEquals("bad_request", LayeredPhotoWallpaper.applyNow(app, "../x", never));
@@ -992,10 +992,13 @@ public class LayeredPhotoWallpaperTest {
         RecentWallpapers recents = WallpaperSlots.recents(app);
         recents.add(new File(ofARecent, "photo.png"), 1000);
 
-        // The real set keeps the picture it is given as a recent photo: the cut, not the photo.
-        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed) -> {
+        // The set is told which photo to keep as the recent one, and keeps it as the real set
+        // does (WallpaperSlots.keepRecent): the photo, never the cut it sets.
+        assertNull(LayeredPhotoWallpaper.applyNow(app, ID, (context, framed, recentAs) -> {
+            assertEquals(new File(set, "photo.png"), recentAs.photo);
+            assertEquals(new File(set, LayeredPhotoWallpaper.HOME_VIEW_NAME), recentAs.framedAs);
             try {
-                WallpaperSlots.recents(context).add(framed, 2000);
+                WallpaperSlots.recents(context).keepSource(framed, recentAs.photo, recentAs.framedAs, 2000);
             } catch (IOException e) {
                 return "wallpaper_failed";
             }

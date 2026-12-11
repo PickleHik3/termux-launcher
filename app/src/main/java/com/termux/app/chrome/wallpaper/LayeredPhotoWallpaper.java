@@ -184,15 +184,15 @@ public final class LayeredPhotoWallpaper {
     @WorkerThread
     @Nullable
     public static String applyNow(@NonNull Context context, @NonNull String id) {
-        return applyNow(context, id, (app, photo) -> {
+        return applyNow(context, id, (app, photo, recentAs) -> {
             if (lockOptionOn(app, id)) {
                 // The same flat photo on the lock screen too, through the managed path.
                 return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
-                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, false, recentAs);
             }
             return WallpaperSlots.alsoSetPhone(app)
-                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null)
-                : WallpaperSlots.applyAppOnlyNow(app, photo);
+                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null, false, recentAs)
+                : WallpaperSlots.applyAppOnlyNow(app, photo, false, recentAs);
         });
     }
 
@@ -207,11 +207,14 @@ public final class LayeredPhotoWallpaper {
         }
     }
 
-    /** Sets a photo as the wallpaper the way the picker does; null on success, else its error. */
+    /**
+     * Sets a photo as the wallpaper the way the picker does, keeping {@code recentAs} as the
+     * recent photo in the picture's place; null on success, else its error.
+     */
     @VisibleForTesting
     interface PhotoSetter {
         @Nullable
-        String set(@NonNull Context app, @NonNull File photo);
+        String set(@NonNull Context app, @NonNull File photo, @NonNull WallpaperSlots.RecentAs recentAs);
     }
 
     @VisibleForTesting
@@ -240,8 +243,10 @@ public final class LayeredPhotoWallpaper {
             }
             // Marked before the set: a removal of old ones running beside this set leaves it be.
             LayeredStore.markSet(dir);
-            error = setter.set(app, framed);
-            if (error == null) recentSource(app, framed, photo, new File(dir, HOME_VIEW_NAME));
+            // The recent photos keep the photo the layers were made of, not the picture cut from
+            // it for the set: one entry per wallpaper, the one whose layers come back when it is
+            // chosen again, and no cut passing through the list to push an older photo out.
+            error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
         } finally {
             framed.delete();
             WallCanvasRecord.fileFor(framed).delete();
@@ -257,25 +262,6 @@ public final class LayeredPhotoWallpaper {
         sRevision++;
         Logger.logInfo(LOG_TAG, "Home slot: Layered photo " + dir.getName());
         return null;
-    }
-
-    /**
-     * The recent photos keep the photo a Layered photo was made of, not the picture cut from it
-     * for the set ({@link RecentWallpapers#keepSource}): one entry per wallpaper, and the one
-     * whose layers come back when it is chosen again.
-     */
-    @WorkerThread
-    private static void recentSource(@NonNull Context app, @NonNull File framed, @NonNull File photo,
-                                     @NonNull File homeView) {
-        // Under the one wallpaper lock, as every set writes the recents: two never cross.
-        WallpaperMutationLock.lock();
-        try {
-            WallpaperSlots.recents(app).keepSource(framed, photo, homeView, System.currentTimeMillis());
-        } catch (IOException | RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the Layered photo's photo as recent failed", e);
-        } finally {
-            WallpaperMutationLock.unlock();
-        }
     }
 
     /**

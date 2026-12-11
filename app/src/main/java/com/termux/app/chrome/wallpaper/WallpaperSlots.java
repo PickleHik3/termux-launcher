@@ -309,9 +309,21 @@ public final class WallpaperSlots {
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
                                        boolean recordHome, @Nullable String recordLock, boolean keepOriginal) {
+        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, keepOriginal, null);
+    }
+
+    /**
+     * As {@link #applyPhotoNow(Context, File, int, boolean, String, boolean)}; with {@code recentAs}
+     * the recent photos keep that photo and not {@code picture} ({@link RecentAs}).
+     */
+    @WorkerThread
+    @Nullable
+    public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
+                                       boolean recordHome, @Nullable String recordLock, boolean keepOriginal,
+                                       @Nullable RecentAs recentAs) {
         WallpaperMutationLock.lock();
         try {
-            String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock);
+            String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock, recentAs);
             boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
             if (error == null && home) {
                 WallpaperMutationLock.homeSetLanded(ctx);
@@ -325,7 +337,8 @@ public final class WallpaperSlots {
 
     @Nullable
     private static String applyPhotoLocked(@NonNull Context ctx, @NonNull File picture, int flags,
-                                           boolean recordHome, @Nullable String recordLock) {
+                                           boolean recordHome, @Nullable String recordLock,
+                                           @Nullable RecentAs recentAs) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
@@ -371,12 +384,38 @@ public final class WallpaperSlots {
         if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
         if (recordHome) Logger.logInfo(LOG_TAG, "Home slot: photo");
         if (recordLock != null) Logger.logInfo(LOG_TAG, "Lock slot: " + recordLock);
+        keepRecent(app, picture, recentAs);
+        return null;
+    }
+
+    /**
+     * What a set keeps among the recent photos in place of the picture it sets: the photo that
+     * picture was cut from, with the home view record of {@code framedAs} (the picture whose
+     * record holds the photo's framing). A Layered photo's set passes one, so the recents list
+     * the photo once and never its framed cut.
+     */
+    public static final class RecentAs {
+        @NonNull final File photo;
+        @NonNull final File framedAs;
+
+        public RecentAs(@NonNull File photo, @NonNull File framedAs) {
+            this.photo = photo;
+            this.framedAs = framedAs;
+        }
+    }
+
+    /** The set's recent photo: {@code picture}, or the photo {@code recentAs} names in its place. */
+    private static void keepRecent(@NonNull Context app, @NonNull File picture, @Nullable RecentAs recentAs) {
         try {
-            recents(app).add(picture, System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            if (recentAs == null) {
+                recents(app).add(picture, now);
+            } else {
+                recents(app).keepSource(picture, recentAs.photo, recentAs.framedAs, now);
+            }
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the recent photo failed", e);
         }
-        return null;
     }
 
     /**
@@ -417,9 +456,17 @@ public final class WallpaperSlots {
     @WorkerThread
     @Nullable
     public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture, boolean keepOriginal) {
+        return applyAppOnlyNow(ctx, picture, keepOriginal, null);
+    }
+
+    /** As {@link #applyAppOnlyNow(Context, File, boolean)}; {@code recentAs} as in {@link #applyPhotoNow}. */
+    @WorkerThread
+    @Nullable
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture, boolean keepOriginal,
+                                         @Nullable RecentAs recentAs) {
         WallpaperMutationLock.lock();
         try {
-            String error = applyAppOnlyLocked(ctx, picture);
+            String error = applyAppOnlyLocked(ctx, picture, recentAs);
             if (error == null) {
                 WallpaperMutationLock.homeSetLanded(ctx);
                 if (keepOriginal) PhotoOriginals.keepSet(ctx, picture, true);
@@ -431,7 +478,8 @@ public final class WallpaperSlots {
     }
 
     @Nullable
-    private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture) {
+    private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture,
+                                             @Nullable RecentAs recentAs) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
@@ -440,11 +488,7 @@ public final class WallpaperSlots {
         if (staged == null) return "stage_failed";
         if (!ManagedWallpaper.applyAppOnly(app, staged, prefs)) return "wallpaper_failed";
         Logger.logInfo(LOG_TAG, "Home slot: the launcher's own photo");
-        try {
-            recents(app).add(picture, System.currentTimeMillis());
-        } catch (IOException | RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the recent photo failed", e);
-        }
+        keepRecent(app, picture, recentAs);
         return null;
     }
 
