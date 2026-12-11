@@ -573,6 +573,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return goToPage(pageId, animate);
     }
 
+    /** Whether the wall lays an Assistant page out now: v1's stored page, or under Terl the AI page while it shows. */
+    public boolean laysOutAssistant() {
+        return assistantCellId() != PaneWallLayout.NO_PAGE;
+    }
+
     /** Go to the Assistant page; false when the wall has none. */
     public boolean goToAssistantPage(boolean animate) {
         int id = assistantCellId();

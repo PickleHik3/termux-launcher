@@ -270,7 +270,7 @@ public final class ExtraKeyEligibility {
         if (!isUsable(keyValue, place)) return false;
         if (keyValue == null || keyValue.indexOf(' ') >= 0) return true;
         PageKind target = placeSwitchTarget(keyValue);
-        // The Assistant key stays live with no page: it adds the page (AssistantEntry).
+        // The Assistant key stays live with no page: it adds the page (AiPagePlace.open).
         return target == null || target == PageKind.ASSISTANT || pages.contains(target);
     }
 

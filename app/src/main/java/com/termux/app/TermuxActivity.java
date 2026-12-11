@@ -7716,107 +7716,111 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Opens the Assistant page, adding it after Home 1 first when the wall has none (ADR 0022
-     * section 1). The drawer's entry, a pinned dock icon and {@link
-     * com.termux.app.assistant.AssistantEntry#ACTION_OPEN_ASSISTANT} come here.
+     * Opens the AI page from every way in (the drawer's entry, search, a Dock button, a leader key,
+     * {@link com.termux.app.assistant.AssistantEntry#ACTION_OPEN_ASSISTANT}): {@link
+     * com.termux.app.wall.AiPagePlace#open} decides, for either desktop.
      */
     private void openAssistant() {
-        if (mTilingDesktop != null) {
-            // Under Terl the Assistant is the AI page left of Home 1, no window (ADR 0043).
-            closeAppDrawerForLinuxLaunch();
-            com.termux.app.wall.TerlAiPage.open(terlAiPageHost());
-            return;
-        }
-        if (mPaneWallController == null) return;
         closeAppDrawerForLinuxLaunch();
-        com.termux.app.assistant.AssistantEntry.open(new com.termux.app.assistant.AssistantEntry.Host() {
-            @Override public boolean hasAssistantPage() { return wallPages().assistant() != null; }
-            @Override public int firstHomePageId() {
-                java.util.List<com.termux.app.wall.WallPages.Page> homes = wallPages().homePages();
-                return homes.isEmpty() ? -1 : homes.get(0).id;
-            }
-            @Override public int currentPageId() { return mPaneWallController.currentPageId(); }
-            @Override public boolean goToAssistantPage(boolean animate) {
-                return mPaneWallController.goToAssistantPage(animate && isVisible());
-            }
-            @Override public int addAssistantPage(int afterId) {
-                return TermuxActivity.this.addAssistantPage(afterId);
-            }
-            @Override public void removeAssistantPage(int id) { removeAssistantPageFromWall(id); }
-            @Override public void goToPage(int id, boolean animate) {
-                mPaneWallController.goToPageId(id, animate && isVisible());
-            }
-            @Override public void showAdded(@NonNull Runnable undo) {
-                // Made from the activity's content, not from the sliding page: the parent walk from
-                // the fresh page view settles inside the wall, clipped or under the chrome.
-                View root = findViewById(android.R.id.content);
-                if (root == null) return;
-                com.google.android.material.snackbar.Snackbar bar =
-                    com.google.android.material.snackbar.Snackbar.make(root,
-                        R.string.assistant_page_added, 4000);
-                // Kept just above whichever bottom chrome stands highest, every frame: the chrome
-                // grows and moves as the page lands and the keyboard comes up, and the bar's own
-                // anchor keeps the first position. Fade, so the bar's translation is ours.
-                bar.setAnimationMode(
-                    com.google.android.material.snackbar.BaseTransientBottomBar.ANIMATION_MODE_FADE);
-                final View barView = bar.getView();
-                final View[] chrome = { getVisibleExtraKeys(),
-                    findViewById(R.id.accessory_stack_container) };
-                final int gap = Math.round(8 * getResources().getDisplayMetrics().density);
-                final int[] at = new int[2];
-                final android.view.ViewTreeObserver.OnPreDrawListener follow = () -> {
-                    if (!barView.isLaidOut()) return true;
-                    int top = Integer.MAX_VALUE;
-                    for (View c : chrome) {
-                        if (c == null || !c.isShown() || c.getHeight() <= 0) continue;
-                        c.getLocationOnScreen(at);
-                        top = Math.min(top, at[1]);
-                    }
-                    barView.getLocationOnScreen(at);
-                    float natural = at[1] - barView.getTranslationY() + barView.getHeight();
-                    float want = top == Integer.MAX_VALUE ? 0f
-                        : Math.min(0f, top - gap - natural);
-                    if (barView.getTranslationY() != want) barView.setTranslationY(want);
-                    return true;
-                };
-                root.getViewTreeObserver().addOnPreDrawListener(follow);
-                bar.addCallback(new com.google.android.material.snackbar.BaseTransientBottomBar
-                        .BaseCallback<com.google.android.material.snackbar.Snackbar>() {
-                    @Override public void onDismissed(
-                            com.google.android.material.snackbar.Snackbar sb, int event) {
-                        root.getViewTreeObserver().removeOnPreDrawListener(follow);
-                    }
-                });
-                bar.setAction(R.string.page_overview_undo, v -> undo.run()).show();
-            }
-        });
+        aiPagePlace().open();
     }
 
-    /** The AI page's door under Terl (ADR 0043): the setting, the wall's page, the offer. */
+    @Nullable private com.termux.app.wall.AiPagePlace mAiPagePlace;
+
+    /** The AI page's place on the wall, as the Dock, the Switcher, Overview and every door reach it. */
     @NonNull
-    private com.termux.app.wall.TerlAiPage.Host terlAiPageHost() {
-        return new com.termux.app.wall.TerlAiPage.Host() {
-            @Override public boolean isOn() {
-                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+    private com.termux.app.wall.AiPagePlace aiPagePlace() {
+        if (mAiPagePlace == null) mAiPagePlace = new com.termux.app.wall.AiPagePlace(new AiPagePlaceHost());
+        return mAiPagePlace;
+    }
+
+    /** The wall, the setting and the asks behind {@link #aiPagePlace()}. */
+    private final class AiPagePlaceHost implements com.termux.app.wall.AiPagePlace.Host {
+        @Override public boolean terl() { return mTilingDesktop != null; }
+        @Override public boolean settingOn() {
+            return mPreferences != null && mPreferences.isTerlAiPageEnabled();
+        }
+        @Override public void turnSettingOn() {
+            if (mPreferences != null) mPreferences.setTerlAiPageEnabled(true);
+        }
+        @Override public boolean laidOut() {
+            return mPaneWallController != null && mPaneWallController.laysOutAssistant();
+        }
+        @Override public boolean inFront() {
+            return mPaneWallController != null
+                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
+        }
+        @Override public boolean goToPage(boolean animate) {
+            if (mPaneWallController == null) return false;
+            if (mTilingDesktop != null) {
+                // The wall lays the AI page out left of Home 1; Home's row comes forward first.
+                mPaneWallController.refreshPages();
+                mTilingDesktop.home();
             }
-            @Override public void turnOn() {
-                if (mPreferences != null) mPreferences.setTerlAiPageEnabled(true);
-            }
-            @Override public void goToPage() {
-                // The wall lays the page out left of Home 1; the wall's pages are not touched.
-                if (mPaneWallController != null) mPaneWallController.refreshPages();
-                if (mTilingDesktop != null) mTilingDesktop.home();
-                if (mPaneWallController != null) mPaneWallController.goToAssistantPage(isVisible());
-            }
-            @Override public void offerToTurnOn(@NonNull Runnable turnOn) {
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(TermuxActivity.this)
-                    .setTitle(R.string.terl_ai_page_offer_title)
-                    .setMessage(R.string.terl_ai_page_offer_message)
-                    .setPositiveButton(R.string.terl_ai_page_offer_turn_on, (dialog, which) -> turnOn.run())
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
-            }
-        };
+            return mPaneWallController.goToAssistantPage(animate && isVisible());
+        }
+        @Nullable @Override public com.termux.app.wall.WallPages pages() {
+            return mPaneWallController == null ? null : wallPages();
+        }
+        @Override public int currentPageId() {
+            return mPaneWallController == null ? -1 : mPaneWallController.currentPageId();
+        }
+        @Override public int addPage(int afterId) { return addAssistantPage(afterId); }
+        @Override public void removePage(int id) { removeAssistantPageFromWall(id); }
+        @Override public void goToPageId(int id, boolean animate) {
+            if (mPaneWallController != null) mPaneWallController.goToPageId(id, animate && isVisible());
+        }
+        @Override public void offerToTurnOn(@NonNull Runnable turnOn) {
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(TermuxActivity.this)
+                .setTitle(R.string.terl_ai_page_offer_title)
+                .setMessage(R.string.terl_ai_page_offer_message)
+                .setPositiveButton(R.string.terl_ai_page_offer_turn_on, (dialog, which) -> turnOn.run())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        }
+        @Override public void showAdded(@NonNull Runnable undo) {
+            // Made from the activity's content, not from the sliding page: the parent walk from
+            // the fresh page view settles inside the wall, clipped or under the chrome.
+            View root = findViewById(android.R.id.content);
+            if (root == null) return;
+            com.google.android.material.snackbar.Snackbar bar =
+                com.google.android.material.snackbar.Snackbar.make(root,
+                    R.string.assistant_page_added, 4000);
+            // Kept just above whichever bottom chrome stands highest, every frame: the chrome
+            // grows and moves as the page lands and the keyboard comes up, and the bar's own
+            // anchor keeps the first position. Fade, so the bar's translation is ours.
+            bar.setAnimationMode(
+                com.google.android.material.snackbar.BaseTransientBottomBar.ANIMATION_MODE_FADE);
+            final View barView = bar.getView();
+            final View[] chrome = { getVisibleExtraKeys(),
+                findViewById(R.id.accessory_stack_container) };
+            final int gap = Math.round(8 * getResources().getDisplayMetrics().density);
+            final int[] at = new int[2];
+            final android.view.ViewTreeObserver.OnPreDrawListener follow = () -> {
+                if (!barView.isLaidOut()) return true;
+                int top = Integer.MAX_VALUE;
+                for (View c : chrome) {
+                    if (c == null || !c.isShown() || c.getHeight() <= 0) continue;
+                    c.getLocationOnScreen(at);
+                    top = Math.min(top, at[1]);
+                }
+                barView.getLocationOnScreen(at);
+                float natural = at[1] - barView.getTranslationY() + barView.getHeight();
+                float want = top == Integer.MAX_VALUE ? 0f
+                    : Math.min(0f, top - gap - natural);
+                if (barView.getTranslationY() != want) barView.setTranslationY(want);
+                return true;
+            };
+            root.getViewTreeObserver().addOnPreDrawListener(follow);
+            bar.addCallback(new com.google.android.material.snackbar.BaseTransientBottomBar
+                    .BaseCallback<com.google.android.material.snackbar.Snackbar>() {
+                @Override public void onDismissed(
+                        com.google.android.material.snackbar.Snackbar sb, int event) {
+                    root.getViewTreeObserver().removeOnPreDrawListener(follow);
+                }
+            });
+            bar.setAction(R.string.page_overview_undo, v -> undo.run()).show();
+        }
     }
 
     /** The AI page's tip, posted on resume and taken back on pause. */
@@ -7829,16 +7833,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void maybeNudgeAiPage() {
         if (mPreferences == null || mControlBar == null) return;
-        if (!com.termux.app.wall.TerlAiPage.nudgeDue(mTilingDesktop != null,
+        if (!com.termux.app.wall.AiPagePlace.nudgeDue(mTilingDesktop != null,
                 mControlBar.homeInFront(), isVisible() && hasWindowFocus() && !isLayerOpen(),
                 mPreferences.isTerlAiPageEnabled(), mPreferences.isTerlAiPageNudged())) return;
         mPreferences.setTerlAiPageNudged();
         com.termux.app.notice.AppNotice.offer(this, getString(R.string.terl_ai_page_nudge_title),
-            getString(R.string.terl_ai_page_nudge_hint), R.drawable.ic_ms_auto_awesome, () -> {
-                com.termux.app.wall.TerlAiPage.Host host = terlAiPageHost();
-                host.turnOn();
-                host.goToPage();
-            });
+            getString(R.string.terl_ai_page_nudge_hint), R.drawable.ic_ms_auto_awesome,
+            () -> aiPagePlace().turnOnAndShow());
     }
 
     /** How long Home settles after a resume before the AI page's tip may show. */
@@ -31924,7 +31925,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             // ...and the AI page left of Home 1 while it is on (ADR 0043).
             @Override public boolean aiPage() {
-                return mTilingDesktop != null && mPreferences != null && mPreferences.isTerlAiPageEnabled();
+                return aiPagePlace().wanted();
             }
             // The wall lays out in the pages' order (ADR 0015, A2a).
             @Override public com.termux.app.wall.WallPages wallPages() {
@@ -38045,18 +38046,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mDesktop.goTo(place);
         }
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
-        @Override public boolean aiPageOn() {
-            return mPreferences != null && mPreferences.isTerlAiPageEnabled();
-        }
-        @Override public boolean aiPageFront() {
-            return mPaneWallController != null
-                && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
-        }
-        @Override public boolean goToAiPage() {
-            if (!aiPageOn()) return false;
-            terlAiPageHost().goToPage();
-            return true;
-        }
+        @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
         @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
         @Override public boolean settleHomePage(int page) {
@@ -41456,16 +41446,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull @Override public com.termux.app.tiling.StackAxis axis() {
                 return mTilingDesktop != null ? mTilingDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
             }
-            @Override public boolean aiPageOn() {
-                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
-            }
-            @Override public boolean aiPageFront() {
-                return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
-            }
-            @Override public void goToAiPage() {
-                if (aiPageOn()) terlAiPageHost().goToPage();
-            }
+            @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
         });
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.
@@ -41872,20 +41853,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
         mControlBar.setDeckHost(mDeckHost);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).
-        mControlBar.setAiPage(new com.termux.app.controlbar.ControlBar.AiPage() {
-            @Override public boolean on() {
-                return mPreferences != null && mPreferences.isTerlAiPageEnabled();
-            }
-
-            @Override public boolean front() {
-                return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.ASSISTANT;
-            }
-
-            @Override public void show() {
-                if (on()) terlAiPageHost().goToPage();
-            }
-        });
+        mControlBar.setAiPage(aiPagePlace());
         // The bar is the dock's glass entry from here on: v1's dock lets go of it first.
         View v1DockBackdrop = findViewById(R.id.accessory_blur_backdrop);
         if (v1DockBackdrop != null) releaseV1DockGlass(v1DockBackdrop);

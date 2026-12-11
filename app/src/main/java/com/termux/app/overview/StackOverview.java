@@ -51,20 +51,14 @@ public final class StackOverview {
     public interface Places {
         /** Where Workspaces stand from Home. */
         @NonNull com.termux.app.tiling.StackAxis axis();
-        /** Whether the AI page stands before Home's pages. */
-        boolean aiPageOn();
-        /** Whether the AI page is the page in front. */
-        boolean aiPageFront();
-        /** Goes to the AI page. */
-        void goToAiPage();
+        /** The AI page, standing before Home's pages while it shows. */
+        @NonNull com.termux.app.page.AiPageReach aiPage();
     }
 
     /** Below Home, no AI page. */
     public static final Places BELOW_NO_AI = new Places() {
         @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return com.termux.app.tiling.StackAxis.BELOW; }
-        @Override public boolean aiPageOn() { return false; }
-        @Override public boolean aiPageFront() { return false; }
-        @Override public void goToAiPage() {}
+        @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return com.termux.app.page.AiPageReach.NONE; }
     };
 
     @NonNull private Places mPlaces = BELOW_NO_AI;
@@ -484,7 +478,7 @@ public final class StackOverview {
     @NonNull
     private StackOverviewModel read() {
         StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName,
-            mPlaces.axis(), mPlaces.aiPageOn(), mPlaces.aiPageFront());
+            mPlaces.axis(), mPlaces.aiPage().shows(), mPlaces.aiPage().inFront());
         // The Home page count the menu's rule reads, taken once per read.
         mHomePages = 0;
         for (StackOverviewModel.Row row : model.rows()) if (row.isHome()) mHomePages = row.homePages;
@@ -509,7 +503,7 @@ public final class StackOverview {
 
         @Override public void onAiPage() {
             close();
-            mPlaces.goToAiPage();
+            mPlaces.aiPage().show();
         }
 
         @Override public void onDismiss() {

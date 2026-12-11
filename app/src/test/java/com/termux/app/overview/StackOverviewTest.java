@@ -152,9 +152,13 @@ public class StackOverviewTest {
         });
         overview.setPlaces(new StackOverview.Places() {
             @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return mAxis; }
-            @Override public boolean aiPageOn() { return mAiPage; }
-            @Override public boolean aiPageFront() { return false; }
-            @Override public void goToAiPage() { mAsked.add("ai"); }
+            @NonNull @Override public com.termux.app.page.AiPageReach aiPage() {
+                return new com.termux.app.page.AiPageReach() {
+                    @Override public boolean shows() { return mAiPage; }
+                    @Override public boolean inFront() { return false; }
+                    @Override public boolean show() { mAsked.add("ai"); return true; }
+                };
+            }
         });
         mController.setStack(overview);
         mStackOverview = overview;

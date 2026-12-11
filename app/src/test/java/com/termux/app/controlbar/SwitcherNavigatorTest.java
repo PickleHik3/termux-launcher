@@ -73,9 +73,13 @@ public class SwitcherNavigatorTest {
             @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
-            @Override public boolean aiPageOn() { return aiOn; }
-            @Override public boolean aiPageFront() { return aiFront; }
-            @Override public boolean goToAiPage() { calls.add("ai"); return true; }
+            @NonNull @Override public com.termux.app.page.AiPageReach aiPage() {
+                return new com.termux.app.page.AiPageReach() {
+                    @Override public boolean shows() { return aiOn; }
+                    @Override public boolean inFront() { return aiFront; }
+                    @Override public boolean show() { calls.add("ai"); return true; }
+                };
+            }
         });
         idle();
     }
