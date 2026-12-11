@@ -187,7 +187,8 @@ public final class DockEditorCards {
             // A layout no longer in the keyboard's list still shows, chosen, until another is picked.
             if (chosen != null && !values.contains(chosen)) values.add(chosen);
         }
-        boolean segment = values.size() <= 3;
+        // A lone choice is a plain chip at its own width: a segment of one squeezes its name.
+        boolean segment = values.size() > 1 && values.size() <= 3;
         LinearLayout controls = DockEditorLook.row(context, column, context.getString(
             valued.value == com.termux.app.controlbar.dock.DockCatalogue.Value.FORM
                 ? R.string.dock_editor_value_form : R.string.dock_editor_value_layout), segment);
