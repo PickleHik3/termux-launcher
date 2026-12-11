@@ -50,6 +50,20 @@ public final class StackOverview {
     public interface Host extends PageMenu {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
+        /** Where Workspaces stand from Home: Overview's lines follow it ({@link com.termux.app.tiling.PlaceMap}). */
+        @NonNull default com.termux.app.tiling.StackAxis stackAxis() {
+            return com.termux.app.tiling.StackAxis.BELOW;
+        }
+        /** Whether the AI page stands before Home's pages. */
+        default boolean aiPageOn() {
+            return false;
+        }
+        /** Whether the AI page is the page in front. */
+        default boolean aiPageFront() {
+            return false;
+        }
+        /** Goes to the AI page. */
+        default void goToAiPage() {}
         /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long windowId);
         /** Window {@code windowId} moves to {@code place}, last in it; false when nothing moved. */
@@ -455,7 +469,8 @@ public final class StackOverview {
 
     @NonNull
     private StackOverviewModel read() {
-        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName);
+        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName,
+            mHost.stackAxis(), mHost.aiPageOn(), mHost.aiPageFront());
         // The Home page count the menu's rule reads, taken once per read.
         mHomePages = 0;
         for (StackOverviewModel.Row row : model.rows()) if (row.isHome()) mHomePages = row.homePages;
@@ -476,6 +491,11 @@ public final class StackOverview {
         @Override public void onPlace(@NonNull Place place) {
             close();
             mHost.goTo(place);
+        }
+
+        @Override public void onAiPage() {
+            close();
+            mHost.goToAiPage();
         }
 
         @Override public void onDismiss() {

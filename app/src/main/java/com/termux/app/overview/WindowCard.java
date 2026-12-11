@@ -44,6 +44,8 @@ public final class WindowCard extends FrameLayout {
     private final int mHairline;
     private boolean mLit;
     private boolean mHasPicture;
+    /** A window of several panes: its split drawn in place of the glyph; null until one is shown. */
+    @Nullable private CardView mSplit;
 
     public WindowCard(@NonNull Context context, int ink, int accent, boolean compact) {
         super(context);
@@ -118,6 +120,31 @@ public final class WindowCard extends FrameLayout {
         if (mLabel != null) mLabel.setText(name);
         if (mMark != null) mMark.setFacts(facts);
         setLit(lit);
+    }
+
+    /**
+     * Shows a window of several panes by its split ({@code split}, its pane in front lit) in place of
+     * the glyph, with no corner mark: the split is the card's picture. Null puts the glyph back.
+     */
+    public void setSplit(@Nullable CardFacts.Workspace split) {
+        if (mBody == null) return;
+        boolean on = split != null;
+        if (on && mSplit == null) {
+            mSplit = new CardView(getContext(), mInk, mAccent);
+            mSplit.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            mBody.addView(mSplit, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
+        if (mSplit != null) {
+            mSplit.setFacts(split);
+            mSplit.setVisibility(on ? VISIBLE : GONE);
+        }
+        mIcon.setVisibility(on ? GONE : VISIBLE);
+        if (mMark != null) mMark.setVisibility(on ? GONE : VISIBLE);
+    }
+
+    /** Whether the corner mark of its place in the layout shows; a window's own card needs none. */
+    public void setMarkShown(boolean shown) {
+        if (mMark != null) mMark.setVisibility(shown ? VISIBLE : GONE);
     }
 
     /** The window's picture, or null for the schematic card; a picture never blocks the card. */

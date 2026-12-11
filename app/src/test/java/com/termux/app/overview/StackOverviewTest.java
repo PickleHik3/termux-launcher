@@ -59,6 +59,8 @@ public class StackOverviewTest {
     private OverviewController mController;
     private TilingStack mStack;
     private final List<String> mAsked = new ArrayList<>();
+    private com.termux.app.tiling.StackAxis mAxis = com.termux.app.tiling.StackAxis.BELOW;
+    private boolean mAiPage;
     private final java.util.Map<Long, String> mTitles = new java.util.HashMap<>();
     private final List<SavedCard> mSaved = new ArrayList<>();
     private int mSavedReads;
@@ -89,6 +91,9 @@ public class StackOverviewTest {
         mController = new OverviewController(activity, new V1Host());
         StackOverview overview = new StackOverview(activity, new StackOverview.Host() {
             @NonNull @Override public TilingStack stack() { return mStack; }
+            @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mAxis; }
+            @Override public boolean aiPageOn() { return mAiPage; }
+            @Override public void goToAiPage() { mAsked.add("ai"); }
             @Nullable @Override public String titleOf(long windowId) { return mTitles.get(windowId); }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
@@ -476,25 +481,88 @@ public class StackOverviewTest {
      * over a small picture of its windows laid out as they are; Home's row has Home's glyph and no
      * picture.
      */
-    @Test public void aWorkspacesRowShowsItsNumberAndItsLayoutsPicture() {
+    @Test public void aPlacesTitleStandsInAStripAlongItsTop() {
         mController.open();
         idle();
         ViewGroup one = (ViewGroup) side("Workspace 1");
         List<View> pictures = new ArrayList<>();
         collect(one, v -> v instanceof CardView, pictures);
-        assertEquals("one picture of the Workspace's layout", 1, pictures.size());
+        assertTrue("its windows' cards show the layout: the strip has no picture", pictures.isEmpty());
         List<View> numbers = new ArrayList<>();
         collect(one, v -> v instanceof TextView && "1".contentEquals(((TextView) v).getText()), numbers);
         assertEquals(1, numbers.size());
-        List<View> homePictures = new ArrayList<>();
-        collect((ViewGroup) side("Home"), v -> v instanceof CardView, homePictures);
-        assertTrue(homePictures.isEmpty());
+        assertEquals("a thin strip", Math.round(StackOverviewView.TITLE_STRIP_DP
+            * one.getResources().getDisplayMetrics().density), one.getHeight());
+        assertEquals("it spans its place", ((View) one.getParent()).getWidth(), one.getWidth());
         List<View> homeWord = new ArrayList<>();
         collect((ViewGroup) side("Home"), v -> v instanceof TextView
             && "Home".contentEquals(((TextView) v).getText()), homeWord);
-        assertEquals("Home's row says its name (review P3-4)", 1, homeWord.size());
+        assertEquals("Home's strip says its name", 1, homeWord.size());
         assertEquals("the row says where it goes", "Go to Workspace 1",
             String.valueOf(((View) one.getParent()).getContentDescription()));
+    }
+
+    @Test public void theAiPageStandsFirstInHomesRowAndATapGoesThere() {
+        mAiPage = true;
+        mController.open();
+        idle();
+        TextView ai = text("AI");
+        View tile = (View) ai.getParent();
+        ViewGroup cards = (ViewGroup) ((View) tile.getParent()).getParent();
+        assertEquals("before Home's pages", tile.getParent(), cards.getChildAt(0));
+        tile.performClick();
+        idle();
+        assertTrue(mAsked.contains("ai"));
+    }
+
+    @Test public void besideHomeWorkspaceOneSharesHomesLine() {
+        mAxis = com.termux.app.tiling.StackAxis.BESIDE;
+        mController.open();
+        idle();
+        View home = side("Home").getParent() instanceof View ? (View) side("Home").getParent() : null;
+        View one = (View) side("Workspace 1").getParent();
+        assertNotNull(home);
+        assertEquals("side by side in one line", home.getParent(), one.getParent());
+        assertTrue(home.getRight() <= one.getLeft());
+    }
+
+    /** Pictures of Overview Below and Beside Home for a look (build/reports/overview/). */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void picturesOfOverviewBelowAndBesideHome() throws java.io.IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        mAiPage = true;
+        long a = mStack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
+        long b = mStack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
+        mStack.openIn(Place.workspace(2), WindowSpec.shell("/c"), false);
+        com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        List<long[]> tiles = new ArrayList<>();
+        com.termux.app.tiling.Bays.State bays = null;
+        for (com.termux.app.tiling.TileGroup group : mStack.workspace(1).groups()) {
+            long id = group.active().id();
+            tiles.add(new long[] {id});
+            bays = com.termux.app.tiling.Bays.sync(tiles, bays, id == b ? com.termux.app.tiling.Bays.NONE : id, room);
+        }
+        mStack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+        mStack.goTo(Place.workspace(1));
+        java.io.File dir = new java.io.File("build/reports/overview");
+        dir.mkdirs();
+        for (com.termux.app.tiling.StackAxis axis : com.termux.app.tiling.StackAxis.values()) {
+            mAxis = axis;
+            mController.open();
+            idle();
+            View sheet = mSheets.getChildAt(0);
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(Math.max(1, sheet.getWidth()),
+                Math.max(1, sheet.getHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            canvas.drawColor(0xFF20242C);
+            sheet.draw(canvas);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+                    new java.io.File(dir, axis.name().toLowerCase(java.util.Locale.ROOT) + ".png"))) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+            }
+            mController.close();
+            idle();
+        }
     }
 
     /** Round 3: only the row's label went there; the whole row does. */

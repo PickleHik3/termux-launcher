@@ -3211,7 +3211,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (bay < 0 || bay >= bays.size()) return;
         int[] at = new int[2];
         from.getLocationInWindow(at);
-        android.graphics.Rect inWindow = new android.graphics.Rect(cell);
+        // The mark across, the whole bar up and down: the field stands clear of the bar, not on it.
+        android.graphics.Rect inWindow = new android.graphics.Rect(cell.left, 0, cell.right, from.getHeight());
         inWindow.offset(at[0], at[1]);
         mHost.askNameInline(bays.get(bay).name, inWindow, name -> mDesktop.renameFrontBay(bay, name));
     }

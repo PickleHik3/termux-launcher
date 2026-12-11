@@ -330,36 +330,17 @@ public final class Switcher {
     @NonNull private final java.util.Map<Long, com.termux.app.tiling.Bays.Shape> mBayOfCard = new java.util.HashMap<>();
 
     /**
-     * {@code rows} with one card per bay on each Workspace (ADR 0048: the Switcher's steps take the
-     * bay as their unit): the bay's focused window, else the one focused there last. Its shape is
-     * kept by that card's window for the map's tile. Home's row keeps its own cards.
+     * {@code rows} as the map takes them: Overview's model already gives a Workspace one card per
+     * window (ADR 0048: the Switcher's steps take the window as their unit), standing for the pane
+     * focused there (last); each one's shape is kept by its pane for the map's tile.
      */
     @NonNull
     private List<StackOverviewModel.Row> byBays(@NonNull List<StackOverviewModel.Row> rows, @NonNull TilingStack stack) {
         mBayOfCard.clear();
-        List<StackOverviewModel.Row> out = new ArrayList<>(rows.size());
         for (StackOverviewModel.Row row : rows) {
-            TilingWorkspace workspace = row.isHome() ? null : stack.workspace(row.place.workspaceNumber());
-            List<com.termux.app.tiling.Bays.Shape> bays = workspace == null
-                ? java.util.Collections.<com.termux.app.tiling.Bays.Shape>emptyList() : baysOf(workspace);
-            if (bays.isEmpty()) {
-                out.add(row);
-                continue;
-            }
-            TilingWindow focused = workspace.focusedWindow();
-            List<StackOverviewModel.Card> cards = new ArrayList<>(bays.size());
-            for (com.termux.app.tiling.Bays.Shape bay : bays) {
-                long lead = focused != null && bay.holds(focused.id()) ? focused.id() : bay.lead;
-                for (StackOverviewModel.Card card : row.cards) {
-                    if (card.windowId != lead) continue;
-                    cards.add(card);
-                    mBayOfCard.put(lead, bay);
-                    break;
-                }
-            }
-            out.add(cards.isEmpty() ? row : row.withCards(cards));
+            for (StackOverviewModel.Card card : row.cards) if (card.bay != null) mBayOfCard.put(card.windowId, card.bay);
         }
-        return out;
+        return rows;
     }
 
     /** A phone's room, one bay wide: the map's tiles take only their shapes' fractions from it. */

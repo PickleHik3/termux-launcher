@@ -391,8 +391,10 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
             // inside its top edge; a bar's chip hangs below the bar, and flips above it when there
             // is no room underneath.
             if (owned != null) {
-                // A caller's rename stands just above what it names (a Dock mark sits low, over the keyboard).
+                // A caller's rename stands just above what it names (a Dock mark sits low, over the
+                // keyboard), and just below it when that is at the top with no room above.
                 top = Math.round(anchorRect.top - gap - height);
+                if (top < margin) top = Math.round(anchorRect.bottom + gap);
             } else if (target == TerminalRenameTarget.PANE) {
                 top = Math.round(anchorRect.top + gap);
             } else {
