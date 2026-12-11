@@ -155,7 +155,7 @@ public class ControlBarEditorStageTest {
     /** A tall group is one plate from its first line's cap to its last line's, and a divider a rule between two cells. */
     @Test public void aTallGroupIsOnePlateAndADividerARule() {
         DockLayouts base = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(
-            keys("esc", "tab"), keys("up", "down"))));
+            keys("esc", "tab"), keys("up", "down", "left", "right", "home", "end"))));
         DockLayouts grouped = DockEdit.group(base, DockLayoutKind.TERMINAL, DockEdit.Spot.of(0, 0, 0),
             DockEdit.Spot.of(1, 0, 2 * C)).layouts();
         assertNotNull(grouped);

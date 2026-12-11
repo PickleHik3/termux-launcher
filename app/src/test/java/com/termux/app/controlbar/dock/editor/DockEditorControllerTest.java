@@ -154,6 +154,12 @@ public class DockEditorControllerTest {
     /** The Divider tool stays on: each tap puts one on a line or takes it away. */
     @Test
     public void theDividerToolStaysOn() {
+        // A divider stands between two items: Esc, Tab at 3 and Up at 6 give it two edges to stand on.
+        stored = DockLayouts.linked(stored.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.key("esc")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("tab")), 3 * C, C),
+                DockItem.button(DockButton.of(DockAct.key("up")), 6 * C, C))))));
         controller.open();
         controller.setTool(DockEditorController.Tool.DIVIDER);
         controller.toggleDivider(DockEdit.Spot.of(0, 0, 3 * C));

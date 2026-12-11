@@ -56,7 +56,7 @@ public enum DockRefusal {
     NOT_GROUPED("That is not in a group.", R.string.dock_refusal_not_grouped),
     BAD_GROUP("A group is a rectangle of cells inside its row, apart from other groups, holding each thing whole.",
         R.string.dock_refusal_group_shape),
-    NO_DIVIDER_THERE("A divider goes on the line between two cells.", R.string.dock_refusal_divider),
+    NO_DIVIDER_THERE("A divider goes between two items.", R.string.dock_refusal_divider),
     TOP_ONE_PAGE("The top row shows one page.", R.string.dock_refusal_top_one_page),
     BAD_TOP_ROW("The top row is one line on one page.", R.string.dock_refusal_top_row),
     TOO_BIG_FOR_TOP("Only a row one line tall on one page fits on top.", R.string.dock_refusal_too_big_for_top),

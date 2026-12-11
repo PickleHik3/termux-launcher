@@ -3,7 +3,7 @@ package com.termux.app.controlbar.dock;
 import java.util.Objects;
 
 /**
- * A divider: a short rule drawn on the line between two cells of one line of a {@link DockRow}'s
+ * A divider: a short rule drawn between two items on one line of a {@link DockRow}'s
  * page. It takes no cell. {@link #cell()} is the cell on its right (left to right), so it is 1 to
  * the row's cells - 1; {@link #line()} is 0-based. Immutable.
  */

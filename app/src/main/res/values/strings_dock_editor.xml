@@ -197,7 +197,7 @@
     <string name="dock_refusal_groups_overlap">Groups cannot overlap.</string>
     <string name="dock_refusal_group_not_there">That row takes no group.</string>
     <string name="dock_refusal_not_grouped">That is not in a group.</string>
-    <string name="dock_refusal_divider">A divider goes on the line between two cells.</string>
+    <string name="dock_refusal_divider">A divider goes between two items.</string>
     <string name="dock_refusal_group_shape">A group is a rectangle of cells that holds each thing whole.</string>
     <string name="dock_board_group">Group</string>
     <string name="dock_board_divider">Divider</string>

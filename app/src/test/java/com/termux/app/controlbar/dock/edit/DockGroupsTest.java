@@ -210,7 +210,7 @@ public class DockGroupsTest {
         DockRow apps = DockRow.of(DockRow.Show.ALWAYS, false,
             Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, 8 * C)));
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(DockLayout.of(Collections.singletonList(apps)),
-            Collections.singletonList(DockItem.block(DockBlock.CLOCK, 0, 2 * C)));
+            Arrays.asList(DockItem.block(DockBlock.CLOCK, 0, 2 * C), DockItem.block(DockBlock.BATTERY, 3 * C, C)));
         DockLayouts layouts = DockLayouts.linked(home, DockLayout.of(Collections.<DockRow>emptyList()));
         int top = com.termux.app.controlbar.dock.StatusItems.topIndex(home);
         DockLayouts grouped = ok(DockEdit.group(layouts, DockLayoutKind.HOME,
@@ -223,11 +223,58 @@ public class DockGroupsTest {
     /** An item widened across a divider takes the divider away; the edit is not refused. */
     @Test
     public void anItemGrownOverADividerRemovesIt() {
-        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 5 * C)));
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, DockEdit.Spot.of(0, 0, 4 * C)));
         divided = ok(DockEdit.toggleDivider(divided, T, DockEdit.Spot.of(0, 0, 7 * C)));
         DockLayouts grown = ok(DockEdit.resize(divided, T, DockEdit.Spot.of(0, 0, 2 * C), 2 * C, 4 * C));
         assertEquals("the one before Down stays", Collections.singletonList(
             new com.termux.app.controlbar.dock.DockDivider(0, 7 * C)), grown.of(T).rows().get(0).trim(0).dividers());
+    }
+
+    /** A divider goes only where it stands between two items, the board putting it on an item's edge. */
+    @Test
+    public void aDividerNeedsAnItemOnEachSide() {
+        // Up ends at 4 and Down starts at 7: both edges stand between two items, the room between does not.
+        ok(DockEdit.toggleDivider(base(), T, spot(0, 4, 0)));
+        ok(DockEdit.toggleDivider(base(), T, spot(0, 7, 0)));
+        assertEquals("nothing on either edge there", DockEdit.NO_DIVIDER_THERE,
+            refused(DockEdit.toggleDivider(base(), T, spot(0, 5, 0))));
+        assertEquals("nothing after Down", DockEdit.NO_DIVIDER_THERE,
+            refused(DockEdit.toggleDivider(base(), T, spot(0, 8, 0))));
+        assertEquals("Left stands alone on its line", DockEdit.NO_DIVIDER_THERE,
+            refused(DockEdit.toggleDivider(base(), T, spot(1, 1, 0))));
+    }
+
+    /** A divider whose neighbour leaves goes by itself (the developer, 2026-12-11). */
+    @Test
+    public void aDividerGoesWhenTheItemBesideItLeaves() {
+        DockLayouts divided = ok(DockEdit.toggleDivider(base(), T, spot(0, 7, 0)));
+        divided = ok(DockEdit.toggleDivider(divided, T, spot(0, 1, 0)));
+        DockLayouts gone = ok(DockEdit.remove(divided, T, spot(0, 7, 0)));
+        assertEquals("the one before Down left with it; Esc | Tab stays",
+            Collections.singletonList(new DockDivider(0, C)), rows(gone).get(0).trim(0).dividers());
+        DockLayouts moved = ok(DockEdit.move(divided, T, spot(0, 0, 0), 0, 0, 5 * C));
+        assertEquals("Esc moved off: Tab has nothing on its left", Collections.singletonList(
+            new DockDivider(0, 7 * C)), rows(moved).get(0).trim(0).dividers());
+    }
+
+    /** A group its items leave until it holds too little goes by itself (the developer, 2026-12-11). */
+    @Test
+    public void aGroupGoesWhenItsItemsLeaveItTooLittle() {
+        // Esc and Tab grouped on a plate two cells wide: it stands while either is on it, and goes
+        // once both leave. The rule is the one that makes a group: too little to make is too little to keep.
+        DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), endOf(0, 1, 0)));
+        assertEquals(1, rows(grouped).get(0).trim(0).groups().size());
+        assertEquals("one key on a plate wider than a standard item", 1,
+            rows(ok(DockEdit.remove(grouped, T, spot(0, 1, 0)))).get(0).trim(0).groups().size());
+        DockLayouts oneOff = ok(DockEdit.move(grouped, T, spot(0, 0, 0), 0, 0, 5 * C));
+        assertTrue("both moved off", rows(ok(DockEdit.move(oneOff, T, spot(0, 1, 0), 0, 0, 8 * C)))
+            .get(0).trim(0).groups().isEmpty());
+        DockLayouts both = ok(DockEdit.removeAll(grouped, T, Arrays.asList(spot(0, 0, 0), spot(0, 1, 0))));
+        assertTrue("an empty plate", rows(both).get(0).trim(0).groups().isEmpty());
+        // A group holding Up (two cells wide) alone still stands.
+        DockLayouts wideGroup = ok(DockEdit.group(base(), T, spot(0, 1, 0), endOf(0, 3, 0)));
+        DockLayouts tabGone = ok(DockEdit.remove(wideGroup, T, spot(0, 1, 0)));
+        assertEquals("Up alone is wider than a standard item", 1, rows(tabGone).get(0).trim(0).groups().size());
     }
 
     /** A page removed takes its own groups with it; the pages after keep theirs. */
