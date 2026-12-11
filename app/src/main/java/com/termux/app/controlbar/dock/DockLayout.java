@@ -31,11 +31,18 @@ public final class DockLayout {
     private final int mCells;
     private final int mRowHeightDp;
     private final List<DockRow> mRows;
+    /** The Dock stays as it is with the keyboard down while a keyboard is up ({@link #atRest}). */
+    private final boolean mSteady;
 
     public DockLayout(int cells, int rowHeightDp, @NonNull List<DockRow> rows) {
+        this(cells, rowHeightDp, rows, false);
+    }
+
+    public DockLayout(int cells, int rowHeightDp, @NonNull List<DockRow> rows, boolean steady) {
         mCells = cells;
         mRowHeightDp = rowHeightDp;
         mRows = Collections.unmodifiableList(new ArrayList<>(rows));
+        mSteady = steady;
     }
 
     /** A layout with the default cells and row height. */
@@ -69,6 +76,35 @@ public final class DockLayout {
     }
 
     /**
+     * Whether the Dock keeps the rows it shows with the keyboard down while a keyboard is up (the
+     * Dock editor's keyboard glyph held): no row swaps in or out as the keyboard comes and goes.
+     */
+    public boolean steady() {
+        return mSteady;
+    }
+
+    @NonNull
+    public DockLayout withSteady(boolean steady) {
+        return steady == mSteady ? this : new DockLayout(mCells, mRowHeightDp, mRows, steady);
+    }
+
+    /**
+     * This layout as the Dock shows it outside the editor: itself, or for a steady layout the rows
+     * shown with the keyboard down standing in both states (a typing row stays hidden). The
+     * editor keeps every row, so a typing row can still be edited or removed.
+     */
+    @NonNull
+    public DockLayout atRest() {
+        if (!mSteady) return this;
+        List<DockRow> rows = new ArrayList<>(mRows.size());
+        for (DockRow row : mRows) {
+            if (row.isTop() || row.show() == DockRow.Show.ALWAYS) rows.add(row);
+            else if (row.show() == DockRow.Show.KEYBOARD_DOWN) rows.add(row.withShow(DockRow.Show.ALWAYS));
+        }
+        return new DockLayout(mCells, mRowHeightDp, rows, true);
+    }
+
+    /**
      * The rows that show while {@code typing} or with the keyboard down, top to bottom. A new list
      * each call: ask when the state changes, not per frame.
      */
@@ -95,33 +131,34 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withCells(int cells) {
-        return new DockLayout(cells, mRowHeightDp, mRows);
+        return new DockLayout(cells, mRowHeightDp, mRows, mSteady);
     }
 
     @NonNull
     public DockLayout withRowHeightDp(int rowHeightDp) {
-        return new DockLayout(mCells, rowHeightDp, mRows);
+        return new DockLayout(mCells, rowHeightDp, mRows, mSteady);
     }
 
     @NonNull
     public DockLayout withRows(@NonNull List<DockRow> rows) {
-        return new DockLayout(mCells, mRowHeightDp, rows);
+        return new DockLayout(mCells, mRowHeightDp, rows, mSteady);
     }
 
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockLayout)) return false;
         DockLayout that = (DockLayout) other;
-        return mCells == that.mCells && mRowHeightDp == that.mRowHeightDp && mRows.equals(that.mRows);
+        return mCells == that.mCells && mRowHeightDp == that.mRowHeightDp && mRows.equals(that.mRows)
+            && mSteady == that.mSteady;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mCells, mRowHeightDp, mRows);
+        return Objects.hash(mCells, mRowHeightDp, mRows, mSteady);
     }
 
     @Override
     public String toString() {
-        return "DockLayout{" + mCells + " cells, " + mRowHeightDp + "dp, " + mRows + "}";
+        return "DockLayout{" + mCells + " cells, " + mRowHeightDp + "dp, " + (mSteady ? "steady, " : "") + mRows + "}";
     }
 }

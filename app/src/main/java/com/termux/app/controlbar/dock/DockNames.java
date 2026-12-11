@@ -45,7 +45,9 @@ public final class DockNames implements DockLayoutText.Names {
      */
     @Override
     public boolean isAction(@NonNull String id) {
-        String now = ToolAliases.canonical(ExtraKeyEligibility.toolNameOf(id));
+        // Only the value goes: an id written with the tool key's own prefix ("tool:drawer") is no action.
+        int colon = id.indexOf(':');
+        String now = ToolAliases.canonical(colon > 0 ? id.substring(0, colon) : id);
         return now != null && ExtraKeyEligibility.classifies(now);
     }
 }

@@ -621,6 +621,10 @@ public class MiniatureShellTest {
         @Override public void showTyping(boolean shown) { typing = shown; }
         int resets;
         @Override public void askReset() { resets++; }
+        int helps;
+        @Override public void showHelp() { helps++; }
+        int holds;
+        @Override public void holdKeyboard() { holds++; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeCells() { return 7; }
@@ -678,20 +682,17 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void resetAtTheGridRowAsksTheBoard() {
+    @Test public void theHeadsHelpAsksTheBoardAndItsKeyboardHoldKeepsTheDockSteady() {
         FakeBoard board = arrange();
-        View reset = controller.resetButton();
-        assertNotNull(reset);
-        assertTrue("Reset is in view at the top of the sheet, not under the table", reset.isShown());
-        reset.performClick();
-        assertEquals(1, board.resets);
-        // The Grid row and Reset are one line: whatever hides the row hides Reset with it.
-        View grid = controller.gridSummary();
-        assertNotNull(grid);
-        View line = (View) reset.getParent();
-        android.view.ViewParent up = grid.getParent();
-        while (up != null && up != line) up = up.getParent();
-        assertEquals("the Grid row stands in Reset's line", line, up);
+        View help = controller.helpButton();
+        assertNotNull(help);
+        assertTrue("Help stands in the head", help.isShown());
+        help.performClick();
+        assertEquals(1, board.helps);
+        View typing = controller.layoutTypingButton();
+        assertNotNull(typing);
+        assertTrue(typing.performLongClick());
+        assertEquals(1, board.holds);
         controller.leave();
     }
 
@@ -804,14 +805,15 @@ public class MiniatureShellTest {
     /** A sub-page stands in the same sheet under the editor's back arrow, which closes it; the hint and the Grid row give way. */
     @Test public void aSubPageStandsUnderABackArrowThatClosesIt() {
         FakeBoard board = arrange();
-        String hint = layer.getContext().getString(com.termux.R.string.dock_board_hint);
-        assertTrue(says(layer, hint));
+        View grid = controller.gridSummary();
+        assertNotNull(grid);
+        assertTrue(grid.isShown());
         assertFalse(says(layer, "Swipe up"));
         board.sub = "Swipe up";
         board.formChanged.run();
         ShadowLooper.idleMainLooper();
         assertTrue("the sub-page's title", says(layer, "Swipe up"));
-        assertFalse("the strip gives way", says(layer, hint));
+        assertFalse("the Grid row gives way", grid.isShown());
         assertTrue("still the Layout tab", controller.isArranging());
         View back = controller.subPageBack();
         assertNotNull(back);
@@ -820,7 +822,7 @@ public class MiniatureShellTest {
         ShadowLooper.idleMainLooper();
         org.junit.Assert.assertNull(board.sub);
         assertFalse(says(layer, "Swipe up"));
-        assertTrue(says(layer, hint));
+        assertTrue(grid.isShown());
         controller.leave();
     }
 

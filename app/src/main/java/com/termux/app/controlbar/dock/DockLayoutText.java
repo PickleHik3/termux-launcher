@@ -21,6 +21,7 @@ import java.util.TreeSet;
  * <pre>
  * bar.terminal.cells      = 10
  * bar.terminal.row_height = 44
+ * bar.terminal.keyboard   = steady
  * bar.terminal.row.1      = chip*2 (new mouse) . . . . (navigation search)
  * bar.terminal.row.1.show = always, every page
  * bar.terminal.row.2      = esc tab ctrl+c . left down up right . enter
@@ -115,6 +116,9 @@ public final class DockLayoutText {
     private static final String BUTTON_PREFIX = "bar.button.";
     private static final String CELLS = ".cells";
     private static final String ROW_HEIGHT = ".row_height";
+    /** {@code steady}: the Dock does not change as a keyboard comes up ({@link DockLayout#steady}); written only then. */
+    private static final String KEYBOARD = ".keyboard";
+    private static final String STEADY = "steady";
     private static final String ROW = ".row.";
     private static final String SHOW = ".show";
     private static final String PAGE = ".page.";
@@ -211,6 +215,7 @@ public final class DockLayoutText {
             DockLayout layout = layouts.of(kind);
             out.put(prefix + CELLS, String.valueOf(layout.cells()));
             out.put(prefix + ROW_HEIGHT, String.valueOf(layout.rowHeightDp()));
+            if (layout.steady()) out.put(prefix + KEYBOARD, STEADY);
             int number = FIRST_ROW_NUMBER;
             for (int r = 0; r < layout.rows().size(); r++) {
                 DockRow row = layout.rows().get(r);
@@ -540,7 +545,11 @@ public final class DockLayoutText {
                 List<DockItem> top = readPage(prefix + TOP, cells, lines, trims);
                 if (top != null) rows.add(new DockRow(Collections.singletonList(top), trims, DockRow.Show.TOP, false, 1));
             }
-            return new DockLayout(cells, height, rows);
+            String keyboard = mLines.get(prefix + KEYBOARD);
+            if (keyboard != null) mUsed.add(prefix + KEYBOARD);
+            boolean steady = keyboard != null && STEADY.equals(keyboard.trim().toLowerCase(java.util.Locale.ROOT));
+            if (keyboard != null && !steady) problem(prefix + KEYBOARD, "Expected \"steady\" or no line.");
+            return new DockLayout(cells, height, rows, steady);
         }
 
         private int readNumber(@NonNull String key, int fallback) {

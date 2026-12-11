@@ -126,7 +126,15 @@
 
     <!-- Help and the two questions. -->
     <string name="dock_editor_card_help">Arranging the Dock</string>
-    <string name="dock_editor_help_text">Tap a button to pick it; tap another to pick both. Drag a picked button to move it, or its side handles to widen it. Drag a row by the handle at its left.</string>
+    <string name="dock_editor_help_select">Tap an item to select it. Tap it again for its settings.</string>
+    <string name="dock_editor_help_group">Group: tap it, then drag across the items that go together.</string>
+    <string name="dock_editor_help_divider">Divider: tap it, then tap between two items.</string>
+    <string name="dock_editor_help_keyboard">Keyboard: tap it to see the Dock with the keyboard up. Hold it to keep the Dock the same with the keyboard up and down.</string>
+    <string name="dock_board_keyboard_up">Keyboard up</string>
+    <string name="dock_board_keyboard_down">Keyboard down</string>
+    <string name="dock_board_keyboard_steady">The Dock stays the same with the keyboard up</string>
+    <string name="dock_board_keyboard_follows">The Dock changes with the keyboard up</string>
+    <string name="dock_board_keyboard_steady_tap">The Dock stays the same with the keyboard up. Hold the keyboard to change that.</string>
     <string name="dock_editor_reset_ask">Reset this layout?</string>
     <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
     <string name="dock_editor_reset_do">Reset</string>
@@ -285,6 +293,7 @@
     <string name="dock_table_extra_keys">Extra keys</string>
     <string name="dock_table_macro">Macros and custom</string>
     <string name="dock_shelf_macro">Macro</string>
+    <string name="dock_shelf_text">Type text</string>
     <string name="dock_shelf_app">Open app…</string>
     <string name="dock_name_go_workspace">Go to Workspace</string>
     <string name="dock_editor_value_form">Keyboard type</string>

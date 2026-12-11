@@ -123,6 +123,24 @@ public interface DockBoard {
     /** Shows the rows that appear while typing ({@code typing}) or those with the keyboard down. */
     void showTyping(boolean typing);
 
+    /** The head's keyboard tapped: the board shows the other keyboard state, and a notice says which. */
+    default void tapKeyboard() {
+        showTyping(!typingShown());
+    }
+
+    /** The head's keyboard held: this Dock stops (or starts again) changing as a keyboard comes up. */
+    default void holdKeyboard() {
+    }
+
+    /** Whether this Dock stays the same with a keyboard up ({@link #holdKeyboard}). */
+    default boolean steady() {
+        return false;
+    }
+
+    /** The head's Help: how the board works, with Reset this layout and Copy as terl.conf. */
+    default void showHelp() {
+    }
+
     /** The board's free cells now (the meter line). */
     int freeCells();
 

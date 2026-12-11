@@ -132,8 +132,10 @@ public final class DockCatalogue {
     private static final String ACTION = "action:";
     private static final String KEY = "key:";
     private static final String MODIFIER = "mod:";
-    /** The Text field's id: no longer offered, a stored one still draws its glyph. And the Macro form's entry. */
+    /** The Text field's id: no longer offered; only tests name it. */
     public static final String FIELD = "field";
+    /** The forms' entries: Type text (a button that types one line) and Macro (keys pressed in turn). */
+    public static final String TEXT = "form:text";
     public static final String MACRO = "form:macro";
 
     private static final List<Button> ALL;
@@ -221,6 +223,7 @@ public final class DockCatalogue {
         for (String modifier : DockAct.MODIFIERS) all.add(new Button(MODIFIER + modifier, s, 0, Value.NONE));
         all.add(new Button(KEY + DockNames.SCROLL, s, 0, Value.NONE));
 
+        all.add(new Button(TEXT, Section.MACRO, R.drawable.ic_dk_text_field, Value.NONE));
         all.add(new Button(MACRO, Section.MACRO, R.drawable.ic_ms_keyboard_command_key, Value.NONE));
 
         Map<String, Button> byId = new LinkedHashMap<>();

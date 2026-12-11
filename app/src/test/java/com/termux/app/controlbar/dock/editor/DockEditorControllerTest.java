@@ -319,10 +319,10 @@ public class DockEditorControllerTest {
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.openSheet();
-        controller.openCard(Card.GRID);
+        controller.openCard(Card.HELP);
         assertTrue(controller.onBack());
         assertFalse(controller.sheetOpen());
-        assertEquals(Card.GRID, controller.card());
+        assertEquals(Card.HELP, controller.card());
         assertTrue(controller.onBack());
         assertNull(controller.card());
         assertFalse(controller.selection().isEmpty());
@@ -829,7 +829,7 @@ public class DockEditorControllerTest {
     @Test
     public void onARailNoGestureChangesTheDock() {
         controller.open();
-        controller.openCard(Card.GRID);
+        controller.openCard(Card.HELP);
         controller.confirmReset();
         int changes = controller.changes();
         com.termux.app.controlbar.dock.DockLayouts held = controller.layouts();
@@ -857,7 +857,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.openSheet();
         assertFalse(controller.sheetOpen());
-        controller.openCard(Card.GRID);
+        controller.openCard(Card.HELP);
         assertNull(controller.card());
         rail = false;
         stage.listener.onGeometryChanged();
@@ -875,7 +875,7 @@ public class DockEditorControllerTest {
         assertFalse(controller.extraKeysCardShown());
         controller.closeSheet();
         assertTrue(controller.extraKeysCardShown());
-        controller.openCard(Card.GRID);
+        controller.openCard(Card.HELP);
         assertFalse(controller.extraKeysCardShown());
         controller.closeCard();
         assertTrue(controller.extraKeysCardShown());

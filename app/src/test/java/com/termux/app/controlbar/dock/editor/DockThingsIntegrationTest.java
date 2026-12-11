@@ -504,6 +504,77 @@ public class DockThingsIntegrationTest {
         assertEquals("the key is still selected", DockEdit.Spot.of(0, 0, 1), controller().selection().single());
     }
 
+    /** A tile whose card picks where it goes is placed selected with its card open: the value is the next thing to choose. */
+    @Test
+    public void aTappedValuedTileIsPlacedWithItsCardOpen() {
+        open();
+        things.arrange(true, null);
+        AddItem form = tableItem("action:keyboard.set_form:form=floating");
+        assertNotNull(form);
+        String placed = things.place(form, null);
+        assertNotNull(placed);
+        things.tablePlaced(placed);
+        assertEquals(DockThings.spotOf(placed), controller().selection().single());
+        assertTrue("its card is open", things.itemFormOpen());
+    }
+
+    /** Tap once selects an item; tap it again and its card opens, the item still selected. */
+    @Test
+    public void aSecondTapOnTheSelectedItemOpensItsCard() {
+        open();
+        things.arrange(true, null);
+        DockEdit.Spot b = DockEdit.Spot.of(0, 0, 1);
+        DockEditorGestures.Target target = new DockEditorGestures.Target(DockEditorGestures.Kind.ITEM, 0, 0,
+            new DockEditorStage.Item(b, new DockEditorStage.Box(0, 0, 10, 10), 1));
+        controller().tap(target);
+        assertEquals(b, controller().selection().single());
+        assertFalse(things.itemFormOpen());
+        controller().tap(target);
+        assertEquals("still selected", b, controller().selection().single());
+        assertTrue("its card opened", things.itemFormOpen());
+    }
+
+    /** Held, the head's keyboard keeps this Dock the same with a keyboard up; held again, it follows the keyboard. */
+    @Test
+    public void holdingTheKeyboardKeepsTheDockSteady() {
+        open();
+        things.arrange(true, null);
+        assertFalse(things.steady());
+        things.holdKeyboard();
+        assertTrue(things.steady());
+        assertTrue(controller().layout().steady());
+        assertFalse("the board shows the Dock as it always is", things.typingShown());
+        things.tapKeyboard();
+        assertFalse("a tap does not swap a steady Dock", things.typingShown());
+        things.holdKeyboard();
+        assertFalse(things.steady());
+        things.tapKeyboard();
+        assertTrue(things.typingShown());
+    }
+
+    /** The head's Help opens the Help card in the sheet's place; Back closes it. */
+    @Test
+    public void helpOpensItsCardAndBackClosesIt() {
+        open();
+        things.arrange(true, null);
+        things.showHelp();
+        assertEquals(DockEditorController.Card.HELP, controller().card());
+        assertTrue(things.onBack());
+        assertNull(controller().card());
+    }
+
+    /** Type text is on the table and opens the Text card. */
+    @Test
+    public void typeTextOpensTheTextCard() {
+        open();
+        things.arrange(true, null);
+        AddItem text = tableItem("form:text");
+        assertNotNull("Type text is on the table", text);
+        assertEquals(activity.getString(R.string.dock_shelf_text), text.label);
+        assertNull("a form places nothing by itself", things.place(text, null));
+        assertEquals(DockEditorController.Card.TEXT, controller().card());
+    }
+
     /** With nothing aimed, a shelf tap adds at the first free cell of the board, not in the selected item's row. */
     @Test
     public void arrangeShelfWithoutAimUsesFirstFreeCell() {

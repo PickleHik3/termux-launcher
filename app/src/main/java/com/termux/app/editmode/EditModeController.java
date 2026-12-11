@@ -1110,8 +1110,8 @@ public final class EditModeController {
         mArrangeHead = null;
         mLayoutSwitch = null;
         mLinkGlyph = null;
-        mResetButton = null;
         mTypingButton = null;
+        mHelpButton = null;
         mToolButtons[0] = null;
         mToolButtons[1] = null;
         mLayoutTabs = null;
@@ -1130,7 +1130,6 @@ public final class EditModeController {
         mShorterRows = null;
         mTallerRows = null;
         mArrangeStrip = null;
-        mArrangeHint = null;
         mShelfScroll = null;
         mSubHead = null;
         mSubBack = null;
@@ -1369,6 +1368,9 @@ public final class EditModeController {
             if (view.getPaddingBottom() != bars.bottom || view.getPaddingLeft() != bars.left
                 || view.getPaddingRight() != bars.right) {
                 view.setPadding(bars.left, 0, bars.right, bars.bottom);
+                // The band under the navigation bar follows the bar's height: stand the views again
+                // (after this pass, never from inside it).
+                view.post(this::place);
             }
             // The root insets, not the dispatched ones: a host above the overlay may have used the top.
             WindowInsetsCompat root = ViewCompat.getRootWindowInsets(view);
@@ -3188,7 +3190,6 @@ public final class EditModeController {
     @Nullable private EditGlyphButton mBinGlyph;
     @Nullable private LinearLayout mShelfCard;
     @Nullable private FrameLayout mArrangeStrip;
-    @Nullable private TextView mArrangeHint;
     @Nullable private ScrollView mShelfScroll;
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
@@ -3366,7 +3367,7 @@ public final class EditModeController {
         mSubShown = sub;
         if (mSubHead != null) mSubHead.setVisibility(sub != null ? View.VISIBLE : View.GONE);
         if (mSubTitle != null && sub != null) mSubTitle.setText(sub);
-        if (mStripScroll != null) mStripScroll.setVisibility(sub != null ? View.GONE : View.VISIBLE);
+        refreshStripHint();
         if (mGridPanel != null) mGridPanel.setVisibility(open || sub != null ? View.GONE : View.VISIBLE);
         if (mShelfScroll != null) mShelfScroll.setVisibility(open && sub == null ? View.GONE : View.VISIBLE);
         if (mLayoutFooter != null) mLayoutFooter.setVisibility(sub != null ? View.GONE : View.VISIBLE);
@@ -3392,13 +3393,14 @@ public final class EditModeController {
     @Nullable private TextView mSubTitle;
     @Nullable private ScrollView mStripScroll;
 
-    /** The hint stands in the strip while no card does. */
+    /** The strip stands only while a card is in it: with nothing selected the table comes straight under the board. */
     private void refreshStripHint() {
-        TextView hint = mArrangeHint;
         FrameLayout strip = mArrangeStrip;
-        if (hint == null || strip == null) return;
+        ScrollView scroll = mStripScroll;
+        if (strip == null || scroll == null) return;
         View card = mThingCardView;
-        setVisible(hint, card == null || card.getParent() != strip || card.getVisibility() != View.VISIBLE);
+        boolean shown = card != null && card.getParent() == strip && card.getVisibility() == View.VISIBLE;
+        setVisible(scroll, shown && mSubShown == null);
     }
 
     /** Builds the column under the board once: the strip in one inset panel, the heading, the shelf. */
@@ -3439,13 +3441,6 @@ public final class EditModeController {
         };
         stripScroll.setVerticalScrollBarEnabled(false);
         FrameLayout strip = new FrameLayout(context);
-        TextView hint = text(context, R.string.dock_board_hint, BOARD_LINE_SP + 1,
-            com.google.android.material.R.attr.colorOnSurfaceVariant);
-        hint.setSingleLine(false);
-        hint.setEllipsize(null);
-        hint.setPadding(0, gap, 0, gap);
-        strip.addView(hint, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
         stripScroll.addView(strip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         // A sub-page's head (Replace, Tap, Swipe up): the editor's back arrow, then its title.
@@ -3470,8 +3465,8 @@ public final class EditModeController {
         column.addView(stripScroll);
         mStripScroll = stripScroll;
         EditCardTabs.dressWash(stripScroll, density);
-        // The Grid row and Reset go together: an item's form or a sub-page hides the whole line.
-        mGridPanel = gridLineWithReset(context, buildGridRow(context));
+        // The Grid row: an item's form or a sub-page hides it.
+        mGridPanel = buildGridRow(context);
         column.addView(mGridPanel);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
@@ -3497,7 +3492,6 @@ public final class EditModeController {
         overlay.addView(column, overlay.indexOfChild(mMeter), cardParams());
         mShelfCard = column;
         mArrangeStrip = strip;
-        mArrangeHint = hint;
         mShelfFor = Integer.MIN_VALUE;
     }
 
@@ -3581,46 +3575,6 @@ public final class EditModeController {
     }
 
     /**
-     * The sheet's first line: the Grid row and, at its end, Reset, always in view above the table.
-     * The board's head has no room for it beside the switch and the tools on a 411 dp phone.
-     */
-    @NonNull
-    private View gridLineWithReset(@NonNull Context context, @NonNull View grid) {
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.TOP);
-        ViewGroup.LayoutParams own = grid.getLayoutParams();
-        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        if (own instanceof ViewGroup.MarginLayoutParams) {
-            // The panel's air above and below goes to the line, so the reset glyph lines up with the row.
-            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) own;
-            LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lineParams.topMargin = margins.topMargin;
-            lineParams.bottomMargin = margins.bottomMargin;
-            line.setLayoutParams(lineParams);
-        }
-        line.addView(grid, gridParams);
-        EditGlyphButton reset = new EditGlyphButton(context, R.drawable.ic_rl_reset,
-            com.termux.app.surfaces.EditSurfaceLook.ink(context),
-            com.termux.app.surfaces.EditSurfaceLook.accent(context),
-            MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF));
-        reset.dim(true);
-        reset.say(context.getString(R.string.dock_editor_reset));
-        reset.setOnClickListener(view -> {
-            DockBoard board = mArranging ? board() : null;
-            if (board != null) board.askReset();
-        });
-        LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        resetParams.leftMargin = dp(GAP_DP) / 2;
-        line.addView(reset, resetParams);
-        mResetButton = reset;
-        return line;
-    }
-
-    /**
      * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal switch
      * and, on Terminal's and Linux apps' layouts, the link between the two.
      */
@@ -3678,8 +3632,8 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         setVisible(link, false);
         mLinkGlyph = link;
-        // Until the board shows every row at once (the spec's "every row"), this is the way to the
-        // rows that show only while typing: it swaps the board between the two keyboard states.
+        // The keyboard: a tap shows the Dock as it is with the keyboard up (the rows that show only
+        // while typing), a hold keeps this Dock the same with the keyboard up and down.
         EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard, stage.ink, stage.accent,
             stage.onAccent);
         typing.dim(true);
@@ -3687,13 +3641,34 @@ public final class EditModeController {
         typing.setOnClickListener(view -> {
             DockBoard board = mArranging ? board() : null;
             if (board == null) return;
-            board.showTyping(!board.typingShown());
+            board.tapKeyboard();
             refresh();
             place();
+        });
+        typing.setOnLongClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board == null) return false;
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            board.holdKeyboard();
+            refresh();
+            place();
+            return true;
         });
         head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mTypingButton = typing;
+        // Help: how the board's gestures work, with Reset this layout and Copy as terl.conf at its foot.
+        EditGlyphButton help = new EditGlyphButton(context, R.drawable.ic_rl_help, stage.ink, stage.accent,
+            stage.onAccent);
+        help.dim(true);
+        help.say(context.getString(R.string.dock_editor_card_help));
+        help.setOnClickListener(view -> {
+            DockBoard board = mArranging ? board() : null;
+            if (board != null) board.showHelp();
+        });
+        head.addView(help, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mHelpButton = help;
         return head;
     }
 
@@ -3724,11 +3699,6 @@ public final class EditModeController {
         header.addView(chevron, new LinearLayout.LayoutParams(dp(24), dp(24)));
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
-        // A hairline in the rim's colour sets the unfolded steppers apart from the row above them.
-        View rule = new View(context);
-        rule.setBackgroundColor(com.termux.app.surfaces.EditSurfaceLook.raisedRim(context));
-        body.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            Math.round(com.termux.app.surfaces.EditSurfaceLook.raisedRimPx(context))));
         header.setOnClickListener(view -> {
             mGridOpen = !mGridOpen;
             setVisible(body, mGridOpen);
@@ -5212,12 +5182,13 @@ public final class EditModeController {
         return mShowKeyboard;
     }
 
-    @Nullable private EditGlyphButton mResetButton;
+    @Nullable private EditGlyphButton mHelpButton;
 
-    /** The head's Reset button, for a test. */
+    /** The head's Help button, for a test. */
+    @androidx.annotation.VisibleForTesting
     @Nullable
-    View resetButton() {
-        return mResetButton;
+    View helpButton() {
+        return mHelpButton;
     }
 
     /** The head's typing rows button, for a test. */

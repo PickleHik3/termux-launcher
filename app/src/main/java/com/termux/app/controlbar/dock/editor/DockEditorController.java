@@ -95,10 +95,17 @@ public final class DockEditorController {
         void closeSheet();
         /** Takes the views away. */
         void dispose();
+        /**
+         * A tap on the item already selected alone: its card opens. False when the screen has no
+         * card for it, and the tap lets it go as before.
+         */
+        default boolean openItemForm() {
+            return false;
+        }
     }
 
     /** The cards. */
-    public enum Card { BUTTON, ROW, GRID, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
+    public enum Card { BUTTON, ROW, TEXT, COMBINATION, APP, HELP, CONFIRM_RESET, CONFIRM_LINK }
 
     /** The editor's own sentences (the model's are passed as they are). */
     public enum Say { COPIED, NO_EMPTY_ROW, NO_ROW_FOR_PAGE, NO_ROW_SHOWS, BUTTON_GONE, NOT_ALLOWED }
@@ -622,6 +629,12 @@ public final class DockEditorController {
             aimAt(target);
             return;
         }
+        // Tap once selects, tap again opens its card.
+        Screen screen = mScreen;
+        if (target.kind == DockEditorGestures.Kind.ITEM && target.item != null && screen != null
+            && target.item.spot.equals(mSelection.single()) && screen.openItemForm()) {
+            return;
+        }
         select(DockEditorGestures.tap(mSelection, target));
     }
 
@@ -1109,6 +1122,7 @@ public final class DockEditorController {
     public void picked(@NonNull DockPickerCatalogue.Entry entry) {
         if (entry.opensForm()) {
             if (DockPickerCatalogue.FORM_MACRO.equals(entry.id)) openCard(Card.COMBINATION);
+            else if (DockPickerCatalogue.FORM_TEXT.equals(entry.id)) openCard(Card.TEXT);
             else openCard(Card.APP);
             // The Add goes on in the form: the sheet closing no longer ends it, the form's own end does.
             // An Add sheet opened from edit mode's own Add has no aim yet: it aims at the first free cell.
@@ -1514,6 +1528,17 @@ public final class DockEditorController {
     }
 
     /** The Grid card's "Row height" stepper. */
+    /** Whether the layout edited keeps its keyboard-down rows while a keyboard is up. */
+    public boolean steady() {
+        return isOpen() && layout().steady();
+    }
+
+    /** The keyboard glyph held: the layout stops (or starts again) changing as a keyboard comes up. */
+    public void setSteady(boolean steady) {
+        if (!isOpen() || layout().steady() == steady) return;
+        step(DockEdit.setSteady(layouts(), mKind, steady), null);
+    }
+
     public void stepRowHeight(int delta) {
         step(DockEdit.setRowHeight(layouts(), mKind, layout().rowHeightDp() + delta * ROW_HEIGHT_STEP_DP), null);
     }
