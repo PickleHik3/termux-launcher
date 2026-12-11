@@ -423,6 +423,9 @@ public class EditModeScreenRenderTest extends SweepBase {
     public void arrangeHeadFitsOnTerminalWithTheLink() {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
+        View homeHelp = rig.controller.helpButton();
+        assertNotNull(homeHelp);
+        int homeSwitch = ((ViewGroup) homeHelp.getParent()).getChildAt(0).getWidth();
         com.termux.app.controlbar.dock.editor.ArrangeTestHooks.chooseKind(rig.things,
             com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
         for (int i = 0; i < 3; i++) {
@@ -447,6 +450,8 @@ public class EditModeScreenRenderTest extends SweepBase {
             }
         }
         assertTrue("the switch, Group, Divider, the link, the keyboard and Help: " + shown, shown >= 6);
+        org.junit.Assert.assertEquals("the switch keeps its width on Home and Terminal", homeSwitch,
+            head.getChildAt(0).getWidth());
         rig.controller.leave();
     }
 
@@ -461,7 +466,6 @@ public class EditModeScreenRenderTest extends SweepBase {
         rig.settle();
         org.junit.Assert.assertFalse("Appearance leaves the board", rig.controller.isArranging());
         org.junit.Assert.assertEquals(0, rig.controller.dockTab());
-        org.junit.Assert.assertFalse(rig.controller.isArranging());
         rig.controller.leave();
     }
 

@@ -3189,7 +3189,6 @@ public final class EditModeController {
     @Nullable private ScrollView mShelfScroll;
     /** The selected item's form stands open over the shelf: the strip takes the column, the shelf is put away. */
     private boolean mItemFormShown;
-    /** The head's title (prototype 4's 17 px) and the Home | Terminal switch's width (170 px), sp and dp. */
     /** The meter line's words, sp, and a stepper's drawn disc, dp; its touch box is a target wide. */
     private static final int BOARD_LINE_SP = 12;
     private static final int BOARD_STEP_DP = 24;
@@ -3252,6 +3251,12 @@ public final class EditModeController {
 
     /** The Dock card's Layout tab. */
     private static final int DOCK_LAYOUT_TAB = 1;
+
+    /** The head's link glyph shown, or hidden with its room kept beside the Home | Terminal switch. */
+    private void showLink(@NonNull View link, boolean shown) {
+        int wanted = shown ? View.VISIBLE : mLayoutSwitch != null ? View.INVISIBLE : View.GONE;
+        if (link.getVisibility() != wanted) link.setVisibility(wanted);
+    }
 
     /**
      * Whether picking {@code chosen} stands the Layout tab's board: a Dock row or item, worked on at
@@ -3537,7 +3542,7 @@ public final class EditModeController {
         EditGlyphButton link = mLinkGlyph;
         if (link != null) {
             int state = board.linkState();
-            setVisible(link, state != DockBoard.LINK_NONE);
+            showLink(link, state != DockBoard.LINK_NONE);
             lightPreview(link, state == DockBoard.LINK_ON);
         }
         if (mTypingButton != null) lightPreview(mTypingButton, board.typingShown());
@@ -3636,10 +3641,12 @@ public final class EditModeController {
             DockBoard board = mArranging ? board() : null;
             if (board != null) board.tapLink();
         });
-        head.addView(link, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        // Beside the switch, its room kept while it is hidden (Home's layout): the switch keeps one
+        // width whichever layout it shows, so its segments never move under the finger.
+        head.addView(link, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        setVisible(link, false);
         mLinkGlyph = link;
+        showLink(link, false);
         // The keyboard: a tap shows the Dock as it is with the keyboard up (the rows that show only
         // while typing), a hold keeps this Dock the same with the keyboard up and down.
         EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard, stage.ink, stage.accent,

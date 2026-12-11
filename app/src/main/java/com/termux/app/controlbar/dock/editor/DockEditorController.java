@@ -540,9 +540,7 @@ public final class DockEditorController {
 
     /** Switches the previewed keyboard state. */
     public void toggleTyping() {
-        if (!isOpen()) return;
-        mTypingWanted = !mTyping;
-        toggleShown();
+        setTyping(!mTyping);
     }
 
     private void toggleShown() {
