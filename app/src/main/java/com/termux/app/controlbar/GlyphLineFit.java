@@ -14,10 +14,19 @@ final class GlyphLineFit {
     private GlyphLineFit() {}
 
     /**
-     * The least a pair shrinks to: its number at the size the pane's row draws its readings at,
-     * the smallest a reading's number stands anywhere.
+     * The least a pair shrinks to at font scale 1: its number at the size the pane's row draws its
+     * readings at, the smallest a reading's number stands anywhere.
      */
     static final float LEAST_SCALE = com.termux.app.statusbar.PaneRowPolicy.READING_SP / BarType.READING_SP;
+
+    /**
+     * The least a pair shrinks to at {@code fontScale}: the same least size on screen as at font
+     * scale 1, so a larger font never takes a number away that a smaller one shows. Below 1 the
+     * least size follows the font.
+     */
+    static float leastScale(float fontScale) {
+        return LEAST_SCALE / Math.max(1f, fontScale);
+    }
 
     /** The unit a reading drops before its number: a cramped cell shows "100" beside the glyph. */
     static final String UNIT = "%";
@@ -40,7 +49,8 @@ final class GlyphLineFit {
     /**
      * The answer for the {@code n} pairs standing on one line: pair {@code i} is {@code whole[i]}
      * px wide at full size, {@code bare[i]} without its unit (equal to the whole when it has none),
-     * in a cell {@code cell[i]} wide that keeps {@code edgePx} free at each side.
+     * in a cell {@code cell[i]} wide that keeps {@code edgePx} free at each side; no pair shrinks
+     * below {@code least} ({@link #leastScale}).
      * <ul>
      * <li>Every whole pair fits at the least size: the line takes the smallest of their scales.</li>
      * <li>Otherwise, when every pair fits bare: the line drops its units and takes the smallest bare scale.</li>
@@ -48,12 +58,12 @@ final class GlyphLineFit {
      * the smallest of their scales; the rest stand as glyphs alone ({@link #alone}).</li>
      * </ul>
      */
-    static void line(float[] whole, float[] bare, float[] cell, int n, float edgePx, Line out) {
+    static void line(float[] whole, float[] bare, float[] cell, int n, float edgePx, float least, Line out) {
         out.reset();
         if (n <= 0) return;
         float scale = 1f;
         for (int i = 0; i < n; i++) scale = Math.min(scale, fitScale(whole[i], cell[i] - 2f * edgePx));
-        if (scale >= LEAST_SCALE) {
+        if (scale >= least) {
             out.scale = scale;
             return;
         }
@@ -64,7 +74,7 @@ final class GlyphLineFit {
             bareScale = Math.min(bareScale, fitScale(bare[i], cell[i] - 2f * edgePx));
         }
         out.bare = units;
-        if (bareScale >= LEAST_SCALE) {
+        if (bareScale >= least) {
             out.scale = bareScale;
             return;
         }
@@ -72,7 +82,7 @@ final class GlyphLineFit {
         boolean any = false;
         for (int i = 0; i < n; i++) {
             float fit = fitScale(units ? bare[i] : whole[i], cell[i] - 2f * edgePx);
-            if (fit < LEAST_SCALE) continue;
+            if (fit < least) continue;
             rest = Math.min(rest, fit);
             any = true;
         }
