@@ -575,6 +575,41 @@ public class DockThingsIntegrationTest {
         assertFalse("steady again: keyboard-down", things.typingShown());
     }
 
+    /** Leaving Arrange puts back the keyboard state asked for before it, and a steady layout still stands keyboard-down. */
+    @Test
+    public void leavingArrangeKeepsASteadyLayoutKeyboardDown() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b").withSteady(true)));
+        front = DockLayoutKind.HOME;
+        openAsStored();
+        things.arrange(true, null);
+        things.tapKeyboard();
+        assertTrue(things.typingShown());
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertFalse(things.typingShown());
+        things.arrange(false, null);
+        assertFalse("Terminal is steady: still keyboard-down", things.typingShown());
+        assertFalse("the keyboard state asked for before Arrange", controller().typingWanted());
+        controller().chooseKind(DockLayoutKind.HOME);
+        things.arrange(true, null);
+        assertFalse("the next Arrange opens keyboard-down", things.typingShown());
+    }
+
+    /** A steady layout visited and left: Home shows the keyboard state asked for again. */
+    @Test
+    public void aSteadyLayoutLeftBehindGivesTheAskedStateBack() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b").withSteady(true)));
+        front = DockLayoutKind.HOME;
+        openAsStored();
+        things.arrange(true, null);
+        things.tapKeyboard();
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertFalse(things.typingShown());
+        controller().chooseKind(DockLayoutKind.HOME);
+        assertTrue("Home follows the keyboard: keyboard-up again", things.typingShown());
+    }
+
     /** The head's Help opens the Help card in the sheet's place; Back closes it. */
     @Test
     public void helpOpensItsCardAndBackClosesIt() {

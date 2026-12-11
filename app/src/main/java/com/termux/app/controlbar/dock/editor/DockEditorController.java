@@ -121,7 +121,10 @@ public final class DockEditorController {
     @Nullable private DockEditSession mSession;
     @Nullable private Screen mScreen;
     @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
+    /** The keyboard state the board shows: the one asked for, except keyboard-down on a steady layout. */
     private boolean mTyping;
+    /** The keyboard state asked for (the host's at open, then the head's keyboard). */
+    private boolean mTypingWanted;
     private int mPage;
     @NonNull private Selection mSelection = Selection.NONE;
     /** The label session being typed ({@link #setLabel(DockEdit.Spot, String, Object)}), what the layouts were before it, and after its last step. */
@@ -173,8 +176,8 @@ public final class DockEditorController {
         mSession.setJournalSteps(mJournalSteps);
         mTool = Tool.NONE;
         mKind = mHost.frontKind();
-        // A steady layout is arranged keyboard-down: the only rows its Dock ever shows.
-        mTyping = mHost.typing() && !steady();
+        mTypingWanted = mHost.typing();
+        mTyping = shownTyping();
         mPage = 0;
         mSelection = Selection.NONE;
         mCard = null;
@@ -513,14 +516,36 @@ public final class DockEditorController {
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
-        if (steady()) mTyping = false;
+        mTyping = shownTyping();
         mStage.show(mKind, mTyping, mPage);
         refresh();
+    }
+
+    /** A steady layout is arranged keyboard-down, the only rows its Dock ever shows; else as asked. */
+    private boolean shownTyping() {
+        return mTypingWanted && !steady();
+    }
+
+    /** What the board is asked to show (the head's keyboard), whatever the layout in front shows. */
+    public boolean typingWanted() {
+        return mTypingWanted;
+    }
+
+    /** Asks for the keyboard state {@code typing}; a steady layout still shows its keyboard-down rows. */
+    public void setTyping(boolean typing) {
+        if (!isOpen()) return;
+        mTypingWanted = typing;
+        if (shownTyping() != mTyping) toggleShown();
     }
 
     /** Switches the previewed keyboard state. */
     public void toggleTyping() {
         if (!isOpen()) return;
+        mTypingWanted = !mTyping;
+        toggleShown();
+    }
+
+    private void toggleShown() {
         closeCardQuietly();
         mTyping = !mTyping;
         mSelection = Selection.NONE;
@@ -939,6 +964,7 @@ public final class DockEditorController {
         answerExtraKeys();
         closeCardQuietly();
         mKind = DockLayoutKind.TERMINAL;
+        mTypingWanted = false;
         mTyping = false;
         mPage = 0;
         mSelection = Selection.NONE;
@@ -1742,9 +1768,9 @@ public final class DockEditorController {
     }
 
     private void clampPage() {
-        // A step (Undo, Revert, a paste) left the layout steady with the keyboard-up rows shown.
-        if (mTyping && steady()) {
-            mTyping = false;
+        // A step (Undo, Revert, a paste) made the layout steady or not: the board shows what that allows.
+        if (mTyping != shownTyping()) {
+            mTyping = shownTyping();
             mSelection = Selection.NONE;
             mStage.show(mKind, mTyping, mPage);
         }

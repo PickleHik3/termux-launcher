@@ -1036,8 +1036,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     /** Whether edit mode stands the Dock as Arrange's board: the overlay draws it then, and only then. */
     private boolean mArranging;
-    /** Whether the board shows the typing rows because Arrange's Keyboard preview asked (not the keyboard). */
-    private boolean mTypingPreview;
+    /** The keyboard state asked for before Arrange: leaving puts it back (the head's previews go with Arrange). */
+    private boolean mTypingBeforeArrange;
     @Nullable private DockEditorOverlay.CarryHost mCarryHost;
 
     @Override
@@ -1054,6 +1054,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
 
     @Override
     public void arrange(boolean on, @Nullable com.termux.app.editmode.DockBoard.Bin bin) {
+        boolean wasArranging = mArranging;
+        if (on && !wasArranging && mController != null) mTypingBeforeArrange = mController.typingWanted();
         mArranging = on;
         mStripOpen = false;
         if (mController != null) mController.setBoard(on);
@@ -1131,7 +1133,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             if (!on) overlay.setBoardTransform(1f, 0f, 0f, 0f, 0f);
         }
         // The typing rows the preview brought go with Arrange, and so does the cell the board aimed at.
-        if (!on && mTypingPreview) showTyping(!typingShown());
+        if (!on && wasArranging && mController != null) mController.setTyping(mTypingBeforeArrange);
         if (!on && mController != null) mController.clearAim();
     }
 
@@ -1250,8 +1252,9 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
         boolean steady = !controller.steady();
-        // Steady, the board shows the Dock as it always is: the keyboard-down state.
-        if (steady && typingShown()) showTyping(false);
+        // Steady, the board shows the Dock as it always is: the keyboard-down state; let go, the
+        // board stays as it is until the keyboard is tapped.
+        showTyping(false);
         controller.setSteady(steady);
         Context context = context();
         if (context != null) {
@@ -1274,9 +1277,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public void showTyping(boolean typing) {
         DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen() || controller.typing() == typing) return;
-        mTypingPreview = !mTypingPreview;
-        controller.toggleTyping();
+        if (controller == null || !controller.isOpen()) return;
+        controller.setTyping(typing);
     }
 
     @Override
