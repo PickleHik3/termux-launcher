@@ -77,10 +77,17 @@ public class WidgetEditBarTest {
         assertEquals("A very long selected thing's own name", ((TextView) last).getText().toString());
         View done = bar.doneButton();
         assertTrue("the buttons keep the row", done.getRight() <= bar.getMeasuredWidth());
-        assertEquals("Undo, Revert and Done stand on Add's row", bar.addChip().getTop() + bar.addChip().getHeight() / 2,
+        assertEquals("Undo, Revert and Done stand on Back's row", bar.backButton().getTop() + bar.backButton().getHeight() / 2,
             done.getTop() + done.getHeight() / 2);
         assertEquals(bar.undoButton().getTop(), done.getTop());
         assertEquals(bar.revertButton().getTop(), done.getTop());
+    }
+
+    /** Edit mode's bar offers no Add (2026-12-12): widgets come from Home's hold menu. */
+    @Test public void editModesBarHasNoAdd() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+        org.junit.Assert.assertFalse(bar(activity).addShown());
     }
 
     @Test public void editModeDoneUsesARestingFaceUntilDirty() {

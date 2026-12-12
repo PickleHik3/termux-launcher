@@ -38,7 +38,7 @@ import java.util.List;
 
 /**
  * A hold on empty Home under Trmx opens a small menu, not edit mode (decided 2026-11-28): Edit,
- * Add widget, Wallpaper, a divider, Float terminal and Settings (2026-12-11), on a solid
+ * Widgets, Wallpaper, a divider, Float terminal and Settings (2026-12-11), on a solid
  * physical surface in the sheets layer, anchored at the press and kept on screen.
  */
 @RunWith(RobolectricTestRunner.class)

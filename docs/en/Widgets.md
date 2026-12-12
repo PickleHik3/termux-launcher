@@ -17,10 +17,9 @@ The wall is the page list that Overview arranges. Two Display pages may be neigh
 ## Add a widget
 
 1. **Hold an empty cell** on the page (an empty page says "Long-press to add widgets"). The menu
-   offers **Add widget**, **Wallpaper** and **Terminal**, which opens a terminal floating over this
-   page (see [Home floats](Panes_Windows_And_Sessions.md#home-floats)). **Edit widgets** joins them
-   when the page has widgets, and **Remove page** when the page is empty and not the only one.
-2. Tap **Add widget**. The picker lists the launcher's own widgets first, under **Termux
+   offers **Edit**, **Widgets**, **Wallpaper**, **Float terminal**, which opens a terminal floating
+   over this page (see [Home floats](Panes_Windows_And_Sessions.md#home-floats)), and **Settings**.
+2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
    Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
 

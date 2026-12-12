@@ -54,9 +54,10 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     }
 
     /**
-     * Edit mode's one bar: Add, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
+     * Edit mode's one bar: Back, the selection's path, Undo, Revert, Done (spec "One bar"). The grid
      * chip stays away and Help shows only on the Dock's board ({@link #showHelp}); {@link #setPath}
-     * fills the middle.
+     * fills the middle. It offers no Add (developer, 2026-12-12): widgets come from Home's hold
+     * menu, and each card keeps its own way to add or replace.
      */
     @NonNull
     public static WidgetEditBar forEditMode(@NonNull Context context, @NonNull Actions actions,
@@ -70,6 +71,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         bar.mHelp.say(context.getString(R.string.dock_editor_card_help));
         bar.mAddChip.setText(R.string.edit_mode_add_chip);
         bar.mAddChip.setContentDescription(context.getString(R.string.edit_mode_add_label));
+        bar.setAddShown(false);
         float density = context.getResources().getDisplayMetrics().density;
         // Back first, at the bar's start: it does what the system's Back does.
         EditGlyphButton back = new EditGlyphButton(context, R.drawable.ic_category_back_arrow, stage.ink,
@@ -108,7 +110,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
     /** The path the bar shows, as one line, so it is rebuilt only when it changed. */
     @NonNull private String mPathShown = "";
 
-    /** Shows or hides the Add chip (Arrange has its own shelf); compares first. */
+    /** Shows or hides the Add chip (edit mode's bar has none); compares first. */
     public void setAddShown(boolean shown) {
         int wanted = shown ? VISIBLE : GONE;
         if (mAddChip.getVisibility() != wanted) mAddChip.setVisibility(wanted);

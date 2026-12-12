@@ -638,13 +638,14 @@ public class EditModeStripTest {
     }
 
     /** Spec "One bar": Add, the selection, Undo, Revert, Done; the six chips are gone. */
-    @Test public void theBarIsAddTheSelectionUndoRevertDone() {
+    /** The bar is Back, the selection, Undo, Revert, Done; no Add since 2026-12-12. */
+    @Test public void theBarIsTheSelectionUndoRevertDone() {
         withBar = true;
         controller.open(null);
         idle();
         WidgetEditBar bar = bar(layer);
         assertNotNull(bar);
-        assertEquals(View.VISIBLE, bar.addChip().getVisibility());
+        assertEquals(View.GONE, bar.addChip().getVisibility());
         assertEquals(View.GONE, bar.gridChip().getVisibility());
         assertEquals(View.GONE, bar.helpButton().getVisibility());
         assertEquals("opened from Home with nothing named: Global, the look of everything",

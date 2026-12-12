@@ -11,8 +11,8 @@ import java.util.List;
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *
- * <p>The rows (2026-12-11): Edit, Add widget, Wallpaper | Float terminal, Settings, in two
- * groups, what changes Home first and the rest after a divider. Add widget opens the widget
+ * <p>The rows (2026-12-11): Edit, Widgets, Wallpaper | Float terminal, Settings, in two
+ * groups, what changes Home first and the rest after a divider. Widgets opens the widget
  * picker straight over Home, without edit mode's Add sheet; Float terminal opens a terminal as a
  * Float on the Home page in view, its glass over the widgets beneath.
  */
