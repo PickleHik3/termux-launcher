@@ -173,12 +173,12 @@ public class TermuxApplication extends Application {
             for (com.termux.app.wall.WallPages.Page page : wallStore.current().allPages())
                 lookPageIds.add(page.id);
             surfacePreferences.migrateLookGrid(lookPageIds, lookFresh);
-            // Terl's Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
-            // grid hold the glass's numbers; an install that never ran Terl is left as it is.
+            // The Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
+            // grid hold the glass's numbers.
             com.termux.app.look.StoredTerlLookStore.adoptLooks(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
                 com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh,
-                surfacePreferences.isTerlDesktopEnabled());
+                true);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
@@ -302,7 +302,6 @@ public class TermuxApplication extends Application {
         TerminalContrastLevel level =
             com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences);
         Configuration effectiveConfig = withPinnedNightMode(newConfig);
-        boolean terl = preferences.isTerlDesktopEnabled();
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
             // In the app-only picture's colours while the launcher wears them (ADR 0011).
@@ -311,9 +310,9 @@ public class TermuxApplication extends Application {
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
-            // Terl's panes wear pale ink in the dark theme, as the activity's own build has them.
+            // The panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
-                terl);
+                true);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
                 palettes.active())));

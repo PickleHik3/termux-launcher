@@ -114,8 +114,7 @@ final class PaneButtons {
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
         int surface = com.google.android.material.color.MaterialColors.getColor(mOwner,
             com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
-        boolean terl = PopupGlass.terlOn(context);
-        boolean layered = PopupGlassPolicy.hostedInLayer(terl, WindowLayers.layerOf(mOwner));
+        boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(mOwner));
         PopupGlass.Look terlLook = PopupGlass.terlLook(context, surface);
         // A capsule: the slab's corner is half its height whatever the sheets' corner is.
         PopupGlass.Look look = terlLook == null
@@ -123,7 +122,7 @@ final class PaneButtons {
             : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
                 size / 2f, terlLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, mOwner, look,
-            PopupGlassPolicy.kind(terl, layered, look.blurDp));
+            PopupGlassPolicy.kind(layered, look.blurDp));
         LinearLayout row = new LinearLayout(context) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {

@@ -17,10 +17,9 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import java.util.Collections;
 
 /**
- * The glass a v1-built surface wears, asked here instead of the v1 look grid: the drawer and the
- * held app's menu (the sheets) and Home's widgets. Under Terl each is built
+ * The glass the drawer and the held app's menu (the sheets) and Home's widgets wear. Each is built
  * from {@link TerlGlass#resolve} over the Terl look, so a Look, Custom, the Tint and Corners move
- * them as they move the bar; with Terl off the caller's v1 answer comes back untouched.
+ * them as they move the bar; with no look store the caller's own answer comes back untouched.
  *
  * <p>The Terl look is a view over the main preferences ({@link #terlLook}), so every read is
  * live and a preview draft is honoured; the pure functions below take it as an argument.</p>
@@ -35,9 +34,9 @@ public final class SheetLook {
         public final int blurDp;
         public final int grainPercent;
         public final int tintPercent;
-        /** Terl's Corners, dp; null with Terl off, where the surface keeps its own corners. */
+        /** Terl's Corners, dp; null with no look store, where the surface keeps its own corners. */
         @Nullable public final Integer cornersDp;
-        /** Terl's Tint colour hue name, or null for Auto and with Terl off (the base look's hue stands). */
+        /** Terl's Tint colour hue name, or null for Auto and with no look store (the base look's hue stands). */
         @Nullable public final String tintHue;
 
         Look(int opacityPercent, int blurDp, int grainPercent, int tintPercent,
@@ -51,7 +50,7 @@ public final class SheetLook {
         }
 
         /**
-         * {@code base} as this look wears it: with Terl off, {@code base} untouched; under Terl
+         * {@code base} as this look wears it: with no look store, {@code base} untouched; else
          * the Tint colour's hue (Auto keeps {@code base}'s) at Terl's Tint amount.
          */
         @NonNull
@@ -60,7 +59,7 @@ public final class SheetLook {
             return withHue(base, tintHue).withAmountPercent(tintPercent);
         }
 
-        /** {@code ink} with the Tint colour mixed in at the Tint amount; {@code ink} with Terl off. */
+        /** {@code ink} with the Tint colour mixed in at the Tint amount; {@code ink} with no look store. */
         public int tinted(@NonNull Context context, @NonNull GlassLook base, int ink, int accent) {
             if (cornersDp == null) return ink;
             return GlassSurfaceFactory.withAccent(glassLook(base), context, accent).tintBase(ink);
@@ -81,13 +80,12 @@ public final class SheetLook {
     @Nullable private static TerlLookStore sCached;
 
     /**
-     * The Terl look over {@code preferences}, or null when Terl is off (or there is no store):
-     * the one switch every caller reads. One store is kept per preferences file, so a per-open
-     * or per-pass ask builds nothing.
+     * The Terl look over {@code preferences}, or null when there is no store. One store is kept
+     * per preferences file, so a per-open or per-pass ask builds nothing.
      */
     @Nullable
     public static synchronized TerlLookStore terlLook(@Nullable TermuxAppSharedPreferences preferences) {
-        if (preferences == null || !preferences.isTerlDesktopEnabled()) return null;
+        if (preferences == null) return null;
         SharedPreferences backing = preferences.getSharedPreferences();
         if (backing == null) return null;
         if (sCached == null || sCachedFor != backing) {
@@ -100,7 +98,7 @@ public final class SheetLook {
     }
 
     /**
-     * A sheet's glass: SHEETS under Terl, else {@code v1} (the sheets' floor already in it). With
+     * A sheet's glass: SHEETS of the Terl look, else {@code v1} (the sheets' floor already in it). With
      * neither, the floor and the shipped grain, as {@link SheetGlass} wears with no store.
      */
     @NonNull
@@ -119,9 +117,9 @@ public final class SheetLook {
     }
 
     /**
-     * The drawer's glass: {@link #sheets(TerlLookStore, ElementGlass)}, floored under Terl
+     * The drawer's glass: {@link #sheets(TerlLookStore, ElementGlass)}, floored
      * ({@link TerlGlass#resolveFloored}) so a notice or a terminal behind it never reads through.
-     * With Terl off, the sheets' as they are.
+     * With no look store, the sheets' as they are.
      */
     @NonNull
     public static Look drawer(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
@@ -142,12 +140,12 @@ public final class SheetLook {
     @NonNull
     public static Look sheets(@Nullable TermuxAppSharedPreferences preferences) {
         TerlLookStore terl = terlLook(preferences);
-        // Under Terl v1's sheet glass is thrown away, so it is not read.
+        // The stored sheet glass is only read when there is no Terl look store.
         return sheets(terl, terl != null ? null : SheetGlass.of(preferences));
     }
 
     /**
-     * What Home's widgets wear: HOME_WIDGETS under Terl (the Look's Opacity with no floor, its
+     * What Home's widgets wear: HOME_WIDGETS of the Terl look (the Look's Opacity with no floor, its
      * Blur and grain, Tint, Corners), else {@code v1} as it is.
      */
     @NonNull
@@ -160,7 +158,7 @@ public final class SheetLook {
 
     /**
      * {@code base} wearing the Tint colour of Home's widgets: Terl's hue (Global's, one for every
-     * surface) when it names one, else {@code base}. With Terl off, {@code base}.
+     * surface) when it names one, else {@code base}. With no look store, {@code base}.
      */
     @NonNull
     public static GlassLook widgetLook(@Nullable TerlLookStore terl, @NonNull GlassLook base) {
@@ -173,7 +171,7 @@ public final class SheetLook {
         return hue == null ? base : base.withHue(GlassLook.Hue.of(hue));
     }
 
-    /** A widget card's Corners, dp: Terl's under Terl, else the v1 Look's. */
+    /** A widget card's Corners, dp: Terl's Corners, else the widget Look's. */
     public static int widgetCornersDp(@Nullable TermuxAppSharedPreferences preferences) {
         TerlLookStore terl = terlLook(preferences);
         return terl != null ? terl.cornerRadiusDp() : LookGlassSpec.cornerRadiusDp(preferences);
