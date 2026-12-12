@@ -80,12 +80,13 @@ public final class AgentScreenRules {
             "(?mi)^\\s*allow\\b.*\\?\\s*$|waiting for your input"));
         // A form: a question with choices, an MCP server asking for input, a workflow to approve.
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED,
-            "(?is)\\A(?=.*esc to cancel)(?=.*enter to (?:confirm|select))"));
+            "(?mi)^[ \\t]*enter\\s+to\\s+(?:confirm|select\\s+\u00B7\\s+(?:(?:tab/arrow|arrow)\\s+keys"
+                + "|arrows|\u2191/\u2193|\u2191\u2193)\\s+to\\s+navigate)\\s+\u00B7\\s+esc\\s+to\\s+cancel[ \\t]*$"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED,
-            "(?is)\\A(?=.*run a dynamic workflow\\?)(?=.*esc to cancel)"));
+            "(?is)\\A(?=.*(?m:^\\s*run a dynamic workflow\\?))(?=.*(?m:^\\s*esc to cancel\\s*$))"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED,
             "(?is)\\A(?=.*esc to cancel)"
-                + "(?=.*MCP server [\"\u201C][^\\n]+[\"\u201D] requests your input)"));
+                + "(?=.*(?m:^\\s*MCP server [\"\u201C][^\\n]+[\"\u201D] requests your input\\s*$))"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING,
             "(?i)esc to interrupt|ctrl\\+c to interrupt|\\(thinking|(?m)^\\W{0,4}thinking\\b"));
         // The activity line: a spinner glyph, a verb and an ellipsis, with or without its timer.
@@ -175,7 +176,7 @@ public final class AgentScreenRules {
         rules.add(new Rule(AgentStatus.AGENT_CURSOR, AgentStatus.State.WORKING,
             "(?i)ctrl\\+c to stop|\\b[1-9][0-9]*\\s+background\\s+tasks?\\b"));
         rules.add(new Rule(AgentStatus.AGENT_CURSOR, AgentStatus.State.WORKING,
-            "(?m)^\\s*(?:\u2B21|\u2B22|[\u2800-\u28FF]+)\\s+\\p{IsAlphabetic}+\\w*ing\\b"));
+            "(?m)^\\s*(?:\u2B21|\u2B22|[\u2800-\u28FF]+)\\s+\\p{L}+\\w*ing\\b"));
         // Nothing on the screen says working or waiting: it is resting.
         rules.add(new Rule(AgentStatus.AGENT_CURSOR, AgentStatus.State.IDLE,
             "\\S"));
@@ -201,17 +202,21 @@ public final class AgentScreenRules {
             "\\S"));
 
         // --- GitHub Copilot CLI ---
-        // A choice to make: the footer offers both a way to commit and a way out.
+        // A choice to make: one footer line offers both a way to commit and a way out. On one
+        // line, because "Esc to cancel" alone is also what it shows while it works.
         rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.BLOCKED,
-            "(?is)\\A(?=.*\\benter\\s+(?:(?:to\\s+)?select|to\\s+(?:confirm|submit)|accept)\\b)"
-                + "(?=.*\\besc\\s+(?:to\\s+)?cancel\\b)"));
+            "(?mi)\\benter\\s+(?:(?:to\\s+)?select|to\\s+(?:confirm|submit)|accept)\\b[^\\n]*"
+                + "\\besc\\s+(?:to\\s+)?cancel\\b"));
+        rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.BLOCKED,
+            "(?mi)\\besc\\s+(?:to\\s+)?cancel\\b[^\\n]*"
+                + "\\benter\\s+(?:(?:to\\s+)?select|to\\s+(?:confirm|submit)|accept)\\b"));
         rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.WORKING,
-            "(?mi)^\\s*(?:[a-z][a-z0-9 -]{0,20}\\s*\u00B7\\s*)*[\u25CE\u25C9\u25CF\u25CB\u2801-\u28FF]\\s+Waiting for background agents(?:\\s|\u00B7|$)"));
+            "(?mi)^\\s*(?:[a-z][a-z0-9 -]{0,20}\u00B7\\s*){0,4}[\u25CE\u25C9\u25CF\u25CB\u2801-\u28FF]\\s+Waiting for background agents(?:\\s|\u00B7|$)"));
         rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.WORKING,
             "(?i)esc to cancel|esc cancel|esc again to cancel|esc interrupt"));
         rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.WORKING,
-            "(?mi)^[ \\t]*(?:[a-z][a-z0-9 -]{0,20}[ \\t]*\u00B7[ "
-                + "\\t]*)*[\u25CE\u25C9\u25CF\u25CB\u2801-\u28FF][ \\t]+\\S[^\\n]*?(?:ctrl\\+c|"
+            "(?mi)^[ \\t]*(?:[a-z][a-z0-9 -]{0,20}\u00B7[ \\t]*){0,4}"
+                + "[\u25CE\u25C9\u25CF\u25CB\u2801-\u28FF][ \\t]+\\S[^\\n]*?(?:ctrl\\+c|"
                 + "esc esc)[ \\t]+interrupt\\b"));
         // Nothing on the screen says working or waiting: it is resting.
         rules.add(new Rule(AgentStatus.AGENT_COPILOT, AgentStatus.State.IDLE,

@@ -247,6 +247,35 @@ public class AgentScreenRulesTest {
         assertEquals(AgentStatus.State.IDLE, read(kiro, "Done.\n"));
     }
 
+    /**
+     * A wrong "Needs you" sends the user to a pane that wants nothing. Key hints quoted in a
+     * transcript (a diff of these very rules, a tool's output) are not a prompt.
+     */
+    @Test
+    public void quotedKeyHintsAreNotAPrompt() {
+        assertEquals(AgentStatus.State.IDLE, read(AgentStatus.AGENT_CLAUDE,
+            "● Update(AgentScreenRulesTest.java)\n"
+                + "  + \"Enter to select · ↑/↓ to navigate · Esc to cancel\\n\"));\n"
+                + "  + \"MCP server \\\"files\\\" requests your input\\n\\nEsc to cancel\"\n"
+                + "  + \"Run a dynamic workflow?\\n  Esc to cancel\\n\"\n"
+                + "\n❯ \n  ? for shortcuts\n"));
+        assertEquals(AgentStatus.State.WORKING, read(AgentStatus.AGENT_COPILOT,
+            "● Reading the installer\n  Press Enter to confirm the licence\n\n"
+                + "◎ Thinking (Esc to cancel · 1.2 KiB)\n"));
+        // Either order on the footer still counts.
+        assertEquals(AgentStatus.State.BLOCKED, read(AgentStatus.AGENT_COPILOT,
+            "Pick one\n❯ a\n  b\n\n Esc to cancel · ↑↓ to navigate · Enter to select\n"));
+    }
+
+    /** A long line of padded segments is read in bounded time, not by trying every split. */
+    @Test(timeout = 2000)
+    public void aLineOfManySegmentsDoesNotStallTheRules() {
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < 400; i++) line.append("status ").append(i % 7).append("   ·   ");
+        assertEquals(AgentStatus.State.IDLE,
+            read(AgentStatus.AGENT_COPILOT, line + "\n" + line + "\n"));
+    }
+
     @Test
     public void kindFor_namesTheAgentsUnderTheirOtherNames() {
         assertEquals(AgentStatus.AGENT_KIRO,
