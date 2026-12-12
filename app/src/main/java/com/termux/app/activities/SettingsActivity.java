@@ -34,7 +34,6 @@ import com.termux.app.fragments.settings.SettingsTransitions;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.SettingsRowRing;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
-import com.termux.app.fragments.settings.SettingsSearchResults;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.fragments.settings.SettingsUnsavedChanges;
 import com.termux.app.fragments.settings.terl.TerlSettings;
@@ -52,7 +51,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SettingsActivity extends AppCompatActivity implements
-    PreferenceFragmentCompat.OnPreferenceStartFragmentCallback, SettingsSearchResults.Navigator {
+    PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     private static final String LOG_TAG = "SettingsActivity";
     private static final String SETTINGS_FRAGMENT_PACKAGE_PREFIX = "com.termux.app.fragments.settings.";
@@ -511,7 +510,6 @@ public class SettingsActivity extends AppCompatActivity implements
      * up), scrolled to the row, which rings once. Whatever was open, the search screen included,
      * gives way to it.
      */
-    @Override
     public void openSearchResult(@NonNull String screenClass, @Nullable String key) {
         List<SettingsTree.Screen> path = SettingsTree.path(screenClass);
         if (path.isEmpty()) return;

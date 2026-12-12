@@ -15,22 +15,14 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 /**
- * Edit mode's rows in Settings search while the Terl desktop is on: edit mode itself, and each look
- * a card holds. A hit carries {@link EditModeDoor#screenOf} in place of a page's class, and opens
- * edit mode on that card ({@link SettingsSearchResults}).
+ * Edit mode's rows in Settings search: edit mode itself, and each look a card holds. A hit carries
+ * {@link EditModeDoor#screenOf} in place of a page's class, and opens edit mode on that card.
  */
 public final class EditModeSearch {
 
     private EditModeSearch() { }
 
-    /** Edit mode's search hits for {@code query}, best first. */
-    @NonNull
-    public static List<SettingsSearchIndex.Entry> search(@NonNull Context context,
-                                                         @NonNull String query, int limit) {
-        return new SettingsSearchIndex(entries(context::getString)).search(query, null, limit);
-    }
-
-    /** Every edit mode hit there is, for a search that ranks them itself (Terl's). */
+    /** Every edit mode hit there is, for a search that ranks them itself. */
     @NonNull
     public static List<SettingsSearchIndex.Entry> all(@NonNull Context context) {
         return entries(context::getString);
