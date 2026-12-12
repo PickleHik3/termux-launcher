@@ -9,10 +9,8 @@ import java.util.EnumSet;
 
 public class TerlBackPolicyTest {
 
-    @Test public void nothingOpenHasNoTopmostAndBackIsSpentUnderTerl() {
+    @Test public void nothingOpenHasNoTopmost() {
         assertNull(TerlBackPolicy.topmost(EnumSet.noneOf(TerlBackPolicy.Surface.class)));
-        assertTrue(TerlBackPolicy.spendsBackWhenNothingOpen(true));
-        assertFalse(TerlBackPolicy.spendsBackWhenNothingOpen(false));
     }
 
     @Test public void aSingleOpenSurfaceIsTheTopmost() {
@@ -81,25 +79,20 @@ public class TerlBackPolicyTest {
         assertEquals(PAGE, TerlBackPolicy.ORDER[TerlBackPolicy.ORDER.length - 1]);
     }
 
-    @Test public void backPutsTheKeyboardDownWheneverItIsUpUnderTerl() {
+    @Test public void backPutsTheKeyboardDownWheneverItIsUp() {
         // A terminal, a Linux window or the Display in front.
-        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, false, false));
-        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, false, true));
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, false, false));
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, false, true));
         // Home.
-        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, true, false));
+        assertTrue(TerlBackPolicy.keyboardTakesBack(true, true, false));
     }
 
     @Test public void homesAlwaysOnKeyboardStaysUp() {
-        assertFalse(TerlBackPolicy.keyboardTakesBack(true, true, true, true));
+        assertFalse(TerlBackPolicy.keyboardTakesBack(true, true, true));
     }
 
     @Test public void aKeyboardThatIsDownTakesNothing() {
-        assertFalse(TerlBackPolicy.keyboardTakesBack(true, false, false, false));
-        assertFalse(TerlBackPolicy.keyboardTakesBack(true, false, true, false));
-    }
-
-    @Test public void withTerlOffV1sRuleStands() {
-        assertFalse(TerlBackPolicy.keyboardTakesBack(false, true, false, false));
-        assertFalse(TerlBackPolicy.keyboardTakesBack(false, true, true, false));
+        assertFalse(TerlBackPolicy.keyboardTakesBack(false, false, false));
+        assertFalse(TerlBackPolicy.keyboardTakesBack(false, true, false));
     }
 }

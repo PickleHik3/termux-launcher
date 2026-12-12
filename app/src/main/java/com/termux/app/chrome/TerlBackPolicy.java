@@ -66,20 +66,11 @@ public final class TerlBackPolicy {
     }
 
     /**
-     * Whether Back puts the launcher's keyboard down before anything else: under Terl whenever it
-     * is up, except on Home with the keyboard always on. With the switch off v1's rule stands
-     * (Home's keyboard goes after every layer, {@code PlaceKeyboard.backClosesKeyboard}).
+     * Whether Back puts the launcher's keyboard down before anything else: whenever it is up,
+     * except on Home with the keyboard always on.
      */
-    public static boolean keyboardTakesBack(boolean terlOn, boolean keyboardUp, boolean onHome,
+    public static boolean keyboardTakesBack(boolean keyboardUp, boolean onHome,
                                             boolean homeAlwaysOn) {
-        return terlOn && keyboardUp && !(onHome && homeAlwaysOn);
-    }
-
-    /**
-     * Whether a Back nothing took is spent anyway: under Terl yes (it does nothing); with the
-     * switch off v1's page chain runs as before.
-     */
-    public static boolean spendsBackWhenNothingOpen(boolean terlOn) {
-        return terlOn;
+        return keyboardUp && !(onHome && homeAlwaysOn);
     }
 }

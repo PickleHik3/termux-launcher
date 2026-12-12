@@ -47,7 +47,6 @@ public class TerminalActionDispatcherTerlWindowsTest {
     @Before public void attach() throws java.io.IOException {
         AgentPaneRegistry.getInstance().clear();
         host = new FakeTerminalHost(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
-        host.terlOn = true;
         first = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         second = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         stack.clear();

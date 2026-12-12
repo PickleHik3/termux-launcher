@@ -86,13 +86,10 @@ public class DockedSheetTest {
         assertEquals(ChromeEdgeRule.NONE, DockedSheet.keyboardRimEdges(true, ChromeEdgeRule.TOP));
     }
 
-    /** Terl off draws as before: the sheet (its hairlines, the plain keyboard top) is Terl's only. */
+    /** Without the sheet worn there is no seam to draw. */
     @Test
-    public void sheetOnlyUnderTerlAndDocked() {
-        assertTrue(DockedSheet.on(true, true));
-        assertFalse(DockedSheet.on(false, true));
-        assertFalse(DockedSheet.on(true, false));
-        assertFalse(DockedSheet.paletteSeam(DockedSheet.on(false, true), false, true));
-        assertFalse(DockedSheet.keyboardSeam(DockedSheet.on(false, true), false, false, 1f));
+    public void noSeamWithoutTheSheet() {
+        assertFalse(DockedSheet.paletteSeam(false, false, true));
+        assertFalse(DockedSheet.keyboardSeam(false, false, false, 1f));
     }
 }

@@ -703,13 +703,6 @@ class FakeTerminalHost implements TerminalHost {
     /** The one tool the tiling desktop takes, or null while it is off. */
     @Nullable String tilingTakes;
 
-    /** Whether the fake stands for a running Terl desktop. */
-    boolean terlOn;
-
-    @Override public boolean isTerlDesktopOn() {
-        return terlOn;
-    }
-
     /** The stack's windows the window routes read under Terl; null for v1's row. */
     @Nullable TerlPanes terlPanes;
 

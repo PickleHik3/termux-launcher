@@ -69,15 +69,6 @@ public enum AzShowMode {
         return prefs == null ? DEFAULT_GLASS : prefs.getBoolean(KEY_GLASS, DEFAULT_GLASS);
     }
 
-    /**
-     * Whether the strip's own capsule wears glass: the stored switch ({@link #glassOf}) with Terl
-     * off; never under Terl, where a side column is letters on the wallpaper and the switch is
-     * v1's alone (decided 2026-12-11).
-     */
-    public static boolean glassShown(boolean terl, boolean stored) {
-        return !terl && stored;
-    }
-
     /** Whether the strip takes a band on its edge; the pull tab's letters stand over Home. */
     public boolean claimsBand() {
         return this != PULL_TAB;
@@ -91,14 +82,5 @@ public enum AzShowMode {
     /** The letters' opacity, full while a scrub holds them whatever the mode. */
     public float lettersAlpha(boolean scrubbing) {
         return scrubbing ? 1f : restingAlpha();
-    }
-
-    /**
-     * Whether the strip's own capsule draws its glass. Only the capsule the letters stand in alone
-     * is theirs to take away: on the dock's row, on a shared plank or inside the Docked frame the
-     * sheet is shared with other bars and stays.
-     */
-    public static boolean ownGlassShown(boolean glassBackground, boolean sharedSheet) {
-        return glassBackground && !sharedSheet;
     }
 }

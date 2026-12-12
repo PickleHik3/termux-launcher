@@ -24,12 +24,6 @@ public final class NotificationDots {
         return dotsOn && packageName != null && activePackages.contains(packageName);
     }
 
-    /** The badge style in force: Terl has dots only, v1 keeps the style the user chose. */
-    @NonNull
-    public static NotificationBadgeStyle styleFor(boolean terl, @NonNull NotificationBadgeStyle chosen) {
-        return terl ? NotificationBadgeStyle.DOT : chosen;
-    }
-
     /** Dot radius for an icon of {@code iconSizePx}, never under 3.5dp. */
     public static float radiusPx(float iconSizePx, float density) {
         return Math.max(3.5f * density, iconSizePx * 0.075f);

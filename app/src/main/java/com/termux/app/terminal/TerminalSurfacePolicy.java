@@ -170,8 +170,8 @@ public final class TerminalSurfacePolicy {
      * palette was pale, but over a bright wallpaper the floor took the only side that reached
      * 4.5:1 and drew the dark theme's windows in near-black text.
      */
-    public static boolean holdsPaleInk(boolean terl, boolean nightTheme) {
-        return terlWindowInk(terl, nightTheme, null) == ChromeInk.Polarity.PALE_INK;
+    public static boolean holdsPaleInk(boolean nightTheme) {
+        return terlWindowInk(true, nightTheme, null) == ChromeInk.Polarity.PALE_INK;
     }
 
     /** {@code top} laid over {@code bottom}, both ARGB, straight alpha. */

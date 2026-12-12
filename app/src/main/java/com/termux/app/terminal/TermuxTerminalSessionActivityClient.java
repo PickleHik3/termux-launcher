@@ -1571,20 +1571,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
         com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
-        return TerminalSurfacePolicy.terlWindowInk(isTerl(), isNightTheme(), decided);
+        return TerminalSurfacePolicy.terlWindowInk(true, isNightTheme(), decided);
     }
 
     /**
-     * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or Terl's
-     * dark windows in the dark theme ({@link TerminalSurfacePolicy#terlWindowInk}), which the
+     * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or the
+     * dark theme's windows ({@link TerminalSurfacePolicy#terlWindowInk}), which the
      * ground must not weigh over again.
      */
     private boolean inkIsDecided(@Nullable com.termux.app.chrome.ChromeInk.Polarity band) {
-        return band != null || (isTerl() && isNightTheme());
-    }
-
-    private boolean isTerl() {
-        return mHost.preferences() != null && mHost.preferences().isTerlDesktopEnabled();
+        return band != null || isNightTheme();
     }
 
     /** Whether the activity wears its dark theme (the app's night mode, pinned or the system's). */
@@ -1615,9 +1611,9 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
         double floor = terminalContrastFloor(mHost.preferences());
-        // Terl's dark-theme panes wear pale ink whatever the backdrop voted: the floor never
+        // The dark theme's panes wear pale ink whatever the backdrop voted: the floor never
         // darkens it (round 6: near-black text over a bright wallpaper).
-        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isTerl(), isNightTheme());
+        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isNightTheme());
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
             view.setContrastBackdrop(backdrop);

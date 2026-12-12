@@ -518,9 +518,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     @Nullable
     default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
-    /** Whether the Terl desktop switch is on: the tools only it runs are unavailable otherwise. */
-    default boolean isTerlDesktopOn() { return false; }
-
     /** Terl's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
     @Nullable default TerlPanes terlPanes() { return null; }
 
