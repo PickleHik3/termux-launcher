@@ -1162,7 +1162,13 @@ public final class TerminalCommandPaletteController
             androidx.core.view.WindowInsetsCompat.Type.statusBars()
                 | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
         mHost.getLocationInWindow(mLocation);
-        return Math.max(0f, inset - mLocation[1]);
+        float underStatus = Math.max(0f, inset - mLocation[1]);
+        float topBar = mTrmxHost.topBarBottomOnScreen();
+        if (!Float.isNaN(topBar)) {
+            mHost.getLocationOnScreen(mLocation);
+            topBar -= mLocation[1];
+        }
+        return CommandPaletteBarRoom.roomTopPx(underStatus, topBar);
     }
 
     /** Whether {@code view} is {@code ancestor} or stands somewhere inside it. */

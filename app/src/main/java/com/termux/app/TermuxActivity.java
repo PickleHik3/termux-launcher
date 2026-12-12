@@ -41868,6 +41868,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
+        @Override public float topBarBottomOnScreen() {
+            View top = mControlBar == null ? null : mControlBar.topBarView();
+            if (top == null || !top.isShown() || top.getHeight() <= 0) return Float.NaN;
+            int[] at = mBarOnScreenAt;
+            top.getLocationOnScreen(at);
+            return at[1] + top.getHeight();
+        }
+
         @Override public boolean barHoldsPalette() {
             return mControlBar != null && mControlBar.holdsPalette();
         }
