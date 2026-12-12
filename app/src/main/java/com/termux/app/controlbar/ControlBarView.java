@@ -1552,6 +1552,24 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
+    /** Told when the screen's configuration changed (a rotation, a fold, a split screen); null for none. */
+    @Nullable private Runnable mOnConfiguration;
+
+    /**
+     * {@code listener} runs when the configuration changes: the bar sizes its items by the screen's
+     * width, so the sources their forms read are read again ({@link DockItemForm}).
+     */
+    void setOnConfiguration(@Nullable Runnable listener) {
+        mOnConfiguration = listener;
+    }
+
+    @Override
+    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Runnable listener = mOnConfiguration;
+        if (listener != null) listener.run();
+    }
+
     /** Whether the Dock stands in a layout for the Dock editor. */
     boolean staged() {
         return mStaged;

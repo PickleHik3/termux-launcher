@@ -670,6 +670,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mHost = host;
         mDesktop = desktop;
         mView = new ControlBarView(context, this);
+        // An item's room follows the screen's width: a rotation or a fold re-reads which sources its form needs.
+        mView.setOnConfiguration(this::syncStatusItems);
         mFolderBar = mView;
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
             () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
@@ -1473,6 +1475,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setDockPage(page);
     }
 
+    /** Whether a placed item's form reads the last minute, as last worked out ({@link #syncStatusItems}). */
+    private boolean mWantsHistory;
+
+    @androidx.annotation.VisibleForTesting
+    boolean wantsHistoryForTest() {
+        return mWantsHistory;
+    }
+
     /** Whether the Dock in front, and Home's top row while Home is in front, hold a reading. */
     private boolean mDockReadings;
     private boolean mTopReadings;
@@ -1549,6 +1559,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         for (ReadingKind kind : ReadingKind.values()) {
             if (!placed.contains(com.termux.app.controlbar.dock.StatusItems.blockOf(kind))) mReadingsOff.add(kind);
         }
+        mWantsHistory = richHistory;
         if (mReadings != null) {
             mReadings.setOff(mReadingsOff);
             mReadings.setGpu(placed.contains(com.termux.app.controlbar.dock.DockBlock.GPU));
