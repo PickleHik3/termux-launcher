@@ -9,8 +9,6 @@ public enum SettingRefresh {
     RESTYLE,
     /** The app's night mode, then the styling reload with a recreate: the Theme row's refresh. */
     THEME,
-    /** The shared Text size re-applied to the chrome labels, the keyboard and the terminal. */
-    TEXT_SIZE,
     /** Every pane re-stamped at the font sizes now saved (terminal, Compact, scratchpad). */
     FONT_SIZE,
     /**

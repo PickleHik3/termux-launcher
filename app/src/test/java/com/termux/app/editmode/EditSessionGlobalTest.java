@@ -22,18 +22,9 @@ public class EditSessionGlobalTest {
     private static final TrmxProperty OPACITY = TrmxProperty.OPACITY;
     private static final TrmxProperty BLUR = TrmxProperty.BLUR;
 
-    /** The launcher's text size and icon pack, as the activity keeps them; clamped the same way. */
+    /** The launcher's icon pack, as the activity keeps it. */
     private static final class FakeLauncher implements EditSession.Launcher {
-        int textSize = 100;
         String iconPack = "";
-
-        @Override public int textSizePercent() {
-            return textSize;
-        }
-
-        @Override public void setTextSizePercent(int percent) {
-            textSize = Math.max(80, Math.min(150, percent));
-        }
 
         @NonNull @Override public String iconPack() {
             return iconPack;
@@ -303,28 +294,6 @@ public class EditSessionGlobalTest {
     // ---------------------------------------------------------------- outside the look store
 
     @Test
-    public void aTextSizeDragIsOneStep() {
-        EditSession session = begin();
-        drag(session, EditSession.Setting.TEXT_SIZE, 105, 110, 120);
-        assertEquals(120, launcher.textSize);
-        assertEquals(1, session.changeCount());
-        session.undo();
-        assertEquals(100, launcher.textSize);
-        assertFalse(session.canUndo());
-    }
-
-    @Test
-    public void aTextSizeSetFromOutsideIsTheOutsides() {
-        EditSession session = begin();
-        drag(session, EditSession.Setting.TEXT_SIZE, 120);
-        launcher.textSize = 90; // Settings, launcherctl
-        assertEquals(0, session.changeCount());
-        assertEquals(1, session.keptElsewhereCount());
-        session.undo();
-        assertEquals(90, launcher.textSize);
-    }
-
-    @Test
     public void anIconPackIsOneStep() {
         EditSession session = begin();
         session.setIconPack("org.example.pack");
@@ -344,9 +313,8 @@ public class EditSessionGlobalTest {
         session.pick(TrmxLooks.SOLID, true);
         drag(session, EditSession.Setting.CORNERS, 4);
         session.setTint(TrmxLookStore.TINT_SECONDARY);
-        drag(session, EditSession.Setting.TEXT_SIZE, 130);
         session.setIconPack("org.example.pack");
-        assertEquals("Solid's Depth and Shine count with it", 7, session.changeCount());
+        assertEquals("Solid's Depth and Shine count with it", 6, session.changeCount());
 
         session.revert();
 
@@ -354,15 +322,13 @@ public class EditSessionGlobalTest {
         assertEquals(corners, store.cornerRadiusDp());
         assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT, store.shine());
         assertEquals(TrmxLookStore.TINT_AUTO, store.tint());
-        assertEquals(100, launcher.textSize);
         assertEquals("", launcher.iconPack);
         assertEquals(0, session.changeCount());
     }
 
     @Test
-    public void withoutALauncherTextSizeAndIconPackAreLeftAlone() {
+    public void withoutALauncherTheIconPackIsLeftAlone() {
         EditSession session = EditSession.begin(store);
-        drag(session, EditSession.Setting.TEXT_SIZE, 130);
         session.setIconPack("org.example.pack");
         assertFalse(session.canUndo());
     }

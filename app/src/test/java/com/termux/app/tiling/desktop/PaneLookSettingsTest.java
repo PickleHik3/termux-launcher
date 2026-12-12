@@ -39,6 +39,8 @@ public class PaneLookSettingsTest {
         prefs = TermuxAppSharedPreferences.build(context);
         apps = new X11AppSettingsStore(context);
         looks = new StoredTrmxLookStore(new MemoryLookStore());
+        // A Float's raised Blur is pinned here; Thicker glass behind text turns it on.
+        looks.setReadableGlass(true);
         look = new PaneLookSettings(prefs, looks, apps, id -> "app");
     }
 

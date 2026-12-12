@@ -21,14 +21,13 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
-import com.termux.app.theme.TextScale;
 
 /**
  * Compact trailing status-bar widget: a native vector icon plus a short value, e.g. a CPU/RAM
  * percentage or a temperature. Sized to sit on the same row as the window pills. Tapping it
  * is expected to open an anchored detail card; the widget itself is the anchor view.
  */
-public final class StatusBarWidgetView extends LinearLayout implements TextScale.Follower {
+public final class StatusBarWidgetView extends LinearLayout {
 
     public enum ColorRole { PRIMARY, SECONDARY, TERTIARY }
 
@@ -415,10 +414,6 @@ public final class StatusBarWidgetView extends LinearLayout implements TextScale
         mValue.setTextColor(ColorUtils.setAlphaComponent(roleColor, alpha));
     }
 
-    @Override public void onTextScaleChanged() {
-        TextScale.apply(mValue, valueSizeSp());
-    }
-
     /**
      * Lays the value out at {@code sp} in place of its tier's size, or at the tier's with 0: the
      * status row's readings are 9sp while it is thin. Compared before set.
@@ -426,7 +421,7 @@ public final class StatusBarWidgetView extends LinearLayout implements TextScale
     public void setValueSizeOverrideSp(float sp) {
         if (mSizeOverrideSp == sp) return;
         mSizeOverrideSp = sp;
-        TextScale.apply(mValue, valueSizeSp());
+        mValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, valueSizeSp());
     }
 
     private float valueSizeSp() {
@@ -439,7 +434,7 @@ public final class StatusBarWidgetView extends LinearLayout implements TextScale
      * this is one answer applied three times; the hierarchy is hue and order.
      */
     private void applyTier() {
-        TextScale.apply(mValue, valueSizeSp());
+        mValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, valueSizeSp());
         int weight = StatusBarInk.weightFor(mColorRole);
         // The two-argument form so a heavy tier would be bold even where the platform has no bold
         // cut of the medium face: TextView then asks the paint for it rather than dropping it. At

@@ -60,6 +60,37 @@ public final class ChromeRenderer {
             return TermuxAppSharedPreferences.terminalPageId();
         }
 
+        /**
+         * The grain on the Dock's material, percent: the stored Dock value here; the activity
+         * answers with the Dock's glass as the Look dresses it.
+         */
+        default int dockGrainPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getDockGlassGrain(stackLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
+        }
+
+        /** How much accent the Dock's material mixes in, percent ({@link #dockGrainPercent}'s source). */
+        default int dockTintPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getDockTintStrength(stackLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        }
+
+        /** The grain on the status bar's glass, percent ({@link #dockGrainPercent}'s source). */
+        default int statusGrainPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getStatusBarGrain(statusLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
+        }
+
+        /** How much accent the status bar's glass mixes in, percent ({@link #dockGrainPercent}'s source). */
+        default int statusTintPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getStatusBarTintStrength(statusLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        }
+
         /** The half of the wall whose look values the status bar wears now (ADR 0013). */
         @NonNull
         default int statusLookPage() {

@@ -52,16 +52,6 @@ public final class SettingDeclarations {
         .saidAs("hard to read", "text is hard to read on my wallpaper", "colours are too harsh",
             "colours look washed out", "my eyes hurt at night");
 
-    /** The shared Text size, in percent. */
-    @NonNull
-    public static final SettingDeclaration TEXT_SIZE = SettingDeclaration.integer("text.size",
-        SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TEXT_SIZE_PERCENT,
-        TERMUX_APP.MIN_TEXT_SIZE_PERCENT, TERMUX_APP.MAX_TEXT_SIZE_PERCENT,
-        TERMUX_APP.TEXT_SIZE_PERCENT_STEP, TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT,
-        SettingRefresh.TEXT_SIZE).resetBy(SettingDeclaration.ResetGroup.APPEARANCE)
-        .described("Text size", "How large text is across the launcher's own screens, in percent.")
-        .saidAs("too small", "too big", "hard to read", "can't read the text", "make the text bigger",
-            "make the text smaller");
 
 
     // ---- Motion: how the launcher moves ----
@@ -880,7 +870,7 @@ public final class SettingDeclarations {
     /** Every declaration, in the order {@code config list} shows them. */
     @NonNull
     public static final List<SettingDeclaration> ALL =
-        Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST, TEXT_SIZE,
+        Collections.unmodifiableList(Arrays.asList(THEME_MODE, TERMINAL_CONTRAST,
             ANIMATION_SPEED, PAGE_TRANSITION, IDLE_ANIMATIONS, IDLE_TEAR_RATE, CURSOR_TRAIL,
             WALLPAPER_PARALLAX, LIVE_WINDOWS, REDUCE_IDLE, GLASS_REFRACTION,
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,

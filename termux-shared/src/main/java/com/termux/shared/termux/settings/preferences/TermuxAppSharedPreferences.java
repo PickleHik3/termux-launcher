@@ -4523,36 +4523,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         lookGrid().write(LookGrid.Property.VIBRANCY, null, value);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TEXT_SIZE_PERCENT}. Clamped by its declaration. */
-    public int getTextSizePercent() {
-        SettingDeclaration textSize = SettingDeclarations.TEXT_SIZE;
-        return textSize.clamp(SharedPreferenceUtils.getInt(mSharedPreferences, textSize.key,
-            textSize.defaultInt));
-    }
-
-    public void setTextSizePercent(int value) {
-        SettingDeclaration textSize = SettingDeclarations.TEXT_SIZE;
-        SharedPreferenceUtils.setInt(mSharedPreferences, textSize.key, textSize.clamp(value), false);
-    }
-
-    /** The shared Text size as a factor: 1 at the default. */
-    public float getTextSizeScale() {
-        return getTextSizePercent() / 100f;
-    }
-
-    /**
-     * The size a terminal view is drawn at, in px, for a terminal size of its own ({@link
-     * #getFontSize()}, the scratchpad's, or a pane's zoom): that size times the shared Text size,
-     * held inside this display's font size limits. The own size is what is stored and stepped, so
-     * zoom keeps working in its own units and the shared size moves every pane together.
-     */
-    public int textScaledFontSize(int ownSize) {
-        int percent = getTextSizePercent();
-        if (percent == TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT)
-            return ownSize;
-        return mFontRange.clamp(Math.round(ownSize * percent / 100f));
-    }
-
     /** A stored enum-like string if it is one of {@code known}, else the default. */
     @NonNull
     private String knownOrDefault(String key, String fallback, String... known) {

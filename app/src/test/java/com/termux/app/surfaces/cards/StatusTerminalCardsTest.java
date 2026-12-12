@@ -413,8 +413,7 @@ public class StatusTerminalCardsTest {
                 assertInsideGutter(f, button, "effect " + at);
             }
             // The rest is the body's (CardBody, #346).
-            for (Row row : new Row[] {Row.CONTRAST, Row.CURSOR_TRAIL, Row.LINK_FONT,
-                    Row.TEXT_SIZE})
+            for (Row row : new Row[] {Row.CONTRAST, Row.CURSOR_TRAIL, Row.LINK_FONT})
                 assertNull(row + " is the body's", TerminalCard.view(f.themed, row, f.width, host));
         }
     }

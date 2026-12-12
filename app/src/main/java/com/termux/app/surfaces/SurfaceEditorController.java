@@ -200,8 +200,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         void applyGeometryPreview(boolean commit);
         /** The coalesced glass re-render. */
         void applyGlassPreview();
-        /** The shared Text size moved; with {@code terminal} the panes too. */
-        default void applyTextSizePreview(boolean terminal) {}
         /** Holds the frame tint's re-bake for a drag's release while {@code held}. */
         default void holdGlassFrameBakes(boolean held) {}
         /** While {@code light}, the glass passes are a drag's ticks. */
@@ -275,11 +273,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             com.termux.shared.termux.settings.registry.SettingsApplier> applier) {
         mHost = host;
         mApplier = applier;
-    }
-
-    /** The Text size was saved outside the editor: the panes and the keyboard re-stamp at it. */
-    public void applyTextSize() {
-        mHost.applyTextSizePreview(true);
     }
 
     /** Whether the editor's session is open. */
@@ -2915,9 +2908,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case CORNERS: return AppearanceLooks.cornersDp(prefs.getLayoutCornersDp(false));
                 case MARGIN: return AppearanceLooks.marginDp(prefs.getGlobalMarginDp());
                 case DEPTH: return GlassEdgeControls.read(prefs.getFancierGlassBendDp(), mDepthSet);
-                case TEXT_SIZE:
-                    return Control.TEXT_SIZE.clamp(Math.round(prefs.getTextSizePercent()
-                        / (float) Control.TEXT_SIZE.step) * Control.TEXT_SIZE.step);
                 case CONTRAST: return AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
                 case CURSOR_TRAIL:
                     return com.termux.app.surfaces.cards.TerminalCard.trailIndex(
@@ -2988,7 +2978,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public int from(@NonNull Row row) {
             switch (row) {
                 case DEPTH: return GlassEdgeControls.MIN;
-                case TEXT_SIZE: return Control.TEXT_SIZE.min;
                 case KEY_OPACITY: return Control.KEY_OPACITY.min;
                 case LOOK: return 0;
                 case SHINE: return Control.SHINE.min;
@@ -3006,7 +2995,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case CORNERS: return AppearanceLooks.CORNERS_MAX_DP;
                 case MARGIN: return AppearanceLooks.MARGIN_MAX_DP;
                 case DEPTH: return GlassEdgeControls.MAX;
-                case TEXT_SIZE: return Control.TEXT_SIZE.max;
                 case SPLIT_GAP: return Control.SPLIT_GAP.max;
                 case KEY_OPACITY: return Control.KEY_OPACITY.max;
                 case KEY_CORNERS: return AppearanceLooks.KEY_CORNERS_MAX_DP;
@@ -3018,10 +3006,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
 
         @Override public int step(@NonNull Row row) {
-            switch (row) {
-                case TEXT_SIZE: return Control.TEXT_SIZE.step;
-                default: return 1;
-            }
+            return 1;
         }
 
         @NonNull @Override public String readout(@NonNull Row row, int value) {
@@ -3032,7 +3017,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case OPACITY:
                 case TINT:
                 case DEPTH:
-                case TEXT_SIZE:
                 case KEY_OPACITY:
                 case SHINE:
                 case WALLPAPER_DIM:
@@ -3603,7 +3587,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case CORNERS: writeCorners(value); break;
             case MARGIN: writeMargin(value); break;
             case DEPTH: writeGlassDepth(value); break;
-            case TEXT_SIZE: writeTextSize(value); break;
             case CONTRAST: writeLegibility(value); break;
             case CURSOR_TRAIL: {
                 List<String> trails = com.termux.app.surfaces.cards.TerminalCard.TRAILS;
@@ -4247,19 +4230,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         prefs.setTerminalPaneGap(written);
         requestGeometryPreview();
-    }
-
-    /** The shared Text size: the labels and the legends each tick, the terminal on the release. */
-    private void writeTextSize(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int written = Control.TEXT_SIZE.clamp(value);
-        if (prefs.getTextSizePercent() == written)
-            return;
-        prefs.setTextSizePercent(written);
-        requestPreview(SurfaceEditorProperties.PREVIEW_TEXT
-            | SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
     }
 
     /** The glass's Depth: one value for every glass surface ({@link GlassEdgeControls}). */
@@ -5951,8 +5921,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private boolean mSliderDragActive;
     private boolean mDragTouchedBlur;
     private boolean mDragTouchedKeyboard;
-    /** A Text size drag moved the terminal's size; its panes take it on the release. */
-    private boolean mDragTouchedTerminalText;
     /** A Corners or Margin drag moved the shape; the release resizes the terminal once. */
     private boolean mDragTouchedGeometry;
     /** An Icon size drag wrote through the layout session; the release re-lays the place once. */
@@ -6004,10 +5972,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             mDragTouchedKeyboard = false;
             requestPreview(SurfaceEditorProperties.PREVIEW_KEYBOARD);
         }
-        if (mDragTouchedTerminalText) {
-            mDragTouchedTerminalText = false;
-            requestPreview(SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
-        }
         if (mDirtyDeferred) {
             mDirtyDeferred = false;
             syncDirty();
@@ -6023,12 +5987,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // A re-blur is the frame a drag can least afford; the release settles it once.
             mDragTouchedBlur = true;
             scopes &= ~SurfaceEditorProperties.PREVIEW_BLUR;
-        }
-        if (defersHeavyPasses()
-                && (scopes & SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL) != 0) {
-            // The panes' resize waits for the release, like the geometry's.
-            mDragTouchedTerminalText = true;
-            scopes &= ~SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL;
         }
         mPendingPreviewScopes |= scopes | SurfaceEditorProperties.PREVIEW_GLASS;
         if (mPreviewScheduled)
@@ -6067,10 +6025,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (defersHeavyPasses()) mDragTouchedKeyboard = true;
             else keyboard().onPreferencesReloaded();
         }
-        if ((scopes & (SurfaceEditorProperties.PREVIEW_TEXT
-                | SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL)) != 0)
-            mHost.applyTextSizePreview(
-                (scopes & SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL) != 0);
         mHost.applyGlassPreview();
         if (mOpen && !mSliderDragActive)
             positionOutline();
@@ -6103,7 +6057,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         SoftWallpaper.apply(mHost.findView(R.id.wallpaper_backdrop), prefs);
         if (keyboard() != null)
             keyboard().onPreferencesReloaded();
-        mHost.applyTextSizePreview(true);
         applyStructuralPreview();
         restateCard();
         // An Undo can move Style or Corners: the layout session's dirty state follows.
@@ -7085,10 +7038,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 break;
             case FONT_SIZE: {
                 // The declaration refuses and clamps: a dp value rounding past the range is held in.
-                if (registry().setClamped(
-                        com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE,
-                        Math.round(value * density())))
-                    requestPreview(SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
+                registry().setClamped(
+                    com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE,
+                    Math.round(value * density()));
                 syncDirty();
                 break;
             }

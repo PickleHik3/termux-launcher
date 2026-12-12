@@ -60,7 +60,7 @@ public class AssistantCardStateTest {
                     if (makeCall) {
                         JSONObject c = new JSONObject().put("index", 0).put("id", "call_0").put("type", "function")
                             .put("function", new JSONObject().put("name", "set_setting")
-                                .put("arguments", "{\"id\":\"text.size\",\"value\":\"up\"}"));
+                                .put("arguments", "{\"id\":\"cutout.inset\",\"value\":\"up\"}"));
                         JSONObject chunk = new JSONObject().put("choices", new JSONArray().put(new JSONObject()
                             .put("index", 0).put("delta", new JSONObject().put("tool_calls",
                                 new JSONArray().put(c))).put("finish_reason", JSONObject.NULL)));
@@ -117,7 +117,7 @@ public class AssistantCardStateTest {
     /** Asks for bigger text on a chat; returns the answer's message id. */
     private long askBigger(long chat) {
         transport.call = true;
-        assertTrue(engine.send(chat, "make the text bigger"));
+        assertTrue(engine.send(chat, "about the camera"));
         List<AssistantMessage> all = store.messages(chat);
         return all.get(all.size() - 1).id;
     }
@@ -126,12 +126,12 @@ public class AssistantCardStateTest {
     public void applyThenUndoRestoresTheOldValuesThroughTheRegistry() {
         long answer = askBigger(store.createChat(1));
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("105", registry.get("text.size"));
+        assertEquals("5", registry.get("cutout.inset"));
         SettingsCard card = cards.get(answer);
         assertEquals(SettingsCard.State.APPLIED, card.state());
         refreshed.clear();
         assertTrue(cards.undo(answer, registry, applier));
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertEquals(SettingsCard.State.UNDONE, card.state());
         assertFalse("the launcher refreshes as it does from Settings", refreshed.isEmpty());
         assertFalse("Undo is once", cards.undo(answer, registry, applier));
@@ -140,11 +140,11 @@ public class AssistantCardStateTest {
     @Test
     public void undoRestoresTheValueFromJustBeforeApplyNotFromTheProposal() {
         long answer = askBigger(store.createChat(1));
-        registry.set("text.size", "110");
+        registry.set("cutout.inset", "10");
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("105", registry.get("text.size"));
+        assertEquals("5", registry.get("cutout.inset"));
         assertTrue(cards.undo(answer, registry, applier));
-        assertEquals("110", registry.get("text.size"));
+        assertEquals("10", registry.get("cutout.inset"));
     }
 
     @Test
@@ -170,14 +170,14 @@ public class AssistantCardStateTest {
     public void anOutsideChangeDisablesUndoAndTheCardSaysSo() {
         long answer = askBigger(store.createChat(1));
         cards.apply(answer, registry, applier);
-        registry.set("text.size", "130");
+        registry.set("cutout.inset", "13");
         SettingsCard card = cards.get(answer);
         assertTrue(cards.refresh(answer, card, registry));
         assertEquals(SettingsCard.State.CHANGED_SINCE, card.state());
         assertFalse(cards.undo(answer, registry, applier));
-        assertEquals("nothing is written", "130", registry.get("text.size"));
+        assertEquals("nothing is written", "13", registry.get("cutout.inset"));
         assertEquals(SettingsCard.State.CHANGED_SINCE, card.state());
-        registry.set("text.size", "105");
+        registry.set("cutout.inset", "5");
         cards.refresh(answer, card, registry);
         assertEquals("set back, Undo works again", SettingsCard.State.APPLIED, card.state());
     }
@@ -186,10 +186,10 @@ public class AssistantCardStateTest {
     public void undoChecksTheValuesItselfWhenNothingRefreshedFirst() {
         long answer = askBigger(store.createChat(1));
         cards.apply(answer, registry, applier);
-        registry.set("text.size", "90");
+        registry.set("cutout.inset", "2");
         assertFalse(cards.undo(answer, registry, applier));
         assertEquals(SettingsCard.State.CHANGED_SINCE, cards.get(answer).state());
-        assertEquals("90", registry.get("text.size"));
+        assertEquals("2", registry.get("cutout.inset"));
     }
 
     @Test
@@ -207,10 +207,10 @@ public class AssistantCardStateTest {
             SettingsCard card = fresh.all().get(answer);
             assertNotNull(card);
             assertEquals(SettingsCard.State.APPLIED, card.state());
-            assertEquals("Text size: 100 → 105", card.items.get(0).line());
-            assertEquals("105", card.items.get(0).written);
+            assertEquals("Room around the camera: 4 → 5", card.items.get(0).line());
+            assertEquals("5", card.items.get(0).written);
             assertTrue("Undo still works after a restart", fresh.undo(answer, registry, applier));
-            assertEquals("100", registry.get("text.size"));
+            assertEquals("4", registry.get("cutout.inset"));
 
             AssistantCards again = new AssistantCards();
             again.attach(reopened);
@@ -225,12 +225,12 @@ public class AssistantCardStateTest {
         long chat = store.createChat(1);
         long answer = askBigger(chat);
         assertTrue(cards.decline(answer));
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertEquals(SettingsCard.State.NOT_APPLIED, cards.get(answer).state());
         assertFalse("A declined card cannot be applied", cards.apply(answer, registry, applier));
         assertFalse("or declined again", cards.decline(answer));
         assertFalse("or undone", cards.undo(answer, registry, applier));
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertNull("a declined card sends no note to the model", cards.get(answer).note());
         store.close();
 
@@ -240,7 +240,7 @@ public class AssistantCardStateTest {
             fresh.attach(reopened);
             fresh.adopt(reopened.messages(chat));
             assertEquals(SettingsCard.State.NOT_APPLIED, fresh.all().get(answer).state());
-            assertEquals("Text size: 100 → 105", fresh.all().get(answer).items.get(0).line());
+            assertEquals("Room around the camera: 4 → 5", fresh.all().get(answer).items.get(0).line());
         } finally {
             reopened.close();
         }
@@ -265,7 +265,7 @@ public class AssistantCardStateTest {
             + "thinking TEXT, thinking_ms INTEGER)");
         old.execSQL("INSERT INTO chats (title, created_ms, updated_ms) VALUES ('t', 1, 1)");
         old.execSQL("INSERT INTO messages (chat_id, role, text, state, created_ms) "
-            + "VALUES (1, 'assistant', 'Text size: 100 → 105', 'complete', 1)");
+            + "VALUES (1, 'assistant', 'Room around the camera: 4 → 5', 'complete', 1)");
         old.setVersion(3);
         old.close();
 
@@ -273,7 +273,7 @@ public class AssistantCardStateTest {
         try {
             List<AssistantMessage> messages = migrated.messages(1);
             assertEquals(1, messages.size());
-            assertEquals("Text size: 100 → 105", messages.get(0).text);
+            assertEquals("Room around the camera: 4 → 5", messages.get(0).text);
             assertNull(messages.get(0).card);
         } finally {
             migrated.close();
@@ -290,7 +290,7 @@ public class AssistantCardStateTest {
         transport.call = false;
         assertTrue(engine.send(chat, "what is the weather"));
         String second = assistantTexts(transport.bodies.get(transport.bodies.size() - 1));
-        assertEquals("Applied: Text size: 100 → 105", second);
+        assertEquals("Applied: Room around the camera: 4 → 5", second);
 
         // An offered card, and an undone one, send nothing of themselves.
         long other = askBigger(store.createChat(2));

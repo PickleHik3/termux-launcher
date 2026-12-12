@@ -73,7 +73,7 @@ public class GlobalTerminalCondensedTest {
             Row.FROST, Row.TINT, Row.DEPTH, Row.SHINE, Row.LINK_GLASS_REFRACTION, Row.STYLE,
             Row.CORNERS, Row.MARGIN, Row.HOME_ICON_SIZE, Row.THEME, Row.CONTRAST,
             Row.ADAPTIVE_LEGIBILITY, Row.TINT_HUE, Row.WALLPAPER_COLOURS, Row.TOOL_COLOURS,
-            Row.FULL_SCREEN, Row.TEXT_SIZE, Row.PAGE_TRANSITION);
+            Row.FULL_SCREEN, Row.PAGE_TRANSITION);
         Set<Row> have = rowsOf(global());
         for (Row row : kept)
             assertTrue(row + " is still on Global", have.contains(row));

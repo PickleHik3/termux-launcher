@@ -173,7 +173,7 @@ public class SettingsRegistryScreensTest {
 
     @Test
     public void aRangeTheXmlSetsItselfMustMatchTheDeclaration() {
-        SettingDeclaration size = SettingDeclarations.TEXT_SIZE;
+        SettingDeclaration size = SettingDeclarations.CUTOUT_INSET;
         Map<String, String> rows = Collections.singletonMap("size_row", size.id);
         String good = slider("size_row", size.min, size.max);
         String bad = slider("size_row", size.min, size.max + 10);

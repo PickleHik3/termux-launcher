@@ -89,10 +89,6 @@ public class AppearanceLooksTest {
         assertEquals(3, Control.APP_ICONS.min);
         assertEquals(10, Control.APP_ICONS.max);
         assertEquals("three stops", 2, Control.CONTRAST.max);
-        assertEquals("Text size: 80%", 80, Control.TEXT_SIZE.min);
-        assertEquals("Text size: 150%", 150, Control.TEXT_SIZE.max);
-        assertEquals("Text size: today's sizes are a step",
-            0, (100 - Control.TEXT_SIZE.min) % Control.TEXT_SIZE.step);
         for (Control control : Control.values()) {
             assertEquals(control.name(), control.min, control.clamp(control.min - 50));
             assertEquals(control.name(), control.max, control.clamp(control.max + 50));

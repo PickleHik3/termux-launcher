@@ -14,6 +14,55 @@ public class TrmxGlassTest {
 
     private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
 
+    {
+        // Most of this file pins the floors and the raised Blur, which the switch turns on.
+        store.setReadableGlass(true);
+    }
+
+    /** Off by default (developer, 2026-12-12): a shipped Look wears its own numbers on every surface. */
+    @Test
+    public void withTheSwitchOffEveryShippedLookIsTheSameOnEverySurface() {
+        TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
+        assertEquals(false, plain.readableGlass());
+        for (String id : SHIPPED) {
+            plain.pick(id, true);
+            assertEquals(id, 0, plain.floorShare());
+            int opacity = plain.global(TrmxProperty.OPACITY);
+            int blur = plain.global(TrmxProperty.BLUR);
+            for (TrmxSurface surface : TrmxSurface.values()) {
+                TrmxGlass.Worn worn = TrmxGlass.resolve(surface, plain);
+                assertEquals(id + " " + surface, opacity, worn.opacityPercent);
+                assertEquals(id + " " + surface, blur, worn.blurDp);
+                assertEquals(id + " " + surface, plain.tintAmountPercent(), worn.tintAmountPercent);
+            }
+            assertEquals(id + " float", blur, TrmxGlass.resolveFloat(plain).blurDp);
+            assertEquals(id + " drawer", opacity, TrmxGlass.resolveFloored(plain).opacityPercent);
+            assertEquals(id + " drawer", blur, TrmxGlass.resolveFloored(plain).blurDp);
+        }
+    }
+
+    @Test
+    public void theSwitchLiftsTheBarAndSheetsAndAPickKeepsIt() {
+        TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
+        looks.pick(TrmxLooks.TINTED, true);
+        assertEquals(46, TrmxGlass.resolve(TrmxSurface.SHEETS, looks).opacityPercent);
+        looks.setReadableGlass(true);
+        assertEquals(TrmxGlass.SHEETS_OPACITY_FLOOR_PERCENT,
+            TrmxGlass.resolve(TrmxSurface.SHEETS, looks).opacityPercent);
+        looks.pick(TrmxLooks.CLEAR, true);
+        assertEquals("a pick leaves the switch alone", true, looks.readableGlass());
+        assertEquals(TrmxGlass.RAISED_BLUR_DP, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, looks).blurDp);
+    }
+
+    /** Edit mode's own bar and cards read over anything, whatever the switch says. */
+    @Test
+    public void theEditorsOwnGlassStaysFlooredWithTheSwitchOff() {
+        TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
+        plain.pick(TrmxLooks.CLEAR, true);
+        assertEquals(TrmxGlass.SHEETS_OPACITY_FLOOR_PERCENT,
+            TrmxGlass.resolveEditFloored(plain).opacityPercent);
+    }
+
     @Test
     public void everySurfaceWearsTheLooksNumbersWhereItHoldsNoOwnValue() {
         for (String id : SHIPPED) {

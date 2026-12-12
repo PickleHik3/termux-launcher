@@ -50,7 +50,7 @@ public class RegistryPreferenceDataStoreTest {
         });
         Map<String, String> rows = new HashMap<>();
         rows.put("terminal_contrast_level", "terminal.contrast");
-        rows.put("text_size_percent", "text.size");
+        rows.put("status_bar_cutout_margin", "cutout.inset");
         return new RegistryPreferenceDataStore(fallback, registry, applier, rows, messages::add);
     }
 
@@ -66,9 +66,9 @@ public class RegistryPreferenceDataStoreTest {
     @Test
     public void aMigratedNumberSavesThroughTheRegistry() {
         RegistryPreferenceDataStore store = store(true);
-        store.putInt("text_size_percent", 120);
-        assertEquals(120, store.getInt("text_size_percent", 0));
-        assertEquals(Collections.singletonList(SettingRefresh.TEXT_SIZE), refreshed);
+        store.putInt("status_bar_cutout_margin", 12);
+        assertEquals(12, store.getInt("status_bar_cutout_margin", 0));
+        assertEquals(Collections.singletonList(SettingRefresh.RESTYLE), refreshed);
     }
 
     @Test
@@ -91,11 +91,11 @@ public class RegistryPreferenceDataStoreTest {
     @Test
     public void aRefusedSaveWritesNothingAndSaysTheRange() {
         RegistryPreferenceDataStore store = store(true);
-        store.putInt("text_size_percent", 999);
+        store.putInt("status_bar_cutout_margin", 999);
         assertEquals(1, messages.size());
         assertTrue(messages.get(0), messages.get(0).contains(
-            SettingDeclarations.TEXT_SIZE.allowed()));
-        assertEquals(SettingDeclarations.TEXT_SIZE.defaultInt, store.getInt("text_size_percent", 0));
+            SettingDeclarations.CUTOUT_INSET.allowed()));
+        assertEquals(SettingDeclarations.CUTOUT_INSET.defaultInt, store.getInt("status_bar_cutout_margin", 0));
         assertTrue(refreshed.isEmpty());
     }
 

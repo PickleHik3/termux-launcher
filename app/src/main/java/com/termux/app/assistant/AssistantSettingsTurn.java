@@ -432,7 +432,7 @@ final class AssistantSettingsTurn {
         "^[ \\t]*(?:[-*][ \\t]+)?(set_setting|ask_user)[ \\t]+(\\S.*?)[ \\t]*$", Pattern.MULTILINE);
 
     /**
-     * Calls written one to a line, {@code set_setting text.size up} or {@code set_setting motion.animation_speed "off"}
+     * Calls written one to a line, {@code set_setting terminal.scrollback up} or {@code set_setting motion.animation_speed "off"}
      * (the value bare or quoted) and {@code ask_user <question>}. Adds them to {@code out}; returns the
      * text without those lines, or null when no line was a call.
      */

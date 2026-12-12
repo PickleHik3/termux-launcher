@@ -169,7 +169,6 @@ public abstract class SweepBase {
         final EditSession.Bar bar;
         final CursorAndColours keyed;
         final TerminalColours colours;
-        int textSize = 100;
         String iconPack = "";
         String theme = "system";
         int dim = 20;
@@ -246,8 +245,6 @@ public abstract class SweepBase {
                 @Override public void set(@NonNull String key, @NonNull Object value) { keyedOthers.put(key, value); }
             });
             launcher = new EditSession.Launcher() {
-                @Override public int textSizePercent() { return textSize; }
-                @Override public void setTextSizePercent(int percent) { textSize = percent; }
                 @NonNull @Override public String iconPack() { return iconPack; }
                 @Override public void setIconPack(@NonNull String pack) { iconPack = pack; }
             };
@@ -402,6 +399,7 @@ public abstract class SweepBase {
             m.put("look.shine", String.valueOf(looks.shine()));
             m.put("look.edgeWidth", String.valueOf(looks.edgeWidth()));
             m.put("look.grain", looks.grainSet() ? String.valueOf(looks.grainStop()) : "follows");
+            m.put("look.readableGlass", String.valueOf(looks.readableGlass()));
             for (TrmxProperty property : TrmxProperty.values()) {
                 m.put("look.custom." + property, String.valueOf(looks.customValue(property)));
                 m.put("look.global." + property, String.valueOf(looks.global(property)));
@@ -410,7 +408,6 @@ public abstract class SweepBase {
                         ? String.valueOf(looks.value(surface, property)) : "follows");
                 }
             }
-            m.put("launcher.textSize", String.valueOf(textSize));
             m.put("launcher.iconPack", iconPack);
             m.put("wallpaper.theme", theme);
             m.put("wallpaper.dim", String.valueOf(dim));

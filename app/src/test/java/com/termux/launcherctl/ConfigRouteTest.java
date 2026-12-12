@@ -29,16 +29,16 @@ public class ConfigRouteTest {
     @Test
     public void theRouteDispatchesToTheRegistryAndAnswersJson() throws Exception {
         JSONObject answer = DeviceControlRoutes.handle(context, "POST", "/v1/config",
-            "{\"op\":\"get\",\"id\":\"text.size\"}");
+            "{\"op\":\"get\",\"id\":\"cutout.inset\"}");
         assertTrue(answer.toString(), answer.getBoolean("ok"));
-        assertEquals("text.size", answer.getString("id"));
-        assertEquals("100", answer.getString("value"));
+        assertEquals("cutout.inset", answer.getString("id"));
+        assertEquals("4", answer.getString("value"));
         assertNull("a JSON answer is not sent as text", LauncherCtlApiServer.textAnswer(answer));
 
         JSONObject refused = DeviceControlRoutes.handle(context, "POST", "/v1/config",
-            "{\"op\":\"set\",\"id\":\"text.size\",\"value\":\"400\"}");
+            "{\"op\":\"set\",\"id\":\"cutout.inset\",\"value\":\"400\"}");
         assertEquals(400, refused.getInt("_statusCode"));
-        assertEquals("text.size is 80\u2013150", refused.getString("message"));
+        assertEquals("cutout.inset is 0\u201324", refused.getString("message"));
     }
 
     @Test
@@ -50,7 +50,7 @@ public class ConfigRouteTest {
         assertEquals(200, response.statusCode);
         assertEquals("text/plain; charset=utf-8", response.contentType);
         String body = new String(response.body, StandardCharsets.UTF_8);
-        assertTrue(body, body.contains("text.size = 100"));
+        assertTrue(body, body.contains("cutout.inset = 4"));
         assertFalse(body, body.startsWith("{"));
         assertFalse("the script adds the last newline", body.endsWith("\n"));
     }

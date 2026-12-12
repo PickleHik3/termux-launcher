@@ -22,12 +22,37 @@ public final class DisplayScaleSteps {
     static final String MODE_NATIVE = "native";
     static final String MODE_SCALED = "scaled";
 
+    /**
+     * Edit mode's Display scale slider: the Settings page's range (30 to 300) in steps of 5, so
+     * every stop of the rail and every value the Settings page writes lands on it.
+     */
+    public static final int SCALE_MIN = 30;
+    public static final int SCALE_MAX = 300;
+    public static final int SCALE_STEP = 5;
+
     private DisplayScaleSteps() { }
 
     /** The stop the current preferences amount to: 100 unless the scaled mode is on. */
     public static int fromPreferences(@NonNull String resolutionMode, int scalePercent) {
         if (!MODE_SCALED.equals(resolutionMode)) return STEPS[0];
         return nearest(scalePercent);
+    }
+
+    /**
+     * The scale edit mode shows for the stored preferences: 100 at the screen's own pixels, the
+     * stored percent in the scaled mode, and null for a fixed or custom size, where scale does nothing.
+     */
+    @Nullable
+    public static Integer shownScale(@NonNull String resolutionMode, int scalePercent) {
+        if (MODE_NATIVE.equals(resolutionMode)) return STEPS[0];
+        if (MODE_SCALED.equals(resolutionMode)) return scalePercent;
+        return null;
+    }
+
+    /** The resolution mode a scale of {@code percent} asks for: the screen's own pixels at 100. */
+    @NonNull
+    public static String modeForScale(int percent) {
+        return percent == STEPS[0] ? MODE_NATIVE : MODE_SCALED;
     }
 
     /** The resolution mode {@code step} asks for. */

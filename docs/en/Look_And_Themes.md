@@ -47,11 +47,9 @@ menus and widgets on glass all follow.
   **Wallpaper colours** and **Tool colours** (see
   [Tools that follow the terminal colours](#tools-that-follow-the-terminal-colours)).
 - **Screen**: **Show wallpaper** and **Change**, which opens the wallpaper picker over the editor
-  (below), **Full screen**, **Text size** and **Page transition**.
+  (below), **Full screen** and **Page transition**.
 
-**Text size** makes the terminal text, the keyboard's letters and the labels on the status bar, the
-dock and Home larger or smaller together. Each keeps its own size on top of it: a pinch still zooms
-a terminal pane, and Home's label size still applies.
+To make the launcher's text larger, use Android's own **Font size**; a pinch zooms a terminal pane.
 
 Moving a slider, or picking a preset, changes Global only. A surface that has its own value keeps
 it.

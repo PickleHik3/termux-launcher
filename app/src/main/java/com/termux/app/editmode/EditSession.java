@@ -43,12 +43,6 @@ public final class EditSession {
 
     /** The launcher's settings the Global card changes beside the look. */
     public interface Launcher {
-        /** The shared text size, in percent. */
-        int textSizePercent();
-
-        /** Writes the text size, clamped to its range, and has the screen follow at once. */
-        void setTextSizePercent(int percent);
-
         /** The icon pack's package, "" for the system's icons. */
         @NonNull
         String iconPack();
@@ -340,6 +334,22 @@ public final class EditSession {
         String IDLE_TEAR_RATE = "idle_tear_rate";
         /** Whether the terminal's colours move with what is behind the glass, 1 or 0 (number, a switch). */
         String ADAPTIVE_LEGIBILITY = "adaptive_legibility";
+        /** The Workspace card's Display tab: the Display's touch mode, "1" trackpad, "2" touch, "3" direct (choice). */
+        String TOUCH_MODE = "touch_mode";
+        /** The Display tab: whether Linux apps type with the phone's own keyboard, 1 or 0 (number, a switch). */
+        String DISPLAY_ANDROID_KEYBOARD = "display_android_keyboard";
+        /**
+         * The Display tab: the Display's scale in percent (number), 100 being the screen's own
+         * pixels; absent while the Display is set to a fixed or custom size, where scale does nothing.
+         */
+        String DISPLAY_SCALE = "display_scale";
+        /** The Display tab: whether the keyboard opens on a tap in a text field, 1 or 0 (number, a switch); absent until Linux apps are set up. */
+        String DISPLAY_AUTO_KEYBOARD = "display_auto_keyboard";
+        /**
+         * The Display tab: what the keyboard does over the Display, {@code overlay} or {@code resize}
+         * for both orientations, or {@code portrait,landscape} while they differ (choice).
+         */
+        String DISPLAY_KEYBOARD_MODE = "display_keyboard_mode";
         /** The Keyboard card: the keyboard's height, in percent of the standard height (number). */
         String KEYBOARD_HEIGHT = "keyboard_height";
         /** The Keyboard card: the space between keys, in tenths of the key margin scale (number). */
@@ -385,7 +395,7 @@ public final class EditSession {
 
     /** One setting a card row changes. */
     public static final class Setting {
-        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, LOOK, TEXT_SIZE, ICON_PACK, THEME, DIM, DRIFT,
+        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_DETAIL,
@@ -395,8 +405,6 @@ public final class EditSession {
         public static final Setting CUSTOM_TINT = new Setting(Kind.CUSTOM_TINT, null, null);
         /** Global's corner radius, in dp. */
         public static final Setting CORNERS = new Setting(Kind.CORNERS, null, null);
-        /** The launcher's text size, in percent. */
-        public static final Setting TEXT_SIZE = new Setting(Kind.TEXT_SIZE, null, null);
         static final Setting TINT = new Setting(Kind.TINT, null, null);
         /** The glass's Depth, 0 to 100, app-wide (ADR 0033). */
         public static final Setting DEPTH = new Setting(Kind.DEPTH, null, null);
@@ -406,6 +414,8 @@ public final class EditSession {
         public static final Setting EDGE_WIDTH = new Setting(Kind.EDGE_WIDTH, null, null);
         /** The glass's Grain, one of Blur's stops, app-wide; null while it follows Blur. */
         public static final Setting GRAIN = new Setting(Kind.GRAIN, null, null);
+        /** Whether the glass behind text is thickened for reading, 1 or 0, app-wide. */
+        public static final Setting READABLE_GLASS = new Setting(Kind.READABLE_GLASS, null, null);
         static final Setting LOOK = new Setting(Kind.LOOK, null, null);
         static final Setting ICON_PACK = new Setting(Kind.ICON_PACK, null, null);
         /** The app's theme (light, dark or the system's). */
@@ -514,7 +524,8 @@ public final class EditSession {
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
                 || kind == Kind.CORNERS || kind == Kind.TINT || kind == Kind.DEPTH || kind == Kind.SHINE
-                || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN || kind == Kind.LOOK;
+                || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN || kind == Kind.READABLE_GLASS
+                || kind == Kind.LOOK;
         }
 
         /** Whether a slider writes it, a number at a time. */
@@ -522,7 +533,7 @@ public final class EditSession {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
-                || kind == Kind.TEXT_SIZE || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
+                || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
                 || kind == Kind.BAR_APPS;
         }
@@ -557,8 +568,8 @@ public final class EditSession {
                     case SHINE: return SHINE;
                     case EDGE_WIDTH: return EDGE_WIDTH;
                     case GRAIN: return GRAIN;
+                    case READABLE_GLASS: return READABLE_GLASS;
                     case LOOK: return LOOK;
-                    case TEXT_SIZE: return TEXT_SIZE;
                     case ICON_PACK: return ICON_PACK;
                     case THEME: return THEME;
                     case DIM: return DIM;
@@ -816,6 +827,13 @@ public final class EditSession {
         if (!editable(Setting.THEME)) return;
         reconcile();
         oneStep(Setting.THEME, theme);
+    }
+
+    /** Thickens the glass behind text for reading, or wears each Look as it is, as one step. */
+    public void setReadableGlass(boolean on) {
+        if (!editable(Setting.READABLE_GLASS)) return;
+        reconcile();
+        oneStep(Setting.READABLE_GLASS, on ? 1 : 0);
     }
 
     /** Switches the wallpaper's drift, as one step. */
@@ -1295,7 +1313,6 @@ public final class EditSession {
             case KEYED_NUMBER:
             case KEYED_CHOICE: return mKeyed != null;
             case OWN: return setting.surface != null && setting.surface.acceptsOwn;
-            case TEXT_SIZE:
             case ICON_PACK: return mLauncher != null;
             case THEME:
             case DIM:
@@ -1338,8 +1355,8 @@ public final class EditSession {
             case SHINE: return mStore.shine();
             case EDGE_WIDTH: return mStore.edgeWidth();
             case GRAIN: return mStore.grainSet() ? Integer.valueOf(mStore.grainStop()) : null;
+            case READABLE_GLASS: return mStore.readableGlass() ? 1 : 0;
             case LOOK: return mStore.look();
-            case TEXT_SIZE: return mLauncher == null ? null : mLauncher.textSizePercent();
             case ICON_PACK: return mLauncher == null ? null : mLauncher.iconPack();
             case THEME: return mWallpaper == null ? null : mWallpaper.theme();
             case DIM: return mWallpaper == null ? null : mWallpaper.dim();
@@ -1387,8 +1404,8 @@ public final class EditSession {
                 if (value == null) mStore.clearGrain();
                 else mStore.setGrainStop((Integer) value);
                 break;
+            case READABLE_GLASS: mStore.setReadableGlass((Integer) value != 0); break;
             case LOOK: mStore.wear((String) value); break;
-            case TEXT_SIZE: if (mLauncher != null) mLauncher.setTextSizePercent((Integer) value); break;
             case ICON_PACK: if (mLauncher != null) mLauncher.setIconPack((String) value); break;
             case THEME: if (mWallpaper != null) mWallpaper.setTheme((String) value); break;
             case DIM: if (mWallpaper != null) mWallpaper.setDim((Integer) value); break;

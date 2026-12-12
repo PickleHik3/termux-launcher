@@ -21,6 +21,12 @@ public final class SettingsFile {
     private SettingsFile() {}
 
     /** One valid line: the setting and the value to save. */
+    /**
+     * Ids an older export carries that the launcher no longer has: a file naming one still applies,
+     * that line skipped. {@code text.size}, the launcher's own Text size, removed 2026-12-12.
+     */
+    static final List<String> RETIRED = Collections.singletonList("text.size");
+
     public static final class Assignment {
         @NonNull public final String id;
         @NonNull public final String value;
@@ -57,7 +63,7 @@ public final class SettingsFile {
     }
 
     /**
-     * The one line {@link #export} writes for {@code id} ({@code text.size = 120}, or
+     * The one line {@link #export} writes for {@code id} ({@code bar.apps_per_page = 5}, or
      * {@code look.bar.opacity = follow} for a surface on Global): a row's Copy as config. Null
      * for an id the file does not carry (unknown, or kept out of the file).
      */
@@ -104,6 +110,7 @@ public final class SettingsFile {
             }
             String id = line.substring(0, equals).trim();
             String value = line.substring(equals + 1).trim();
+            if (RETIRED.contains(id) && registry.declaration(id) == null) continue;
             SettingDeclaration declaration = registry.declaration(id);
             if (declaration == null || !declaration.exported) {
                 errors.add(where + SettingsRegistry.unknown(id).reason);

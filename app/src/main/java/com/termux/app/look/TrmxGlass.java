@@ -136,12 +136,18 @@ public final class TrmxGlass {
 
     /**
      * The Blur {@code surface} wears under {@code look} at {@code opacityPercent}: its own where it
-     * holds one, as set; else the Look's, raised for a raised surface ({@link #raisedBlurDp}).
+     * holds one, as set; else the Look's, raised for a raised surface ({@link #raisedBlurDp}) while
+     * the glass behind text is thickened ({@link TrmxLookStore#readableGlass}).
      */
     public static int blurDp(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look, int opacityPercent) {
+        return blurDp(surface, look, opacityPercent, look.readableGlass());
+    }
+
+    private static int blurDp(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look, int opacityPercent,
+                              boolean raise) {
         boolean own = surface.acceptsOwn && look.holdsOwn(surface, TrmxProperty.BLUR);
         int blur = surface.acceptsOwn ? look.value(surface, TrmxProperty.BLUR) : look.global(TrmxProperty.BLUR);
-        return own || !isRaised(surface) ? blur : raisedBlurDp(blur, opacityPercent);
+        return own || !raise || !isRaised(surface) ? blur : raisedBlurDp(blur, opacityPercent);
     }
 
     /**
@@ -240,11 +246,16 @@ public final class TrmxGlass {
     /** What {@code surface} wears under {@code look}, its floor lifting as far as the Look lets it. */
     @NonNull
     public static Worn resolve(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look) {
-        return resolve(surface, look, look.floorShare());
+        return resolve(surface, look, look.floorShare(), look.readableGlass());
     }
 
+    /**
+     * {@code surface} under {@code look} with the floors lifting {@code floorShare} percent of the
+     * way and, with {@code raise}, a raised surface's least Blur.
+     */
     @NonNull
-    private static Worn resolve(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look, int floorShare) {
+    private static Worn resolve(@NonNull TrmxSurface surface, @NonNull TrmxLookStore look, int floorShare,
+                                boolean raise) {
         // Own values only where the surface may hold one; the Look's number otherwise.
         int opacity = surface.acceptsOwn ? look.value(surface, TrmxProperty.OPACITY)
             : look.global(TrmxProperty.OPACITY);
@@ -253,7 +264,7 @@ public final class TrmxGlass {
         opacity = readableOpacityPercent(surface, opacity, floorShare);
         // Grain stays the Look's Blur stop's: a raised Blur clears what is beneath, it does not
         // roughen a Look that wears none (Prism).
-        int blur = blurDp(surface, look, opacity);
+        int blur = blurDp(surface, look, opacity, raise);
         String tint = look.tint();
         String hue = TrmxLookStore.tintAmountPercent(tint) == 0 ? null : tint;
         return new Worn(opacity, blur, TrmxBlurStops.grainPercent(lookBlur), hue,
@@ -268,7 +279,7 @@ public final class TrmxGlass {
     @NonNull
     public static Worn resolveFloat(@NonNull TrmxLookStore look) {
         Worn w = resolve(TrmxSurface.WINDOWS, look);
-        if (look.holdsOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR)) return w;
+        if (!look.readableGlass() || look.holdsOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR)) return w;
         int blur = raisedBlurDp(w.blurDp, w.opacityPercent);
         if (blur == w.blurDp) return w;
         return new Worn(w.opacityPercent, blur, w.grainPercent, w.tintHue, w.tintAmountPercent,
@@ -319,7 +330,8 @@ public final class TrmxGlass {
 
     @NonNull
     private static Worn floored(@NonNull TrmxLookStore look, int floorShare) {
-        Worn w = resolve(TrmxSurface.SHEETS, look, floorShare);
+        // The edit mode's own glass (floorShare whole) reads over anything, switch or none.
+        Worn w = resolve(TrmxSurface.SHEETS, look, floorShare, floorShare > 0 || look.readableGlass());
         // An opaque sheet hides what is beneath without a picture: no frost to lift (as
         // raisedBlurDp), so no frame or Live slot is held under a fill nothing shows through.
         int lifted = w.opacityPercent >= 100 ? w.blurDp : lift(w.blurDp, FLOOR_BLUR_DP, floorShare);

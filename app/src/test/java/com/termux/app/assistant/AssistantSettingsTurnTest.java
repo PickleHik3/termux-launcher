@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicLong;
 @Config(application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class AssistantSettingsTurnTest {
-    private static final SettingDeclaration TEXT_SIZE = SettingDeclarations.TEXT_SIZE;
+    private static final SettingDeclaration CUTOUT_INSET = SettingDeclarations.CUTOUT_INSET;
 
     private static final class Transport implements ChatTransport {
         interface Script {
@@ -136,43 +136,43 @@ public class AssistantSettingsTurnTest {
         return registry.get(id);
     }
 
-    private static final String SET_TEXT_UP = "{\"id\":\"text.size\",\"value\":\"up\"}";
+    private static final String SET_INSET_UP = "{\"id\":\"cutout.inset\",\"value\":\"up\"}";
 
     @Test
     public void aProperToolCallBecomesACard() throws Exception {
         transport.script = (body, sink) -> {
-            sink.onEvent(toolCall("set_setting", SET_TEXT_UP));
+            sink.onEvent(toolCall("set_setting", SET_INSET_UP));
             sink.onEvent(FeatureRequest.Event.text("", "tool_calls"));
         };
-        SettingsCard card = ask("make the text bigger");
+        SettingsCard card = ask("about the camera");
         assertNotNull(card);
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
         assertEquals(1, card.items.size());
-        assertEquals("Text size", card.items.get(0).title);
-        assertEquals("100", card.items.get(0).oldLabel);
-        assertEquals("105", card.items.get(0).newLabel);
+        assertEquals("Room around the camera", card.items.get(0).title);
+        assertEquals("4", card.items.get(0).oldLabel);
+        assertEquals("5", card.items.get(0).newLabel);
         assertEquals(SettingsCard.State.PROPOSED, card.state());
     }
 
     @Test
     public void aLooseTextCallBecomesTheSameCard() throws Exception {
         transport.script = (body, sink) -> {
-            sink.onEvent(toolCall("set_setting", SET_TEXT_UP));
+            sink.onEvent(toolCall("set_setting", SET_INSET_UP));
             sink.onEvent(FeatureRequest.Event.done());
         };
-        SettingsCard proper = ask("make the text bigger");
+        SettingsCard proper = ask("about the camera");
         String[] loose = {
-            "set_setting{id:<|\"|>text.size<|\"|>,value:<|\"|>up<|\"|>}",
-            "set_setting(id=\"text.size\", value=\"up\")",
-            "set_setting {\"id\": \"text.size\", \"value\": \"up\"}",
-            "```json\n{\"name\": \"set_setting\", \"arguments\": {\"id\": \"text.size\", \"value\": \"up\"}}\n```",
+            "set_setting{id:<|\"|>cutout.inset<|\"|>,value:<|\"|>up<|\"|>}",
+            "set_setting(id=\"cutout.inset\", value=\"up\")",
+            "set_setting {\"id\": \"cutout.inset\", \"value\": \"up\"}",
+            "```json\n{\"name\": \"set_setting\", \"arguments\": {\"id\": \"cutout.inset\", \"value\": \"up\"}}\n```",
         };
         for (String text : loose) {
             transport.script = (body, sink) -> {
                 sink.onEvent(FeatureRequest.Event.text(text));
                 sink.onEvent(FeatureRequest.Event.done());
             };
-            SettingsCard card = ask("make the text bigger");
+            SettingsCard card = ask("about the camera");
             assertNotNull(text, card);
             assertEquals(text, proper.summary(), card.summary());
             assertEquals(text, SettingsCard.Kind.CHANGES, card.kind);
@@ -182,30 +182,30 @@ public class AssistantSettingsTurnTest {
     @Test
     public void aCallStreamedInPiecesIsOneCall() throws Exception {
         transport.script = (body, sink) -> {
-            sink.onEvent(toolCall("set_setting", "{\"id\":\"text.size\","));
+            sink.onEvent(toolCall("set_setting", "{\"id\":\"cutout.inset\","));
             sink.onEvent(toolCall("", "\"value\":\"up\"}"));
         };
-        SettingsCard card = ask("make the text bigger");
+        SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
-        assertEquals("105", card.items.get(0).newLabel);
+        assertEquals("5", card.items.get(0).newLabel);
     }
 
     @Test
     public void anInventedIdIsDropped() throws Exception {
         transport.script = (body, sink) ->
-            sink.onEvent(toolCall("set_setting", "{\"id\":\"text.bigness\",\"value\":\"120\"}"));
-        SettingsCard card = ask("make the text bigger");
+            sink.onEvent(toolCall("set_setting", "{\"id\":\"cutout.bigness\",\"value\":\"12\"}"));
+        SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.NO_MATCH, card.kind);
-        assertEquals("make the text bigger", card.links.get(0).query);
-        assertEquals("100", stored("text.size"));
+        assertEquals("about the camera", card.links.get(0).query);
+        assertEquals("4", stored("cutout.inset"));
     }
 
     @Test
     public void noCallsAndNoTextIsNoMatchingSettingNotAnError() throws Exception {
         transport.script = (body, sink) -> { };
-        SettingsCard card = ask("make the text bigger");
+        SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.NO_MATCH, card.kind);
-        assertEquals("make the text bigger", card.links.get(0).query);
+        assertEquals("about the camera", card.links.get(0).query);
     }
 
     @Test
@@ -216,55 +216,55 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void anIdOffThisTurnsShortlistIsDropped() throws Exception {
-        assertFalse(shortlistIds("make the text bigger").contains("theme.mode"));
+        assertFalse(shortlistIds("about the camera").contains("theme.mode"));
         transport.script = (body, sink) ->
             sink.onEvent(toolCall("set_setting", "{\"id\":\"theme.mode\",\"value\":\"dark\"}"));
-        SettingsCard card = ask("make the text bigger");
+        SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.NO_MATCH, card.kind);
         assertEquals("system", stored("theme.mode"));
     }
 
     @Test
     public void anOutOfRangeValueIsDropped() throws Exception {
-        String[] values = {"9999", "79", "huge", ""};
+        String[] values = {"9999", "-1", "huge", ""};
         for (String value : values) {
             transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting",
-                "{\"id\":\"text.size\",\"value\":\"" + value + "\"}"));
-            SettingsCard card = ask("make the text bigger");
+                "{\"id\":\"cutout.inset\",\"value\":\"" + value + "\"}"));
+            SettingsCard card = ask("about the camera");
             assertEquals(value, SettingsCard.Kind.NO_MATCH, card.kind);
         }
-        assertEquals("100", stored("text.size"));
+        assertEquals("4", stored("cutout.inset"));
     }
 
     @Test
     public void aValidChangeSurvivesNextToAnInvalidOne() throws Exception {
         transport.script = (body, sink) -> {
             sink.onEvent(toolCall(0, "set_setting", "{\"id\":\"nope\",\"value\":\"1\"}"));
-            sink.onEvent(toolCall(1, "set_setting", SET_TEXT_UP));
+            sink.onEvent(toolCall(1, "set_setting", SET_INSET_UP));
         };
-        SettingsCard card = ask("make the text bigger");
+        SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
         assertEquals(1, card.items.size());
     }
 
     @Test
     public void upIsOneStepFromWhereTheSettingIs() throws Exception {
-        registry.set("text.size", "120");
+        registry.set("cutout.inset", "12");
         transport.script = (body, sink) ->
-            sink.onEvent(toolCall("set_setting", "{\"id\":\"text.size\",\"value\":\"down\"}"));
-        SettingsCard card = ask("make the text a little smaller");
-        assertEquals("120", card.items.get(0).oldLabel);
-        assertEquals("115", card.items.get(0).newLabel);
-        assertEquals("120", stored("text.size"));
+            sink.onEvent(toolCall("set_setting", "{\"id\":\"cutout.inset\",\"value\":\"down\"}"));
+        SettingsCard card = ask("about the camera a little less");
+        assertEquals("12", card.items.get(0).oldLabel);
+        assertEquals("11", card.items.get(0).newLabel);
+        assertEquals("12", stored("cutout.inset"));
     }
 
     @Test
     public void twoChangesMakeOneCard() throws Exception {
         transport.script = (body, sink) -> {
-            sink.onEvent(toolCall(0, "set_setting", SET_TEXT_UP));
+            sink.onEvent(toolCall(0, "set_setting", SET_INSET_UP));
             sink.onEvent(toolCall(1, "set_setting", "{\"id\":\"theme.mode\",\"value\":\"dark\"}"));
         };
-        SettingsCard card = ask("make the text bigger and switch to dark mode");
+        SettingsCard card = ask("about the camera and switch to dark mode");
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
         assertEquals(2, card.items.size());
         assertEquals("Theme: System → Dark", card.items.get(1).line());
@@ -273,12 +273,12 @@ public class AssistantSettingsTurnTest {
     @Test
     public void aThirdChangeIsDropped() throws Exception {
         transport.script = (body, sink) -> {
-            sink.onEvent(toolCall(0, "set_setting", SET_TEXT_UP));
+            sink.onEvent(toolCall(0, "set_setting", SET_INSET_UP));
             sink.onEvent(toolCall(1, "set_setting", "{\"id\":\"theme.mode\",\"value\":\"dark\"}"));
             sink.onEvent(toolCall(2, "set_setting",
                 "{\"id\":\"terminal.contrast\",\"value\":\"harder\"}"));
         };
-        SettingsCard card = ask("bigger text, dark mode and harder contrast");
+        SettingsCard card = ask("about the camera, dark mode and harder contrast");
         assertEquals(2, card.items.size());
     }
 
@@ -314,38 +314,38 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void aCallWrittenOnALineBecomesTheSameCard() {
-        String[] lines = {"set_setting text.size up", "set_setting text.size \"up\"", "set_setting text.size 105",
-            "  - set_setting `text.size` 'up'"};
+        String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 5",
+            "  - set_setting `cutout.inset` 'up'"};
         for (String text : lines) {
-            SettingsCard card = askWithText(text, "make the text bigger");
+            SettingsCard card = askWithText(text, "about the camera");
             assertNotNull(text, card);
-            assertEquals(text, "Text size: 100 → 105", card.summary());
+            assertEquals(text, "Room around the camera: 4 → 5", card.summary());
         }
         SettingsCard off = askWithText("set_setting motion.animation_speed \"off\"", "turn off animations");
         assertTrue(off.summary(), off.summary().startsWith("Animation speed: Normal → Off"));
-        SettingsCard smaller = askWithText("set_setting text.size 95", "make it a bit smaller");
-        assertTrue(smaller.summary(), smaller.summary().startsWith("Text size: 100 → 95"));
+        SettingsCard smaller = askWithText("set_setting cutout.inset 3", "about the camera a bit less");
+        assertTrue(smaller.summary(), smaller.summary().startsWith("Room around the camera: 4 → 3"));
     }
 
     @Test
     public void twoCallLinesMakeOneCardAndAThirdIsDropped() {
-        SettingsCard two = askWithText("set_setting text.size up\nset_setting theme.mode dark",
-            "bigger text and dark mode");
+        SettingsCard two = askWithText("set_setting cutout.inset up\nset_setting theme.mode dark",
+            "about the camera and dark mode");
         assertEquals(2, two.items.size());
-        assertEquals("Text size", two.items.get(0).title);
+        assertEquals("Room around the camera", two.items.get(0).title);
         assertEquals("Dark", two.items.get(1).newLabel);
         SettingsCard three = askWithText(
-            "set_setting text.size up\nset_setting theme.mode dark\nset_setting motion.animation_speed off",
-            "bigger text and dark mode and no animation");
+            "set_setting cutout.inset up\nset_setting theme.mode dark\nset_setting motion.animation_speed off",
+            "about the camera and dark mode and no animation");
         assertEquals(2, three.items.size());
     }
 
     @Test
     public void aCallLineOffTheShortlistOrOutOfRangeIsDropped() {
-        String[] bad = {"set_setting motion.animation_speed \"faster\"", "set_setting text.size 900",
+        String[] bad = {"set_setting motion.animation_speed \"faster\"", "set_setting cutout.inset 900",
             "set_setting nonsense.id up"};
         for (String text : bad) {
-            SettingsCard card = askWithText(text, "make the text bigger");
+            SettingsCard card = askWithText(text, "about the camera");
             assertTrue(text, card == null || card.kind != SettingsCard.Kind.CHANGES);
         }
     }
@@ -355,7 +355,7 @@ public class AssistantSettingsTurnTest {
         long chat = store.createChat(1);
         transport.script = (body, sink) -> sink.onEvent(FeatureRequest.Event.text(
             "ask_user \"Bigger in the terminal or everywhere?\""));
-        engine.send(chat, "make the text bigger");
+        engine.send(chat, "about the camera");
         List<AssistantMessage> all = store.messages(chat);
         assertEquals("Bigger in the terminal or everywhere?", all.get(1).text);
     }
@@ -365,7 +365,7 @@ public class AssistantSettingsTurnTest {
         AssistantSettingsTurn.Shortlist list = AssistantSettingsTurn.lookup(registry, "show the weather");
         assertNotNull(list.find("status.weather"));
         String said = AssistantSettingsTurn.titled(list,
-            "Do you want to turn on or off `status.weather`? Or status.weather, or text.size.");
+            "Do you want to turn on or off `status.weather`? Or status.weather, or cutout.inset.");
         assertFalse(said, said.contains("status.weather"));
         assertTrue(said, said.startsWith("Do you want to turn on or off Weather in the status bar? Or "));
         long chat = store.createChat(1);
@@ -391,7 +391,7 @@ public class AssistantSettingsTurnTest {
         transport.script = (body, sink) ->
             sink.onEvent(toolCall("ask_user", "{\"question\":\"Bigger in the terminal or everywhere?\"}"));
         long chat = store.createChat(1);
-        engine.send(chat, "make the text bigger");
+        engine.send(chat, "about the camera");
         List<AssistantMessage> all = store.messages(chat);
         assertEquals("Bigger in the terminal or everywhere?", all.get(1).text);
         assertNull(cards.get(all.get(1).id));
@@ -401,27 +401,27 @@ public class AssistantSettingsTurnTest {
     public void theRequestCarriesOnlyTheShortlist() throws Exception {
         transport.script = (body, sink) -> sink.onEvent(FeatureRequest.Event.text("ok"));
         long chat = store.createChat(1);
-        engine.send(chat, "make the text bigger");
+        engine.send(chat, "leave more room around the camera");
         JSONObject body = new JSONObject(transport.bodies.get(0));
         JSONArray tools = body.getJSONArray("tools");
         JSONArray ids = tools.getJSONObject(0).getJSONObject("function").getJSONObject("parameters")
             .getJSONObject("properties").getJSONObject("id").getJSONArray("enum");
         assertTrue(ids.length() <= AssistantSettingsTurn.SHORTLIST);
-        assertEquals("text.size", ids.getString(0));
+        assertEquals("cutout.inset", ids.getString(0));
         String system = shown(0);
-        assertTrue(system, system.contains("text.size | Text size"));
-        assertTrue(system, system.contains("now: 100"));
-        assertTrue(system, system.contains("number 80 to 150"));
+        assertTrue(system, system.contains("cutout.inset | Room around the camera"));
+        assertTrue(system, system.contains("now: 4"));
+        assertTrue(system, system.contains("number 0 to 24"));
         assertFalse(system, system.contains("theme.mode"));
     }
 
     @Test
     public void nothingChangesUntilApplyAndApplyGoesThroughTheRegistryAndTheApplier() throws Exception {
-        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", SET_TEXT_UP));
+        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", SET_INSET_UP));
         long chat = store.createChat(1);
-        engine.send(chat, "make the text bigger");
+        engine.send(chat, "about the camera");
         long answer = store.messages(chat).get(1).id;
-        assertEquals("100", stored("text.size"));
+        assertEquals("4", stored("cutout.inset"));
         assertTrue(refreshed.isEmpty());
 
         SettingsApplier applier = new SettingsApplier(new SettingsApplier.Host() {
@@ -436,8 +436,8 @@ public class AssistantSettingsTurnTest {
             }
         });
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("105", stored("text.size"));
-        assertEquals(SettingRefresh.TEXT_SIZE, refreshed.get(0));
+        assertEquals("5", stored("cutout.inset"));
+        assertEquals(SettingRefresh.RESTYLE, refreshed.get(0));
         assertEquals(SettingsCard.State.APPLIED, cards.get(answer).state());
         assertFalse("a second tap writes nothing", cards.apply(answer, registry, applier));
         assertEquals(1, refreshed.size());
@@ -445,12 +445,12 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void aCardsWordsAreProductCopy() throws Exception {
-        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", SET_TEXT_UP));
-        SettingsCard card = ask("make the text bigger");
+        transport.script = (body, sink) -> sink.onEvent(toolCall("set_setting", SET_INSET_UP));
+        SettingsCard card = ask("about the camera");
         String shown = card.summary();
-        assertFalse(shown, shown.contains("text.size"));
+        assertFalse(shown, shown.contains("cutout.inset"));
         assertFalse(shown.toLowerCase().contains("gemma"));
-        assertEquals("Text size: 100 → 105", shown);
+        assertEquals("Room around the camera: 4 → 5", shown);
     }
 
     @Test
@@ -458,7 +458,7 @@ public class AssistantSettingsTurnTest {
         List<String> ids = shortlistIds("my eyes hurt at night");
         assertTrue(ids.toString(), ids.contains("theme.mode"));
         assertTrue(ids.toString(), ids.contains("terminal.contrast"));
-        assertTrue(shortlistIds("make the text bigger").get(0).equals("text.size"));
+        assertTrue(shortlistIds("leave more room around the camera").get(0).equals("cutout.inset"));
         assertTrue(shortlistIds("zzzz qqqq").isEmpty());
     }
 

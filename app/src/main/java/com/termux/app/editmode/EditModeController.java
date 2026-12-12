@@ -540,6 +540,8 @@ public final class EditModeController {
     @Nullable private View mBarCard;
     @Nullable private View mPanesCard;
     @NonNull private final List<Chip> mTitleBarChips = new ArrayList<>();
+    /** The Display tab's choices: touch mode and the keyboard over the Display. */
+    @NonNull private final List<Chip> mDisplayChips = new ArrayList<>();
     @NonNull private final List<Chip> mWorkspacesPlaceChips = new ArrayList<>();
     @NonNull private final List<Chip> mKeyboardFormChips = new ArrayList<>();
     /** The Keyboard card's rows a form adds: Width and Floating height, Split gap. */
@@ -570,6 +572,8 @@ public final class EditModeController {
     @NonNull private final List<Chip> mAzChips = new ArrayList<>();
     @NonNull private final List<Chip> mThemeChips = new ArrayList<>();
     @Nullable private android.widget.Switch mDriftSwitch;
+    /** The Reading tab's Thicker glass behind text, while the Global card is built. */
+    @Nullable private android.widget.Switch mReadableGlassSwitch;
     @Nullable private android.widget.Switch mColoursSwitch;
     /** A refresh is setting a switch: its listener must not write. */
     private boolean mSettingSwitch;
@@ -1178,6 +1182,7 @@ public final class EditModeController {
         mLastCustomRim = 0;
         mFontName = null;
         mTitleBarChips.clear();
+        mDisplayChips.clear();
         mWorkspacesPlaceChips.clear();
         mContrastChips.clear();
         mTrailChips.clear();
@@ -1194,6 +1199,7 @@ public final class EditModeController {
         mAzChips.clear();
         mThemeChips.clear();
         mDriftSwitch = null;
+        mReadableGlassSwitch = null;
         mColoursSwitch = null;
         mLookTiles.clear();
         mTileFrames.clear();
@@ -1879,22 +1885,19 @@ public final class EditModeController {
         }
 
         // Reading (#500): Contrast, the one reading control for every surface (ADR 0014), Adaptive
-        // legibility and Display scaling (Trmx's own text size).
+        // legibility, and Thicker glass behind text: off, a Look wears the same on every surface;
+        // on, the bar, keyboard and sheets lift toward their floors (developer, 2026-12-12).
         LinearLayout readingTab = tabGroup(context);
         if (keyed != null) {
             labelled(context, readingTab, R.string.edit_mode_contrast, contrastRow(context));
             keyedSwitch(context, readingTab, R.string.edit_mode_adaptive_legibility,
                 EditSession.Keyed.ADAPTIVE_LEGIBILITY, false);
         }
-        EditSession.Launcher launcher = mHost.launcher();
-        if (launcher != null) {
-            mRows.add(addSliderRow(context, readingTab, EditSession.Setting.TEXT_SIZE, null, null,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.min,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.max,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.step,
-                R.string.edit_mode_percent, R.string.edit_mode_text_size,
-                launcher::textSizePercent));
-        }
+        mReadableGlassSwitch = addSwitchRow(context, readingTab, R.string.edit_mode_readable_glass, on -> {
+            if (mSession == null) return;
+            mSession.setReadableGlass(on);
+            refresh();
+        });
 
         addTabs(context, card, Card.GLOBAL, new int[] {R.string.edit_mode_tab_look,
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_colour, R.string.edit_mode_tab_reading},
@@ -5617,7 +5620,7 @@ public final class EditModeController {
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
 
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and
-        // Adaptive legibility are Global's Colour and Reading tabs; Display scaling is Global's.
+        // Adaptive legibility are Global's Colour and Reading tabs.
         LinearLayout textTab = tabGroup(context);
         int[] fontSizes = mHost instanceof PanesHost
             ? ((PanesHost) mHost).fontSizeRangeDp()
@@ -5657,9 +5660,55 @@ public final class EditModeController {
         textTab.addView(effects);
         mEffectsBox = effects;
         setVisible(effects, false);
+        LinearLayout displayTab = displayTab(context, keyed);
         addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_pane,
-            R.string.edit_mode_tab_text}, pane, textTab);
+            R.string.edit_mode_tab_text, R.string.edit_mode_tab_display}, pane, textTab, displayTab);
         return scroll;
+    }
+
+    /**
+     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, touch and
+     * keyboard, written where Settings › Linux apps › Display writes them. A row
+     * whose setting has nothing to show (Auto keyboard before Linux apps are set up) is left out.
+     */
+    @NonNull
+    private LinearLayout displayTab(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
+        LinearLayout tab = tabGroup(context);
+        if (keyed.get(EditSession.Keyed.DISPLAY_SCALE) != null) {
+            mRows.add(addSliderRow(context, tab,
+                EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), null, null,
+                com.termux.app.x11.DisplayScaleSteps.SCALE_MIN, com.termux.app.x11.DisplayScaleSteps.SCALE_MAX,
+                com.termux.app.x11.DisplayScaleSteps.SCALE_STEP, R.string.edit_mode_percent,
+                R.string.edit_mode_display_scale,
+                () -> keyedNumber(keyed, EditSession.Keyed.DISPLAY_SCALE)));
+        }
+        if (keyed.get(EditSession.Keyed.TOUCH_MODE) != null) {
+            labelled(context, tab, R.string.settings_x11_touch_mode_title,
+                choiceRow(context, mDisplayChips, EditSession.Keyed.TOUCH_MODE,
+                    new String[] {com.termux.app.x11.X11AppSettings.TOUCH_TRACKPAD,
+                        com.termux.app.x11.X11AppSettings.TOUCH_TOUCH,
+                        com.termux.app.x11.X11AppSettings.TOUCH_DIRECT}, new String[] {
+                        context.getString(R.string.settings_x11_app_touch_trackpad),
+                        context.getString(R.string.settings_x11_app_touch_touch),
+                        context.getString(R.string.settings_x11_app_touch_direct)}));
+        }
+        if (keyed.get(EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD) != null) {
+            keyedSwitch(context, tab, R.string.settings_x11_android_keyboard_title,
+                EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD, false);
+        }
+        if (keyed.get(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD) != null) {
+            keyedSwitch(context, tab, R.string.settings_x11_keyboard_follows_text_title,
+                EditSession.Keyed.DISPLAY_AUTO_KEYBOARD, false);
+        }
+        if (keyed.get(EditSession.Keyed.DISPLAY_KEYBOARD_MODE) != null) {
+            labelled(context, tab, R.string.settings_x11_keyboard_over_display_title,
+                choiceRow(context, mDisplayChips, EditSession.Keyed.DISPLAY_KEYBOARD_MODE,
+                    new String[] {com.termux.app.x11.DisplayInputSettings.MODE_OVERLAY,
+                        com.termux.app.x11.DisplayInputSettings.MODE_RESIZE}, new String[] {
+                        context.getString(R.string.settings_x11_keyboard_over_display_overlay),
+                        context.getString(R.string.settings_x11_keyboard_over_display_resize)}));
+        }
+        return tab;
     }
 
     /**
@@ -5988,6 +6037,7 @@ public final class EditModeController {
         refreshRimDots(mHost.context(), keyed, accent);
         refreshFontName(keyed);
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
+        for (Chip chip : mDisplayChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mWorkspacesPlaceChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mTrailChips) showKeyedChip(chip, keyed, accent);
         showEffectChips(keyed, accent);
@@ -6086,6 +6136,14 @@ public final class EditModeController {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
+        if (mReadableGlassSwitch != null && mReadableGlassSwitch.isChecked() != looks.readableGlass()) {
+            mSettingSwitch = true;
+            try {
+                mReadableGlassSwitch.setChecked(looks.readableGlass());
+            } finally {
+                mSettingSwitch = false;
+            }
+        }
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         int ink = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface,

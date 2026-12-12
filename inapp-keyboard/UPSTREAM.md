@@ -95,9 +95,6 @@ fails when the catalogue has gone stale.
   corner-radius overrides: the former scales both immutable `Config` margin
   ratios, while the latter takes precedence over `Config`/palette radius;
   setters clear `Theme.Computed` and rebuild it during the next measurement.
-  The host may also apply a live legend scale (`setLabelScale`), which
-  multiplies the measured label and sublabel sizes and leaves key geometry
-  alone; the launcher feeds it the shared Text size.
 - `ACTION_CANCEL` commits a live pointer (`Pointers.onTouchCancelCommit`)
   only where it went down inside a side back-swipe strip, instead of aborting
   like upstream: the exclusion request above can be partially denied (the

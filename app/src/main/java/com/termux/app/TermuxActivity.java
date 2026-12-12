@@ -982,6 +982,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Boolean mAppliedHomeAlwaysOn;
     /** The shared arrangement and each place's memory; built on the preferences when first asked. */
     @Nullable private PlaceLayoutStore mPlaceLayoutStore;
+    /** Edit mode's Display tab over the Display's input settings; made on first use. */
+    @Nullable private com.termux.app.x11.DisplayInputSettings mDisplayInput;
+
+    @NonNull
+    private com.termux.app.x11.DisplayInputSettings displayInput() {
+        if (mDisplayInput == null) {
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, this::placeLayoutStore);
+        }
+        return mDisplayInput;
+    }
 
     /**
      * Each half's resolved arrangement (#141) for the orientation on screen, held while the store's
@@ -1325,10 +1335,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void restyle(boolean recreate) {
             reloadActivityStyling(recreate);
-        }
-
-        @Override public void applyTextSize() {
-            mSurfaceEditor.applyTextSize();
         }
 
         @Override public void applyFontSizes() {
@@ -2333,6 +2339,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.stackLookPage();
         }
 
+        // The Dock's material and the status bar at the top wear the Dock's glass of the Look.
+        @Override public int dockGrainPercent() {
+            return TermuxActivity.this.dockGrainPercent();
+        }
+
+        @Override public int dockTintPercent() {
+            return TermuxActivity.this.dockTintPercent();
+        }
+
+        @Override public int statusGrainPercent() {
+            return TermuxActivity.this.dockGrainPercent();
+        }
+
+        @Override public int statusTintPercent() {
+            return TermuxActivity.this.dockTintPercent();
+        }
+
         @Override public int statusLookPage() {
             return mStatusBar.statusLookPage();
         }
@@ -2525,7 +2548,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int effectiveStatusBarBlurRadiusDp() {
-            return mStatusBar.getEffectiveStatusBarBlurRadius();
+            return statusBarBlurRadiusDp();
         }
 
         @NonNull @Override public ChromeSpec buildChromeSpec() {
@@ -2632,9 +2655,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // look, unless a relaunch carries that session on.
         com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
             mAppearanceHandover.pending() != null);
-        // Before any chrome is built: every label reads the shared Text size as it is made.
-        com.termux.app.theme.TextScale.sync(mPreferences);
-
         // Apply wallpaper or normal theme based on preference
         setActivityThemeAndWindow();
         super.onCreate(savedInstanceState);
@@ -2707,7 +2727,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences = buildPlaceScopedPreferences(true);
             com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
                 mAppearanceHandover.pending() != null);
-            com.termux.app.theme.TextScale.sync(mPreferences);
         }
         if (mPreferences == null) {
             // An AlertDialog should have shown to kill the app, so we don't continue running activity code
@@ -4727,8 +4746,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The dock's material, with the dock's own Depth and Edge where it holds them (ADR 0017).
         com.termux.app.chrome.GlassRefraction.Look gutterLook = com.termux.app.chrome.ElementGlass.refraction(mPreferences,
             com.termux.shared.termux.settings.preferences.LookGrid.Element.DOCK, restingPage(), mFancierGlassLook);
-        List<Object> key = Arrays.asList(frame, blurRadiusDp, mPreferences.getAppBarOpacity(restingPage()),
-            mPreferences.getDockGlassGrain(restingPage()), gutterLook, mPreferences.getDockTintStrength(restingPage()));
+        List<Object> key = Arrays.asList(frame, blurRadiusDp, dockOpacityPercent(),
+            dockGrainPercent(), gutterLook, dockTintPercent());
         if (mFrameGutterShown && mFrameGutterDrawable != null
                 && body.getBackground() == mFrameGutterDrawable && key.equals(mFrameGutterKey)) {
             body.setVisibility(View.VISIBLE);
@@ -4743,9 +4762,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
                 com.termux.app.chrome.GlassAnchor.layout(body, () -> 0f));
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.GlassStack.Spec.of(
-            blurRadiusDp, mPreferences.getAppBarOpacity(restingPage()) / 100f,
-            mPreferences.getDockGlassGrain(restingPage()), 0f, gutterLook).withRim(false)
-            .withTintStrength(mPreferences.getDockTintStrength(restingPage()))
+            blurRadiusDp, dockOpacityPercent() / 100f,
+            dockGrainPercent(), 0f, gutterLook).withRim(false)
+            .withTintStrength(dockTintPercent())
             // Every edge of this sheet is the screen's own. The gathered light, which every side
             // takes a share of, would run a glow round the screen, so all four are seams.
             .withSeams(com.termux.app.chrome.ChromeEdgeRule.ALL)
@@ -7424,12 +7443,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // No frame to draw this pass: the card wears no backdrop, so none is kept for it.
         if (backdrop == null) releaseUnderKeyboardBackdrop();
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.GlassStack.Spec.of(
-                state.blurRadiusDp, state.barAlpha, mPreferences != null
-                    ? mPreferences.getDockGlassGrain(stackLookPage())
-                    : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN,
+                state.blurRadiusDp, state.barAlpha, dockGrainPercent(),
                 radiusPx, com.termux.app.chrome.ElementGlass.refraction(mPreferences, com.termux.shared.termux.settings.preferences.LookGrid.Element.DOCK, stackLookPage(), mFancierGlassLook))
-            .withTintStrength(mPreferences != null ? mPreferences.getDockTintStrength(stackLookPage())
-                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT)
+            .withTintStrength(dockTintPercent())
             // A card under Floating, with its whole rim. Docked it joins the frame below the
             // keyboard: its top is a join and the rest is the screen's edge, so it draws none.
             .withRim(arrangement().floating())
@@ -8244,7 +8260,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean extraKeysRowEnabled = arranged.extraKeysRowShown();
         boolean dockShown = arranged.dockShown();
         int blurRadiusDp = getEffectiveExtraKeysBlurRadius();
-        float barAlpha = mPreferences.getAppBarOpacity(stackLookPage()) / 100f;
+        float barAlpha = dockOpacityPercent() / 100f;
         return new ChromeSpec(
             dockShown,
             keyboardShown,
@@ -8298,7 +8314,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null || !wallpaperSampleable()) {
             return 0;
         }
-        return Math.max(0, mPreferences.getExtraKeysBlurRadius(stackLookPage()));
+        return Math.max(0, dockWorn().blurDp);
     }
 
     /**
@@ -8311,7 +8327,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.look.TrmxSurface.SHEETS, trmxLooks()).blurDp);
         }
         int radiusDp = getEffectiveExtraKeysBlurRadius();
-        return radiusDp > 0 ? radiusDp : mStatusBar.getEffectiveStatusBarBlurRadius();
+        return radiusDp > 0 ? radiusDp : statusBarBlurRadiusDp();
+    }
+
+    /**
+     * The blur of the strip behind Android's status bar and of the window bar: the Dock's glass as
+     * the Look dresses it, which the status bar at the top wears too, so a Look pick reaches them
+     * with the rest of the Dock's material. None without a wallpaper to sample.
+     */
+    private int statusBarBlurRadiusDp() {
+        if (mPreferences == null || !wallpaperSampleable()) return 0;
+        return Math.max(0, dockWorn().blurDp);
     }
 
     /**
@@ -8906,8 +8932,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return ChromePolicy.hasInAppKeyboardBackgroundOverride(false,
             resolveInAppKeyboardSchemeBackgroundColor(),
             getInAppKeyboardBackgroundOpacityPercent(),
-            mPreferences != null ? mPreferences.getAppBarOpacity(stackLookPage())
-                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_APP_BAR_OPACITY);
+            dockOpacityPercent());
     }
 
 
@@ -11165,7 +11190,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && slot.frames == frames && slot.dress == dress && slot.rect.equals(mDockEvenOutRect))
             return slot.filter;
         android.graphics.ColorFilter frost = com.termux.app.chrome.GlassFilters.frost(
-            mPreferences != null ? mPreferences.getAppBarOpacity(lookId) : 100);
+            dockOpacityPercent());
         android.graphics.ColorMatrix evenOut = mChrome.ink().bandEvenOutMatrixOver(
             com.termux.app.chrome.GlassBackdropCache.Band.DOCK, mDockEvenOutRect, ground);
         // A band that evens out and read nothing: the frost alone would be a wrong one.
@@ -12064,7 +12089,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             applyStatusInsetStripOverDockSheet(statusGlass, statusSurface);
             return;
         }
-        float opacity = mPreferences != null ? mPreferences.getStatusBarOpacity(mStatusBar.statusLookPage()) / 100f : 1f;
+        float opacity = dockOpacityPercent() / 100f;
         int glassInset = mStatusBar.resolveStatusBarHorizontalInsetPx();
         ViewGroup.LayoutParams glassParams = statusGlass.getLayoutParams();
         if (glassParams instanceof ViewGroup.MarginLayoutParams) {
@@ -12098,7 +12123,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void applyStatusInsetStripOverDockSheet(@NonNull View statusGlass,
                                                     @Nullable View statusSurface) {
-        float opacity = mPreferences == null ? 1f : mPreferences.getAppBarOpacity(stackLookPage()) / 100f;
+        float opacity = dockOpacityPercent() / 100f;
         int glassInset = mDock.appliedDockLayout().horizontalInsetPx;
         ViewGroup.LayoutParams glassParams = statusGlass.getLayoutParams();
         if (glassParams instanceof ViewGroup.MarginLayoutParams) {
@@ -15019,7 +15044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         }
         // The row's sizes are the dock's to hand over (applyDockLayout), not the styling's.
-        mSuggestionBarView.setAppBarOpacity(mPreferences.getAppBarOpacity(stackLookPage()));
+        mSuggestionBarView.setAppBarOpacity(dockOpacityPercent());
         int blurRadiusDp = getEffectiveExtraKeysBlurRadius();
         // Whether the wallpaper blurs here; the menus' own radius is the Sheets element's.
         mSuggestionBarView.setBlurConfig(wallpaperSampleable(), blurRadiusDp);
@@ -15411,8 +15436,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // band's shared note (the Home page's glass is what that holds).
             int lookId = lookIdOf(endpointPageOf(com.termux.app.page.PageKind.TERMINAL));
             face = mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, mExtraKeysInkRect,
-                mPreferences.getAppBarOpacity(lookId) / 100f,
-                mChrome.glass().tintBase(mPreferences.getDockTintStrength(lookId)));
+                dockOpacityPercent() / 100f,
+                mChrome.glass().tintBase(dockTintPercent()));
         } else {
             face = mChrome.ink().faceUnder(GlassBackdropCache.Band.DOCK, mExtraKeysInkRect);
         }
@@ -15467,7 +15492,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int dockLegibilityLook(@NonNull com.termux.app.wall.PageRef page) {
         if (mPreferences == null) return 0;
         int look = lookIdOf(page);
-        int dress = mPreferences.getAppBarOpacity(look) * 131 + mPreferences.getDockTintStrength(look);
+        int dress = dockOpacityPercent() * 131 + dockTintPercent();
         // Prototype #283: the dock's glass shows the page's ground, so its face moves with it.
         return com.termux.app.chrome.GlassGround.ON
             ? dress * 31 + groundOfWallPage(page.kind) : dress;
@@ -15507,8 +15532,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!store.needsMeasure(legibilityKey(other), com.termux.app.glass.LegibilityBand.DOCK,
                     rest.left, rest.top, rest.right, rest.bottom, look)) continue;
             int lookId = lookIdOf(other);
-            float opacity = mPreferences.getAppBarOpacity(lookId) / 100f;
-            int tint = mChrome.glass().tintBase(mPreferences.getDockTintStrength(lookId));
+            float opacity = dockOpacityPercent() / 100f;
+            int tint = mChrome.glass().tintBase(dockTintPercent());
             // Prototype #283: measured over the arriving page's ground, which its dock shows.
             int there = com.termux.app.chrome.GlassGround.ON
                 ? mChrome.ink().faceUnderGlass(GlassBackdropCache.Band.DOCK, rest, opacity, tint,
@@ -15740,7 +15765,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mDockFilterAtMatrix = null;
         int lookId = lookIdOf(there);
         android.graphics.ColorFilter frost = com.termux.app.chrome.GlassFilters.frost(
-            mPreferences != null ? mPreferences.getAppBarOpacity(lookId) : 100);
+            dockOpacityPercent());
         android.graphics.ColorFilter filter = frost;
         if (mChrome != null) {
             updateEvenOutPolicy();
@@ -17307,6 +17332,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, new com.termux.app.editmode.EditSession.Keyed() {
             @Nullable @Override public Object get(@NonNull String key) {
                 if (mPreferences == null) return null;
+                // The Workspace card's Display tab: the Display's own input settings.
+                if (com.termux.app.x11.DisplayInputSettings.owns(key)) return displayInput().get(key);
                 switch (key) {
                     case MARGIN: return mPreferences.getTrmxMarginDp();
                     case TILE_GAP: return mPreferences.getTrmxWindowsTileGapDp();
@@ -17378,6 +17405,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public void set(@NonNull String key, @NonNull Object value) {
                 if (mPreferences == null) return;
+                if (displayInput().set(key, value)) return;
                 switch (key) {
                     case MARGIN: mPreferences.setTrmxMarginDp((Integer) value); break;
                     case TILE_GAP: mPreferences.setTrmxWindowsTileGapDp((Integer) value); break;
@@ -17596,23 +17624,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mEditModeIconPackAppliedLive;
 
     /**
-     * The Global card's text size and icon pack: written where Settings writes them, and followed
-     * at once (the panes and keyboard re-stamped; the icon artwork dropped and redrawn).
+     * The Global card's icon pack: written where Settings writes it, and followed at once (the
+     * icon artwork dropped and redrawn).
      */
     private final com.termux.app.editmode.EditSession.Launcher mEditModeLauncher =
         new com.termux.app.editmode.EditSession.Launcher() {
-            @Override public int textSizePercent() {
-                return mPreferences == null
-                    ? com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.defaultInt
-                    : mPreferences.getTextSizePercent();
-            }
-
-            @Override public void setTextSizePercent(int percent) {
-                if (mPreferences == null || mPreferences.getTextSizePercent() == percent) return;
-                mPreferences.setTextSizePercent(percent);
-                mSurfaceEditor.applyTextSize();
-            }
-
             @NonNull @Override public String iconPack() {
                 return com.termux.app.launcher.data.IconPackChoices.current(mPreferences,
                     com.termux.app.launcher.data.IconPackChoices.KEY_GLOBAL);
@@ -18198,22 +18214,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
         }
 
-        /** The Text size the panes were last re-stamped at here; NaN until the first time. */
-        private float mPaneTextScale = Float.NaN;
-
-        @Override public void applyTextSizePreview(boolean terminal) {
-            if (mPreferences == null) return;
-            if (com.termux.app.theme.TextScale.sync(mPreferences))
-                com.termux.app.theme.TextScale.dispatch(getWindow().getDecorView());
-            if (mInAppKeyboard != null) mInAppKeyboard.applyTextScale();
-            float scale = com.termux.app.theme.TextScale.get();
-            if (terminal && mTermuxTerminalViewClient != null
-                    && Float.compare(mPaneTextScale, scale) != 0) {
-                mPaneTextScale = scale;
-                mTermuxTerminalViewClient.applyGlobalFontSize();
-            }
-        }
-
         @Override public void applyGlassPreview() {
             if (mGlassDragPreview) {
                 applyGlassDragPreview();
@@ -18404,6 +18404,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private String mTrmxTintWorn;
     /** The Corners the keyboard's keys were last told of. */
     private int mTrmxCornersWorn;
+
+    /**
+     * The Dock's glass as the Look dresses it now (the control bar's, which the status bar at the
+     * top wears too): what every Dock-material surface built here and the ink measured over it read,
+     * so a Look pick reaches them as it reaches the bar.
+     */
+    @NonNull
+    private com.termux.app.look.TrmxGlass.Worn dockWorn() {
+        return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.CONTROL_BAR, trmxLooks());
+    }
+
+    /** {@link #dockWorn}'s opacity, percent; opaque without preferences. */
+    private int dockOpacityPercent() {
+        return mPreferences == null ? 100 : dockWorn().opacityPercent;
+    }
+
+    /** {@link #dockWorn}'s grain, percent. */
+    private int dockGrainPercent() {
+        return mPreferences == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN
+            : dockWorn().grainPercent;
+    }
+
+    /** How much accent {@link #dockWorn} mixes in, percent. */
+    private int dockTintPercent() {
+        return mPreferences == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT
+            : dockWorn().tintAmountPercent;
+    }
 
     @NonNull
     private com.termux.app.look.TrmxLookStore trmxLooks() {
@@ -28365,14 +28392,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the look's Opacity and the even-out stage (one object until its inputs change).
      */
     private int dockFilterDress(int look) {
-        int opacity = mPreferences != null ? mPreferences.getAppBarOpacity(look) : 100;
+        int opacity = dockOpacityPercent();
         return opacity * 31 + System.identityHashCode(mEvenOutPolicy);
     }
 
     @Nullable
     private android.graphics.ColorFilter measureDockFrostFilter(@Nullable View surfaceHost) {
         android.graphics.ColorFilter frost = com.termux.app.chrome.GlassFilters.frost(
-            mPreferences != null ? mPreferences.getAppBarOpacity(stackLookPage()) : 100);
+            dockOpacityPercent());
         if (mChrome == null) return frost;
         // Asked only where the dock's frame is up: it covers the page's dim, so the dock's ink and
         // even-out are measured with none under them (cleared in clearAccessoryRenderEffectBackdrop).
@@ -29553,6 +29580,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * beads (the dock's effect, the slab's cut, the Search field's well, the frame's cut).
      */
     private final class DockControllerHost implements com.termux.app.dock.DockController.Host {
+        @Override public int dockOpacityPercent() {
+            return TermuxActivity.this.dockOpacityPercent();
+        }
+
 
         @NonNull @Override public StackRenderer stackRenderer() {
             return mStackRenderer;
@@ -36358,8 +36389,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The strip's glass behind the system bar, continuing the bar's, in the dress worn now. */
     @NonNull
     private Drawable buildStatusInsetStripSurface(@NonNull View host) {
-        float opacity = mPreferences != null
-            ? mPreferences.getStatusBarOpacity(mStatusBar.statusLookPage()) / 100f : 1f;
+        float opacity = dockOpacityPercent() / 100f;
         return mChrome.glass().statusBarExtensionSurface(opacity, 0f,
             terminalWindowGlassStatusFraction(host),
             STATUS_INSET_STRIP_CONTINUES_PANE_VEIL
@@ -36373,7 +36403,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean joinsDock = mStatusBar.statusBarEdge() == PlaceLayout.Edge.BOTTOM;
         boolean onPlank = (joinsDock && mStatusBarOnDockPlank) || frameStandsDown();
         float opacity = mPreferences == null ? 1f
-            : (joinsDock ? mPreferences.getAppBarOpacity(stackLookPage()) : mPreferences.getStatusBarOpacity(mStatusBar.statusLookPage()))
+            : dockOpacityPercent()
                 / 100f;
         boolean capsuleStatusBar = isRoundedStyle(com.termux.app.place.SeamDress.Surface.STATUS);
         // The capsule floats below the status bar as its own slab, so its glass spans the full
@@ -41123,7 +41153,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TEXT_SIZE_PERCENT.equals(key)
                 || editModeCardReads(key))) {
                 if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED.equals(key))
                     mEditModePanes.forgetScheme();
@@ -43222,8 +43251,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void configurePaneView(TerminalView view) {
             view.setTerminalViewClient(mTermuxTerminalViewClient);
             if (getPreferences() != null) {
-                view.setTextSize(getPreferences().textScaledFontSize(
-                    getPreferences().getFontSize()));
+                view.setTextSize(
+                    getPreferences().getFontSize());
                 view.setKeepScreenOn(getPreferences().shouldKeepScreenOn());
             }
             if (mTermuxTerminalViewClient != null) {
@@ -43258,12 +43287,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 view.setRequestedPointerShape(session.getEmulator().getPointerShape());
             // The pane's own size (its zoom, the scratchpad's, or the default) at the shared
             // Text size.
-            view.setTextSize(getPreferences().textScaledFontSize(pinnedFontSize > 0
+            view.setTextSize(pinnedFontSize > 0
                 ? pinnedFontSize
                 : com.termux.app.terminal.TerminalPaneController
                 .isScratchpadShellName(session == null ? null : session.mSessionName)
                 ? getPreferences().getScratchpadFontSize()
-                : getPreferences().getFontSize()));
+                : getPreferences().getFontSize());
         }
 
         @Override public void removeShell(TerminalSession session) {

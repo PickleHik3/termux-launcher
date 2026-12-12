@@ -1059,11 +1059,6 @@ public final class StatusBarController {
         return com.termux.app.statusbar.StatusBarEdgeGeometry.isVertical(mStatusBarEdge);
     }
 
-    /** @see #getEffectiveExtraKeysBlurRadius() */
-    public int getEffectiveStatusBarBlurRadius() {
-        if (mHost.preferences() == null || !mHost.wallpaperSampleable()) return 0;
-        return Math.max(0, mHost.preferences().getStatusBarBlurRadius(statusLookPage()));
-    }
 
     /** Whether the status bar shows its clock (the Status bar card's Clock toggle). */
     public boolean isStatusClockShown() {

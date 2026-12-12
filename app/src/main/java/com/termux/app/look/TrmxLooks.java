@@ -16,7 +16,9 @@ import java.util.List;
  * since 2026-12-09 (Clear wears what Liquid wore, Prism stands in Liquid's tile). Clear and Prism
  * own their floor (2026-12-11): the legibility floors leave them as they are on every surface, so
  * the bar, keyboard, sheets and windows wear their transparency as the Home widgets do; Frosted,
- * Tinted and Solid wear the floors whole.
+ * Tinted and Solid wear the floors whole. The floors apply only while Thicker glass behind text is
+ * on ({@link TrmxLookStore#readableGlass}, off by default since 2026-12-12): off, every Look wears
+ * the same numbers on every surface.
  */
 public final class TrmxLooks {
 

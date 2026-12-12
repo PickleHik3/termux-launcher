@@ -81,13 +81,12 @@ public class EditorRowOrderTest {
         List<Spec> listed = new EditorRows.CardRows()
             .tier(1, Row.MULTIPLEXER, Row.MARGIN, Row.TINT_HUE, Row.CORNERS, Row.LOOK)
             .tier(3, Row.SECTION_LINKS, Row.LINK_GESTURES, Row.CONTRAST)
-            .tier(1, Row.TEXT_SIZE)
             .build();
         List<Row> got = new ArrayList<>();
         for (Spec spec : EditorRows.ordered(listed))
             got.add(spec.row);
         assertEquals(Arrays.asList(Row.LOOK, Row.MARGIN, Row.CORNERS, Row.MULTIPLEXER, Row.TINT_HUE,
-            Row.SECTION_LINKS, Row.CONTRAST, Row.LINK_GESTURES, Row.TEXT_SIZE), got);
+            Row.SECTION_LINKS, Row.CONTRAST, Row.LINK_GESTURES), got);
     }
 
     @Test

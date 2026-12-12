@@ -97,10 +97,10 @@ public final class EditModeControls {
         // Reading (#500): Contrast, the one reading control for every surface.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
             "terminal.contrast", R.string.edit_mode_contrast));
-        // Reading: Adaptive legibility and Display scaling (the one text size, Trmx's own), after Contrast.
+        // Reading: Adaptive legibility, then Thicker glass behind text, after Contrast.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.ADAPTIVE_LEGIBILITY), global,
             "terminal.adaptive_legibility", R.string.edit_mode_adaptive_legibility));
-        list.add(new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size));
+        list.add(new Control(EditSession.Setting.READABLE_GLASS, global, null, R.string.edit_mode_readable_glass));
         // Colour: Theme, Colours from wallpaper and the terminals' colour scheme.
         list.add(new Control(EditSession.Setting.THEME, global, null, R.string.edit_mode_theme));
         list.add(new Control(EditSession.Setting.COLOURS, global, null, R.string.edit_mode_colours_from_wallpaper));
@@ -164,6 +164,17 @@ public final class EditModeControls {
             "motion.idle_animations", R.string.edit_mode_idle_animations));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.IDLE_TEAR_RATE), win,
             "motion.idle_tear_rate", R.string.edit_mode_glitch_rate));
+        // The Display tab: the Display's scale, then its touch and keyboard.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), win, null,
+            R.string.edit_mode_display_scale));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TOUCH_MODE), win, null,
+            R.string.settings_x11_touch_mode_title));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD), win,
+            null, R.string.settings_x11_android_keyboard_title));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_AUTO_KEYBOARD), win,
+            null, R.string.settings_x11_keyboard_follows_text_title));
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DISPLAY_KEYBOARD_MODE), win,
+            null, R.string.settings_x11_keyboard_over_display_title));
         return Collections.unmodifiableList(list);
     }
 

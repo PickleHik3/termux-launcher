@@ -201,8 +201,6 @@ public class WindowSourceRulesTest {
         "app/launcher/drawer/AppDrawerDragOverlayView.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/launcher/widget/WidgetPaneView.java:1",
-        // local first-layout wait: moves onto the first-layout helper
-        "app/launcher/widget/builtin/BuiltinWidgetView.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/setup/SetupWizardController.java:2",
         // the slider preview's per-frame coalescer: it must apply before the frame's layout, which
@@ -310,7 +308,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:70",
+        "app/TermuxActivity.java:69",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts

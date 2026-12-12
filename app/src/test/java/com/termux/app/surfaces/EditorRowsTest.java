@@ -214,7 +214,7 @@ public class EditorRowsTest {
             EditorRows.tier(EditorCard.APPEARANCE, ALL, 1));
         assertEquals(EditorRows.tier(EditorCard.APPEARANCE, ALL, 1),
             EditorRows.tier(EditorCard.APPEARANCE, NONE, 1));
-        assertEquals(Arrays.asList(Row.STYLE, Row.THEME, Row.CORNERS, Row.MARGIN, Row.TEXT_SIZE,
+        assertEquals(Arrays.asList(Row.STYLE, Row.THEME, Row.CORNERS, Row.MARGIN,
             Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
             Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
             Row.TINT_HUE, Row.TOOL_COLOURS, Row.SECTION_FINE_TUNE, Row.DEPTH, Row.SHINE),
@@ -259,7 +259,7 @@ public class EditorRowsTest {
     @Test
     public void everyValueSliderIsAStripColumnAndTheLookIsTheOneHorizontalSlider() {
         for (Row row : new Row[] {Row.FROST, Row.OPACITY, Row.TINT, Row.CORNERS,
-            Row.MARGIN, Row.TEXT_SIZE, Row.SPLIT_GAP,
+            Row.MARGIN, Row.SPLIT_GAP,
             Row.KEY_OPACITY, Row.KEY_CORNERS, Row.KEY_SPACING, Row.DEPTH,
             Row.SHINE})
             assertEquals(row + " is vertical", Kind.SLIDER, row.kind);
@@ -303,9 +303,9 @@ public class EditorRowsTest {
     }
 
     @Test
-    public void allSurfacesIsTheGlassAndTheTextSize() {
+    public void allSurfacesIsTheGlass() {
         for (Row row : new Row[] {Row.FROST, Row.OPACITY, Row.TINT, Row.SHINE,
-            Row.DEPTH, Row.TEXT_SIZE})
+            Row.DEPTH})
             assertTrue(row.name(), EditorRows.isAllSurfaces(row));
         assertFalse(EditorRows.isAllSurfaces(Row.LOOK));
         assertFalse(EditorRows.isAllSurfaces(Row.CHANGE_WALLPAPER));
@@ -342,7 +342,7 @@ public class EditorRowsTest {
             assertEquals(TermuxAppSharedPreferences.PAGE_ALL, EditorRows.pageFor(EditorCard.TERMINAL, Row.OPACITY));
             for (EditorCard card : EditorCard.values()) {
                 for (Row row : new Row[] {Row.CORNERS, Row.MARGIN,
-                    Row.STYLE, Row.DESIGN, Row.TEXT_SIZE})
+                    Row.STYLE, Row.DESIGN})
                     assertEquals(card + " " + row, TermuxAppSharedPreferences.PAGE_ALL, EditorRows.pageFor(card, row));
             }
         }

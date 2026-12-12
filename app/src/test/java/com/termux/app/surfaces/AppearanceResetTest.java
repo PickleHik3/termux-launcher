@@ -173,7 +173,7 @@ public class AppearanceResetTest {
             .putBoolean(TERMUX_APP.KEY_TERMINAL_PANE_GLOW, true).putString(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, "high")
             .putBoolean(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, true)
             .putBoolean(TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL, true).putString(TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, "crt")
-            .putInt(TERMUX_APP.KEY_TEXT_SIZE_PERCENT, 130).putString(TERMUX_APP.KEY_FONTSIZE + "0", "18")
+            .putString(TERMUX_APP.KEY_FONTSIZE + "0", "18")
             .putBoolean(TERMUX_APP.KEY_DWINDLE_DEFAULT_LAYOUT, true).putBoolean(TERMUX_APP.KEY_FOCUSED_PANE_GROWS, true)
             // Wallpaper dim and soft, wallpaper mode's glass.
             .putInt(TERMUX_APP.KEY_WALLPAPER_BACKDROP_DIM, 40).putBoolean(SoftWallpaper.KEY_WALLPAPER_SOFT, true)

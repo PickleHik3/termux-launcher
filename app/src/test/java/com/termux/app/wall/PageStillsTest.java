@@ -315,10 +315,10 @@ public class PageStillsTest {
         assertEquals(pale, PageCardView.inkFor(null));
     }
 
-    @Test public void theCardsNameFollowsTheSharedTextSize() {
+    @Test public void theCardsNameFollowsTheSystemFontScale() {
         android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
         float at = PageCardView.nameTextPx(metrics);
-        assertEquals(16f * com.termux.app.theme.TextScale.get() * metrics.scaledDensity, at, 0.5f);
+        assertEquals(16f * metrics.scaledDensity, at, 0.5f);
     }
 
     /**

@@ -5,7 +5,7 @@
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
     <string name="home_hold_menu_edit">Edit</string>
-    <string name="home_hold_menu_add_widget">Add widget</string>
+    <string name="home_hold_menu_add_widget">Widgets</string>
     <string name="home_hold_menu_float_terminal">Float terminal</string>
     <string name="home_hold_menu_wallpaper">Wallpaper</string>
     <string name="home_hold_menu_settings">Settings</string>
@@ -76,7 +76,7 @@
     <string name="edit_mode_grain_stop">%1$d</string>
     <string name="edit_mode_look_prism">Prism</string>
     <string name="edit_mode_all_settings">All settings</string>
-    <string name="edit_mode_text_size">Display scaling</string>
+    <string name="edit_mode_readable_glass">Thicker glass behind text</string>
     <string name="edit_mode_pick_ask">Use %1$s everywhere? The own Opacity and Blur of %2$s go back to the Look.</string>
     <string name="edit_mode_pick_cancel">Cancel</string>
     <string name="edit_mode_pick_use">Use everywhere</string>
@@ -170,6 +170,8 @@
     <string name="edit_mode_tab_appearance">Appearance</string>
     <string name="edit_mode_tab_selected">Selected</string>
     <string name="edit_mode_tab_text">Terminal</string>
+    <string name="edit_mode_tab_display">Display</string>
+    <string name="edit_mode_display_scale">Display scaling</string>
     <string name="edit_mode_rim_colour">Border colour</string>
     <string name="edit_mode_rim_primary">Primary</string>
     <string name="edit_mode_rim_secondary">Secondary</string>

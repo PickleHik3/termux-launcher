@@ -115,6 +115,28 @@ public class EditModeControlsTest {
         assertPlaces(body(source, "buildHomeCard"), EditModeController.Card.HOME);
         assertPlaces(body(source, "buildBarCard"), EditModeController.Card.BAR);
         assertPlaces(body(source, "buildPanesCard"), EditModeController.Card.WINDOWS);
+        int display = source.indexOf("private LinearLayout displayTab(");
+        assertTrue("the Workspace card has a Display tab", display >= 0);
+        assertPlaces(source.substring(display, source.indexOf("\n    }\n", display)),
+            EditModeController.Card.WINDOWS);
+    }
+
+    /**
+     * 2026-12-12: Display scaling moved to the Workspace card's Display tab, beside the Display's
+     * touch and keyboard rows; Thicker glass behind text joined Global's Reading tab.
+     */
+    @Test
+    public void theDisplaysSettingsAreOnTheWorkspacesDisplayTab() {
+        EditModeController.Card win = EditModeController.Card.WINDOWS;
+        for (String key : new String[] {EditSession.Keyed.DISPLAY_SCALE, EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
+                EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) {
+            assertEquals(key, win, EditModeControls.of(EditSession.Setting.keyedNumber(key)).card);
+        }
+        for (String key : new String[] {EditSession.Keyed.TOUCH_MODE, EditSession.Keyed.DISPLAY_KEYBOARD_MODE}) {
+            assertEquals(key, win, EditModeControls.of(EditSession.Setting.keyedChoice(key)).card);
+        }
+        assertEquals(EditModeController.Card.GLOBAL,
+            EditModeControls.of(EditSession.Setting.READABLE_GLASS).card);
     }
 
     /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Pane tab's and the Keyboard card's new rows. */
@@ -172,7 +194,7 @@ public class EditModeControlsTest {
             "mFontChips", "mNumeralsChips", "showWindowsTab", "mTextTabShown"}) {
             assertTrue(gone + " is gone from the card builders", !source.contains(gone));
         }
-        assertTrue("Text size has one row, Global's", countOf(source, "EditSession.Setting.TEXT_SIZE, null") == 1);
+        assertTrue("the launcher's own text size is gone (2026-12-12)", !source.contains("TEXT_SIZE"));
     }
 
     private static int countOf(String text, String part) {

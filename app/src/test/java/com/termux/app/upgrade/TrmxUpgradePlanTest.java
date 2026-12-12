@@ -27,7 +27,6 @@ public class TrmxUpgradePlanTest {
         stored.put(TERMUX_APP.KEY_SURFACE_MATERIAL, "glass");
         stored.put(GRID_CELL, 40);
         stored.put("terl.look.id", "frost");
-        stored.put(SettingDeclarations.TEXT_SIZE.key, 120);
         // The layout: the dock's rows, the session in front.
         stored.put(TERMUX_APP.KEY_APP_LAUNCHER_AZ_ROW_ENABLED, false);
         stored.put(TERMUX_APP.KEY_CURRENT_SESSION, "abc");
@@ -54,7 +53,7 @@ public class TrmxUpgradePlanTest {
         assertTrue(plan.due);
         assertEquals(new TreeSet<>(Arrays.asList(
             TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS, TERMUX_APP.KEY_SURFACE_MATERIAL,
-            GRID_CELL, "terl.look.id", SettingDeclarations.TEXT_SIZE.key,
+            GRID_CELL, "terl.look.id",
             TERMUX_APP.KEY_APP_LAUNCHER_AZ_ROW_ENABLED, TERMUX_APP.KEY_CURRENT_SESSION,
             SettingDeclarations.QUICK_REPLY_SWIPE.key, SettingDeclarations.STATUS_BATTERY.key,
             SettingDeclarations.PAGE_TRANSITION.key)), plan.removed);
