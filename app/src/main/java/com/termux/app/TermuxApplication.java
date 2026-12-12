@@ -177,8 +177,7 @@ public class TermuxApplication extends Application {
             // grid hold the glass's numbers.
             com.termux.app.look.StoredTerlLookStore.adoptLooks(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
-                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh,
-                true);
+                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
