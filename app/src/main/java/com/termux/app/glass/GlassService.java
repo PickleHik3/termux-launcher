@@ -404,14 +404,27 @@ public final class GlassService {
     }
 
     /**
-     * Tells every surface whose kind moved its new kind, back to front, except {@code skip} (the
+     * Tells every surface whose kind moved its new kind, those that lost Live first and then back
+     * to front, except {@code skip} (the
      * surface that has just registered and was told its kind by the registration). A surface that
      * registers or lets go while it is re-dressed is taken in the same pass.
      */
     private void redressMoved(@Nullable String skip) {
         int rounds = REDRESS_ROUNDS * (mRegistry.size() + 1);
         while (rounds-- > 0 && mRegistry.anyChanged()) {
+            // A surface that lost Live goes first: it gives its picture back before one that
+            // gained Live asks, so a full recorder has the room (a route change trades slots
+            // between surfaces of one priority, and the recorder refuses an equal rank).
+            int next = -1;
             for (int i = 0; i < mRegistry.size(); i++) {
+                if (!mRegistry.changedAt(i)) continue;
+                if (next < 0) next = i;
+                if (mRegistry.grantedAt(i) != GlassKind.LIVE) {
+                    next = i;
+                    break;
+                }
+            }
+            for (int i = Math.max(0, next); i < mRegistry.size(); i++) {
                 if (!mRegistry.takeChanged(i)) continue;
                 String element = mRegistry.entryAt(i).element;
                 Redress redress = element.equals(skip) ? null : mRedress.get(element);

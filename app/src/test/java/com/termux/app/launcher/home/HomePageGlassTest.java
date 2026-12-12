@@ -195,4 +195,33 @@ public class HomePageGlassTest {
         home.reparented(left, front);
         assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
     }
+
+    /**
+     * A turn's routes wait for the rest: the grants stand while the pages slide and move once
+     * the turn has landed (ADR 0029 section 4).
+     */
+    @Test
+    public void aTurnsRoutesAreToldOnlyOnceItRests() {
+        put(1);
+        glass.setLiveOn(true);
+        java.util.Set<View> aside = new java.util.HashSet<>();
+        java.util.List<Runnable> waiting = new java.util.ArrayList<>();
+        home.setAside(aside::contains, waiting::add);
+        java.util.List<View> left = new java.util.ArrayList<>();
+        for (int i = 0; i < com.termux.app.glass.GlassRegistry.LIVE_SLOTS; i++) {
+            View slab = slab();
+            left.add(slab);
+            home.wearWidget(slab, 12, null);
+        }
+        View front = slab();
+        home.wearWidget(front, 12, null);
+        aside.addAll(left);
+        home.reparented(left, front);
+        // Mid-slide a slab asks again (its page showed): nothing is routed yet.
+        home.wearWidget(front, 12, null);
+        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+        assertEquals(1, waiting.size());
+        waiting.get(0).run();
+        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.granted(element(front)));
+    }
 }

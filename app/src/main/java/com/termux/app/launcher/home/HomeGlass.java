@@ -28,7 +28,11 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     /** The glass service's owner name for the routes Home gives its slabs. */
     static final String ROUTES_OWNER = "home";
     /** The neighbour place every slab held aside stands in: the Home page beside the one in front. */
-    private static final int ASIDE_GROUP = 1;
+    private static final int ASIDE_GROUP = Integer.MAX_VALUE;
+    /** Who runs work once the Home page's turn is at rest; null runs it at once. */
+    @Nullable private java.util.function.Consumer<Runnable> mAtRest;
+    /** A turn traded the cells and its routes wait for the rest: nothing routes until then. */
+    private boolean mTurning;
     /** Whether a slab is held aside: on the Home page beside the one in front, kept for the next turn. */
     @Nullable private java.util.function.Predicate<View> mAside;
 
@@ -63,7 +67,18 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      * stored frame (the developer, 2026-12-12: a Tasks widget on the old blur with Live blur on).
      */
     public void setAside(@Nullable java.util.function.Predicate<View> aside) {
+        setAside(aside, null);
+    }
+
+    /**
+     * As above, with who runs work once a turn of Home page is at rest
+     * ({@code WidgetPaneFrame#runAtRest}): the routes of a turn are told then, never while the
+     * pages slide, so no slab changes its picture in motion (ADR 0029 section 4).
+     */
+    public void setAside(@Nullable java.util.function.Predicate<View> aside,
+                         @Nullable java.util.function.Consumer<Runnable> atRest) {
         mAside = aside;
+        mAtRest = atRest;
         route();
     }
 
@@ -74,6 +89,7 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
      * @return whether a route moved, so a grant may have
      */
     private boolean route() {
+        if (mTurning) return false;
         java.util.Map<String, com.termux.app.glass.GlassRegistry.Routing> routes = new java.util.HashMap<>();
         java.util.function.Predicate<View> aside = mAside;
         if (aside != null) {
@@ -121,8 +137,18 @@ public final class HomeGlass implements WidgetPaneFrame.Glass {
     @Override
     public void reparented(@NonNull List<View> cells, @NonNull View from) {
         mGlass.reparented(cells, from);
-        // The turn traded the two pages' cells: the page arriving is in front now.
-        route();
+        // The turn traded the two pages' cells: the page arriving is in front once it rests.
+        java.util.function.Consumer<Runnable> atRest = mAtRest;
+        if (atRest == null) {
+            route();
+            return;
+        }
+        if (mTurning) return;
+        mTurning = true;
+        atRest.accept(() -> {
+            mTurning = false;
+            route();
+        });
     }
 
     /** Adds one entry per slab that wears glass. */

@@ -295,6 +295,11 @@ public final class GlassRegistry {
         return mSlots.get(index).granted;
     }
 
+    /** Whether the grant at {@code index} moved and has not been taken. */
+    public boolean changedAt(int index) {
+        return mSlots.get(index).changed;
+    }
+
     /**
      * Whether the grant at {@code index} moved since it was last taken, and takes it: the service
      * re-dresses that surface once.
