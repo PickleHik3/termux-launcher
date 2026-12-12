@@ -402,6 +402,7 @@ public abstract class SweepBase {
             m.put("look.shine", String.valueOf(looks.shine()));
             m.put("look.edgeWidth", String.valueOf(looks.edgeWidth()));
             m.put("look.grain", looks.grainSet() ? String.valueOf(looks.grainStop()) : "follows");
+            m.put("look.readableGlass", String.valueOf(looks.readableGlass()));
             for (TrmxProperty property : TrmxProperty.values()) {
                 m.put("look.custom." + property, String.valueOf(looks.customValue(property)));
                 m.put("look.global." + property, String.valueOf(looks.global(property)));

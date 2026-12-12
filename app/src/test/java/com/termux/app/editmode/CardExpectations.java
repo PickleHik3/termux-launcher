@@ -43,7 +43,7 @@ final class CardExpectations {
         global.put("Shine", new String[] {"look.shine"});
         global.put("Contrast", keyed("contrast"));
         global.put("Tint colour", new String[] {"look.tint"});
-        global.put("Display scaling", new String[] {"launcher.textSize"});
+        global.put("Thicker glass behind text", new String[] {"look.readableGlass"});
         // Colour: Theme and Colours from wallpaper (moved from the Wallpaper card), the terminals' scheme.
         global.put("Theme", new String[] {"wallpaper.theme"});
         global.put("Colours from wallpaper", new String[] {"wallpaper.colours"});
@@ -110,6 +110,8 @@ final class CardExpectations {
         ws.put("Workspaces", keyed("workspaces_place"));
         ws.put("Dim other windows", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
+        // The Display tab (2026-12-12): Display scaling moved here from Global's Reading tab.
+        ws.put("Display scaling", new String[] {"launcher.textSize"});
         // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.
         ws.put("Font", NONE);
         ws.put("Cursor", new String[] {"keyedView.cursor_style"});

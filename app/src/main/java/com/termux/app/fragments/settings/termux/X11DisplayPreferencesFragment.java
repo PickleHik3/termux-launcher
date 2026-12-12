@@ -226,15 +226,16 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
 
     /**
      * Routes each key to the store that owns it: the display's own keys to the server's store,
-     * everything else to the launcher's preferences.
+     * everything else to the launcher's preferences. Edit mode's Display tab writes through it too,
+     * so a running display hears its changes the same way.
      */
-    static final class X11DisplayPreferencesDataStore extends PreferenceDataStore {
+    public static final class X11DisplayPreferencesDataStore extends PreferenceDataStore {
 
         @NonNull private final Context context;
         @NonNull private final TermuxAppSharedPreferences launcher;
         @Nullable private final Prefs display;
 
-        X11DisplayPreferencesDataStore(@NonNull Context context) {
+        public X11DisplayPreferencesDataStore(@NonNull Context context) {
             this.context = context.getApplicationContext();
             this.launcher = TermuxAppSharedPreferences.build(this.context);
             Prefs prefs;

@@ -982,6 +982,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Boolean mAppliedHomeAlwaysOn;
     /** The shared arrangement and each place's memory; built on the preferences when first asked. */
     @Nullable private PlaceLayoutStore mPlaceLayoutStore;
+    /** Edit mode's Display tab over the Display's input settings; made on first use. */
+    @Nullable private com.termux.app.x11.DisplayInputSettings mDisplayInput;
+
+    @NonNull
+    private com.termux.app.x11.DisplayInputSettings displayInput() {
+        if (mDisplayInput == null) {
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, () -> mPlaceLayoutStore);
+        }
+        return mDisplayInput;
+    }
 
     /**
      * Each half's resolved arrangement (#141) for the orientation on screen, held while the store's
@@ -17292,6 +17302,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }, new com.termux.app.editmode.EditSession.Keyed() {
             @Nullable @Override public Object get(@NonNull String key) {
                 if (mPreferences == null) return null;
+                // The Workspace card's Display tab: the Display's own input settings.
+                if (com.termux.app.x11.DisplayInputSettings.owns(key)) return displayInput().get(key);
                 switch (key) {
                     case MARGIN: return mPreferences.getTrmxMarginDp();
                     case TILE_GAP: return mPreferences.getTrmxWindowsTileGapDp();
@@ -17363,6 +17375,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public void set(@NonNull String key, @NonNull Object value) {
                 if (mPreferences == null) return;
+                if (displayInput().set(key, value)) return;
                 switch (key) {
                     case MARGIN: mPreferences.setTrmxMarginDp((Integer) value); break;
                     case TILE_GAP: mPreferences.setTrmxWindowsTileGapDp((Integer) value); break;
