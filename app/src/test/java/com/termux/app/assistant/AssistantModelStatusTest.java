@@ -93,6 +93,18 @@ public class AssistantModelStatusTest {
     }
 
     @Test
+    public void onlyAPauseThatWaitsForTheUserCounts() {
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_USER));
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NO_SPACE));
+        assertFalse("a dropped network resumes by itself",
+            AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NETWORK));
+        assertFalse(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_APP_CLOSED));
+        assertFalse("another download's turn", AssistantModelSource.waitsForUser(true, "swap_out"));
+        assertFalse(AssistantModelSource.waitsForUser(true, null));
+        assertFalse(AssistantModelSource.waitsForUser(false, com.termux.ai.TaiModelStore.PAUSED_USER));
+    }
+
+    @Test
     public void finishedDownloadRecordWithFileIsDownloaded() {
         FakeSource src = new FakeSource();
         src.downloads.put(E2B, new AssistantModelStatus.Download(false, 1000, 1000));

@@ -49,7 +49,7 @@ public final class AssistantModelStatus {
         @NonNull public final Kind kind;
         /** Download or load progress, 0 to 100; -1 when it is not known or does not apply. */
         public final int percent;
-        /** A DOWNLOADING model whose download is paused: it waits for the user, not on its own. */
+        /** A DOWNLOADING model whose download is paused until the user acts; it does not go on by itself. */
         public final boolean paused;
 
         State(@NonNull Kind kind, int percent) {
@@ -131,7 +131,7 @@ public final class AssistantModelStatus {
         public final boolean inProgress;
         public final long bytesRead;
         public final long totalBytes;
-        /** Paused (by the user or for want of room): it does not go on by itself. */
+        /** Paused until the user acts (by them, or for want of room); a pause that resumes by itself is not this. */
         public final boolean paused;
 
         public Download(boolean inProgress, long bytesRead, long totalBytes) {

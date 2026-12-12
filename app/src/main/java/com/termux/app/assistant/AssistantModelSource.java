@@ -50,7 +50,16 @@ final class AssistantModelSource implements AssistantModelStatus.Source {
         TaiDownloadHub.Snapshot record = availability.download(modelId);
         if (record == null) return null;
         return new AssistantModelStatus.Download(record.isLive() || record.isPaused(), record.bytesRead,
-            record.totalBytes, record.isPaused());
+            record.totalBytes, waitsForUser(record.isPaused(), record.pausedReason));
+    }
+
+    /**
+     * A paused download that goes on only when the user acts: paused by them, or for want of room.
+     * A pause for the network, the app closing or another download's turn resumes by itself.
+     */
+    static boolean waitsForUser(boolean paused, @Nullable String reason) {
+        return paused && (com.termux.ai.TaiModelStore.PAUSED_USER.equals(reason)
+            || com.termux.ai.TaiModelStore.PAUSED_NO_SPACE.equals(reason));
     }
 
     @NonNull
