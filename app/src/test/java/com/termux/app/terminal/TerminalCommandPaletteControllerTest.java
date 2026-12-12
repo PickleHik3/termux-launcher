@@ -171,6 +171,9 @@ public class TerminalCommandPaletteControllerTest {
         assertTrue("no frame above the top row: " + lowest[0], lowest[0] >= 150f - 0.5f);
     }
 
+    /** A Trmx host that also knows where the Dock's top row ends, as the activity's does. */
+    private interface BarUnderTopRow extends CommandPaletteTrmxHost, CommandPaletteTopRow { }
+
     /**
      * The bar palette's room top, in the host, with the top row's bottom on screen at
      * {@code topBar[0]} (NaN: no top row). {@code highestFrame}, when given, gets the highest top
@@ -184,13 +187,13 @@ public class TerminalCommandPaletteControllerTest {
         int[] at = new int[2];
         host.viewRoot.getLocationOnScreen(at);
         android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 700, 392, at[1] + 760);
-        palette.setTrmxHost(new CommandPaletteTrmxHost() {
+        palette.setTrmxHost(new BarUnderTopRow() {
             @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
                 out.set(bar);
                 return true;
             }
 
-            @Override public float topBarBottomOnScreen() {
+            @Override public float topRowBottomOnScreen() {
                 return topBar[0];
             }
         });

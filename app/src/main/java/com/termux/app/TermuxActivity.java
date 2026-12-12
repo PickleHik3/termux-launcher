@@ -41814,7 +41814,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * What the palette asks of the place it opens over: the Trmx desktop and its control bar.
      */
-    private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost {
+    private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
+            com.termux.app.terminal.CommandPaletteTopRow {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
                                             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             return desktopWindowOpen(target, entry);
@@ -41868,7 +41869,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
 
-        @Override public float topBarBottomOnScreen() {
+        @Override public float topRowBottomOnScreen() {
             View top = mControlBar == null ? null : mControlBar.topBarView();
             if (top == null || !top.isShown() || top.getHeight() <= 0) return Float.NaN;
             int[] at = mBarOnScreenAt;

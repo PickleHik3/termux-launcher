@@ -367,6 +367,8 @@ public final class TerminalCommandPaletteController
     private String mCrumb = "";
     /** What the palette asks of the place it opens over; does nothing until the activity installs one. */
     @NonNull private CommandPaletteTrmxHost mTrmxHost = CommandPaletteTrmxHost.NONE;
+    /** Where the Dock's top row ends: the Trmx host's, when it knows. */
+    @NonNull private CommandPaletteTopRow mTopRow = CommandPaletteTopRow.NONE;
     /** The palette raised its keyboard, which goes down again with the palette. */
     private boolean mRaisedKeyboard;
     /** What a door typed already, put in once the palette opens. */
@@ -427,6 +429,7 @@ public final class TerminalCommandPaletteController
     /** Installs what the palette asks of the place it opens over; null puts back the no-op. */
     public void setTrmxHost(@Nullable CommandPaletteTrmxHost host) {
         mTrmxHost = host == null ? CommandPaletteTrmxHost.NONE : host;
+        mTopRow = host instanceof CommandPaletteTopRow ? (CommandPaletteTopRow) host : CommandPaletteTopRow.NONE;
     }
 
     /**
@@ -1163,7 +1166,7 @@ public final class TerminalCommandPaletteController
                 | androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top;
         mHost.getLocationInWindow(mLocation);
         float underStatus = Math.max(0f, inset - mLocation[1]);
-        float topBar = mTrmxHost.topBarBottomOnScreen();
+        float topBar = mTopRow.topRowBottomOnScreen();
         if (!Float.isNaN(topBar)) {
             mHost.getLocationOnScreen(mLocation);
             topBar -= mLocation[1];

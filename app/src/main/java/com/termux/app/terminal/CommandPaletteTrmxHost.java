@@ -58,14 +58,6 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
         return false;
     }
 
-    /**
-     * The bottom of the Dock's top row on screen (the top bar standing under Android's status
-     * bar), px; NaN while it is not shown. The palette never rises into it.
-     */
-    default float topBarBottomOnScreen() {
-        return Float.NaN;
-    }
-
     /** Whether the bar holds the palette in its own glass (a row does; a rail does not). */
     default boolean barHoldsPalette() {
         return false;
