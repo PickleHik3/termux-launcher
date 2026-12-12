@@ -112,6 +112,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
         default void keepScreenOn(boolean on) {}
+        /**
+         * The activity window asks for the display's fastest refresh ({@code on}) while a Linux
+         * window animates, and lets the system choose again ({@link LinuxRefreshVote}).
+         */
+        default void wantTopRefresh(boolean on) {}
     }
 
     /** What promoting a window to its own layer asks of the activity ({@link LinuxLayerSwap}). */
@@ -351,6 +356,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 Trace.setCounter("Wl.texFrames:" + id, ++texFrames);
             }
             LinuxWindowsController.this.layer.onTextureFrame(id);
+            refresh.onFrame();
         }
     }
 
@@ -395,6 +401,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private final LinuxClipboardBridge clipboard;
     /** The screen stays on while a window that holds an idle inhibitor is in front. */
     private final LinuxIdleInhibit idle;
+    /** The fastest refresh while a window's frames flow. */
+    private final LinuxRefreshVote refresh;
     private final int[] dialogFrame = new int[4];
     private final int[] fixedFrame = new int[4];
     /** The page in front, as the wall last told ({@link #setFrontPage}). */
@@ -737,6 +745,11 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         page.slot().addOnLayoutChangeListener(slotWatcher);
         this.clipboard = new LinuxClipboardBridge(context, this::sendClipboardText);
         this.idle = new LinuxIdleInhibit(on -> host.keepScreenOn(on));
+        this.refresh = new LinuxRefreshVote(host::wantTopRefresh, new LinuxRefreshVote.Clock() {
+            @Override public long nowMs() { return SystemClock.uptimeMillis(); }
+            @Override public void postDelayed(@NonNull Runnable r, long delayMs) { main.postDelayed(r, delayMs); }
+            @Override public void cancel(@NonNull Runnable r) { main.removeCallbacks(r); }
+        });
         attention.setListener(id -> {
             rebuildChips();
             host.attentionChanged();
@@ -798,6 +811,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (fullscreen.gone(fullscreen.fullscreenId())) hideReveal();
         applyTextField(textFields.dropped());
         idle.clear();
+        refresh.stop();
         for (int i = forceCloseDue.size() - 1; i >= 0; i--) main.removeCallbacks(forceCloseDue.valueAt(i));
         forceCloseDue.clear();
         attention.retain(java.util.Collections.emptySet());
@@ -1216,6 +1230,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (fullscreen.gone(fullscreen.fullscreenId())) hideReveal();
         applyTextField(textFields.dropped());
         idle.clear();
+        refresh.stop();
         dropPanes();
         for (int i = 0; i < windows.size(); i++) detachViews(windows.valueAt(i));
         windows.clear();

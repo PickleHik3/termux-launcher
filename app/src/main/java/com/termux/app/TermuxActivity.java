@@ -35572,6 +35572,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void keepScreenOn(boolean on) {
                     mScreenOnReasons.set(com.termux.app.window.ScreenOnReasons.LINUX_WINDOW, on);
                 }
+                @Override public void wantTopRefresh(boolean on) {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    int mode = on ? com.termux.app.window.TopRefreshMode.of(getWindowManager().getDefaultDisplay()) : 0;
+                    if (lp.preferredDisplayModeId == mode) return;
+                    lp.preferredDisplayModeId = mode;
+                    getWindow().setAttributes(lp);
+                }
             });
         mLinuxWindows.setLayerStage(new com.termux.app.wayland.LinuxWindowsController.LayerStage() {
             @Override public boolean motionInFlight() {
