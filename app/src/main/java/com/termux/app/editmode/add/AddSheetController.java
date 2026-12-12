@@ -508,11 +508,21 @@ public final class AddSheetController implements EditModeController.AddSheet {
         endCarry();
         mCarried = item;
         carryOrder(mCarryOrder);
-        android.widget.TextView ghost = ghost(view, item);
-        mGhost = ghost;
-        view.addView(ghost);
+        showGhost(view, item);
         view.forwardCarryTo(this::carryEvent);
         carryMove(rawX, rawY);
+    }
+
+    /**
+     * The carried entry's picture goes over the whole of edit mode, not inside the sheet or the
+     * table it came from: it follows the finger out of them and onto its place.
+     */
+    private void showGhost(@NonNull ViewGroup fallback, @NonNull AddItem item) {
+        ViewGroup layer = mHost.layer();
+        ViewGroup parent = layer != null ? layer : fallback;
+        android.widget.TextView ghost = ghost(parent.getContext(), item);
+        mGhost = ghost;
+        parent.addView(ghost);
     }
 
     private void carryEvent(@NonNull MotionEvent event) {
@@ -558,11 +568,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
         if (mCarryTarget != null && mCarryTarget != over) mCarryTarget.carryLeft(item);
         mCarryTarget = over;
         android.widget.TextView ghost = mGhost;
-        WidgetPickerSheetView view = mView;
-        if (ghost == null || view == null) return;
-        // The target shows the entry where it would land; over nothing the sheet's own picture does.
-        ghost.setVisibility(over == null ? View.VISIBLE : View.INVISIBLE);
-        view.getLocationOnScreen(mViewLocation);
+        if (ghost == null || !(ghost.getParent() instanceof View)) return;
+        // The picture stays under the finger all the way; over a target the target also marks
+        // where it would land.
+        ghost.setVisibility(View.VISIBLE);
+        ((View) ghost.getParent()).getLocationOnScreen(mViewLocation);
         ghost.setTranslationX(rawX - mViewLocation[0] - ghost.getWidth() / 2f);
         ghost.setTranslationY(rawY - mViewLocation[1] - ghost.getHeight() / 2f);
     }
@@ -597,8 +607,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     /** The carried entry's picture: its icon and name on a raised pill. */
     @NonNull
-    private android.widget.TextView ghost(@NonNull WidgetPickerSheetView view, @NonNull AddItem item) {
-        Context context = view.getContext();
+    private android.widget.TextView ghost(@NonNull Context context, @NonNull AddItem item) {
         float density = context.getResources().getDisplayMetrics().density;
         android.widget.TextView ghost = new android.widget.TextView(context);
         ghost.setText(item.label);
@@ -853,7 +862,8 @@ public final class AddSheetController implements EditModeController.AddSheet {
         mCarried = item;
         mCarryOrder.clear();
         mCarryOrder.add(target);
-        // No picture of the shelf's own: over the board the Dock shows the entry where it would land.
+        // Its picture follows the finger out of the table; over the board the Dock marks where it would land.
+        showGhost(frame, item);
         frame.forwardCarryTo(this::carryEvent);
         carryMove(rawX, rawY);
     }

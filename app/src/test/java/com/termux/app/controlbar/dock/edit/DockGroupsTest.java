@@ -133,16 +133,54 @@ public class DockGroupsTest {
     }
 
     @Test
-    public void anItemMovedOffThePlateLeavesTheGroupAndOneMovedOnJoinsIt() {
+    public void anItemMovedAwayLeavesTheGroupAndOneLeftAloneEndsIt() {
         DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 1, 0)));
-        DockGroup group = rows(grouped).get(0).trim(0).groups().get(0);
-        // Tab leaves for cell 5: the plate stays where it is and holds only Esc.
+        // Tab leaves for cell 5, room between: Esc is left alone on the plate, too little to stand.
         DockLayouts left = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, 5 * C, DockEdit.KEEP_LINE));
-        assertEquals(Collections.singletonList(group), rows(left).get(0).trim(0).groups());
-        assertFalse(group.holds(rows(left).get(0).itemAt(0, 0, 5 * C)));
-        // Down comes onto the plate's free cell.
-        DockLayouts joined = ok(DockEdit.move(left, T, spot(0, 7, 0), 0, 0, C, DockEdit.KEEP_LINE));
-        assertTrue(group.holds(rows(joined).get(0).itemAt(0, 0, C)));
+        assertTrue(rows(left).get(0).trim(0).groups().isEmpty());
+    }
+
+    /** The plate follows its items (the developer, 2026-12-12): nudged aside one by one, they take it along. */
+    @Test
+    public void nudgedItemsTakeTheirPlateAlong() {
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("a", 0), key("b", 1)));
+        DockLayouts two = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
+            DockLayout.of(Collections.singletonList(keys)));
+        DockLayouts grouped = ok(DockEdit.group(two, T, spot(0, 0, 0), spot(0, 1, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 2 * C)), rows(grouped).get(0).trim(0).groups());
+        // B one cell right, against the plate's edge: the plate takes it in.
+        DockLayouts bMoved = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, 2 * C, DockEdit.KEEP_LINE));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 3 * C)), rows(bMoved).get(0).trim(0).groups());
+        // Then A: the plate wraps them again, nothing left of it where A stood.
+        DockLayouts aMoved = ok(DockEdit.move(bMoved, T, spot(0, 0, 0), 0, 0, C, DockEdit.KEEP_LINE));
+        assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 2 * C)), rows(aMoved).get(0).trim(0).groups());
+        // Half a cell past the edge, still on it: the same.
+        DockLayouts half = ok(DockEdit.move(aMoved, T, spot(0, 2, 0), 0, 0, 2 * C + C / 2, DockEdit.KEEP_LINE));
+        assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 2 * C + C / 2)), rows(half).get(0).trim(0).groups());
+    }
+
+    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it (review P3). */
+    @Test
+    public void aNudgedItemDoesNotDrawALooseItemOntoItsPlate() {
+        // Two lines: a and b grouped on line 0, cells 0 and 1; z loose under a.
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("a", 0), key("b", 1),
+            key("z", 0).withLine(1))).withLines(2);
+        DockLayouts two = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
+            DockLayout.of(Collections.singletonList(keys)));
+        DockLayouts grouped = ok(DockEdit.group(two, T, spot(0, 0, 0), spot(0, 1, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 2 * C)), rows(grouped).get(0).trim(0).groups());
+        // b dropped under itself, against the plate's bottom edge: the plate would have to grow over z.
+        DockLayouts moved = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, C, 1));
+        DockItem z = rows(moved).get(0).itemAt(0, 1, 0);
+        assertEquals("z", z.button().tap().value());
+        for (DockGroup group : rows(moved).get(0).trim(0).groups()) assertFalse("z stays loose", group.holds(z));
+    }
+
+    /** A plate is made as tight as what it holds: the free cells drawn past them are left out. */
+    @Test
+    public void aGroupIsMadeAsTightAsItsItems() {
+        DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), spot(0, 6, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 4 * C)), rows(grouped).get(0).trim(0).groups());
     }
 
     @Test
@@ -189,7 +227,7 @@ public class DockGroupsTest {
         assertTrue(rows(moved).get(0).isEmpty());
         DockRow band = rows(moved).get(1);
         assertEquals(2, band.lines());
-        assertEquals(Collections.singletonList(new DockGroup(0, 4 * C, 2, 2 * C)), band.trim(0).groups());
+        assertEquals(Collections.singletonList(new DockGroup(0, 4 * C, 2, C)), band.trim(0).groups());
         assertEquals("a", band.itemAt(0, 0, 4 * C).button().tap().value());
         assertEquals("b", band.itemAt(0, 1, 4 * C).button().tap().value());
     }
@@ -279,8 +317,8 @@ public class DockGroupsTest {
         // once both leave. The rule is the one that makes a group: too little to make is too little to keep.
         DockLayouts grouped = ok(DockEdit.group(base(), T, spot(0, 0, 0), endOf(0, 1, 0)));
         assertEquals(1, rows(grouped).get(0).trim(0).groups().size());
-        assertEquals("one key on a plate wider than a standard item", 1,
-            rows(ok(DockEdit.remove(grouped, T, spot(0, 1, 0)))).get(0).trim(0).groups().size());
+        assertTrue("one key left: the plate wraps it alone, too little to stand",
+            rows(ok(DockEdit.remove(grouped, T, spot(0, 1, 0)))).get(0).trim(0).groups().isEmpty());
         DockLayouts oneOff = ok(DockEdit.move(grouped, T, spot(0, 0, 0), 0, 0, 5 * C));
         assertTrue("both moved off", rows(ok(DockEdit.move(oneOff, T, spot(0, 1, 0), 0, 0, 8 * C)))
             .get(0).trim(0).groups().isEmpty());

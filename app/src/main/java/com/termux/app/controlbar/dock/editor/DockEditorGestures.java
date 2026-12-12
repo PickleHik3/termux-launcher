@@ -342,9 +342,9 @@ public final class DockEditorGestures {
      */
     public boolean onGrip(@NonNull Geometry geometry, float x, float y) {
         if (!mGrip || geometry.isEmpty()) return false;
-        float top = geometry.card.top;
+        float top = geometry.dock.top;
         return y >= top - mHandleHitPx / 2f && y <= top + mHandleHitPx / 6f
-            && Math.abs(x - geometry.card.centerX()) <= mHandleHitPx;
+            && Math.abs(x - geometry.dock.centerX()) <= mHandleHitPx;
     }
 
     /**
@@ -423,6 +423,16 @@ public final class DockEditorGestures {
             default:
                 return Drag.NONE;
         }
+    }
+
+    /**
+     * What a hold that fired on {@code target} lifts: an empty cell its row, to move among the
+     * Dock's rows or into the top row's place (the developer, 2026-12-12); anything else nothing
+     * here (an item's hold is its own carry).
+     */
+    @NonNull
+    public static Drag heldDragOf(@NonNull Target target) {
+        return target.kind == Kind.EMPTY_CELL && target.row >= 0 ? Drag.MOVE_ROW : Drag.NONE;
     }
 
     /** Where a press on an item stands between its first touch and a carry. */

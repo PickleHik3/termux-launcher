@@ -245,7 +245,7 @@ final class WorkspaceCapsuleDrawer {
         text.setColor(colour);
         text.getFontMetrics(mMetrics);
         float baseline = cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f;
-        canvas.drawText(label, cell.centerX() - text.measureText(label) / 2f, baseline, text);
+        canvas.drawText(label, cell.centerX() - mKit.measure.width(label, text.getTextSize(), text.getTypeface()) / 2f, baseline, text);
     }
 
     /** A Workspace's state (#488) on its number: as on a pip, on the cell's centred disc. */

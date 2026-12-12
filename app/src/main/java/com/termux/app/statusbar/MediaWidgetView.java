@@ -157,9 +157,26 @@ public final class MediaWidgetView extends View {
         else drawFull(canvas, state);
     }
 
+    /** The full form's layout, kept until the width or the bar's end room changes: a progress tick makes none. */
+    @NonNull
+    private MediaWidgetLayout.Full fullLayout() {
+        float density = getResources().getDisplayMetrics().density;
+        if (mFullLayout == null || mFullWidth != getWidth() || mFullBarEnd != mBarEndRoomPx || mFullDensity != density) {
+            mFullLayout = MediaWidgetLayout.full(getWidth(), mBarEndRoomPx, density);
+            mFullWidth = getWidth();
+            mFullBarEnd = mBarEndRoomPx;
+            mFullDensity = density;
+        }
+        return mFullLayout;
+    }
+
+    @Nullable private MediaWidgetLayout.Full mFullLayout;
+    private int mFullWidth;
+    private int mFullBarEnd;
+    private float mFullDensity;
+
     private void drawFull(Canvas canvas, @NonNull TopPaneMediaState state) {
-        MediaWidgetLayout.Full layout = MediaWidgetLayout.full(getWidth(), mBarEndRoomPx,
-            getResources().getDisplayMetrics().density);
+        MediaWidgetLayout.Full layout = fullLayout();
         float art = dp(MediaWidgetLayout.ART_DP);
         float top = (getHeight() - art) / 2f;
         if (layout.showsArt) {
@@ -325,6 +342,15 @@ public final class MediaWidgetView extends View {
         drawSingleLine(canvas, text, left, baseline, width, textSize, typeface, color, alpha);
     }
 
+    /** The title and artist as the platform cuts them, kept: a progress tick's redraw cuts none again. */
+    private final com.termux.app.controlbar.FittedWords.Ellipsized mCuts =
+        new com.termux.app.controlbar.FittedWords.Ellipsized(8);
+
+    @androidx.annotation.VisibleForTesting
+    int cutsMadeForTest() {
+        return mCuts.made();
+    }
+
     private void drawSingleLine(Canvas canvas, String text, float left, float baseline, float width,
                                 float textSize, Typeface typeface, int color, int alpha) {
         if (text.isEmpty() || width <= 0f) return;
@@ -332,8 +358,8 @@ public final class MediaWidgetView extends View {
         mTextPaint.setTextSize(textSize);
         mTextPaint.setColor(color);
         mTextPaint.setAlpha(alpha);
-        CharSequence clipped = TextUtils.ellipsize(text, mTextPaint, width, TextUtils.TruncateAt.END);
-        canvas.drawText(clipped, 0, clipped.length(), left, baseline, mTextPaint);
+        String clipped = mCuts.cut(mTextPaint, text, width, TextUtils.TruncateAt.END);
+        canvas.drawText(clipped, left, baseline, mTextPaint);
     }
 
     @Override

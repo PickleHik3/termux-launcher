@@ -1,6 +1,7 @@
 package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.Objects;
 
@@ -8,6 +9,7 @@ import java.util.Objects;
  * A group: a rectangle of cells on one page of a {@link DockRow}, drawn as one plate under whatever
  * stands in it. It holds nothing itself: an item belongs to the group whose cells it stands in, so
  * moving an item off the plate takes it out, and moving the plate carries all that stands on it.
+ * The plate wraps what stands on it and no more ({@link #wrapping}): it follows its items.
  * Lines and cells are 0-based. Immutable; whether it fits the row is {@link DockLimits}'s to say.
  */
 public final class DockGroup {
@@ -78,6 +80,14 @@ public final class DockGroup {
             && item.first() < end() && item.end() > mFirst;
     }
 
+    /** Whether {@code item} stands against the plate's edge, side by side or one over the other, sharing no cell. */
+    public boolean borders(@NonNull DockItem item) {
+        boolean linesMeet = item.line() < bottom() && item.line() + item.height() > mLine;
+        boolean cellsMeet = item.first() < end() && item.end() > mFirst;
+        return (linesMeet && (item.end() == mFirst || item.first() == end()))
+            || (cellsMeet && (item.line() + item.height() == mLine || item.line() == bottom()));
+    }
+
     /** Whether the two share a cell. */
     public boolean overlaps(@NonNull DockGroup other) {
         return mLine < other.bottom() && other.mLine < bottom() && mFirst < other.end() && other.mFirst < end();
@@ -95,6 +105,21 @@ public final class DockGroup {
         int first = Math.min(mFirst, item.first());
         return new DockGroup(line, first, Math.max(bottom(), item.line() + item.height()) - line,
             Math.max(end(), item.end()) - first);
+    }
+
+    /**
+     * The plate as tight as what stands wholly on it in {@code items}: the smallest group holding
+     * them, or null when nothing does. Free cells between them stay inside; none past them do.
+     */
+    @Nullable
+    public DockGroup wrapping(@NonNull java.util.List<DockItem> items) {
+        DockGroup wrapped = null;
+        for (DockItem item : items) {
+            if (!holds(item)) continue;
+            wrapped = wrapped == null ? new DockGroup(item.line(), item.first(), item.height(), item.width())
+                : wrapped.grownOver(item);
+        }
+        return wrapped;
     }
 
     /** This group moved to {@code line} and {@code first}. */

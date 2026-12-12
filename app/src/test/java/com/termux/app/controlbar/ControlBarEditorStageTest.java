@@ -126,6 +126,7 @@ public class ControlBarEditorStageTest {
 
     /** A picture of Home's board for a look: the top row first, then the Dock's rows (build/reports/status-items). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void pictureOfTheBoardWithItsTopRow() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(shipped.of(DockLayoutKind.HOME),
@@ -140,12 +141,100 @@ public class ControlBarEditorStageTest {
                 Math.max(1, view.getHeight()), android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
             canvas.drawColor(0xFF20242C);
+            // A software canvas ignores the outline the glass is cut to: the picture cuts to it itself.
+            int save = canvas.save();
+            canvas.clipPath(outlinePath());
+            canvas.drawColor(0xFF3A4150);
             view.draw(canvas);
+            canvas.restoreToCount(save);
             java.io.File dir = new java.io.File("build/reports/status-items");
             dir.mkdirs();
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(
                 new java.io.File(dir, empty ? "board-empty-top.png" : "board-top.png"))) {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+            }
+            stage.clear();
+            stage.setBoard(false);
+        }
+    }
+
+    /** The bar's outline as a path: the card the glass is cut to. */
+    @NonNull
+    private android.graphics.Path outlinePath() {
+        android.graphics.Outline outline = new android.graphics.Outline();
+        view.getOutlineProvider().getOutline(view, outline);
+        android.graphics.Path path = new android.graphics.Path();
+        android.graphics.Rect rect = new android.graphics.Rect();
+        if (outline.getRect(rect)) {
+            float r = outline.getRadius();
+            path.addRoundRect(new RectF(rect), r, r, android.graphics.Path.Direction.CW);
+            return path;
+        }
+        try {
+            java.lang.reflect.Field field = android.graphics.Outline.class.getDeclaredField("mPath");
+            field.setAccessible(true);
+            android.graphics.Path kept = (android.graphics.Path) field.get(outline);
+            if (kept != null) path.set(kept);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+        return path;
+    }
+
+    /**
+     * On the board the top row stands apart from the Dock's own rows, one row's height of clear
+     * room between, as the top bar stands apart in use: an empty one the editor's dashed outline
+     * (the card starts under the room), one that holds something the top bar's capsule.
+     */
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void theBoardStandsItsTopRowApartFromTheDock() {
+        boardStandsItsTopRowApart(true);
+    }
+
+    /**
+     * Before Android 13 a clip of two shapes does not cut (review P2): a top row holding something
+     * stands under one card that runs over the room between, so nothing of it is cut away.
+     */
+    @Config(sdk = Build.VERSION_CODES.S)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void beforeAndroid13TheBoardsFilledTopRowSharesTheDocksCard() {
+        boardStandsItsTopRowApart(false);
+    }
+
+    private void boardStandsItsTopRowApart(boolean twoShapes) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        for (boolean empty : new boolean[] {true, false}) {
+            DockLayout shown = empty ? com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped.of(DockLayoutKind.HOME))
+                : com.termux.app.controlbar.dock.StatusItems.withTop(shipped.of(DockLayoutKind.HOME),
+                    java.util.Collections.singletonList(DockItem.block(DockBlock.CLOCK, 8 * C, 2 * C)));
+            front(Place.home(0), DockLayouts.linked(shown, DockLayoutDefaults.terminal()));
+            stage.setBoard(true);
+            stage.show(DockLayoutKind.HOME, false, 0);
+            lay();
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry geometry = stage.geometry();
+            assertFalse(geometry.isEmpty());
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row top = geometry.rows.get(0);
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row first = geometry.rows.get(1);
+            assertEquals("a row's height of room between", DockBands.STANDARD_DP * density,
+                geometry.dock.top - top.bounds.bottom, 1.5f);
+            assertEquals("the Dock's own padding over its first row", ControlBarPlacement.PAD_DP * density,
+                first.bounds.top - geometry.dock.top, 1.5f);
+            android.graphics.RectF cut = new android.graphics.RectF();
+            outlinePath().computeBounds(cut, true);
+            float topInView = top.bounds.top - geometry.card.top + view.contentTopPx();
+            android.graphics.Path clip = outlinePath();
+            android.graphics.Region region = new android.graphics.Region();
+            region.setPath(clip, new android.graphics.Region(-10000, -10000, 10000, 10000));
+            float gapInView = (top.bounds.bottom + geometry.dock.top) / 2f - geometry.card.top + view.contentTopPx();
+            int middle = Math.round(view.getWidth() / 2f);
+            if (empty) {
+                assertTrue("the glass starts under the room", cut.top >= topInView + top.bounds.height());
+            } else {
+                if (twoShapes) assertEquals("the top row wears its capsule", topInView, cut.top, 1.5f);
+                else assertTrue("the top row's items stand under the card", cut.top <= topInView);
+                assertEquals(twoShapes ? "the room between is clear" : "one card runs over the room between",
+                    !twoShapes, region.contains(middle, Math.round(gapInView)));
             }
             stage.clear();
             stage.setBoard(false);

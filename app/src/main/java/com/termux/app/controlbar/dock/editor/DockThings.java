@@ -302,8 +302,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return this;
         });
         DockEditorController controller = new DockEditorController(host);
-        // A tap on an empty cell, and the Dock card's Add, open the one Add sheet on the Dock.
-        // A hold on an empty cell, and the Dock card's Add, open quick add's menu.
+        // A tap on an empty cell aims the table at it; a hold on one lifts its row.
         mController = controller;
         mPushed = Collections.emptyList();
         mSelectionWaitsOn = null;
@@ -504,6 +503,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return first == null ? null : groupThing(first);
         }
         if (target.kind != Kind.ITEM || target.item == null) return null;
+        if (mArranging && !controller.answersAlone(target.item.spot)) {
+            // A grouped item is its group's until the group's Edit opens it: a tap selects the group, a hold carries it.
+            DockEdit.Spot first = groupFirst(controller, target.item.spot.row, target.item.spot.line, target.item.spot.first);
+            if (first != null) return groupThing(first);
+        }
         return itemThing(target.item.spot);
     }
 
@@ -1619,7 +1623,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             overlay.clearHold();
             return false;
         }
-        overlay.setHold(item.label, x, y, place);
+        overlay.setHold(place);
         return true;
     }
 

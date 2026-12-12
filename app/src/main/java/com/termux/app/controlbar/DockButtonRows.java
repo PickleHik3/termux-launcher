@@ -157,13 +157,31 @@ public final class DockButtonRows {
                 List<Float> heights = typing ? mGridTypingDp : mGridDownDp;
                 float rows = 0f;
                 for (int i = 0; i < heights.size(); i++) rows += heights.get(i);
-                // Staged as the editor's board, the card keeps its page line under the rows.
-                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard ? STAGE_LINE_DP : 0f);
+                // Staged as the editor's board, the card keeps its page line under the rows, and the
+                // top row stands apart above the Dock's own (splitsTop).
+                return 2 * ControlBarPlacement.PAD_DP + rows + (mBoard ? STAGE_LINE_DP : 0f)
+                    + (splitsTop(typing) ? TOP_APART_DP : 0f);
             }
             default:
                 throw new IllegalStateException();
         }
     }
+
+    /**
+     * Whether the board stands its top row apart, over the Dock's own rows with
+     * {@link #TOP_APART_DP} between them, as the top bar stands apart from the Dock in use: the
+     * board's first row is the layout's top row.
+     */
+    public boolean splitsTop(boolean typing) {
+        List<DockRow> rows = typing ? mGridTyping : mGridDown;
+        return mBoard && !rows.isEmpty() && rows.get(0).isTop();
+    }
+
+    /**
+     * The room between the board's top row and the Dock's own rows, dp: one row's height of
+     * space, and the Dock card's own padding over its first row.
+     */
+    public static final float TOP_APART_DP = DockBands.STANDARD_DP + ControlBarPlacement.PAD_DP;
 
     /** The layout's rows shown while {@code typing}, top to bottom; empty for an empty Dock. */
     @NonNull

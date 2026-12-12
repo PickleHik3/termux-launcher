@@ -29,9 +29,9 @@ no motion, as cards and tabs do. A placed item flashes once. Nothing repaints at
 
 | Door before | After |
 |---|---|
-| Dock card's grid glyph and "Arrange items" row; a tap on a Dock item | The Layout tab |
+| Dock card's grid glyph and "Arrange items" row; a tap on a Dock item; a tap on the Dock itself (2026-12-12) | The Layout tab |
 | Settings › "Arrange the Dock" (renamed "Dock layout"), setup wizard, "extra keys moved" card, Home pill's Edit keys, `extrakeys.edit` | The Dock card on its Layout tab, through one method |
-| Dock card's "+" and a hold on an empty cell (the glass quick menu) | Deleted. A tap on an empty cell aims the table at it |
+| Dock card's "+" and a hold on an empty cell (the glass quick menu) | Deleted. A tap on an empty cell aims the table at it; a hold on one lifts its row (2026-12-12) |
 | Top bar Add › Dock section | Deleted. Add stays in the bar without it |
 | The Button card's separate action sheet | A sub-page in the sheet |
 | The Arrange pose, its head and shelf column | Deleted |
@@ -67,12 +67,24 @@ No row dividers, one even spacing. The sheet's solid colour runs under the syste
 The miniature's Dock shows only rows that hold something (the cause of the thick Dock is read
 from code, not verified on a phone). The Status card leaves the strip.
 
+## The board (2026-12-12)
+
+On the Layout tab the board stands the top row apart from the Dock, a row's height between: a
+dashed outline while the top row is empty, its own glass capsule once it holds something. A hold
+on an empty cell of any row, the top row included, lifts that row; the finger carries it to
+another row's place (onto the top row's or from it, as a row move allows). A button carried from
+the table or the Add sheet keeps its picture under the finger all the way to its cells.
+
 ## Groups and dividers
 
 A group is any rectangle of cells, across rows: press Group, drag across cells; the tool ends
-after one drag. Holding the plate moves the group with all in it; holding an item moves it alone,
-and off the plate it leaves the group. Tap the plate, then Ungroup. A group's rows must show
-together. A divider sits on the line between two cells and takes no cell: press Divider, tap the
+after one drag. The plate wraps its items and no more, and follows them: an item nudged onto its
+edge takes the plate along, one moved away with room between leaves the group, and a group left
+with too little ends. A tap on the plate or any item on it selects the group, a hold carries it
+with all on it. The group's card offers Edit (its items answer taps and holds one by one until
+something outside it is selected) and Delete (the plate goes, the items stay). Revised
+2026-12-12, after a plate nudged off its items could be neither moved nor removed. A group's rows
+must show together. A divider sits on the line between two cells and takes no cell: press Divider, tap the
 line; a tap with the tool on a divider removes it; the tool stays on until tapped again. A saved
 pill loads as a one-row group.
 
