@@ -988,7 +988,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.x11.DisplayInputSettings displayInput() {
         if (mDisplayInput == null) {
-            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, () -> mPlaceLayoutStore);
+            mDisplayInput = new com.termux.app.x11.DisplayInputSettings(this, this::placeLayoutStore);
         }
         return mDisplayInput;
     }
@@ -2544,7 +2544,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int effectiveStatusBarBlurRadiusDp() {
-            return mStatusBar.getEffectiveStatusBarBlurRadius();
+            return statusBarBlurRadiusDp();
         }
 
         @NonNull @Override public ChromeSpec buildChromeSpec() {
@@ -8308,7 +8308,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.look.TrmxSurface.SHEETS, trmxLooks()).blurDp);
         }
         int radiusDp = getEffectiveExtraKeysBlurRadius();
-        return radiusDp > 0 ? radiusDp : mStatusBar.getEffectiveStatusBarBlurRadius();
+        return radiusDp > 0 ? radiusDp : statusBarBlurRadiusDp();
+    }
+
+    /**
+     * The blur of the strip behind Android's status bar and of the window bar: the Dock's glass as
+     * the Look dresses it, which the status bar at the top wears too, so a Look pick reaches them
+     * with the rest of the Dock's material. None without a wallpaper to sample.
+     */
+    private int statusBarBlurRadiusDp() {
+        if (mPreferences == null || !wallpaperSampleable()) return 0;
+        return Math.max(0, dockWorn().blurDp);
     }
 
     /**
@@ -29532,6 +29542,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * beads (the dock's effect, the slab's cut, the Search field's well, the frame's cut).
      */
     private final class DockControllerHost implements com.termux.app.dock.DockController.Host {
+        @Override public int dockOpacityPercent() {
+            return TermuxActivity.this.dockOpacityPercent();
+        }
+
 
         @NonNull @Override public StackRenderer stackRenderer() {
             return mStackRenderer;

@@ -46,6 +46,15 @@ public final class DockController {
 
     /** What only the activity gives the dock. */
     public interface Host {
+        /**
+         * The Dock material's opacity, percent: the stored Dock value here; the activity answers
+         * with the Dock's glass as the Look dresses it, so a Look pick reaches the plank.
+         */
+        default int dockOpacityPercent() {
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = preferences();
+            return prefs == null ? 100 : prefs.getAppBarOpacity(stackLookPage());
+        }
+
         /** The bottom stack's one writer of transforms, which the plank's slab goes to. */
         @NonNull com.termux.app.StackRenderer stackRenderer();
 

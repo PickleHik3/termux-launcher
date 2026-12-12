@@ -74,7 +74,7 @@ final class DockSurface {
     /** What the dock material's tint covers of the frost under it, 0..1. */
     float dockGlassCover() {
         if (mHost.preferences() == null) return 0f;
-        return mHost.preferences().getAppBarOpacity(mHost.stackLookPage()) / 100f;
+        return mHost.dockOpacityPercent() / 100f;
     }
 
     // ------------------------------------------------------------------ Shape
@@ -476,8 +476,7 @@ final class DockSurface {
         @NonNull List<com.termux.app.place.ChromeShape.PieceId> pieces,
         @NonNull PlaceLayout layout
     ) {
-        float opacity = mHost.preferences() == null ? 1f
-            : mHost.preferences().getAppBarOpacity(mHost.stackLookPage()) / 100f;
+        float opacity = mHost.preferences() == null ? 1f : mHost.dockOpacityPercent() / 100f;
         // Floating's card radius is Corners, clamped to half of the sheet being glazed. Under
         // Docked the sheet carries no radius of its own: its glass view clips to its slice of
         // the frame below, and the frost beneath it stays square.
