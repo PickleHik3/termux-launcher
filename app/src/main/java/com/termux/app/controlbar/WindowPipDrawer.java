@@ -7,6 +7,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.terminal.WindowStateMark;
@@ -132,6 +133,27 @@ final class WindowPipDrawer {
             if (PaneMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
+    }
+
+    /**
+     * What a tab for a window named {@code label} takes along a band {@code bandPx} across: its
+     * picture's square, the gap, its words whole and the room after them, as {@link #draw} lays a
+     * tab out. Measured on a change of the marks, never per draw.
+     */
+    float tabWantPx(@Nullable String label, float bandPx) {
+        float density = mKit.density;
+        float height = PageSegments.heightPx(bandPx, density);
+        WindowPips.disc(0f, height, 0f, height, density, mEdges);
+        if (label == null || label.isEmpty()) return 0f;
+        Paint text = mKit.text;
+        float size = text.getTextSize();
+        android.graphics.Typeface face = text.getTypeface();
+        text.setTypeface(mKit.labelFace);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.8f);
+        float words = (float) Math.ceil(text.measureText(label));
+        text.setTypeface(face);
+        text.setTextSize(size);
+        return mEdges[2] + (LABEL_GAP_DP + LABEL_END_DP) * density + words;
     }
 
     /** Between a tab's picture and its words, and after the words, dp. */

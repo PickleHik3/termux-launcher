@@ -129,4 +129,30 @@ public class WindowPipsTest {
         WindowPips.lit(0f, 90f * d, 0f, 26f * d, d, out);
         org.junit.Assert.assertTrue("the tab", out[2] - out[0] > 2f * (out[3] - out[1]));
     }
+
+    @Test
+    public void aTabWrapsItsNameBetweenItsLeastAndItsMost() {
+        float d = 2f;
+        float[] out = new float[3];
+        WindowPips.hugTabsPx(new float[] {30f * d, 60f * d, 200f * d}, 3, 1000f * d, 2f * d, d, out);
+        org.junit.Assert.assertEquals("a short name keeps the least tab", WindowPips.TAB_LEAST_DP * d, out[0], 0.01f);
+        org.junit.Assert.assertEquals("a name that fits is wrapped", 60f * d, out[1], 0.01f);
+        org.junit.Assert.assertEquals("a long name stops at the most", WindowPips.TAB_NAME_MOST_DP * d, out[2], 0.01f);
+    }
+
+    @Test
+    public void theTabsMostIsAFifthUnderTheWidestShare() {
+        org.junit.Assert.assertEquals(WindowPips.TAB_MOST_DP * 0.8f, WindowPips.TAB_NAME_MOST_DP, 0.5f);
+    }
+
+    @Test
+    public void tooLittleRoomCutsTheWidestTabsFirst() {
+        float d = 1f;
+        float[] out = new float[3];
+        // 50 + 80 + 80 = 210 wanted, 170 + two gaps of 5 = 180 of room.
+        WindowPips.hugTabsPx(new float[] {50f, 80f, 80f}, 3, 180f, 5f, d, out);
+        org.junit.Assert.assertEquals("the short one stays whole", 50f, out[0], 0.01f);
+        org.junit.Assert.assertEquals(60f, out[1], 0.01f);
+        org.junit.Assert.assertEquals(60f, out[2], 0.01f);
+    }
 }

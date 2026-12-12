@@ -1087,9 +1087,9 @@ final class ReadingDrawer {
                 if (m == mNeedWhole.length) growNeeds();
                 mNeedWhole[m] = mNeedPair[0];
                 mNeedBare[m] = mNeedPair[1];
-                mNeedCell[m] = cell.rect.width();
+                mNeedCell[m] = cell.drawn.width();
                 m++;
-                height = Math.min(height, heightScale(cell.rect));
+                height = Math.min(height, heightScale(cell.drawn));
             }
             GlyphLineFit.Line shared = first.line;
             GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, leastScale(), shared);

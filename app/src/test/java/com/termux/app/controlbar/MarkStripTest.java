@@ -63,4 +63,33 @@ public class MarkStripTest {
         assertEquals(16f, strip.cellCentre(0), DELTA);
         assertEquals(50f, strip.cellCentre(1), DELTA);
     }
+
+    @Test
+    public void cellsOfTheirOwnWidthsPackOneGapApart() {
+        MarkStrip strip = new MarkStrip(new float[] {50f, 70f, 44f}, 2f, 300f);
+        assertEquals(0f, strip.cellStart(0), DELTA);
+        assertEquals(52f, strip.cellStart(1), DELTA);
+        assertEquals(122f, strip.cellEnd(1), DELTA);
+        assertEquals(168f, strip.packedLength(), DELTA);
+        assertEquals("the narrowest", 44f, strip.cellWidth(), DELTA);
+        assertEquals(87f, strip.cellCentre(1), DELTA);
+    }
+
+    @Test
+    public void cellsOfTheirOwnWidthsShrinkAlikeWhenTheyDoNotFit() {
+        MarkStrip strip = new MarkStrip(new float[] {100f, 50f}, 2f, 77f);
+        assertEquals(77f, strip.packedLength(), DELTA);
+        assertEquals(50f, strip.cellEnd(0), DELTA);
+        assertEquals(25f, strip.cellEnd(1) - strip.cellStart(1), DELTA);
+    }
+
+    @Test
+    public void aFingerFindsTheMarkOfItsOwnWidth() {
+        MarkStrip strip = new MarkStrip(new float[] {20f, 80f, 20f}, 4f, 300f);
+        assertEquals(0, strip.indexAt(21f));
+        assertEquals(1, strip.indexAt(23f));
+        assertEquals(1, strip.indexAt(105f));
+        assertEquals(2, strip.indexAt(107f));
+        assertEquals(2, strip.nearestIndex(500f));
+    }
 }

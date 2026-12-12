@@ -20,7 +20,13 @@ final class StatusItemCells {
     /** One item and where it stands. */
     static final class Cell {
         @NonNull DockBlock block = DockBlock.CPU;
+        /** The item's cells: what a touch, the editor's ring and the popover read. */
         @NonNull final RectF rect = new RectF();
+        /**
+         * Where the item draws: its cells, kept clear of a group plate's round end where it stands at
+         * the plate's start or end ({@link #padOnPlates}).
+         */
+        @NonNull final RectF drawn = new RectF();
         /** The item's width in dp and its height in lines, which pick its form ({@link DockItemForm}). */
         float widthDp;
         int lines = 1;
@@ -53,6 +59,7 @@ final class StatusItemCells {
         Cell cell = mCells.get(mCount++);
         cell.block = block;
         cell.rect.set(left, top, right, bottom);
+        cell.drawn.set(cell.rect);
         cell.widthDp = 0f;
         cell.lines = 1;
     }
@@ -65,6 +72,35 @@ final class StatusItemCells {
         cell.widthDp = density <= 0f ? 0f : cell.rect.width() / density;
         cell.lines = Math.max(1, lines);
     }
+
+    /**
+     * The cells from {@code from} on that stand at the start or the end of one of {@code pills}
+     * (from {@code pillsFrom}) draw that far in from the plate's round end ({@link DockPlate#endPadPx}),
+     * the plate's corner as {@link DockButtonDrawer#pillShape} draws it at {@code plateHeightPx}.
+     * Their cells keep the whole span for touch. Runs on placement, after the plates know their corner.
+     */
+    void padOnPlates(int from, @NonNull List<RectF> pills, int pillsFrom, float plateHeightPx) {
+        for (int i = Math.max(0, from); i < mCount; i++) {
+            Cell cell = mCells.get(i);
+            for (int p = Math.max(0, pillsFrom); p < pills.size(); p++) {
+                RectF pill = pills.get(p);
+                if (!pill.contains(cell.rect.centerX(), cell.rect.centerY())) continue;
+                float pad = DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, plateHeightPx, mShape));
+                float left = cell.drawn.left;
+                float right = cell.drawn.right;
+                if (Math.abs(cell.rect.left - pill.left) < EDGE_SLOP_PX) left += pad;
+                if (Math.abs(cell.rect.right - pill.right) < EDGE_SLOP_PX) right -= pad;
+                if (right < left) left = right = (cell.drawn.left + cell.drawn.right) / 2f;
+                cell.drawn.left = left;
+                cell.drawn.right = right;
+                break;
+            }
+        }
+    }
+
+    /** How near a cell's side stands to a plate's end to count as at it, px. */
+    private static final float EDGE_SLOP_PX = 0.5f;
+    @NonNull private final RectF mShape = new RectF();
 
     int count() {
         return mCount;
