@@ -848,14 +848,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Always true: Terl is the only desktop. Kept while the code that still asks is cleared of
-     * its v1 branches; new code does not call it.
-     */
-    public boolean isTerlDesktopEnabled() {
-        return true;
-    }
-
-    /**
      * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WORKSPACES_PLACE}: the stored word,
      * {@code below} for anything unknown.
      */
