@@ -4,6 +4,10 @@ How a test agent reaches each part of the launcher over adb, so a device check s
 checking rather than exploring. Commands use the `ad` tool of the host's android-control skill;
 plain `adb -s <serial>` works the same. Add what you had to find out; fix what turned out wrong.
 
+Sections dated before December 2026 were recorded on the removed wall desktop. Their adb routes,
+Linux app and settings steps still apply; the screens they name (the wall, the Appearance editor,
+the Layout editor, window chips) do not exist now.
+
 ## The app
 
 - Package `com.termux` on the Termux edition (`com.termux.launcher.nix`, `io.vaj.tl` on the
@@ -516,8 +520,7 @@ a Linux app.
 
 ## Terl on the emulator (2026-12-02, tl16b, 1080×2400 at 420 dpi)
 
-- Terl is the boolean `terl_desktop` in `com.termux_preferences.xml` (not `terl.desktop`): add
-  `<boolean name="terl_desktop" value="true" />` before `</map>`, then force-stop. Look keys:
+- Terl is the only desktop; no preference turns it on. Look keys in `com.termux_preferences.xml`:
   `terl.look.id` (Clear `minimal`, Frosted `frost`, Tinted `stock`, Solid `solid`, Liquid `liquid`),
   `terl.look.tint`, `terl.look.corners`.
 - A fresh install shows "Use as your home screen?" (Skip 613,2254), then "Appearance was reset"
