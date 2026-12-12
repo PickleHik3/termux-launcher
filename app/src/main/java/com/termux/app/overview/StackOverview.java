@@ -195,13 +195,34 @@ public final class StackOverview {
 
     /** The control bar the sheet stands clear of; null for none. */
     @Nullable private View mBar;
+    @Nullable private BarRest mBarRest;
+
+    /**
+     * The bar as it stands at rest, from its layout: its bounds still hold the palette while the
+     * palette closes, so Overview opened from the palette read them as a bar most of the screen
+     * tall (and taller than wide, a rail) and showed an empty sheet.
+     */
+    public interface BarRest {
+        /** Whether the bar is a rail on a side, not a row. */
+        boolean rail();
+
+        /** A row's top at rest in the window, px. */
+        int topInWindowPx();
+    }
 
     /**
      * The sheet stands clear of {@code bar}: above it, or beside it when it is a rail (round 2, as
-     * the prototype keeps the bar in sight below Overview).
+     * the prototype keeps the bar in sight below Overview), as {@code rest} says it stands.
      */
-    public void keepBar(@NonNull View bar) {
+    public void keepBar(@NonNull View bar, @NonNull BarRest rest) {
         mBar = bar;
+        mBarRest = rest;
+    }
+
+    /** The bar was laid out again (the keyboard went down, another form): the sheet follows its rest. */
+    public void barMoved() {
+        StackOverviewView view = mView;
+        if (view != null) view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
     }
 
     /**
@@ -220,8 +241,9 @@ public final class StackOverview {
         bar.getLocationInWindow(b);
         host.getLocationInWindow(h);
         int left = b[0] - h[0];
-        int top = b[1] - h[1];
-        if (bar.getHeight() > bar.getWidth()) {
+        BarRest rest = mBarRest;
+        int top = (rest != null ? rest.topInWindowPx() : b[1]) - h[1];
+        if (rest != null ? rest.rail() : bar.getHeight() > bar.getWidth()) {
             // A rail: the side it stands on.
             if (left + bar.getWidth() / 2 < host.getWidth() / 2) room.left = Math.max(0, left + bar.getWidth());
             else room.right = Math.max(0, host.getWidth() - left);

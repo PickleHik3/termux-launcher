@@ -778,6 +778,22 @@ public final class ControlBarLayout {
         return form.isRail() ? bottom : bottom + roomPx(form);
     }
 
+    /** Whether the bar stands as a rail on a side. */
+    public boolean isRail() {
+        return mBar.form().isRail();
+    }
+
+    /**
+     * Where the bar's top stands at the stack's rest, in the window, px ({@link #topAbovePx}): the
+     * palette's growth and a morph under way not counted. What stands clear of the bar (Overview's
+     * sheet) reads this, not the bar's bounds, which hold the palette while it is open or closing.
+     */
+    public int restTopInWindowPx() {
+        int[] at = new int[2];
+        mHost.getLocationInWindow(at);
+        return at[1] + hostBottom() - topAbovePx();
+    }
+
     /**
      * How far the bar's top stands above the screen's bottom on a rest whose stack reserves
      * {@code reservedStackPx} (Home's grid and every wall page end at least this far up): the

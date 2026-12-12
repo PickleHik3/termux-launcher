@@ -36989,6 +36989,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Nullable private com.termux.app.overview.OverviewController mOverview;
+    /** The stack's Overview, which stands clear of the bar's rest; null before the desktop is built. */
+    @Nullable private com.termux.app.overview.StackOverview mStackOverview;
 
     /** What Overview wears, v1's and the stack's alike: a sheet, Global's glass at the sheets' opacity floor (ADR 0031). */
     @NonNull
@@ -40381,7 +40383,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         installControlBar(host, bottomStack);
         // Overview's sheet stands clear of the bar, above it or beside the rail (round 2).
-        if (mControlBar != null) stackOverview.keepBar(mControlBar.view());
+        if (mControlBar != null && mControlBarLayout != null) {
+            final com.termux.app.controlbar.ControlBarLayout barLayout = mControlBarLayout;
+            stackOverview.keepBar(mControlBar.view(),
+                new com.termux.app.overview.StackOverview.BarRest() {
+                    @Override public boolean rail() { return barLayout.isRail(); }
+                    @Override public int topInWindowPx() { return barLayout.restTopInWindowPx(); }
+                });
+        }
+        mStackOverview = stackOverview;
         // The wall was built before the desktop: it drops its Terminal, Display and Assistant
         // cells now, and Home's page dots name Home's pages alone.
         if (mPaneWallController != null) mPaneWallController.refreshPages();
@@ -41360,6 +41370,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void barMoved() {
             // The Assistant's foot stands on the bar's top wherever a layout put it.
             mAssistantRide.apply();
+            // So does an open Overview's sheet.
+            if (mStackOverview != null) mStackOverview.barMoved();
             // So does a grouped A–Z column's.
             placeAzColumnOverBar();
         }
