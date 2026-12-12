@@ -139,9 +139,7 @@ default); the rest take no arguments.
 | `pane.rename` | Rename pane |  |  |
 | `pane.rename_prompt` | Rename pane… | `Ctrl+Alt+R` |  |
 
-¹ Terl desktop only: listed, and run, only with **Terl desktop** on.
-"On" and "off" mean **Multiplexer** on or off; the Terl shortcut column is the leader's table,
-which replaces the Ctrl+Alt one while **Terl desktop** is on.
+¹ Run by a leader chord only. The Terl shortcut column is the leader's table.
 
 Older ids keep working wherever an id is stored (a binding line, an extra key, a Dock button, a
 keyboard swipe, `launcherctl`) and run the action that replaced them: `session.new` runs

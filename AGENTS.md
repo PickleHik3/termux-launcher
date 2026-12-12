@@ -40,10 +40,9 @@ handling, CI matrix). Each edition has its own package and prefix, so name the p
 ## Words
 
 The developer is the maintainer, who uses the launcher daily. **Pong** is their phone and the
-device of record. Every other name (a place, surface, gesture, edition) is in one of the three
-glossaries [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) lists: Shared, Classic (Terl off) and Terl. Look it
-up in the one for the desktop your code path runs under before naming it in code, a commit or a
-string.
+device of record. Every other name (a place, surface, gesture, edition) is in the
+glossary [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) points to. Look it up there before naming it in
+code, a commit or a string.
 
 ## The five ways to hurt yourself
 
@@ -73,7 +72,7 @@ Before calling a change done, say which of these applied:
 - **Keyboard up and down.** The in-app keyboard changes terminal bounds, dock lift, flush-dock
   absorption and which surface the nav strip mirrors.
 - **One pane and many.** Small panes clamp their own radius (`PaneShape.radiusForBounds`).
-- **Inherited and detached.** Every surface property can follow Base or override it; setters
+- **Inherited and detached.** Every surface property can follow Global or hold an own value; setters
   write through the link on purpose (`TermuxAppSharedPreferences` resolves the inheritance).
 - **Reverse states.** A way in needs a way out and a way to see it.
 - **Themes and scheme.** Light, dark, black, Material You, and the launcher's scheme chrome
@@ -161,21 +160,16 @@ as you open and move them", not "tiles like Hyprland". Deeper detail goes in `do
 Raise these if you think they are wrong; do not silently undo them.
 
 - No negative or concave corner radius.
-- The Sessions sidebar is legacy: no Sessions tab in the editor, no dot tab badges.
-- The Appearance editor commits only on Done. Its card sheet is always present at peek, half or
-  full (no ✕); Back above peek collapses to peek, at peek it goes through the unsaved-changes
-  dialog; dirtiness compares the draft against the store. A view's place in Z is its window layer
-  (ground, pages, chrome, sheets, editor, notices, back to front; `WindowLayer`): runtime views
-  join their layer's host through `WindowLayers`, never the window decor or the content view;
-  elevation only draws a shadow and `bringToFront` is not used.
-- The editor collapses the status pane on entry, so a status-pane control draws its own preview.
+- A view's place in Z is its window layer (ground, pages, chrome, sheets, editor, notices, back to
+  front; `WindowLayer`): runtime views join their layer's host through `WindowLayers`, never the
+  window decor or the content view; elevation only draws a shadow and `bringToFront` is not used.
 - A stored `-1` corner radius means "follow the style", resolved only in
   `resolveAutoCornerRadiusDp`. Never give `DEFAULT_APP_LAUNCHER_DOCK_CORNER_RADIUS` or
   `DEFAULT_STATUS_BAR_CORNER_RADIUS` a real number.
 - Shipped defaults are pinned for existing installs (`adoptShippedSurfaceDefaults()`; a store
   holding only `log_level` is a fresh install). The one sanctioned way to drop carried-over
   appearance is the reset number, `AppearanceReset.NUMBER`: a build that raises it puts everything
-  the Appearance editor owns back to a new install's once, on the first start. Raised to 1 for the
+  the appearance settings hold back to a new install's once, on the first start. Raised to 1 for the
   2.0 pre-release, which also carries the one-look model (ADR 0031): that reset deletes every
   per-kind and per-page look key, the sheets' and widgets' looks, surfaces' own values beyond
   Opacity and Blur and the per-page wallpaper dim, converting none. Raised again only on the
