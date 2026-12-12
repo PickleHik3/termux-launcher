@@ -43,8 +43,8 @@ apps in the drawer**, which opens the Linux apps section. See
 Terminal, then the **Windows & panes**, **Status bar**, **Text & display** (the font),
 **Tool colours** and **Clipboard & compatibility** pages. How panes split and tile, the cursor trail
 and the screen effect are set on the editor's Terminal card, and the clock and the readings on its
-Status bar card. **Terminal engine**, on
-Clipboard & compatibility, picks what reads terminal output for panes you open next; see
+Status bar card. **Terminal core**, on
+the Workspace page, picks what reads terminal output for panes you open next; see
 [Terminal engine](Terminal_Kitty_Protocols.md#terminal-engine). See
 [Panes, windows and sessions](Panes_Windows_And_Sessions.md), [Status bar](Status_Bar.md),
 [Terminal fonts](Terminal_Fonts.md) and [Touch, links and clipboard](Touch_Links_And_Clipboard.md).
