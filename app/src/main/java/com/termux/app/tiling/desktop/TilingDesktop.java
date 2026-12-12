@@ -1320,12 +1320,36 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mView.isResizingGap()) endDragOnChange();
         Windows.Metrics metrics = metrics();
         Windows.State before = windowsOf(workspace, metrics);
+        splitThe(goesBeside(otherWay, before, metrics, focused), workspace, before, metrics, focused);
+    }
+
+    /**
+     * Which way {@link #split()} ({@code otherWay}: leader+Shift+J) would split the focused pane
+     * now: true side by side, false one over the other. Null where it would not split at all (Home
+     * in front, a Float, the Display place: a new terminal opens instead). The hint strip names
+     * the key by this answer, so the two never disagree.
+     */
+    @Nullable
+    public Boolean splitGoesBeside(boolean otherWay) {
+        if (mDestroyed) return null;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_PANE : mStack.focusedPaneId();
+        TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
+        if (workspace == null || pane == null || pane.isFloat() || pane.isMinimised()
+            || workspace.isDisplayPlace()) return null;
+        Windows.Metrics metrics = metrics();
+        return goesBeside(otherWay, windowsOf(workspace, metrics), metrics, focused);
+    }
+
+    /** Along the tile's longer side, the other way when {@code otherWay}, and whichever way has room. */
+    private boolean goesBeside(boolean otherWay, @NonNull Windows.State before, @NonNull Windows.Metrics metrics,
+                               long focused) {
         Windows.Placed at = placedOf(before, focused, metrics);
         boolean beside = at == null || at.right - at.left >= at.bottom - at.top;
         if (otherWay) beside = !beside;
         // Split's own way where the other has no room.
         if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) beside = !beside;
-        splitThe(beside, workspace, before, metrics, focused);
+        return beside;
     }
 
 

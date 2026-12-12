@@ -442,6 +442,8 @@ public class TrmxHintCardTest {
             @Override public int ink() { return 0xFFFFFFFF; }
             @Override public boolean isReducedMotionEnabled() { return reducedMotion; }
             @Override public void fire(@NonNull String chord) { fired.add(chord); }
+            // A wide pane in front: Split goes side by side.
+            @Override public Boolean splitGoesBeside(boolean otherWay) { return !otherWay; }
         };
     }
 
@@ -484,11 +486,10 @@ public class TrmxHintCardTest {
         assertTrue("under the status bar", topOf(view, 2000) >= 60);
         // One capsule a group; the plain layer has no Move.
         assertEquals(6, view.capsuleCount());
-        assertEquals(java.util.Arrays.asList("OPEN & CLOSE", "FOCUS", "RESIZE & SPLIT", "WORKSPACES", "LAYOUT",
-            "TOOLS"), view.titleTexts());
+        assertEquals(java.util.Arrays.asList("OPEN", "FOCUS", "RESIZE", "WORKSPACES", "LAYOUT", "TOOLS"), view.titleTexts());
         assertEquals("Trmx · hold ⇧ for more", view.footText());
         List<String> rows = view.rowTexts();
-        assertTrue(rows.toString(), rows.contains("J Split"));
+        assertTrue(rows.toString(), rows.contains("J Split side by side"));
         assertTrue(rows.toString(), rows.contains("↵ New pane"));
         assertTrue(rows.toString(), rows.contains("1 … 0 Workspace"));
         assertFalse("the shifted keys wait for Shift: " + rows, rows.contains("⇧ ↵ New window"));
@@ -517,7 +518,7 @@ public class TrmxHintCardTest {
 
     /**
      * On pong in portrait with the keyboard up the plain layer shows every binding, nothing
-     * scrolled away, clear of the bar; capsules that fit a line share it.
+     * scrolled away, clear of the bar, each group on one line.
      */
     @Test
     @Config(qualifiers = "w411dp-h918dp-port-420dpi")
@@ -550,11 +551,11 @@ public class TrmxHintCardTest {
                 assertTrue(row.capsText() + " shows: " + rows, shown);
             }
         }
-        // Under Shift the short groups sit side by side: fewer lines than capsules.
+        // Every group keeps to one line beside its title, on both layers.
+        assertEquals(0, view.wrappedCapsules());
         presenter.setOnScreenShift(true);
         topOf(view, 2412);
-        assertTrue(view.capsuleLines() + " lines of " + view.capsuleCount(),
-            view.capsuleLines() < view.capsuleCount());
+        assertEquals(0, view.wrappedCapsules());
     }
 
     /** With too little room even at the floor step the strip scrolls, says so, and keeps under the status bar. */
@@ -609,7 +610,44 @@ public class TrmxHintCardTest {
         assertTrue("clear of the rail: " + (params.leftMargin + params.width),
             params.leftMargin + params.width <= railLeft - gap);
         topOf(view, height);
-        assertTrue("capsules side by side in landscape: " + view.capsuleLines(), view.capsuleLines() <= 3);
+        assertEquals("every group on one line in landscape", 0, view.wrappedCapsules());
+    }
+
+    @Test
+    public void splitIsNamedByTheWayItWouldGoNow() {
+        Application app = ApplicationProvider.getApplicationContext();
+        FrameLayout sheets = sheets(app, 1080, 2000);
+        Boolean[] beside = {null};
+        TrmxHintCardView.Host plain = host(sheets, 60, 1400, true, new ArrayList<>());
+        TrmxHintCardView view = new TrmxHintCardView(app, new TrmxHintCardView.Host() {
+            @Override public ViewGroup sheetsHost() { return sheets; }
+            @Override public int floorPx(@NonNull ViewGroup host) { return plain.floorPx(host); }
+            @Override public int topPx(@NonNull ViewGroup host) { return plain.topPx(host); }
+            @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+            @Override public float cornerRadiusPx() { return 20f; }
+            @Override public int ink() { return 0xFFFFFFFF; }
+            @Override public boolean isReducedMotionEnabled() { return true; }
+            @Override public void fire(@NonNull String chord) { }
+            @Override public Boolean splitGoesBeside(boolean otherWay) {
+                return beside[0] == null ? null : beside[0] != otherWay;
+            }
+        });
+        TrmxHintCardPresenter presenter = new TrmxHintCardPresenter(view, new FakeClock(), trmx(null), LABELS);
+        presenter.setTrmxKeyHeld(true);
+        assertTrue("unknown: the plain word", view.rowTexts().contains("J Split"));
+        presenter.setTrmxKeyHeld(false);
+        // A wide pane: J splits it side by side, Shift+J the other way.
+        beside[0] = true;
+        presenter.setTrmxKeyHeld(true);
+        assertTrue(view.rowTexts().toString(), view.rowTexts().contains("J Split side by side"));
+        presenter.setOnScreenShift(true);
+        assertTrue(view.rowTexts().toString(), view.rowTexts().contains("J Split top / bottom"));
+        presenter.setTrmxKeyHeld(false);
+        presenter.setOnScreenShift(false);
+        // A tall pane: the two swap.
+        beside[0] = false;
+        presenter.setTrmxKeyHeld(true);
+        assertTrue(view.rowTexts().toString(), view.rowTexts().contains("J Split top / bottom"));
     }
 
     @Test

@@ -40,9 +40,8 @@ public final class TrmxHintCard {
         MOVE(Group.MOVE),
         SPLIT(Group.RESIZE_SPLIT), SPLIT_OTHER(Group.RESIZE_SPLIT), SIZE_NEXT(Group.RESIZE_SPLIT),
         SIZE_PREVIOUS(Group.RESIZE_SPLIT), WIDTH(Group.RESIZE_SPLIT), HEIGHT(Group.RESIZE_SPLIT),
-        MAXIMISE(Group.RESIZE_SPLIT),
         GO(Group.WORKSPACES), SEND(Group.WORKSPACES), WORKSPACE_STEP(Group.WORKSPACES),
-        FLOAT(Group.LAYOUT), FULL_SCREEN(Group.LAYOUT), TAB(Group.LAYOUT), AUTO_TILE(Group.LAYOUT),
+        FLOAT(Group.LAYOUT), FULL_SCREEN(Group.LAYOUT), MAXIMISE(Group.LAYOUT), TAB(Group.LAYOUT), AUTO_TILE(Group.LAYOUT),
         OVERVIEW(Group.TOOLS), SEARCH(Group.TOOLS), EDIT_MODE(Group.TOOLS);
 
         @NonNull public final Group group;

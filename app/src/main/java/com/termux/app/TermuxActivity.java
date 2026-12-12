@@ -41580,6 +41580,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return resolveAzGestureAccentColor();
         }
 
+        @Nullable @Override public Boolean splitGoesBeside(boolean otherWay) {
+            return mTilingDesktop == null ? null : mTilingDesktop.splitGoesBeside(otherWay);
+        }
+
         @Override public boolean isReducedMotionEnabled() {
             return TermuxActivity.this.isReducedMotionEnabled();
         }

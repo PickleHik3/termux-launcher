@@ -27,8 +27,8 @@ import java.util.List;
 /**
  * The Trmx key's hint strip on screen (ADR 0042): a glass panel in the sheets layer resting on the
  * bar and the keyboard, the screen's width less a gap each side. Each group of bindings is a
- * capsule: its title, small, then its key-and-word pairs; capsules share a line where they fit and stretch to close it
- * ({@link CapsuleFlow}). It shows one layer, the plain keys or the shifted ones, and its foot names
+ * capsule across the strip: its title, small, in a column all the capsules share, then its
+ * key-and-word pairs from one line ({@link PairFlow}). It shows one layer, the plain keys or the shifted ones, and its foot names
  * the held leader. It fits its room by {@link TrmxHintCardFit}: rows and type stepped down to a
  * floor, and a scroll with a visible cue only when it still does not fit. It takes no focus and no
  * touch outside itself, so the hold that raised it keeps working underneath; a tap on a key fires
@@ -74,6 +74,16 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         /** The ink the card's words wear on its glass. */
         int ink();
 
+        /**
+         * Which way Split ({@code otherWay}: Split the other way) would split the focused pane
+         * now: true side by side, false one over the other, null when that is not known or it
+         * would not split. The strip names the key by it.
+         */
+        @Nullable
+        default Boolean splitGoesBeside(boolean otherWay) {
+            return null;
+        }
+
         /** The colour the keys are written in; the ink by default. */
         default int accent() {
             return ink();
@@ -91,9 +101,10 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     private static final float PAD_DP = 8f;
     /** A pair's height, at the roomiest step. */
     private static final float ROW_DP = 24f;
-    /** The room between two capsules, and between two pairs in one. */
+    /** The room between two capsules, between two pairs in one, and between its title and its pairs. */
     private static final float CAPSULE_GAP_DP = 5f;
-    private static final float PAIR_GAP_DP = 12f;
+    private static final float PAIR_GAP_DP = 8f;
+    private static final float TITLE_GAP_DP = 8f;
     private static final float CAPSULE_PAD_DP = 10f;
     /** How long the row of a chord that ran stays lit before the strip goes. */
     private static final long LIT_MS = 160L;
@@ -291,17 +302,17 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         mStep = step;
         int ink = mHost.ink();
         int accent = mHost.accent();
-        CapsuleFlow capsules = new CapsuleFlow(getContext(), dp(CAPSULE_GAP_DP), dp(CAPSULE_GAP_DP), true);
-        mContent.addView(capsules, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
+        int titleWidth = 0;
+        int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         for (TrmxHintCard.Section section : sections) {
-            CapsuleFlow capsule = new CapsuleFlow(getContext(), dp(PAIR_GAP_DP), 0, false);
+            // A capsule: its title in a column every capsule shares, then its pairs from one line.
+            LinearLayout capsule = new LinearLayout(getContext());
+            capsule.setOrientation(LinearLayout.HORIZONTAL);
             capsule.setPadding(dp(CAPSULE_PAD_DP), dp(2f), dp(CAPSULE_PAD_DP), dp(2f));
             GradientDrawable fill = new GradientDrawable();
             fill.setCornerRadius(dp(13f));
             fill.setColor(ColorUtils.setAlphaComponent(ink, 0x12));
             capsule.setBackground(fill);
-            // What the capsule's keys are about, small and quiet ahead of them.
             TextView title = text(getContext().getString(groupTitle(section.group))
                 .toUpperCase(java.util.Locale.ROOT), ink, TrmxHintCardFit.typeSp(10f, step), true);
             title.setLetterSpacing(0.07f);
@@ -309,15 +320,27 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             title.setGravity(Gravity.CENTER_VERTICAL);
             title.setMinHeight(dp(ROW_DP * step));
             androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+            title.measure(free, free);
+            titleWidth = Math.max(titleWidth, title.getMeasuredWidth());
             capsule.addView(title);
             mTitles.add(title);
+            PairFlow pairs = new PairFlow(getContext(), dp(PAIR_GAP_DP));
             for (TrmxHintCard.Row row : section.rows) {
                 ViewGroup pair = pair(row, labelOf(row), ink, accent, shift, step);
-                capsule.addView(pair);
+                pairs.addView(pair);
                 mReading.add(pair);
             }
-            capsules.addView(capsule);
+            LinearLayout.LayoutParams pairsParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            pairsParams.leftMargin = dp(TITLE_GAP_DP);
+            capsule.addView(pairs, pairsParams);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (mContent.getChildCount() > 0) params.topMargin = dp(CAPSULE_GAP_DP);
+            mContent.addView(capsule, params);
         }
+        for (TextView title : mTitles)
+            title.setLayoutParams(new LinearLayout.LayoutParams(titleWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
         mFoot = text(foot, ink, TrmxHintCardFit.typeSp(10.5f, step), true);
         mFoot.setTextColor(ColorUtils.setAlphaComponent(ink, 0x80));
         mFoot.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -329,12 +352,15 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
 
     /** How many capsules the strip holds now, for tests. */
     int capsuleCount() {
-        return mContent.getChildCount() == 0 ? 0 : ((ViewGroup) mContent.getChildAt(0)).getChildCount();
+        return mTitles.size();
     }
 
-    /** How many lines the capsules stand in now, for tests. */
-    int capsuleLines() {
-        return mContent.getChildCount() == 0 ? 0 : ((CapsuleFlow) mContent.getChildAt(0)).lineCount();
+    /** How many capsules' pairs run past one line now, for tests. */
+    int wrappedCapsules() {
+        int wrapped = 0;
+        for (TextView title : mTitles)
+            if (((PairFlow) ((ViewGroup) title.getParent()).getChildAt(1)).lineCount() > 1) wrapped++;
+        return wrapped;
     }
 
     /** The capsules' titles as drawn, for tests. */
@@ -359,7 +385,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         pair.setOrientation(LinearLayout.HORIZONTAL);
         pair.setGravity(Gravity.CENTER_VERTICAL);
         pair.setMinimumHeight(dp(ROW_DP * step));
-        pair.setPadding(dp(3f), 0, dp(3f), 0);
+        pair.setPadding(dp(2f), 0, dp(2f), 0);
         for (TrmxHintCard.Cap cap : row.caps) {
             // The strip's foot says Shift is down: its rows do not each say it again.
             if (shift && cap.chord == null && TrmxHintCard.SHIFT_CAP.equals(cap.text)) continue;
@@ -398,6 +424,13 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     @NonNull
     private String labelOf(@NonNull TrmxHintCard.Row row) {
         if (row.family == null) return row.label == null ? "" : row.label;
+        // Split is named by the way it would go now, where the desktop can say.
+        if (row.family == TrmxHintCard.Family.SPLIT || row.family == TrmxHintCard.Family.SPLIT_OTHER) {
+            Boolean beside = mHost.splitGoesBeside(row.family == TrmxHintCard.Family.SPLIT_OTHER);
+            if (beside != null)
+                return getContext().getString(beside ? R.string.trmx_hints_split_beside
+                    : R.string.trmx_hints_split_below);
+        }
         return getContext().getString(familyWords(row.family));
     }
 
@@ -570,23 +603,17 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     }
 
     /**
-     * Children in lines, broken where the next does not fit ({@link TrmxHintCardFit#lineStarts}).
-     * Stretching, a line's children share what is left of it and stand as tall as its tallest (the
-     * capsules); otherwise each line is centred (the pairs in a capsule).
+     * A capsule's pairs in lines from its left edge, broken where the next does not fit
+     * ({@link TrmxHintCardFit#lineStarts}).
      */
-    static final class CapsuleFlow extends ViewGroup {
-        private final int mGapX;
-        private final int mGapY;
-        private final boolean mStretch;
+    static final class PairFlow extends ViewGroup {
+        private final int mGap;
         private int[] mStarts = new int[0];
         private int[] mLineHeights = new int[0];
-        private int mContentHeight;
 
-        CapsuleFlow(@NonNull Context context, int gapX, int gapY, boolean stretch) {
+        PairFlow(@NonNull Context context, int gap) {
             super(context);
-            mGapX = gapX;
-            mGapY = gapY;
-            mStretch = stretch;
+            mGap = gap;
         }
 
         int lineCount() {
@@ -597,8 +624,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             int count = getChildCount();
             boolean bounded = MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED;
-            int room = bounded ? Math.max(0, MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft()
-                - getPaddingRight()) : Integer.MAX_VALUE / 2;
+            int room = bounded ? MeasureSpec.getSize(widthMeasureSpec) : Integer.MAX_VALUE / 2;
             int childWidth = bounded ? MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST)
                 : MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
             int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
@@ -607,57 +633,37 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
                 getChildAt(i).measure(childWidth, free);
                 widths[i] = getChildAt(i).getMeasuredWidth();
             }
-            mStarts = TrmxHintCardFit.lineStarts(widths, mGapX, room);
+            mStarts = TrmxHintCardFit.lineStarts(widths, mGap, room);
             mLineHeights = new int[mStarts.length];
             int widest = 0;
             int height = 0;
             for (int line = 0; line < mStarts.length; line++) {
                 int end = line + 1 < mStarts.length ? mStarts[line + 1] : count;
-                int used = (end - mStarts[line] - 1) * mGapX;
-                int tall = 0;
+                int used = (end - mStarts[line] - 1) * mGap;
                 for (int i = mStarts[line]; i < end; i++) {
                     used += widths[i];
-                    tall = Math.max(tall, getChildAt(i).getMeasuredHeight());
-                }
-                if (mStretch && bounded) {
-                    // What is left of the line is shared out; the last takes the odd pixels.
-                    int spare = Math.max(0, room - used);
-                    int each = spare / (end - mStarts[line]);
-                    for (int i = mStarts[line]; i < end; i++) {
-                        int grown = widths[i] + (i == end - 1 ? spare - each * (end - mStarts[line] - 1) : each);
-                        getChildAt(i).measure(MeasureSpec.makeMeasureSpec(grown, MeasureSpec.EXACTLY),
-                            MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY));
-                    }
-                    used = Math.max(used, room);
+                    mLineHeights[line] = Math.max(mLineHeights[line], getChildAt(i).getMeasuredHeight());
                 }
                 widest = Math.max(widest, used);
-                mLineHeights[line] = tall;
-                height += tall + (line > 0 ? mGapY : 0);
+                height += mLineHeights[line];
             }
-            mContentHeight = height;
-            setMeasuredDimension(
-                resolveSize(widest + getPaddingLeft() + getPaddingRight(), widthMeasureSpec),
-                resolveSize(height + getPaddingTop() + getPaddingBottom(), heightMeasureSpec));
+            setMeasuredDimension(resolveSize(widest, widthMeasureSpec), resolveSize(height, heightMeasureSpec));
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             int count = getChildCount();
-            int inner = r - l - getPaddingLeft() - getPaddingRight();
-            // Taller than its lines (a capsule stretched to its neighbour's height): centred.
-            int y = getPaddingTop() + Math.max(0, (b - t - getPaddingTop() - getPaddingBottom() - mContentHeight) / 2);
+            int y = 0;
             for (int line = 0; line < mStarts.length; line++) {
                 int end = line + 1 < mStarts.length ? mStarts[line + 1] : count;
-                int used = (end - mStarts[line] - 1) * mGapX;
-                for (int i = mStarts[line]; i < end; i++) used += getChildAt(i).getMeasuredWidth();
-                int x = getPaddingLeft() + Math.max(0, (inner - used) / 2);
+                int x = 0;
                 for (int i = mStarts[line]; i < end; i++) {
                     View child = getChildAt(i);
                     int top = y + (mLineHeights[line] - child.getMeasuredHeight()) / 2;
                     child.layout(x, top, x + child.getMeasuredWidth(), top + child.getMeasuredHeight());
-                    x += child.getMeasuredWidth() + mGapX;
+                    x += child.getMeasuredWidth() + mGap;
                 }
-                y += mLineHeights[line] + mGapY;
+                y += mLineHeights[line];
             }
         }
     }

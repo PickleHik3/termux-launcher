@@ -2,8 +2,8 @@ package com.termux.app.terminal.keybind;
 
 /**
  * How the Trmx key's hint strip fits its room. Each group of bindings is a capsule of key-and-word
- * pairs; pairs run along a capsule and capsules along the strip, breaking onto a new line where
- * the next does not fit ({@link #lineStarts}). The strip steps its rows and type down to a floor,
+ * pairs; pairs run along their capsule, breaking onto a new line where the next does not fit
+ * ({@link #lineStarts}). The strip steps its rows and type down to a floor,
  * and only one that still does not fit scrolls, with a cue that it does.
  *
  * <p>Pure: widths and the strip's height at each step come in measured by the view.
