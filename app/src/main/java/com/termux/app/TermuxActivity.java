@@ -12802,6 +12802,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mSearchImeEditor != editor) return;
             if (!editor.hasFocus()) editor.requestFocus();
             KeyboardUtils.showSoftKeyboard(TermuxActivity.this, editor);
+            // The window takes the keyboard back only once its next layout lands: until then a
+            // show is refused, so it is asked again the moment Android serves the field.
+            com.termux.app.place.ImeShowWhenServed.start(editor, () -> mSearchImeEditor == editor);
         });
     }
 
