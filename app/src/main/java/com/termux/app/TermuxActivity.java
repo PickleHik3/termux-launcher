@@ -16403,16 +16403,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.openDockLayout();
     }
 
-    /**
-     * Opens the extra-keys editor page in Settings. Saving there rewrites the properties and asks
-     * for a styling reload, which rebuilds every toolbar page when this activity resumes.
-     */
+    /** Every door into the old extra-keys editor: the strip's keys are Dock buttons. */
     void showExtraKeysRowEditor() {
-        showExtraKeysRowEditor(null);
-    }
-
-    /** The same editor opened on one target's set; null opens it on Global, as always. */
-    void showExtraKeysRowEditor(@Nullable com.termux.app.terminal.io.ExtraKeysTarget target) {
         // The strip's keys are Dock buttons: every door lands here.
         openDockEditor();
     }
@@ -46014,7 +46006,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openKeysEditor() {
-            showExtraKeysRowEditor(com.termux.app.terminal.io.ExtraKeysTarget.HOME);
+            showExtraKeysRowEditor();
         }
 
         // The layer's own reports.
