@@ -8,9 +8,11 @@ import androidx.annotation.NonNull;
  * The Workspaces' ground: the Wallpaper tint, black over the wallpaper around and between a
  * Workspace's windows, and never over Home's (the developer, 2026-12-12). A window is a hole in
  * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
- * behind terminal text is the panes' Opacity's to decide); the Dock, the bars and the keyboard show
- * it through their glass as they show the ground beneath them ({@link GroundStripView#drawUnder}),
- * Live or stored alike, and their ink reads it.
+ * behind terminal text is the panes' Opacity's to decide); the Dock, the bars, the keyboard and the
+ * sheets show it through their glass as they show the ground beneath them
+ * ({@link GroundStripView#drawUnder}), Live or stored alike, and their ink reads it. A glass shows
+ * it whole, windows included: over a window it darkens evenly, as its Live blur of the page reads,
+ * rather than showing the window as a sharp lighter shape.
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'

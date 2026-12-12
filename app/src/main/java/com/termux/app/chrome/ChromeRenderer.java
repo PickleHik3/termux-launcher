@@ -141,6 +141,16 @@ public final class ChromeRenderer {
         }
 
         /**
+         * {@link #groundUnder} as the ground strip itself draws it, each Workspace window a hole in
+         * the Wallpaper tint: the ground under something that stands inside a window (a pane's
+         * floor and veil) or straight on the wallpaper, not on a glass. The default is
+         * {@link #groundUnder}.
+         */
+        default int windowGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
+            return groundUnder(screenRect);
+        }
+
+        /**
          * Home's own ground: what a Home widget stands on wherever the wall is. A widget is
          * measured where it is laid out on its page, the slide left out, so the ground under that
          * rect now is whichever page is in front ({@link #groundUnder}): the Terminal's dim, while

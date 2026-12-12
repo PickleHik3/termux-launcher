@@ -99,7 +99,11 @@ public class WorkspaceGroundTest {
         assertEquals("the window shows the wallpaper as its own look says", 0, alphaAt(drawn, 50, 70));
         assertEquals("the gap beside it is tinted", 0xCC, alphaAt(drawn, 10, 70));
         assertEquals("outside the rounded corner it is tinted", 0xCC, alphaAt(drawn, 21, 21));
-        assertEquals(0, strip.groundUnder(new Rect(45, 65, 55, 75)));
+        assertEquals("a glass over the window reads the tint whole", TINT,
+            strip.groundUnder(new Rect(45, 65, 55, 75)));
+        assertEquals("what stands inside the window reads it as drawn", 0,
+            strip.groundAsDrawn(new Rect(45, 65, 55, 75)));
+        assertEquals(TINT, strip.groundAsDrawn(new Rect(0, 140, 10, 150)));
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
@@ -115,25 +119,26 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void theDocksGlassShowsTheTintAPanesDoesNot() {
+    public void aGlassOverAWindowShowsTheTintWhole() {
         Attached screen = new Attached();
-        View dock = screen.add(0, 160, 100, 40);
-        View pane = screen.add(0, 0, 100, 150);
+        // The palette grown from the bar, standing half over a window.
+        View palette = screen.add(0, 100, 100, 100);
         float[] at = screen.at(screen.strip);
         screen.strip.setStackHoles(into -> {
             into[0] = at[0]; into[1] = at[1]; into[2] = at[0] + 100f; into[3] = at[1] + 150f; into[4] = 0f;
             return 1;
         });
         screen.strip.setStackPosition(1f, false);
-        Bitmap dockGlass = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
-        screen.strip.drawUnder(new Canvas(dockGlass), dock, 0f, 0f, 100f, 40f, 255);
-        assertEquals("the Dock shows the tint, as its ink reads it", 0xCC, alphaAt(dockGlass, 50, 20));
-        float[] dockAt = screen.at(dock);
-        assertEquals(TINT, screen.strip.groundUnder(new Rect((int) dockAt[0] + 40, (int) dockAt[1] + 10,
-            (int) dockAt[0] + 60, (int) dockAt[1] + 30)));
-        Bitmap paneGlass = Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888);
-        screen.strip.drawUnder(new Canvas(paneGlass), pane, 0f, 0f, 100f, 150f, 255);
-        assertEquals("a pane's glass never shows it", 0, alphaAt(paneGlass, 50, 75));
+        Bitmap glass = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(glass), palette, 0f, 0f, 100f, 100f, 255);
+        assertEquals("over the window: no lighter shape", 0xCC, alphaAt(glass, 50, 25));
+        assertEquals("beside it, the same", 0xCC, alphaAt(glass, 50, 75));
+        float[] paletteAt = screen.at(palette);
+        assertEquals("its ink reads what it shows", TINT, screen.strip.groundUnder(new Rect(
+            (int) paletteAt[0] + 40, (int) paletteAt[1] + 15, (int) paletteAt[0] + 60, (int) paletteAt[1] + 35)));
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("the strip itself still leaves the window out", 0, alphaAt(drawn, 50, 75));
     }
 
     @Test
