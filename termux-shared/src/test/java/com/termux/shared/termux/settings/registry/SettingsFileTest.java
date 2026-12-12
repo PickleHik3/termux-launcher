@@ -55,6 +55,16 @@ public class SettingsFileTest {
         assertTrue(result.assignments.size() >= 3);
     }
 
+    /** An export from before the Text size was removed still applies; its text.size line is skipped. */
+    @Test
+    public void aRetiredIdDoesNotRejectTheFile() {
+        SettingsFile.Result result = SettingsFile.check("text.size = 120\ncutout.inset = 12", registry);
+        assertTrue(result.errors.toString(), result.errors.isEmpty());
+        assertEquals(1, result.assignments.size());
+        SettingsFile.apply("text.size = 120\ncutout.inset = 12", registry);
+        assertEquals(12, store.getInt("status_bar_cutout_margin", -1));
+    }
+
     @Test
     public void legacyRimColourDoesNotRejectTheFile() {
         for (String name : new String[] {"accent", "white", "red", "orange", "green", "blue"}) {
