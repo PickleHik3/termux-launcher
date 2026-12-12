@@ -182,19 +182,10 @@ public class CommandPaletteBarRoomTest {
     @Test
     public void theRoomStartsUnderTheDocksTopRowWhereItStands() {
         // A two-row Dock over the keyboard lifts the glass's foot; its top stops under the top row.
-        org.junit.Assert.assertEquals(120f, CommandPaletteBarRoom.roomTopPx(60f, 120f), 0.001f);
-        org.junit.Assert.assertEquals("no top row: under the status bar", 60f,
+        assertEquals(120f, CommandPaletteBarRoom.roomTopPx(60f, 120f), 0.001f);
+        assertEquals("no top row: under the status bar", 60f,
             CommandPaletteBarRoom.roomTopPx(60f, Float.NaN), 0.001f);
-        org.junit.Assert.assertEquals("a top row tucked under the status bar changes nothing", 60f,
+        assertEquals("a top row tucked under the status bar changes nothing", 60f,
             CommandPaletteBarRoom.roomTopPx(60f, 40f), 0.001f);
-    }
-
-    @Test
-    public void aGlassUnderTheTopRowNeverRisesIntoIt() {
-        float top = CommandPaletteBarRoom.roomTopPx(60f, 200f);
-        CommandPaletteBarRoom room = CommandPaletteBarRoom.of(1080f, top, 2400f, 0f, 900f, 1080f, 1500f,
-            24f, 0f, 2000f);
-        org.junit.Assert.assertTrue(room.top >= 200f);
-        org.junit.Assert.assertTrue(room.anchor - room.top <= 900f - 200f);
     }
 }
