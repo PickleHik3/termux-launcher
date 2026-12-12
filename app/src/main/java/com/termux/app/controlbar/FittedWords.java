@@ -12,12 +12,12 @@ import androidx.annotation.Nullable;
  * with the same words, room, sizes, face and cut, it measures nothing. A redraw for a colour, a
  * glide or a press so costs a few compares, not a measure of every word.
  */
-final class FittedWords {
+public final class FittedWords {
 
-    static final String ELLIPSIS = "…";
+    public static final String ELLIPSIS = "…";
 
     /** Which end of the words gives way to the ellipsis. */
-    enum Cut { END, START }
+    public enum Cut { END, START }
 
     /**
      * Text widths on one {@link Paint}, left as it was found. Each answer is kept with the inputs it
@@ -26,7 +26,7 @@ final class FittedWords {
      * colour, a glide or a press measures nothing. Each real measure is counted, so a test can tell.
      * Keeps {@link #SETS} by two answers, the older of a pair giving way; nothing is allocated per question.
      */
-    static final class Measure {
+    public static final class Measure {
         /** How many pairs of kept answers: room for every status item's words on a full bar. */
         static final int SETS = 128;
 
@@ -36,13 +36,13 @@ final class FittedWords {
         /** Per pair, which of its two was asked last. */
         @NonNull private final boolean[] mSecondLast = new boolean[SETS];
 
-        Measure(@NonNull Paint paint) {
+        public Measure(@NonNull Paint paint) {
             mPaint = paint;
             for (int i = 0; i < mKept.length; i++) mKept[i] = new Kept();
         }
 
         /** How many measures this has made. */
-        int count() {
+        public int count() {
             return mCount;
         }
 
@@ -58,7 +58,7 @@ final class FittedWords {
             boolean fromStart;
             float answer;
 
-            boolean is(@NonNull String text, int end, float size, @NonNull Typeface face, @Nullable String features,
+            boolean is(@NonNull String text, int end, float size, @Nullable Typeface face, @Nullable String features,
                        float room, boolean fromStart) {
                 return this.text != null && end == this.end && size == this.size && face == this.face
                     && fromStart == this.fromStart
@@ -79,7 +79,7 @@ final class FittedWords {
 
         /** The kept answer for these inputs, or null; marks it asked last. */
         @Nullable
-        private Kept find(int set, @NonNull String text, int end, float size, @NonNull Typeface face,
+        private Kept find(int set, @NonNull String text, int end, float size, @Nullable Typeface face,
                           @Nullable String features, float room, boolean fromStart) {
             for (int k = 0; k < 2; k++) {
                 Kept kept = mKept[set * 2 + k];
@@ -91,7 +91,7 @@ final class FittedWords {
             return null;
         }
 
-        private void keep(int set, @NonNull String text, int end, float size, @NonNull Typeface face,
+        private void keep(int set, @NonNull String text, int end, float size, @Nullable Typeface face,
                           @Nullable String features, float room, boolean fromStart, float answer) {
             // The one not asked last gives way.
             int k = mSecondLast[set] ? 0 : 1;
@@ -107,12 +107,12 @@ final class FittedWords {
             mSecondLast[set] = k == 1;
         }
 
-        float width(@NonNull String text, float sizePx, @NonNull Typeface face) {
+        public float width(@NonNull String text, float sizePx, @Nullable Typeface face) {
             return width(text, text.length(), sizePx, face, null);
         }
 
         /** The width of {@code text}'s first {@code end} characters in {@code face} at {@code sizePx}, with {@code features} on. */
-        float width(@NonNull String text, int end, float sizePx, @NonNull Typeface face, @Nullable String features) {
+        public float width(@NonNull String text, int end, float sizePx, @Nullable Typeface face, @Nullable String features) {
             // Named or not, the features the width is taken with are part of what it came from.
             String asked = features;
             if (features == null) features = mPaint.getFontFeatureSettings();
@@ -135,7 +135,7 @@ final class FittedWords {
         }
 
         /** How many characters of {@code text}, from its start or from its end, stand within {@code room}. */
-        int fits(@NonNull String text, boolean fromStart, float room, float sizePx, @NonNull Typeface face) {
+        public int fits(@NonNull String text, boolean fromStart, float room, float sizePx, @Nullable Typeface face) {
             float within = Math.max(0f, room);
             String features = mPaint.getFontFeatureSettings();
             int set = set(text, text.length(), sizePx, features, within);
@@ -162,8 +162,8 @@ final class FittedWords {
      * fits, shrunk to the room where it does not, never below {@code leastPx}; below that
      * {@link #cut} cuts it.
      */
-    static float size(@NonNull Measure measure, @NonNull String text, float room, float mostPx, float leastPx,
-                      @NonNull Typeface face) {
+    public static float size(@NonNull Measure measure, @NonNull String text, float room, float mostPx, float leastPx,
+                             @Nullable Typeface face) {
         if (text.isEmpty() || mostPx <= 0f) return mostPx;
         float least = Math.min(leastPx, mostPx);
         float size = mostPx * WordsFit.scale(measure.width(text, mostPx, face), room, 1f, least / mostPx);
@@ -179,8 +179,8 @@ final class FittedWords {
 
     /** {@code text} cut to {@code room} px in {@code face} at {@code sizePx}, an ellipsis where it gave way. */
     @NonNull
-    static String cut(@NonNull Measure measure, @NonNull String text, float room, float sizePx,
-                      @NonNull Typeface face, @NonNull Cut cut) {
+    public static String cut(@NonNull Measure measure, @NonNull String text, float room, float sizePx,
+                             @Nullable Typeface face, @NonNull Cut cut) {
         if (text.isEmpty() || measure.width(text, sizePx, face) <= room) return text;
         float left = room - measure.width(ELLIPSIS, sizePx, face);
         boolean fromStart = cut == Cut.END;
@@ -205,8 +205,8 @@ final class FittedWords {
      * until one of these changes. Read the answer from {@link #shown} and {@link #size}.
      */
     @NonNull
-    FittedWords fit(@NonNull Measure measure, @NonNull String text, float room, float mostPx, float leastPx,
-                    @NonNull Typeface face, @NonNull Cut cut) {
+    public FittedWords fit(@NonNull Measure measure, @NonNull String text, float room, float mostPx, float leastPx,
+                           @Nullable Typeface face, @NonNull Cut cut) {
         if (text.equals(mFrom) && room == mRoom && mostPx == mMost && leastPx == mLeast && face == mFace
             && cut == mCut) {
             return this;
@@ -224,12 +224,12 @@ final class FittedWords {
 
     /** The words as they stand in the room. */
     @NonNull
-    String shown() {
+    public String shown() {
         return mShown;
     }
 
     /** The size they stand at, px. */
-    float size() {
+    public float size() {
         return mSize;
     }
 }

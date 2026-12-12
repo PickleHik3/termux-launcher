@@ -86,6 +86,11 @@ public final class AppDrawerSearchPillView extends View {
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Every width the pill takes, kept with what it came from: a fold's or a caret's redraw measures little. */
+    private final com.termux.app.controlbar.FittedWords.Measure mMeasure =
+        new com.termux.app.controlbar.FittedWords.Measure(mText);
+    private final com.termux.app.controlbar.FittedWords mHintFit = new com.termux.app.controlbar.FittedWords();
+    private final com.termux.app.controlbar.FittedWords mQueryFit = new com.termux.app.controlbar.FittedWords();
     private final RectF mBounds = new RectF();
     private final float mDensity;
     private final float mScaledDensity;
@@ -359,7 +364,7 @@ public final class AppDrawerSearchPillView extends View {
         // Leading search glyph at half strength, then the query/hint after a small gap.
         mText.setTextSize(SEARCH_GLYPH_SP * mScaledDensity);
         mText.setColor(mFieldFocused ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
-        float glyphWidth = mText.measureText(SEARCH_GLYPH);
+        float glyphWidth = mMeasure.width(SEARCH_GLYPH, mText.getTextSize(), mText.getTypeface());
         // The glyph rides from the leading edge to the middle of the capsule as it folds; in
         // Trmx's capsule it keeps the narrowing leading edge, the short hint beside it.
         float glyphX = mCapsule ? left + padH
@@ -413,7 +418,8 @@ public final class AppDrawerSearchPillView extends View {
 
         // Caret: the same one-pixel rule the palette draws, at the same fraction of the line.
         int caret = Math.max(0, Math.min(mCaret, mQuery.length()));
-        float caretX = textLeft + Math.min(mText.measureText(mQuery, 0, caret), available);
+        float caretX = textLeft + Math.min(mMeasure.width(mQuery, caret, mText.getTextSize(), mText.getTypeface(), null),
+            available);
         mFill.setColor(accent);
         canvas.drawRect(caretX, baseline + metrics.ascent * 0.86f, caretX + Math.max(1f, mDensity),
             baseline + (metrics.descent * 0.6f), mFill);
@@ -422,34 +428,36 @@ public final class AppDrawerSearchPillView extends View {
         if (mCapsule) return;
         mText.setColor(ColorUtils.setAlphaComponent(onSurface, CLEAR_ALPHA));
         mText.setTextSize(CLEAR_GLYPH_SP * mScaledDensity);
-        float clearWidth = mText.measureText(CLEAR_GLYPH);
+        float clearWidth = mMeasure.width(CLEAR_GLYPH, mText.getTextSize(), mText.getTypeface());
         canvas.drawText(CLEAR_GLYPH, right - padH - clearWidth, baseline, mText);
+    }
+
+    /** How many widths the pill has measured: a redraw that changed nothing measures none. */
+    @androidx.annotation.VisibleForTesting
+    int measuresForTest() {
+        return mMeasure.count();
     }
 
     private float clearWidthPx() {
         return CLEAR_TOUCH_DP * mDensity;
     }
 
-    /** Cuts an over-long hint at its end, where a cut reads as one. */
+    /** Cuts an over-long hint at its end, where a cut reads as one; kept until the hint or its room changes. */
     @NonNull
     private String ellipsizeEnd(@NonNull String text, float available) {
         if (available <= 0f || text.isEmpty()) return "";
-        if (mText.measureText(text) <= available) return text;
-        int end = text.length();
-        while (end > 0 && mText.measureText(text.substring(0, end) + "…") > available) end--;
-        return end == 0 ? "" : text.substring(0, end) + "…";
+        float size = mText.getTextSize();
+        return mHintFit.fit(mMeasure, text, available, size, size, mText.getTypeface(),
+            com.termux.app.controlbar.FittedWords.Cut.END).shown();
     }
 
     /** Keeps the tail of an over-long query visible: what was typed last is what is being read. */
     @NonNull
     private String ellipsizeStart(@NonNull String text, float available) {
         if (available <= 0f || text.isEmpty()) return "";
-        if (mText.measureText(text) <= available) return text;
-        int start = 0;
-        while (start < text.length() && mText.measureText("…" + text.substring(start)) > available) {
-            start++;
-        }
-        return "…" + text.substring(start);
+        float size = mText.getTextSize();
+        return mQueryFit.fit(mMeasure, text, available, size, size, mText.getTypeface(),
+            com.termux.app.controlbar.FittedWords.Cut.START).shown();
     }
 
     @SuppressLint("ClickableViewAccessibility")
