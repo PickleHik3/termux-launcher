@@ -100,16 +100,6 @@ final class GlyphLineFit {
         return pairPx * line.scale > cellPx - 2f * edgePx + 0.5f;
     }
 
-    /**
-     * The scale Minimal's caption {@code captionPx} wide over its meter is drawn at in a cell
-     * {@code cellPx} wide: 1 where it fits, less where it must shrink. A caption wider than its
-     * cell was cut at the cell's edge and read as one word with its neighbour's ("CPUMEM" on pong
-     * at font scale 2.0).
-     */
-    static float captionScale(float captionPx, float cellPx, float edgePx) {
-        return fitScale(captionPx, cellPx - 2f * edgePx);
-    }
-
     /** The scale that brings {@code px} into {@code roomPx}: 1 where it fits, 0 where there is no room. */
     static float fitScale(float px, float roomPx) {
         if (px <= roomPx) return 1f;

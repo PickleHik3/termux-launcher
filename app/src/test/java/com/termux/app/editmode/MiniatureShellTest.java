@@ -685,7 +685,7 @@ public class MiniatureShellTest {
         android.widget.ScrollView scroll = controller.shelfScroll();
         assertNotNull(scroll);
         ViewGroup table = (ViewGroup) scroll.getChildAt(0);
-        // A row over the table as the Status look stands on a phone with the bar's settings.
+        // A row over the table, as the tabs stand over it on a phone.
         ViewGroup column = (ViewGroup) scroll.getParent();
         float density = scroll.getResources().getDisplayMetrics().density;
         column.addView(new View(scroll.getContext()), column.indexOfChild(scroll),

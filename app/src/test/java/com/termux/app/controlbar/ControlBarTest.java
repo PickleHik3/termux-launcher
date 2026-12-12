@@ -371,7 +371,7 @@ public class ControlBarTest {
         float column = DockBands.bandDp(readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().get(0),
             readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME), ControlBarPlacement.Place.of(true));
         org.junit.Assert.assertEquals("the rail draws the form of its column's thickness, and the bar starts that form's sources",
-            DockItemForm.readsHistory(com.termux.app.controlbar.dock.DockBlock.CPU, column, 1, false),
+            DockItemForm.readsHistory(com.termux.app.controlbar.dock.DockBlock.CPU, column, 1),
             bar.wantsHistoryForTest());
         org.junit.Assert.assertFalse("a one-line column is no History", bar.wantsHistoryForTest());
         bar.setForm(ControlBarForm.TWO_ROWS);

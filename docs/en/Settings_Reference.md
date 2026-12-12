@@ -22,7 +22,6 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
 | Reading shown | `bar.reading_kind` | cpu, ram, battery, weather, media | battery | Which reading stands at the end of the bar's top row. |
 | Indicators | `bar.reading_detail` | glyphs, values | glyphs | Shows the processor, memory and battery as glyphs, or with their percentage beside them. |
-| Status style | `bar.status_style` | calm, expressive | calm | Calm shows quiet meters in one colour; Expressive shows coloured glyphs. |
 | Processor | `bar.show_processor` | false, true | true | Shows how busy the processor is in the dock's status. |
 | Memory | `bar.show_memory` | false, true | true | Shows how much memory is in use in the dock's status. |
 | Battery | `bar.show_battery` | false, true | true | Shows the battery's charge in the dock's status. |

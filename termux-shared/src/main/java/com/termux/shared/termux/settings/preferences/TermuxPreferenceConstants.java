@@ -1621,16 +1621,6 @@ public final class TermuxPreferenceConstants {
         public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
 
         /**
-         * How the dock's status pill looks: "calm" (the default), thin one-colour meters for the
-         * processor and memory beside the battery and weather in the bar's ink, or "expressive",
-         * the glyph cluster with its coloured fills.
-         */
-        public static final String KEY_TRMX_BAR_STATUS_STYLE = "terl_bar_status_style";
-        public static final String TRMX_BAR_STATUS_STYLE_CALM = "calm";
-        public static final String TRMX_BAR_STATUS_STYLE_EXPRESSIVE = "expressive";
-        public static final String DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE = TRMX_BAR_STATUS_STYLE_CALM;
-
-        /**
          * Which readings the dock's status shows, each on by default: the processor, memory,
          * battery, weather and what is playing. Their own keys under Trmx: the classic status
          * row's switches start off for the processor, memory and battery.

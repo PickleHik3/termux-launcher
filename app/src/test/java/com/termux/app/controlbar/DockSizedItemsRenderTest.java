@@ -139,45 +139,42 @@ public class DockSizedItemsRenderTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void picturesOfTheSizes() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
-        for (boolean minimal : new boolean[] {false, true}) {
-            view.setStatusStyle(minimal);
-            feed();
-            int pad = 16;
-            int columnWidth = WIDTH / 2 + pad;
-            int rowHeight = 3 * 2 * 48 + 40;
-            Bitmap sheet = Bitmap.createBitmap(columnWidth * SIZES.length / 2 + pad, rowHeight * BLOCKS.length * 2 + pad,
-                Bitmap.Config.ARGB_8888);
-            Canvas out = new Canvas(sheet);
-            out.drawColor(0xFF101418);
-            Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-            label.setColor(0xFFB0B8C0);
-            label.setTextSize(22);
-            for (int b = 0; b < BLOCKS.length; b++) {
-                for (int s = 0; s < SIZES.length; s++) {
-                    StatusItemCells.Cell cell = show(BLOCKS[b], SIZES[s][0], SIZES[s][1]);
-                    if (cell == null) continue;
-                    Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-                    Canvas canvas = new Canvas(shot);
-                    canvas.drawColor(0xFF20242C);
-                    view.draw(canvas);
-                    RectF r = cell.rect;
-                    int x = pad + (s % (SIZES.length / 2)) * columnWidth;
-                    int y = pad + (b * 2 + s / (SIZES.length / 2)) * rowHeight;
-                    out.drawText(BLOCKS[b].id() + " " + SIZES[s][0] + "×" + SIZES[s][1], x, y + 22, label);
-                    android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
-                        Math.round(r.right), Math.round(r.bottom));
-                    out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
-                    Paint frame = new Paint();
-                    frame.setStyle(Paint.Style.STROKE);
-                    frame.setColor(0x40FFFFFF);
-                    out.drawRect(x, y + 32, x + from.width(), y + 32 + from.height(), frame);
-                }
+        feed();
+        int pad = 16;
+        int columnWidth = WIDTH / 2 + pad;
+        int rowHeight = 3 * 2 * 48 + 40;
+        Bitmap sheet = Bitmap.createBitmap(columnWidth * SIZES.length / 2 + pad, rowHeight * BLOCKS.length * 2 + pad,
+            Bitmap.Config.ARGB_8888);
+        Canvas out = new Canvas(sheet);
+        out.drawColor(0xFF101418);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xFFB0B8C0);
+        label.setTextSize(22);
+        for (int b = 0; b < BLOCKS.length; b++) {
+            for (int s = 0; s < SIZES.length; s++) {
+                StatusItemCells.Cell cell = show(BLOCKS[b], SIZES[s][0], SIZES[s][1]);
+                if (cell == null) continue;
+                Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(shot);
+                canvas.drawColor(0xFF20242C);
+                view.draw(canvas);
+                RectF r = cell.rect;
+                int x = pad + (s % (SIZES.length / 2)) * columnWidth;
+                int y = pad + (b * 2 + s / (SIZES.length / 2)) * rowHeight;
+                out.drawText(BLOCKS[b].id() + " " + SIZES[s][0] + "×" + SIZES[s][1], x, y + 22, label);
+                android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                    Math.round(r.right), Math.round(r.bottom));
+                out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+                Paint frame = new Paint();
+                frame.setStyle(Paint.Style.STROKE);
+                frame.setColor(0x40FFFFFF);
+                out.drawRect(x, y + 32, x + from.width(), y + 32 + from.height(), frame);
             }
-            File dir = new File("build/reports/dock-sized-items");
-            assertTrue(dir.isDirectory() || dir.mkdirs());
-            try (FileOutputStream stream = new FileOutputStream(new File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
-                sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
-            }
+        }
+        File dir = new File("build/reports/dock-sized-items");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "sizes.png"))) {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
         }
     }
 

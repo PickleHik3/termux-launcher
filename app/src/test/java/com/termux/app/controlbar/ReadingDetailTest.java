@@ -17,11 +17,11 @@ public class ReadingDetailTest {
     }
 
     @Test
-    public void withValuesAWholePercentRedraws() {
+    public void withItemsAWholePercentRedraws() {
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(40, 50, 60, false, null);
         assertFalse(glyphs.update(41, 50, 60, false, null));
-        glyphs.setValues(true);
+        glyphs.setItems(true);
         assertTrue(glyphs.update(42, 50, 60, false, null));
         assertEquals("42%", glyphs.cpuText());
     }

@@ -16,7 +16,7 @@ final class DockItemForm {
     enum Form {
         /** The item's one-line drawing as it was: the clock's time, the note and title, the bell and count. */
         PLAIN,
-        /** One line: the glyph and the value side by side (Minimal's readings keep their meter). */
+        /** One line: the glyph and the value side by side. */
         GLYPH_LINE,
         /** One line: the glyph, then the number over a thin meter. */
         METER_LINE,
@@ -89,31 +89,27 @@ final class DockItemForm {
     }
 
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
-    static boolean readsHistory(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
+    static boolean readsHistory(@NonNull DockBlock block, float widthDp, int lines) {
         // The battery's History is its level line and its own broadcast's heat: no sampler.
         if (block == DockBlock.BATTERY) return false;
-        Form form = of(block, widthDp, lines, minimal);
+        Form form = of(block, widthDp, lines);
         return form == Form.BARS_LINE || form == Form.READING_DETAIL;
     }
 
     /** Whether a {@code block} at this size shows a heat that only the hardware nodes give (the processor's). */
-    static boolean readsHardware(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
-        return block == DockBlock.CPU && of(block, widthDp, lines, minimal) == Form.READING_DETAIL;
+    static boolean readsHardware(@NonNull DockBlock block, float widthDp, int lines) {
+        return block == DockBlock.CPU && of(block, widthDp, lines) == Form.READING_DETAIL;
     }
 
     /** Whether a Notifications item at this size shows more than the bell, which needs the shade read. */
     static boolean listsNotes(float widthDp, int lines) {
-        Form form = of(DockBlock.NOTIFICATIONS, widthDp, lines, false);
+        Form form = of(DockBlock.NOTIFICATIONS, widthDp, lines);
         return form == Form.NOTE_APPS || form == Form.NOTE_LIST;
     }
 
-    /**
-     * The form {@code block} wears {@code widthDp} wide and {@code lines} tall. {@code minimal} is
-     * the Minimal status look: its readings take the same sizes in their own quiet drawing, which
-     * the drawer picks.
-     */
+    /** The form {@code block} wears {@code widthDp} wide and {@code lines} tall. */
     @NonNull
-    static Form of(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
+    static Form of(@NonNull DockBlock block, float widthDp, int lines) {
         lines = Math.max(1, lines);
         boolean narrow = widthDp < NARROW_DP;
         switch (block) {

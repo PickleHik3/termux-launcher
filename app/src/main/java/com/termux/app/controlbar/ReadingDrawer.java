@@ -38,15 +38,13 @@ final class ReadingDrawer {
     @Nullable private final Drawable mBatteryBody;
     @Nullable private final Drawable mBatteryBolt;
     /**
-     * The weather's picture: the line drawing in a quiet palette on the Calm line, the filled one
-     * in its colours among the Expressive glyphs. Null where the view gave none, and then the
-     * plain cloud is drawn. The picture and its palette are made in {@link #prepareSky}, when
-     * the sky, the style, the accent or the ink's side changes; a draw only moves the ink.
+     * The weather's picture: the filled drawing in its colours, among the glyphs. Null where the
+     * view gave none, and then the plain cloud is drawn. The picture and its palette are made in
+     * {@link #prepareSky}, when the sky, the accent or the ink's side changes; a draw only moves the ink.
      */
     @Nullable private com.termux.app.statusbar.WeatherIconDrawable mSky;
     @Nullable private com.termux.app.statusbar.WeatherIcons.Icon mSkyIcon;
     private int mSkyAccent;
-    private boolean mSkyCalm;
     private boolean mSkyLightInk;
 
     /** The drawable the weather's picture is drawn with; set once by the view that owns the context. */
@@ -54,46 +52,33 @@ final class ReadingDrawer {
         mSky = sky;
     }
 
-    /** Whether the weather draws on the Calm line now: Calm, and not down a rail. */
-    private boolean skyCalm() {
-        return mCalm && !mKit.form.isRail();
-    }
-
     /**
-     * Makes the weather's picture ready for the next draw. The view calls this when the glyphs,
-     * the style or the inks change; a draw calls it again as a backstop, where it finds nothing
+     * Makes the weather's picture ready for the next draw. The view calls this when the glyphs
+     * or the inks change; a draw calls it again as a backstop, where it finds nothing
      * to do. The ink itself is not part of what it compares: only which side of the tone scale
      * it is on, so an ink blending across a page change makes nothing.
      */
     void prepareSky(@Nullable ReadingGlyphs glyphs) {
-        prepareSky(glyphs, skyCalm());
-    }
-
-    private void prepareSky(@Nullable ReadingGlyphs glyphs, boolean calm) {
         com.termux.app.statusbar.WeatherIcons.Icon sky = glyphs == null ? null : glyphs.sky();
         if (mSky == null || sky == null) return;
         boolean lightInk = com.termux.app.statusbar.WeatherPalette.lightInk(mKit.ink);
-        if (sky == mSkyIcon && calm == mSkyCalm && mKit.accent == mSkyAccent
-            && lightInk == mSkyLightInk) return;
+        if (sky == mSkyIcon && mKit.accent == mSkyAccent && lightInk == mSkyLightInk) return;
         mSkyIcon = sky;
-        mSkyCalm = calm;
         mSkyAccent = mKit.accent;
         mSkyLightInk = lightInk;
-        mSky.set(sky, calm ? com.termux.app.statusbar.WeatherIcons.Set.LINE
-                : com.termux.app.statusbar.WeatherIcons.Set.FILLED,
-            com.termux.app.statusbar.WeatherPalette.of(calm
-                ? com.termux.app.statusbar.WeatherPalette.Mode.QUIET
-                : com.termux.app.statusbar.WeatherPalette.Mode.FULL, mKit.accent, mKit.ink, mKit.accent));
+        mSky.set(sky, com.termux.app.statusbar.WeatherIcons.Set.FILLED,
+            com.termux.app.statusbar.WeatherPalette.of(com.termux.app.statusbar.WeatherPalette.Mode.FULL,
+                mKit.accent, mKit.ink, mKit.accent));
     }
 
     /** Draws the weather's icon in {@code cell}: the sky {@code glyphs} carries, or the plain cloud. */
     private void drawSky(@NonNull Canvas canvas, @NonNull ReadingGlyphs glyphs, @NonNull RectF cell,
-                         float size, boolean calm) {
+                         float size) {
         if (glyphs.sky() == null || mSky == null || size <= 0f) {
             mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), cell, size, mKit.ink);
             return;
         }
-        prepareSky(glyphs, calm);
+        prepareSky(glyphs);
         mSky.setInk(mKit.ink);
         int s = Math.round(size);
         int l = Math.round(cell.centerX() - s / 2f);
@@ -136,21 +121,6 @@ final class ReadingDrawer {
         mBatteryBolt = batteryBolt;
     }
 
-    /** Whether the glyph readings draw Calm (meters in the ink) rather than Expressive (coloured glyphs). */
-    private boolean mCalm;
-    @NonNull private String mCpuCaption = "CPU";
-    @NonNull private String mRamCaption = "MEM";
-    /** Calm or Expressive, with the meters' captions. Set when the style changes, never per frame. */
-    void setCalm(boolean calm, @NonNull String cpuCaption, @NonNull String ramCaption) {
-        mCalm = calm;
-        mCpuCaption = cpuCaption;
-        mRamCaption = ramCaption;
-    }
-
-    boolean calm() {
-        return mCalm;
-    }
-
     /** {@code text}'s width in the reading's type, px. */
     private float readingTextWidth(@NonNull String text) {
         return readingTextWidth(text, text.length());
@@ -183,22 +153,6 @@ final class ReadingDrawer {
         mText.setTypeface(was);
         mText.setTextSize(size);
         return height;
-    }
-
-    /** One Calm meter: {@code caption} centred over a thin track filled to {@code percent} in the ink. */
-    private void drawMeter(@NonNull Canvas canvas, @NonNull String caption, float left, float meter,
-                           float captionTop, float barTop, float thick, int percent) {
-        mText.setColor(ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA));
-        canvas.drawText(caption, left + meter / 2f, captionTop - mMetrics.ascent, mText);
-        float r = thick / 2f;
-        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, CalmStatusLayout.TRACK_ALPHA));
-        mScratch.set(left, barTop, left + meter, barTop + thick);
-        canvas.drawRoundRect(mScratch, r, r, mFill);
-        float fill = CalmStatusLayout.fillPx(meter, percent);
-        if (fill <= 0f) return;
-        mFill.setColor(mKit.ink);
-        mScratch.set(left, barTop, left + Math.max(fill, thick), barTop + thick);
-        canvas.drawRoundRect(mScratch, r, r, mFill);
     }
 
     /**
@@ -357,30 +311,24 @@ final class ReadingDrawer {
 
     /** Between an item's glyph and its number, dp. */
     private static final float ITEM_GAP_DP = 2f;
-    /** How much larger the battery stands when it is the whole item (Minimal: it only fills). */
-    private static final float ITEM_BATTERY_SCALE = 1.25f;
     /** The least room at each end of a cell that an item's meter or title keeps, dp. */
     private static final float ITEM_PAD_DP = 3f;
 
     @Nullable private Drawable mItemBell;
     @Nullable private Drawable mItemTextSize;
     @Nullable private Drawable mItemGpu;
-    @NonNull private String mGpuCaption = "GPU";
 
-    /** The glyphs of the items that are not readings, and the graphics meter's caption. */
-    void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @Nullable Drawable gpu,
-                    @NonNull String gpuCaption) {
+    /** The glyphs of the items that are not readings. */
+    void setItemArt(@Nullable Drawable bell, @Nullable Drawable textSize, @Nullable Drawable gpu) {
         mItemGpu = gpu;
         mItemBell = bell;
         mItemTextSize = textSize;
-        mGpuCaption = gpuCaption;
     }
 
     /**
      * One status item in {@code cell}, {@code cells} wide and {@code lines} tall in the Dock's grid,
-     * in the form that size holds ({@link DockItemForm}). Classic draws a reading at one line and one
-     * cell as the glyph with its number beside it; Minimal draws the processor, memory and graphics
-     * as a caption over a meter and the battery as a fill at every size. {@code clock} is the
+     * in the form that size holds ({@link DockItemForm}): a reading at one line and one cell is the
+     * glyph with its number beside it. {@code clock} is the
      * time as written, {@code waiting} the notifications that wait. {@code line} is the size the
      * item's line shares ({@link #fitLines}); null fits the item on its own.
      */
@@ -391,7 +339,7 @@ final class ReadingDrawer {
         if (glyphs != null) resolveFills(glyphs);
         int saved = canvas.save();
         canvas.clipRect(cell);
-        DockItemForm.Form form = DockItemForm.of(block, widthDp, lines, mCalm);
+        DockItemForm.Form form = DockItemForm.of(block, widthDp, lines);
         switch (form) {
             case PLAIN:
                 drawPlainItem(canvas, block, cell, glyphs, clock, waiting, line);
@@ -400,9 +348,7 @@ final class ReadingDrawer {
                 drawGlyphLine(canvas, block, cell, glyphs, waiting, line);
                 break;
             case STACK:
-                // Minimal's readings keep their one-line drawing in a narrow tall cell.
-                if (mCalm && isReading(block)) drawGlyphLine(canvas, block, cell, glyphs, waiting, null);
-                else drawStack(canvas, block, cell, glyphs, waiting, 1f);
+                drawStack(canvas, block, cell, glyphs, waiting, 1f);
                 break;
             case BIG_STACK:
                 drawStack(canvas, block, cell, glyphs, waiting, bigScale(cell));
@@ -417,8 +363,7 @@ final class ReadingDrawer {
                 drawWeatherHours(canvas, cell, glyphs);
                 break;
             case METER_LINE:
-                if (mCalm) drawCalmMeterLine(canvas, block, cell, glyphs);
-                else drawMeterLine(canvas, block, cell, glyphs);
+                drawMeterLine(canvas, block, cell, glyphs);
                 break;
             case BARS_LINE:
                 drawBarsLine(canvas, block, cell, glyphs);
@@ -479,7 +424,7 @@ final class ReadingDrawer {
      */
     @Nullable
     String notesKeyAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, widthDp, lines, mCalm);
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS, widthDp, lines);
         DockNotes notes = mNotes;
         mNotesLayout.place(form, cell, mKit.density, notes.apps.size(), notes.items.size());
         int line = mNotesLayout.lineAt(x, y);
@@ -603,7 +548,7 @@ final class ReadingDrawer {
      */
     @NonNull
     DockMediaLayout.Target mediaTargetAt(@NonNull RectF cell, float widthDp, int lines, float x, float y) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines, mCalm);
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines);
         mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
             wordsHeight(mediaCaptionSp(), mKit.labelFace));
         return mMediaLayout.targetAt(x, y);
@@ -611,7 +556,7 @@ final class ReadingDrawer {
 
     /** Whether a Now playing item at this size draws the progress line, which moves while it plays. */
     static boolean mediaShowsProgress(float widthDp, int lines) {
-        return DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines, false)
+        return DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines)
             == DockItemForm.Form.MEDIA_FULL;
     }
 
@@ -752,7 +697,7 @@ final class ReadingDrawer {
 
     /** The progress line's length in a Now playing item in {@code cell}, px; 0 when the item shows none. */
     float mediaProgressPx(@NonNull RectF cell, float widthDp, int lines) {
-        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines, mCalm);
+        DockItemForm.Form form = DockItemForm.of(com.termux.app.controlbar.dock.DockBlock.MEDIA, widthDp, lines);
         mMediaLayout.place(form, cell, mKit.density, wordsHeight(mediaTitleSp(), mKit.readingFace),
             wordsHeight(mediaCaptionSp(), mKit.labelFace));
         return mMediaLayout.progress.width();
@@ -935,36 +880,22 @@ final class ReadingDrawer {
             ColorUtils.setAlphaComponent(mKit.ink, READING_TRACK_ALPHA));
     }
 
-    /** Whether {@code block} is one of the readings Minimal draws as a caption over a meter. */
-    private static boolean metered(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return block == com.termux.app.controlbar.dock.DockBlock.CPU
-            || block == com.termux.app.controlbar.dock.DockBlock.MEMORY
-            || block == com.termux.app.controlbar.dock.DockBlock.GPU;
-    }
-
     /**
      * One line: the glyph and its value side by side, at the size the line shares ({@code line},
      * {@link GlyphLineFit#line}): shrunk with its neighbours where one of them is a little narrow,
      * the numbers without their "%" where even that does not fit, and the glyph alone where
-     * nothing does. Never the glyph over the value, which is the two-line form's. Minimal keeps
-     * its meter for the processor, memory and graphics and a filling battery without a number.
+     * nothing does. Never the glyph over the value, which is the two-line form's.
      * {@code line} null fits the pair on its own.
      */
     private void drawGlyphLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                                @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, int waiting,
                                @Nullable GlyphLineFit.Line line) {
-        if (mCalm && metered(block)) {
-            drawItemMeter(canvas, block, cell, glyphs);
-            return;
-        }
-        boolean calmBattery = mCalm && block == com.termux.app.controlbar.dock.DockBlock.BATTERY;
         float glyph = itemGlyphPx(block);
-        float size = calmBattery ? glyph * ITEM_BATTERY_SCALE : glyph;
-        String text = calmBattery ? "" : itemText(block, glyphs, waiting);
+        String text = itemText(block, glyphs, waiting);
         float cx = cell.centerX();
         float cy = cell.centerY();
         if (text.isEmpty()) {
-            drawItemGlyph(canvas, block, cx, cy, Math.min(size, cell.height() - 2f * itemEdgePx()), glyphs);
+            drawItemGlyph(canvas, block, cx, cy, Math.min(glyph, cell.height() - 2f * itemEdgePx()), glyphs);
             return;
         }
         GlyphLineFit.Line fit = line;
@@ -984,14 +915,14 @@ final class ReadingDrawer {
         float textWidth = readingTextWidth(text, end);
         float scale = fit.scale;
         if (GlyphLineFit.alone(glyph + gap + textWidth, cell.width(), itemEdgePx(), fit)) {
-            drawItemGlyph(canvas, block, cx, cy, size * scale, glyphs);
+            drawItemGlyph(canvas, block, cx, cy, glyph * scale, glyphs);
             return;
         }
         float g = glyph * scale;
         float between = gap * scale;
         float t = textWidth * scale;
         float left = cx - (g + between + t) / 2f;
-        drawItemGlyph(canvas, block, left + g / 2f, cy, size * scale, glyphs);
+        drawItemGlyph(canvas, block, left + g / 2f, cy, glyph * scale, glyphs);
         drawValueAt(canvas, text, end, left + g + between + t / 2f, cy - textHeight() * scale / 2f, scale);
     }
 
@@ -1046,7 +977,6 @@ final class ReadingDrawer {
      */
     private boolean pairNeed(@NonNull com.termux.app.controlbar.dock.DockBlock block,
                              @Nullable ReadingGlyphs glyphs, int waiting, @NonNull float[] out) {
-        if (mCalm && (metered(block) || block == com.termux.app.controlbar.dock.DockBlock.BATTERY)) return false;
         String text = itemText(block, glyphs, waiting);
         if (text.isEmpty()) return false;
         float lead = itemGlyphPx(block) + itemGapPx();
@@ -1057,7 +987,7 @@ final class ReadingDrawer {
 
     /** Whether an item {@code cells} by {@code lines} draws as one glyph-and-number line. */
     private boolean drawsPairLine(@NonNull com.termux.app.controlbar.dock.DockBlock block, float widthDp, int lines) {
-        DockItemForm.Form form = DockItemForm.of(block, widthDp, lines, mCalm);
+        DockItemForm.Form form = DockItemForm.of(block, widthDp, lines);
         return form == DockItemForm.Form.GLYPH_LINE
             || (form == DockItemForm.Form.PLAIN && block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS);
     }
@@ -1398,8 +1328,6 @@ final class ReadingDrawer {
 
     /** The colour a reading's meter, ring and bars wear: its glyph's fill; the graphics wear the accent. */
     private int fillOf(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        // Minimal has no tints: its meters, rings and bars wear the ink.
-        if (mCalm) return ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA);
         switch (block) {
             case CPU: return mCpuFill;
             case MEMORY: return mRamFill;
@@ -1483,10 +1411,10 @@ final class ReadingDrawer {
     /** A thin track filled to {@code percent} in {@code fill}, {@code width} long from {@code left}. */
     private void drawTrack(@NonNull Canvas canvas, float left, float top, float width, float thick, int percent, int fill) {
         float r = thick / 2f;
-        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, CalmStatusLayout.TRACK_ALPHA));
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, ReadingMeter.TRACK_ALPHA));
         mScratch.set(left, top, left + width, top + thick);
         canvas.drawRoundRect(mScratch, r, r, mFill);
-        float filled = CalmStatusLayout.fillPx(width, percent);
+        float filled = ReadingMeter.fillPx(width, percent);
         if (filled <= 0f) return;
         mFill.setColor(fill);
         mScratch.set(left, top, left + Math.max(filled, thick), top + thick);
@@ -1507,7 +1435,7 @@ final class ReadingDrawer {
         if (bars <= 0 || height <= 0f) return;
         float bar = (room - (bars - 1) * gap) / bars;
         int count = historyOf(block);
-        int floor = ColorUtils.setAlphaComponent(mKit.ink, CalmStatusLayout.TRACK_ALPHA);
+        int floor = ColorUtils.setAlphaComponent(mKit.ink, ReadingMeter.TRACK_ALPHA);
         int fill = fillOf(block);
         float r = Math.min(bar / 2f, dp(1.5f));
         // The newest at the right end; the bars without a sample yet stand as the floor.
@@ -1548,7 +1476,7 @@ final class ReadingDrawer {
         float textWidth = readingTextWidth(text);
         float textScale = GlyphLineFit.fitScale(textWidth, room);
         float column = Math.max(meter, textWidth * textScale);
-        float thick = dp(CalmStatusLayout.METER_THICK_DP);
+        float thick = dp(ReadingMeter.THICK_DP);
         float textHeight = textHeight() * textScale;
         float left = cell.centerX() - (glyph + gap + column) / 2f;
         float cy = cell.centerY();
@@ -1591,40 +1519,13 @@ final class ReadingDrawer {
 
     /**
      * What stands first in a reading's wide drawings, its left edge at {@code left} and centred on
-     * {@code cy}: the glyph, or under Minimal the caption of a reading it draws by name. Returns
-     * its width, px.
+     * {@code cy}: the glyph. Returns its width, px.
      */
     private float drawLead(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                            float left, float cy, @Nullable ReadingGlyphs glyphs) {
-        if (mCalm && metered(block)) {
-            String caption = captionOf(block);
-            float size = mKit.sp(CalmStatusLayout.CAPTION_SP);
-            drawWords(canvas, caption, left, cy - wordsHeight(size, mKit.labelFace) / 2f, size, mKit.labelFace,
-                ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA), Paint.Align.LEFT);
-            return wordsWidth(caption, size, mKit.labelFace);
-        }
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
         drawItemGlyph(canvas, block, left + glyph / 2f, cy, glyph, glyphs);
         return glyph;
-    }
-
-    /** Minimal's short name for a reading it draws by name. */
-    @NonNull
-    private String captionOf(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return block == com.termux.app.controlbar.dock.DockBlock.CPU ? mCpuCaption
-            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? mRamCaption : mGpuCaption;
-    }
-
-    /** Whether {@code block} is one of the four readings with a level: the processor, memory, graphics or battery. */
-    private static boolean isReading(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
-        return metered(block) || block == com.termux.app.controlbar.dock.DockBlock.BATTERY;
-    }
-
-    /** Minimal's Meter size: the caption over a meter as long as the cell allows; the battery keeps its filling glyph. */
-    private void drawCalmMeterLine(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
-                                   @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
-        if (metered(block)) drawItemMeter(canvas, block, cell, glyphs, cell.width());
-        else drawGlyphLine(canvas, block, cell, glyphs, 0, null);
     }
 
     /** The Ring size: a ring filled to the reading, as large as the cell holds, its glyph and number inside it. */
@@ -1647,7 +1548,7 @@ final class ReadingDrawer {
         mFill.setStyle(Paint.Style.STROKE);
         mFill.setStrokeWidth(stroke);
         mFill.setStrokeCap(Paint.Cap.ROUND);
-        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, CalmStatusLayout.TRACK_ALPHA));
+        mFill.setColor(ColorUtils.setAlphaComponent(mKit.ink, ReadingMeter.TRACK_ALPHA));
         canvas.drawArc(mScratch, 0f, 360f, false, mFill);
         int percent = percentOf(block, glyphs);
         if (percent > 0) {
@@ -1666,18 +1567,11 @@ final class ReadingDrawer {
         float size = Math.min(mKit.sp(BarType.READING_SP) * 2f, diameter * 0.26f);
         float numberHeight = wordsHeight(size, mKit.readingFace);
         float glyph = Math.min(dp(ReadingGlyphLayout.GLYPH_DP) * 1.5f, diameter * 0.2f);
-        boolean named = mCalm && metered(block);
-        float captionSize = Math.min(mKit.sp(CalmStatusLayout.CAPTION_SP), diameter * 0.16f);
-        float leadHeight = named ? wordsHeight(captionSize, mKit.labelFace) : glyph;
-        float top = cy - (leadHeight + numberHeight) / 2f;
-        if (named) {
-            drawWords(canvas, captionOf(block), cx, top, captionSize, mKit.labelFace, quietInk(), Paint.Align.CENTER);
-        } else {
-            drawItemGlyph(canvas, block, cx, top + glyph / 2f, glyph, glyphs);
-        }
+        float top = cy - (glyph + numberHeight) / 2f;
+        drawItemGlyph(canvas, block, cx, top + glyph / 2f, glyph, glyphs);
         String was = mText.getFontFeatureSettings();
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
-        drawWords(canvas, text, cx, top + leadHeight, size, mKit.readingFace, mKit.ink, Paint.Align.CENTER);
+        drawWords(canvas, text, cx, top + glyph, size, mKit.readingFace, mKit.ink, Paint.Align.CENTER);
         mText.setFontFeatureSettings(was);
     }
 
@@ -1720,11 +1614,8 @@ final class ReadingDrawer {
             drawWords(canvas, text, right, rowCentre - bigHeight / 2f, big, mKit.readingFace, mKit.ink, Paint.Align.RIGHT);
             mText.setFontFeatureSettings(was);
         }
-        boolean named = mCalm && metered(block);
-        float wordsLeft = left + (named ? 0f : dp(ReadingGlyphLayout.GLYPH_DP) + gap);
-        if (!named) {
-            drawItemGlyph(canvas, block, left + dp(ReadingGlyphLayout.GLYPH_DP) / 2f, rowCentre, dp(ReadingGlyphLayout.GLYPH_DP), glyphs);
-        }
+        float wordsLeft = left + dp(ReadingGlyphLayout.GLYPH_DP) + gap;
+        drawItemGlyph(canvas, block, left + dp(ReadingGlyphLayout.GLYPH_DP) / 2f, rowCentre, dp(ReadingGlyphLayout.GLYPH_DP), glyphs);
         float wordsRoom = right - numberWidth - gap - wordsLeft;
         String words = mDetailWords[block.ordinal()].fit(namedFact(block), wordsRoom, caption);
         // Where the name and its fact do not fit together, the name stands alone.
@@ -1843,13 +1734,13 @@ final class ReadingDrawer {
                 break;
             case BATTERY:
                 drawBatteryGlyph(canvas, cx, cy, size, glyphs == null ? ReadingGlyphs.UNKNOWN : glyphs.batteryStep(),
-                    mCalm ? ColorUtils.setAlphaComponent(mKit.ink, READING_OUTLINE_ALPHA) : mBatteryFill,
+                    mBatteryFill,
                     glyphs != null && glyphs.charging());
                 break;
             case WEATHER:
                 // The sky's own picture, as the status line draws it; the plain cloud until one is known.
                 mScratch.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f);
-                if (glyphs != null) drawSky(canvas, glyphs, mScratch, size, skyCalm());
+                if (glyphs != null) drawSky(canvas, glyphs, mScratch, size);
                 else mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.WEATHER), mScratch, size, mKit.ink);
                 break;
             case NOTIFICATIONS:
@@ -1863,46 +1754,5 @@ final class ReadingDrawer {
             default:
                 break;
         }
-    }
-
-    /** Minimal's meter for {@code block}: its caption over a thin track, as wide as the cell allows. */
-    private void drawItemMeter(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
-                               @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
-        drawItemMeter(canvas, block, cell, glyphs, dp(CalmStatusLayout.METER_DP));
-    }
-
-    /** {@link #drawItemMeter} with the meter at most {@code most} px long: the part that stretches in the Meter size. */
-    private void drawItemMeter(@NonNull Canvas canvas, @NonNull com.termux.app.controlbar.dock.DockBlock block,
-                               @NonNull RectF cell, @Nullable ReadingGlyphs glyphs, float most) {
-        float meter = Math.min(most, cell.width() - 2f * dp(ITEM_PAD_DP) * 2f);
-        if (meter <= 0f) return;
-        float thick = dp(CalmStatusLayout.METER_THICK_DP);
-        Typeface face = mText.getTypeface();
-        float size = mText.getTextSize();
-        Paint.Align align = mText.getTextAlign();
-        mText.setTypeface(mKit.labelFace);
-        String caption = captionOf(block);
-        float captionSize = mKit.sp(CalmStatusLayout.CAPTION_SP);
-        mText.setTextSize(captionSize);
-        // The caption shrinks to its cell rather than run into its neighbour's.
-        float scale = GlyphLineFit.captionScale(mText.measureText(caption), cell.width(), itemEdgePx());
-        if (scale <= 0f) {
-            mText.setTypeface(face);
-            mText.setTextSize(size);
-            return;
-        }
-        if (scale < 1f) mText.setTextSize(captionSize * scale);
-        mText.setTextAlign(Paint.Align.CENTER);
-        mText.getFontMetrics(mMetrics);
-        float captionHeight = mMetrics.descent - mMetrics.ascent;
-        float captionTop = cell.centerY() - (captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP) + thick) / 2f;
-        float barTop = captionTop + captionHeight + dp(CalmStatusLayout.CAPTION_GAP_DP);
-        int percent = glyphs == null ? ReadingGlyphs.UNKNOWN
-            : block == com.termux.app.controlbar.dock.DockBlock.CPU ? glyphs.cpu()
-            : block == com.termux.app.controlbar.dock.DockBlock.MEMORY ? glyphs.ram() : glyphs.gpu();
-        drawMeter(canvas, caption, cell.centerX() - meter / 2f, meter, captionTop, barTop, thick, percent);
-        mText.setTypeface(face);
-        mText.setTextSize(size);
-        mText.setTextAlign(align);
     }
 }

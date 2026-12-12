@@ -629,21 +629,6 @@ public final class SettingDeclarations {
         .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
         .notOffered();
 
-    /**
-     * How the dock's status pill looks: Calm, thin one-colour meters in the bar's ink (the
-     * default), or Expressive, the glyphs with their coloured fills. The Dock card's Status style
-     * row writes it.
-     */
-    @NonNull
-    public static final SettingDeclaration BAR_STATUS_STYLE = SettingDeclaration.choice(
-        "bar.status_style", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE,
-        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM, TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE),
-        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM, TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE),
-        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE, false, SettingRefresh.RESTYLE).described("Status style",
-        "Calm shows quiet meters in one colour; Expressive shows coloured glyphs.")
-        .saidAs("make the dock's status quieter", "show coloured glyphs in the dock").notOffered();
-
     /** The processor reading in the dock's status, on by default. The Dock card's Readings row writes it. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
@@ -892,7 +877,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

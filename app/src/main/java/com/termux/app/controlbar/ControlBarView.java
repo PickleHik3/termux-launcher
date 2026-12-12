@@ -894,8 +894,7 @@ public final class ControlBarView extends View {
             icon(R.drawable.ic_reading_battery_bolt));
         mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
-            icon(R.drawable.ic_ms_speed),
-            context.getString(R.string.control_bar_minimal_gpu));
+            icon(R.drawable.ic_ms_speed));
         mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
@@ -1237,18 +1236,6 @@ public final class ControlBarView extends View {
     void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
         mGlyphs = glyphs;
         mReadingDrawer.prepareSky(glyphs);
-        // The one glyphs object is shared with the top status bar (#492): only the bar showing it sets its values.
-        if (mReadingShown) glyphs.setValues(mReadingDrawer.calm());
-        invalidate();
-    }
-
-    /** How the status items look: Calm (a caption over a meter) or Expressive (a glyph and its number). */
-    void setStatusStyle(boolean calm) {
-        if (calm == mReadingDrawer.calm()) return;
-        mReadingDrawer.setCalm(calm, getContext().getString(R.string.control_bar_calm_cpu),
-            getContext().getString(R.string.control_bar_calm_memory));
-        mReadingDrawer.prepareSky(mGlyphs);
-        place();
         invalidate();
     }
 
