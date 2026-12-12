@@ -56,7 +56,7 @@ public class SettingsApplierTest {
     @Test
     public void aSaveThatChangedNothingRefreshesNothing() {
         host.resumed = true;
-        applier.apply(registry.set("text.size", "100").change());
+        applier.apply(registry.set("cutout.inset", "4").change());
         assertTrue(host.ran.isEmpty());
     }
 
@@ -79,7 +79,7 @@ public class SettingsApplierTest {
     @Test
     public void aRefusalOrNothingRefreshesNothing() {
         host.resumed = true;
-        applier.apply(registry.set("text.size", "999").change());
+        applier.apply(registry.set("cutout.inset", "999").change());
         applier.apply(null);
         assertTrue(host.ran.isEmpty());
     }

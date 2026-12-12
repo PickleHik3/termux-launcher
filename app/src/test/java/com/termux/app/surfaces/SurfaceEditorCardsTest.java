@@ -173,7 +173,6 @@ public class SurfaceEditorCardsTest {
         assertEquals("Custom holds though nothing changed yet", AppearanceLooks.CUSTOM_STOP,
             model.value(Row.LOOK));
         assertTrue(model.shown(Row.FROST));
-        assertTrue(model.shown(Row.TEXT_SIZE));
 
         // Global writes Global, which every page wears (ADR 0015 §6): no half of its own.
         model.onValue(Row.OPACITY, 33, false);

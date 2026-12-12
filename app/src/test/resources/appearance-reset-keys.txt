@@ -124,7 +124,6 @@ terminal_retro_effect
 terminal_screen_events
 terminal_tint_strength
 terminal_wallpaper_dim
-text_size_percent
 top_pane_clock_alignment
 top_pane_clock_am_pm
 top_pane_clock_collapsed

@@ -149,8 +149,8 @@ public class LauncherCtlCliScriptTest {
             {"media", "player", "org.mpris.MediaPlayer2.kew/../x"},
             {"config", "get"},
             {"config", "get", ""},
-            {"config", "set", "text.size"},
-            {"config", "set", "text.size", "120", "extra"},
+            {"config", "set", "cutout.inset"},
+            {"config", "set", "cutout.inset", "120", "extra"},
             {"config", "list", "--yaml"},
             {"config", "export", "extra"},
             {"config", "apply"},
@@ -284,22 +284,22 @@ public class LauncherCtlCliScriptTest {
 
     @Test
     public void configGetSetAndListEachSendOneRequest() throws Exception {
-        server.answer(200, "application/json", "{\"ok\":true,\"id\":\"text.size\",\"value\":\"100\"}");
-        Run got = run(null, "config", "get", "text.size");
+        server.answer(200, "application/json", "{\"ok\":true,\"id\":\"cutout.inset\",\"value\":\"100\"}");
+        Run got = run(null, "config", "get", "cutout.inset");
         assertEquals(got.err, 0, got.code);
         Request get = server.requests.poll();
         assertEquals("POST /v1/config", get.line);
-        assertEquals("{\"op\":\"get\",\"id\":\"text.size\"}", get.body);
+        assertEquals("{\"op\":\"get\",\"id\":\"cutout.inset\"}", get.body);
 
         server.answer(200, "application/json", "{\"ok\":true}");
         assertEquals(0, run(null, "config", "set", "terminal.contrast", "har\"der").code);
         assertEquals("{\"op\":\"set\",\"id\":\"terminal.contrast\",\"value\":\"har\\\"der\"}",
             server.requests.poll().body);
 
-        server.answer(200, "text/plain; charset=utf-8", "text.size = 100");
+        server.answer(200, "text/plain; charset=utf-8", "cutout.inset = 100");
         Run listed = run(null, "config", "list");
         assertEquals(listed.err, 0, listed.code);
-        assertEquals("text.size = 100\n", listed.out);
+        assertEquals("cutout.inset = 100\n", listed.out);
         assertEquals("{\"op\":\"list\",\"format\":\"text\"}", server.requests.poll().body);
 
         server.answer(200, "application/json", "{\"ok\":true,\"settings\":[]}");
@@ -309,31 +309,31 @@ public class LauncherCtlCliScriptTest {
 
     @Test
     public void configExportAndApplyEachSendOneRequest() throws Exception {
-        server.answer(200, "text/plain; charset=utf-8", "# header\ntext.size = 100");
+        server.answer(200, "text/plain; charset=utf-8", "# header\ncutout.inset = 100");
         Run exported = run(null, "config", "export");
         assertEquals(exported.err, 0, exported.code);
-        assertEquals("# header\ntext.size = 100\n", exported.out);
+        assertEquals("# header\ncutout.inset = 100\n", exported.out);
         Request export = server.requests.poll();
         assertEquals("POST /v1/config", export.line);
         assertEquals("{\"op\":\"export\"}", export.body);
 
         File file = new File(work, "setup.conf");
         java.nio.file.Files.write(file.toPath(),
-            "# mine\ntext.size = \"120\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            "# mine\ncutout.inset = \"120\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         server.answer(200, "application/json", "{\"ok\":true,\"lines\":1,\"changed\":1}");
         Run applied = run(null, "config", "apply", file.getAbsolutePath());
         assertEquals(applied.err, 0, applied.code);
         Request apply = server.requests.poll();
         assertEquals("POST /v1/config", apply.line);
-        assertEquals("{\"op\":\"apply\",\"text\":\"# mine\\ntext.size = \\\"120\\\"\"}", apply.body);
+        assertEquals("{\"op\":\"apply\",\"text\":\"# mine\\ncutout.inset = \\\"120\\\"\"}", apply.body);
     }
 
     @Test
     public void configApplyPrintsTheBadLinesAndExitsOne() throws Exception {
-        String refusal = "{\"ok\":false,\"error\":\"invalid_file\",\"message\":\"line 2: text.size is 80-150\"}";
+        String refusal = "{\"ok\":false,\"error\":\"invalid_file\",\"message\":\"line 2: cutout.inset is 0-24\"}";
         server.answer(400, "application/json", refusal);
         File file = new File(work, "bad.conf");
-        java.nio.file.Files.write(file.toPath(), "x\ntext.size = 400\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.nio.file.Files.write(file.toPath(), "x\ncutout.inset = 400\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         Run refused = run(null, "config", "apply", file.getAbsolutePath());
         assertEquals(1, refused.code);
         assertEquals(refusal + "\n", refused.out);
@@ -341,10 +341,10 @@ public class LauncherCtlCliScriptTest {
 
     @Test
     public void configSetsRefusalIsPrintedWithTheRangeAndExitsOne() throws Exception {
-        String refusal = "{\"ok\":false,\"error\":\"invalid_value\",\"message\":\"text.size is 80-150\","
+        String refusal = "{\"ok\":false,\"error\":\"invalid_value\",\"message\":\"cutout.inset is 0-24\","
             + "\"allowed\":\"80-150\"}";
         server.answer(400, "application/json", refusal);
-        Run refused = run(null, "config", "set", "text.size", "400");
+        Run refused = run(null, "config", "set", "cutout.inset", "400");
         assertEquals(1, refused.code);
         assertEquals(refusal + "\n", refused.out);
     }

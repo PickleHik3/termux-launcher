@@ -192,7 +192,7 @@ public class SettingsBackupTest {
     public void restore_skipsAndReportsAnOutOfRangeValueOfADeclaredKey_andRestoresTheRest() throws IOException {
         Install source = new Install("range_source", 2f);
         source.main().edit()
-            .putInt("text_size_percent", 99_999)
+            .putInt("status_bar_cutout_margin", 99_999)
             .putString("terminal_contrast_level", "blinding")
             .putBoolean("status_bar_twelve_hour", true)
             .putInt("surface_base_blur", 7)
@@ -200,15 +200,15 @@ public class SettingsBackupTest {
         byte[] bundle = export(source);
 
         Install target = new Install("range_target", 2f);
-        target.main().edit().putInt("text_size_percent", 120)
+        target.main().edit().putInt("status_bar_cutout_margin", 12)
             .putString("terminal_contrast_level", "harder").commit();
         SettingsBackupIo.ApplyResult result = restore(target, bundle);
 
         assertEquals(0, result.failures);
-        assertEquals(new HashSet<>(Arrays.asList("text_size_percent", "terminal_contrast_level")),
+        assertEquals(new HashSet<>(Arrays.asList("status_bar_cutout_margin", "terminal_contrast_level")),
             new HashSet<>(result.skipped));
-        assertEquals("a refused value keeps what the device holds", 120,
-            target.main().getInt("text_size_percent", 0));
+        assertEquals("a refused value keeps what the device holds", 12,
+            target.main().getInt("status_bar_cutout_margin", 0));
         assertEquals("harder", target.main().getString("terminal_contrast_level", null));
         assertTrue(target.main().getBoolean("status_bar_twelve_hour", false));
         assertEquals(7, target.main().getInt("surface_base_blur", 0));
@@ -218,7 +218,7 @@ public class SettingsBackupTest {
     public void restore_keepsAValidDeclaredValue_andLeavesUndeclaredKeysToTheirOldHandling() throws IOException {
         Install source = new Install("old_source", 2f);
         source.main().edit()
-            .putInt("text_size_percent", 150)
+            .putInt("status_bar_cutout_margin", 20)
             .putString("terminal_contrast_level", "harder")
             .putInt("terminal_corner_radius", 99_999)
             .commit();
@@ -229,7 +229,7 @@ public class SettingsBackupTest {
 
         assertEquals(0, result.failures);
         assertTrue(result.skipped.isEmpty());
-        assertEquals(150, target.main().getInt("text_size_percent", 0));
+        assertEquals(20, target.main().getInt("status_bar_cutout_margin", 0));
         assertEquals("harder", target.main().getString("terminal_contrast_level", null));
         assertEquals("an undeclared key is restored as it was", 99_999,
             target.main().getInt("terminal_corner_radius", 0));

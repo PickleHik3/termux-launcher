@@ -92,7 +92,7 @@ public class TrmxUpgradeFatesTest {
     public void editModesSettingsStay() {
         for (SettingDeclaration each : new SettingDeclaration[] {
             SettingDeclarations.THEME_MODE, SettingDeclarations.TERMINAL_CONTRAST,
-            SettingDeclarations.TEXT_SIZE, SettingDeclarations.ANIMATION_SPEED,
+            SettingDeclarations.ANIMATION_SPEED,
             SettingDeclarations.IDLE_ANIMATIONS, SettingDeclarations.IDLE_TEAR_RATE,
             SettingDeclarations.CURSOR_TRAIL, SettingDeclarations.WALLPAPER_PARALLAX,
             SettingDeclarations.TERMINAL_EFFECT, SettingDeclarations.TERMINAL_SCREEN_EVENTS,

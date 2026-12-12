@@ -94,7 +94,7 @@ public class EditorCardSectionsTest {
             // switches, the colour and the links stand in group order.
             CARD, Arrays.asList(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK,
                 Row.OPACITY, Row.FROST, Row.TINT,
-                Row.STYLE, Row.THEME, Row.CORNERS, Row.MARGIN, Row.TEXT_SIZE,
+                Row.STYLE, Row.THEME, Row.CORNERS, Row.MARGIN,
                 Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
                 Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
                 Row.TINT_HUE, Row.TOOL_COLOURS),

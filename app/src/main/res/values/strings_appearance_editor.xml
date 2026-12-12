@@ -79,7 +79,6 @@
     <string name="appearance_row_margin">Margin</string>
     <string name="appearance_row_depth">Depth</string>
     <string name="appearance_row_search_field">Search field</string>
-    <string name="appearance_row_text_size">Text size</string>
     <string name="appearance_row_terminal_font_size">Font size</string>
     <!-- The reset arrow (appearance-one-look spec §2). -->
     <string name="editor_row_reset_to_global">Put %1$s back on Global</string>

@@ -24,7 +24,6 @@ import com.termux.app.chrome.GlassBackdropCache;
 import com.termux.app.chrome.OnGlass;
 import com.termux.app.terminal.TerminalWindowBar.WindowItem;
 import com.termux.app.terminal.WindowChipInk;
-import com.termux.app.theme.TextScale;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +37,7 @@ import java.util.Locale;
  * label — working, asking, finished — become the chip's own rim. The selected window's chip is
  * filled in the place's accent, exactly as its pill is on the row.
  */
-public final class StatusBarWindowColumn extends ScrollView implements TextScale.Follower {
+public final class StatusBarWindowColumn extends ScrollView {
 
     public interface OnWindowSelectedListener {
         void onWindowSelected(int index);
@@ -266,20 +265,11 @@ public final class StatusBarWindowColumn extends ScrollView implements TextScale
         rebuild();
     }
 
-    @Override public void onTextScaleChanged() {
-        for (int i = 0; i < mStack.getChildCount(); i++) {
-            View child = mStack.getChildAt(i);
-            if (child instanceof TextView)
-                fitChipText((TextView) child);
-        }
-    }
-
     /**
-     * The chip's one glyph shrinks to fit its box, from the label size at the shared Text size
-     * down to 8 sp: a raised font scale is what clips fixed chrome, and the box does not grow.
+     * The chip's one glyph shrinks to fit its box, from the label size down to 8 sp: a raised font scale is what clips fixed chrome, and the box does not grow.
      */
     private static void fitChipText(@NonNull TextView chip) {
-        int max = Math.max(CHIP_TEXT_MIN_SP + 1, Math.round(TextScale.sp(CHIP_TEXT_SP)));
+        int max = Math.max(CHIP_TEXT_MIN_SP + 1, Math.round(CHIP_TEXT_SP));
         if (androidx.core.widget.TextViewCompat.getAutoSizeMaxTextSize(chip) == Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP, max, chip.getResources().getDisplayMetrics())))
             return;

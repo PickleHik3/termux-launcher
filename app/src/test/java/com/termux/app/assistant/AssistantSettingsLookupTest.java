@@ -112,8 +112,8 @@ public class AssistantSettingsLookupTest {
     @Test
     public void noEmbeddingModelMeansTheKeywordLookup() {
         fake.model = null;
-        List<String> ids = ids(lookup(), "make the text bigger");
-        assertEquals("text.size", ids.get(0));
+        List<String> ids = ids(lookup(), "leave more room around the camera");
+        assertEquals("cutout.inset", ids.get(0));
         assertEquals(0, fake.queryCalls);
         assertEquals(0, fake.documentCalls);
         assertFalse(cache.exists());
@@ -122,8 +122,8 @@ public class AssistantSettingsLookupTest {
     @Test
     public void aModelThatFailsMeansTheKeywordLookup() {
         fake.fail = true;
-        List<String> ids = ids(lookup(), "make the text bigger");
-        assertEquals("text.size", ids.get(0));
+        List<String> ids = ids(lookup(), "leave more room around the camera");
+        assertEquals("cutout.inset", ids.get(0));
         assertEquals("closed even after a failure", 1, fake.unloads);
     }
 
@@ -189,8 +189,8 @@ public class AssistantSettingsLookupTest {
     @Test
     public void anEmptyCorpusFallsBackToKeywords() {
         corpus = "";
-        List<String> ids = ids(lookup(), "make the text bigger");
-        assertEquals("text.size", ids.get(0));
+        List<String> ids = ids(lookup(), "leave more room around the camera");
+        assertEquals("cutout.inset", ids.get(0));
         assertEquals(0, fake.documentCalls);
     }
 

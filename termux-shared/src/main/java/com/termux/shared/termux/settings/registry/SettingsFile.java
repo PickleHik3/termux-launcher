@@ -57,7 +57,7 @@ public final class SettingsFile {
     }
 
     /**
-     * The one line {@link #export} writes for {@code id} ({@code text.size = 120}, or
+     * The one line {@link #export} writes for {@code id} ({@code bar.apps_per_page = 5}, or
      * {@code look.bar.opacity = follow} for a surface on Global): a row's Copy as config. Null
      * for an id the file does not carry (unknown, or kept out of the file).
      */

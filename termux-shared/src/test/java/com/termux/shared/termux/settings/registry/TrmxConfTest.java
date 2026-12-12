@@ -84,29 +84,29 @@ public class TrmxConfTest {
 
     @Test
     public void aValidFileAppliesEveryLine() {
-        TrmxConf.Outcome out = sync("text.size = 120\nterminal.contrast = harder\n");
+        TrmxConf.Outcome out = sync("cutout.inset = 12\nterminal.contrast = harder\n");
         assertEquals(TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals("120", registry.get("text.size"));
+        assertEquals("12", registry.get("cutout.inset"));
         assertEquals("harder", registry.get("terminal.contrast"));
         assertNotNull(record.held);
     }
 
     @Test
     public void oneBadLineAppliesNothingAndNamesTheLine() {
-        TrmxConf.Outcome out = sync("text.size = 120\nterminal.sparkle = 1\n");
+        TrmxConf.Outcome out = sync("cutout.inset = 12\nterminal.sparkle = 1\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertEquals(Arrays.asList("line 2: no setting is called \"terminal.sparkle\""), out.errors);
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertNull(record.held);
     }
 
     @Test
     public void aRefusalWhileSavingRollsBackEarlierLines() {
         surfaces.own = 10;
-        TrmxConf.Outcome out = sync("text.size = 120\nlook.dock.opacity = 40\nlate.fail = 5\n");
+        TrmxConf.Outcome out = sync("cutout.inset = 12\nlook.dock.opacity = 40\nlate.fail = 5\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
         assertEquals(Arrays.asList("line 3: late.fail refuses 5"), out.errors);
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertEquals("10", registry.get("look.dock.opacity"));
         assertNull(record.held);
         assertTrue(refreshed.isEmpty());
@@ -122,26 +122,26 @@ public class TrmxConfTest {
 
     @Test
     public void anUnchangedFileIsNotAppliedAgain() {
-        String file = "text.size = 120\n";
+        String file = "cutout.inset = 12\n";
         assertEquals(TrmxConf.Kind.APPLIED, sync(file).kind);
-        store.putInt("text_size_percent", 90); // an edit made in the screens
+        store.putInt("status_bar_cutout_margin", 8); // an edit made in the screens
         assertEquals(TrmxConf.Kind.UNCHANGED, sync(file).kind);
-        assertEquals("90", registry.get("text.size"));
+        assertEquals("8", registry.get("cutout.inset"));
         assertEquals(TrmxConf.Kind.APPLIED, sync(file + "# changed\n").kind);
-        assertEquals("120", registry.get("text.size"));
+        assertEquals("12", registry.get("cutout.inset"));
     }
 
     @Test
     public void aFileChangedWhileOffAppliesAtTheNextStart() {
-        record.held = TrmxConf.fingerprint("text.size = 120\n");
-        assertEquals(TrmxConf.Kind.APPLIED, sync("text.size = 130\n").kind);
-        assertEquals("130", registry.get("text.size"));
+        record.held = TrmxConf.fingerprint("cutout.inset = 12\n");
+        assertEquals(TrmxConf.Kind.APPLIED, sync("cutout.inset = 13\n").kind);
+        assertEquals("13", registry.get("cutout.inset"));
     }
 
     @Test
     public void aFailedFileIsReportedAgainWhenSavedAgain() {
-        assertEquals(TrmxConf.Kind.FAILED, sync("text.size = 999\n").kind);
-        assertEquals(TrmxConf.Kind.FAILED, sync("text.size = 999\n").kind);
+        assertEquals(TrmxConf.Kind.FAILED, sync("cutout.inset = 999\n").kind);
+        assertEquals(TrmxConf.Kind.FAILED, sync("cutout.inset = 999\n").kind);
     }
 
     @Test
@@ -152,31 +152,31 @@ public class TrmxConfTest {
 
     @Test
     public void omittedIdsKeepTheirValues() {
-        store.putInt("text_size_percent", 90);
+        store.putInt("status_bar_cutout_margin", 8);
         sync("terminal.contrast = softer\n");
-        assertEquals("90", registry.get("text.size"));
+        assertEquals("8", registry.get("cutout.inset"));
     }
 
     @Test
     public void defaultResetsAndFollowPutsASurfaceBackOnGlobal() {
-        store.putInt("text_size_percent", 90);
+        store.putInt("status_bar_cutout_margin", 8);
         surfaces.own = 10;
-        TrmxConf.Outcome out = sync("text.size = default\nlook.dock.opacity = follow\n");
+        TrmxConf.Outcome out = sync("cutout.inset = default\nlook.dock.opacity = follow\n");
         assertEquals(TrmxConf.Kind.APPLIED, out.kind);
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertNull(surfaces.own);
         assertTrue(registry.follows("look.dock.opacity"));
     }
 
     @Test
     public void followAndDefaultAreNotPlainValues() {
-        assertEquals("text.size has no Global to follow",
-            registry.set("text.size", "follow").refusal().reason);
+        assertEquals("cutout.inset has no Global to follow",
+            registry.set("cutout.inset", "follow").refusal().reason);
         assertEquals("late.fail has no Global to follow",
             registry.set("late.fail", "FOLLOW").refusal().reason);
-        TrmxConf.Outcome out = sync("text.size = follow\n");
+        TrmxConf.Outcome out = sync("cutout.inset = follow\n");
         assertEquals(TrmxConf.Kind.FAILED, out.kind);
-        assertEquals(Arrays.asList("line 1: text.size has no Global to follow"), out.errors);
+        assertEquals(Arrays.asList("line 1: cutout.inset has no Global to follow"), out.errors);
         // default on a choice named default still lands on the default
         store.putString("terminal_contrast_level", "harder");
         sync("terminal.contrast = default\n");
@@ -329,14 +329,14 @@ public class TrmxConfTest {
 
     @Test
     public void prepareChecksOffTheSavingStep() {
-        TrmxConf.Prepared bad = TrmxConf.prepare("text.size = 999\n", record, registry);
+        TrmxConf.Prepared bad = TrmxConf.prepare("cutout.inset = 999\n", record, registry);
         assertEquals(TrmxConf.Kind.FAILED, bad.early().kind);
-        TrmxConf.Prepared good = TrmxConf.prepare("text.size = 120\n", record, registry);
+        TrmxConf.Prepared good = TrmxConf.prepare("cutout.inset = 12\n", record, registry);
         assertNull(good.early());
-        assertEquals("100", registry.get("text.size")); // nothing saved until commit
+        assertEquals("4", registry.get("cutout.inset")); // nothing saved until commit
         assertEquals(TrmxConf.Kind.APPLIED, good.commit(record, registry, applier).kind);
-        assertEquals("120", registry.get("text.size"));
+        assertEquals("12", registry.get("cutout.inset"));
         assertEquals(TrmxConf.Kind.UNCHANGED,
-            TrmxConf.prepare("text.size = 120\n", record, registry).early().kind);
+            TrmxConf.prepare("cutout.inset = 12\n", record, registry).early().kind);
     }
 }

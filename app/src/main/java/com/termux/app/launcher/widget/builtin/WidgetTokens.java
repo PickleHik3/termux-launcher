@@ -4,7 +4,6 @@ import android.content.res.Resources;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.theme.TextScale;
 
 /**
  * The shared tokens of every built-in widget (spec #101, "Widget tokens"; research note §4.1–4.2):
@@ -89,22 +88,14 @@ final class WidgetTokens {
         return Math.max(0f, outer - inset);
     }
 
-    /**
-     * The scale every widget's type is planned at: the system font scale times the shared Text
-     * size (Appearance › Global), so a widget's type follows the same knob as the terminal and the
-     * chrome. The planners take it as their {@code fontScale}.
-     */
+    /** The scale every widget's type is planned at: the system font scale. The planners take it as their {@code fontScale}. */
     static float typeScale(@NonNull Resources resources) {
-        return typeScale(resources.getConfiguration().fontScale, TextScale.get());
+        return resources.getConfiguration().fontScale;
     }
 
-    static float typeScale(float fontScale, float textScale) {
-        return fontScale * textScale;
-    }
-
-    /** A role's size in sp at the shared Text size, for text the system scales itself. */
+    /** A role's size in sp, for text the system scales itself. */
     static float textSp(@NonNull Role role) {
-        return role.sp * TextScale.get();
+        return role.sp;
     }
 
     /** A fixed role's text size in dp at {@code fontScale}. Not for the hero, which is fit. */

@@ -218,9 +218,9 @@ public class LookSettingsAdapterTest {
         SettingsRegistry both = new SettingsRegistry(which -> new com.termux.shared.termux.settings
             .registry.InMemorySettingStore(), SettingDeclarations.ALL, Collections.singletonList(
             new LookSettingsAdapter(grid, background, () -> { })));
-        SettingDeclaration own = both.declaration("text.size");
+        SettingDeclaration own = both.declaration("cutout.inset");
         assertNotNull(own);
-        assertNotNull(both.get("text.size"));
+        assertNotNull(both.get("cutout.inset"));
     }
 
     @Test

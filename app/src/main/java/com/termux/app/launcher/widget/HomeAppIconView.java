@@ -21,7 +21,7 @@ import androidx.annotation.Nullable;
  * The cell around it keeps the gutter, the clip and the long press, so a tap here is a launch and
  * a hold is the page's edit mode, as for any widget.
  */
-final class HomeAppIconView extends ViewGroup implements com.termux.app.theme.TextScale.Follower,
+final class HomeAppIconView extends ViewGroup implements
     com.termux.app.launcher.animation.LaunchIconSource {
     /** The label's size: the drawer's 11 sp, a step above the dock's tighter 10 sp. */
     static final float LABEL_SP = 11f;
@@ -107,10 +107,6 @@ final class HomeAppIconView extends ViewGroup implements com.termux.app.theme.Te
         if (source == null) return;
         labelInk.wallpaperUnder(label, source);
         labelInk.apply(label, style.shadow, density);
-    }
-
-    @Override public void onTextScaleChanged() {
-        HomeIconLabels.followTextScale(this, label, style, density);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

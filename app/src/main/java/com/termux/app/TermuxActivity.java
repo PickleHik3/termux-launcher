@@ -1337,10 +1337,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             reloadActivityStyling(recreate);
         }
 
-        @Override public void applyTextSize() {
-            mSurfaceEditor.applyTextSize();
-        }
-
         @Override public void applyFontSizes() {
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.applyGlobalFontSize();
         }
@@ -2655,9 +2651,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // look, unless a relaunch carries that session on.
         com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
             mAppearanceHandover.pending() != null);
-        // Before any chrome is built: every label reads the shared Text size as it is made.
-        com.termux.app.theme.TextScale.sync(mPreferences);
-
         // Apply wallpaper or normal theme based on preference
         setActivityThemeAndWindow();
         super.onCreate(savedInstanceState);
@@ -2730,7 +2723,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPreferences = buildPlaceScopedPreferences(true);
             com.termux.app.surfaces.AppearanceDraft.dropUnowned(mPreferences,
                 mAppearanceHandover.pending() != null);
-            com.termux.app.theme.TextScale.sync(mPreferences);
         }
         if (mPreferences == null) {
             // An AlertDialog should have shown to kill the app, so we don't continue running activity code
@@ -17594,23 +17586,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mEditModeIconPackAppliedLive;
 
     /**
-     * The Global card's text size and icon pack: written where Settings writes them, and followed
-     * at once (the panes and keyboard re-stamped; the icon artwork dropped and redrawn).
+     * The Global card's icon pack: written where Settings writes it, and followed at once (the
+     * icon artwork dropped and redrawn).
      */
     private final com.termux.app.editmode.EditSession.Launcher mEditModeLauncher =
         new com.termux.app.editmode.EditSession.Launcher() {
-            @Override public int textSizePercent() {
-                return mPreferences == null
-                    ? com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.defaultInt
-                    : mPreferences.getTextSizePercent();
-            }
-
-            @Override public void setTextSizePercent(int percent) {
-                if (mPreferences == null || mPreferences.getTextSizePercent() == percent) return;
-                mPreferences.setTextSizePercent(percent);
-                mSurfaceEditor.applyTextSize();
-            }
-
             @NonNull @Override public String iconPack() {
                 return com.termux.app.launcher.data.IconPackChoices.current(mPreferences,
                     com.termux.app.launcher.data.IconPackChoices.KEY_GLOBAL);
@@ -18194,22 +18174,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Inner gap is the dividers' thickness: re-laid once, on the release.
             if (commit && mPaneController != null) mPaneController.refreshPaneLayout();
             mChrome.requestSync(ChromeRenderer.SCOPE_APPLY_THIS_FRAME);
-        }
-
-        /** The Text size the panes were last re-stamped at here; NaN until the first time. */
-        private float mPaneTextScale = Float.NaN;
-
-        @Override public void applyTextSizePreview(boolean terminal) {
-            if (mPreferences == null) return;
-            if (com.termux.app.theme.TextScale.sync(mPreferences))
-                com.termux.app.theme.TextScale.dispatch(getWindow().getDecorView());
-            if (mInAppKeyboard != null) mInAppKeyboard.applyTextScale();
-            float scale = com.termux.app.theme.TextScale.get();
-            if (terminal && mTermuxTerminalViewClient != null
-                    && Float.compare(mPaneTextScale, scale) != 0) {
-                mPaneTextScale = scale;
-                mTermuxTerminalViewClient.applyGlobalFontSize();
-            }
         }
 
         @Override public void applyGlassPreview() {
@@ -41117,7 +41081,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TEXT_SIZE_PERCENT.equals(key)
                 || editModeCardReads(key))) {
                 if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED.equals(key))
                     mEditModePanes.forgetScheme();
@@ -43202,8 +43165,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void configurePaneView(TerminalView view) {
             view.setTerminalViewClient(mTermuxTerminalViewClient);
             if (getPreferences() != null) {
-                view.setTextSize(getPreferences().textScaledFontSize(
-                    getPreferences().getFontSize()));
+                view.setTextSize(
+                    getPreferences().getFontSize());
                 view.setKeepScreenOn(getPreferences().shouldKeepScreenOn());
             }
             if (mTermuxTerminalViewClient != null) {
@@ -43238,12 +43201,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 view.setRequestedPointerShape(session.getEmulator().getPointerShape());
             // The pane's own size (its zoom, the scratchpad's, or the default) at the shared
             // Text size.
-            view.setTextSize(getPreferences().textScaledFontSize(pinnedFontSize > 0
+            view.setTextSize(pinnedFontSize > 0
                 ? pinnedFontSize
                 : com.termux.app.terminal.TerminalPaneController
                 .isScratchpadShellName(session == null ? null : session.mSessionName)
                 ? getPreferences().getScratchpadFontSize()
-                : getPreferences().getFontSize()));
+                : getPreferences().getFontSize());
         }
 
         @Override public void removeShell(TerminalSession session) {

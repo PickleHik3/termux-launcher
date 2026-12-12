@@ -111,7 +111,6 @@ public class AppearanceSnapshotTest {
         preferences.setTerminalContrastLevel("harder");
         preferences.setTerminalCursorTrailStyle("comet");
         preferences.setTerminalRetroEffect("crt_amber");
-        preferences.setTextSizePercent(130);
         // Layout mode's Corners and Margin.
         int corners = preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS);
         int sideGap = preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP);
@@ -141,7 +140,6 @@ public class AppearanceSnapshotTest {
         assertEquals("default", preferences.getTerminalContrastLevel().value);
         assertEquals("default", preferences.getTerminalCursorTrailStyle());
         assertEquals("none", preferences.getTerminalRetroEffect());
-        assertEquals(TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT, preferences.getTextSizePercent());
     }
 
     /**
@@ -191,15 +189,6 @@ public class AppearanceSnapshotTest {
         assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_GLOW_COLOUR,
             preferences.getTerminalPaneGlowColour());
         assertEquals(0, preferences.getTerminalPaneGlowCustom());
-    }
-
-    @Test
-    public void theSignatureSeesTheTextSize() {
-        String before = AppearanceSnapshot.signatureOf(preferences);
-        preferences.setTextSizePercent(115);
-        assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
-        preferences.setTextSizePercent(TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT);
-        assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
     }
 
     /**

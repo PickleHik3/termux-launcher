@@ -379,13 +379,12 @@ tilt or take a layer; the stand-in is a plain view that can. The picture freezes
 milliseconds of the motion.
 _Avoid_: screenshot, freeze frame
 
-**Text size**:
-Edit mode's Global card (Reading tab) labels it "Display scaling". A **Global** slider, 80% to 150%: one size for the type the launcher draws itself,
-the terminal font, the keyboard's key legends and the chrome labels (the Dock's figures and
-titles, titlebars, Home's app labels). Each is drawn at its own size times it, so a
-surface's own size stays an offset: pane zoom and the terminal font setting, Home's label size.
-100% is every install's sizes as they were (`text_size_percent`, unset until moved).
-_Avoid_: font scale (Android's own, which still applies on top), zoom (the terminal's pinch), Text size (in edit mode)
+**Display scaling**:
+The Display's own scale (edit mode's Workspace card › Display tab, the scale rail on its window,
+Settings › Linux apps › Display › Resolution): 100% is the screen's own pixels, more makes
+everything in it larger. The launcher's own text follows Android's Font size; it has no text size
+of its own (removed 2026-12-12).
+_Avoid_: zoom (the terminal's pinch)
 
 **Tint amount**:
 What Look › Custom's Tint slider sets since phase B: how much accent colour is mixed into the

@@ -24,14 +24,13 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.terminal.TerminalNamePolicy;
-import com.termux.app.theme.TextScale;
 import com.termux.shared.termux.font.NerdFontSpans;
 
 /**
  * Session label sitting to the left of the window pills. Named sessions show their name; unnamed
  * sessions show their one-based number. Tapping it opens the session switcher.
  */
-public final class SessionsIndicatorView extends LinearLayout implements TextScale.Follower {
+public final class SessionsIndicatorView extends LinearLayout {
 
     /**
      * How much of the mode's own panel colour the chip carries. Kept from the shape this chip has
@@ -63,10 +62,6 @@ public final class SessionsIndicatorView extends LinearLayout implements TextSca
         this(context, null);
     }
 
-    @Override public void onTextScaleChanged() {
-        TextScale.apply(mLabel, LABEL_SP);
-    }
-
     public SessionsIndicatorView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setOrientation(HORIZONTAL);
@@ -81,7 +76,7 @@ public final class SessionsIndicatorView extends LinearLayout implements TextSca
         mLabel = new InkCenteredTextView(context);
         mLabel.setGravity(Gravity.CENTER);
         mLabel.setTextAlignment(TEXT_ALIGNMENT_CENTER);
-        TextScale.apply(mLabel, LABEL_SP);
+        mLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_SP);
         mLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         mLabel.setIncludeFontPadding(false);
         mLabel.setSingleLine(true);

@@ -3594,7 +3594,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Examples:\n" +
             "  launcherctl config set terminal.contrast harder\n" +
-            "  launcherctl config get text.size\n" +
+            "  launcherctl config get terminal.scrollback\n" +
             "  launcherctl config set theme.mode dark\n" +
             "EOF\n" +
             "      ;;\n" +

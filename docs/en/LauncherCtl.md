@@ -321,7 +321,7 @@ Every id, its values and its default are on the [settings reference](Settings_Re
 
 ```sh
 launcherctl config set theme.mode dark
-launcherctl config get text.size
+launcherctl config get terminal.scrollback
 ```
 
 ## look

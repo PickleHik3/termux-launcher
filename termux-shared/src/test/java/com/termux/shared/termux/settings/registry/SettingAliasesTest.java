@@ -51,7 +51,7 @@ public class SettingAliasesTest {
 
     @Test
     public void anOldTrmxConfWithBarMarginAppliesAndSetsTheMargin() {
-        SettingsFile.Applied applied = SettingsFile.apply("bar.margin = 14\ntext.size = 120", registry);
+        SettingsFile.Applied applied = SettingsFile.apply("bar.margin = 14\ncutout.inset = 12", registry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("14", registry.get("windows.gap"));
         assertEquals("14", registry.get("bar.margin"));
@@ -64,7 +64,7 @@ public class SettingAliasesTest {
 
     @Test
     public void anOldTrmxConfWithCarouselAppliesAsSlide() {
-        SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = carousel\ntext.size = 120", registry);
+        SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = carousel\ncutout.inset = 12", registry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("slide", registry.get("motion.page_transition"));
     }

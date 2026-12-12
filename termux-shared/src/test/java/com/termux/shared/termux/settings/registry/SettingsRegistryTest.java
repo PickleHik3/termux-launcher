@@ -15,9 +15,9 @@ public class SettingsRegistryTest {
 
     @Test
     public void getAnswersTheDefaultUntilSomethingIsStored() {
-        assertEquals("100", registry.get("text.size"));
-        store.putInt("text_size_percent", 120);
-        assertEquals("120", registry.get("text.size"));
+        assertEquals("4", registry.get("cutout.inset"));
+        store.putInt("status_bar_cutout_margin", 12);
+        assertEquals("12", registry.get("cutout.inset"));
     }
 
     @Test
@@ -32,8 +32,8 @@ public class SettingsRegistryTest {
 
     @Test
     public void getClampsWhatAHandEditedStoreHolds() {
-        store.putInt("text_size_percent", 400);
-        assertEquals("150", registry.get("text.size"));
+        store.putInt("status_bar_cutout_margin", 400);
+        assertEquals("24", registry.get("cutout.inset"));
         store.putString("terminal_contrast_level", "loudest");
         assertEquals("default", registry.get("terminal.contrast"));
     }
@@ -56,11 +56,11 @@ public class SettingsRegistryTest {
         registry.set("theme.mode", " Dark ");
         assertEquals("true", store.getString("night-mode"));
 
-        SettingsRegistry.Change size = registry.set("text.size", "135").change();
+        SettingsRegistry.Change size = registry.set("cutout.inset", "10").change();
         assertNotNull(size);
-        assertEquals("100", size.oldValue);
-        assertEquals("135", size.newValue);
-        assertEquals(135, store.getInt("text_size_percent", -1));
+        assertEquals("4", size.oldValue);
+        assertEquals("10", size.newValue);
+        assertEquals(10, store.getInt("status_bar_cutout_margin", -1));
     }
 
     @Test
@@ -77,10 +77,10 @@ public class SettingsRegistryTest {
 
     @Test
     public void aChangeToTheSameValueSaysNothingChanged() {
-        SettingsRegistry.Change same = registry.set("text.size", "100").change();
+        SettingsRegistry.Change same = registry.set("cutout.inset", "4").change();
         assertNotNull(same);
         assertTrue(!same.changed());
-        assertTrue(registry.set("text.size", "105").change().changed());
+        assertTrue(registry.set("cutout.inset", "5").change().changed());
     }
 
     @Test
@@ -93,46 +93,46 @@ public class SettingsRegistryTest {
 
     @Test
     public void setRefusesAValueOutsideTheRangeWithTheRange() {
-        for (String bad : new String[]{"151", "79", "big", "", "12.5"}) {
-            SettingsRegistry.Refusal refusal = registry.set("text.size", bad).refusal();
+        for (String bad : new String[]{"25", "-1", "big", "", "12.5"}) {
+            SettingsRegistry.Refusal refusal = registry.set("cutout.inset", bad).refusal();
             assertNotNull(bad, refusal);
-            assertEquals(bad, "80–150", refusal.allowed);
-            assertEquals("text.size is 80–150", refusal.reason);
+            assertEquals(bad, "0–24", refusal.allowed);
+            assertEquals("cutout.inset is 0–24", refusal.reason);
         }
-        assertEquals(-1, store.getInt("text_size_percent", -1));
+        assertEquals(-1, store.getInt("status_bar_cutout_margin", -1));
     }
 
     @Test
     public void stepMovesAnIntegerOneStepAndStopsAtEachEnd() {
-        SettingsRegistry.Change up = registry.step("text.size", SettingsRegistry.Direction.UP).change();
+        SettingsRegistry.Change up = registry.step("cutout.inset", SettingsRegistry.Direction.UP).change();
         assertNotNull(up);
-        assertEquals("100", up.oldValue);
-        assertEquals("105", up.newValue);
+        assertEquals("4", up.oldValue);
+        assertEquals("5", up.newValue);
 
-        store.putInt("text_size_percent", 150);
-        SettingsRegistry.Refusal top = registry.step("text.size", SettingsRegistry.Direction.UP).refusal();
+        store.putInt("status_bar_cutout_margin", 24);
+        SettingsRegistry.Refusal top = registry.step("cutout.inset", SettingsRegistry.Direction.UP).refusal();
         assertNotNull(top);
-        assertEquals("text.size is already at its highest, 150", top.reason);
-        assertEquals("80–150", top.allowed);
+        assertEquals("cutout.inset is already at its highest, 24", top.reason);
+        assertEquals("0–24", top.allowed);
 
-        store.putInt("text_size_percent", 82);
-        SettingsRegistry.Change down = registry.step("text.size", SettingsRegistry.Direction.DOWN).change();
+        store.putInt("status_bar_cutout_margin", 1);
+        SettingsRegistry.Change down = registry.step("cutout.inset", SettingsRegistry.Direction.DOWN).change();
         assertNotNull(down);
-        assertEquals("80", down.newValue);
-        SettingsRegistry.Refusal bottom = registry.step("text.size", SettingsRegistry.Direction.DOWN).refusal();
+        assertEquals("0", down.newValue);
+        SettingsRegistry.Refusal bottom = registry.step("cutout.inset", SettingsRegistry.Direction.DOWN).refusal();
         assertNotNull(bottom);
-        assertEquals("text.size is already at its lowest, 80", bottom.reason);
+        assertEquals("cutout.inset is already at its lowest, 0", bottom.reason);
     }
 
     @Test
     public void previewStepAnswersWhatStepWouldDoAndWritesNothing() {
-        SettingsRegistry.Change up = registry.previewStep("text.size", SettingsRegistry.Direction.UP).change();
-        assertEquals("100", up.oldValue);
-        assertEquals("105", up.newValue);
-        assertEquals("100", registry.get("text.size"));
-        assertNull(store.getString("text_size_percent"));
-        store.putInt("text_size_percent", 150);
-        assertNotNull(registry.previewStep("text.size", SettingsRegistry.Direction.UP).refusal());
+        SettingsRegistry.Change up = registry.previewStep("cutout.inset", SettingsRegistry.Direction.UP).change();
+        assertEquals("4", up.oldValue);
+        assertEquals("5", up.newValue);
+        assertEquals("4", registry.get("cutout.inset"));
+        assertNull(store.getString("status_bar_cutout_margin"));
+        store.putInt("status_bar_cutout_margin", 24);
+        assertNotNull(registry.previewStep("cutout.inset", SettingsRegistry.Direction.UP).refusal());
         assertNotNull(registry.previewStep("theme.mode", SettingsRegistry.Direction.UP).refusal());
     }
 
@@ -166,8 +166,8 @@ public class SettingsRegistryTest {
         assertEquals("system", entries.get(0).value);
         assertEquals("terminal.contrast", entries.get(1).declaration.id);
         assertEquals("softer", entries.get(1).value);
-        assertEquals("text.size", entries.get(2).declaration.id);
-        assertEquals("100", entries.get(2).value);
+        assertEquals("motion.animation_speed", entries.get(2).declaration.id);
+        assertEquals(registry.get("motion.animation_speed"), entries.get(2).value);
     }
 
     @Test

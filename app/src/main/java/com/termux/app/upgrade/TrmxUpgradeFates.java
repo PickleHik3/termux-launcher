@@ -96,7 +96,6 @@ public final class TrmxUpgradeFates {
         m.put(com.termux.app.settings.TerminalColoursAdapter.ID, Fate.CARRY);
         // The Appearance editor's values, owned by edit mode in Trmx: start fresh.
         m.put(SettingDeclarations.TERMINAL_CONTRAST.id, Fate.FRESH);
-        m.put(SettingDeclarations.TEXT_SIZE.id, Fate.FRESH);
         m.put(SettingDeclarations.CURSOR_TRAIL.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_EFFECT.id, Fate.FRESH);
         m.put(SettingDeclarations.TERMINAL_SCREEN_EVENTS.id, Fate.FRESH);

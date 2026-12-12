@@ -85,7 +85,6 @@ public final class EditorRows {
         CORNERS(Kind.SLIDER, R.string.appearance_row_corners, R.drawable.ic_editor_corners),
         MARGIN(Kind.SLIDER, R.string.appearance_row_margin, R.drawable.ic_editor_margin),
         DEPTH(Kind.SLIDER, R.string.appearance_row_depth, R.drawable.ic_editor_depth),
-        TEXT_SIZE(Kind.SLIDER, R.string.appearance_row_text_size, R.drawable.ic_editor_text_size),
         CONTRAST(Kind.SEGMENTS, R.string.appearance_row_contrast, R.drawable.ic_editor_contrast),
         /** One switch on the Global and Terminal cards: each item corrects itself to the wallpaper behind it. */
         ADAPTIVE_LEGIBILITY(Kind.SWITCH, R.string.appearance_row_adaptive_legibility,

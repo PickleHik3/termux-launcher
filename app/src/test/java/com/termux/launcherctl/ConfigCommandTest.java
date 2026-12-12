@@ -2,6 +2,7 @@ package com.termux.launcherctl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -66,25 +67,25 @@ public class ConfigCommandTest {
 
     @Test
     public void setOfABadValueIsA400WithTheAllowedRangeAndWritesNothing() throws Exception {
-        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"text.size\",\"value\":\"400\"}");
+        JSONObject answer = handle("{\"op\":\"set\",\"id\":\"cutout.inset\",\"value\":\"400\"}");
         assertFalse(answer.getBoolean("ok"));
         assertEquals(400, answer.getInt("_statusCode"));
         assertEquals("invalid_value", answer.getString("error"));
-        assertEquals("text.size is 80–150", answer.getString("message"));
-        assertEquals("80–150", answer.getString("allowed"));
-        assertEquals(-1, store.getInt("text_size_percent", -1));
+        assertEquals("cutout.inset is 0–24", answer.getString("message"));
+        assertEquals("0–24", answer.getString("allowed"));
+        assertEquals(-1, store.getInt("status_bar_cutout_margin", -1));
         assertTrue(refreshed.isEmpty());
 
         JSONObject unknown = handle("{\"op\":\"set\",\"id\":\"nope\",\"value\":\"1\"}");
         assertEquals(400, unknown.getInt("_statusCode"));
         assertEquals("unknown_setting", unknown.getString("error"));
-        JSONObject missing = handle("{\"op\":\"set\",\"id\":\"text.size\"}");
+        JSONObject missing = handle("{\"op\":\"set\",\"id\":\"cutout.inset\"}");
         assertEquals(400, missing.getInt("_statusCode"));
     }
 
     @Test
     public void listGivesEverySettingWithItsKindRangeDefaultAndValue() throws Exception {
-        store.putInt("text_size_percent", 120);
+        store.putInt("status_bar_cutout_margin", 12);
         JSONObject answer = handle("{\"op\":\"list\"}");
         assertTrue(answer.getBoolean("ok"));
         JSONArray settings = answer.getJSONArray("settings");
@@ -95,14 +96,19 @@ public class ConfigCommandTest {
         assertEquals("choice", theme.getString("kind"));
         assertEquals("system", theme.getString("default"));
         assertEquals("[\"system\",\"light\",\"dark\",\"black\"]", theme.getJSONArray("choices").toString());
-        JSONObject size = settings.getJSONObject(2);
-        assertEquals("text.size", size.getString("id"));
+        JSONObject size = null;
+        for (int i = 0; i < settings.length(); i++) {
+            if ("cutout.inset".equals(settings.getJSONObject(i).getString("id")))
+                size = settings.getJSONObject(i);
+        }
+        assertNotNull(size);
+        assertEquals("cutout.inset", size.getString("id"));
         assertEquals("integer", size.getString("kind"));
-        assertEquals("120", size.getString("value"));
-        assertEquals("100", size.getString("default"));
-        assertEquals(80, size.getInt("min"));
-        assertEquals(150, size.getInt("max"));
-        assertEquals(5, size.getInt("step"));
+        assertEquals("12", size.getString("value"));
+        assertEquals("4", size.getString("default"));
+        assertEquals(0, size.getInt("min"));
+        assertEquals(24, size.getInt("max"));
+        assertEquals(1, size.getInt("step"));
     }
 
     @Test
@@ -161,7 +167,7 @@ public class ConfigCommandTest {
         // No last newline: the script prints the body with one, as it does a JSON answer.
         String text = answer.getString(ConfigCommand.TEXT);
         assertTrue(text, text.startsWith(
-            "theme.mode = system\nterminal.contrast = default\ntext.size = 100\n"));
+            "theme.mode = system\nterminal.contrast = default\nmotion.animation_speed = normal\n"));
         assertTrue(text, text.contains("\nmotion.animation_speed = normal\n"));
         assertEquals(com.termux.shared.termux.settings.registry.SettingDeclarations.ALL.size(),
             text.split("\n").length);
@@ -210,14 +216,14 @@ public class ConfigCommandTest {
         SettingsRegistry withLate = new SettingsRegistry(which -> store,
             com.termux.shared.termux.settings.registry.SettingDeclarations.ALL,
             Collections.singletonList(REFUSING));
-        String file = "text.size = 120\nlate.refuse = 1\n";
+        String file = "cutout.inset = 12\nlate.refuse = 1\n";
         JSONObject answer = ConfigCommand.handle(withLate, applier,
             new JSONObject().put("op", "apply").put("text", file));
         assertFalse(answer.toString(), answer.getBoolean("ok"));
         assertEquals("apply_failed", answer.getString("error"));
         assertEquals("line 2: the store said no", answer.getString("message"));
         assertEquals(0, answer.getInt("changed"));
-        assertEquals("100", withLate.get("text.size")); // line 1 was rolled back
+        assertEquals("4", withLate.get("cutout.inset")); // line 1 was rolled back
     }
 
     @Test
@@ -229,27 +235,27 @@ public class ConfigCommandTest {
 
     @Test
     public void exportAnswersTheFileAsTextAndApplyingItBackChangesNothing() throws Exception {
-        store.putInt("text_size_percent", 120);
+        store.putInt("status_bar_cutout_margin", 12);
         String file = handle("{\"op\":\"export\"}").getString(ConfigCommand.TEXT);
-        assertTrue(file, file.contains("text.size = 120"));
+        assertTrue(file, file.contains("cutout.inset = 12"));
 
-        store.putInt("text_size_percent", 90);
+        store.putInt("status_bar_cutout_margin", 9);
         JSONObject applied = handle(new JSONObject().put("op", "apply").put("text", file).toString());
         assertTrue(applied.toString(), applied.getBoolean("ok"));
-        assertEquals("120", registry.get("text.size"));
+        assertEquals("12", registry.get("cutout.inset"));
         assertEquals(1, applied.getInt("changed"));
-        assertTrue(refreshed.contains(SettingRefresh.TEXT_SIZE));
+        assertTrue(refreshed.contains(SettingRefresh.RESTYLE));
     }
 
     @Test
     public void applyWithOneBadLineChangesNothingAndNamesThatLine() throws Exception {
-        String file = "# setup\ntext.size = 120\n\nterminal.contrast = harder\ntext.size = 400\n";
+        String file = "# setup\ncutout.inset = 12\n\nterminal.contrast = harder\ncutout.inset = 400\n";
         JSONObject answer = handle(new JSONObject().put("op", "apply").put("text", file).toString());
         assertFalse(answer.getBoolean("ok"));
         assertEquals(400, answer.getInt("_statusCode"));
         assertEquals("invalid_file", answer.getString("error"));
-        assertEquals("line 5: text.size is 80–150", answer.getString("message"));
-        assertEquals("100", registry.get("text.size"));
+        assertEquals("line 5: cutout.inset is 0–24", answer.getString("message"));
+        assertEquals("4", registry.get("cutout.inset"));
         assertEquals("default", registry.get("terminal.contrast"));
         assertTrue(refreshed.isEmpty());
         assertEquals(400, handle("{\"op\":\"apply\"}").getInt("_statusCode"));
