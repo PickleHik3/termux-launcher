@@ -81,10 +81,8 @@ public final class InAppKeyboardLayoutSource {
     public static KeyboardData load(@NonNull Context context, @NonNull File home,
                                     @Nullable String id,
                                     @NonNull LayoutModifier.LayoutOptions options) {
-        boolean terl = TerlKeyboardLayout.isOn(context);
-        return load(context.getResources(), home, id, options, terl,
-            terl ? TerlKeyboardLayout.choice(context) : TerlKeyboardLayout.QWERTY,
-            terl ? TerlKeyboardLayout.base(context) : TerlKeyboardLayout.QWERTY);
+        return load(context.getResources(), home, id, options, true,
+            TerlKeyboardLayout.choice(context), TerlKeyboardLayout.base(context));
     }
 
     /** {@link #load(Context, File, String, LayoutModifier.LayoutOptions)} with today's layout. */

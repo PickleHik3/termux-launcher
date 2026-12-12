@@ -14,7 +14,6 @@ import android.os.Looper;
 import androidx.fragment.app.Fragment;
 
 import com.termux.R;
-import com.termux.app.fragments.settings.SettingsSearchFragment;
 import com.termux.app.fragments.settings.terl.TerlSettingsSearchFragment;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
@@ -68,7 +67,7 @@ public class TerlSettingsSearchDoorTest {
             door.getStringExtra(SettingsActivity.EXTRA_INITIAL_FRAGMENT));
         Fragment shown = openedBy(door);
         assertTrue(String.valueOf(shown), shown instanceof TerlSettingsSearchFragment);
-        assertEquals("scrollback", shown.getArguments().getString(SettingsSearchFragment.ARG_QUERY));
+        assertEquals("scrollback", shown.getArguments().getString(TerlSettingsSearchFragment.ARG_QUERY));
     }
 
 }

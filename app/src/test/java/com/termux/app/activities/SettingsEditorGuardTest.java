@@ -17,7 +17,6 @@ import androidx.fragment.app.Fragment;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.DirtyEditorFragment;
-import com.termux.app.fragments.settings.SettingsSearchFragment;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
 import com.termux.app.fragments.settings.termux.TerminalPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TerminalTextPreferencesFragment;

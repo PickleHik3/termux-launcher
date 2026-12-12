@@ -17,7 +17,6 @@ import androidx.fragment.app.FragmentManager;
 
 import com.termux.R;
 import com.termux.app.fragments.settings.SettingsRowRing;
-import com.termux.app.fragments.settings.SettingsSearchFragment;
 import com.termux.app.fragments.settings.SettingsSearchIndex;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 import com.termux.app.fragments.settings.SettingsTree;

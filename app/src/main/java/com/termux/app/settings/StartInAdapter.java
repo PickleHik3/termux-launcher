@@ -20,12 +20,8 @@ import java.util.Locale;
 
 /**
  * Start in under Terl (ADR 0051 §6): Home or Workspace, where the launcher opens and where the
- * Home button goes ({@link HomePlacePolicy}). It keeps v1's key; a stored Display or Assistant,
- * which are panes under Terl, reads as Home and is left as stored until a choice is made.
- *
- * <p>It is registered whether Terl is on or not (the registry is built once per process and Terl
- * can be switched on later); while Terl is off the old launcher keeps its own Start in with its
- * pages, so a write here is refused instead of stored where nothing reads it.
+ * Home button goes ({@link HomePlacePolicy}). A stored Display or Assistant, which are panes,
+ * reads as Home and is left as stored until a choice is made.
  */
 public final class StartInAdapter implements SettingAdapter {
 
@@ -39,11 +35,6 @@ public final class StartInAdapter implements SettingAdapter {
         String read();
 
         void write(@NonNull String value);
-
-        /** Whether this Start in is the one in force: the Terl desktop is on. */
-        default boolean applies() {
-            return true;
-        }
     }
 
     @NonNull
@@ -80,11 +71,6 @@ public final class StartInAdapter implements SettingAdapter {
                 android.content.SharedPreferences store = prefs.getSharedPreferences();
                 if (store != null) store.edit().putBoolean(HomePlacePolicy.KEY_START_IN_SETTLED, true).apply();
             }
-
-            @Override public boolean applies() {
-                TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-                return prefs != null && prefs.isTerlDesktopEnabled();
-            }
         };
     }
 
@@ -115,8 +101,7 @@ public final class StartInAdapter implements SettingAdapter {
             return new SettingsRegistry.Refusal(
                 ID + " is one of " + DECLARATION.allowed(), DECLARATION.allowed());
         }
-        return mStore.applies() ? null : new SettingsRegistry.Refusal(
-            ID + " applies with the Terl desktop on", DECLARATION.allowed());
+        return null;
     }
 
     @NonNull

@@ -17,7 +17,7 @@ import com.termux.R;
 
 /**
  * The search field: on the Settings root, and on the search screen any other screen opens. What a
- * query shows stays with the owner ({@link SettingsSearchResults}); this row only reports the query
+ * query shows stays with the owner (terl/TerlSearchResults); this row only reports the query
  * as it changes and when the keyboard's search key submits it.
  */
 @Keep

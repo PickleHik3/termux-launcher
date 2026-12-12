@@ -246,14 +246,13 @@ public class TerlUpgradeTest {
     }
 
     @Test
-    public void startInIsRegisteredAndApplies() {
+    public void startInIsRegistered() {
         boolean offered = false;
         for (com.termux.shared.termux.settings.registry.SettingAdapter adapter :
                 com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
             if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) offered = true;
         }
         assertTrue(offered);
-        assertTrue(com.termux.app.settings.StartInAdapter.over(app).applies());
     }
 
     private void wallStartsIn(String startIn) {

@@ -1,9 +1,9 @@
 package com.termux.app.settings;
 
 /**
- * The extra-keys strip's move into the Dock (ADR 0051): with the Terl desktop on its keys are Dock
- * buttons arranged in the Dock editor, the strip never shows and every way into the old
- * extra-keys editor opens the Dock editor instead. With the desktop off nothing changes.
+ * The extra-keys strip's move into the Dock (ADR 0051): its keys are Dock buttons arranged in the
+ * Dock editor, the strip never shows and every way into the old extra-keys editor opens the Dock
+ * editor instead.
  */
 public final class ExtraKeysMoved {
 
@@ -15,11 +15,11 @@ public final class ExtraKeysMoved {
     }
 
     /**
-     * Whether the one-time notice that the extra keys moved is due: the desktop is on, the old
-     * strip was switched on, and the notice has not been settled (dismissed or acted on) yet.
+     * Whether the one-time notice that the extra keys moved is due: the old strip was switched
+     * on, and the notice has not been settled (dismissed or acted on) yet.
      */
-    public static boolean noticeDue(boolean terlDesktopOn, boolean stripWasOn, boolean settled) {
-        return terlDesktopOn && stripWasOn && !settled;
+    public static boolean noticeDue(boolean stripWasOn, boolean settled) {
+        return stripWasOn && !settled;
     }
 
     /**

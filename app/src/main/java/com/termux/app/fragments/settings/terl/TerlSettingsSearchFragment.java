@@ -10,7 +10,6 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceScreen;
 
 import com.termux.R;
-import com.termux.app.fragments.settings.SettingsSearchFragment;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 
 /**
@@ -19,6 +18,9 @@ import com.termux.app.fragments.settings.SettingsSearchPreference;
  */
 @Keep
 public final class TerlSettingsSearchFragment extends PreferenceFragmentCompat {
+
+    /** Words the field starts with, as the Assistant's "No matching setting" link hands them over. */
+    public static final String ARG_QUERY = "settings_search_query";
 
     @Nullable private TerlSearchResults mResults;
 
@@ -35,7 +37,7 @@ public final class TerlSettingsSearchFragment extends PreferenceFragmentCompat {
         setPreferenceScreen(screen);
         mResults = TerlSearchResults.attach(this, search);
         Bundle arguments = getArguments();
-        String query = arguments == null ? null : arguments.getString(SettingsSearchFragment.ARG_QUERY);
+        String query = arguments == null ? null : arguments.getString(ARG_QUERY);
         if (query != null && !query.trim().isEmpty()) search.setQuery(query.trim());
     }
 

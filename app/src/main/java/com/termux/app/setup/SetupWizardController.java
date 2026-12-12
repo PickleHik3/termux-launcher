@@ -748,16 +748,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
                 HomeAppChooser.open(context);
                 break;
             case SetupCards.PAGE_INDICATOR: {
-                // With the Terl desktop on the extra keys are Dock buttons: the card opens the Dock editor.
-                TermuxAppSharedPreferences terlPrefs = mHost.preferences();
-                if (com.termux.app.settings.ExtraKeysMoved.opensDockEditor(
-                    terlPrefs != null && terlPrefs.isTerlDesktopEnabled())) {
-                    startSafely(com.termux.app.fragments.settings.termux.SettingsEditorDoors.dockEditorIntent(context));
-                } else {
-                    startSafely(SettingsActivity.createFragmentIntent(context,
-                        ExtraKeysEditorFragment.class, R.string.settings_edit_extra_keys_title,
-                        null, null));
-                }
+                // The extra keys are Dock buttons: the card opens the Dock editor.
+                startSafely(com.termux.app.fragments.settings.termux.SettingsEditorDoors.dockEditorIntent(context));
                 SetupCards.Stored stored = SetupCardSystem.stored(context);
                 stored.completeStep(id, 0);
                 SetupCardSystem.save(context, stored);
