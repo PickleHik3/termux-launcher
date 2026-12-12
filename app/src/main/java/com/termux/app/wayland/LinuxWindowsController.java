@@ -301,7 +301,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 t.setOpaque(false);
                 t.setSurfaceTextureListener(this);
                 v = t;
-                v.setOnTouchListener((tv, e) -> onTouch(this, e));
+                v.setOnTouchListener((tv, e) -> onTouch(tv, this, e));
                 v.setOnGenericMotionListener((tv, e) -> onGenericMotion(this, e));
                 view = v;
             }
@@ -1351,7 +1351,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         public void dressLayer(long id, @NonNull View layerView) {
             Win w = windows.get(id);
             if (w == null) return;
-            layerView.setOnTouchListener((lv, e) -> onTouch(w, e));
+            layerView.setOnTouchListener((lv, e) -> onTouch(lv, w, e));
             layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
         }
 
@@ -2893,6 +2893,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     private static int viewHeight(@NonNull Win w) {
         return w.view == null ? 0 : w.view.getHeight();
+    }
+
+    /**
+     * A gesture on a window reaches it as the fingers move, not batched to the launcher's next
+     * frame: the app draws on its own clock, and a Linux compositor hands it every event as it
+     * comes.
+     */
+    private boolean onTouch(@NonNull View v, @NonNull Win w, @NonNull MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) v.requestUnbufferedDispatch(e);
+        return onTouch(w, e);
     }
 
     /** The whole MotionEvent in one call: a second finger going down is one wl_touch frame. */
