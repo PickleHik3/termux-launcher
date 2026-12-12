@@ -109,6 +109,10 @@ final class ConversationFakes {
             for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onMessageChanged(chat, message);
         }
 
+        void emitRejected(long chat, String text) {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onSendRejected(chat, text);
+        }
+
         @Override public boolean send(long chatId, @NonNull String text) {
             calls.add("send " + chatId + " " + text);
             return accept;
@@ -163,7 +167,7 @@ final class ConversationFakes {
     }
 
     /** Records what {@link Conversation} tells the page. */
-    static final class Observer implements Conversation.Observer {
+    static class Observer implements Conversation.Observer {
         final List<Conversation.Change> changes = new ArrayList<>();
         final List<String> sent = new ArrayList<>();
         List<AssistantChat> recent = Collections.emptyList();

@@ -140,6 +140,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private boolean chatsOpen;
     @Nullable private AssistantModelSheet sheet;
     @Nullable private Snackbar deleteSnackbar;
+    private long deleteBarId;
 
     private final Runnable renderRunnable = () -> {
         renderScheduled = false;
@@ -232,7 +233,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (conversation.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
-        status.removeObserver(this);
+        // A question held for a model still loading is sent when it is ready, shown or not.
+        if (!conversation.awaitingModel()) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
         conversation.detach();
@@ -335,7 +337,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (follow) chatView.thread().post(chatView::scrollToEnd);
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
-        chatView.composer().setGenerating(conversation.isGenerating());
+        chatView.composer().setGenerating(snap.generatingHere);
         updateChip();
         updateNotice();
         updateAnswerStatus(snap);
@@ -348,7 +350,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
         AssistantModelStatus.Snapshot model = snapshot;
         AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
-        AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(conversation.isGenerating(),
+        AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
             snap.liveEmpty(), kind, snap.phase);
         String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
@@ -513,6 +515,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onChanged(@NonNull Conversation.Change change) {
+        withdrawUndo();
         switch (change) {
             case STREAMED:
                 scheduleRender();
@@ -524,6 +527,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 render();
                 break;
         }
+    }
+
+    /** The delete can no longer be undone (something new began): the Snackbar's Undo goes with it. */
+    private void withdrawUndo() {
+        Snackbar bar = deleteSnackbar;
+        if (bar == null || conversation.isDeleted(deleteBarId)) return;
+        deleteSnackbar = null;
+        bar.dismiss();
     }
 
     @Override
@@ -791,6 +802,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The chat leaves the list at once and is removed from storage when the snackbar ends. */
     private void deferDelete(long id) {
         conversation.delete(id);
+        deleteBarId = id;
         Snackbar bar = Snackbar.make(page, R.string.assistant_chat_deleted, (int) SNACKBAR_MS);
         bar.setAction(R.string.assistant_undo, v -> conversation.undoDelete(id));
         bar.addCallback(new BaseTransientBottomBar.BaseCallback<Snackbar>() {
@@ -808,6 +820,12 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void onModelStatus(@NonNull AssistantModelStatus.Snapshot next) {
         AssistantModelStatus.Snapshot previous = snapshot;
         snapshot = next;
+        if (!shown) {
+            // Only the held questions are listening for the model now: no drawing.
+            conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
+            if (!conversation.awaitingModel()) status.removeObserver(this);
+            return;
+        }
         if (previous != null) {
             noteDownloadEnd(previous.gemmaE2b, next.gemmaE2b);
             noteDownloadEnd(previous.gemmaE4b, next.gemmaE4b);

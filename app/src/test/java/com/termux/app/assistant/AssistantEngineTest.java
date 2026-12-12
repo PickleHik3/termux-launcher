@@ -835,4 +835,31 @@ public class AssistantEngineTest {
         for (String m : moods) if (m.startsWith("tag")) tags++;
         assertEquals(1, tags);
     }
+
+    @Test
+    public void aQuestionForAGoneChatIsHandedBackAndThenTheChatsAreTold() {
+        final List<String> heard = new ArrayList<>();
+        engine.addListener(new AssistantEngine.Listener() {
+            @Override public void onMessageChanged(long chatId, long messageId) { }
+
+            @Override public void onChatsChanged() { heard.add("chats"); }
+
+            @Override public void onSendRejected(long chatId, @NonNull String text) { heard.add("rejected " + chatId + " " + text); }
+        });
+        long chat = store.createChat(1);
+        store.deleteChat(chat);
+        assertTrue(engine.send(chat, "anyone"));
+        assertFalse(engine.isGenerating());
+        assertEquals("rejected " + chat + " anyone", heard.get(0));
+        assertEquals("chats", heard.get(1));
+    }
+
+    @Test
+    public void theRunningAnswerNamesItsChat() {
+        long chat = store.createChat(1);
+        assertEquals(-1L, engine.generatingChatId());
+        transport.script = (body, sink) -> assertEquals(chat, engine.generatingChatId());
+        engine.send(chat, "q");
+        assertEquals(-1L, engine.generatingChatId());
+    }
 }

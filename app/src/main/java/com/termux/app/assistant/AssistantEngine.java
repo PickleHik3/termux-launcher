@@ -406,8 +406,9 @@ public final class AssistantEngine implements Conversation.Runner {
                 AssistantMessage.STATE_STREAMING, now);
             if (answerId < 0) {
                 clear(g);
-                notifyChats();
+                // First: the chats' reload would otherwise drop the gone chat's page before the text came back.
                 notifyRejected(g.chatId, g.userText);
+                notifyChats();
                 return;
             }
             g.messageId = answerId;

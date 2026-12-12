@@ -347,4 +347,172 @@ public class ConversationTest {
         settle();
         assertTrue(observer.list.previews.get(a).match);
     }
+
+    // ------------------------------------------------- deleting the chat that is answering
+
+    @Test public void deletingTheChatThatIsAnsweringStopsItsAnswer() {
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        runner.answering(a, 55);
+        c.delete(a);
+        assertTrue(runner.calls.contains("stop"));
+        assertTrue("a tag racing the stop is dropped", c.wasStopped(55));
+    }
+
+    @Test public void deletingAnotherChatLeavesTheAnswerRunning() {
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        c.open(a);
+        settle();
+        runner.answering(a, 55);
+        c.delete(b);
+        assertFalse(runner.calls.contains("stop"));
+    }
+
+    // ------------------------------------------------------ undo only while nothing new started
+
+    @Test public void undoDoesNothingOnceANewChatWasStartedWithASend() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        c.delete(a);
+        c.send("hi");
+        settle();
+        long b = c.openChatId();
+        assertTrue(b > 0 && b != a);
+        assertFalse(c.undoDelete(a));
+        assertEquals("the newer chat stays open", b, c.openChatId());
+        assertEquals(b, memory.saved);
+        assertFalse(c.isDeleted(a));
+        settle();
+        assertNull("and the old one is final", store.chats.get(a));
+    }
+
+    @Test public void undoDoesNothingOnceANewChatWasStarted() {
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        c.delete(a);
+        c.newChat();
+        settle();
+        assertFalse(c.undoDelete(a));
+        assertEquals(-1L, c.openChatId());
+        assertNull(store.chats.get(a));
+    }
+
+    @Test public void undoDoesNothingOnceAnotherChatWasOpened() {
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        c.open(a);
+        settle();
+        c.delete(a);
+        c.open(b);
+        settle();
+        assertFalse(c.undoDelete(a));
+        assertEquals(b, c.openChatId());
+    }
+
+    @Test public void undoOfAChatThatWasNotOpenStillWorksAfterASend() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        c.open(b);
+        settle();
+        c.delete(a);
+        c.send("more");
+        assertTrue(c.undoDelete(a));
+        assertEquals(b, c.openChatId());
+    }
+
+    // ------------------------------------------------------ another chat is answering
+
+    @Test public void aSendWaitsWhileAnotherChatIsAnswering() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        c.open(a);
+        settle();
+        runner.answering(b, 90);
+        c.send("mine");
+        assertEquals("hold " + a + " mine", runner.calls.get(runner.calls.size() - 1));
+        assertFalse(runner.calls.contains("send " + a + " mine"));
+        assertTrue(c.snapshot().pending.isEmpty());
+        assertEquals(Collections.singletonList("ok mine"), observer.sent);
+    }
+
+    @Test public void theOtherChatsAnswerIsNotShownAsRunningHere() {
+        long a = chatWith("one", "two");
+        long b = chatWith("x", "y");
+        c.open(a);
+        settle();
+        runner.answering(b, 90);
+        assertFalse(c.snapshot().generatingHere);
+        runner.answering(a, 91);
+        assertTrue(c.snapshot().generatingHere);
+    }
+
+    @Test public void aSendGoesOutDirectlyWhenNothingAnswers() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        c.send("mine");
+        assertEquals("send " + a + " mine", runner.calls.get(runner.calls.size() - 1));
+    }
+
+    // ------------------------------------------------------------ rejected after accepted
+
+    @Test public void aQuestionTheEngineCouldNotStoreLeavesNoBubbleAndGoesBack() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("lost");
+        assertEquals(Collections.singletonList("lost"), c.snapshot().pending);
+        observer.sent.clear();
+        runner.emitRejected(a, "lost");
+        assertTrue(c.snapshot().pending.isEmpty());
+        assertEquals(Collections.singletonList("refused lost"), observer.sent);
+    }
+
+    @Test public void aRejectionForAnotherChatIsIgnored() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("kept");
+        observer.sent.clear();
+        runner.emitRejected(a + 9, "kept");
+        assertEquals(Collections.singletonList("kept"), c.snapshot().pending);
+        assertTrue(observer.sent.isEmpty());
+    }
+
+    // ------------------------------------------------------------- held while the page is away
+
+    @Test public void aQuestionHeldForTheModelKeepsAskingForItsReadiness() {
+        c.setModelReady(false);
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        assertFalse(c.awaitingModel());
+        c.send("later");
+        assertTrue(c.awaitingModel());
+        c.setModelReady(true);
+        assertFalse(c.awaitingModel());
+        assertEquals("ready true", runner.calls.get(runner.calls.size() - 1));
+    }
+
+    @Test public void aQuestionHeldOnlyBecauseAnotherAnswerRunsDoesNotAwaitTheModel() {
+        c.setModelReady(true);
+        long a = chatWith("one", "two");
+        c.open(a);
+        settle();
+        runner.answering(a + 1, 90);
+        c.send("later");
+        assertFalse(c.awaitingModel());
+    }
 }

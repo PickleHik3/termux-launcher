@@ -220,6 +220,7 @@ final class Conversation {
     private final AssistantEngine.Listener runnerListener = new AssistantEngine.Listener() {
         @Override public void onMessageChanged(long chat, long messageId) { Conversation.this.onMessageChanged(chat, messageId); }
         @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
+        @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
     };
     @Nullable private Observer observer;
 
@@ -232,6 +233,7 @@ final class Conversation {
     private int loadSeq;
     private boolean restored;
     private boolean modelReady;
+    private boolean awaitingModel;
     private long stoppedId;
     private long failedId;
     private long deletedId = -1L;
@@ -334,6 +336,18 @@ final class Conversation {
         else reload();
     }
 
+    /** An accepted question never reached the store (its chat is gone): the bubble goes and the text goes back. */
+    private void onSendRejected(long rejectedChat, @NonNull String text) {
+        if (rejectedChat != chatId) return;
+        int at = pending.indexOf(text);
+        if (at < 0) return;
+        List<String> next = new ArrayList<>(pending);
+        next.remove(at);
+        pending = next;
+        changed(Change.THREAD);
+        sent(text, false);
+    }
+
     private void onChatsChanged() {
         loadRecent();
         changed(Change.LISTS);
@@ -359,12 +373,14 @@ final class Conversation {
 
     /** An empty chat: the next question makes it. */
     void newChat() {
+        startedNew();
         switchTo(-1L);
         loadRecent();
         changed(Change.THREAD);
     }
 
     void open(long id) {
+        startedNew();
         switchTo(id);
         reload();
         changed(Change.THREAD);
@@ -407,6 +423,7 @@ final class Conversation {
     /** Feeds whether the default model can answer now: a held question goes out when it can. */
     void setModelReady(boolean ready) {
         modelReady = ready;
+        if (ready) awaitingModel = false;
         runner.setModelReady(ready);
     }
 
@@ -416,6 +433,7 @@ final class Conversation {
             dispatch(chatId, text);
             return;
         }
+        startedNew();
         io.execute(() -> {
             long id = store.createChat(clock.getAsLong());
             main.execute(() -> {
@@ -433,11 +451,14 @@ final class Conversation {
         // The engine hears whether the model is ready before it is asked: a hold drains only then.
         runner.setModelReady(modelReady);
         boolean accepted;
-        if (modelReady && !hasWaiting()) {
+        // One answer runs at a time, app-wide: a question that meets another chat's answer waits
+        // as a held one and goes out when that answer ends.
+        if (modelReady && !hasWaiting() && !runner.isGenerating()) {
             accepted = runner.send(id, text);
             if (accepted) notePending(id, text);
         } else {
             accepted = runner.hold(id, text);
+            if (accepted && !modelReady) awaitingModel = true;
         }
         sent(text, accepted);
     }
@@ -453,6 +474,11 @@ final class Conversation {
         if (pending.isEmpty()) pendingBase = messages.size();
         next.add(text);
         pending = next;
+    }
+
+    /** A question was held for a model that is not ready: its readiness is still wanted, page shown or not. */
+    boolean awaitingModel() {
+        return awaitingModel;
     }
 
     /** A question of the open chat is stored as waiting for the model. */
@@ -521,6 +547,8 @@ final class Conversation {
         commitDelete();
         deletedId = id;
         deletedWasOpen = id == chatId;
+        // Its answer goes with it: nothing keeps writing into a chat that is gone.
+        if (runner.isGenerating() && runner.generatingChatId() == id) stop();
         if (deletedWasOpen) switchTo(-1L);
         loadRecent();
         changed(Change.LISTS);
@@ -530,6 +558,7 @@ final class Conversation {
     /** Brings the deleted chat back; false when it is not the one waiting to be removed. */
     boolean undoDelete(long id) {
         if (deletedId != id) return false;
+        if (deletedWasOpen && (chatId != -1L || !pending.isEmpty())) return false;
         deletedId = -1L;
         if (deletedWasOpen) {
             switchTo(id);
@@ -538,6 +567,14 @@ final class Conversation {
         loadRecent();
         changed(Change.LISTS);
         return true;
+    }
+
+    /**
+     * Something new began (a new chat, another chat, a first question): a deleted open chat can
+     * no longer come back over it, so it is removed for good and the page withdraws its Undo.
+     */
+    private void startedNew() {
+        if (deletedWasOpen) commitDelete();
     }
 
     /** Removes the chat waiting to be deleted from storage, for good. */
@@ -550,6 +587,7 @@ final class Conversation {
             store.deleteChat(id);
         });
         loadRecent();
+        changed(Change.LISTS);
     }
 
     /** True while {@code id} is the chat waiting to be removed. */
