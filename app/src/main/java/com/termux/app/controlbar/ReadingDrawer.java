@@ -808,8 +808,6 @@ final class ReadingDrawer {
     /** Narrower than this a face is not drawn, dp: its digits would not read. */
     private static final float CLOCK_FACE_LEAST_DP = 40f;
 
-
-
     @NonNull private final FittedWords mClockWords = new FittedWords();
     @NonNull private final FittedWords mClockDate = new FittedWords();
 
@@ -1180,7 +1178,6 @@ final class ReadingDrawer {
     private float fitSize(@NonNull String text, float room, float mostPx, @NonNull Typeface face) {
         return FittedWords.size(mMeasure, text, room, mostPx, leastPx(), face);
     }
-
 
     /** How many times a fitted size is measured again before it stands ({@link FittedWords#SETTLE_STEPS}). */
     private static final int SETTLE_STEPS = FittedWords.SETTLE_STEPS;

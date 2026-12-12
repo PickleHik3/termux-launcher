@@ -21,7 +21,8 @@ public final class FittedWords {
 
     /**
      * Text widths on one {@link Paint}, left as it was found. Each answer is kept with the inputs it
-     * came from (the words, how much of them, the size, the face, the font features, the room), and
+     * came from (the words, how much of them, the size, the face, the font features and letter
+     * spacing, the room), and
      * a question asked again with the same inputs is answered from what was kept: a redraw for a
      * colour, a glide or a press measures nothing. Each real measure is counted, so a test can tell.
      * Keeps {@link #SETS} by two answers, the older of a pair giving way; nothing is allocated per question.
@@ -53,14 +54,16 @@ public final class FittedWords {
             float size;
             @Nullable Typeface face;
             @Nullable String features;
+            float spacing;
             /** NaN for a width; the room, for a count of characters that fit. */
             float room;
             boolean fromStart;
             float answer;
 
             boolean is(@NonNull String text, int end, float size, @Nullable Typeface face, @Nullable String features,
-                       float room, boolean fromStart) {
+                       float spacing, float room, boolean fromStart) {
                 return this.text != null && end == this.end && size == this.size && face == this.face
+                    && spacing == this.spacing
                     && fromStart == this.fromStart
                     && (Float.isNaN(room) ? Float.isNaN(this.room) : room == this.room)
                     && (features == null ? this.features == null : features.equals(this.features))
@@ -83,7 +86,7 @@ public final class FittedWords {
                           @Nullable String features, float room, boolean fromStart) {
             for (int k = 0; k < 2; k++) {
                 Kept kept = mKept[set * 2 + k];
-                if (kept.is(text, end, size, face, features, room, fromStart)) {
+                if (kept.is(text, end, size, face, features, mPaint.getLetterSpacing(), room, fromStart)) {
                     mSecondLast[set] = k == 1;
                     return kept;
                 }
@@ -101,6 +104,7 @@ public final class FittedWords {
             kept.size = size;
             kept.face = face;
             kept.features = features;
+            kept.spacing = mPaint.getLetterSpacing();
             kept.room = room;
             kept.fromStart = fromStart;
             kept.answer = answer;
@@ -156,13 +160,14 @@ public final class FittedWords {
 
     /**
      * Words as {@link android.text.TextUtils#ellipsize} cuts them, kept with what they were cut
-     * from (the paint, its size and face, the words, the room, the end): for a view whose look is
+     * from (the paint, its size, letter spacing and face, the words, the room, the end): for a view whose look is
      * the platform's cut. A redraw that moved and changed nothing cuts none again. Holds a fixed
      * number of answers, the oldest giving way.
      */
     public static final class Ellipsized {
         @NonNull private final android.text.TextPaint[] mPaint;
         @NonNull private final float[] mSize;
+        @NonNull private final float[] mSpacing;
         @NonNull private final Typeface[] mFace;
         @NonNull private final String[] mText;
         @NonNull private final float[] mWidth;
@@ -175,6 +180,7 @@ public final class FittedWords {
         public Ellipsized(int slots) {
             mPaint = new android.text.TextPaint[slots];
             mSize = new float[slots];
+            mSpacing = new float[slots];
             mFace = new Typeface[slots];
             mText = new String[slots];
             mWidth = new float[slots];
@@ -191,9 +197,11 @@ public final class FittedWords {
         public String cut(@NonNull android.text.TextPaint paint, @NonNull String text, float width,
                           @NonNull android.text.TextUtils.TruncateAt end) {
             float size = paint.getTextSize();
+            float spacing = paint.getLetterSpacing();
             Typeface face = paint.getTypeface();
             for (int i = 0; i < mShown.length; i++) {
-                if (mPaint[i] == paint && mSize[i] == size && mFace[i] == face && mWidth[i] == width
+                if (mPaint[i] == paint && mSize[i] == size && mSpacing[i] == spacing && mFace[i] == face
+                    && mWidth[i] == width
                     && mEnd[i] == end && text.equals(mText[i])) {
                     return mShown[i];
                 }
@@ -203,6 +211,7 @@ public final class FittedWords {
             mNext = (mNext + 1) % mShown.length;
             mPaint[i] = paint;
             mSize[i] = size;
+            mSpacing[i] = spacing;
             mFace[i] = face;
             mText[i] = text;
             mWidth[i] = width;
@@ -236,7 +245,11 @@ public final class FittedWords {
         return size;
     }
 
-    /** {@code text} cut to {@code room} px in {@code face} at {@code sizePx}, an ellipsis where it gave way. */
+    /**
+     * {@code text} cut to {@code room} px in {@code face} at {@code sizePx}, an ellipsis where it gave
+     * way. Cut at the end, a space left before the ellipsis goes; cut at the start, the kept tail
+     * stands as typed.
+     */
     @NonNull
     public static String cut(@NonNull Measure measure, @NonNull String text, float room, float sizePx,
                              @Nullable Typeface face, @NonNull Cut cut) {
@@ -246,7 +259,7 @@ public final class FittedWords {
         int kept = measure.fits(text, fromStart, left, sizePx, face);
         if (kept <= 0) return "";
         return fromStart ? text.substring(0, kept).trim() + ELLIPSIS
-            : ELLIPSIS + text.substring(text.length() - kept).trim();
+            : ELLIPSIS + text.substring(text.length() - kept);
     }
 
     @Nullable private String mFrom;

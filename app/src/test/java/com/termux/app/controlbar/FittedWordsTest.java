@@ -86,6 +86,23 @@ public class FittedWordsTest {
         assertEquals("a new size cuts again", 2, cuts.made());
     }
 
+    /** Letter spacing is part of a width's question: the palette's mono rows set it. */
+    @Test public void aWidthUnderOtherLetterSpacingIsMeasuredAgain() {
+        float plain = measure.width(WORDS, 20f, FACE);
+        paint.setLetterSpacing(0.1f);
+        assertTrue("wider with spacing", measure.width(WORDS, 20f, FACE) > plain);
+        paint.setLetterSpacing(0f);
+        assertEquals(plain, measure.width(WORDS, 20f, FACE), 0f);
+    }
+
+    /** Cut at its start, the kept tail stands as typed: a space after the ellipsis stays (the search pill's look). */
+    @Test public void aStartCutKeepsTheTailAsTyped() {
+        String typed = "abcdefghij klmnop";
+        float room = measure.width(FittedWords.ELLIPSIS + " klmnop", 16f, FACE) + 0.5f;
+        String shown = FittedWords.cut(measure, typed, room, 16f, FACE, FittedWords.Cut.START);
+        assertEquals(FittedWords.ELLIPSIS + " klmnop", shown);
+    }
+
     @Test public void theMeasureLeavesThePaintAsItFoundIt() {
         paint.setTextSize(9f);
         paint.setTypeface(Typeface.MONOSPACE);
