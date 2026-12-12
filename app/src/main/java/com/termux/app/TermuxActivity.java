@@ -24886,8 +24886,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // when registered, because this runs at field initialisation.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                // Nothing over the panes left means Back does nothing (#434): no page
-                // fallback, no Home paging.
+                // The AI page in front takes its own steps first (its Chats list closes, then
+                // the composer's focus drops); past those, nothing over the panes left means
+                // Back does nothing (#434): no page fallback, no Home paging.
+                if (mPaneWallController != null && aiPagePlace().inFront()) {
+                    View ai = mPaneWallController.assistantView();
+                    if (ai instanceof com.termux.app.assistant.AssistantPageView)
+                        ((com.termux.app.assistant.AssistantPageView) ai).handleBack();
+                }
                 return true;
             }
             // None: the page tail of the Back chain, nothing is drawn.

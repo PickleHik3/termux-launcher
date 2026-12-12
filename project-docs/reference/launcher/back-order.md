@@ -35,7 +35,8 @@ policy or the registry disagrees with it. To change the order, change this list 
 13. **Navigation mode** (`NAVIGATION_MODE`): the mode ends; the window in front stays in front.
 14. **Full screen** (`FULL_SCREEN`): the window gets its room back.
 15. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
-    Home and in a terminal window Back does nothing.
+    Home and in a terminal window Back does nothing. On the AI page Back closes its Chats list,
+    then drops the composer's focus; past those it does nothing.
 
 ## Around the list
 
