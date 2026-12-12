@@ -91,10 +91,34 @@ not chosen.
 4. Notifications list.
 5. Fixes: Weather, Now playing, Clock.
 
+## As built
+
+Least widths, dp (`DockItemForm`, `WindowPips`, `WorkspaceReelGeometry`); heights are Dock lines.
+
+| Item | Size | From |
+|---|---|---|
+| Readings | Value | any width |
+| | Meter (one line), Ring (taller) | 60 |
+| | History | 140 |
+| Weather | Line with condition, Detail (two lines), Hours (three) | 150 |
+| Clock | Time and date (one line), Face and date (taller) | 150 |
+| | Date and next alarm (three lines) | 190 |
+| Now playing | Title and play (one line), Cover and title (taller) | 110 |
+| | Three buttons | 190 |
+| | Progress line (three lines) | 230 |
+| Notifications | Icon row | 60 |
+| | List (two lines and taller) | 150 |
+| Open windows | Tab with its words | 44 a window |
+| | Miniature (two lines and taller) | 40 a window |
+| Home and Workspaces | Wide reel | 64 |
+| | Place name | 110 |
+
+- A clock saved on Numerals or Tape wears Slab (the setting's default).
+- A swipe that stays inside one window's tab still goes one window along.
+- Minimal's Value keeps its caption over a short meter with no number, as before.
+
 ## Not decided, on purpose
 
 - A-Z letters, Pinned apps and Text size were not reviewed (A-Z did not render off-device).
-- The exact dp of each least size: set while building, shown on pong.
 - The clock's date read "SatDec12" in the off-device render; may be the renderer only. Check on a
   device.
-- What a clock saved on Numerals or Tape falls back to. Suggested: Slab.

@@ -88,7 +88,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Widget numerals | `home.numerals` | sans, mono | sans | Whether Home's clock and widgets draw their numbers in a sans or a monospaced face. |
 | AI page | `home.ai_page` | false, true | false | Adds the Assistant as a page to the left of your first Home page. |
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
-| Dock clock face | `dock.clock_face` | analog, numerals, slab, flip, lcd, led, tape, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
+| Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
 | Use Terl as | `home.use_as` | home, terminal | home | Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. |
 | Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
