@@ -3,14 +3,18 @@ package com.termux.app.wayland;
 import androidx.annotation.NonNull;
 
 /**
- * Whether the Linux windows ask for the display's fastest refresh: from a window's first frame
- * until {@link #IDLE_MS} pass with none, so the display runs fast only while one animates.
+ * Whether the Linux windows ask for the display's fastest refresh: from the second of two frames
+ * within {@link #ANIMATION_GAP_MS} until {@link #IDLE_MS} pass with none, so the display runs
+ * fast only while one animates. A lone frame (a cursor's blink, a clock's tick) asks nothing.
  * Main thread.
  */
 final class LinuxRefreshVote {
 
     /** How long after the last frame the ask stays: a pause in a scroll keeps the rate. */
     static final long IDLE_MS = 500;
+
+    /** Frames closer than this are an animation; a cursor blinks every 500 ms or so. */
+    static final long ANIMATION_GAP_MS = 100;
 
     interface Sink {
         void wantTopRefresh(boolean on);
@@ -26,6 +30,7 @@ final class LinuxRefreshVote {
     @NonNull private final Clock clock;
     private final Runnable check = this::check;
     private long lastFrameMs;
+    private boolean framed;
     private boolean on;
 
     LinuxRefreshVote(@NonNull Sink sink, @NonNull Clock clock) {
@@ -35,8 +40,11 @@ final class LinuxRefreshVote {
 
     /** A Linux window's frame reached its view. */
     void onFrame() {
-        lastFrameMs = clock.nowMs();
-        if (on) return;
+        long now = clock.nowMs();
+        boolean animating = framed && now - lastFrameMs < ANIMATION_GAP_MS;
+        lastFrameMs = now;
+        framed = true;
+        if (on || !animating) return;
         on = true;
         sink.wantTopRefresh(true);
         clock.postDelayed(check, IDLE_MS);
