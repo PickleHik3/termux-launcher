@@ -152,6 +152,64 @@ public class TerminalCommandPaletteControllerTest {
     }
 
     /**
+     * 2026-12-12: with a Dock of two rows over the keyboard the bar's palette grew up over the
+     * Dock's top row. Its room starts under the top row while that shows, and no frame of the
+     * glass rises above it; with no top row the room reaches up as before.
+     */
+    @Test
+    public void fromTheBarTheGlassStopsUnderTheTopRow() {
+        float[] topBar = {Float.NaN};
+        float withoutTopRow = roomTopWithTopBar(topBar, null);
+        FakeCommandPaletteHost host = hostWithViews();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        topBar[0] = at[1] + 150f;
+        float[] lowest = new float[1];
+        float withTopRow = roomTopWithTopBar(topBar, lowest);
+        assertTrue("no top row: the room starts above where the top row would end", withoutTopRow < 150f);
+        assertTrue("the room starts under the top row: " + withTopRow, withTopRow >= 150f);
+        assertTrue("no frame above the top row: " + lowest[0], lowest[0] >= 150f - 0.5f);
+    }
+
+    /** A Trmx host that also knows where the Dock's top row ends, as the activity's does. */
+    private interface BarUnderTopRow extends CommandPaletteTrmxHost, CommandPaletteTopRow { }
+
+    /**
+     * The bar palette's room top, in the host, with the top row's bottom on screen at
+     * {@code topBar[0]} (NaN: no top row). {@code highestFrame}, when given, gets the highest top
+     * any frame of the glass reached on its way open.
+     */
+    private float roomTopWithTopBar(float[] topBar, @androidx.annotation.Nullable float[] highestFrame) {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 700, 392, at[1] + 760);
+        palette.setTrmxHost(new BarUnderTopRow() {
+            @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
+                out.set(bar);
+                return true;
+            }
+
+            @Override public float topRowBottomOnScreen() {
+                return topBar[0];
+            }
+        });
+        palette.open();
+        float highest = Float.MAX_VALUE;
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            if (!frame.isEmpty()) highest = Math.min(highest, frame.top);
+        }
+        if (highestFrame != null) highestFrame[0] = highest;
+        return ReflectionHelpers.<Float>getField(palette, "mBarRoomTop");
+    }
+
+    /**
      * Review of round 6: a keyboard raised under the open palette from the bar shrinks its room.
      * The anchor moved at once and the height caught up on its spring, a frame with the search
      * field above the screen; a room left shorter than the least height clipped the glass. On

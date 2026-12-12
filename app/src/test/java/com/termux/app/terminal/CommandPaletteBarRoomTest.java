@@ -178,4 +178,14 @@ public class CommandPaletteBarRoomTest {
         assertEquals(376f, room.right, 0f);
         assertEquals(INSET, room.top, 0f);
     }
+
+    @Test
+    public void theRoomStartsUnderTheDocksTopRowWhereItStands() {
+        // A two-row Dock over the keyboard lifts the glass's foot; its top stops under the top row.
+        assertEquals(120f, CommandPaletteBarRoom.roomTopPx(60f, 120f), 0.001f);
+        assertEquals("no top row: under the status bar", 60f,
+            CommandPaletteBarRoom.roomTopPx(60f, Float.NaN), 0.001f);
+        assertEquals("a top row tucked under the status bar changes nothing", 60f,
+            CommandPaletteBarRoom.roomTopPx(60f, 40f), 0.001f);
+    }
 }

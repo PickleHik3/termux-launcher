@@ -84,6 +84,17 @@ final class CommandPaletteBarRoom {
     }
 
     /**
+     * The top of the room the glass may rise to, in the host's coordinates: under Android's status
+     * bar and cutout ({@code underStatusPx}), and under the Dock's top row where it stands
+     * ({@code topBarBottomPx}, NaN when it does not). A taller Dock lifts the glass's foot, so
+     * without this its top reached the top row.
+     */
+    static float roomTopPx(float underStatusPx, float topBarBottomPx) {
+        if (Float.isNaN(topBarBottomPx)) return underStatusPx;
+        return Math.max(underStatusPx, topBarBottomPx);
+    }
+
+    /**
      * The glass's side gap: under Trmx ({@code marginPx} not NaN) the drawer's and the palette's
      * one {@link com.termux.app.launcher.drawer.SheetSideGap} (Margin, never less than the Dock's
      * air beside the bar at {@code barLeft}..{@code barRight}); else {@code fallbackPx}.
