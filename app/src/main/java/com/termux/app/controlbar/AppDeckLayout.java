@@ -233,6 +233,11 @@ public final class AppDeckLayout {
          * pins past what the line holds are not shown. Set before {@link #place}.
          */
         public boolean oneLine;
+        /**
+         * The rail's band stays though one page shows: a carry holds the Most-used page back and
+         * the icons must not leave their line under it. Set before {@link #place}.
+         */
+        public boolean railHeld;
         public float radiusPx;
         /** How much the targets and icons grow (1 in a one-line apps row) and the density the icons are drawn at. */
         public float scale = 1f;
@@ -327,8 +332,9 @@ public final class AppDeckLayout {
             pinned = Math.max(0, apps);
             trailing = oneLine ? 0 : Math.max(0, Math.min(mostUsed, perPage));
             pages = oneLine ? Math.min(1, pageCount(pinned, 0, perPage)) : pageCount(pinned, trailing, perPage);
-            // The rail's band is kept only while there are pages to mark: one page stands in the middle.
-            float band = pages > 1 ? (rows > 1 ? ROWS_RAIL_BAND_DP : RAIL_BAND_DP) * density : 0f;
+            // The rail's band is kept only while there are pages to mark (or one held back for a
+            // carry): one page stands in the middle.
+            float band = pages > 1 || railHeld ? (rows > 1 ? ROWS_RAIL_BAND_DP : RAIL_BAND_DP) * density : 0f;
             rowsTop = deckTop;
             rowsPx = Math.max(0f, deckBottom - deckTop - band);
             iconCentreY = rowsTop + rowsPx / 2f;
@@ -504,6 +510,16 @@ public final class AppDeckLayout {
             if (rows <= 1 || perRow <= 0) return firstSlotLeft + slot * targetPx;
             // A slot past the page's last stands after it, in its row.
             return slot >= perPage ? firstSlotLeft + perRow * targetPx : firstSlotLeft + (slot % perRow) * targetPx;
+        }
+
+        /** How far across, in px, a pin in {@code slot} parted {@code by} slots stands from its own place. */
+        public float shiftAcross(int slot, int by) {
+            return by == 0 ? 0f : slotLeft(slot + by) - slotLeft(slot);
+        }
+
+        /** How far down, in px, a pin in {@code slot} parted {@code by} slots stands: to another row's line. */
+        public float shiftDown(int slot, int by) {
+            return by == 0 ? 0f : slotCentreY(slot + by) - slotCentreY(slot);
         }
 
         /** The row target {@code slot} stands in on its page. */
