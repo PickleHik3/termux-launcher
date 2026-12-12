@@ -112,11 +112,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
          * an idle inhibitor (a video playing), and lets it sleep again.
          */
         default void keepScreenOn(boolean on) {}
-        /**
-         * The activity window asks for the display's fastest refresh ({@code on}) while a Linux
-         * window animates, and lets the system choose again ({@link LinuxRefreshVote}).
-         */
-        default void wantTopRefresh(boolean on) {}
     }
 
     /** What promoting a window to its own layer asks of the activity ({@link LinuxLayerSwap}). */
@@ -702,6 +697,21 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     @NonNull private PasteShortcuts pasteShortcuts = appId -> false;
 
+    /** Who asks the display for its fastest refresh while a window animates ({@link #setRefreshListener}). */
+    public interface RefreshListener {
+        /**
+         * Ask for the display's fastest refresh ({@code on}) while a Linux window animates, and
+         * let the system choose again ({@link LinuxRefreshVote}).
+         */
+        void wantTopRefresh(boolean on);
+    }
+
+    @Nullable private RefreshListener refreshListener;
+
+    public void setRefreshListener(@Nullable RefreshListener listener) {
+        refreshListener = listener;
+    }
+
     /** Where the solid colours of a window's first and last row go ({@link #setEdgeRowListener}). */
     public interface EdgeRowListener {
         /**
@@ -745,7 +755,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         page.slot().addOnLayoutChangeListener(slotWatcher);
         this.clipboard = new LinuxClipboardBridge(context, this::sendClipboardText);
         this.idle = new LinuxIdleInhibit(on -> host.keepScreenOn(on));
-        this.refresh = new LinuxRefreshVote(host::wantTopRefresh, new LinuxRefreshVote.Clock() {
+        this.refresh = new LinuxRefreshVote(on -> {
+            RefreshListener l = refreshListener;
+            if (l != null) l.wantTopRefresh(on);
+        }, new LinuxRefreshVote.Clock() {
             @Override public long nowMs() { return SystemClock.uptimeMillis(); }
             @Override public void postDelayed(@NonNull Runnable r, long delayMs) { main.postDelayed(r, delayMs); }
             @Override public void cancel(@NonNull Runnable r) { main.removeCallbacks(r); }
