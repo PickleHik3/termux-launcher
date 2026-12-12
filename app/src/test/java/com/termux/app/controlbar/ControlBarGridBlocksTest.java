@@ -455,6 +455,23 @@ public class ControlBarGridBlocksTest {
         return reel;
     }
 
+    @Test public void aReelOneCellWideAndTwoLinesTallStandsBothLinesTall() {
+        // Home and Workspaces in one cell, two lines tall: the narrow cell no longer caps its height.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        float band = DockButtonRows.of(DockLayout.of(rows), ControlBarPlacement.Place.HOME).gridRowDp(false, 0);
+        RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertFalse(reel.isEmpty());
+        assertEquals(band - 2 * DockButtonRows.ITEM_AIR_DP, reel.height(), 0.5f);
+        assertTrue("within its cell", reel.width() <= cellFrom(1) - cellFrom(0) + 0.5f);
+        // The front place's next neighbour stands further down a taller reel, and a tap on it goes there.
+        tap(reel.centerX(), reel.centerY() + 26f * reel.height() / 76f);
+        assertEquals(Arrays.asList("place 1"), heard);
+    }
+
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.

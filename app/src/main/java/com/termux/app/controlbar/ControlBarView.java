@@ -2382,7 +2382,7 @@ public final class ControlBarView extends View {
             removeCallbacks(mHold);
             mReel.dragStart();
         }
-        mReel.dragTo(along / mReelDrawer.unit(), mReelDrawer.dir());
+        mReel.dragTo(along / mReelDrawer.alongUnit(), mReelDrawer.dir());
         invalidateReel();
     }
 

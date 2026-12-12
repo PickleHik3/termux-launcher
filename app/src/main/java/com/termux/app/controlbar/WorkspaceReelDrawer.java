@@ -51,7 +51,10 @@ final class WorkspaceReelDrawer {
     private WorkspaceReelGeometry.Shape mShape = WorkspaceReelGeometry.Shape.SQUARE;
     private boolean mVertical = true;
     private int mDir = 1;
+    /** Px per design px: the glyphs' size, the corner, the arrows. */
     private float mUnit = 1f;
+    /** Px per design px along the reel's axis: where the stations stand and how far a drag turns it. */
+    private float mAlong = 1f;
 
     WorkspaceReelDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
@@ -100,6 +103,7 @@ final class WorkspaceReelDrawer {
             float cross = Math.max(0f, Math.min(mVertical ? block.width() : block.height(),
                 mKit.dp(WorkspaceReelGeometry.SHORT_SIDE)));
             mUnit = cross / WorkspaceReelGeometry.SHORT_SIDE;
+            mAlong = mUnit;
             if (mVertical) {
                 mReel.set(block.centerX() - cross / 2f, block.top, block.centerX() + cross / 2f, block.bottom);
             } else {
@@ -110,7 +114,11 @@ final class WorkspaceReelDrawer {
         }
         mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         float w = mShape.width * mUnit;
-        float h = mShape.height * mUnit;
+        // A reel that turns up and down stands its block's whole height (spec: the reel "fills the
+        // tile's height"): its glyphs keep the size its width allows, and the stations spread along
+        // the rest.
+        float h = mVertical ? block.height() : mShape.height * mUnit;
+        mAlong = mVertical ? h / mShape.height : mUnit;
         float left = rtl ? block.right - w : block.left;
         mTurn.set(left, block.centerY() - h / 2f, left + w, block.centerY() + h / 2f);
         mReel.set(mTurn);
@@ -179,9 +187,9 @@ final class WorkspaceReelDrawer {
         return mDir;
     }
 
-    /** Px per design px. */
-    float unit() {
-        return mUnit;
+    /** Px per design px along the reel's axis: a drag of this many px turns it one design px. */
+    float alongUnit() {
+        return mAlong;
     }
 
     /** The cylinder's radius of the shape in front, design px. */
@@ -219,7 +227,7 @@ final class WorkspaceReelDrawer {
 
     /** {@code (x, y)}'s distance from the reel's centre along its axis, design px, on the screen's side. */
     float alongOf(float x, float y) {
-        return (mVertical ? y - mTurn.centerY() : x - mTurn.centerX()) / mUnit;
+        return (mVertical ? y - mTurn.centerY() : x - mTurn.centerX()) / mAlong;
     }
 
     /** Whether every place stands side by side (a row or a column), with no reel to turn. */
@@ -286,7 +294,7 @@ final class WorkspaceReelDrawer {
                 if ((Math.abs(d) < 0.5f) != (pass == 1)) continue;
                 int alpha = Math.round(inkAlpha * WorkspaceReelGeometry.alpha(d) * (pass == 1 ? 1f : neighbours));
                 if (alpha <= 0) continue;
-                float offset = mDir * WorkspaceReelGeometry.offset(d, radius) * mUnit;
+                float offset = mDir * WorkspaceReelGeometry.offset(d, radius) * mAlong;
                 float cross = WorkspaceReelGeometry.crossScale(d, radius) * mUnit * GLYPH_FIT;
                 float along = WorkspaceReelGeometry.alongScale(d, radius) * mUnit * GLYPH_FIT;
                 canvas.save();
