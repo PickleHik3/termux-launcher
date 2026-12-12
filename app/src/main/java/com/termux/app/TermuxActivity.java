@@ -1862,8 +1862,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final android.os.Handler mArrangementAutosaveHandler =
         new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mArrangementAutosave = this::autosaveArrangementNow;
-    /** The autosaved arrangement a cold start rebuilds once the bootstrap answers, or null. */
-    @Nullable private com.termux.app.terminal.TerminalWorkspace mPendingArrangementRebuild;
 
     private boolean mSeamlessStatusBackgroundActive;
     private int mLastStatusBarInsetTop;
@@ -13398,14 +13396,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // each time.
             if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
                 // Android 7.1 app shortcut from res/xml/shortcuts.xml.
-                boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
                 // It is a terminal window of the stack; no shell starts behind a page of its own.
-                if (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null, true)
-                        == com.termux.app.tiling.desktop.TerlShellStart.Start.TERL_PANE) {
-                    openTerlTerminal();
-                } else {
-                    mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
-                }
+                openTerlTerminal();
             } else {
                 mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
             }
@@ -13459,27 +13451,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return;
             }
             try {
-                boolean launchFailsafe = false;
-                if (intent != null && intent.getExtras() != null) {
-                    launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                }
-                com.termux.app.terminal.TerminalWorkspace rebuild = mPendingArrangementRebuild;
-                mPendingArrangementRebuild = null;
                 // No shell starts behind a page of its own: a New session opens a pane of the
                 // stack, whose shell starts once the start settles below.
-                switch (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null,
-                        asksForSession(intent) && !mIsActivityRecreated)) {
-                    case TERL_PANE:
-                        openTerlTerminal();
-                        break;
-                    case NOTHING:
-                        break;
-                    case V1:
-                    default:
-                        if (rebuild == null || !rebuildArrangement(rebuild))
-                            mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
-                        break;
-                }
+                if (asksForSession(intent) && !mIsActivityRecreated) openTerlTerminal();
                 armArrangementAutosave();
                 mEmptySessionRecoveryInProgress = false;
             } catch (WindowManager.BadTokenException e) {
@@ -13502,8 +13476,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What a service with no shell does ({@link com.termux.app.terminal.ArrangementRecovery}).
-     * The autosave is read only on a cold start that names no shell of its own; a rebuild's
-     * arrangement waits in {@link #mPendingArrangementRebuild} for the bootstrap's answer.
+     * The autosave is read only on a cold start that names no shell of its own.
      */
     @NonNull
     private com.termux.app.terminal.ArrangementRecovery.Start decideEmptyServiceStart(
@@ -13520,36 +13493,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 autosave == null ? com.termux.app.terminal.ArrangementRecovery.Saved.NONE
                     : autosave.kind,
                 arrangementStartIn());
-        mPendingArrangementRebuild =
-            start == com.termux.app.terminal.ArrangementRecovery.Start.REBUILD && autosave != null
-                ? autosave.arrangement : null;
         Logger.logDebug(LOG_TAG, "Empty service on connect: " + start);
         return start;
-    }
-
-    /**
-     * Rebuilds the autosaved arrangement on a cold start, as Saved sessions' Load does: fresh
-     * shells in the saved working directories running the saved programs, as a kill took them
-     * (the autosave follows what runs in each pane), the row's windows and trees, and the floats
-     * on their pages. When Start in is Terminal and no window is left in the row, it also gets
-     * one fresh shell. False when it could not be rebuilt; the caller then starts one fresh
-     * shell.
-     */
-    private boolean rebuildArrangement(@NonNull com.termux.app.terminal.TerminalWorkspace arrangement) {
-        try {
-            restoreArrangement(arrangement, false);
-        } catch (com.termux.app.terminal.TerminalWorkspace.WorkspaceException e) {
-            Logger.logWarn(LOG_TAG, "The autosaved arrangement could not be rebuilt: " + e.getMessage());
-            return false;
-        }
-        sFirstShellStarted = true;
-        int rowWindows = mCurrentWSession == null ? 0 : mCurrentWSession.windows.size();
-        if (com.termux.app.terminal.ArrangementRecovery.rebuildWantsFreshWindow(rowWindows,
-                arrangementStartIn()))
-            mTermuxTerminalSessionActivityClient.addNewSession(false, null);
-        mSheets.oweWindowsRestoredNotice();
-        mSheets.showWindowsRestoredNoticeIfDue();
-        return true;
     }
 
     /** Start in as the arrangement's start reads it: the Terminal when there is no Home. */
