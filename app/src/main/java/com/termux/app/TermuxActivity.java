@@ -4092,7 +4092,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the pane is a Floating card or the Docked rounded insert.
      */
     private float terminalEdgeCornerRadiusPx() {
-        return dpToPx(windowsCornersDp());
+        return layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME);
     }
 
     /** The windows' Corners in dp: their own when set, else Global's (PaneLookSettings.cornersDp). */
@@ -7884,6 +7884,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private float layoutCornersPx(@NonNull com.termux.app.place.SeamDress.Surface surface) {
+        // The terminal's frame is cut round the pane: it wears the windows' Corners, so a window
+        // holding its own never sits in a frame cut at Global's.
+        if (surface == com.termux.app.place.SeamDress.Surface.FRAME) return dpToPx(windowsCornersDp());
         int dp = chromeCornersDp(surface);
         if (dp < 0) dp = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         return dpToPx(dp);
