@@ -1326,7 +1326,10 @@ public final class LayeredPhotoWallpaper {
     /**
      * An unlock has been taken while the launcher stays in front. Some phones (pong, Android 16)
      * send ACTION_USER_PRESENT twice for one unlock, ~440 ms apart; a lock always takes the
-     * launcher out of the front first, so a second unlock in one stay is the same unlock.
+     * launcher out of the front first, so a second unlock in one stay is the same unlock. That
+     * holds because {@link #setInFront}(false) comes from the activity's onPause and nothing of
+     * the launcher shows over the lock screen: a show-when-locked window would stay in front
+     * through a lock, and this would swallow the next real unlock.
      */
     private boolean mUnlockTaken;
     @NonNull java.util.function.LongSupplier mUptime = android.os.SystemClock::uptimeMillis;

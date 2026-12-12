@@ -896,6 +896,19 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
+    public void anUnlockSplitAcrossTheResumePlaysOnce() throws IOException {
+        // The first of the pair can land before the launcher is back in front: it is ignored
+        // there, and the second, in front, plays the one entrance.
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.onUnlock();
+        module.setInFront(true);
+        module.onUnlock();
+        assertEquals(1, entrance.starts);
+        assertTrue("the one entrance runs", entrance.running);
+    }
+
+    @Test
     public void theNextUnlockAfterGoingBehindPlaysAgain() throws IOException {
         FakeEntrance entrance = new FakeEntrance();
         LayeredPhotoWallpaper module = entranceModule(entrance);
