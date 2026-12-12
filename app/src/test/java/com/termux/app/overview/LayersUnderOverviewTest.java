@@ -89,7 +89,7 @@ public class LayersUnderOverviewTest {
                                          @NonNull Runnable renamed) { }
             @Override public void remove(@NonNull OverviewModel.Card card) { }
             @Override public void moveWallPage(int pageId, int refPageId, boolean after) { }
-            @Override public void moveWindow(int from, int to) { }
+            @Override public void movePane(int from, int to) { }
             @Override @Nullable public String commandOf(@NonNull OverviewModel.Card card) {
                 return null;
             }

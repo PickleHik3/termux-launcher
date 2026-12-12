@@ -70,7 +70,7 @@ public class StatusItemsTest {
         assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(twice).reason());
         DockLayout tall = DockTestKit.layout(DockTestKit.always(DockTestKit.key("tab", 0)), clock.withLines(2));
         assertEquals(DockLimits.Reason.BAD_TOP_ROW, DockLimits.check(tall).reason());
-        // A Workspace's layout holds its own top row, drawn over its windows.
+        // A Workspace's layout holds its own top row, drawn over its panes.
         DockLayout terminal = DockTestKit.layout(DockTestKit.always(DockTestKit.key("esc", 0)), clock);
         DockLayouts layouts = DockLayouts.linked(DockLayoutDefaults.home(true, false, false), terminal);
         assertFalse(DockLimits.check(layouts).isProblem());

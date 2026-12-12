@@ -93,8 +93,8 @@ final class EditOutlinesView extends View {
     }
 
     /**
-     * The window's real top room, read from the root insets (status bar and cutout) when the
-     * overlay joins the window: the insets dispatched to the overlay can be consumed above it.
+     * The pane's real top room, read from the root insets (status bar and cutout) when the
+     * overlay joins the pane: the insets dispatched to the overlay can be consumed above it.
      */
     @Override
     protected void onAttachedToWindow() {
@@ -172,7 +172,7 @@ final class EditOutlinesView extends View {
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
             float room = Math.max(0f, outline.box.width() - 2f * EditOutlines.INSIDE_LEFT_DP * d - 2f * padX);
             String shown = ellipsize(outline.label, labelRoom(room, outline.label, getWidth() - 2f * padX,
-                outline.surface == EditOutlines.Surface.WINDOW));
+                outline.surface == EditOutlines.Surface.PANE));
             mShown[i] = shown;
             if (shown.isEmpty()) {
                 mSizes[2 * i] = 0f;
@@ -230,9 +230,9 @@ final class EditOutlinesView extends View {
         return mLabelBoxes;
     }
 
-    /** Whether {@code outline}'s line would cover the thing its card edits: a lit window's rim. */
+    /** Whether {@code outline}'s line would cover the thing its card edits: a lit pane's rim. */
     static boolean hidesItsRim(@NonNull EditOutlines.Outline outline) {
-        return outline.lit && outline.surface == EditOutlines.Surface.WINDOW;
+        return outline.lit && outline.surface == EditOutlines.Surface.PANE;
     }
 
     @Override
@@ -240,7 +240,7 @@ final class EditOutlinesView extends View {
         float d = mDensity;
         for (int i = 0; i < mOutlines.size() && i < mShown.length; i++) {
             EditOutlines.Outline outline = mOutlines.get(i);
-            // A window whose card is open shows its own rim (the card changes its colour and
+            // A pane whose card is open shows its own rim (the card changes its colour and
             // corners): a ring on that edge would cover it, seen on a device at the miniature's size.
             if (hidesItsRim(outline)) continue;
             float stroke = (outline.lit ? LIT_STROKE_DP : DASH_STROKE_DP) * d;
@@ -297,7 +297,7 @@ final class EditOutlinesView extends View {
     }
 
     /**
-     * As above; a {@code pane} (a window's name, which may have to stand inside it) never goes
+     * As above; a {@code pane} (a pane's name, which may have to stand inside it) never goes
      * past its own width, so the inside spot can always hold the pill.
      */
     static float labelRoom(float outlineRoom, @NonNull String label, float viewRoom, boolean pane) {

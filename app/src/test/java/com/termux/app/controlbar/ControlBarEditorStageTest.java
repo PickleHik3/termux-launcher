@@ -34,7 +34,7 @@ import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorStage;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 
@@ -431,7 +431,7 @@ public class ControlBarEditorStageTest {
         assertNotNull(esc);
         assertNotNull(tab);
         assertEquals(C, esc.width);
-        // The item stands where the key's touch target is (the view is the window here).
+        // The item stands where the key's touch target is (the view is the pane here).
         RectF cell = view.mButtonCells.get(0);
         float top = view.contentTopPx();
         assertEquals(Math.round(cell.left), esc.bounds.left);
@@ -700,10 +700,10 @@ public class ControlBarEditorStageTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return place; }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { heard.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { return false; }

@@ -11,7 +11,7 @@ import java.util.function.Consumer;
 /**
  * A finger resting on a place's row (the Workspace list's, Overview's) predicts the landing: after
  * {@link #REST_MS} on one row, that place is told, so the desktop makes it ready ahead of the go
- * (live window residency section 4.4). A finger that moves on before then tells nothing; the
+ * (live pane residency section 4.4). A finger that moves on before then tells nothing; the
  * sheet closing tells null when a place was told.
  */
 public final class LandingRest {

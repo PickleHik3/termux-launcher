@@ -60,7 +60,7 @@ public class TrackpadPoliciesTest {
     }
 
     @Test
-    public void twoEscsWithinTheWindowLeave() {
+    public void twoEscsWithinThePaneLeave() {
         TrackpadExit exit = new TrackpadExit();
         assertFalse(exit.esc(1000L, true));
         assertTrue(exit.esc(1000L + TrackpadExit.WINDOW_MS, true));
@@ -92,7 +92,7 @@ public class TrackpadPoliciesTest {
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,
-            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.WINDOW_EDGE));
+            TrackpadRouting.owner(true, false, TilingInput.Zone.Kind.PANE_EDGE));
         assertEquals(TrackpadRouting.Owner.DIRECT,
             TrackpadRouting.owner(false, false, TilingInput.Zone.Kind.CONTENT));
     }
@@ -108,8 +108,8 @@ public class TrackpadPoliciesTest {
         s.floatStripPx = 20f;
         s.floatEdgePx = 10f;
         s.floatCornerPx = 30f;
-        s.addWindow(1L, 0f, 0f, 100f, 200f);
-        s.addWindow(2L, 108f, 0f, 208f, 200f);
+        s.addPane(1L, 0f, 0f, 100f, 200f);
+        s.addPane(2L, 108f, 0f, 208f, 200f);
         s.addHeader(1L, 30f, 0f, 70f, 12f, 0f, 0f);
         s.addGap(96f, 0f, 112f, 200f, true);
         s.addFloat(3L, 50f, 50f, 150f, 150f);
@@ -142,27 +142,27 @@ public class TrackpadPoliciesTest {
         CursorTarget.Scene s = scene();
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 100f, 100f, r);
-        assertEquals(3L, r.windowId);
+        assertEquals(3L, r.paneId);
         assertEquals(CursorTarget.Part.BODY, r.part);
         assertEquals("the body is the content's, under the strip", 30f, r.localY, 0f);
         CursorTarget.at(s, 100f, 10f, r);
         assertEquals(CursorTarget.Part.GAP_EW, r.part);
         CursorTarget.at(s, 50f, 5f, r);
         assertEquals("the pill, window-local", CursorTarget.Part.HEADER, r.part);
-        assertEquals(1L, r.windowId);
+        assertEquals(1L, r.paneId);
         assertEquals(50f, r.localX, 0f);
         CursorTarget.at(s, 20f, 180f, r);
-        assertEquals(1L, r.windowId);
+        assertEquals(1L, r.paneId);
         assertEquals(CursorTarget.Part.BODY, r.part);
         CursorTarget.at(s, 300f, 10f, r);
         assertEquals(CursorTarget.Part.NONE, r.part);
-        assertEquals(CursorTarget.NO_WINDOW, r.windowId);
+        assertEquals(CursorTarget.NO_PANE, r.paneId);
     }
 
     @Test
     public void aPillOverAGapsStripIsThePills() {
         CursorTarget.Scene s = new CursorTarget.Scene();
-        s.addWindow(1L, 0f, 100f, 200f, 300f);
+        s.addPane(1L, 0f, 100f, 200f, 300f);
         s.addHeader(1L, 80f, 90f, 120f, 110f, 0f, 100f);
         s.addGap(0f, 88f, 200f, 112f, false);
         CursorTarget.Result r = new CursorTarget.Result();
@@ -178,7 +178,7 @@ public class TrackpadPoliciesTest {
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 100f, 55f, r);
         assertEquals("the name strip moves it", CursorTarget.Part.FLOAT_EDGE, r.part);
-        assertEquals(3L, r.windowId);
+        assertEquals(3L, r.paneId);
         CursorTarget.at(s, 52f, 100f, r);
         assertEquals("the side band moves it", CursorTarget.Part.FLOAT_EDGE, r.part);
         CursorTarget.at(s, 100f, 145f, r);
@@ -193,7 +193,7 @@ public class TrackpadPoliciesTest {
         s.addFloat(4L, 90f, 90f, 190f, 190f);
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 120f, 120f, r);
-        assertEquals(4L, r.windowId);
+        assertEquals(4L, r.paneId);
     }
 
     @Test
@@ -206,19 +206,19 @@ public class TrackpadPoliciesTest {
     @Test
     public void theSceneGrowsWithoutLosingAnything() {
         CursorTarget.Scene s = new CursorTarget.Scene();
-        for (int i = 0; i < 20; i++) s.addWindow(i, i * 10f, 0f, i * 10f + 10f, 10f);
+        for (int i = 0; i < 20; i++) s.addPane(i, i * 10f, 0f, i * 10f + 10f, 10f);
         for (int i = 0; i < 9; i++) s.addGap(0f, 100f + i, 1f, 101f + i, false);
         for (int i = 0; i < 9; i++) s.addHeader(100 + i, 500f + i, 0f, 501f + i, 1f, 0f, 0f);
         for (int i = 0; i < 9; i++) s.addFloat(200 + i, 600f + i * 100f, 0f, 650f + i * 100f, 50f);
         CursorTarget.Result r = new CursorTarget.Result();
         CursorTarget.at(s, 195f, 5f, r);
-        assertEquals(19L, r.windowId);
+        assertEquals(19L, r.paneId);
         CursorTarget.at(s, 0f, 108.5f, r);
         assertEquals(CursorTarget.Part.GAP_NS, r.part);
         CursorTarget.at(s, 508.5f, 0.5f, r);
-        assertEquals(108L, r.windowId);
+        assertEquals(108L, r.paneId);
         CursorTarget.at(s, 1425f, 25f, r);
-        assertEquals(208L, r.windowId);
+        assertEquals(208L, r.paneId);
     }
 
     // ---- CursorShapePolicy and CursorShape -------------------------------------------------------

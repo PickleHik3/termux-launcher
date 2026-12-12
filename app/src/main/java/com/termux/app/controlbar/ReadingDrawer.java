@@ -736,7 +736,7 @@ final class ReadingDrawer {
         return copy;
     }
 
-    /** Lets the cover's copy go: nothing plays, the cover changed, or the bar left the window. */
+    /** Lets the cover's copy go: nothing plays, the cover changed, or the bar left the pane. */
     void releaseCover() {
         if (mCoverCopy == null && mCoverShader == null) return;
         mCoverPaint.setShader(null);

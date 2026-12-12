@@ -162,7 +162,7 @@
     <string name="edit_mode_custom_tint">Custom tint</string>
     <string name="edit_mode_windows_opacity">Workspace opacity</string>
     <string name="edit_mode_windows_blur">Workspace blur</string>
-    <string name="edit_mode_tab_window">Window</string>
+    <string name="edit_mode_tab_pane">Pane</string>
     <string name="edit_mode_tab_look">Look</string>
     <string name="edit_mode_tab_shape">Shape</string>
     <string name="edit_mode_tab_colour">Colour</string>

@@ -298,7 +298,7 @@ public final class EditSession {
     }
 
     /**
-     * The cards' settings outside the look store, read and written by name (#451): the Windows
+     * The cards' settings outside the look store, read and written by name (#451): the Panes
      * card's Rim and Unfocused dim, the Global card's Margin, its Text tab's text, colours, cursor and effects, the
      * keyboard's extra-keys row, height and key spacing, and the Home card's icon size, monochrome
      * icons and labels. A number is an Integer (a switch is 1 or 0), a choice a String. Each write
@@ -307,15 +307,15 @@ public final class EditSession {
      */
     public interface Keyed {
         /**
-         * The one Margin, in dp (number, #499): the gap between windows and the control bar's air
-         * at the screen's edges. Stored where the windows' Gap was, so an install keeps its Gap.
+         * The one Margin, in dp (number, #499): the gap between panes and the control bar's air
+         * at the screen's edges. Stored where the panes' Gap was, so an install keeps its Gap.
          */
         String MARGIN = "margin";
-        /** The gap between windows, in dp (number); the Margin is the dock's. */
+        /** The gap between panes, in dp (number); the Margin is the dock's. */
         String TILE_GAP = "tile_gap";
-        /** The windows' own corner radius, in dp (number); Global's Corners rule everything else. */
-        String WINDOW_CORNERS = "window_corners";
-        /** The side of its window the titlebar sits on: "top" or "bottom" (choice). */
+        /** The panes' own corner radius, in dp (number); Global's Corners rule everything else. */
+        String PANE_CORNERS = "window_corners";
+        /** The side of its pane the titlebar sits on: "top" or "bottom" (choice). */
         String TITLE_BAR = "title_bar";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
@@ -323,7 +323,7 @@ public final class EditSession {
         String DOCK_CLOCK_FACE = "dock_clock_face";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
-        /** How much an unfocused window is dimmed, in percent (number). */
+        /** How much an unfocused pane is dimmed, in percent (number). */
         String UNFOCUSED_DIM = "unfocused_dim";
         /** The terminal palette's contrast level (choice). */
         String CONTRAST = "contrast";
@@ -333,7 +333,7 @@ public final class EditSession {
         String EFFECT = "effect";
         /** The terminal font family's catalog id; empty is the font the user's own config names (choice). */
         String FONT = "font";
-        /** Whether the focused window wears its rim, 1 or 0 (number, a switch). */
+        /** Whether the focused pane wears its rim, 1 or 0 (number, a switch). */
         String RIM = "rim";
         /** The colour scheme: Wallpaper colours, the user's own or a built-in scheme ({@code TerminalColours}, choice). */
         String SCHEME = "scheme";

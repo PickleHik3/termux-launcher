@@ -18,9 +18,9 @@ import java.util.List;
 
 /**
  * The palette's rows that depend on the place in front, read from {@link CommandPaletteTerlHost}
- * on every open: Home's own rows while Home is in front, and a jump row per open window: the Terl
+ * on every open: Home's own rows while Home is in front, and a jump row per open pane: the Terl
  * desktop's, or on v1's wall the current session's windows and its Home floats. Off Terl Home is v1's wall, so its rows also reach the Terminal page and the Home
- * floats; under Terl those are windows, which the jump rows and the registry's window rows cover.
+ * floats; under Terl those are panes, which the jump rows and the registry's pane rows cover.
  *
  * <p>These rows run through the host, under {@code home.*} and {@code palette.window} names the
  * registry does not know and the dispatcher is never asked to run ({@link #runHostRow}). Pure, so

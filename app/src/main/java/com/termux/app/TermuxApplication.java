@@ -120,10 +120,10 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // The rim's switch and colour become one colour (the rim is always drawn), once.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // An install from before the wall rework takes Start in from its usage mode, once.
             android.content.SharedPreferences nudgeStore = surfacePreferences.getSharedPreferences();
             wallMigrationStoredBefore = nudgeStore != null && nudgeStore.contains(
@@ -311,7 +311,7 @@ public class TermuxApplication extends Application {
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
-            // Terl's windows wear pale ink in the dark theme, as the activity's own build has them.
+            // Terl's panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
                 terl);
         }, palettes -> new Handler(Looper.getMainLooper()).post(

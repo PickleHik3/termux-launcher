@@ -17,13 +17,13 @@ import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 
 /**
  * The keyboard's grab handle ({@link KeyboardHandle}): a short glass bar centred in its bounds,
- * drawn as the window pill at rest (TilingTabStrip): the ink as a translucent fill, a rim and a
+ * drawn as the pane pill at rest (TilingTabStrip): the ink as a translucent fill, a rim and a
  * lit top edge. While a finger is down on it ({@link #setPressed}) it glows in the accent. It
  * draws only when asked: nothing repaints at rest.
  */
 public final class KeyboardHandleDrawable extends Drawable {
 
-    /** The rest fill's alpha over the ink, as the window pill's dim glass. */
+    /** The rest fill's alpha over the ink, as the pane pill's dim glass. */
     static final int GLASS_ALPHA = 0x33;
     /** The glow round the pressed bar: its spread in dp and its alpha over the accent. */
     static final float GLOW_DP = 3f;

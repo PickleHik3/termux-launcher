@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 /**
  * A Workspace's bottom row (control bar refinement, "Workspace bar"), pure: two capsules of one
- * height on one centre line, the left around the window's tools and the right around move and
+ * height on one centre line, the left around the pane's tools and the right around move and
  * search. The row holds 48 dp targets, 44 dp when the pair does not fit at 48; below that the left
  * capsule gives up tools. Positions are along the row, in pixels.
  */

@@ -22,7 +22,7 @@ import java.util.List;
 public class DockLayoutTest {
 
     @Test
-    public void theLayoutFollowsTheWindowInFront() {
+    public void theLayoutFollowsThePaneInFront() {
         assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, false));
         assertEquals(DockLayoutKind.HOME, DockLayoutKind.of(true, true));
         assertEquals(DockLayoutKind.TERMINAL, DockLayoutKind.of(false, false));

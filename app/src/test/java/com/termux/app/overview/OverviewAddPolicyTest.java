@@ -47,7 +47,7 @@ public class OverviewAddPolicyTest {
         assertEquals(1, OverviewAddPolicy.addedIndex(before, after));
     }
 
-    @Test public void findsTheNewWindowOfAWorkspace() {
+    @Test public void findsTheNewPaneOfAWorkspace() {
         long[] before = {OverviewAddPolicy.key(3, 0), OverviewAddPolicy.key(3, 1)};
         long[] after = {OverviewAddPolicy.key(3, 0), OverviewAddPolicy.key(3, 1),
             OverviewAddPolicy.key(3, 2)};

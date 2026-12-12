@@ -5,7 +5,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** A carried window moves the view only after a deliberate dwell at an edge (#433). */
+/** A carried pane moves the view only after a deliberate dwell at an edge (#433). */
 public class NavigationEdgePanTest {
 
     private static final float BAND = 100f;

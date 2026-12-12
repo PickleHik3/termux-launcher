@@ -2,18 +2,18 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * A tiling small, pure: every tile's rect, normalised to the tiling's bounds (0 to 1 each way), in
- * the order the bays fill (bay by bay, top before bottom, left before right). The Dock's mark for a
- * window (the code's bay) draws its own split this way, the pane in front filled and the others as
+ * the order the windows fill (window by window, top before bottom, left before right). The Dock's mark for a
+ * window draws its own split this way, the pane in front filled and the others as
  * faint outlines ({@link #placeTile}); a window of one pane wears its app glyph instead ({@link #alone}). Past {@link #MOST_OUTLINED} tiles the outlines would run
  * together, so a pip drops them and draws the tiling's frame with its own tile in it, kept at
- * least a few dp a side ({@link #placeOwn}). Built only when the bays change, never per draw.
+ * least a few dp a side ({@link #placeOwn}). Built only when the windows change, never per draw.
  */
 public final class TileMiniature {
 
@@ -32,19 +32,19 @@ public final class TileMiniature {
     }
 
     /**
-     * The miniature of a Workspace's bays ({@link Bays#shapes}): the bays stand side by side, each
-     * as wide as its aspect gives against a height of 1, every pane at its place in its bay. A pane
-     * with no size (a window the tree does not place) is left out.
+     * The miniature of a Workspace's windows ({@link Windows#shapes}): the windows stand side by side, each
+     * as wide as its aspect gives against a height of 1, every pane at its place in its window. A pane
+     * with no size (a pane the tree does not place) is left out.
      */
     @NonNull
-    public static TileMiniature of(@NonNull List<Bays.Shape> bays) {
+    public static TileMiniature of(@NonNull List<Windows.Shape> windows) {
         int n = 0;
-        for (Bays.Shape shape : bays) n += shape.ids.length;
+        for (Windows.Shape shape : windows) n += shape.ids.length;
         long[] ids = new long[n];
         float[] rects = new float[n * 4];
         int k = 0;
         float x = 0f;
-        for (Bays.Shape shape : bays) {
+        for (Windows.Shape shape : windows) {
             float width = Math.max(0f, shape.aspect);
             for (int i = 0; i < shape.ids.length && i * 4 + 3 < shape.panes.length; i++) {
                 float l = shape.panes[i * 4];
@@ -99,13 +99,13 @@ public final class TileMiniature {
         return mIds.length;
     }
 
-    /** Window {@code id}'s tile, or -1 when it has none (minimised, floating, not in a bay). */
+    /** Pane {@code id}'s tile, or -1 when it has none (minimised, floating, not in a window). */
     public int tileOf(long id) {
         for (int i = 0; i < mIds.length; i++) if (mIds[i] == id) return i;
         return -1;
     }
 
-    /** Whether one window fills the tiling alone: its pip wears its app glyph, not a miniature. */
+    /** Whether one pane fills the tiling alone: its pip wears its app glyph, not a miniature. */
     public boolean alone() {
         return mIds.length == 1;
     }

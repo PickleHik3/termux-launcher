@@ -8,7 +8,7 @@ import android.os.Build;
 
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -27,7 +27,7 @@ public class SwitcherFaceTextTest {
     public void theDisplayPillIsNamedAndTheWorkspacesAfterItKeepTheirNumbers() {
         Context context = RuntimeEnvironment.getApplication();
         TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+        stack.openInNewWorkspace(PaneSpec.shell("/tmp"));
         stack.addDisplayPlace(2);
         stack.renameWorkspace(3, "Build");
         List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();

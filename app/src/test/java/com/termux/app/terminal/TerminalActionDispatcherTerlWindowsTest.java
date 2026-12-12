@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * The window routes under Terl (terl-integration-1): {@code window list} (pane.list) lists the
  * stack's windows by their ids, and {@code window focus} takes such an id, or the id of the pane in
- * it, and focuses that window of the stack.
+ * it, and focuses that pane of the stack.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -38,7 +38,7 @@ public class TerminalActionDispatcherTerlWindowsTest {
     private FakeTerminalHost host;
     private final List<Long> focused = new ArrayList<>();
     /** The stack's windows as the fake desktop holds them; close takes one out. */
-    private final List<TerlWindows.Window> stack = new ArrayList<>();
+    private final List<TerlPanes.Pane> stack = new ArrayList<>();
     /** Whether the fake desktop's close takes the window out. */
     private boolean closes = true;
     private TerminalSession first;
@@ -51,11 +51,11 @@ public class TerminalActionDispatcherTerlWindowsTest {
         first = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         second = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, null);
         stack.clear();
-        stack.add(new TerlWindows.Window(1, "Workspace 1", "fish", "shell", true, first));
-        stack.add(new TerlWindows.Window(4, "Workspace 2", "htop", "shell", false, second));
-        stack.add(new TerlWindows.Window(7, "Workspace 2", "Firefox", "linux_app", false, null));
-        host.terlWindows = new TerlWindows() {
-            @NonNull @Override public List<Window> windows() {
+        stack.add(new TerlPanes.Pane(1, "Workspace 1", "fish", "shell", true, first));
+        stack.add(new TerlPanes.Pane(4, "Workspace 2", "htop", "shell", false, second));
+        stack.add(new TerlPanes.Pane(7, "Workspace 2", "Firefox", "linux_app", false, null));
+        host.terlPanes = new TerlPanes() {
+            @NonNull @Override public List<Pane> panes() {
                 return new ArrayList<>(stack);
             }
             @Override public boolean focus(long id) {
@@ -119,8 +119,8 @@ public class TerminalActionDispatcherTerlWindowsTest {
         assertTrue(result.toString(), result.getBoolean("ok"));
         assertEquals(4, result.getLong("id"));
         assertTrue(result.getBoolean("closed"));
-        for (TerlWindows.Window window : host.terlWindows.windows()) {
-            assertFalse("the window has left the stack", window.id == 4);
+        for (TerlPanes.Pane pane : host.terlPanes.panes()) {
+            assertFalse("the window has left the stack", pane.id == 4);
         }
         assertFalse(AgentPaneRegistry.getInstance().isOwned(second.mHandle));
     }
@@ -134,11 +134,11 @@ public class TerminalActionDispatcherTerlWindowsTest {
         JSONObject result = dispatcher.execute("window.close_by_id", new JSONObject().put("id", "4"));
 
         assertFalse(result.toString(), result.getBoolean("ok"));
-        assertEquals(3, host.terlWindows.windows().size());
+        assertEquals(3, host.terlPanes.panes().size());
         assertTrue("still owned: a retry may close it", AgentPaneRegistry.getInstance().isOwned(second.mHandle));
         closes = true;
         assertTrue(dispatcher.execute("window.close_by_id", new JSONObject().put("id", "4")).getBoolean("ok"));
-        assertEquals(2, host.terlWindows.windows().size());
+        assertEquals(2, host.terlPanes.panes().size());
     }
 
     @Test public void windowCloseRefusesAWindowItDidNotOpen() throws JSONException {

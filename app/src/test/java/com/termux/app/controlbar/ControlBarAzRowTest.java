@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.launcher.az.AzBarHostGeometry;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -71,7 +71,7 @@ public class ControlBarAzRowTest {
         assertEquals("the layout hears the bar grow", 1, relayouts);
     }
 
-    /** Measures and lays the bar out as the window would, so the grid places its cells. */
+    /** Measures and lays the bar out as the pane would, so the grid places its cells. */
     private void lay() {
         ControlBarView view = (ControlBarView) bar.view();
         int height = Math.max(0, view.morphBoundsPx());
@@ -145,10 +145,10 @@ public class ControlBarAzRowTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return front; }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }

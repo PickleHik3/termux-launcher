@@ -8,15 +8,15 @@ import java.util.List;
 
 /**
  * One slot in a Workspace's tile order: a column in Scrolling or a tile in Dwindle. It holds one
- * window, several stacked top over bottom, or several as tabs; {@link #active()} is the window a
+ * pane, several stacked top over bottom, or several as tabs; {@link #active()} is the pane a
  * sideways move lands on.
  */
 public final class TileGroup {
 
     public enum Mode {
-        /** Windows stacked top over bottom (a Scrolling column). */
+        /** Panes stacked top over bottom (a Scrolling column). */
         STACK("stack"),
-        /** Windows as tabs of one tile, the active one shown. */
+        /** Panes as tabs of one tile, the active one shown. */
         TABS("tabs");
 
         @NonNull public final String key;
@@ -31,20 +31,20 @@ public final class TileGroup {
         }
     }
 
-    final List<TilingWindow> windows = new ArrayList<>();
+    final List<TilingPane> panes = new ArrayList<>();
     @NonNull Mode mode = Mode.STACK;
     int active;
 
-    TileGroup(@NonNull TilingWindow first) {
-        windows.add(first);
+    TileGroup(@NonNull TilingPane first) {
+        panes.add(first);
     }
 
     TileGroup() {
     }
 
     @NonNull
-    public List<TilingWindow> windows() {
-        return Collections.unmodifiableList(windows);
+    public List<TilingPane> panes() {
+        return Collections.unmodifiableList(panes);
     }
 
     @NonNull
@@ -53,7 +53,7 @@ public final class TileGroup {
     }
 
     @NonNull
-    public TilingWindow active() {
-        return windows.get(Math.max(0, Math.min(active, windows.size() - 1)));
+    public TilingPane active() {
+        return panes.get(Math.max(0, Math.min(active, panes.size() - 1)));
     }
 }

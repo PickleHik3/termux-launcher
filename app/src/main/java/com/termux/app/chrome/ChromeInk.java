@@ -1261,7 +1261,7 @@ public final class ChromeInk {
 
     /**
      * The wallpaper under a Terl window at {@code rootRect} under the dim there, opaque: what the
-     * window's contrast floor is measured on ({@code WindowInkFloor}). Memoised on the rect beside
+     * window's contrast floor is measured on ({@code PaneInkFloor}). Memoised on the rect beside
      * the widgets' answers, so a window dressed again where it stood samples nothing; a new
      * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
      * while nothing can be read there.

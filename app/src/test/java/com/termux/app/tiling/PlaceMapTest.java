@@ -61,8 +61,8 @@ public class PlaceMapTest {
                 if (a < 3) {
                     Place next = Place.workspace(a + 1);
                     boolean across = map.shareLine(pa, next);
-                    assertEquals(axis + " right from " + pa, across ? 1 : 0, axis.stepOf(Bays.RIGHT, a));
-                    assertEquals(axis + " down from " + pa, across ? 0 : 1, axis.stepOf(Bays.DOWN, a));
+                    assertEquals(axis + " right from " + pa, across ? 1 : 0, axis.stepOf(Windows.RIGHT, a));
+                    assertEquals(axis + " down from " + pa, across ? 0 : 1, axis.stepOf(Windows.DOWN, a));
                 }
             }
         }

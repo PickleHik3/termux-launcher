@@ -87,7 +87,7 @@ final class OverviewView extends FrameLayout {
     @NonNull private final PageGlyphPainter mGlyphs = new PageGlyphPainter();
     /** The column of the header and the cards, stood on the bottom above the field. */
     @NonNull private final LinearLayout mContent;
-    /** The cards; it scrolls only when even the smallest cards do not fit (a tiny window). */
+    /** The cards; it scrolls only when even the smallest cards do not fit (a tiny pane). */
     @NonNull private final ScrollView mBoardScroll;
     @NonNull private final OverviewBoard mBoard;
     /** A card was held: its place on the wall and its view, which the menu stands against. */
@@ -234,7 +234,7 @@ final class OverviewView extends FrameLayout {
         mField = buildField(context);
         mAddButton = buildAddButton(context);
         // Placed before any insets arrive, so the field, its + and the cards clear one another
-        // even on a window that never sends any.
+        // even on a pane that never sends any.
         placeBottom(new Rect());
 
         // Clear the system bars and the cutout. The field and the undo bar stand above the bottom
@@ -267,7 +267,7 @@ final class OverviewView extends FrameLayout {
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        // A card has its page's shape: Overview's own window, whatever the split.
+        // A card has its page's shape: Overview's own pane, whatever the split.
         int w = MeasureSpec.getSize(widthSpec);
         int h = MeasureSpec.getSize(heightSpec);
         if (w > 0 && h > 0) mBoard.setAspect((float) h / w);
@@ -675,7 +675,7 @@ final class OverviewView extends FrameLayout {
     }
 
     /**
-     * Brings card {@code index} into sight: needed only when the board scrolls, on a window too
+     * Brings card {@code index} into sight: needed only when the board scrolls, on a pane too
      * small for even the smallest cards; everywhere else every card is already in sight.
      */
     void scrollToCard(final int index) {
@@ -705,7 +705,7 @@ final class OverviewView extends FrameLayout {
         }
         applyRows(model.rows(), sessionFacts);
         addSavedBlock();
-        // Only a board too tall for its window scrolls: it opens on its bottom, in the thumb's reach.
+        // Only a board too tall for its pane scrolls: it opens on its bottom, in the thumb's reach.
         mBoardScroll.post(() -> mBoardScroll.scrollTo(0, keepScroll ? scrollY : mBoard.getHeight()));
     }
 

@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
  * developer's ask, 2026-12-03), pure: each pill {@link #HEIGHT_FACTOR} of the height a tab had in
  * the bar, sized to its content up to {@link #MAX_DP}, the whole row centred and never wider than
  * the bar. When they do not fit they shrink towards {@link FoldTabs#MIN_TAB_DP}, and past that
- * the window of tabs around the focused window plus a "+n" cell ({@link FoldTabs#window}), as the
+ * the window of tabs around the focused pane plus a "+n" cell ({@link FoldTabs#window}), as the
  * row in the bar did. This row's height and gap are the one number the pills' view, its place and
  * the Workspaces' room above the bar all read.
  *
@@ -98,7 +98,7 @@ public final class FoldTabRow {
     /**
      * The pills for {@code count} tabs whose content wants {@code natural} px each, in a row at
      * most {@code rowPx} wide, {@code gapPx} between two, none shorter than {@code minPx} or
-     * longer than {@code maxPx}; {@code anchor} is the focused window's place among the tabs.
+     * longer than {@code maxPx}; {@code anchor} is the focused pane's place among the tabs.
      */
     @NonNull
     public static Layout layout(@NonNull float[] natural, int count, int anchor, float rowPx, float gapPx,

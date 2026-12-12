@@ -22,9 +22,9 @@ public class TilingDesktopStoreTest {
 
     private static TilingStack threeColumns() {
         TilingStack stack = TilingStack.firstStart(1, "/home/a");
-        stack.focusWindow(1);
-        stack.open(WindowSpec.shell("/home/b"));
-        stack.open(WindowSpec.shell("/home/c"));
+        stack.focusPane(1);
+        stack.open(PaneSpec.shell("/home/b"));
+        stack.open(PaneSpec.shell("/home/c"));
         stack.focusLeft();
         return stack;
     }
@@ -43,27 +43,27 @@ public class TilingDesktopStoreTest {
 
         assertNotNull(saved);
         assertEquals(Place.workspace(1), saved.stack.current());
-        assertEquals(stack.focusedWindowId(), saved.stack.focusedWindowId());
+        assertEquals(stack.focusedPaneId(), saved.stack.focusedPaneId());
         assertEquals(3, saved.stack.workspace(1).groups().size());
-        assertEquals("/home/b", saved.stack.window(2).workingDirectory());
+        assertEquals("/home/b", saved.stack.pane(2).workingDirectory());
         assertEquals("{\"scroll\":12}", saved.stack.workspace(1).layoutState());
         assertEquals(shells, saved.shells);
     }
 
-    /** The Assistant is the AI page now (ADR 0043): a saved form from before drops its window. */
+    /** The Assistant is the AI page now (ADR 0043): a saved form from before drops its pane. */
     @Test
-    public void anAssistantWindowSavedBeforeTheAiPageIsDropped() {
+    public void anAssistantPaneSavedBeforeTheAiPageIsDropped() {
         TilingStack stack = TilingStack.firstStart(1, "/home/a");
-        stack.openIn(Place.workspace(1), WindowSpec.assistant(), false);
-        stack.openIn(Place.home(0), WindowSpec.assistant(), true);
-        assertNotNull(stack.firstOfKind(WindowKind.ASSISTANT));
+        stack.openIn(Place.workspace(1), PaneSpec.assistant(), false);
+        stack.openIn(Place.home(0), PaneSpec.assistant(), true);
+        assertNotNull(stack.firstOfKind(PaneKind.ASSISTANT));
 
         TilingDesktopStore.Saved saved = TilingDesktopStore.decode(
             TilingDesktopStore.encode(stack, new HashMap<>()));
 
         assertNotNull(saved);
-        assertNull(saved.stack.firstOfKind(WindowKind.ASSISTANT));
-        assertEquals(1, saved.stack.workspace(1).windows().size());
+        assertNull(saved.stack.firstOfKind(PaneKind.ASSISTANT));
+        assertEquals(1, saved.stack.workspace(1).panes().size());
     }
 
     @Test
@@ -71,8 +71,8 @@ public class TilingDesktopStoreTest {
         TilingDesktopStore store = new TilingDesktopStore(new File(folder.getRoot(), "w/.tiling.json"));
         TilingStack stack = TilingStack.firstStart(1, "/home/a");
         stack.goTo(Place.workspace(1));
-        long app = stack.open(WindowSpec.linuxApp("firefox", "Firefox"));
-        stack.open(WindowSpec.display());
+        long app = stack.open(PaneSpec.linuxApp("firefox", "Firefox"));
+        stack.open(PaneSpec.display());
         Map<Long, Long> linux = new HashMap<>();
         linux.put(app, 42L);
         linux.put(1L, 7L);
@@ -82,8 +82,8 @@ public class TilingDesktopStoreTest {
         TilingDesktopStore.Saved saved = store.load();
 
         assertNotNull(saved);
-        assertEquals("firefox", saved.stack.window(app).appId());
-        assertEquals(WindowKind.DISPLAY, saved.stack.window(app + 1).kind());
+        assertEquals("firefox", saved.stack.pane(app).appId());
+        assertEquals(PaneKind.DISPLAY, saved.stack.pane(app + 1).kind());
         assertEquals("only a Linux window's host id is kept", java.util.Collections.singletonMap(app, 42L),
             saved.linux);
     }
@@ -92,7 +92,7 @@ public class TilingDesktopStoreTest {
     public void linuxWindowsWaitingForARelaunchStillWaitAfterARestart() {
         TilingStack stack = TilingStack.firstStart(1, "/home/a");
         stack.goTo(Place.workspace(1));
-        long app = stack.open(WindowSpec.linuxApp("firefox", "Firefox"));
+        long app = stack.open(PaneSpec.linuxApp("firefox", "Firefox"));
         LinuxRelaunch relaunch = new LinuxRelaunch();
         relaunch.await(app, "firefox", "firefox.desktop");
         relaunch.await(1L, "not", "a Linux window");
@@ -102,7 +102,7 @@ public class TilingDesktopStoreTest {
             TilingDesktopStore.encode(stack, new HashMap<>(), new HashMap<>(), relaunch));
 
         assertNotNull(saved);
-        assertEquals(java.util.Collections.singletonList(app), saved.relaunch.windows());
+        assertEquals(java.util.Collections.singletonList(app), saved.relaunch.panes());
         assertEquals(app, saved.relaunch.claim("", "firefox.desktop"));
         assertTrue(TilingDesktopStore.decode(TilingDesktopStore.encode(stack, new HashMap<>()))
             .relaunch.isEmpty());
@@ -156,7 +156,7 @@ public class TilingDesktopStoreTest {
 
         TilingDesktopStore.Saved saved = store.load();
         assertNotNull(saved);
-        assertEquals(1, saved.stack.workspace(1).windows().size());
+        assertEquals(1, saved.stack.workspace(1).panes().size());
         String[] left = file.getParentFile().list();
         assertNotNull(left);
         assertEquals("no temporary file is left behind", 1, left.length);

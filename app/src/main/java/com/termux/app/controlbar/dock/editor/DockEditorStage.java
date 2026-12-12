@@ -18,7 +18,7 @@ import java.util.List;
  * <p>The control bar implements it. Every call comes on the main thread. Between {@link #show} and
  * {@link #clear} the Dock:
  * <ul>
- *   <li>places the asked kind's layout from the Dock layout store (not the layout of the window in
+ *   <li>places the asked kind's layout from the Dock layout store (not the layout of the pane in
  *   front), in the asked keyboard state, on the asked page, and keeps doing so when the store
  *   changes under it (each editor step saves through the store);</li>
  *   <li>lays every shown row on its grid, so every cell has a rectangle even where nothing sits;
@@ -26,7 +26,7 @@ import java.util.List;
  *   <li>takes no ordinary touch: no key is sent, no app opens, no tool runs, no page turns. The
  *   editor's overlay stands over the card and takes the touches itself.</li>
  * </ul>
- * {@link #clear} puts back the layout of the window in front and its ordinary touch. Calling it
+ * {@link #clear} puts back the layout of the pane in front and its ordinary touch. Calling it
  * when nothing is shown does nothing. The editor always calls it when it closes, including when
  * the activity stops while it is open.
  */
@@ -54,7 +54,7 @@ public interface DockEditorStage {
      */
     void show(@NonNull DockLayoutKind kind, boolean typing, int page);
 
-    /** Back to the layout of the window in front and its ordinary touch; the next {@link #show} is a board again. */
+    /** Back to the layout of the pane in front and its ordinary touch; the next {@link #show} is a board again. */
     void clear();
 
     /**
@@ -86,7 +86,7 @@ public interface DockEditorStage {
     void setListener(@Nullable Listener listener);
 
     /**
-     * Told when the layout of the window in front changes (Home, Terminal, Linux apps) while
+     * Told when the layout of the pane in front changes (Home, Terminal, Linux apps) while
      * staged: edit mode edits the Dock of the page in front. Null stops.
      */
     default void setFrontListener(@Nullable Runnable listener) {

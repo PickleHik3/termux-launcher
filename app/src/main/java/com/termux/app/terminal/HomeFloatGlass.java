@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.look.TerlGlass;
 
 /**
- * The numbers a Home float's glass wears. Under Terl a Home float looks like a Workspace window:
+ * The numbers a Home float's glass wears. Under Terl a Home float looks like a Workspace pane:
  * the Windows surface's Opacity, Blur (with its grain) and Tint ({@link TerlGlass.Worn}); with Terl
  * off it wears the terminal glass's own. Pure arithmetic, so the Live picture's blur, the stored
  * frame, the pane's tint and the gate all answer from one place.
@@ -29,7 +29,7 @@ public final class HomeFloatGlass {
 
     /** The alpha (0 to 255) of a float's tint under Terl: the Windows Opacity. */
     public static int tintAlpha(@NonNull TerlGlass.Worn windows) {
-        return com.termux.app.tiling.desktop.WindowLook.glassAlpha(windows.opacityPercent);
+        return com.termux.app.tiling.desktop.PaneLook.glassAlpha(windows.opacityPercent);
     }
 
     /**

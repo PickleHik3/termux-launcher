@@ -334,7 +334,7 @@ public final class GlassAnchor {
     }
 
     /**
-     * {@link #screen} for a surface whose own scale its owner animates (a Terl window sinking under
+     * {@link #screen} for a surface whose own scale its owner animates (a Terl pane sinking under
      * a border hold): the origin is the scaled surface's corner on screen, and the draw divides its
      * aim by the surface's own scale, so the glass keeps showing the wallpaper under each pixel
      * while the surface shrinks. Only the view's own scale: transforms above it stay out, as above.

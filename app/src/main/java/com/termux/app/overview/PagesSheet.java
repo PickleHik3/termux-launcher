@@ -65,7 +65,7 @@ public final class PagesSheet {
         int homePageContents(int page);
         /** Removes Home page {@code page} whatever it holds; false when it stayed. */
         boolean removeHomePage(int page);
-        /** Closes every window of Workspace {@code number}. */
+        /** Closes every pane of Workspace {@code number}. */
         void closeWorkspace(int number);
         /** Adds a Workspace as the + made one; its number, or 0 when none was added. */
         int addWorkspace();
@@ -209,7 +209,7 @@ public final class PagesSheet {
             added = at >= 0;
             if (added) mJournal.addedHomePage(at);
         } else {
-            long mark = mJournal.windowMark();
+            long mark = mJournal.paneMark();
             int number = mHost.addWorkspace();
             added = number > 0;
             if (added) mJournal.addedWorkspace(number, mark);

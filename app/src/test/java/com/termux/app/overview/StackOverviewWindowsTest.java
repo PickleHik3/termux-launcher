@@ -4,11 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -25,23 +25,23 @@ public class StackOverviewWindowsTest {
 
     private final TilingStack stack = TilingStack.empty(1);
     private long a, b, c, d;
-    private Bays.State bays;
+    private Windows.State windows;
 
     @Before public void setUp() {
-        a = stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        b = stack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        c = stack.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
-        d = stack.openIn(Place.workspace(1), WindowSpec.shell("/d"), false);
+        a = stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        b = stack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
+        c = stack.openIn(Place.workspace(1), PaneSpec.shell("/c"), false);
+        d = stack.openIn(Place.workspace(1), PaneSpec.shell("/d"), false);
         stack.goTo(Place.workspace(1));
         // Three panes split in the first window, the fourth alone in the second, b focused there last.
-        Bays.Metrics room = new Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        Windows.Metrics room = new Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
         List<long[]> tiles = new ArrayList<>();
         for (long id : new long[] {a, b, c, d}) {
             tiles.add(new long[] {id});
-            bays = Bays.sync(tiles, bays, id, room);
+            windows = Windows.sync(tiles, windows, id, room);
         }
-        bays = Bays.focus(bays, b);
-        stack.setLayoutState(1, Bays.encode(bays));
+        windows = Windows.focus(windows, b);
+        stack.setLayoutState(1, Windows.encode(windows));
     }
 
     private StackOverviewModel.Row one(StackOverviewModel model) {
@@ -55,16 +55,16 @@ public class StackOverviewWindowsTest {
         assertEquals("two windows, not four panes", 2, cards.size());
         assertTrue(cards.get(0).holds(a) && cards.get(0).holds(b) && cards.get(0).holds(c));
         assertFalse(cards.get(0).holds(d));
-        assertEquals("the pane focused there last", b, cards.get(0).windowId);
-        assertEquals(d, cards.get(1).windowId);
+        assertEquals("the pane focused there last", b, cards.get(0).paneId);
+        assertEquals(d, cards.get(1).paneId);
         assertTrue("the split window draws its split", cards.get(0).facts.root instanceof CardFacts.Split);
         assertTrue("one pane: one block", cards.get(1).facts.root instanceof CardFacts.Pane);
         assertEquals("a pane finds its window's card", 1, model.rowOf(c));
-        assertEquals(b, model.card(c).windowId);
+        assertEquals(b, model.card(c).paneId);
     }
 
     @Test public void aNamedWindowsCardCarriesItsName() {
-        stack.setLayoutState(1, Bays.encode(Bays.named(bays, 1, "Logs")));
+        stack.setLayoutState(1, Windows.encode(Windows.named(windows, 1, "Logs")));
         assertEquals("Logs", one(StackOverviewModel.of(stack)).cards.get(1).name);
     }
 
@@ -101,7 +101,7 @@ public class StackOverviewWindowsTest {
         }
         OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.windowDrop(model, c, waiting);
         assertEquals(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
-        assertEquals(c, drop.windowId);
+        assertEquals(c, drop.paneId);
         assertEquals(OverviewDropPolicy.StackDrop.Type.NONE, OverviewDropPolicy.windowDrop(model, c, home).type);
         assertEquals("its own Workspace", OverviewDropPolicy.StackDrop.Type.NONE,
             OverviewDropPolicy.windowDrop(model, c, model.rowOf(c)).type);

@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Edit mode's live labels (round 5, the prototype's {@code .eo}): a dashed outline with a small
  * label on every surface over the live scene, so the reader sees what a tap opens. The screen's
- * own frame (the wallpaper, with a Wallpaper chip at its top right), Home or each window of the
+ * own frame (the wallpaper, with a Wallpaper chip at its top right), Home or each pane of the
  * Workspace in front (its name), the control bar and the keyboard (their labels ride their top
  * edge). The surface of the card that is open is drawn solid in the accent instead.
  *
@@ -77,13 +77,13 @@ public final class EditOutlines {
         }
     }
 
-    /** A window of the place in front: where it stands, its corner radius and its name. */
-    public static final class Window {
+    /** A pane of the place in front: where it stands, its corner radius and its name. */
+    public static final class Pane {
         @NonNull public final Box box;
         public final float radiusPx;
         @NonNull public final String name;
 
-        public Window(@NonNull Box box, float radiusPx, @NonNull String name) {
+        public Pane(@NonNull Box box, float radiusPx, @NonNull String name) {
             this.box = box;
             this.radiusPx = radiusPx;
             this.name = name;
@@ -91,11 +91,11 @@ public final class EditOutlines {
     }
 
     /** Which surface an outline marks. */
-    public enum Surface { WALLPAPER, HOME, WINDOW, BAR, STATUS, KEYBOARD }
+    public enum Surface { WALLPAPER, HOME, PANE, BAR, STATUS, KEYBOARD }
 
     /** Where an outline's label stands. */
     public enum LabelAt {
-        /** Inside its top-left corner (Home, a window). */
+        /** Inside its top-left corner (Home, a pane). */
         INSIDE,
         /** Riding its top edge (the control bar, the keyboard). */
         ON_EDGE,
@@ -152,7 +152,7 @@ public final class EditOutlines {
     public static final class Scene {
         @NonNull final Box screen;
         @Nullable final Box home;
-        @NonNull final List<Window> windows;
+        @NonNull final List<Pane> panes;
         @Nullable final Box bar;
         final float barRadiusPx;
         @Nullable final Box keyboard;
@@ -164,13 +164,13 @@ public final class EditOutlines {
         final boolean statusLit;
         final float density;
 
-        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
+        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Pane> panes,
                      @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
                      float keyboardRadiusPx, float density) {
-            this(screen, home, windows, bar, barRadiusPx, keyboard, keyboardRadiusPx, null, 0f, false, density);
+            this(screen, home, panes, bar, barRadiusPx, keyboard, keyboardRadiusPx, null, 0f, false, density);
         }
 
-        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
+        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Pane> panes,
                      @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
                      float keyboardRadiusPx, @Nullable Box status, float statusRadiusPx, boolean statusLit,
                      float density) {
@@ -179,7 +179,7 @@ public final class EditOutlines {
             this.statusRadiusPx = statusRadiusPx;
             this.screen = screen;
             this.home = home;
-            this.windows = windows;
+            this.panes = panes;
             this.bar = bar;
             this.barRadiusPx = barRadiusPx;
             this.keyboard = keyboard;
@@ -195,16 +195,16 @@ public final class EditOutlines {
 
     /**
      * The outlines for {@code scene} with {@code open} the card open (null at rest), bottom to top:
-     * the screen's frame, Home or the windows, the bar, the status bar on top, the keyboard. A surface that is not in
-     * sight (no Home in front, no bar, the keyboard down) has none; a window is clipped to the
-     * screen and left out when nothing of it shows. The Workspace card lights every window.
+     * the screen's frame, Home or the panes, the bar, the status bar on top, the keyboard. A surface that is not in
+     * sight (no Home in front, no bar, the keyboard down) has none; a pane is clipped to the
+     * screen and left out when nothing of it shows. The Workspace card lights every pane.
      */
     @NonNull
     public static List<Outline> of(@NonNull Scene scene, @NonNull Labels labels,
                                    @Nullable EditModeController.Card open) {
         if (scene.screen.isEmpty()) return Collections.emptyList();
         float d = scene.density;
-        List<Outline> out = new ArrayList<>(4 + scene.windows.size());
+        List<Outline> out = new ArrayList<>(4 + scene.panes.size());
         float frame = FRAME_INSET_DP * d;
         out.add(new Outline(Surface.WALLPAPER, scene.screen.inset(frame, frame, frame, frame),
             FRAME_RADIUS_DP * d, labels.wallpaper, LabelAt.CHIP, open == EditModeController.Card.WALLPAPER));
@@ -216,10 +216,10 @@ public final class EditOutlines {
                     open == EditModeController.Card.HOME));
             }
         }
-        for (Window window : scene.windows) {
-            Box box = window.box.clippedTo(scene.screen);
+        for (Pane pane : scene.panes) {
+            Box box = pane.box.clippedTo(scene.screen);
             if (box.isEmpty()) continue;
-            out.add(new Outline(Surface.WINDOW, box, window.radiusPx, window.name, LabelAt.INSIDE,
+            out.add(new Outline(Surface.PANE, box, pane.radiusPx, pane.name, LabelAt.INSIDE,
                 open == EditModeController.Card.WINDOWS));
         }
         if (scene.bar != null && !scene.bar.isEmpty()) {
@@ -293,7 +293,7 @@ public final class EditOutlines {
     static final float LABEL_GAP_DP = 6f;
     /** An edge or outside label's left from its outline's left, dp. */
     static final float EDGE_LEFT_DP = 14f;
-    /** A Home or window label's left from its outline's left, and its top inside the corner, dp. */
+    /** A Home or pane label's left from its outline's left, and its top inside the corner, dp. */
     static final float INSIDE_LEFT_DP = 8f;
     static final float INSIDE_TOP_DP = 5f;
     /** The Wallpaper chip's resting place: 30dp from the top, 12dp from the right, 6dp under the system bar. */
@@ -303,7 +303,7 @@ public final class EditOutlines {
 
     /**
      * The page itself (the wallpaper's frame, Home): a label may stand on it. Every other outline
-     * marks content (a window, the Dock, the status bar, the keyboard) that no label but its own
+     * marks content (a pane, the Dock, the status bar, the keyboard) that no label but its own
      * may cover, and its own only where the surface's top edge is its own padding.
      */
     static boolean isGround(@NonNull Surface surface) {
@@ -320,7 +320,7 @@ public final class EditOutlines {
      *   <li>the Dock and the keyboard: riding their top edge (their own padding), else just above
      *   their outline, else just below it;</li>
      *   <li>the status bar: just below its outline (its strip is full of chips), else just above;</li>
-     *   <li>Home and a window: just above their outline, else inside their top-left corner, moved
+     *   <li>Home and a pane: just above their outline, else inside their top-left corner, moved
      *   right and then down past whatever stands there;</li>
      *   <li>the Wallpaper chip, last: at the top right, moved left and then down past whatever
      *   stands there.</li>

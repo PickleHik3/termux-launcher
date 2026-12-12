@@ -89,28 +89,28 @@ public class EditModeStripTest {
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed windows() { return windows; }
-            @Override public void onWindowTap(@Nullable Runnable tap) { }
+            @Nullable @Override public EditSession.Keyed panes() { return panes; }
+            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
-            @NonNull @Override public List<EditOutlines.Window> windowsOnScreen() { return onScreen; }
+            @NonNull @Override public List<EditOutlines.Pane> panesOnScreen() { return onScreen; }
             @Nullable @Override public EditOutlines.Box homeOnScreen() { return homeOnScreen; }
-            @Override public void onWindowsAtRest(@Nullable Runnable atRest) { windowsAtRest = atRest; }
+            @Override public void onPanesAtRest(@Nullable Runnable atRest) { panesAtRest = atRest; }
         });
     }
 
-    /** The windows the host reports on screen (screen px), and Home's page when it is in front. */
-    @NonNull private List<EditOutlines.Window> onScreen = Collections.emptyList();
+    /** The panes the host reports on screen (screen px), and Home's page when it is in front. */
+    @NonNull private List<EditOutlines.Pane> onScreen = Collections.emptyList();
     @Nullable private EditOutlines.Box homeOnScreen;
-    /** What edit mode asked to hear when the windows come to rest. */
-    @Nullable private Runnable windowsAtRest;
+    /** What edit mode asked to hear when the panes come to rest. */
+    @Nullable private Runnable panesAtRest;
 
     /** The launcher keyboard's view, on screen at the layer's bottom while {@link #keyboardUp}. */
     @Nullable private View keys;
     private boolean keyboardUp;
 
     /** The host as the activity's is: the Windows card's and Copy as config's sub-interfaces. */
-    private interface TestHost extends EditModeController.WindowsHost, EditModeController.ConfigHost,
+    private interface TestHost extends EditModeController.PanesHost, EditModeController.ConfigHost,
         EditModeController.OutlineHost, EditModeController.KeyboardHost { }
 
     /** The Keyboard card's links taken: "keys" and "style". */
@@ -145,7 +145,7 @@ public class EditModeStripTest {
         @Override public void setTools(@NonNull String place, @NonNull String tools) { }
     };
 
-    private final EditSession.Keyed windows = new EditSession.Keyed() {
+    private final EditSession.Keyed panes = new EditSession.Keyed() {
         final java.util.Map<String, Object> values = new java.util.HashMap<>();
         {
             values.put(MARGIN, 8);
@@ -492,7 +492,7 @@ public class EditModeStripTest {
         TextView font = labelled(layer, label(com.termux.R.string.edit_mode_font));
         assertNotNull("the Terminal tab's Font row is there", font);
         assertFalse(font.isLongClickable());
-        find(layer, label(com.termux.R.string.edit_mode_tab_window)).performClick();
+        find(layer, label(com.termux.R.string.edit_mode_tab_pane)).performClick();
         idle();
         TextView dim = labelled(layer, label(com.termux.R.string.edit_mode_unfocused_dim));
         assertNotNull(dim);
@@ -520,12 +520,12 @@ public class EditModeStripTest {
         return null;
     }
 
-    /** A window at {@code left..right, top..bottom} of the layer, reported in screen px. */
+    /** A pane at {@code left..right, top..bottom} of the layer, reported in screen px. */
     @NonNull
-    private EditOutlines.Window windowAt(int left, int top, int right, int bottom, @NonNull String name) {
+    private EditOutlines.Pane paneAt(int left, int top, int right, int bottom, @NonNull String name) {
         int[] at = new int[2];
         layer.getLocationOnScreen(at);
-        return new EditOutlines.Window(new EditOutlines.Box(at[0] + left, at[1] + top, at[0] + right,
+        return new EditOutlines.Pane(new EditOutlines.Box(at[0] + left, at[1] + top, at[0] + right,
             at[1] + bottom), 30f, name);
     }
 
@@ -559,21 +559,21 @@ public class EditModeStripTest {
 
     /** Review P2-3: a Workspace scrolled with no layout after it; at rest the ring follows. */
     @Test
-    public void theRingFollowsTheWindowsWhenTheyComeToRest() {
-        onScreen = java.util.Arrays.asList(windowAt(20, 100, 200, 700, "fish"));
+    public void theRingFollowsThePanesWhenTheyComeToRest() {
+        onScreen = java.util.Arrays.asList(paneAt(20, 100, 200, 700, "fish"));
         controller.open(null);
         idle();
         controller.openCard(Card.WINDOWS);
         idle();
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
-        assertNotNull("edit mode listens for the windows at rest", windowsAtRest);
-        // The columns scrolled: the window stands elsewhere, and nothing is laid out.
-        onScreen = java.util.Arrays.asList(windowAt(120, 100, 300, 700, "fish"));
-        windowsAtRest.run();
-        EditOutlines.Outline fish = outline(view, EditOutlines.Surface.WINDOW);
+        assertNotNull("edit mode listens for the windows at rest", panesAtRest);
+        // The columns scrolled: the pane stands elsewhere, and nothing is laid out.
+        onScreen = java.util.Arrays.asList(paneAt(120, 100, 300, 700, "fish"));
+        panesAtRest.run();
+        EditOutlines.Outline fish = outline(view, EditOutlines.Surface.PANE);
         assertNotNull(fish);
-        // No shell here: the mapper is the identity, the box the window's own grown by the ring's
+        // No shell here: the mapper is the identity, the box the pane's own grown by the ring's
         // gap and half its stroke, clipped to the miniature's frame.
         MiniatureGeometry.Pose pose = controller.pose();
         assertNotNull(pose);
@@ -583,7 +583,7 @@ public class EditModeStripTest {
         assertEquals(new EditOutlines.Box(Math.max(120 - out, pose.left + edge), Math.max(100 - out, pose.top + edge),
             Math.min(300 + out, pose.right - edge), Math.min(700 + out, pose.bottom - edge)), fish.box);
         controller.leave();
-        assertNull("leaving stops listening", windowsAtRest);
+        assertNull("leaving stops listening", panesAtRest);
     }
 
 

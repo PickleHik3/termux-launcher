@@ -22,7 +22,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -38,7 +38,7 @@ import java.util.List;
 
 /**
  * The navigator as a map of the launcher (#495): Home's row reads Assistant, Home, 2; the
- * Assistant is a page of Home, not a place above it; the current Workspace's row shows its windows
+ * Assistant is a page of Home, not a place above it; the current Workspace's row shows its panes
  * with the showing one lit; taps and flicks go where the map says; dismissing changes
  * nothing.
  */
@@ -64,13 +64,13 @@ public class SwitcherNavigatorTest {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 60);
         params.topMargin = 700;
         root.addView(bar, params);
-        first = stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        second = stack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        stack.openIn(Place.workspace(2), WindowSpec.shell("/c"), false);
+        first = stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        second = stack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
+        stack.openIn(Place.workspace(2), PaneSpec.shell("/c"), false);
         switcher = new Switcher(activity, new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { calls.add("go " + place); return true; }
-            @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
+            @Override public boolean focusPane(long paneId) { calls.add("focus " + paneId); return true; }
             @Override public int accent() { return 0xFF00FF00; }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
             @NonNull @Override public com.termux.app.page.AiPageReach aiPage() {
@@ -131,9 +131,9 @@ public class SwitcherNavigatorTest {
         assertTrue("Home 2 right of Home", two.box.left > home.right);
     }
 
-    @Test public void theCurrentWorkspacesRowShowsItsWindowsWithThePickOnTheShowingOne() {
+    @Test public void theCurrentWorkspacesRowShowsItsPanesWithThePickOnTheShowingOne() {
         stack.goTo(Place.workspace(1));
-        stack.focusWindow(second);
+        stack.focusPane(second);
         SwitcherMap.Layout layout = openHeld();
         assertEquals("Workspace 1 is picked", 1, view().pick()[0]);
         assertEquals("on its showing window", 1, view().pick()[1]);
@@ -173,8 +173,8 @@ public class SwitcherNavigatorTest {
         assertTrue(switcher.onBack());
         assertFalse(switcher.isOpen());
         assertTrue(calls.toString(), calls.isEmpty());
-        assertNotNull("every window is still there", stack.window(first));
-        assertNotNull(stack.window(second));
+        assertNotNull("every window is still there", stack.pane(first));
+        assertNotNull(stack.pane(second));
         assertEquals(workspaces, stack.workspaceCount());
     }
 
@@ -197,7 +197,7 @@ public class SwitcherNavigatorTest {
         assertEquals(Collections.singletonList("go " + Place.home(1)), calls);
     }
 
-    @Test public void aCarriedWindowLetGoOnHome2FloatsThere() {
+    @Test public void aCarriedPaneLetGoOnHome2FloatsThere() {
         stack.goTo(Place.workspace(1));
         switcher.raiseToCarry(bar, false, 200f, 690f, first);
         switcher.track(200f, 690f - SwitcherGesture.STEP_DP * 1.2f);
@@ -206,10 +206,10 @@ public class SwitcherNavigatorTest {
         Switcher.Drop drop = switcher.drop(200f, 400f);
         assertNotNull(drop);
         assertEquals(Place.home(1), drop.place);
-        assertEquals(TilingStack.NO_WINDOW, drop.before);
+        assertEquals(TilingStack.NO_PANE, drop.before);
     }
 
-    @Test public void aCarriedWindowLetGoOnTheAssistantGoesNowhere() {
+    @Test public void aCarriedPaneLetGoOnTheAssistantGoesNowhere() {
         stack.goTo(Place.workspace(1));
         switcher.raiseToCarry(bar, false, 200f, 690f, first);
         switcher.track(200f, 690f - SwitcherGesture.STEP_DP * 1.2f);

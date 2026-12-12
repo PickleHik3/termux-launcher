@@ -24,14 +24,14 @@ public final class TopStatusBar {
 
     /**
      * Whether the bar stands: the top row of the layout in front holds something (Home's over Home,
-     * a Workspace's over its windows) and the dock itself is shown. It stays while typing: the
-     * windows under it give the keyboard their bottom, never the bar its top.
+     * a Workspace's over its panes) and the dock itself is shown. It stays while typing: the
+     * panes under it give the keyboard their bottom, never the bar its top.
      */
     public static boolean shown(boolean held, boolean dockShown) {
         return held && dockShown;
     }
 
-    /** The bar's length across a window {@code windowPx} wide, px. */
+    /** The bar's length across a pane {@code windowPx} wide, px. */
     public static float widthPx(float windowPx, float density) {
         return Math.max(0f, windowPx - 2f * SIDE_MARGIN_DP * density);
     }

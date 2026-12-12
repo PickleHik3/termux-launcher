@@ -577,8 +577,8 @@ public class DockLayoutStoreTest {
         file.put("bar.terminal.row.1.show", "always, every page");
         DockLayoutStore first = store();
         // The old lines were read in cells, so the layout stands on units at once...
-        DockItem newWindow = first.current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0);
-        assertEquals(DockLayout.UNITS / 10, newWindow.width());
+        DockItem newPane = first.current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(0);
+        assertEquals(DockLayout.UNITS / 10, newPane.width());
         assertEquals(DockLayout.UNITS * 6 / 10, first.current().of(DockLayoutKind.TERMINAL).rows().get(0).itemsOf(0).get(1).width());
         // ...and written again once, in format 4: no cells or row height, the format marker set.
         assertEquals(1, writes);

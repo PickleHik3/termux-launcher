@@ -184,7 +184,7 @@ public final class ControlBarLayout {
     /** Whether the launcher's keyboard was up when the form was last read. */
     private boolean mTypingSeen;
     private boolean mSyncPosted;
-    /** A window is full screen (#426): the Workspaces reach over the bar's room. */
+    /** A pane is full screen (#426): the Workspaces reach over the bar's room. */
     private boolean mFullScreen;
     /** The stack's translation on the last frame it was drawn: what the bar rides on. */
     private float mStackTranslationPx;
@@ -194,7 +194,7 @@ public final class ControlBarLayout {
     private int mEditLiftPx;
     /** The bar, the stack or the host moved in the layout pass under way: it rides again once it lands. */
     private boolean mRelaid;
-    /** What the folded tabs' pills take above the row-form bar ({@link FoldTabRow}); the windows end above it. */
+    /** What the folded tabs' pills take above the row-form bar ({@link FoldTabRow}); the panes end above it. */
     private int mFoldRowPx;
 
     /**
@@ -282,13 +282,13 @@ public final class ControlBarLayout {
             == Configuration.ORIENTATION_LANDSCAPE;
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
         float density = mHost.getResources().getDisplayMetrics().density;
-        boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
+        boolean wide = com.termux.app.tiling.Windows.windowsShown(mHost.getWidth(), density, 0f) > 1;
         return ControlBarForm.of(landscape, launcherUp || mLauncher.phoneKeyboardShown()
             || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
     /**
-     * A window is full screen, or is not (#426): the Workspaces stand over the room the bar had
+     * A pane is full screen, or is not (#426): the Workspaces stand over the room the bar had
      * (down to the stack), and the handle stands where the bar's bottom was.
      */
     public void setFullScreen(boolean fullScreen) {
@@ -419,7 +419,7 @@ public final class ControlBarLayout {
 
     /**
      * The folded tabs' pills took {@code px} (0 for none) above the bar or, beside a rail, the
-     * column and its gap: the Workspaces end above them or stop short of them, so a window's last
+     * column and its gap: the Workspaces end above them or stop short of them, so a pane's last
      * line is not under a pill. Laid out only when it changed.
      */
     public void setFoldRow(int px) {
@@ -514,8 +514,8 @@ public final class ControlBarLayout {
     /**
      * Edit mode lifts the bar {@code px} above its strip (round 3), 0 puts it back: the bar moves
      * by its translation and the Workspaces end above it as lifted
-     * ({@link ControlBarPlacement#workspacesBottomPx}), so the windows shrink above the bar and
-     * the strip. A lift that did not change lays nothing out: the windows resize once on entering
+     * ({@link ControlBarPlacement#workspacesBottomPx}), so the panes shrink above the bar and
+     * the strip. A lift that did not change lays nothing out: the panes resize once on entering
      * and once on leaving.
      */
     public void setEditLift(int px) {
@@ -916,7 +916,7 @@ public final class ControlBarLayout {
         int rightOf = onLeft && !over ? bar : 0;
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
             standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
-        // Beside a rail the folded tabs' column stands between it and the windows
+        // Beside a rail the folded tabs' column stands between it and the panes
         // (FoldTabRow#columnRoomPx, the one number the column's view reads too).
         int column = rail && !over ? mFoldRowPx : 0;
         int leftMargin = onLeft ? column : 0;
@@ -971,7 +971,7 @@ public final class ControlBarLayout {
         View room = mRoom;
         if (room == null || !(room.getLayoutParams() instanceof RelativeLayout.LayoutParams)) return;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) room.getLayoutParams();
-        // The palette in the bar's glass floats over the windows: opening it, typing in it and
+        // The palette in the bar's glass floats over the panes: opening it, typing in it and
         // the keyboard going down under it resize nothing. The room follows once it shuts.
         if (mBar.paletteOpen() && params.height > 0) return;
         int height = form.isRail() ? 0 : thicknessPx(form);

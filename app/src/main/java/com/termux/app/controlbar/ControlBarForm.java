@@ -27,7 +27,7 @@ public enum ControlBarForm {
     /**
      * {@link #of(boolean, boolean, boolean)} for the place in front: a Workspace's bar is one row
      * (spec "The tiling wall"), the rail on a landscape phone, a row again on a {@code wide} view
-     * (one that shows two bays or more).
+     * (one that shows two windows or more).
      */
     public static ControlBarForm of(boolean landscape, boolean typing, boolean terminalMode, boolean workspace,
                                     boolean wide) {

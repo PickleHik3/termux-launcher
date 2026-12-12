@@ -3,14 +3,14 @@ package com.termux.app.tiling.navigation;
 import androidx.annotation.NonNull;
 
 /**
- * A carried window held against the screen's edge moves the view one place that way, but only
+ * A carried pane held against the screen's edge moves the view one place that way, but only
  * after a deliberate dwell (#433; spec "Moving around"). The finger stays within {@code bandPx} of
  * one edge for {@code dwellMs} while the dwell fills ({@link #fill}); then {@link #step} answers
  * that edge once and the dwell starts again, so the view stays where it went until the finger
  * dwells again. Leaving the edge, or moving to another one, cancels the dwell. An edge the caller
  * does not allow (the top one when the only place above is Home, an end of the strip) never fills.
  *
- * <p>Pure: the view calls {@link #step} on a short tick while a window is carried.
+ * <p>Pure: the view calls {@link #step} on a short tick while a pane is carried.
  */
 public final class NavigationEdgePan {
 

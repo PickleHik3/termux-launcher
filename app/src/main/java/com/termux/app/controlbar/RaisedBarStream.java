@@ -4,7 +4,7 @@ import android.view.MotionEvent;
 
 /**
  * Whether the touch stream in progress is the raised bar's whole: decided once on the down, held
- * until the lift or cancel, so every claim of the window behind it (edge swipes, long-presses)
+ * until the lift or cancel, so every claim of the pane behind it (edge swipes, long-presses)
  * stays out of that stream.
  */
 final class RaisedBarStream {

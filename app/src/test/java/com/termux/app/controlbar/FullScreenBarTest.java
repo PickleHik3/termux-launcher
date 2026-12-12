@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** The control bar's full-screen states (#426): normal, a handle, raised over the window. */
+/** The control bar's full-screen states (#426): normal, a handle, raised over the pane. */
 public class FullScreenBarTest {
 
     @Test public void startsNormalWithTheBarShownAndNoHandle() {
@@ -32,7 +32,7 @@ public class FullScreenBarTest {
         assertFalse(bar.enter());
     }
 
-    @Test public void aSlideUpRaisesTheBarOverTheWindow() {
+    @Test public void aSlideUpRaisesTheBarOverThePane() {
         FullScreenBar bar = new FullScreenBar();
         bar.enter();
         assertTrue(bar.slideUp());

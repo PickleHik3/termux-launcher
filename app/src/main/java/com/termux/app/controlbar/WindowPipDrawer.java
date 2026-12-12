@@ -10,14 +10,14 @@ import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowKind;
-import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.PaneMarkLook;
 
 import java.util.Map;
 
 /**
  * Draws a Workspace's window marks in the control bar on the Workspaces capsule's lit plate
- * ({@link WorkspaceCapsule}): a round pip per window (the code's bay) shown, from the rows' {@code pipFirst}.
+ * ({@link WorkspaceCapsule}): a round pip per window shown, from the rows' {@code pipFirst}.
  * On one line with room a window is a tab: its pip, then its name or number; on a taller item a
  * card, its miniature over those words ({@link WindowPips#form}).
  * A pip draws its window's split small ({@link ControlBarRows.Mark#picture}) with the pane in front
@@ -31,7 +31,7 @@ final class WindowPipDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final Paint mFill;
     @NonNull private final RectF mScratch;
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     /** Scratch for the track, a disc, the miniature's box and a tile, reused every frame. */
     @NonNull private final float[] mEdges = new float[4];
@@ -39,7 +39,7 @@ final class WindowPipDrawer {
     @NonNull private final float[] mTile = new float[4];
     @NonNull private final RectF mDisc = new RectF();
 
-    WindowPipDrawer(@NonNull BarDrawKit kit, @NonNull Map<WindowKind, Drawable> kindIcons,
+    WindowPipDrawer(@NonNull BarDrawKit kit, @NonNull Map<PaneKind, Drawable> kindIcons,
                     @NonNull ToolDrawer tools) {
         mKit = kit;
         mFill = kit.fill;
@@ -129,7 +129,7 @@ final class WindowPipDrawer {
                 drawLabel(canvas, i, mark.label, left, end - LABEL_END_DP * density, top + height / 2f, ink,
                     Paint.Align.LEFT);
             }
-            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
+            if (PaneMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
     }
@@ -199,7 +199,7 @@ final class WindowPipDrawer {
                 drawLabel(canvas, i, mark.label, cx - cell / 2f + pad / 2f, cx + cell / 2f - pad / 2f,
                     top + boxHeight + pad + words / 2f, ink, Paint.Align.CENTER);
             }
-            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, 1f);
+            if (PaneMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, 1f);
         }
         mFill.setStyle(Paint.Style.FILL);
     }
@@ -271,13 +271,13 @@ final class WindowPipDrawer {
         int backing = ColorUtils.setAlphaComponent(mKit.capsuleBacking, 255);
         mFill.setStyle(Paint.Style.FILL);
         mFill.setColor(backing);
-        canvas.drawCircle(cx, cy, r + WindowMarkLook.PIP_HALO_DP * density * scale, mFill);
-        int colour = WindowMarkLook.pipColour(state);
-        if (WindowMarkLook.pipSolid(state)) {
+        canvas.drawCircle(cx, cy, r + PaneMarkLook.PIP_HALO_DP * density * scale, mFill);
+        int colour = PaneMarkLook.pipColour(state);
+        if (PaneMarkLook.pipSolid(state)) {
             mFill.setColor(colour);
             canvas.drawCircle(cx, cy, r, mFill);
         } else {
-            float stroke = Math.min(r, WindowMarkLook.PIP_RING_DP * density * scale);
+            float stroke = Math.min(r, PaneMarkLook.PIP_RING_DP * density * scale);
             mFill.setStyle(Paint.Style.STROKE);
             mFill.setStrokeWidth(stroke);
             mFill.setColor(colour);

@@ -17,20 +17,20 @@ import java.util.List;
 /** The tiling desktop's stack (#415), through its public interface only. */
 public class TilingStackTest {
 
-    private static final WindowSpec SHELL = WindowSpec.shell("/home");
+    private static final PaneSpec SHELL = PaneSpec.shell("/home");
 
     // ---- places and the waiting Workspace -------------------------------------------------------
 
     @Test
-    public void openInNewWorkspaceFromAWorkspaceLeavesOneWindowInANewWorkspaceInFront() {
+    public void openInNewWorkspaceFromAWorkspaceLeavesOnePaneInANewWorkspaceInFront() {
         TilingStack stack = TilingStack.firstStart(2, "/data/home");
         stack.goTo(Place.workspace(1));
 
-        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+        stack.openInNewWorkspace(PaneSpec.shell("/tmp"));
 
         assertEquals(Place.workspace(2), stack.current());
-        assertEquals(1, stack.workspace(2).windows().size());
-        assertEquals(1, stack.workspace(1).windows().size());
+        assertEquals(1, stack.workspace(2).panes().size());
+        assertEquals(1, stack.workspace(1).panes().size());
         assertEquals(3, stack.workspaceCount());
         assertTrue(stack.workspace(3).isEmpty());
     }
@@ -39,10 +39,10 @@ public class TilingStackTest {
     public void openInNewWorkspaceFromHomeGoesToTheNewWorkspace() {
         TilingStack stack = TilingStack.firstStart(2, "/data/home");
 
-        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+        stack.openInNewWorkspace(PaneSpec.shell("/tmp"));
 
         assertEquals(Place.workspace(2), stack.current());
-        assertEquals(1, stack.workspace(2).windows().size());
+        assertEquals(1, stack.workspace(2).panes().size());
     }
 
     @Test
@@ -54,9 +54,9 @@ public class TilingStackTest {
         assertEquals(Place.home(0), stack.current());
         assertEquals(2, stack.workspaceCount());
         TilingWorkspace one = stack.workspace(1);
-        assertEquals(1, one.windows().size());
-        TilingWindow shell = one.windows().get(0);
-        assertEquals(WindowKind.SHELL, shell.kind());
+        assertEquals(1, one.panes().size());
+        TilingPane shell = one.panes().get(0);
+        assertEquals(PaneKind.SHELL, shell.kind());
         assertEquals("/data/home", shell.workingDirectory());
         assertTrue(stack.workspace(2).isEmpty());
     }
@@ -72,7 +72,7 @@ public class TilingStackTest {
     }
 
     @Test
-    public void exactlyOneEmptyWorkspaceWaitsAtTheEndAsWindowsComeAndGo() {
+    public void exactlyOneEmptyWorkspaceWaitsAtTheEndAsPanesComeAndGo() {
         TilingStack stack = TilingStack.empty(1);
         assertWaitingAtEndOnly(stack);
         assertEquals(1, stack.workspaceCount());
@@ -91,10 +91,10 @@ public class TilingStackTest {
         stack.close(a);
         assertWaitingAtEndOnly(stack);
         assertEquals(2, stack.workspaceCount());
-        assertEquals(2, stack.workspace(1).windows().size());
+        assertEquals(2, stack.workspace(1).panes().size());
 
         stack.close(b);
-        stack.close(stack.workspace(1).windows().get(0).id());
+        stack.close(stack.workspace(1).panes().get(0).id());
         assertWaitingAtEndOnly(stack);
         assertEquals(1, stack.workspaceCount());
     }
@@ -126,43 +126,43 @@ public class TilingStackTest {
         stack.close(a);
 
         assertEquals(Place.workspace(1), stack.current());
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.focusedPaneId());
     }
 
-    // ---- windows ---------------------------------------------------------------------------------
+    // ---- panes ---------------------------------------------------------------------------------
 
     @Test
-    public void eachWindowHasAKindAndOneOwningPlace() {
+    public void eachPaneHasAKindAndOneOwningPlace() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
-        long shell = stack.open(WindowSpec.shell("/tmp"));
-        long app = stack.open(WindowSpec.linuxApp("org.mozilla.firefox", "Firefox"));
-        long display = stack.open(WindowSpec.display());
-        long assistant = stack.open(WindowSpec.assistant());
+        long shell = stack.open(PaneSpec.shell("/tmp"));
+        long app = stack.open(PaneSpec.linuxApp("org.mozilla.firefox", "Firefox"));
+        long display = stack.open(PaneSpec.display());
+        long assistant = stack.open(PaneSpec.assistant());
 
-        assertEquals(WindowKind.SHELL, stack.window(shell).kind());
-        assertEquals(WindowKind.LINUX_APP, stack.window(app).kind());
-        assertEquals("org.mozilla.firefox", stack.window(app).appId());
-        assertEquals(WindowKind.DISPLAY, stack.window(display).kind());
-        assertEquals(WindowKind.ASSISTANT, stack.window(assistant).kind());
+        assertEquals(PaneKind.SHELL, stack.pane(shell).kind());
+        assertEquals(PaneKind.LINUX_APP, stack.pane(app).kind());
+        assertEquals("org.mozilla.firefox", stack.pane(app).appId());
+        assertEquals(PaneKind.DISPLAY, stack.pane(display).kind());
+        assertEquals(PaneKind.ASSISTANT, stack.pane(assistant).kind());
         for (long id : new long[] {shell, app, display, assistant})
             assertEquals(Place.workspace(1), stack.placeOf(id));
-        assertNull(stack.window(9999));
+        assertNull(stack.pane(9999));
         assertNull(stack.placeOf(9999));
     }
 
     @Test
-    public void aWindowOpensAfterTheFocusedOneAndTakesFocus() {
+    public void aPaneOpensAfterTheFocusedOneAndTakesFocus() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
         long c = stack.open(SHELL);
-        stack.focusWindow(a);
+        stack.focusPane(a);
 
         long b = stack.open(SHELL);
 
-        assertEquals(Arrays.asList(a, b, c), idsOf(stack.workspace(1).windows()));
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(Arrays.asList(a, b, c), idsOf(stack.workspace(1).panes()));
+        assertEquals(b, stack.focusedPaneId());
     }
 
     @Test
@@ -181,10 +181,10 @@ public class TilingStackTest {
     public void aFloatOnAHomePageBelongsToThatPage() {
         TilingStack stack = TilingStack.empty(2);
 
-        long id = stack.openIn(Place.home(1), WindowSpec.assistant(), true);
+        long id = stack.openIn(Place.home(1), PaneSpec.assistant(), true);
 
         assertEquals(Place.home(1), stack.placeOf(id));
-        assertTrue(stack.window(id).isFloat());
+        assertTrue(stack.pane(id).isFloat());
         assertEquals(Arrays.asList(id), idsOf(stack.homeFloats(1)));
         assertTrue(stack.homeFloats(0).isEmpty());
         assertWaitingAtEndOnly(stack);
@@ -194,13 +194,13 @@ public class TilingStackTest {
     public void aHomePageOnlyHoldsFloats() {
         TilingStack stack = TilingStack.empty(1);
         long id = stack.openIn(Place.home(0), SHELL, false);
-        assertTrue(stack.window(id).isFloat());
+        assertTrue(stack.pane(id).isFloat());
     }
 
     @Test
     public void floatsOnAHomePageThatGoesMoveToTheLastPageLeft() {
         TilingStack stack = TilingStack.empty(3);
-        long id = stack.openIn(Place.home(2), WindowSpec.assistant(), true);
+        long id = stack.openIn(Place.home(2), PaneSpec.assistant(), true);
         stack.goTo(Place.home(2));
 
         stack.setHomePageCount(2);
@@ -209,17 +209,17 @@ public class TilingStackTest {
 
         stack.setHomePageCount(0);
         assertEquals(Place.workspace(1), stack.placeOf(id));
-        assertTrue(stack.window(id).isFloat());
+        assertTrue(stack.pane(id).isFloat());
         assertEquals(Place.workspace(1), stack.current());
         assertWaitingAtEndOnly(stack);
     }
 
     @Test
-    public void homeGoingAndComingBackKeepsTheWorkspacesAndTheirWindows() {
+    public void homeGoingAndComingBackKeepsTheWorkspacesAndTheirPanes() {
         TilingStack stack = TilingStack.firstStart(1, null);
-        long shell = stack.workspace(1).windows().get(0).id();
+        long shell = stack.workspace(1).panes().get(0).id();
         long extra = openInto(stack, 2);
-        long floating = stack.openIn(Place.home(0), WindowSpec.assistant(), true);
+        long floating = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
         assertEquals(Place.home(0), stack.current());
 
         stack.setHomePageCount(0);
@@ -229,7 +229,7 @@ public class TilingStackTest {
         assertEquals(Place.workspace(1), stack.current());
         assertEquals(Place.workspace(1), stack.placeOf(shell));
         assertEquals(Place.workspace(2), stack.placeOf(extra));
-        assertTrue(stack.window(floating).isFloat());
+        assertTrue(stack.pane(floating).isFloat());
         assertEquals(workspaces, stack.workspaceCount());
 
         stack.setHomePageCount(1);
@@ -242,21 +242,21 @@ public class TilingStackTest {
     }
 
     @Test
-    public void aWindowMovesToAnotherPlace() {
+    public void aPaneMovesToAnotherPlace() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 1);
 
-        stack.moveWindow(b, Place.workspace(2));
+        stack.movePane(b, Place.workspace(2));
 
         assertEquals(Place.workspace(2), stack.placeOf(b));
-        assertEquals(Arrays.asList(a), idsOf(stack.workspace(1).windows()));
+        assertEquals(Arrays.asList(a), idsOf(stack.workspace(1).panes()));
         assertWaitingAtEndOnly(stack);
         assertEquals(3, stack.workspaceCount());
 
-        stack.moveWindow(a, Place.home(0));
+        stack.movePane(a, Place.home(0));
         assertEquals(Place.home(0), stack.placeOf(a));
-        assertTrue(stack.window(a).isFloat());
+        assertTrue(stack.pane(a).isFloat());
         assertEquals(Place.workspace(1), stack.placeOf(b));
         assertWaitingAtEndOnly(stack);
     }
@@ -271,14 +271,14 @@ public class TilingStackTest {
         stack.setPinned(b, true);
 
         TilingWorkspace one = stack.workspace(1);
-        assertEquals(Arrays.asList(a), idsOf(one.tiledWindows()));
+        assertEquals(Arrays.asList(a), idsOf(one.tiledPanes()));
         assertEquals(Arrays.asList(b), idsOf(one.floats()));
-        assertTrue(stack.window(b).isPinned());
+        assertTrue(stack.pane(b).isPinned());
         assertEquals(Arrays.asList(b), idsOf(stack.pinnedFloats()));
 
         stack.setFloat(b, false);
-        assertFalse(stack.window(b).isPinned());
-        assertEquals(Arrays.asList(a, b), idsOf(stack.workspace(1).tiledWindows()));
+        assertFalse(stack.pane(b).isPinned());
+        assertEquals(Arrays.asList(a, b), idsOf(stack.workspace(1).tiledPanes()));
     }
 
     // ---- focus -----------------------------------------------------------------------------------
@@ -293,38 +293,38 @@ public class TilingStackTest {
 
         assertFalse(stack.focusRight());
         assertTrue(stack.focusLeft());
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.focusedPaneId());
         assertTrue(stack.focusLeft());
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
         assertFalse(stack.focusLeft());
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
         assertTrue(stack.focusRight());
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.focusedPaneId());
         assertEquals(Place.workspace(1), stack.current());
-        assertNotNull(stack.window(c));
+        assertNotNull(stack.pane(c));
     }
 
     @Test
-    public void focusMovesUpAndDownBetweenPlacesAndRemembersEachWorkspacesWindow() {
+    public void focusMovesUpAndDownBetweenPlacesAndRemembersEachWorkspacesPane() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
-        long one = stack.workspace(1).windows().get(0).id();
+        long one = stack.workspace(1).panes().get(0).id();
         long two = openInto(stack, 2);
         long twoB = openInto(stack, 2);
-        stack.focusWindow(two);
+        stack.focusPane(two);
 
         stack.goTo(Place.home(0));
         assertTrue(stack.focusDown());
         assertEquals(Place.workspace(1), stack.current());
-        assertEquals(one, stack.focusedWindowId());
+        assertEquals(one, stack.focusedPaneId());
         assertTrue(stack.focusDown());
         assertEquals(Place.workspace(2), stack.current());
-        assertEquals(two, stack.focusedWindowId());
+        assertEquals(two, stack.focusedPaneId());
         assertFalse("the waiting Workspace is out of reach", stack.focusDown());
         assertTrue(stack.focusUp());
         assertTrue(stack.focusUp());
         assertEquals(Place.home(0), stack.current());
         assertFalse(stack.focusUp());
-        assertNotNull(stack.window(twoB));
+        assertNotNull(stack.pane(twoB));
     }
 
     @Test
@@ -357,39 +357,39 @@ public class TilingStackTest {
     @Test
     public void upAndDownWalkAStackedColumnBeforeLeavingTheWorkspace() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
-        long top = stack.workspace(1).windows().get(0).id();
+        long top = stack.workspace(1).panes().get(0).id();
         long bottom = openInto(stack, 1);
         stack.stack(bottom, top);
-        stack.focusWindow(top);
+        stack.focusPane(top);
 
         assertTrue(stack.focusDown());
-        assertEquals(bottom, stack.focusedWindowId());
+        assertEquals(bottom, stack.focusedPaneId());
         assertEquals(Place.workspace(1), stack.current());
         assertTrue(stack.focusUp());
-        assertEquals(top, stack.focusedWindowId());
+        assertEquals(top, stack.focusedPaneId());
         assertTrue(stack.focusUp());
         assertEquals(Place.home(0), stack.current());
     }
 
     @Test
-    public void sidewaysLandsOnAGroupsActiveWindow() {
+    public void sidewaysLandsOnAGroupsActivePane() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
         stack.joinTab(c, b);
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
 
         stack.focusLeft();
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
         stack.focusRight();
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
     }
 
     @Test
     public void aTabMovedWithinItsGroupLandsAtItsSlotAndTheShownTabStays() {
-        // The window header's reorder (spec section 05): join before or after a tab of the same
+        // The pane header's reorder (spec section 05): join before or after a tab of the same
         // group, then the shown tab takes the focus back.
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
@@ -398,16 +398,16 @@ public class TilingStackTest {
         long c = stack.open(SHELL);
         stack.joinTab(b, a);
         stack.joinTab(c, b);
-        stack.focusWindow(b);
+        stack.focusPane(b);
 
         assertTrue(stack.joinTab(c, a, true));
-        stack.focusWindow(b);
+        stack.focusPane(b);
 
-        java.util.List<TilingWindow> tabs = stack.workspace(1).groups().get(0).windows();
+        java.util.List<TilingPane> tabs = stack.workspace(1).groups().get(0).panes();
         assertEquals(c, tabs.get(0).id());
         assertEquals(a, tabs.get(1).id());
         assertEquals(b, tabs.get(2).id());
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.focusedPaneId());
         assertEquals(b, stack.workspace(1).groups().get(0).active().id());
     }
 
@@ -423,32 +423,32 @@ public class TilingStackTest {
         long d = stack.open(SHELL);
         stack.joinTab(b, a);
         stack.joinTab(c, b);
-        stack.focusWindow(b);
+        stack.focusPane(b);
 
         for (int round = 0; round < 3; round++) {
             assertTrue(stack.setMinimised(b, true));
             TilingWorkspace workspace = stack.workspace(1);
             assertEquals(2, workspace.groups().size());
             TileGroup group = workspace.groups().get(0);
-            assertEquals(3, group.windows().size());
-            for (TilingWindow tab : group.windows()) assertTrue(tab.isMinimised());
-            assertFalse(stack.window(d).isMinimised());
-            assertEquals(d, stack.focusedWindowId());
+            assertEquals(3, group.panes().size());
+            for (TilingPane tab : group.panes()) assertTrue(tab.isMinimised());
+            assertFalse(stack.pane(d).isMinimised());
+            assertEquals(d, stack.focusedPaneId());
 
             // The mark of a tab that was not shown.
-            assertTrue(stack.focusWindow(round == 1 ? c : a));
+            assertTrue(stack.focusPane(round == 1 ? c : a));
             group = stack.workspace(1).groups().get(0);
             assertEquals(2, stack.workspace(1).groups().size());
-            assertEquals(Arrays.asList(a, b, c), idsOf(group.windows()));
+            assertEquals(Arrays.asList(a, b, c), idsOf(group.panes()));
             assertEquals(b, group.active().id());
-            assertEquals(b, stack.focusedWindowId());
-            for (TilingWindow window : stack.workspace(1).windows()) assertFalse(window.isMinimised());
+            assertEquals(b, stack.focusedPaneId());
+            for (TilingPane pane : stack.workspace(1).panes()) assertFalse(pane.isMinimised());
         }
 
         assertTrue(stack.setMinimised(c, true));
         assertTrue(stack.setMinimised(a, false));
-        assertEquals(3, stack.workspace(1).groups().get(0).windows().size());
-        for (TilingWindow window : stack.workspace(1).windows()) assertFalse(window.isMinimised());
+        assertEquals(3, stack.workspace(1).groups().get(0).panes().size());
+        for (TilingPane pane : stack.workspace(1).panes()) assertFalse(pane.isMinimised());
     }
 
     @Test
@@ -458,25 +458,25 @@ public class TilingStackTest {
         long a = stack.open(SHELL);
         long f = stack.open(SHELL);
         stack.setFloat(f, true);
-        stack.focusWindow(a);
+        stack.focusPane(a);
 
         assertTrue(stack.focusRight());
-        assertEquals(f, stack.focusedWindowId());
+        assertEquals(f, stack.focusedPaneId());
     }
 
     @Test
-    public void closingTheFocusedWindowFocusesTheOneToItsRightElseLeft() {
+    public void closingTheFocusedPaneFocusesTheOneToItsRightElseLeft() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
-        stack.focusWindow(b);
+        stack.focusPane(b);
 
         stack.close(b);
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
         stack.close(c);
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
     }
 
     @Test
@@ -489,34 +489,34 @@ public class TilingStackTest {
         stack.joinTab(b, a);
         stack.joinTab(c, a);
         assertEquals(1, stack.workspace(1).groups().size());
-        stack.focusWindow(b);
+        stack.focusPane(b);
 
         stack.close(b);
 
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
         TileGroup group = stack.workspace(1).groups().get(0);
         assertEquals(TileGroup.Mode.TABS, group.mode());
-        assertEquals(Arrays.asList(a, c), idsOf(group.windows()));
+        assertEquals(Arrays.asList(a, c), idsOf(group.panes()));
     }
 
     // ---- main icon and name ----------------------------------------------------------------------
 
     @Test
-    public void theMainWindowIsTheBiggestThenTheLongestOpen() {
+    public void theMainPaneIsTheBiggestThenTheLongestOpen() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long first = stack.open(SHELL);
-        long app = stack.open(WindowSpec.linuxApp("org.gimp", "GIMP"));
+        long app = stack.open(PaneSpec.linuxApp("org.gimp", "GIMP"));
 
-        assertEquals(first, stack.workspace(1).mainWindow().id());
+        assertEquals(first, stack.workspace(1).mainPane().id());
 
         stack.reportArea(app, 2000);
         stack.reportArea(first, 1000);
-        assertEquals(app, stack.workspace(1).mainWindow().id());
+        assertEquals(app, stack.workspace(1).mainPane().id());
 
         stack.reportArea(first, 2000);
-        assertEquals(first, stack.workspace(1).mainWindow().id());
-        assertNull(stack.workspace(2).mainWindow());
+        assertEquals(first, stack.workspace(1).mainPane().id());
+        assertNull(stack.workspace(2).mainPane());
     }
 
     @Test
@@ -541,23 +541,23 @@ public class TilingStackTest {
     @Test
     public void theSavedFormRoundTripsTheWholeStack() throws Exception {
         TilingStack stack = TilingStack.firstStart(2, "/home");
-        long shell = stack.workspace(1).windows().get(0).id();
+        long shell = stack.workspace(1).panes().get(0).id();
         stack.setWorkingDirectory(shell, "/home/src");
         stack.goTo(Place.workspace(1));
-        long app = stack.open(WindowSpec.linuxApp("org.mozilla.firefox", "Firefox"));
-        long tab = stack.open(WindowSpec.shell("/tmp"));
+        long app = stack.open(PaneSpec.linuxApp("org.mozilla.firefox", "Firefox"));
+        long tab = stack.open(PaneSpec.shell("/tmp"));
         stack.joinTab(tab, shell);
-        long stacked = stack.open(WindowSpec.display());
+        long stacked = stack.open(PaneSpec.display());
         stack.stack(stacked, app);
-        long floating = stack.open(WindowSpec.assistant());
+        long floating = stack.open(PaneSpec.assistant());
         stack.setFloat(floating, true);
         stack.setPinned(floating, true);
         stack.setLayoutState(1, "{\"split\":0.5}");
         stack.renameWorkspace(1, "work");
         stack.reportArea(app, 500);
-        long homeFloat = stack.openIn(Place.home(1), WindowSpec.shell("/sd"), true);
+        long homeFloat = stack.openIn(Place.home(1), PaneSpec.shell("/sd"), true);
         stack.goTo(Place.workspace(1));
-        stack.focusWindow(tab);
+        stack.focusPane(tab);
 
         JSONObject saved = stack.toJson();
         TilingStack back = TilingStack.fromJson(new JSONObject(saved.toString()));
@@ -565,7 +565,7 @@ public class TilingStackTest {
         assertEquals(saved.toString(), back.toJson().toString());
         assertEquals(stack.places(), back.places());
         assertEquals(Place.workspace(1), back.current());
-        assertEquals(tab, back.focusedWindowId());
+        assertEquals(tab, back.focusedPaneId());
         TilingWorkspace one = back.workspace(1);
         assertEquals("work", one.name());
         assertEquals(WorkspaceLayout.AUTO, one.layout());
@@ -573,18 +573,18 @@ public class TilingStackTest {
         // The tab group and the stacked column both keep their shape.
         assertEquals(2, one.groups().size());
         assertEquals(TileGroup.Mode.TABS, one.groups().get(0).mode());
-        assertEquals(Arrays.asList(shell, tab), idsOf(one.groups().get(0).windows()));
+        assertEquals(Arrays.asList(shell, tab), idsOf(one.groups().get(0).panes()));
         assertEquals(TileGroup.Mode.STACK, one.groups().get(1).mode());
-        assertEquals(Arrays.asList(app, stacked), idsOf(one.groups().get(1).windows()));
+        assertEquals(Arrays.asList(app, stacked), idsOf(one.groups().get(1).panes()));
         assertEquals(Arrays.asList(floating), idsOf(one.floats()));
-        assertTrue(back.window(floating).isPinned());
-        assertEquals("/home/src", back.window(shell).workingDirectory());
-        assertEquals("/tmp", back.window(tab).workingDirectory());
-        assertEquals("org.mozilla.firefox", back.window(app).appId());
-        assertEquals("Firefox", back.window(app).name());
-        assertEquals(app, one.mainWindow().id());
+        assertTrue(back.pane(floating).isPinned());
+        assertEquals("/home/src", back.pane(shell).workingDirectory());
+        assertEquals("/tmp", back.pane(tab).workingDirectory());
+        assertEquals("org.mozilla.firefox", back.pane(app).appId());
+        assertEquals("Firefox", back.pane(app).name());
+        assertEquals(app, one.mainPane().id());
         assertEquals(Place.home(1), back.placeOf(homeFloat));
-        assertEquals("/sd", back.window(homeFloat).workingDirectory());
+        assertEquals("/sd", back.pane(homeFloat).workingDirectory());
 
         long next = back.open(SHELL);
         for (long old : new long[] {shell, app, tab, stacked, floating, homeFloat})
@@ -614,8 +614,8 @@ public class TilingStackTest {
         TilingStack stack = TilingStack.fromJson(json);
 
         assertEquals(2, stack.workspaceCount());
-        assertEquals(1, stack.workspace(1).windows().size());
-        assertEquals("/a", stack.workspace(1).windows().get(0).workingDirectory());
+        assertEquals(1, stack.workspace(1).panes().size());
+        assertEquals("/a", stack.workspace(1).panes().get(0).workingDirectory());
         assertWaitingAtEndOnly(stack);
         assertTrue(stack.places().contains(stack.current()));
     }
@@ -633,22 +633,22 @@ public class TilingStackTest {
     // ---- review fixes ----------------------------------------------------------------------------
 
     @Test
-    public void joiningATabOntoTheFocusedWindowFocusesTheShownTab() {
+    public void joiningATabOntoTheFocusedPaneFocusesTheShownTab() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
-        assertEquals(b, stack.focusedWindowId());
+        assertEquals(b, stack.focusedPaneId());
 
         assertTrue(stack.joinTab(a, b));
 
         TileGroup group = stack.workspace(1).groups().get(0);
         assertEquals(a, group.active().id());
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
     }
 
     @Test
-    public void aGroupedWindowJoiningATileBringsOnlyItselfAndOneDropAddsOneTab() {
+    public void aGroupedPaneJoiningATileBringsOnlyItselfAndOneDropAddsOneTab() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
@@ -656,19 +656,19 @@ public class TilingStackTest {
         long c = stack.open(SHELL);
         long d = stack.open(SHELL);
         assertTrue(stack.joinTab(b, a));
-        assertEquals(2, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(2, stack.workspace(1).groups().get(0).panes().size());
 
         // c carried onto the group's tile: the group has three tabs, no more.
         assertTrue(stack.joinTab(c, a));
-        assertEquals(3, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(3, stack.workspace(1).groups().get(0).panes().size());
 
         // d is joined to c (already a tab of the group): d joins, the group is not dragged along.
         assertTrue(stack.joinTab(d, c));
-        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(4, stack.workspace(1).groups().get(0).panes().size());
 
         // A tab let go on its own group moves within it and adds nothing.
         stack.joinTab(d, a);
-        assertEquals(4, stack.workspace(1).groups().get(0).windows().size());
+        assertEquals(4, stack.workspace(1).groups().get(0).panes().size());
         assertEquals(1, stack.workspace(1).groups().size());
     }
 
@@ -684,12 +684,12 @@ public class TilingStackTest {
         assertTrue(stack.joinTab(b, c));
 
         assertEquals(2, stack.workspace(1).groups().size());
-        assertEquals(1, stack.workspace(1).groups().get(0).windows().size());
-        assertEquals(2, stack.workspace(1).groups().get(1).windows().size());
+        assertEquals(1, stack.workspace(1).groups().get(0).panes().size());
+        assertEquals(2, stack.workspace(1).groups().get(1).panes().size());
     }
 
     @Test
-    public void aStackedColumnHoldsAtMostTwoWindowsWhileTabsAreUnlimited() {
+    public void aStackedColumnHoldsAtMostTwoPanesWhileTabsAreUnlimited() {
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
@@ -717,8 +717,8 @@ public class TilingStackTest {
 
         List<TileGroup> groups = stack.workspace(1).groups();
         assertEquals(2, groups.size());
-        assertEquals(Arrays.asList(1L, 2L), idsOf(groups.get(0).windows()));
-        assertEquals(Arrays.asList(3L), idsOf(groups.get(1).windows()));
+        assertEquals(Arrays.asList(1L, 2L), idsOf(groups.get(0).panes()));
+        assertEquals(Arrays.asList(3L), idsOf(groups.get(1).panes()));
     }
 
     @Test
@@ -746,13 +746,13 @@ public class TilingStackTest {
     @Test
     public void aHomeFloatCanBePinnedAndThePinSurvivesTheSavedForm() throws Exception {
         TilingStack stack = TilingStack.empty(2);
-        long id = stack.openIn(Place.home(1), WindowSpec.assistant(), true);
+        long id = stack.openIn(Place.home(1), PaneSpec.assistant(), true);
 
         assertTrue(stack.setPinned(id, true));
         assertEquals(Arrays.asList(id), idsOf(stack.pinnedFloats()));
 
         TilingStack back = TilingStack.fromJson(stack.toJson());
-        assertTrue(back.window(id).isPinned());
+        assertTrue(back.pane(id).isPinned());
         assertEquals(Place.home(1), back.placeOf(id));
     }
 
@@ -786,7 +786,7 @@ public class TilingStackTest {
 
         assertEquals(Place.home(2), stack.placeOf(onB));
         assertEquals("the page in front is the same page", Place.home(2), stack.current());
-        assertEquals(onB, stack.focusedWindowId());
+        assertEquals(onB, stack.focusedPaneId());
     }
 
     @Test
@@ -823,12 +823,12 @@ public class TilingStackTest {
     public void aTapBesideHomesFloatsLeavesThePageWithNoFocusedFloat() {
         TilingStack stack = TilingStack.empty(2);
         long id = stack.openIn(Place.home(0), SHELL, true);
-        stack.focusWindow(id);
-        assertEquals(id, stack.focusedWindowId());
+        stack.focusPane(id);
+        assertEquals(id, stack.focusedPaneId());
 
         assertTrue(stack.clearHomeFocus());
 
-        assertEquals(TilingStack.NO_WINDOW, stack.focusedWindowId());
+        assertEquals(TilingStack.NO_PANE, stack.focusedPaneId());
         assertFalse(stack.clearHomeFocus());
         assertEquals(Place.home(0), stack.placeOf(id));
         stack.goTo(Place.workspace(1));
@@ -857,29 +857,29 @@ public class TilingStackTest {
 
         assertEquals(0, stack.homePageCount());
         assertEquals(Place.workspace(1), stack.placeOf(id));
-        assertTrue(stack.window(id).isFloat());
+        assertTrue(stack.pane(id).isFloat());
     }
 
     // ---- a Float's box (#421) --------------------------------------------------------------------
 
     @Test
-    public void aFloatsBoxIsKeptWithItsWindowAndSurvivesTheSavedForm() throws Exception {
+    public void aFloatsBoxIsKeptWithItsPaneAndSurvivesTheSavedForm() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long tile = openInto(stack, 1);
         long floating = stack.openIn(Place.workspace(1), SHELL, true);
-        long home = stack.openIn(Place.home(0), WindowSpec.assistant(), true);
+        long home = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
         FloatGeometry.Box box = new FloatGeometry.Box(10f, 20f, 300f, 200f);
         FloatGeometry.Box homeBox = new FloatGeometry.Box(0f, 40f, 250f, 180f);
 
-        assertNull("a window has no box until it is given one", stack.window(floating).floatBox());
+        assertNull("a window has no box until it is given one", stack.pane(floating).floatBox());
         assertTrue(stack.setFloatBox(floating, box));
         assertTrue(stack.setFloatBox(home, homeBox));
         assertFalse(stack.setFloatBox(99, box));
 
         TilingStack back = TilingStack.fromJson(stack.toJson());
-        assertEquals(box, back.window(floating).floatBox());
-        assertEquals(homeBox, back.window(home).floatBox());
-        assertNull(back.window(tile).floatBox());
+        assertEquals(box, back.pane(floating).floatBox());
+        assertEquals(homeBox, back.pane(home).floatBox());
+        assertNull(back.pane(tile).floatBox());
     }
 
     @Test
@@ -891,14 +891,14 @@ public class TilingStackTest {
         stack.setFloatBox(id, box);
 
         assertTrue(stack.setFloat(id, false));
-        assertEquals("a tile keeps the box it had", box, TilingStack.fromJson(stack.toJson()).window(id).floatBox());
+        assertEquals("a tile keeps the box it had", box, TilingStack.fromJson(stack.toJson()).pane(id).floatBox());
         assertTrue(stack.setFloat(id, true));
 
-        assertEquals(box, stack.window(id).floatBox());
+        assertEquals(box, stack.pane(id).floatBox());
     }
 
     @Test
-    public void anUnreadableSavedBoxIsDroppedAndTheWindowStays() throws Exception {
+    public void anUnreadableSavedBoxIsDroppedAndThePaneStays() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long id = stack.openIn(Place.workspace(1), SHELL, true);
         JSONObject json = stack.toJson();
@@ -907,9 +907,9 @@ public class TilingStackTest {
 
         TilingStack back = TilingStack.fromJson(json);
 
-        assertNotNull(back.window(id));
-        assertTrue(back.window(id).isFloat());
-        assertNull(back.window(id).floatBox());
+        assertNotNull(back.pane(id));
+        assertTrue(back.pane(id).isFloat());
+        assertNull(back.pane(id).floatBox());
     }
 
     @Test
@@ -931,78 +931,78 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(1));
         long a = stack.open(SHELL);
         long b = stack.open(SHELL);
-        stack.focusWindow(a);
+        stack.focusPane(a);
 
         stack.setFloat(b, true);
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
         stack.setFloat(b, false);
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
     }
 
     @Test
     public void aFocusedFloatMovedOffARemovedHomePageKeepsFocus() {
         TilingStack stack = TilingStack.empty(3);
-        long id = stack.openIn(Place.home(2), WindowSpec.assistant(), true);
-        stack.focusWindow(id);
+        long id = stack.openIn(Place.home(2), PaneSpec.assistant(), true);
+        stack.focusPane(id);
 
         stack.setHomePageCount(2);
 
         assertEquals(Place.home(1), stack.current());
-        assertEquals(id, stack.focusedWindowId());
+        assertEquals(id, stack.focusedPaneId());
     }
 
-    // ---- the front window's kind (#419) ----------------------------------------------------------
+    // ---- the front pane's kind (#419) ----------------------------------------------------------
 
     @Test
-    public void theFrontKindIsTheFocusedWindowsOfThePlaceInFront() {
+    public void theFrontKindIsTheFocusedPanesOfThePlaceInFront() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
         assertNull("Home has no window in front", stack.frontKind());
 
         stack.goTo(Place.workspace(1));
-        assertEquals(WindowKind.SHELL, stack.frontKind());
-        stack.open(WindowSpec.linuxApp("firefox", "Firefox"));
-        assertEquals(WindowKind.LINUX_APP, stack.frontKind());
-        stack.open(WindowSpec.display());
-        assertEquals(WindowKind.DISPLAY, stack.frontKind());
+        assertEquals(PaneKind.SHELL, stack.frontKind());
+        stack.open(PaneSpec.linuxApp("firefox", "Firefox"));
+        assertEquals(PaneKind.LINUX_APP, stack.frontKind());
+        stack.open(PaneSpec.display());
+        assertEquals(PaneKind.DISPLAY, stack.frontKind());
         stack.focusLeft();
-        assertEquals(WindowKind.LINUX_APP, stack.frontKind());
+        assertEquals(PaneKind.LINUX_APP, stack.frontKind());
 
         assertFalse(stack.goTo(Place.workspace(2)));
         stack.openIn(Place.workspace(2), SHELL, false);
         assertTrue(stack.goTo(Place.workspace(2)));
-        assertEquals(WindowKind.SHELL, stack.frontKind());
+        assertEquals(PaneKind.SHELL, stack.frontKind());
     }
 
     @Test
     public void firstOfKindFindsTheOneDisplayOrAssistantAnywhere() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
-        assertNull(stack.firstOfKind(WindowKind.ASSISTANT));
+        assertNull(stack.firstOfKind(PaneKind.ASSISTANT));
 
-        long assistant = stack.openIn(Place.workspace(2), WindowSpec.assistant(), false);
+        long assistant = stack.openIn(Place.workspace(2), PaneSpec.assistant(), false);
 
-        assertNotNull(stack.firstOfKind(WindowKind.ASSISTANT));
-        assertEquals(assistant, stack.firstOfKind(WindowKind.ASSISTANT).id());
-        assertEquals(1, stack.firstOfKind(WindowKind.SHELL).id());
+        assertNotNull(stack.firstOfKind(PaneKind.ASSISTANT));
+        assertEquals(assistant, stack.firstOfKind(PaneKind.ASSISTANT).id());
+        assertEquals(1, stack.firstOfKind(PaneKind.SHELL).id());
     }
 
     // ---- full screen (#426) ----------------------------------------------------------------------
 
     @Test
-    public void aWindowGoesFullScreenFocusedAndAloneOnItsWorkspace() {
+    public void aPaneGoesFullScreenFocusedAndAloneOnItsWorkspace() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 1);
 
         assertTrue(stack.setFullScreen(a, true));
-        assertEquals(a, stack.fullScreenWindow(1).id());
-        assertEquals(a, stack.workspace(1).focusedWindow().id());
+        assertEquals(a, stack.fullScreenPane(1).id());
+        assertEquals(a, stack.workspace(1).focusedPane().id());
         assertTrue(stack.setFullScreen(b, true));
-        assertEquals(b, stack.fullScreenWindow(1).id());
-        assertFalse(stack.window(a).isFullScreen());
+        assertEquals(b, stack.fullScreenPane(1).id());
+        assertFalse(stack.pane(a).isFullScreen());
     }
 
     @Test
-    public void fullScreenIsRefusedOnHomeForNoWindowAndWhenItChangesNothing() {
+    public void fullScreenIsRefusedOnHomeForNoPaneAndWhenItChangesNothing() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
 
@@ -1011,27 +1011,27 @@ public class TilingStackTest {
         assertTrue(stack.setFullScreen(a, true));
         assertFalse(stack.setFullScreen(a, true));
         assertTrue(stack.setFullScreen(a, false));
-        assertNull(stack.fullScreenWindow(1));
-        assertNull(stack.fullScreenWindow(0));
-        assertNull(stack.fullScreenWindow(99));
+        assertNull(stack.fullScreenPane(1));
+        assertNull(stack.fullScreenPane(0));
+        assertNull(stack.fullScreenPane(99));
     }
 
     @Test
-    public void focusMovingToAnotherWindowEndsFullScreen() {
+    public void focusMovingToAnotherPaneEndsFullScreen() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 1);
         stack.setFullScreen(b, true);
 
-        stack.focusWindow(a);
+        stack.focusPane(a);
 
-        assertNull(stack.fullScreenWindow(1));
-        stack.focusWindow(b);
-        assertNull(stack.fullScreenWindow(1));
+        assertNull(stack.fullScreenPane(1));
+        stack.focusPane(b);
+        assertNull(stack.fullScreenPane(1));
     }
 
     @Test
-    public void fullScreenIsSavedWithTheWindowAndStaysAcrossAWorkspaceSwitch() throws Exception {
+    public void fullScreenIsSavedWithThePaneAndStaysAcrossAWorkspaceSwitch() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         openInto(stack, 2);
@@ -1039,14 +1039,14 @@ public class TilingStackTest {
 
         stack.goTo(Place.workspace(2));
         stack.goTo(Place.workspace(1));
-        assertEquals(a, stack.fullScreenWindow(1).id());
+        assertEquals(a, stack.fullScreenPane(1).id());
 
         TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
-        assertEquals(a, back.fullScreenWindow(1).id());
+        assertEquals(a, back.fullScreenPane(1).id());
     }
 
     @Test
-    public void closingTheFullScreenWindowEndsIt() {
+    public void closingTheFullScreenPaneEndsIt() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 1);
@@ -1054,8 +1054,8 @@ public class TilingStackTest {
 
         stack.close(b);
 
-        assertNull(stack.fullScreenWindow(1));
-        assertFalse(stack.window(a).isFullScreen());
+        assertNull(stack.fullScreenPane(1));
+        assertFalse(stack.pane(a).isFullScreen());
     }
 
     // ---- one Workspace's saved form (#431) -------------------------------------------------------
@@ -1063,15 +1063,15 @@ public class TilingStackTest {
     @Test
     public void aWorkspaceCopiesIntoAnotherStackBeforeItsWaitingOneUnderNewIds() throws Exception {
         TilingStack source = TilingStack.empty(1);
-        long shell = source.openIn(Place.workspace(1), WindowSpec.shell("/src"), false);
-        long app = source.openIn(Place.workspace(1), WindowSpec.linuxApp("firefox", "Firefox"), false);
-        long tab = source.openIn(Place.workspace(1), WindowSpec.shell("/tab"), false);
-        long floating = source.openIn(Place.workspace(1), WindowSpec.shell("/float"), true);
+        long shell = source.openIn(Place.workspace(1), PaneSpec.shell("/src"), false);
+        long app = source.openIn(Place.workspace(1), PaneSpec.linuxApp("firefox", "Firefox"), false);
+        long tab = source.openIn(Place.workspace(1), PaneSpec.shell("/tab"), false);
+        long floating = source.openIn(Place.workspace(1), PaneSpec.shell("/float"), true);
         assertTrue(source.joinTab(tab, app));
         assertTrue(source.setPinned(floating, true));
         source.renameWorkspace(1, "dev");
         source.setLayoutState(1, "{\"kept\":true}");
-        source.focusWindow(app);
+        source.focusPane(app);
         JSONObject saved = source.workspaceToJson(1);
         assertNotNull(saved);
 
@@ -1081,7 +1081,7 @@ public class TilingStackTest {
         assertEquals(Arrays.asList(shell, app, tab, floating), new java.util.ArrayList<>(ids.keySet()));
         assertEquals("the front stays", Place.home(0), target.current());
         assertEquals(3, target.workspaceCount());
-        assertEquals(1, target.workspace(1).windows().size());
+        assertEquals(1, target.workspace(1).panes().size());
         TilingWorkspace copy = target.workspace(2);
         assertTrue(target.workspace(3).isEmpty());
         assertEquals("dev", copy.name());
@@ -1089,16 +1089,16 @@ public class TilingStackTest {
         assertEquals("the layout state is the caller's to renumber", "{\"kept\":true}", copy.layoutState());
         assertEquals(2, copy.groups().size());
         assertEquals(TileGroup.Mode.TABS, copy.groups().get(1).mode());
-        assertEquals(Arrays.asList(ids.get(app), ids.get(tab)), idsOf(copy.groups().get(1).windows()));
-        assertEquals(ids.get(app), Long.valueOf(copy.focusedWindow().id()));
-        assertEquals("/src", target.window(ids.get(shell)).workingDirectory());
-        assertEquals("firefox", target.window(ids.get(app)).appId());
-        assertEquals("Firefox", target.window(ids.get(app)).name());
-        assertTrue(target.window(ids.get(floating)).isFloat());
-        assertTrue(target.window(ids.get(floating)).isPinned());
+        assertEquals(Arrays.asList(ids.get(app), ids.get(tab)), idsOf(copy.groups().get(1).panes()));
+        assertEquals(ids.get(app), Long.valueOf(copy.focusedPane().id()));
+        assertEquals("/src", target.pane(ids.get(shell)).workingDirectory());
+        assertEquals("firefox", target.pane(ids.get(app)).appId());
+        assertEquals("Firefox", target.pane(ids.get(app)).name());
+        assertTrue(target.pane(ids.get(floating)).isFloat());
+        assertTrue(target.pane(ids.get(floating)).isPinned());
         java.util.Set<Long> fresh = new java.util.HashSet<>(ids.values());
         assertEquals(4, fresh.size());
-        assertFalse("no id of the target's own is taken", fresh.contains(target.workspace(1).windows().get(0).id()));
+        assertFalse("no id of the target's own is taken", fresh.contains(target.workspace(1).panes().get(0).id()));
         long next = target.openIn(Place.workspace(1), SHELL, false);
         assertFalse("ids keep growing past the copied ones", fresh.contains(next));
     }
@@ -1113,7 +1113,7 @@ public class TilingStackTest {
         target.addWorkspace(source.workspaceToJson(1));
 
         assertEquals(2, target.workspaceCount());
-        assertEquals(1, target.workspace(1).windows().size());
+        assertEquals(1, target.workspace(1).panes().size());
         assertEquals("the copy is in front, not the empty one after it", Place.workspace(1), target.current());
     }
 
@@ -1169,7 +1169,7 @@ public class TilingStackTest {
     }
 
     @Test
-    public void closingTheFrontWorkspacesLastWindowLandsOnTheWorkspaceVisitedLast() {
+    public void closingTheFrontWorkspacesLastPaneLandsOnTheWorkspaceVisitedLast() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 2);
@@ -1180,7 +1180,7 @@ public class TilingStackTest {
         stack.close(b);
 
         assertEquals("Workspace 3 was visited last and is Workspace 2 now", Place.workspace(2), stack.current());
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
         assertEquals(Place.workspace(1), stack.placeOf(a));
         assertEquals(3, stack.workspaceCount());
     }
@@ -1204,7 +1204,7 @@ public class TilingStackTest {
 
         assertEquals(Place.workspace(1), stack.placeOf(c));
         assertEquals("the one left last, still holding windows", Place.workspace(1), stack.current());
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
     }
 
     @Test
@@ -1216,7 +1216,7 @@ public class TilingStackTest {
         above.goTo(Place.workspace(2));
         above.close(b);
         assertEquals("above", Place.workspace(1), above.current());
-        assertEquals(a, above.focusedWindowId());
+        assertEquals(a, above.focusedPaneId());
 
         TilingStack below = TilingStack.empty(1);
         long first = openInto(below, 1);
@@ -1224,7 +1224,7 @@ public class TilingStackTest {
         below.goTo(Place.workspace(1));
         below.close(first);
         assertEquals("below, renumbered to 1", Place.workspace(1), below.current());
-        assertEquals(second, below.focusedWindowId());
+        assertEquals(second, below.focusedPaneId());
 
         TilingStack none = TilingStack.empty(1);
         long only = openInto(none, 1);
@@ -1244,11 +1244,11 @@ public class TilingStackTest {
         stack.goTo(Place.workspace(3));
         TilingWorkspace front = stack.workspace(3);
 
-        stack.close(stack.workspace(2).windows().get(0).id());
+        stack.close(stack.workspace(2).panes().get(0).id());
 
         assertSame(front, stack.workspace(2));
         assertEquals(Place.workspace(2), stack.current());
-        assertEquals(c, stack.focusedWindowId());
+        assertEquals(c, stack.focusedPaneId());
         assertEquals(Place.workspace(1), stack.placeOf(a));
     }
 
@@ -1256,44 +1256,44 @@ public class TilingStackTest {
     public void aFloatAndALinuxWindowGoTheSameWayWhenTheyAreTheLastOfAWorkspace() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
-        long linux = stack.openIn(Place.workspace(2), WindowSpec.linuxApp("org.x.app", null), false);
+        long linux = stack.openIn(Place.workspace(2), PaneSpec.linuxApp("org.x.app", null), false);
         long floating = stack.openIn(Place.workspace(3), SHELL, true);
         stack.goTo(Place.workspace(3));
         stack.goTo(Place.workspace(2));
 
         stack.close(linux);
         assertEquals("the one visited last", Place.workspace(2), stack.current());
-        assertEquals(floating, stack.focusedWindowId());
+        assertEquals(floating, stack.focusedPaneId());
 
         stack.close(floating);
         assertEquals(Place.workspace(1), stack.current());
-        assertEquals(a, stack.focusedWindowId());
+        assertEquals(a, stack.focusedPaneId());
     }
 
     @Test
-    public void aBaysChosenWindowTakesFocusWhenItsBayCloses() {
+    public void aWindowsChosenPaneTakesFocusWhenItsWindowCloses() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);
         long b = openInto(stack, 1);
         long c = openInto(stack, 1);
         stack.goTo(Place.workspace(1));
-        stack.focusWindow(c);
+        stack.focusPane(c);
 
         stack.close(c, a);
 
-        assertEquals("the bays' choice, not the neighbour", a, stack.focusedWindowId());
-        stack.focusWindow(a);
+        assertEquals("the bays' choice, not the neighbour", a, stack.focusedPaneId());
+        stack.focusPane(a);
         stack.close(b, a);
-        assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedWindowId());
+        assertEquals("a window that was not in focus leaves focus alone", a, stack.focusedPaneId());
     }
 
     private static long openInto(TilingStack stack, int number) {
         return stack.openIn(Place.workspace(number), SHELL, false);
     }
 
-    private static List<Long> idsOf(List<TilingWindow> windows) {
-        Long[] ids = new Long[windows.size()];
-        for (int i = 0; i < ids.length; i++) ids[i] = windows.get(i).id();
+    private static List<Long> idsOf(List<TilingPane> panes) {
+        Long[] ids = new Long[panes.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = panes.get(i).id();
         return Arrays.asList(ids);
     }
 
@@ -1304,29 +1304,29 @@ public class TilingStackTest {
         }
     }
 
-    // ---- the leader's window moves (#439) -------------------------------------------------------
+    // ---- the leader's pane moves (#439) -------------------------------------------------------
 
     @Test
     public void reorderSwapsATileWithItsNeighbourInTheRow() {
         TilingStack stack = TilingStack.firstStart(0, "/h");
-        long a = stack.focusedWindowId();
+        long a = stack.focusedPaneId();
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
 
         assertTrue(stack.reorder(c, -1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledWindows()));
-        assertEquals("focus stays", c, stack.focusedWindowId());
+        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
+        assertEquals("focus stays", c, stack.focusedPaneId());
         assertTrue(stack.reorder(c, -1));
         assertFalse("the start of the row", stack.reorder(c, -1));
         assertTrue(stack.reorder(c, 1));
-        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledWindows()));
+        assertEquals(Arrays.asList(a, c, b), ids(stack.workspace(1).tiledPanes()));
         assertFalse(stack.reorder(b, 1));
     }
 
     @Test
     public void tabWithNeighbourJoinsTheGroupBeforeElseAfter() {
         TilingStack stack = TilingStack.firstStart(0, "/h");
-        long a = stack.focusedWindowId();
+        long a = stack.focusedPaneId();
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
 
@@ -1341,7 +1341,7 @@ public class TilingStackTest {
     @Test
     public void tabWithNeighbourPassesOverAStackedColumnAndToggleTabLeavesTheTabs() {
         TilingStack stack = TilingStack.firstStart(0, "/h");
-        long a = stack.focusedWindowId();
+        long a = stack.focusedPaneId();
         long b = stack.open(SHELL);
         long c = stack.open(SHELL);
         assertTrue(stack.stack(b, a));
@@ -1350,7 +1350,7 @@ public class TilingStackTest {
         assertEquals(TileGroup.Mode.STACK, stack.workspace(1).groups().get(0).mode());
 
         TilingStack row = TilingStack.firstStart(0, "/h");
-        long x = row.focusedWindowId();
+        long x = row.focusedPaneId();
         long y = row.open(SHELL);
         assertTrue(row.toggleTab(y));
         assertEquals(1, row.workspace(1).groups().size());
@@ -1359,21 +1359,21 @@ public class TilingStackTest {
         assertEquals(x, row.workspace(1).groups().get(0).active().id());
     }
 
-    private static java.util.List<Long> ids(java.util.List<TilingWindow> windows) {
+    private static java.util.List<Long> ids(java.util.List<TilingPane> panes) {
         java.util.List<Long> ids = new java.util.ArrayList<>();
-        for (TilingWindow window : windows) ids.add(window.id());
+        for (TilingPane pane : panes) ids.add(pane.id());
         return ids;
     }
 
     @Test
-    public void aWindowStackedAboveAnotherStandsOverItInItsColumn() {
-        // #433: a carried window dropped on another's top half.
+    public void aPaneStackedAboveAnotherStandsOverItInItsColumn() {
+        // #433: a carried pane dropped on another's top half.
         TilingStack stack = TilingStack.empty(1);
         long a = stack.openIn(Place.workspace(1), SHELL, false);
         long b = stack.openIn(Place.workspace(1), SHELL, false);
         assertTrue(stack.stackAbove(b, a));
 
-        List<TilingWindow> column = stack.workspace(1).groups().get(0).windows();
+        List<TilingPane> column = stack.workspace(1).groups().get(0).panes();
         assertEquals(1, stack.workspace(1).groups().size());
         assertEquals(b, column.get(0).id());
         assertEquals(a, column.get(1).id());
@@ -1382,20 +1382,20 @@ public class TilingStackTest {
     // ---- round 3 ------------------------------------------------------------------------------------
 
     @Test
-    public void moveSidewaysTakesAStackedWindowOutOnThatSideAndSwapsALoneOne() {
+    public void moveSidewaysTakesAStackedPaneOutOnThatSideAndSwapsALoneOne() {
         TilingStack stack = TilingStack.empty(0);
         long one = stack.open(SHELL);
         long two = stack.open(SHELL);
         assertTrue(stack.stack(two, one));
-        stack.focusWindow(two);
+        stack.focusPane(two);
         // Stacked, nothing on the left: it leaves its column, as a column of its own on the left.
         assertTrue(stack.moveSideways(two, -1));
         List<TileGroup> groups = stack.workspace(1).groups();
         assertEquals(2, groups.size());
         assertEquals(two, groups.get(0).active().id());
-        assertEquals(1, groups.get(0).windows().size());
+        assertEquals(1, groups.get(0).panes().size());
         assertEquals(one, groups.get(1).active().id());
-        assertEquals(two, stack.focusedWindowId());
+        assertEquals(two, stack.focusedPaneId());
         // Alone: it swaps with its neighbour.
         assertTrue(stack.moveSideways(two, 1));
         assertEquals(one, stack.workspace(1).groups().get(0).active().id());
@@ -1404,30 +1404,30 @@ public class TilingStackTest {
     }
 
     @Test
-    public void moveSidewaysOnAStackedWindowJoinsTheColumnBesideItWhenThatHasRoom() {
-        // Decision 7: at its column's edge a stacked window joins the neighbour's column.
+    public void moveSidewaysOnAStackedPaneJoinsTheColumnBesideItWhenThatHasRoom() {
+        // Decision 7: at its column's edge a stacked pane joins the neighbour's column.
         TilingStack stack = TilingStack.empty(0);
         long one = stack.open(SHELL);
         long two = stack.open(SHELL);
         long three = stack.open(SHELL);
         assertTrue(stack.stack(three, two));
-        stack.focusWindow(three);
+        stack.focusPane(three);
         assertTrue(stack.moveSideways(three, -1));
         List<TileGroup> groups = stack.workspace(1).groups();
         assertEquals(2, groups.size());
         assertEquals(java.util.Arrays.asList(one, three), java.util.Arrays.asList(
-            groups.get(0).windows().get(0).id(), groups.get(0).windows().get(1).id()));
+            groups.get(0).panes().get(0).id(), groups.get(0).panes().get(1).id()));
         assertEquals(two, groups.get(1).active().id());
-        assertEquals(three, stack.focusedWindowId());
+        assertEquals(three, stack.focusedPaneId());
         // Toward a full column it leaves its own instead, as a column of its own on that side.
         long four = stack.open(SHELL);
         assertTrue(stack.stack(four, two));
-        stack.focusWindow(four);
+        stack.focusPane(four);
         assertTrue(stack.moveSideways(four, -1));
         groups = stack.workspace(1).groups();
         assertEquals(3, groups.size());
         assertEquals(four, groups.get(1).active().id());
-        assertEquals(1, groups.get(1).windows().size());
+        assertEquals(1, groups.get(1).panes().size());
         assertEquals(two, groups.get(2).active().id());
     }
 
@@ -1438,10 +1438,10 @@ public class TilingStackTest {
         stack.open(SHELL);
         long three = stack.open(SHELL);
         assertTrue(stack.focusEnd(false));
-        assertEquals(one, stack.focusedWindowId());
+        assertEquals(one, stack.focusedPaneId());
         assertFalse("already there", stack.focusEnd(false));
         assertTrue(stack.focusEnd(true));
-        assertEquals(three, stack.focusedWindowId());
+        assertEquals(three, stack.focusedPaneId());
     }
 
     @Test
@@ -1540,7 +1540,7 @@ public class TilingStackTest {
         stack.setAutoTile(1, false);
         stack.setLayoutState(1, "state-a");
         TilingWorkspace first = stack.workspace(1);
-        long window = first.windows().get(0).id();
+        long pane = first.panes().get(0).id();
         stack.goTo(Place.workspace(2));
         TilingWorkspace front = stack.workspace(2);
 
@@ -1550,10 +1550,10 @@ public class TilingStackTest {
         assertEquals("saved-a", stack.workspace(3).savedId());
         assertFalse(stack.workspace(3).autoTile());
         assertEquals("state-a", stack.workspace(3).layoutState());
-        assertEquals(Place.workspace(3), stack.placeOf(window));
+        assertEquals(Place.workspace(3), stack.placeOf(pane));
         assertSame(front, stack.workspace(1));
         assertEquals("the front Workspace stays in front", Place.workspace(1), stack.current());
-        assertEquals(window, stack.workspace(3).focusedWindow().id());
+        assertEquals(pane, stack.workspace(3).focusedPane().id());
     }
 
     @Test
@@ -1578,7 +1578,7 @@ public class TilingStackTest {
     // ---- who a Workspace is ------------------------------------------------------------------------
 
     @Test
-    public void aWorkspaceKeepsItsUidWhileItsWindowsMoveAndItsNumberChanges() throws Exception {
+    public void aWorkspaceKeepsItsUidWhileItsPanesMoveAndItsNumberChanges() throws Exception {
         TilingStack stack = TilingStack.empty(0);
         long a1 = stack.openIn(Place.workspace(1), SHELL, false);
         long a2 = stack.openIn(Place.workspace(1), SHELL, false);
@@ -1588,8 +1588,8 @@ public class TilingStackTest {
         assertTrue(uidA != uidB);
         assertEquals(1, stack.numberOfUid(uidA));
 
-        // A's first window goes to B: A is still A, now by its second.
-        assertTrue(stack.moveWindow(a1, Place.workspace(2)));
+        // A's first pane goes to B: A is still A, now by its second.
+        assertTrue(stack.movePane(a1, Place.workspace(2)));
         assertEquals(1, stack.numberOfUid(uidA));
         assertEquals(Place.workspace(1), stack.placeOf(a2));
         // Numbers change, uids do not; so they do over a copy of the stack.

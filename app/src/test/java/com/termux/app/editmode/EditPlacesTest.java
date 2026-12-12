@@ -54,7 +54,7 @@ public class EditPlacesTest {
     }
 
     @Test
-    public void workspaceChipStaysOnAWorkspaceWithWindows() {
+    public void workspaceChipStaysOnAWorkspaceWithPanes() {
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.WINDOWS, 2, 1, 3, only(1, 2), NONE));
     }
 
@@ -64,7 +64,7 @@ public class EditPlacesTest {
     }
 
     @Test
-    public void workspaceChipLeavesAnEmptyWorkspaceForOneWithWindows() {
+    public void workspaceChipLeavesAnEmptyWorkspaceForOneWithPanes() {
         // The waiting Workspace (4) holds nothing; the last used one has gone empty too.
         assertEquals(1, EditPlaces.target(Card.WINDOWS, 4, 2, 4, only(1), NONE));
     }
@@ -82,12 +82,12 @@ public class EditPlacesTest {
     }
 
     @Test
-    public void keyboardChipTakesAnyWindowsWithoutATerminal() {
+    public void keyboardChipTakesAnyPanesWithoutATerminal() {
         assertEquals(1, EditPlaces.target(Card.KEYBOARD, EditPlaces.HOME, EditPlaces.HOME, 2, only(1), NONE));
     }
 
     @Test
-    public void noWorkspaceWithWindowsStaysWhereItIs() {
+    public void noWorkspaceWithPanesStaysWhereItIs() {
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.WINDOWS, EditPlaces.HOME, 0, 1, NONE, NONE));
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.KEYBOARD, EditPlaces.HOME, 0, 1, NONE, NONE));
         assertEquals(EditPlaces.STAY, EditPlaces.target(Card.KEYBOARD, 1, 1, 1, NONE, NONE));

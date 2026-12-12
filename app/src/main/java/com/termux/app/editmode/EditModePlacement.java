@@ -14,9 +14,9 @@ public final class EditModePlacement {
     }
 
     /**
-     * How much of the overlay's foot the system keyboard covers: its reach up from the window's
-     * bottom less the band of the window below the overlay's own bottom. 0 while it is not up, or
-     * when the window was already resized for it.
+     * How much of the overlay's foot the system keyboard covers: its reach up from the pane's
+     * bottom less the band of the pane below the overlay's own bottom. 0 while it is not up, or
+     * when the pane was already resized for it.
      */
     public static int imeOverlapPx(boolean imeVisible, int imeBottomPx, int windowHeightPx,
                                    int overlayBottomInWindowPx) {

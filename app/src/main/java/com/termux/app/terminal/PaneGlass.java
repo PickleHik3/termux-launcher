@@ -233,7 +233,7 @@ public final class PaneGlass {
 
     /**
      * The window tab's grain: a transient control over the pane (a Home float's too), so Global's
-     * grain as it is, with no sheet floor (ADR 0031); under Terl the windows' Blur stop's, as the
+     * grain as it is, with no sheet floor (ADR 0031); under Terl the panes' Blur stop's, as the
      * window it stands on wears it.
      */
     static int tabGrainPercent(
@@ -267,7 +267,7 @@ public final class PaneGlass {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        // Under Terl the tab wears what a window wears (the Windows Blur's frame and frost); with
+        // Under Terl the tab wears what a pane wears (the Windows Blur's frame and frost); with
         // Terl off the style answers itself.
         PaneSurfaceStyle worn = style.forHomeFloat();
         tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),

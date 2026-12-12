@@ -4,8 +4,8 @@ import androidx.annotation.NonNull;
 
 /**
  * Where each place of the tiling desktop stands, and how far a column is from the screen (#418).
- * Which places and windows hold views is live window residency's ({@code glass.GlassResidency},
- * the desktop's {@code WindowResidency}): one owner of the rings and the navigation centre.
+ * Which places and panes hold views is live pane residency's ({@code glass.GlassResidency},
+ * the desktop's {@code PaneResidency}): one owner of the rings and the navigation centre.
  *
  * <p>Places stand one above the other by <em>level</em>: Home is 0, Workspace n is n. The view
  * moves by one number, the position (a level, fractional while moving), and every place stands
@@ -55,7 +55,7 @@ public final class TilingLivePolicy {
 
     /**
      * How many screens a column from {@code left} to {@code right} stands from a screen
-     * {@code width} wide scrolled to {@code scroll}: 0 while any of it is on screen (live window
+     * {@code width} wide scrolled to {@code scroll}: 0 while any of it is on screen (live pane
      * residency's hot ring), else the gap to the nearer screen edge in screen widths.
      */
     public static float screensAway(float left, float right, float scroll, float width) {

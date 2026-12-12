@@ -17,7 +17,7 @@ import com.termux.R;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.SavedWorkspaceStore;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingWorkspace;
 import com.termux.shared.logger.Logger;
 
@@ -29,7 +29,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Saved Workspaces under Terl (#431; spec "Windows and places", glossary "Overview"): Save from a
+ * Saved Workspaces under Terl (#431; spec "Panes and places", glossary "Overview"): Save from a
  * Workspace's menu asks for a name and keeps the Workspace in front in {@link SavedWorkspaceStore};
  * Overview's Saved row lists them, loads one with a tap, and renames, deletes or marks one Open at
  * start from a hold. A saved Workspace loads as a new Workspace of the same name
@@ -154,27 +154,27 @@ public final class SavedWorkspaces {
     /** Asks for a name and saves the Workspace in front under it; nothing on Home or in an empty Workspace. */
     public void askToSave() {
         SavedWorkspace saved = mDesktop.frontAsSaved();
-        TilingWindow main = mDesktop.frontMainWindow();
+        TilingPane main = mDesktop.frontMainPane();
         if (saved == null || main == null) return;
-        long windowId = main.id();
+        long paneId = main.id();
         askName(mActivity.getString(R.string.saved_workspace_save_title), mDesktop.frontName(),
-            R.string.saved_workspace_save, name -> save(name, saved, windowId, false));
+            R.string.saved_workspace_save, name -> save(name, saved, paneId, false));
     }
 
-    private void save(@NonNull String name, @NonNull SavedWorkspace saved, long windowId, boolean replace) {
+    private void save(@NonNull String name, @NonNull SavedWorkspace saved, long paneId, boolean replace) {
         mFiles.execute(() -> {
             SavedWorkspaceStore.Result result = mStore.save(name, saved, replace);
             mMain.execute(() -> {
                 switch (result) {
                     case OK:
                         // The Workspace takes the name, so Open at start knows it is already there.
-                        mDesktop.nameWorkspaceOf(windowId, name, saved.id());
+                        mDesktop.nameWorkspaceOf(paneId, name, saved.id());
                         notice(mActivity.getString(R.string.saved_workspace_saved, name));
                         break;
                     case NAME_TAKEN:
                         confirm(mActivity.getString(R.string.saved_workspace_replace_title, name),
                             R.string.saved_workspace_replace_message, R.string.saved_workspace_replace,
-                            () -> save(name, saved, windowId, true));
+                            () -> save(name, saved, paneId, true));
                         break;
                     case INVALID_NAME:
                         notice(mActivity.getString(R.string.saved_workspace_name_invalid));

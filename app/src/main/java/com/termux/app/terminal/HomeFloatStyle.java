@@ -17,7 +17,7 @@ import com.termux.app.look.TerlGlass;
 /**
  * The style a Home float is dressed with under Terl: {@code base} (the terminal's) with the gate,
  * the stored blur frame, the tint, the grain and the crossfade taken from the Windows surface
- * ({@link HomeFloatGlass}), so a float looks like a Workspace window on the stored route as the
+ * ({@link HomeFloatGlass}), so a float looks like a Workspace pane on the stored route as the
  * Live route does. Its corners are the windows' Corners; everything else is the base's. Read live, never cached.
  */
 public final class HomeFloatStyle implements PaneSurfaceStyle {
@@ -26,7 +26,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     public interface Source {
         /** The Windows surface's numbers under Terl; null with Terl off (then the base answers). */
         @Nullable TerlGlass.Worn windows();
-        /** The windows' own corner radius in dp (the setting Workspace windows wear); below 0 for none, then the base's. */
+        /** The panes' own corner radius in dp (the setting Workspace panes wear); below 0 for none, then the base's. */
         default int cornerDp() { return -1; }
         /** Whether the wall shows the wallpaper (the stored frame and the slab need it). */
         boolean wallpaperMode();
@@ -125,7 +125,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public boolean paneAttentionPulses() { return mBase.paneAttentionPulses(); }
     @Override public boolean paneGlassRimWanted() { return mBase.paneGlassRimWanted(); }
     @Override public float paneGlassCornerRadiusPx() { return mBase.paneGlassCornerRadiusPx(); }
-    /** Under Terl a float wears the windows' Corners; Home's and the dock's radius is the base's. */
+    /** Under Terl a float wears the panes' Corners; Home's and the dock's radius is the base's. */
     @Override public int paneCornerRadiusDp() {
         int windows = mSource.windows() == null ? -1 : mSource.cornerDp();
         return windows >= 0 ? windows : mBase.paneCornerRadiusDp();

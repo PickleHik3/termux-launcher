@@ -186,7 +186,7 @@ public interface PaneSurfaceStyle {
 
     /**
      * The style a Home float is dressed with: this one, except under Terl, where a float looks like
-     * a Workspace window ({@link HomeFloatStyle}).
+     * a Workspace pane ({@link HomeFloatStyle}).
      */
     @NonNull default PaneSurfaceStyle forHomeFloat() { return this; }
 }

@@ -7,7 +7,7 @@ import com.termux.app.tiling.TilingInput;
 /**
  * Who owns a touch-down on the Workspace while Workspace Trackpad mode is on: the cursor, or the
  * desktop's direct touch. The control bar and the keyboard stand outside the desktop and never ask.
- * The border hold (the outer air and a full-screen window's edge band) and the gaps between windows
+ * The border hold (the outer air and a full-screen pane's edge band) and the gaps between panes
  * (resize) keep direct touch; a finger anywhere else, Floats included, moves the cursor.
  */
 final class TrackpadRouting {
@@ -18,7 +18,7 @@ final class TrackpadRouting {
 
     /**
      * @param active    the mode is on and not set aside ({@link TrackpadMode#isActive})
-     * @param overFloat a Float stands under the finger (it is a window like any other)
+     * @param overFloat a Float stands under the finger (it is a pane like any other)
      * @param zone      the desktop's zone under the finger ({@link TilingInput#zoneAt})
      */
     @NonNull

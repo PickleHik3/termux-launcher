@@ -12,7 +12,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -52,10 +52,10 @@ public class WorkspaceCapsuleViewTest {
     private void show(int front, Integer... listed) {
         List<ControlBarFront.Workspace> all = new ArrayList<>();
         for (int number : listed) all.add(new ControlBarFront.Workspace(number, WindowStateMark.NONE));
-        ControlBarFront.Window window = new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
+        ControlBarFront.Pane pane = new ControlBarFront.Pane(1, PaneKind.SHELL, null, false,
             WindowStateMark.NONE);
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(front, WindowKind.SHELL,
-            Collections.singletonList(window), 1).withWorkspaces(all)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(front, PaneKind.SHELL,
+            Collections.singletonList(pane), 1).withWorkspaces(all)));
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, HEIGHT);

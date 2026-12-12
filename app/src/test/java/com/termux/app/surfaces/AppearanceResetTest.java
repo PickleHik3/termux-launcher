@@ -274,20 +274,20 @@ public class AppearanceResetTest {
 
     /**
      * The Workspace's tile look (gap, corners, title bar side) is the Appearance editor's: an
-     * upgrade pinned to the old look (WindowLookPin, run before the reset) ends at a new
+     * upgrade pinned to the old look (PaneLookPin, run before the reset) ends at a new
      * install's 4, 4 and Top, and the pin's marker survives so it never pins again.
      */
     @Test
     public void resetsWorkspaceTileLook() {
         TermuxAppSharedPreferences[] prefs = new TermuxAppSharedPreferences[1];
         SharedPreferences store = upgradedAndCustomised(prefs);
-        com.termux.app.tiling.desktop.WindowLookPin.run(store, false);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
         store.edit().putString(TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR, "bottom").commit();
         assertTrue(store.contains(TERMUX_APP.KEY_TERL_WINDOWS_CORNERS));
         assertTrue(store.contains(TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP));
 
         startUp(store, prefs[0], true);
-        com.termux.app.tiling.desktop.WindowLookPin.run(store, false);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
 
         assertEquals(4, prefs[0].getTerlWindowsCornersDp());
         assertEquals(4, prefs[0].getTerlWindowsTileGapDp());

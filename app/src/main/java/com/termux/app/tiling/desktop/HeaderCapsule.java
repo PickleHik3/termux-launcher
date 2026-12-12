@@ -3,7 +3,7 @@ package com.termux.app.tiling.desktop;
 import com.termux.app.chrome.ConcentricCorner;
 
 /**
- * A capsule inside a window's titlebar (the shown tab's lit ground): its corner is the window's,
+ * A capsule inside a pane's titlebar (the shown tab's lit ground): its corner is the pane's,
  * concentric (less the bar's inset).
  */
 final class HeaderCapsule {
@@ -13,10 +13,10 @@ final class HeaderCapsule {
     private HeaderCapsule() {}
 
     /**
-     * A capsule's corner, px: the window's corner less {@code padPx}, at least 4 dp, at most half
+     * A capsule's corner, px: the pane's corner less {@code padPx}, at least 4 dp, at most half
      * the capsule's height.
      */
-    static float radiusPx(float windowCornerPx, float padPx, float capsuleHeightPx, float density) {
-        return ConcentricCorner.radiusPx(windowCornerPx, padPx, capsuleHeightPx, density);
+    static float radiusPx(float paneCornerPx, float padPx, float capsuleHeightPx, float density) {
+        return ConcentricCorner.radiusPx(paneCornerPx, padPx, capsuleHeightPx, density);
     }
 }

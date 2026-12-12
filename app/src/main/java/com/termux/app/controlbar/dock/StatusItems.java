@@ -98,7 +98,7 @@ public final class StatusItems {
 
     /**
      * A layout as it is always held: with one top row, empty when nothing stands on top, as its last
-     * row. Every layout has one: Home's stands over Home, a Workspace's over its windows. The same layout when it is already so. An empty top row shows nowhere outside
+     * row. Every layout has one: Home's stands over Home, a Workspace's over its panes. The same layout when it is already so. An empty top row shows nowhere outside
      * the editor, where it is the board's place to drop a status item.
      */
     @NonNull

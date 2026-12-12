@@ -51,7 +51,7 @@ import java.util.Map;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeLooksRenderTest {
 
-    private interface Both extends EditModeController.WindowsHost, EditModeController.LooksHost,
+    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost,
         EditModeController.GlassHost { }
 
     /** The glass the controller's host gives; it counts asks and lets-go by anchor. */
@@ -94,7 +94,7 @@ public class EditModeLooksRenderTest {
         keyed.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
         keyed.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
         Bitmap frame = wallpaper(240, 480);
-        EditSession.Keyed windows = new EditSession.Keyed() {
+        EditSession.Keyed panes = new EditSession.Keyed() {
             @Nullable @Override public Object get(@NonNull String key) { return keyed.get(key); }
             @Override public void set(@NonNull String key, @NonNull Object value) { keyed.put(key, value); }
         };
@@ -138,8 +138,8 @@ public class EditModeLooksRenderTest {
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed windows() { return windows; }
-            @Override public void onWindowTap(@Nullable Runnable tap) { }
+            @Nullable @Override public EditSession.Keyed panes() { return panes; }
+            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }

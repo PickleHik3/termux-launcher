@@ -23,9 +23,9 @@ public class SavedWorkspaceTest {
     @Test
     public void aWorkspaceRoundTripsThroughItsTextIntoAnotherStack() {
         TilingStack source = TilingStack.empty(1);
-        long shell = source.openIn(Place.workspace(1), WindowSpec.shell("/proj"), false);
-        long app = source.openIn(Place.workspace(1), WindowSpec.linuxApp("org.gimp", "GIMP"), false);
-        long floating = source.openIn(Place.workspace(1), WindowSpec.shell("/tmp"), true);
+        long shell = source.openIn(Place.workspace(1), PaneSpec.shell("/proj"), false);
+        long app = source.openIn(Place.workspace(1), PaneSpec.linuxApp("org.gimp", "GIMP"), false);
+        long floating = source.openIn(Place.workspace(1), PaneSpec.shell("/tmp"), true);
         Map<Long, String> keys = new HashMap<>();
         keys.put(app, "gimp");
         keys.put(shell, "not a Linux window");
@@ -33,7 +33,7 @@ public class SavedWorkspaceTest {
         SavedWorkspace saved = SavedWorkspace.decode(SavedWorkspace.of(source, 1, keys).encode());
         assertNotNull(saved);
         assertFalse(saved.openAtStart());
-        assertEquals(3, saved.windowCount());
+        assertEquals(3, saved.paneCount());
 
         TilingStack target = TilingStack.firstStart(1, "/home");
         SavedWorkspace.Loaded loaded = saved.loadInto(target, "dev");
@@ -42,14 +42,14 @@ public class SavedWorkspaceTest {
         assertEquals(2, loaded.number);
         TilingWorkspace workspace = target.workspace(2);
         assertEquals("dev", workspace.name());
-        assertEquals(3, workspace.windows().size());
-        TilingWindow newShell = target.window(loaded.ids.get(shell));
-        assertEquals(WindowKind.SHELL, newShell.kind());
+        assertEquals(3, workspace.panes().size());
+        TilingPane newShell = target.pane(loaded.ids.get(shell));
+        assertEquals(PaneKind.SHELL, newShell.kind());
         assertEquals("/proj", newShell.workingDirectory());
-        assertTrue(target.window(loaded.ids.get(floating)).isFloat());
+        assertTrue(target.pane(loaded.ids.get(floating)).isFloat());
         assertEquals(1, loaded.linux.size());
         SavedWorkspace.Relaunch relaunch = loaded.linux.get(0);
-        assertEquals((long) loaded.ids.get(app), relaunch.windowId);
+        assertEquals((long) loaded.ids.get(app), relaunch.paneId);
         assertEquals("org.gimp", relaunch.appId);
         assertEquals("gimp", relaunch.key);
         assertEquals("the front stays", Place.home(0), target.current());
@@ -114,55 +114,55 @@ public class SavedWorkspaceTest {
     }
 
     @Test
-    public void baysFollowTheirWindowsToTheirNewIds() {
+    public void windowsFollowTheirPanesToTheirNewIds() {
         TilingStack source = TilingStack.empty(0);
-        long a = source.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long b = source.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        Bays.Metrics m = new Bays.Metrics(VIEWPORT.width, VIEWPORT.height, VIEWPORT.gap, 1f, 0f, 0f);
-        Bays.State state = Bays.sync(Bays.tilesOf(source.workspace(1)), null, b, m);
-        state = Bays.withSize(state, a, 1f / 3f, m);
-        source.setLayoutState(1, Bays.encode(state));
+        long a = source.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long b = source.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
+        Windows.Metrics m = new Windows.Metrics(VIEWPORT.width, VIEWPORT.height, VIEWPORT.gap, 1f, 0f, 0f);
+        Windows.State state = Windows.sync(Windows.tilesOf(source.workspace(1)), null, b, m);
+        state = Windows.withSize(state, a, 1f / 3f, m);
+        source.setLayoutState(1, Windows.encode(state));
 
         TilingStack target = TilingStack.firstStart(0, "/home");
         SavedWorkspace.Loaded loaded = SavedWorkspace.of(source, 1, Collections.emptyMap()).loadInto(target, null);
 
-        Bays.State restored = Bays.decode(target.workspace(loaded.number).layoutState());
+        Windows.State restored = Windows.decode(target.workspace(loaded.number).layoutState());
         assertNotNull(restored);
-        assertEquals(1, restored.bays.size());
-        long[] windows = restored.bays.get(0).windows();
-        assertEquals((long) loaded.ids.get(a), windows[0]);
-        assertEquals((long) loaded.ids.get(b), windows[1]);
-        Bays.Arranged arranged = Bays.arrange(restored, m);
+        assertEquals(1, restored.windows.size());
+        long[] panes = restored.windows.get(0).panes();
+        assertEquals((long) loaded.ids.get(a), panes[0]);
+        assertEquals((long) loaded.ids.get(b), panes[1]);
+        Windows.Arranged arranged = Windows.arrange(restored, m);
         assertEquals((VIEWPORT.height - VIEWPORT.gap) / 3f, arranged.placed.get(0).bottom, 0.01f);
     }
 
     @Test
     public void aDisplayTheStackHasAlreadyAndAnyAssistantAreLeftOut() {
         TilingStack source = TilingStack.empty(0);
-        source.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long display = source.openIn(Place.workspace(1), WindowSpec.display(), false);
-        long assistant = source.openIn(Place.workspace(1), WindowSpec.assistant(), false);
+        source.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long display = source.openIn(Place.workspace(1), PaneSpec.display(), false);
+        long assistant = source.openIn(Place.workspace(1), PaneSpec.assistant(), false);
         SavedWorkspace saved = SavedWorkspace.of(source, 1, Collections.emptyMap());
 
         TilingStack withDisplay = TilingStack.firstStart(0, "/home");
-        withDisplay.openIn(Place.workspace(1), WindowSpec.display(), false);
+        withDisplay.openIn(Place.workspace(1), PaneSpec.display(), false);
         SavedWorkspace.Loaded loaded = saved.loadInto(withDisplay, null);
 
-        List<TilingWindow> windows = withDisplay.workspace(loaded.number).windows();
-        assertEquals(1, windows.size());
+        List<TilingPane> panes = withDisplay.workspace(loaded.number).panes();
+        assertEquals(1, panes.size());
         assertFalse(loaded.ids.containsKey(display));
-        // The Assistant is the AI page now (ADR 0043), never a window of a Workspace.
+        // The Assistant is the AI page now (ADR 0043), never a pane of a Workspace.
         assertFalse(loaded.ids.containsKey(assistant));
-        assertNull(withDisplay.firstOfKind(WindowKind.ASSISTANT));
+        assertNull(withDisplay.firstOfKind(PaneKind.ASSISTANT));
     }
 
     @Test
-    public void aWorkspaceOfOnlyWindowsTheStackHasLoadsNothing() {
+    public void aWorkspaceOfOnlyPanesTheStackHasLoadsNothing() {
         TilingStack source = TilingStack.empty(0);
-        source.openIn(Place.workspace(1), WindowSpec.display(), false);
+        source.openIn(Place.workspace(1), PaneSpec.display(), false);
         SavedWorkspace saved = SavedWorkspace.of(source, 1, Collections.emptyMap());
         TilingStack target = TilingStack.empty(0);
-        target.openIn(Place.workspace(1), WindowSpec.display(), false);
+        target.openIn(Place.workspace(1), PaneSpec.display(), false);
 
         assertNull(saved.loadInto(target, "x"));
         assertEquals(2, target.workspaceCount());
@@ -175,12 +175,12 @@ public class SavedWorkspaceTest {
         TilingWorkspace preview = saved.preview();
 
         assertNotNull(preview);
-        assertEquals(1, preview.windows().size());
+        assertEquals(1, preview.panes().size());
     }
 
     private static TilingStack oneShell() {
         TilingStack stack = TilingStack.empty(0);
-        stack.openIn(Place.workspace(1), WindowSpec.shell("/x"), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell("/x"), false);
         return stack;
     }
 }

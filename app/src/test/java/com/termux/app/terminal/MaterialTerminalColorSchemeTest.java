@@ -1079,7 +1079,7 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
-     * Round 6 (emulator, 50): under Terl the dark theme's windows wear pale ink (round 5's
+     * Round 6 (emulator, 50): under Terl the dark theme's panes wear pale ink (round 5's
      * terlWindowInk), but the day/night flip's export, built from the application on the ink the
      * light theme had recorded on the sky, pushed near-black text into every shell. Under Terl in
      * the dark theme the export wears pale ink; off Terl it keeps the recorded ink.

@@ -40,7 +40,7 @@ public class SlideFloorTest {
     public void theRestsFloorStandsTheRoomsEdgeBelowTheLandedMove() {
         // Opening lands with the keyboard's top on the room's bottom of the view laid out for it
         // up (700 shorter); at rest the floor is the view's own bottom, the room's edge lower, so
-        // the air and focus halo along the windows' foot show at rest as they always have.
+        // the air and focus halo along the panes' foot show at rest as they always have.
         float edge = 8f;
         int downHeight = 2000;
         int travel = 700;

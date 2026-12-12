@@ -15,7 +15,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -35,12 +35,12 @@ import java.util.List;
 public class ControlBarViewTest {
 
     private final List<String> heard = new ArrayList<>();
-    private List<WindowMenu.Row> markRows = new ArrayList<>();
-    private List<com.termux.app.tiling.desktop.WindowMove> markMoves = new ArrayList<>();
+    private List<PaneMenu.Row> markRows = new ArrayList<>();
+    private List<com.termux.app.tiling.desktop.PaneMove> markMoves = new ArrayList<>();
     private boolean placeBelow = true;
-    private List<ControlBarFront.Window> order = Arrays.asList(
-        new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
-        new ControlBarFront.Window(3, WindowKind.SHELL));
+    private List<ControlBarFront.Pane> order = Arrays.asList(
+        new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
+        new ControlBarFront.Pane(3, PaneKind.SHELL));
     private boolean azRaises = true;
     private ControlBarView view;
     private Activity activity;
@@ -61,7 +61,7 @@ public class ControlBarViewTest {
                                                 @androidx.annotation.Nullable ReadingKind glyph) {
                 heard.add("reading held" + (cell.isEmpty() ? " empty" : ""));
             }
-            @Override public void onFoldTab(long windowId) { heard.add("fold " + windowId); }
+            @Override public void onFoldTab(long paneId) { heard.add("fold " + paneId); }
             @Override public void onPlaceHeld() { heard.add("place held"); }
             @Override public void onBarHeld() { heard.add("bar held"); }
             @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
@@ -71,11 +71,11 @@ public class ControlBarViewTest {
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("mark held " + index + (cell.width() > 0 ? " cell" : ""));
             }
-            @NonNull @Override public List<WindowMenu.Row> markActions(int index) { return markRows; }
-            @NonNull @Override public List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+            @NonNull @Override public List<PaneMenu.Row> markActions(int index) { return markRows; }
+            @NonNull @Override public List<com.termux.app.tiling.desktop.PaneMove> markMoves(int index) {
                 return markMoves;
             }
-            @Override public boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+            @Override public boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.PaneMove move) {
                 heard.add("move " + index + " " + move.kind);
                 return true;
             }
@@ -84,18 +84,18 @@ public class ControlBarViewTest {
                 heard.add("step place " + step);
                 return "Workspace 1";
             }
-            @Override public void onMarkAction(int index, @NonNull WindowMenu.Row row) {
+            @Override public void onMarkAction(int index, @NonNull PaneMenu.Row row) {
                 heard.add("action " + index + " " + row.action);
             }
             @Override public void onMarkDragStart(int index) { heard.add("carry " + index); }
             @Override public void onMarkReorder(int index, int onto) {
                 heard.add("reorder " + index + " onto " + onto);
-                // The controller moves the window: the rows come back in the new order.
-                List<ControlBarFront.Window> windows = new ArrayList<>(order);
-                ControlBarFront.Window moved = windows.remove(index);
-                windows.add(onto, moved);
-                order = windows;
-                DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
+                // The controller moves the pane: the rows come back in the new order.
+                List<ControlBarFront.Pane> panes = new ArrayList<>(order);
+                ControlBarFront.Pane moved = panes.remove(index);
+                panes.add(onto, moved);
+                order = panes;
+                DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 1)));
             }
             @Override public void onMarkLifted(float rawX, float rawY) { heard.add("lifted"); }
             @Override public void onMarkDropped(int index, float rawX, float rawY) { heard.add("dropped " + index); }
@@ -107,9 +107,9 @@ public class ControlBarViewTest {
             @Override public boolean onQuickReplyClaims(java.util.Set<String> dotted, String start) { return true; }
             @Override public boolean onQuickReplyOpen(java.util.Set<String> dotted, String start) { heard.add("reply"); return true; }
         });
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
-            new ControlBarFront.Window(3, WindowKind.SHELL)), 1)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
+            new ControlBarFront.Pane(3, PaneKind.SHELL)), 1)));
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, room());
@@ -162,7 +162,7 @@ public class ControlBarViewTest {
         long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
         org.junit.Assert.assertFalse(view.placeMoving(now));
 
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 2)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 2)));
         view.setForm(ControlBarForm.ONE_ROW);
         assertTrue(view.placeMoving(now));
         org.junit.Assert.assertFalse(view.isLayoutRequested());
@@ -196,7 +196,7 @@ public class ControlBarViewTest {
     @Test public void aMarksOnlyStatusStillHasBounds() throws Exception {
         for (ControlBarRows rows : new ControlBarRows[] {
             ControlBarRows.of(ControlBarFront.home(3, 1)),
-            ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1))}) {
+            ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 1))}) {
             DockTestRows.setRows(view, rows);
             view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
@@ -246,7 +246,7 @@ public class ControlBarViewTest {
         assertEquals(Collections.emptyList(), heard);
     }
 
-    @Test public void aSidewaysSlideStillChangesWindowWithTheListOn() {
+    @Test public void aSidewaysSlideStillChangesPaneWithTheListOn() {
         view.setListEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(0), 26f, 0));
@@ -257,13 +257,13 @@ public class ControlBarViewTest {
     }
 
     /**
-     * Developer decision, pong round 4: a sideways swipe on the marks' row goes one window along
+     * Developer decision, pong round 4: a sideways swipe on the marks' row goes one pane along
      * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
      * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
      * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
      * stays inside a tab: it reaches no other window's, and still steps one along.
      */
-    @Test public void aSidewaysSwipeOnTheMarksRowGoesOneWindowAlong() {
+    @Test public void aSidewaysSwipeOnTheMarksRowGoesOnePaneAlong() {
         android.graphics.Rect tab = view.markCell(2);
         float from = tab.left + 3f;
         float to = tab.right - 3f;
@@ -281,7 +281,7 @@ public class ControlBarViewTest {
     /**
      * Developer, 12-11: with "Swipe on the Dock to move" on, the marks' empty room is the Dock's,
      * as every item's empty room is: a swipe there moves, as the four-arrow button's flick does,
-     * and steps no window.
+     * and steps no pane.
      */
     @Test public void withDockSwipingTheMarksEmptyRoomMoves() {
         view.setSwipeNavigates(true);
@@ -293,7 +293,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("flick UP"), heard);
     }
 
-    /** A swipe from the last mark outward reaches no mark, and still goes one window along. */
+    /** A swipe from the last mark outward reaches no mark, and still goes one pane along. */
     @Test public void aSwipeFromTheLastMarkOutwardStillSteps() {
         swipe(markX(2), 26f, markX(2) + 50f, 26f);
         assertEquals(Arrays.asList("mark 1"), heard);
@@ -376,7 +376,7 @@ public class ControlBarViewTest {
 
     /** The Terminal only set's Workspace Dock (no app deck), typing in a shell. */
     private void terminalOnlyDockTyping() {
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, order, 1)));
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 1)));
         view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(true,
             StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL),
             ControlBarPlacement.Place.WORKSPACE));
@@ -559,10 +559,10 @@ public class ControlBarViewTest {
     }
 
     @Test public void aNamedWorkspacesBadgeReadsItsNameAndAnUnnamedOneItsNumberAlone() {
-        ControlBarRows named = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL,
-            Arrays.asList(new ControlBarFront.Window(1, WindowKind.SHELL)), 1).named("Build"));
-        ControlBarRows unnamed = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL,
-            Arrays.asList(new ControlBarFront.Window(1, WindowKind.SHELL)), 1).named("  "));
+        ControlBarRows named = ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL,
+            Arrays.asList(new ControlBarFront.Pane(1, PaneKind.SHELL)), 1).named("Build"));
+        ControlBarRows unnamed = ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL,
+            Arrays.asList(new ControlBarFront.Pane(1, PaneKind.SHELL)), 1).named("  "));
         assertEquals("Build", view.badgeLabel(named));
         assertEquals(null, view.badgeLabel(unnamed));
         view.setForm(ControlBarForm.ONE_ROW);
@@ -571,8 +571,8 @@ public class ControlBarViewTest {
 
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void aLongNameIsCutWithAnEllipsis() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            Arrays.asList(new ControlBarFront.Window(1, WindowKind.SHELL)), 1)
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            Arrays.asList(new ControlBarFront.Pane(1, PaneKind.SHELL)), 1)
             .named("A very long Workspace name that runs on and on"));
         String label = view.badgeLabel(rows);
         assertTrue(label, label.endsWith("…"));
@@ -580,9 +580,9 @@ public class ControlBarViewTest {
     }
 
     @Test public void aRowBarFloatsItsFoldedTabsAboveItAndARailKeepsThemInline() {
-        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
-            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
@@ -602,9 +602,9 @@ public class ControlBarViewTest {
     }
 
     @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {
-        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
-            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.RAIL);
         DockTestRows.setRows(view, folded);
@@ -615,9 +615,9 @@ public class ControlBarViewTest {
     }
 
     @Test public void theOpenPaletteStandsAboveTheFoldedTabsPills() {
-        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)
-            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~",
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
@@ -650,15 +650,15 @@ public class ControlBarViewTest {
     }
 
     private ControlBarRows foldedRows(long... ids) {
-        List<ControlBarFront.Window> windows = new ArrayList<>();
+        List<ControlBarFront.Pane> panes = new ArrayList<>();
         List<ControlBarFront.FoldTab> tabs = new ArrayList<>();
-        windows.add(new ControlBarFront.Window(1, WindowKind.SHELL));
+        panes.add(new ControlBarFront.Pane(1, PaneKind.SHELL));
         for (long id : ids) {
-            windows.add(new ControlBarFront.Window(id, WindowKind.SHELL));
-            tabs.add(new ControlBarFront.FoldTab(id, (int) id, WindowKind.SHELL, "~",
+            panes.add(new ControlBarFront.Pane(id, PaneKind.SHELL));
+            tabs.add(new ControlBarFront.FoldTab(id, (int) id, PaneKind.SHELL, "~",
                 com.termux.app.terminal.WindowStateMark.NONE));
         }
-        return ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 1).withFoldTabs(tabs));
+        return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1).withFoldTabs(tabs));
     }
 
     @Test public void closingPaletteKeepsFoldClearanceWhileItsOutlineStands() {
@@ -704,8 +704,8 @@ public class ControlBarViewTest {
         FoldTabRowView mine = view.foldRow();
         heard.clear();
         List<ControlBarFront.FoldTab> a = new ArrayList<>(Arrays.asList(
-            new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
-            new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)));
+            new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+            new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE)));
         mine.setTabs(a, 28f, 4f);
         mine.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(28, View.MeasureSpec.EXACTLY));
@@ -714,7 +714,7 @@ public class ControlBarViewTest {
         View first = mine.pills().get(0);
         long t = SystemClock.uptimeMillis();
         first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
-        // Window 2 closes between down and up: the slot now holds window 3.
+        // Pane 2 closes between down and up: the slot now holds pane 3.
         mine.setTabs(Arrays.asList(a.get(1)), 28f, 4f);
         mine.rebuild();
         // The release's click (a detached view posts it, so it is performed here).
@@ -759,11 +759,11 @@ public class ControlBarViewTest {
     }
 
     @Test public void oneLayoutPassDressesEachChangedPillOnce() {
-        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL),
-            new ControlBarFront.Window(3, WindowKind.SHELL)), 1).withFoldTabs(Arrays.asList(
-                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
-                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
+        ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL),
+            new ControlBarFront.Pane(3, PaneKind.SHELL)), 1).withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE))));
         view.setForm(ControlBarForm.ONE_ROW);
         DockTestRows.setRows(view, folded);
         FoldTabRowView row = view.foldRow();
@@ -785,14 +785,14 @@ public class ControlBarViewTest {
         assertEquals(2, cuts[0]);
     }
 
-    /** A Workspace of two landscape bays (2:1), a window each, the second focused, down a 52 x 400 rail. */
-    private void railOfTwoLandscapeBays() {
-        java.util.List<com.termux.app.tiling.Bays.Shape> bays = Arrays.asList(
-            new com.termux.app.tiling.Bays.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 2f),
-            new com.termux.app.tiling.Bays.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 2f));
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 2)
-            .withBays(bays)));
+    /** A Workspace of two landscape windows (2:1), a pane each, the second focused, down a 52 x 400 rail. */
+    private void railOfTwoLandscapeWindows() {
+        java.util.List<com.termux.app.tiling.Windows.Shape> windows = Arrays.asList(
+            new com.termux.app.tiling.Windows.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 2f),
+            new com.termux.app.tiling.Windows.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 2f));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 2)
+            .withWindows(windows)));
         view.setForm(ControlBarForm.RAIL);
         view.measure(View.MeasureSpec.makeMeasureSpec(52, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
@@ -800,13 +800,13 @@ public class ControlBarViewTest {
     }
 
     @Test public void downTheRailATapASlideAndAHoldWorkTheMiniaturesAsOnTheRow() {
-        railOfTwoLandscapeBays();
+        railOfTwoLandscapeWindows();
         android.graphics.RectF first = view.zoneBounds(ControlBarRows.Zone.MARKS);
         android.graphics.Rect second = view.markCell(1);
         tap(26f, first.centerY());
         assertEquals(Arrays.asList("mark 0"), heard);
         heard.clear();
-        // A slide down the miniatures goes to the bay it reaches.
+        // A slide down the miniatures goes to the window it reaches.
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, first.centerY(), 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, second.exactCenterY(), 0));
@@ -814,7 +814,7 @@ public class ControlBarViewTest {
         assertTrue(heard.toString(), heard.contains("mark 1"));
         assertTrue("no quick reply from the strip's own slide", !heard.contains("reply"));
         heard.clear();
-        // The hold's timer runs only in a window.
+        // The hold's timer runs only in a pane.
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(52, 400));
         view.layout(0, 0, 52, 400);
         hold(26f, second.exactCenterY());
@@ -847,7 +847,7 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertTrue(!badge.isEmpty());
-        // The front's number on its plate (its pips hold for their windows).
+        // The front's number on its plate (its pips hold for their panes).
         hold(frontNumberX(), badge.centerY());
         assertEquals(Arrays.asList("place held"), heard);
 
@@ -929,11 +929,11 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 1"), heard);
     }
 
-    @Test public void aSlideAlongTheMarksPassesOverAMinimisedWindowsMarkWithoutShowingIt() {
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL),
-            new ControlBarFront.Window(2, WindowKind.LINUX_APP, "App", true),
-            new ControlBarFront.Window(3, WindowKind.SHELL)), 1)));
+    @Test public void aSlideAlongTheMarksPassesOverAMinimisedPanesMarkWithoutShowingIt() {
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL),
+            new ControlBarFront.Pane(2, PaneKind.LINUX_APP, "App", true),
+            new ControlBarFront.Pane(3, PaneKind.SHELL)), 1)));
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(0), 26f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, markX(1), 26f, 0));
@@ -943,10 +943,10 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 2"), heard);
     }
 
-    @Test public void aTapOnAMinimisedWindowsMarkStillGoesToIt() {
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL),
-            new ControlBarFront.Window(2, WindowKind.LINUX_APP, "App", true)), 1)));
+    @Test public void aTapOnAMinimisedPanesMarkStillGoesToIt() {
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL),
+            new ControlBarFront.Pane(2, PaneKind.LINUX_APP, "App", true)), 1)));
         tap(markX(1), 26f);
         assertEquals(Arrays.asList("mark 1"), heard);
     }
@@ -960,11 +960,11 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("mark 0"), heard);
     }
 
-    @Test public void aMarksWindowMenuRowsAreActionsTalkBackCanRun() {
+    @Test public void aMarksPaneMenuRowsAreActionsTalkBackCanRun() {
         com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
         stack.goTo(com.termux.app.tiling.Place.workspace(1));
-        long shell = stack.open(com.termux.app.tiling.WindowSpec.shell(null));
-        markRows = WindowMenu.subjectOf(stack, shell, false).flat();
+        long shell = stack.open(com.termux.app.tiling.PaneSpec.shell(null));
+        markRows = PaneMenu.subjectOf(stack, shell, false).flat();
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
         view.populateMarkNodeForTest(1, node);
@@ -1033,8 +1033,8 @@ public class ControlBarViewTest {
     @Test public void theBadgeStepsThroughThePlacesForAScreenReader() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setListEnabled(true);
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(5, WindowKind.SHELL)), 5)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(5, PaneKind.SHELL)), 5)));
         view.layout(0, 0, 388, room());
         placeBelow = false;
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
@@ -1055,9 +1055,9 @@ public class ControlBarViewTest {
 
     /** Grill 12-02: a mark's drag moves are actions of their own, and each says what it did. */
     @Test public void aMarksDragMovesAreActionsTalkBackCanRun() {
-        markMoves = Arrays.asList(com.termux.app.tiling.desktop.WindowMove.of(
-            com.termux.app.tiling.desktop.WindowMove.Kind.MOVE_LEFT), com.termux.app.tiling.desktop.WindowMove.of(
-            com.termux.app.tiling.desktop.WindowMove.Kind.WIDER));
+        markMoves = Arrays.asList(com.termux.app.tiling.desktop.PaneMove.of(
+            com.termux.app.tiling.desktop.PaneMove.Kind.MOVE_LEFT), com.termux.app.tiling.desktop.PaneMove.of(
+            com.termux.app.tiling.desktop.PaneMove.Kind.WIDER));
         androidx.core.view.accessibility.AccessibilityNodeInfoCompat node =
             androidx.core.view.accessibility.AccessibilityNodeInfoCompat.obtain();
         view.populateMarkNodeForTest(1, node);

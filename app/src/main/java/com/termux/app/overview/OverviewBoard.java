@@ -167,7 +167,7 @@ final class OverviewBoard extends ViewGroup {
         mViewport = height;
     }
 
-    /** A page's height over its width: Overview's own window, set before the board is measured. */
+    /** A page's height over its width: Overview's own pane, set before the board is measured. */
     void setAspect(float aspect) {
         mAspect = aspect > 0f ? aspect : 1f;
     }

@@ -28,7 +28,7 @@ public final class PaneAttention {
         BELL, BLOCKED, PROGRESS_ERROR,
         /** A Linux app asked for the user: an activation request it may not make, or X11 urgency. */
         URGENT,
-        /** A command went quiet with a question on screen while unseen (Terl's windows, #488). */
+        /** A command went quiet with a question on screen while unseen (Terl's panes, #488). */
         QUESTION;
 
         int bit() { return 1 << ordinal(); }

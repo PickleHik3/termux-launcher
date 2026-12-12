@@ -18,7 +18,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.place.StackScene;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -53,7 +53,7 @@ public class ControlBarRideViewTest {
 
     private final List<String> calls = new ArrayList<>();
     private final boolean frontTakesKeyboard = false;
-    private List<TilingWindow> windows = Collections.emptyList();
+    private List<TilingPane> panes = Collections.emptyList();
     private long focused = -1;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
 
@@ -134,7 +134,7 @@ public class ControlBarRideViewTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, W, H);
-        // As a window's pass ends: the bar rides once the whole pass has landed.
+        // As a pane's pass ends: the bar rides once the whole pass has landed.
         host.getViewTreeObserver().dispatchOnGlobalLayout();
     }
 
@@ -664,11 +664,11 @@ public class ControlBarRideViewTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return homeFront ? Place.home(0) : Place.workspace(1); }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return windows; }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return focused; }
-        @NonNull @Override public ControlBar.WindowActions windowActions() { return new FakeActions(); }
-        @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return panes; }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return focused; }
+        @NonNull @Override public ControlBar.PaneActions paneActions() { return new FakeActions(); }
+        @Override public boolean focusPane(long paneId) { calls.add("focus " + paneId); return true; }
         @Override public void split() { calls.add("split"); }
         @Override public void newTerminal() { calls.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
@@ -679,29 +679,29 @@ public class ControlBarRideViewTest {
         @Override public void saveFront() { calls.add("save"); }
     }
 
-    private final class FakeActions implements ControlBar.WindowActions {
-        @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
-            return WindowMenu.subjectOf(stack, windowId, true);
+    private final class FakeActions implements ControlBar.PaneActions {
+        @Nullable @Override public PaneMenu.Subject menuOf(long paneId) {
+            return PaneMenu.subjectOf(stack, paneId, true);
         }
-        @Override public boolean toggleFloat(long windowId) { calls.add("float " + windowId); return true; }
-        @Override public boolean togglePin(long windowId) { calls.add("pin " + windowId); return true; }
-        @Override public boolean setFullScreen(long windowId, boolean fullScreen) {
-            calls.add((fullScreen ? "full screen " : "leave full screen ") + windowId);
+        @Override public boolean toggleFloat(long paneId) { calls.add("float " + paneId); return true; }
+        @Override public boolean togglePin(long paneId) { calls.add("pin " + paneId); return true; }
+        @Override public boolean setFullScreen(long paneId, boolean fullScreen) {
+            calls.add((fullScreen ? "full screen " : "leave full screen ") + paneId);
             return true;
         }
-        @Override public boolean setMinimised(long windowId, boolean minimised) {
-            calls.add((minimised ? "minimise " : "restore ") + windowId);
+        @Override public boolean setMinimised(long paneId, boolean minimised) {
+            calls.add((minimised ? "minimise " : "restore ") + paneId);
             return true;
         }
-        @Override public boolean toggleMaximised(long windowId) { calls.add("maximise " + windowId); return true; }
-        @Override public boolean showScale(long windowId) { calls.add("scale " + windowId); return true; }
-        @Override public boolean moveTo(long windowId, @NonNull Place place) {
-            calls.add("move " + windowId + " " + place);
+        @Override public boolean toggleMaximised(long paneId) { calls.add("maximise " + paneId); return true; }
+        @Override public boolean showScale(long paneId) { calls.add("scale " + paneId); return true; }
+        @Override public boolean moveTo(long paneId, @NonNull Place place) {
+            calls.add("move " + paneId + " " + place);
             return true;
         }
-        @Override public void close(long windowId) { calls.add("close " + windowId); }
-        @Override public boolean reorder(long windowId, long targetId) {
-            calls.add("reorder " + windowId + " " + targetId);
+        @Override public void close(long paneId) { calls.add("close " + paneId); }
+        @Override public boolean reorder(long paneId, long targetId) {
+            calls.add("reorder " + paneId + " " + targetId);
             return true;
         }
     }

@@ -206,7 +206,7 @@ public final class GlassRegistry {
     }
 
     /**
-     * {@code owner}'s routes at rest (the tiling desktop's windows, Terl's bar and sheets):
+     * {@code owner}'s routes at rest (the tiling desktop's panes, Terl's bar and sheets):
      * {@code routes} replaces every routing that owner gave before, and an element no owner routes
      * takes the effect route, on screen, with no area. A policy event when a grant or a granted
      * route moved. Elements not registered yet keep theirs for when they come.

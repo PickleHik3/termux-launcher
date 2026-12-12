@@ -51,7 +51,7 @@ public final class FoldTabs {
     /**
      * The tabs that show on a line {@code lengthPx} long, each at least {@code minPx}, {@code
      * gapPx} between two. All of them when they fit; else a window of them around the focused
-     * window's place ({@code anchor}, see {@link #anchor}) and one "+n" cell for the rest.
+     * pane's place ({@code anchor}, see {@link #anchor}) and one "+n" cell for the rest.
      */
     @NonNull
     public static Window window(int count, int anchor, float lengthPx, float gapPx, float minPx) {
@@ -64,9 +64,9 @@ public final class FoldTabs {
     }
 
     /**
-     * Where the focused window stands among the tabs: the focused window has no tab, so its place
+     * Where the focused pane stands among the tabs: the focused pane has no tab, so its place
      * is the first number missing from 1, 2, ... in {@code numbers} (the tabs' own, ascending);
-     * the tab index the focused window would sit before.
+     * the tab index the focused pane would sit before.
      */
     public static int anchor(@NonNull int[] numbers, int count) {
         for (int i = 0; i < count; i++) if (numbers[i] != i + 1) return i;

@@ -709,13 +709,13 @@ public final class TerminalActionDispatcher {
                         rows = opened.getEmulator().mRows;
                     }
                     // Under Terl the ids are the stack's: what window list and window focus take.
-                    TerlWindows terl = host.terlWindows();
+                    TerlPanes terl = host.terlPanes();
                     if (terl != null) {
                         int index = terlIndexOfShell(terl, opened.mHandle);
                         return ok().put("id", opened.mHandle)
                             .put("pane", opened.mHandle)
                             .put("window", index)
-                            .put("windowId", index < 0 ? JSONObject.NULL : terl.windows().get(index).id)
+                            .put("windowId", index < 0 ? JSONObject.NULL : terl.panes().get(index).id)
                             .put("columns", columns)
                             .put("rows", rows);
                     }
@@ -732,7 +732,7 @@ public final class TerminalActionDispatcher {
                         .put("rows", rows);
                 }
                 case TOOL_PANE_LIST: {
-                    if (host.terlWindows() != null) return terlPaneList(host, host.terlWindows());
+                    if (host.terlPanes() != null) return terlPaneList(host, host.terlPanes());
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     JSONArray windows = new JSONArray();
@@ -834,13 +834,13 @@ public final class TerminalActionDispatcher {
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_WINDOW_FOCUS: {
-                    TerlWindows terl = host.terlWindows();
+                    TerlPanes terl = host.terlPanes();
                     if (terl != null) {
-                        int index = terlWindowArgument(terl, arguments);
+                        int index = terlPaneArgument(terl, arguments);
                         if (index < 0) return windowNotFound(arguments);
-                        TerlWindows.Window window = terl.windows().get(index);
-                        if (!terl.focus(window.id)) return windowNotFound(arguments);
-                        return ok().put("window", terlWindowRecord(host, terl.windows(), index));
+                        TerlPanes.Pane pane = terl.panes().get(index);
+                        if (!terl.focus(pane.id)) return windowNotFound(arguments);
+                        return ok().put("window", terlPaneRecord(host, terl.panes(), index));
                     }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
@@ -859,25 +859,25 @@ public final class TerminalActionDispatcher {
                     return ok().put("window", windowRecord(host, window, index));
                 }
                 case TOOL_WINDOW_CLOSE_BY_ID: {
-                    TerlWindows terl = host.terlWindows();
+                    TerlPanes terl = host.terlPanes();
                     if (terl != null) {
                         // Under Terl the id is the stack's window (or a pane in it); only a window
                         // window.open made closes. It leaves the stack now, its shell killed, even
                         // before the shell has a process; closed is said only once it has gone,
                         // and the window stays owned until then.
-                        int index = terlWindowArgument(terl, arguments);
+                        int index = terlPaneArgument(terl, arguments);
                         if (index < 0) return windowNotFound(arguments);
-                        TerlWindows.Window window = terl.windows().get(index);
-                        TerminalSession shell = window.shell;
+                        TerlPanes.Pane pane = terl.panes().get(index);
+                        TerminalSession shell = pane.shell;
                         if (shell == null || !AgentPaneRegistry.getInstance().isOwned(shell.mHandle)) {
                             return error(403, "not_owned",
                                 "'" + toolName + "' only applies to windows opened through window.open");
                         }
-                        if (!terl.close(window.id)) {
+                        if (!terl.close(pane.id)) {
                             return error(409, "not_closed", "The window could not be closed");
                         }
                         AgentPaneRegistry.getInstance().forget(shell.mHandle);
-                        return ok().put("id", window.id).put("closed", true).put("panes", 1);
+                        return ok().put("id", pane.id).put("closed", true).put("panes", 1);
                     }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
@@ -1820,8 +1820,8 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
         record.put("window", window == null ? JSONObject.NULL : window.id);
-        // A Terl window is a hosted float to the controller: the tiling desktop says what it is (round 3).
-        Boolean tiling = host.tilingWindowFloats(session);
+        // A Terl pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
+        Boolean tiling = host.tilingPaneFloats(session);
         record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
         int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
         record.put("geometry", geometry == null ? JSONObject.NULL : new JSONObject()
@@ -1979,17 +1979,17 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    // ---- Terl's windows on the window routes (terl-integration-1) ----
+    // ---- Terl's panes on the window routes (terl-integration-1) ----
 
     /** {@code pane.list} (and {@code window list}) under Terl: the stack's windows, each with its shell. */
     @NonNull
-    private static JSONObject terlPaneList(@NonNull TerminalHost host, @NonNull TerlWindows terl)
+    private static JSONObject terlPaneList(@NonNull TerminalHost host, @NonNull TerlPanes terl)
             throws JSONException {
-        List<TerlWindows.Window> all = terl.windows();
+        List<TerlPanes.Pane> all = terl.panes();
         JSONArray windows = new JSONArray();
         TerminalSession active = null;
         for (int i = 0; i < all.size(); i++) {
-            windows.put(terlWindowRecord(host, all, i));
+            windows.put(terlPaneRecord(host, all, i));
             if (all.get(i).current && all.get(i).shell != null) active = all.get(i).shell;
         }
         return ok().put("windows", windows)
@@ -1998,33 +1998,33 @@ public final class TerminalActionDispatcher {
             .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
     }
 
-    /** Window {@code index} of {@code all} as the window routes report one under Terl. */
+    /** Pane {@code index} of {@code all} as the window routes report one under Terl. */
     @NonNull
-    private static JSONObject terlWindowRecord(@NonNull TerminalHost host, @NonNull List<TerlWindows.Window> all,
+    private static JSONObject terlPaneRecord(@NonNull TerminalHost host, @NonNull List<TerlPanes.Pane> all,
                                                int index) throws JSONException {
-        TerlWindows.Window window = all.get(index);
+        TerlPanes.Pane pane = all.get(index);
         JSONObject record = new JSONObject();
         record.put("index", index);
         record.put("rowIndex", index);
-        record.put("id", window.id);
-        record.put("name", window.name == null ? JSONObject.NULL : window.name);
-        record.put("place", window.place);
-        record.put("kind", window.kind);
-        record.put("current", window.current);
-        record.put("focusedPane", window.shell == null ? JSONObject.NULL : window.shell.mHandle);
-        record.put("owned", window.shell != null
-            && AgentPaneRegistry.getInstance().get(window.shell.mHandle) != null);
+        record.put("id", pane.id);
+        record.put("name", pane.name == null ? JSONObject.NULL : pane.name);
+        record.put("place", pane.place);
+        record.put("kind", pane.kind);
+        record.put("current", pane.current);
+        record.put("focusedPane", pane.shell == null ? JSONObject.NULL : pane.shell.mHandle);
+        record.put("owned", pane.shell != null
+            && AgentPaneRegistry.getInstance().get(pane.shell.mHandle) != null);
         record.put("layout", JSONObject.NULL);
         JSONArray panes = new JSONArray();
-        if (window.shell != null) panes.put(paneRecord(host, window.shell).put("window", window.id));
+        if (pane.shell != null) panes.put(paneRecord(host, pane.shell).put("window", pane.id));
         record.put("panes", panes);
         return record;
     }
 
     /** The index of the window whose shell has handle {@code handle}, or -1. */
-    static int terlIndexOfShell(@NonNull TerlWindows terl, @Nullable String handle) {
+    static int terlIndexOfShell(@NonNull TerlPanes terl, @Nullable String handle) {
         if (handle == null) return -1;
-        List<TerlWindows.Window> all = terl.windows();
+        List<TerlPanes.Pane> all = terl.panes();
         for (int i = 0; i < all.size(); i++) {
             TerminalSession shell = all.get(i).shell;
             if (shell != null && handle.equals(shell.mHandle)) return i;
@@ -2033,12 +2033,12 @@ public final class TerminalActionDispatcher {
     }
 
     /** The window an {@code id} argument names under Terl (a window id, or a pane id in it), or -1. */
-    static int terlWindowArgument(@NonNull TerlWindows terl, @NonNull JSONObject arguments) {
+    static int terlPaneArgument(@NonNull TerlPanes terl, @NonNull JSONObject arguments) {
         String id = arguments.optString("id", "").trim();
         if (id.isEmpty()) return -1;
         try {
             long windowId = Long.parseLong(id);
-            List<TerlWindows.Window> all = terl.windows();
+            List<TerlPanes.Pane> all = terl.panes();
             for (int i = 0; i < all.size(); i++) if (all.get(i).id == windowId) return i;
             return -1;
         } catch (NumberFormatException notAWindowId) {

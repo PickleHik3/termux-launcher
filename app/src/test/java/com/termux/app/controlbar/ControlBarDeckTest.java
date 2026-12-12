@@ -15,7 +15,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -182,8 +182,8 @@ public class ControlBarDeckTest {
 
     @Test public void aHomePressGoesBackToTheFirstAppPageAndAnyOtherReturnKeepsIt() {
         view.setAppPage(1, false);
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL)), 1)));
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL)), 1)));
         view.setButtonRows(DockButtonRows.of(com.termux.app.controlbar.dock.DockLayoutDefaults.terminalOnlyRow(),
             ControlBarPlacement.Place.WORKSPACE));
         assertFalse("a Workspace with no apps in its layout has no deck", view.deckShown());

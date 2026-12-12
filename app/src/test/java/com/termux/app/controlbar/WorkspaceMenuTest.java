@@ -12,7 +12,7 @@ import android.widget.PopupMenu;
 
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -44,20 +44,20 @@ public class WorkspaceMenuTest {
         assertEquals(1, menuOf(false, true).size());
     }
 
-    @Test public void aPreviewOfAnAutoTileOffWorkspaceAddsAFullBayWhereOnSplits() {
+    @Test public void aPreviewOfAnAutoTileOffWorkspaceAddsAFullWindowWhereOnSplits() {
         TilingStack stack = TilingStack.empty(0);
-        stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        stack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
         stack.goTo(Place.workspace(1));
-        com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
-        com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.sync(
-            com.termux.app.tiling.Bays.tilesOf(stack.workspace(1)), null, com.termux.app.tiling.Bays.NONE, room);
-        stack.setLayoutState(1, com.termux.app.tiling.Bays.encode(saved));
-        int before = Switcher.baysOf(stack.workspace(1)).size();
-        stack.openIn(Place.workspace(1), WindowSpec.shell("/c"), false);
+        com.termux.app.tiling.Windows.Metrics room = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
+        com.termux.app.tiling.Windows.State saved = com.termux.app.tiling.Windows.sync(
+            com.termux.app.tiling.Windows.tilesOf(stack.workspace(1)), null, com.termux.app.tiling.Windows.NONE, room);
+        stack.setLayoutState(1, com.termux.app.tiling.Windows.encode(saved));
+        int before = Switcher.windowsOf(stack.workspace(1)).size();
+        stack.openIn(Place.workspace(1), PaneSpec.shell("/c"), false);
         stack.setAutoTile(1, true);
-        assertEquals(before, Switcher.baysOf(stack.workspace(1)).size());
+        assertEquals(before, Switcher.windowsOf(stack.workspace(1)).size());
         stack.setAutoTile(1, false);
-        assertEquals(before + 1, Switcher.baysOf(stack.workspace(1)).size());
+        assertEquals(before + 1, Switcher.windowsOf(stack.workspace(1)).size());
     }
 }

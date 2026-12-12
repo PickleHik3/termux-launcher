@@ -29,7 +29,7 @@ import com.termux.app.statusbar.TopPaneMediaState;
  * figures. Where the session takes a seek, a drag moves the point and lets go to seek ({@link
  * TopPaneFeed#seekTo}), the D-pad and accessibility step it, and a drag begun on one track is dropped
  * if another takes its place; otherwise the bar only shows. While {@link #setTicking ticking} (shown
- * and playing) and its window is visible it repaints once a {@link MediaSeek#tickMs tick}, slower in
+ * and playing) and its pane is visible it repaints once a {@link MediaSeek#tickMs tick}, slower in
  * lazy mode; otherwise never on its own.
  */
 final class MediaSeekView extends View {
@@ -59,7 +59,7 @@ final class MediaSeekView extends View {
     private float mTimeWidth;
     private boolean mTicking;
     private boolean mLazy;
-    /** The window's visibility as last told, so the ticker stops while the launcher is hidden. */
+    /** The pane's visibility as last told, so the ticker stops while the launcher is hidden. */
     private boolean mWindowVisible = true;
     private boolean mTickPosted;
     /** The track a drag began on; null with no drag. */
@@ -172,7 +172,7 @@ final class MediaSeekView extends View {
         return MediaSeek.tickMs(mLazy);
     }
 
-    /** Posts the next tick exactly while ticking, attached and in a visible window. */
+    /** Posts the next tick exactly while ticking, attached and in a visible pane. */
     private void syncTick() {
         // A frozen position (paused, buffering) or an unknown one (a livestream) has nothing to repaint.
         boolean want = mTicking && mWindowVisible && isAttachedToWindow() && mSpeed > 0f

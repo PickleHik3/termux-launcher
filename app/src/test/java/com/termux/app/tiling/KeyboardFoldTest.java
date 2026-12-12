@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * When the keyboard opens (#487): Stay in place covers the other windows as {@link KeyboardRoom}
- * does; Fold into tabs gives the focused window the room and folds every other window into a tab
+ * When the keyboard opens (#487): Stay in place covers the other panes as {@link KeyboardRoom}
+ * does; Fold into tabs gives the focused pane the room and folds every other pane into a tab
  * in a row above the dock. Keyboard down, the layout shows as laid out: nothing is kept.
  */
 public class KeyboardFoldTest {
@@ -39,7 +39,7 @@ public class KeyboardFoldTest {
         return new ScrollingLayoutPolicy.Layout(new ArrayList<>(Arrays.asList(placements)), width);
     }
 
-    /** The board's Workspace: one window across the top, two side by side under it. */
+    /** The board's Workspace: one pane across the top, two side by side under it. */
     private static ScrollingLayoutPolicy.Layout three() {
         return layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, 196, H), at(3, 1, 1, 204, 504, W, H));
     }
@@ -49,7 +49,7 @@ public class KeyboardFoldTest {
     }
 
     private static ScrollingLayoutPolicy.Placement placed(KeyboardFold.Arranged arranged, long id) {
-        for (ScrollingLayoutPolicy.Placement p : arranged.layout.placements) if (p.windowId == id) return p;
+        for (ScrollingLayoutPolicy.Placement p : arranged.layout.placements) if (p.paneId == id) return p;
         throw new AssertionError("no window " + id);
     }
 
@@ -62,12 +62,12 @@ public class KeyboardFoldTest {
 
     private static long[] tabIds(KeyboardFold.Arranged arranged) {
         long[] ids = new long[arranged.tabs.size()];
-        for (int i = 0; i < ids.length; i++) ids[i] = arranged.tabs.get(i).windowId;
+        for (int i = 0; i < ids.length; i++) ids[i] = arranged.tabs.get(i).paneId;
         return ids;
     }
 
     @Test
-    public void foldGivesTheFocusedWindowTheWholeRoomAboveTheKeyboard() {
+    public void foldGivesTheFocusedPaneTheWholeRoomAboveTheKeyboard() {
         // The tabs stand in the bar's row (decision 7): no row of their own above it.
         KeyboardFold.Arranged arranged = fold(three(), 1);
         assertNotNull(arranged);
@@ -76,7 +76,7 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void everyOtherWindowBecomesOneTabInLayoutOrderAndIsHiddenAtItsOwnSize() {
+    public void everyOtherPaneBecomesOneTabInLayoutOrderAndIsHiddenAtItsOwnSize() {
         KeyboardFold.Arranged arranged = fold(three(), 1);
         assertTrue(Arrays.equals(new long[] {2, 3}, tabIds(arranged)));
         for (long id : new long[] {2, 3}) {
@@ -93,15 +93,15 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void aTabIsNumberedByItsWindowsPlaceInTheWorkspace() {
+    public void aTabIsNumberedByItsPanesPlaceInTheWorkspace() {
         KeyboardFold.Arranged arranged = fold(three(), 2);
         assertEquals(1, arranged.tabs.get(0).number);
         assertEquals(3, arranged.tabs.get(1).number);
     }
 
     @Test
-    public void tappingATabSwapsItInAndTheWindowThatWasShownFoldsInItsPlace() {
-        // A tap focuses the tab's window: the fold is worked out again for the new focus.
+    public void tappingATabSwapsItInAndThePaneThatWasShownFoldsInItsPlace() {
+        // A tap focuses the tab's pane: the fold is worked out again for the new focus.
         KeyboardFold.Arranged swapped = fold(three(), 3);
         assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(swapped)));
         assertBounds(placed(swapped, 3), 0, 0, W, V);
@@ -111,14 +111,14 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void twoWindowsFoldIntoOneWindowAndOneTab() {
+    public void twoPanesFoldIntoOnePaneAndOneTab() {
         KeyboardFold.Arranged arranged = fold(layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, W, H)), 2);
         assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
         assertBounds(placed(arranged, 2), 0, 0, W, V);
     }
 
     @Test
-    public void aLoneWindowHasNoTabsAndTakesTheRoomAsItDoesToday() {
+    public void aLonePaneHasNoTabsAndTakesTheRoomAsItDoesToday() {
         ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
         KeyboardFold.Arranged arranged = fold(one, 1);
         assertNotNull(arranged);
@@ -133,7 +133,7 @@ public class KeyboardFoldTest {
             GAP, 1f);
         assertNotNull(arranged);
         assertBounds(placed(arranged, 2), W + GAP, 0, 2 * W + GAP, V);
-        // A window off the view folds too: every other window is a tab.
+        // A pane off the view folds too: every other pane is a tab.
         assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
     }
 
@@ -165,7 +165,7 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void shorteningScalesEveryWindowAndCoversNone() {
+    public void shorteningScalesEveryPaneAndCoversNone() {
         ScrollingLayoutPolicy.Layout given = three();
         KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, given, 1, 0f, W, H, V, GAP, 1f);
         assertNotNull(off);
@@ -181,7 +181,7 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void shorteningDoesNotDependOnTheFocusOrTheWindowCount() {
+    public void shorteningDoesNotDependOnTheFocusOrThePaneCount() {
         ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
         KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, one, 9, 0f, W, H, V, GAP, 1f);
         assertNotNull(off);
@@ -200,6 +200,6 @@ public class KeyboardFoldTest {
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS));
-        assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.WindowLook.DEFAULT.keyboardMode());
+        assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.PaneLook.DEFAULT.keyboardMode());
     }
 }

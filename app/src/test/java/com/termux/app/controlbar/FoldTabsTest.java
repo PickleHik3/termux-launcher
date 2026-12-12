@@ -92,7 +92,7 @@ public class FoldTabsTest {
     }
 
     @Test
-    public void theFocusedWindowsPlaceIsTheNumberMissingFromTheTabs() {
+    public void theFocusedPanesPlaceIsTheNumberMissingFromTheTabs() {
         assertEquals(2, FoldTabs.anchor(new int[] {1, 2, 4, 5}, 4));
         assertEquals(0, FoldTabs.anchor(new int[] {2, 3}, 2));
         assertEquals(3, FoldTabs.anchor(new int[] {1, 2, 3}, 3));

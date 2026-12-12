@@ -17,8 +17,8 @@ public final class SavedCard {
     @Nullable public final CardFacts facts;
     /** A saved Workspace marked Open at start. */
     public final boolean openAtStart;
-    /** How many windows it holds, as its card says (round 3); -1 for a file that would not read. */
-    public final int windowCount;
+    /** How many panes it holds, as its card says (round 3); -1 for a file that would not read. */
+    public final int paneCount;
 
     public SavedCard(@NonNull String name, @Nullable CardFacts facts) {
         this(name, facts, false);
@@ -28,11 +28,11 @@ public final class SavedCard {
         this(name, facts, openAtStart, -1);
     }
 
-    public SavedCard(@NonNull String name, @Nullable CardFacts facts, boolean openAtStart, int windowCount) {
+    public SavedCard(@NonNull String name, @Nullable CardFacts facts, boolean openAtStart, int paneCount) {
         this.name = name;
         this.facts = facts;
         this.openAtStart = openAtStart;
-        this.windowCount = windowCount;
+        this.paneCount = paneCount;
     }
 
     /**
@@ -42,8 +42,8 @@ public final class SavedCard {
     @NonNull
     public static SavedCard of(@NonNull String name, @Nullable SavedWorkspace saved) {
         TilingWorkspace workspace = saved == null ? null : saved.preview();
-        CardFacts facts = workspace == null ? null : StackOverviewModel.schematic(workspace, TilingStack.NO_WINDOW);
+        CardFacts facts = workspace == null ? null : StackOverviewModel.schematic(workspace, TilingStack.NO_PANE);
         return new SavedCard(name, facts, saved != null && saved.openAtStart(),
-            workspace == null ? -1 : workspace.windows().size());
+            workspace == null ? -1 : workspace.panes().size());
     }
 }

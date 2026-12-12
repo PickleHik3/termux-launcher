@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** Round 4: at font 1.3 the Workspace list read "Workspac…" and the window menu "Move to Works…". */
+/** Round 4: at font 1.3 the Workspace list read "Workspac…" and the pane menu "Move to Works…". */
 public class SheetWidthTest {
 
     @Test public void aSheetWidensWithTheFontScale() {

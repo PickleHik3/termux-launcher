@@ -114,10 +114,10 @@ public class EditModeControlsTest {
         assertPlaces(body(source, "buildWallpaperCard"), EditModeController.Card.WALLPAPER);
         assertPlaces(body(source, "buildHomeCard"), EditModeController.Card.HOME);
         assertPlaces(body(source, "buildBarCard"), EditModeController.Card.BAR);
-        assertPlaces(body(source, "buildWindowsCard"), EditModeController.Card.WINDOWS);
+        assertPlaces(body(source, "buildPanesCard"), EditModeController.Card.WINDOWS);
     }
 
-    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Window tab's and the Keyboard card's new rows. */
+    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Pane tab's and the Keyboard card's new rows. */
     @Test
     public void theRoundTwoRowsLiveOnTheirCards() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;

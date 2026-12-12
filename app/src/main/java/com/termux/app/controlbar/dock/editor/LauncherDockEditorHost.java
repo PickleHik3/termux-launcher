@@ -37,7 +37,7 @@ import java.util.function.Supplier;
 /**
  * The Dock editor's host at the activity's control-bar seam: the Dock layout store and its shipped
  * layouts, the stage, the apps, the clipboard, and the editor's views joining the EDITOR layer.
- * The activity hands in only what it alone knows: the layout of the window in front, whether the
+ * The activity hands in only what it alone knows: the layout of the pane in front, whether the
  * keyboard is up, and its system-ime Hold.
  */
 public final class LauncherDockEditorHost implements DockEditorController.Host, DockEditorApps {

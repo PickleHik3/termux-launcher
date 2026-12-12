@@ -21,7 +21,7 @@ import java.util.Locale;
 /**
  * Start in under Terl (ADR 0051 §6): Home or Workspace, where the launcher opens and where the
  * Home button goes ({@link HomePlacePolicy}). It keeps v1's key; a stored Display or Assistant,
- * which are windows under Terl, reads as Home and is left as stored until a choice is made.
+ * which are panes under Terl, reads as Home and is left as stored until a choice is made.
  *
  * <p>It is registered whether Terl is on or not (the registry is built once per process and Terl
  * can be switched on later); while Terl is off the old launcher keeps its own Start in with its

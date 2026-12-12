@@ -6,18 +6,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.tiling.desktop.WindowMove;
+import com.termux.app.tiling.desktop.PaneMove;
 
 /**
- * A mark's screen-reader actions beside its window menu's rows (grill 12-02): which window moves
+ * A mark's screen-reader actions beside its pane menu's rows (grill 12-02): which pane moves
  * the menu already holds, and what is said once a menu row ran.
  */
 final class MarkMoves {
     private MarkMoves() {}
 
-    /** Whether the window menu already offers {@code kind}: its state tiles float and tile, its Send to chips move. */
-    static boolean inMenu(@NonNull WindowMove.Kind kind) {
-        return kind == WindowMove.Kind.FLOAT || kind == WindowMove.Kind.TILE || kind == WindowMove.Kind.TO_WORKSPACE;
+    /** Whether the pane menu already offers {@code kind}: its state tiles float and tile, its Send to chips move. */
+    static boolean inMenu(@NonNull PaneMove.Kind kind) {
+        return kind == PaneMove.Kind.FLOAT || kind == PaneMove.Kind.TILE || kind == PaneMove.Kind.TO_WORKSPACE;
     }
 
     /**
@@ -26,12 +26,12 @@ final class MarkMoves {
      * something or says its own result (Close, Rename, Scale, the rest).
      */
     @Nullable
-    static String spoken(@NonNull Context context, @NonNull WindowMenu.Row row) {
+    static String spoken(@NonNull Context context, @NonNull PaneMenu.Row row) {
         switch (row.action) {
             case STATE:
                 if (row.lit || row.state == null) return null;
-                if (row.state == WindowMenu.State.FLOATING) return context.getString(R.string.window_floating);
-                if (row.state == WindowMenu.State.TILED) return context.getString(R.string.window_tiled);
+                if (row.state == PaneMenu.State.FLOATING) return context.getString(R.string.window_floating);
+                if (row.state == PaneMenu.State.TILED) return context.getString(R.string.window_tiled);
                 return null;
             case FLOAT:
                 return context.getString(R.string.window_floating);
@@ -45,7 +45,7 @@ final class MarkMoves {
             case MOVE:
                 if (row.place == null || row.here) return null;
                 if (row.place.isHome()) return context.getString(R.string.window_moved_home);
-                return WindowMove.toWorkspace(row.place.workspaceNumber(), row.shownNumber).done(context.getResources());
+                return PaneMove.toWorkspace(row.place.workspaceNumber(), row.shownNumber).done(context.getResources());
             default:
                 return null;
         }

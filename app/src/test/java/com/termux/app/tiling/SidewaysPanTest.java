@@ -34,7 +34,7 @@ public class SidewaysPanTest {
         assertTrue(pan.moved);
     }
 
-    @Test public void aDragThatCrossesIntoAWorkspaceScrollsItsBaysBeforeTheStackGoesOn() {
+    @Test public void aDragThatCrossesIntoAWorkspaceScrollsItsWindowsBeforeTheStackGoesOn() {
         Fake strips = new Fake(-1f, 0f, 300f, 0f);
         // From just before level 2: 100 px to arrive, 300 for its strip, 100 left over.
         pan.run(1.9f, 0, 3, 1000, 500f, strips);

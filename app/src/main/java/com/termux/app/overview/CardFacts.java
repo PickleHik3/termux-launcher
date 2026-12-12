@@ -24,7 +24,7 @@ public abstract class CardFacts {
 
     private CardFacts() { }
 
-    /** A node of a window's pane tree: a {@link Pane} or a {@link Split}. */
+    /** A node of a pane's pane tree: a {@link Pane} or a {@link Split}. */
     public abstract static class Node { }
 
     /** One pane of a Workspace window. */

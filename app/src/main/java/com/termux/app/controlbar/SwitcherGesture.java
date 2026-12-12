@@ -5,12 +5,12 @@ import androidx.annotation.NonNull;
 /**
  * The Switcher's one continuous gesture (Terl spec B), pure. The finger that opened the Switcher
  * keeps going: each {@link #STEP_DP} of vertical travel from where it opened picks the place above
- * or below; sideways picks a window in the picked place's row, but only once a vertical step has
+ * or below; sideways picks a pane in the picked place's row, but only once a vertical step has
  * been taken (or the opening swipe itself travelled a step past the slop), so the opening swipe's
- * drift never picks a window. A vertical step resets the window to that place's focused one.
+ * drift never picks a pane. A vertical step resets the pane to that place's focused one.
  * Lifting goes to the pick; lifting over the bar cancels ({@link #cancels}).
  *
- * <p>Carry mode uses the same picks: the picked window is the one the carried window lands after.
+ * <p>Carry mode uses the same picks: the picked pane is the one the carried pane lands after.
  */
 public final class SwitcherGesture {
 
@@ -18,9 +18,9 @@ public final class SwitcherGesture {
     public static final float STEP_DP = 32f;
 
     private final float mStep;
-    /** Each place's window count, top to bottom (Home first when there is Home). */
-    @NonNull private final int[] mWindows;
-    /** Each place's focused window index in its row; -1 for none. */
+    /** Each place's pane count, top to bottom (Home first when there is Home). */
+    @NonNull private final int[] mPanes;
+    /** Each place's focused pane index in its row; -1 for none. */
     @NonNull private final int[] mFocused;
     private final int mStart;
 
@@ -28,22 +28,22 @@ public final class SwitcherGesture {
     private float mSideOriginX;
     private boolean mUnlocked;
     private int mPlace;
-    private int mWindow;
+    private int mPane;
     /** The vertical steps counted from the origin at the last move. */
     private int mSteps;
     private boolean mMoved;
 
     /**
-     * A gesture over places whose rows hold {@code windows[i]} windows with {@code focused[i]} the
+     * A gesture over places whose rows hold {@code panes[i]} panes with {@code focused[i]} the
      * focused one's index, opened on place {@code start}; {@code stepPx} is {@link #STEP_DP} in px.
      */
-    public SwitcherGesture(float stepPx, @NonNull int[] windows, @NonNull int[] focused, int start) {
+    public SwitcherGesture(float stepPx, @NonNull int[] panes, @NonNull int[] focused, int start) {
         mStep = Math.max(1f, stepPx);
-        mWindows = windows.clone();
+        mPanes = panes.clone();
         mFocused = focused.clone();
-        mStart = clamp(start, 0, Math.max(0, windows.length - 1));
+        mStart = clamp(start, 0, Math.max(0, panes.length - 1));
         mPlace = mStart;
-        mWindow = focusedOf(mStart);
+        mPane = focusedOf(mStart);
     }
 
     /** The Switcher opened with the finger at ({@code x}, {@code y}); {@code unlocked} lets sideways pick at once. */
@@ -53,33 +53,33 @@ public final class SwitcherGesture {
         mUnlocked = unlocked;
         mSteps = 0;
         mPlace = mStart;
-        mWindow = focusedOf(mStart);
+        mPane = focusedOf(mStart);
         mMoved = false;
     }
 
     /** The finger is at ({@code x}, {@code y}); true when the pick changed (one tick). */
     public boolean move(float x, float y) {
-        if (mWindows.length == 0) return false;
+        if (mPanes.length == 0) return false;
         int steps = (int) ((mOriginY - y) / mStep);
         if (steps != mSteps) {
             mSteps = steps;
             // Any vertical step unlocks sideways and counts sideways afresh from here.
             mUnlocked = true;
             mSideOriginX = x;
-            int place = clamp(mStart - steps, 0, mWindows.length - 1);
+            int place = clamp(mStart - steps, 0, mPanes.length - 1);
             if (place == mPlace) return false;
             mPlace = place;
-            mWindow = focusedOf(place);
+            mPane = focusedOf(place);
             mMoved = true;
             return true;
         }
         if (!mUnlocked) return false;
-        int count = mWindows[mPlace];
+        int count = mPanes[mPlace];
         if (count <= 0) return false;
         int side = (int) ((x - mSideOriginX) / mStep);
-        int window = clamp(Math.max(0, focusedOf(mPlace)) + side, 0, count - 1);
-        if (window == mWindow) return false;
-        mWindow = window;
+        int pane = clamp(Math.max(0, focusedOf(mPlace)) + side, 0, count - 1);
+        if (pane == mPane) return false;
+        mPane = pane;
         mMoved = true;
         return true;
     }
@@ -89,12 +89,12 @@ public final class SwitcherGesture {
         return mPlace;
     }
 
-    /** The picked window's index in the picked place's row; -1 for none. */
-    public int window() {
-        return mWindow;
+    /** The picked pane's index in the picked place's row; -1 for none. */
+    public int pane() {
+        return mPane;
     }
 
-    /** Whether sideways movement picks windows yet. */
+    /** Whether sideways movement picks panes yet. */
     public boolean unlocked() {
         return mUnlocked;
     }
@@ -118,8 +118,8 @@ public final class SwitcherGesture {
     }
 
     private int focusedOf(int place) {
-        if (place < 0 || place >= mWindows.length || mWindows[place] <= 0) return -1;
-        return clamp(mFocused[place], 0, mWindows[place] - 1);
+        if (place < 0 || place >= mPanes.length || mPanes[place] <= 0) return -1;
+        return clamp(mFocused[place], 0, mPanes[place] - 1);
     }
 
     private static int clamp(int v, int lo, int hi) {

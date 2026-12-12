@@ -6,21 +6,21 @@ import java.util.List;
 
 /**
  * The value types a Workspace's layout is told in: the room it stands in ({@link Viewport}), each
- * window's rectangle ({@link Placement}) and the whole strip ({@link Layout}). The bays
- * ({@link Bays}) work out where windows stand; these carry the answer to the views, to maximise
+ * pane's rectangle ({@link Placement}) and the whole strip ({@link Layout}). The windows
+ * ({@link Windows}) work out where panes stand; these carry the answer to the views, to maximise
  * ({@link MaximisedLayout}), to the keyboard's cover ({@link KeyboardRoom}) and to the tab strips.
  *
- * <p>Coordinates are strip coordinates: x grows along the row of bays from the first one's left
+ * <p>Coordinates are strip coordinates: x grows along the row of windows from the first one's left
  * edge, y from the top of the viewport. A placement's on-screen x is {@code left - scroll}.
  */
 public final class ScrollingLayoutPolicy {
 
-    /** The focused window of a Workspace with no windows. */
-    public static final long NO_WINDOW = -1;
+    /** The focused pane of a Workspace with no panes. */
+    public static final long NO_PANE = -1;
 
     private ScrollingLayoutPolicy() {}
 
-    /** The room the windows stand in: its size, the gap between windows, and the screen's orientation. */
+    /** The room the panes stand in: its size, the gap between panes, and the screen's orientation. */
     public static final class Viewport {
         public final float width;
         public final float height;
@@ -35,9 +35,9 @@ public final class ScrollingLayoutPolicy {
         }
     }
 
-    /** A window's rectangle in strip coordinates, with its bay ({@code column}) and its place in it ({@code row}). */
+    /** A pane's rectangle in strip coordinates, with its window ({@code column}) and its place in it ({@code row}). */
     public static final class Placement {
-        public final long windowId;
+        public final long paneId;
         public final int column;
         public final int row;
         public final float left;
@@ -45,8 +45,8 @@ public final class ScrollingLayoutPolicy {
         public final float right;
         public final float bottom;
 
-        Placement(long windowId, int column, int row, float left, float top, float right, float bottom) {
-            this.windowId = windowId;
+        Placement(long paneId, int column, int row, float left, float top, float right, float bottom) {
+            this.paneId = paneId;
             this.column = column;
             this.row = row;
             this.left = left;
@@ -64,7 +64,7 @@ public final class ScrollingLayoutPolicy {
         }
     }
 
-    /** Every window's placement, and the strip's whole width. */
+    /** Every pane's placement, and the strip's whole width. */
     public static final class Layout {
         public final List<Placement> placements;
         public final float stripWidth;
@@ -75,35 +75,35 @@ public final class ScrollingLayoutPolicy {
         }
 
         /**
-         * The scroll one bay on from {@code scroll}, in a room {@code room} wide, kept inside the
-         * strip: toward the later bays when {@code forward}, its next bay's left edge; backward,
-         * the start of the bay at the viewport's left edge when it is scrolled into, else the
-         * bay before. Whatever the bays' widths. The scroll as given when there is no such bay.
+         * The scroll one window on from {@code scroll}, in a room {@code room} wide, kept inside the
+         * strip: toward the later windows when {@code forward}, its next window's left edge; backward,
+         * the start of the window at the viewport's left edge when it is scrolled into, else the
+         * window before. Whatever the windows' widths. The scroll as given when there is no such window.
          */
-        public float adjacentBayScroll(float scroll, boolean forward, float room) {
+        public float adjacentWindowScroll(float scroll, boolean forward, float room) {
             float eps = 1f;
             float most = Math.max(0f, stripWidth - room);
-            // The leftmost bay with any of itself right of the viewport's left edge.
+            // The leftmost window with any of itself right of the viewport's left edge.
             int current = Integer.MAX_VALUE;
             for (Placement p : placements) if (p.right > scroll + eps && p.column < current) current = p.column;
             if (current == Integer.MAX_VALUE) return scroll;
-            float own = bayLeft(current);
+            float own = windowLeft(current);
             if (!forward && own < scroll - eps) return Math.max(0f, Math.min(most, own));
-            float left = bayLeft(forward ? current + 1 : current - 1);
+            float left = windowLeft(forward ? current + 1 : current - 1);
             return left == Float.MAX_VALUE ? scroll : Math.max(0f, Math.min(most, left));
         }
 
-        private float bayLeft(int column) {
+        private float windowLeft(int column) {
             float left = Float.MAX_VALUE;
             for (Placement p : placements) if (p.column == column && p.left < left) left = p.left;
             return left;
         }
     }
 
-    /** One window filling {@code width} by {@code height} (full screen, #426). */
-    public static Layout single(long windowId, float width, float height) {
+    /** One pane filling {@code width} by {@code height} (full screen, #426). */
+    public static Layout single(long paneId, float width, float height) {
         List<Placement> out = new ArrayList<>();
-        out.add(new Placement(windowId, 0, 0, 0f, 0f, width, height));
+        out.add(new Placement(paneId, 0, 0, 0f, 0f, width, height));
         return new Layout(out, width);
     }
 }

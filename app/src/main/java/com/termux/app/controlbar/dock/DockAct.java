@@ -29,7 +29,7 @@ public final class DockAct {
         KEYS,
         /** Arms ctrl, alt, shift or fn for the next key. */
         MODIFIER,
-        /** Types text into the window in front, with or without Enter. */
+        /** Types text into the pane in front, with or without Enter. */
         TEXT,
         /** Runs a launcher action. */
         ACTION,

@@ -190,9 +190,9 @@ public class ControlBarMostUsedPageTest {
         assertTrue(heard.isEmpty());
     }
 
-    private ControlBarRows workspace(long focused, ControlBarFront.Window... windows) {
-        return ControlBarRows.of(ControlBarFront.workspace(1, com.termux.app.tiling.WindowKind.SHELL,
-            java.util.Arrays.asList(windows), focused));
+    private ControlBarRows workspace(long focused, ControlBarFront.Pane... panes) {
+        return ControlBarRows.of(ControlBarFront.workspace(1, com.termux.app.tiling.PaneKind.SHELL,
+            java.util.Arrays.asList(panes), focused));
     }
 
     private List<ControlBarView.PinnedApp> found(int count) {
@@ -209,7 +209,7 @@ public class ControlBarMostUsedPageTest {
 
     /** A Workspace Dock with a deck: the matches take the deck's place, the tools beside it stay. */
     @Test public void aWorkspaceTerminalFrontShowsMatchesInItsDeckAndGetsThePinsBack() {
-        ControlBarRows rows = workspace(1, new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL));
+        ControlBarRows rows = workspace(1, new ControlBarFront.Pane(1, com.termux.app.tiling.PaneKind.SHELL));
         DockTestRows.setRows(view, rows);
         laidOut();
         assertTrue(view.canShowSearchResults());
@@ -224,9 +224,9 @@ public class ControlBarMostUsedPageTest {
     }
 
     @Test public void aFrontOrFocusChangeEndsAWorkspaceSearchAndTheNewRowsStand() {
-        com.termux.app.tiling.WindowKind shell = com.termux.app.tiling.WindowKind.SHELL;
-        ControlBarFront.Window a = new ControlBarFront.Window(1, shell);
-        ControlBarFront.Window b = new ControlBarFront.Window(2, shell);
+        com.termux.app.tiling.PaneKind shell = com.termux.app.tiling.PaneKind.SHELL;
+        ControlBarFront.Pane a = new ControlBarFront.Pane(1, shell);
+        ControlBarFront.Pane b = new ControlBarFront.Pane(2, shell);
         DockTestRows.setRows(view, workspace(1, a, b));
         laidOut();
         view.setSearchResults(found(2), 0);

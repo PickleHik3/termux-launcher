@@ -84,6 +84,6 @@ a bay, and a **pane** is one shell or app inside a window.
    - windows numbered 1, 2, 3 in the Dock row, since the row is already the windows of one
      Workspace;
    - Workspaces keep a terminal glyph plus their number, as Overview's titles show today.
-2. **Renaming "bay" in the code** (`Bays`, `BayPlacement`). ADR 0054 already made "window" the
-   user word and kept "bay" in the code, because `TilingWindow` means a pane there. My
-   recommendation: leave the code's word alone and change every user-visible "bay".
+2. **Renaming "bay" in the code**: answered 2026-12-12. The developer chose the full rename: the
+   code says window for a bay (`Windows`, `WindowPlacement`) and pane for what it called a window
+   (`TilingPane`, `PaneKind`); ADR 0054 is amended.

@@ -3,7 +3,7 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 /**
- * A tab group's tabs in the left of its window's titlebar ({@link TitleBar}). They shrink like a
+ * A tab group's tabs in the left of its pane's titlebar ({@link TitleBar}). They shrink like a
  * browser's: every tab shows its icon and name while they fit; past that the shown tab keeps its
  * name and the others shrink to icons; past even that the row scrolls, the shown tab kept whole.
  * Pure: the frame applies the answer and asks again whenever the width, the tabs or the shown one
@@ -25,7 +25,7 @@ final class TabStripLayout {
     /** What a touch lands on, for the cursor ({@link TilingTabStrip#partAt}). */
     static final int ON_NOTHING = 0;
     static final int ON_TAB = 1;
-    /** The part that picks the whole window up: the window pill, or a tab bar's free space. */
+    /** The part that picks the whole pane up: the pane pill, or a tab bar's free space. */
     static final int ON_GRIP = 2;
 
     /** The tabs in their room: each one's left and width (px, from the room's left), and whether it scrolls. */
@@ -81,7 +81,7 @@ final class TabStripLayout {
 
     /**
      * As {@link #tabs(float, int, int, float, float)}, the last tab of a group (more than one tab)
-     * widened by {@code trailingPx}: the window pill sits inside it, at its trailing end. The tabs
+     * widened by {@code trailingPx}: the pane pill sits inside it, at its trailing end. The tabs
      * of a group fill the room to its end, so the last tab's end is the room's end.
      */
     @NonNull

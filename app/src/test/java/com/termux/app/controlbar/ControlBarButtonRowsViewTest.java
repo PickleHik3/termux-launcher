@@ -16,7 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -53,8 +53,8 @@ public class ControlBarButtonRowsViewTest {
             @Override public void onPinnedApp(int index) { heard.add("app " + index); }
             @Override public void onBarHeld() { heard.add("bar held"); }
         });
-        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1)));
+        view.setRows(ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)));
         view.setForm(ControlBarForm.ONE_ROW);
         if (rows != null) view.setButtonRows(rows);
         view.setTyping(typing);

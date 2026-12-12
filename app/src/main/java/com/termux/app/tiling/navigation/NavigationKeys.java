@@ -1,7 +1,7 @@
 package com.termux.app.tiling.navigation;
 
 /**
- * Where a hardware key goes while navigation mode is on (#433; "windows take no input"): no window
+ * Where a hardware key goes while navigation mode is on (#433; "panes take no input"): no pane
  * takes it. Leader chords are asked before this and still run. A system key (Back, volume, media)
  * goes on as ever, so Back leaves the mode; a layer open over the page (the bar's search, the
  * palette) keeps its keys.

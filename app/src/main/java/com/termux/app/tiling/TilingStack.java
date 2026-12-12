@@ -17,22 +17,22 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's stack (spec "Windows and places", "Moving around"; ADR 0037): Home's pages,
- * then Workspaces 1…n, each window owned by one of them, and where focus is.
+ * The tiling desktop's stack (spec "Panes and places", "Moving around"; ADR 0037): Home's pages,
+ * then Workspaces 1…n, each pane owned by one of them, and where focus is.
  *
  * <p>The rules it keeps: exactly one empty Workspace waits at the end, so an empty Workspace
- * anywhere else goes at once and the ones below it take its number; a closed window hands focus
- * to the next window in its group, else the group to its right, else to its left; a Workspace
+ * anywhere else goes at once and the ones below it take its number; a closed pane hands focus
+ * to the next pane in its group, else the group to its right, else to its left; a Workspace
  * that goes while in front leaves the one that takes its number in front. A Home page holds only
- * Floats. Geometry is the layout policies': they report each window's area for the main icon and
+ * Floats. Geometry is the layout policies': they report each pane's area for the main icon and
  * keep their own state in {@link TilingWorkspace#layoutState()}.
  *
  * <p>Pure: no Android views. Not thread-safe; the UI thread owns it.
  */
 public final class TilingStack {
 
-    /** {@link #focusedWindowId()} when nothing is focused. */
-    public static final long NO_WINDOW = -1;
+    /** {@link #focusedPaneId()} when nothing is focused. */
+    public static final long NO_PANE = -1;
     /** A Home page's id before the launcher has named it ({@link #setHomePages}). */
     public static final int NO_PAGE_ID = -1;
 
@@ -49,12 +49,12 @@ public final class TilingStack {
     public static final int MAX_HOME_PAGES = 64;
     /** The most Workspaces a saved form may hold. */
     public static final int MAX_WORKSPACES = 256;
-    /** A stacked column holds one window over another, never more. */
+    /** A stacked column holds one pane over another, never more. */
     public static final int MAX_STACKED = 2;
 
     private final List<TilingWorkspace> workspaces = new ArrayList<>();
-    private final List<List<TilingWindow>> homeFloats = new ArrayList<>();
-    private final List<TilingWindow> homeFocus = new ArrayList<>();
+    private final List<List<TilingPane>> homeFloats = new ArrayList<>();
+    private final List<TilingPane> homeFocus = new ArrayList<>();
     /** Each Home page's own id (v1's page id), or {@link #NO_PAGE_ID} until one is known. */
     private final List<Integer> homePageIds = new ArrayList<>();
     private int homePage;
@@ -62,8 +62,8 @@ public final class TilingStack {
     private int current = -1;
     /**
      * The Workspaces the user left, the one left last first, by identity: numbers shift when a
-     * Workspace goes. Closing the front Workspace's last window lands on the first that still holds
-     * windows ({@link #normalize}).
+     * Workspace goes. Closing the front Workspace's last pane lands on the first that still holds
+     * panes ({@link #normalize}).
      */
     private final List<TilingWorkspace> visited = new ArrayList<>();
     private static final int MAX_VISITED = 32;
@@ -92,7 +92,7 @@ public final class TilingStack {
     @NonNull
     public static TilingStack firstStart(int homePageCount, @Nullable String shellDirectory) {
         TilingStack stack = new TilingStack(homePageCount);
-        stack.openIn(Place.workspace(1), WindowSpec.shell(shellDirectory), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell(shellDirectory), false);
         return stack;
     }
 
@@ -128,8 +128,8 @@ public final class TilingStack {
 
     /**
      * How many Workspaces the user can move between, the Display place counted among them: those
-     * holding windows. The empty one waiting at the end is not among them (a window opened into it
-     * makes it one) unless none holds windows: then it is Workspace 1, empty, with the add button.
+     * holding panes. The empty one waiting at the end is not among them (a pane opened into it
+     * makes it one) unless none holds panes: then it is Workspace 1, empty, with the add button.
      */
     public int reachableCount() {
         int beforeWaiting = workspaces.size() - 1;
@@ -191,8 +191,8 @@ public final class TilingStack {
     }
 
     /**
-     * Takes the Display place away; nothing closes: the window it holds goes, as an ordinary
-     * window, to the Workspace in front (with the place or Home in front, the one last in front;
+     * Takes the Display place away; nothing closes: the pane it holds goes, as an ordinary
+     * pane, to the Workspace in front (with the place or Home in front, the one last in front;
      * else Workspace 1), and the view goes with it when the place was in front. False when there
      * is none.
      */
@@ -212,10 +212,10 @@ public final class TilingStack {
         place.display = false;
         if (!place.isEmpty()) {
             if (home == null) home = workspaces.get(number == 1 ? 1 : 0);
-            for (TilingWindow window : new ArrayList<>(place.windows())) {
-                removeFrom(place, window);
-                window.fullScreen = false;
-                attachTo(home, window, window.floating, LAST);
+            for (TilingPane pane : new ArrayList<>(place.panes())) {
+                removeFrom(place, pane);
+                pane.fullScreen = false;
+                attachTo(home, pane, pane.floating, LAST);
             }
         }
         if (inFront && home != null) current = workspaces.indexOf(home);
@@ -223,50 +223,50 @@ public final class TilingStack {
         return true;
     }
 
-    /** The Display place's window (it holds one at most), or null when it is empty or there is none. */
+    /** The Display place's pane (it holds one at most), or null when it is empty or there is none. */
     @Nullable
-    public TilingWindow displayPlaceWindow() {
+    public TilingPane displayPlacePane() {
         TilingWorkspace place = workspace(displayPlaceNumber());
         if (place == null) return null;
-        for (TilingWindow window : place.windows()) return window;
+        for (TilingPane pane : place.panes()) return pane;
         return null;
     }
 
     /**
-     * Opens {@code spec} as the Display place's one window, filling it, and goes there. Only into an
-     * empty place: {@link #NO_WINDOW} when there is none or it holds a window already.
+     * Opens {@code spec} as the Display place's one pane, filling it, and goes there. Only into an
+     * empty place: {@link #NO_PANE} when there is none or it holds a pane already.
      */
-    public long openInDisplayPlace(@NonNull WindowSpec spec) {
+    public long openInDisplayPlace(@NonNull PaneSpec spec) {
         int number = displayPlaceNumber();
         TilingWorkspace place = workspace(number);
-        if (place == null || !place.isEmpty()) return NO_WINDOW;
-        TilingWindow window = new TilingWindow(nextId++, spec.kind, spec.name, spec.workingDirectory,
+        if (place == null || !place.isEmpty()) return NO_PANE;
+        TilingPane pane = new TilingPane(nextId++, spec.kind, spec.name, spec.workingDirectory,
             spec.appId);
-        attachTo(place, window, false, LAST);
+        attachTo(place, pane, false, LAST);
         setCurrent(number - 1);
         normalize();
-        return window.id();
+        return pane.id();
     }
 
     /**
-     * Moves window {@code id} into the empty Display place, as its one window; the place in front
-     * does not change. False when there is no empty place or no such window.
+     * Moves pane {@code id} into the empty Display place, as its one pane; the place in front
+     * does not change. False when there is no empty place or no such pane.
      */
     public boolean moveIntoDisplayPlace(long id) {
         TilingWorkspace place = workspace(displayPlaceNumber());
-        TilingWindow window = window(id);
-        if (place == null || window == null || !place.isEmpty()) return false;
-        detach(window);
-        window.minimised = false;
-        window.maximised = false;
-        window.fullScreen = false;
-        attachTo(place, window, false, LAST);
+        TilingPane pane = pane(id);
+        if (place == null || pane == null || !place.isEmpty()) return false;
+        detach(pane);
+        pane.minimised = false;
+        pane.maximised = false;
+        pane.fullScreen = false;
+        attachTo(place, pane, false, LAST);
         normalize();
         return true;
     }
 
     /**
-     * The last Workspace that holds a window (its number), or 0 when none does: how far the
+     * The last Workspace that holds a pane (its number), or 0 when none does: how far the
      * wallpaper may drift down the stack. An empty stack has nowhere to drift to.
      */
     public int lastOccupiedWorkspace() {
@@ -304,85 +304,85 @@ public final class TilingStack {
 
     /** The Floats on Home page {@code page}; empty for a page that does not exist. */
     @NonNull
-    public List<TilingWindow> homeFloats(int page) {
+    public List<TilingPane> homeFloats(int page) {
         if (page < 0 || page >= homeFloats.size()) return Collections.emptyList();
         return Collections.unmodifiableList(homeFloats.get(page));
     }
 
     /** Every pinned Float: Home page by Home page, then Workspace by Workspace. */
     @NonNull
-    public List<TilingWindow> pinnedFloats() {
-        List<TilingWindow> pinned = new ArrayList<>();
-        for (List<TilingWindow> page : homeFloats)
-            for (TilingWindow window : page) if (window.pinned) pinned.add(window);
+    public List<TilingPane> pinnedFloats() {
+        List<TilingPane> pinned = new ArrayList<>();
+        for (List<TilingPane> page : homeFloats)
+            for (TilingPane pane : page) if (pane.pinned) pinned.add(pane);
         for (TilingWorkspace workspace : workspaces)
-            for (TilingWindow window : workspace.floats) if (window.pinned) pinned.add(window);
+            for (TilingPane pane : workspace.floats) if (pane.pinned) pinned.add(pane);
         return pinned;
     }
 
     @Nullable
-    /** The highest window id handed out so far (ids only grow); 0 before any. */
-    public long newestWindowId() {
+    /** The highest pane id handed out so far (ids only grow); 0 before any. */
+    public long newestPaneId() {
         return nextId - 1;
     }
 
-    public TilingWindow window(long id) {
+    public TilingPane pane(long id) {
         for (TilingWorkspace workspace : workspaces)
-            for (TilingWindow window : workspace.windows()) if (window.id() == id) return window;
-        for (List<TilingWindow> page : homeFloats)
-            for (TilingWindow window : page) if (window.id() == id) return window;
+            for (TilingPane pane : workspace.panes()) if (pane.id() == id) return pane;
+        for (List<TilingPane> page : homeFloats)
+            for (TilingPane pane : page) if (pane.id() == id) return pane;
         return null;
     }
 
-    /** The place that owns window {@code id}, or null when there is no such window. */
+    /** The place that owns pane {@code id}, or null when there is no such pane. */
     @Nullable
     public Place placeOf(long id) {
         for (int i = 0; i < workspaces.size(); i++)
-            for (TilingWindow window : workspaces.get(i).windows())
-                if (window.id() == id) return Place.workspace(i + 1);
+            for (TilingPane pane : workspaces.get(i).panes())
+                if (pane.id() == id) return Place.workspace(i + 1);
         for (int i = 0; i < homeFloats.size(); i++)
-            for (TilingWindow window : homeFloats.get(i))
-                if (window.id() == id) return Place.home(i);
+            for (TilingPane pane : homeFloats.get(i))
+                if (pane.id() == id) return Place.home(i);
         return null;
     }
 
-    /** The focused window of the place in front, or {@link #NO_WINDOW}. */
-    public long focusedWindowId() {
-        TilingWindow focused = current < 0 ? homeFocus.get(homePage) : workspaces.get(current).focused;
-        return focused == null ? NO_WINDOW : focused.id();
+    /** The focused pane of the place in front, or {@link #NO_PANE}. */
+    public long focusedPaneId() {
+        TilingPane focused = current < 0 ? homeFocus.get(homePage) : workspaces.get(current).focused;
+        return focused == null ? NO_PANE : focused.id();
     }
 
     /**
-     * The kind of the window in front (the focused window of the place in front), or null when
+     * The kind of the pane in front (the focused pane of the place in front), or null when
      * that place has none. The control bar reads it to show a kind's own tools.
      */
     @Nullable
-    public WindowKind frontKind() {
-        long id = focusedWindowId();
-        TilingWindow window = id == NO_WINDOW ? null : window(id);
-        return window == null ? null : window.kind();
+    public PaneKind frontKind() {
+        long id = focusedPaneId();
+        TilingPane pane = id == NO_PANE ? null : pane(id);
+        return pane == null ? null : pane.kind();
     }
 
-    /** The first window of {@code kind}, Workspace by Workspace, then Home's Floats; or null. */
+    /** The first pane of {@code kind}, Workspace by Workspace, then Home's Floats; or null. */
     @Nullable
-    public TilingWindow firstOfKind(@NonNull WindowKind kind) {
+    public TilingPane firstOfKind(@NonNull PaneKind kind) {
         for (TilingWorkspace workspace : workspaces)
-            for (TilingWindow window : workspace.windows()) if (window.kind() == kind) return window;
-        for (List<TilingWindow> page : homeFloats)
-            for (TilingWindow window : page) if (window.kind() == kind) return window;
+            for (TilingPane pane : workspace.panes()) if (pane.kind() == kind) return pane;
+        for (List<TilingPane> page : homeFloats)
+            for (TilingPane pane : page) if (pane.kind() == kind) return pane;
         return null;
     }
 
     /**
-     * The display window Go to Display brings in front when there is no Display place: an X11
+     * The display pane Go to Display brings in front when there is no Display place: an X11
      * Display or a Linux app window, the one in the place visited last (the one in front first,
-     * its focused window first), else Home's Floats; {@link #NO_WINDOW} when no display is open.
+     * its focused pane first), else Home's Floats; {@link #NO_PANE} when no display is open.
      */
-    public long lastDisplayWindow() {
+    public long lastDisplayPane() {
         if (current < 0 && homePage >= 0 && homePage < homeFloats.size()) {
-            TilingWindow focused = homeFocus.get(homePage);
+            TilingPane focused = homeFocus.get(homePage);
             if (focused != null && showsDisplay(focused)) return focused.id();
-            for (TilingWindow window : homeFloats.get(homePage)) if (showsDisplay(window)) return window.id();
+            for (TilingPane pane : homeFloats.get(homePage)) if (showsDisplay(pane)) return pane.id();
         }
         List<TilingWorkspace> order = new ArrayList<>();
         if (current >= 0 && current < workspaces.size()) order.add(workspaces.get(current));
@@ -392,71 +392,71 @@ public final class TilingStack {
         for (TilingWorkspace workspace : workspaces) if (!order.contains(workspace)) order.add(workspace);
         for (TilingWorkspace workspace : order) {
             if (workspace.focused != null && showsDisplay(workspace.focused)) return workspace.focused.id();
-            for (TilingWindow window : workspace.windows()) if (showsDisplay(window)) return window.id();
+            for (TilingPane pane : workspace.panes()) if (showsDisplay(pane)) return pane.id();
         }
-        for (List<TilingWindow> page : homeFloats)
-            for (TilingWindow window : page) if (showsDisplay(window)) return window.id();
-        return NO_WINDOW;
+        for (List<TilingPane> page : homeFloats)
+            for (TilingPane pane : page) if (showsDisplay(pane)) return pane.id();
+        return NO_PANE;
     }
 
-    private static boolean showsDisplay(@NonNull TilingWindow window) {
-        return window.kind() == WindowKind.DISPLAY || window.kind() == WindowKind.LINUX_APP;
+    private static boolean showsDisplay(@NonNull TilingPane pane) {
+        return pane.kind() == PaneKind.DISPLAY || pane.kind() == PaneKind.LINUX_APP;
     }
 
     // ---- opening, closing, moving ----------------------------------------------------------------
 
     /**
-     * Opens a window in the Workspace in front, after its focused window, and focuses it. From
+     * Opens a pane in the Workspace in front, after its focused pane, and focuses it. From
      * Home it opens in the waiting Workspace and goes there.
      */
-    public long open(@NonNull WindowSpec spec) {
+    public long open(@NonNull PaneSpec spec) {
         if (current < 0) current = workspaces.size() - 1;
-        // The Display place holds its one window: another opened there starts a Workspace.
+        // The Display place holds its one pane: another opened there starts a Workspace.
         else if (workspaces.get(current).display) setCurrent(workspaces.size() - 1);
         return openIn(current(), spec, false);
     }
 
     /**
-     * Opens a window in the empty Workspace waiting at the end, which becomes a Workspace, and
+     * Opens a pane in the empty Workspace waiting at the end, which becomes a Workspace, and
      * goes there; from Home or from any Workspace alike (the Switcher's New Workspace).
      */
-    public long openInNewWorkspace(@NonNull WindowSpec spec) {
+    public long openInNewWorkspace(@NonNull PaneSpec spec) {
         setCurrent(workspaces.size() - 1);
         return openIn(current(), spec, false);
     }
 
     /**
-     * Opens a window in {@code place} without going there; it becomes that place's focused
-     * window. On a Workspace it tiles after the focused window unless {@code asFloat}; on a Home
+     * Opens a pane in {@code place} without going there; it becomes that place's focused
+     * pane. On a Workspace it tiles after the focused pane unless {@code asFloat}; on a Home
      * page it is always a Float. A Workspace past the end means the waiting one.
      */
-    public long openIn(@NonNull Place place, @NonNull WindowSpec spec, boolean asFloat) {
-        TilingWindow window = new TilingWindow(nextId++, spec.kind, spec.name, spec.workingDirectory,
+    public long openIn(@NonNull Place place, @NonNull PaneSpec spec, boolean asFloat) {
+        TilingPane pane = new TilingPane(nextId++, spec.kind, spec.name, spec.workingDirectory,
             spec.appId);
-        attach(window, place, asFloat, AFTER_FOCUSED);
+        attach(pane, place, asFloat, AFTER_FOCUSED);
         normalize();
-        return window.id();
+        return pane.id();
     }
 
-    /** Closes window {@code id}; focus falls to its neighbour. False when there is none. */
+    /** Closes pane {@code id}; focus falls to its neighbour. False when there is none. */
     public boolean close(long id) {
-        return close(id, NO_WINDOW);
+        return close(id, NO_PANE);
     }
 
     /**
-     * Closes window {@code id}. When it had its Workspace's focus and {@code landOn} is another
-     * window of that Workspace, focus goes there instead of to the neighbour: the window the bays
-     * name when a bay's last window goes ({@code Bays.landingAfterClose}).
+     * Closes pane {@code id}. When it had its Workspace's focus and {@code landOn} is another
+     * pane of that Workspace, focus goes there instead of to the neighbour: the pane the windows
+     * name when a window's last pane goes ({@code Windows.landingAfterClose}).
      */
     public boolean close(long id, long landOn) {
-        TilingWindow window = window(id);
-        if (window == null) return false;
+        TilingPane pane = pane(id);
+        if (pane == null) return false;
         Place at = placeOf(id);
-        TilingWindow land = landOn == NO_WINDOW || landOn == id ? null : window(landOn);
+        TilingPane land = landOn == NO_PANE || landOn == id ? null : pane(landOn);
         TilingWorkspace workspace = at == null || at.isHome() ? null : workspaces.get(at.workspaceNumber() - 1);
-        boolean hadFocus = workspace != null && workspace.focused == window;
-        detach(window);
-        if (hadFocus && land != null && !land.minimised && workspace.windows().contains(land)) {
+        boolean hadFocus = workspace != null && workspace.focused == pane;
+        detach(pane);
+        if (hadFocus && land != null && !land.minimised && workspace.panes().contains(land)) {
             focusIn(workspace, land);
         }
         normalize();
@@ -464,156 +464,156 @@ public final class TilingStack {
     }
 
     /**
-     * Moves window {@code id} to {@code place}: a tile goes last in a Workspace, a Float stays a
+     * Moves pane {@code id} to {@code place}: a tile goes last in a Workspace, a Float stays a
      * Float, and on a Home page it becomes one. The place in front does not change.
      */
-    public boolean moveWindow(long id, @NonNull Place place) {
-        TilingWindow window = window(id);
-        if (window == null || (!place.isHome() && isDisplayPlace(place.workspaceNumber()))) return false;
+    public boolean movePane(long id, @NonNull Place place) {
+        TilingPane pane = pane(id);
+        if (pane == null || (!place.isHome() && isDisplayPlace(place.workspaceNumber()))) return false;
         TilingWorkspace target = place.isHome() ? null : workspaceOrWaiting(place.workspaceNumber());
-        if (target != null && target.windows().contains(window)) return false;
-        detach(window);
-        window.minimised = false;
-        if (target != null) attachTo(target, window, window.floating, LAST);
-        else attach(window, place, true, LAST);
+        if (target != null && target.panes().contains(pane)) return false;
+        detach(pane);
+        pane.minimised = false;
+        if (target != null) attachTo(target, pane, pane.floating, LAST);
+        else attach(pane, place, true, LAST);
         normalize();
         return true;
     }
 
-    /** Makes window {@code id} a Float of its place, or tiles it last again. */
+    /** Makes pane {@code id} a Float of its place, or tiles it last again. */
     public boolean setFloat(long id, boolean floating) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || place.isHome() || window.floating == floating)
+        if (pane == null || place == null || place.isHome() || pane.floating == floating)
             return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        // The Display place's window fills it: it does not float.
+        // The Display place's pane fills it: it does not float.
         if (workspace.display) return false;
-        TilingWindow focused = workspace.focused;
-        removeFrom(workspace, window);
-        window.minimised = false;
-        window.maximised = false;
-        attachTo(workspace, window, floating, LAST);
-        if (focused != null && focused != window) focusIn(workspace, focused);
+        TilingPane focused = workspace.focused;
+        removeFrom(workspace, pane);
+        pane.minimised = false;
+        pane.maximised = false;
+        attachTo(workspace, pane, floating, LAST);
+        if (focused != null && focused != pane) focusIn(workspace, focused);
         return true;
     }
 
     /**
-     * Ends every window's full screen: a fresh start of the launcher (a home screen comes back with
+     * Ends every pane's full screen: a fresh start of the launcher (a home screen comes back with
      * its bar, round 4). True when one was full screen.
      */
     public boolean leaveAllFullScreen() {
         boolean any = false;
         for (TilingWorkspace workspace : workspaces) {
-            for (TilingWindow window : workspace.windows()) {
-                any |= window.fullScreen;
-                window.fullScreen = false;
+            for (TilingPane pane : workspace.panes()) {
+                any |= pane.fullScreen;
+                pane.fullScreen = false;
             }
         }
         return any;
     }
 
     /**
-     * Makes window {@code id} full screen on its Workspace (focusing it, and ending any other's), or
-     * ends it (#426). False on Home, for an unknown window or when nothing changed.
+     * Makes pane {@code id} full screen on its Workspace (focusing it, and ending any other's), or
+     * ends it (#426). False on Home, for an unknown pane or when nothing changed.
      */
     public boolean setFullScreen(long id, boolean fullScreen) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || place.isHome() || window.fullScreen == fullScreen)
+        if (pane == null || place == null || place.isHome() || pane.fullScreen == fullScreen)
             return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
         if (fullScreen) {
-            for (TilingWindow other : workspace.windows()) other.fullScreen = false;
-            focusIn(workspace, window);
+            for (TilingPane other : workspace.panes()) other.fullScreen = false;
+            focusIn(workspace, pane);
         }
-        window.fullScreen = fullScreen;
+        pane.fullScreen = fullScreen;
         return true;
     }
 
     /**
-     * Window {@code id} stands as a tile of its own at slot {@code index} of its Workspace's tile
+     * Pane {@code id} stands as a tile of its own at slot {@code index} of its Workspace's tile
      * order, counted once it has left its own (an index past the end is the last slot); the other
-     * tiles keep their order and focus stays where it was. A window sharing a tile (stacked or a
-     * tab) leaves it. False for a Float, a Home page's window, or when nothing changes.
+     * tiles keep their order and focus stays where it was. A pane sharing a tile (stacked or a
+     * tab) leaves it. False for a Float, a Home page's pane, or when nothing changes.
      */
     public boolean moveWithin(long id, int index) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || place.isHome() || window.floating) return false;
+        if (pane == null || place == null || place.isHome() || pane.floating) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int g = groupIndexOf(workspace, window);
+        int g = groupIndexOf(workspace, pane);
         TileGroup group = workspace.groups.get(g);
-        boolean alone = group.windows.size() == 1;
+        boolean alone = group.panes.size() == 1;
         int slots = alone ? workspace.groups.size() - 1 : workspace.groups.size();
         int at = Math.max(0, Math.min(index, slots));
         if (alone && at == g) return false;
-        TilingWindow focused = workspace.focused;
+        TilingPane focused = workspace.focused;
         if (alone) {
             workspace.groups.remove(g);
             workspace.groups.add(at, group);
         } else {
-            int was = group.windows.indexOf(window);
-            group.windows.remove(was);
-            if (group.active > was || group.active >= group.windows.size()) group.active--;
+            int was = group.panes.indexOf(pane);
+            group.panes.remove(was);
+            if (group.active > was || group.active >= group.panes.size()) group.active--;
             group.active = Math.max(0, group.active);
-            if (group.windows.size() == 1) group.mode = TileGroup.Mode.STACK;
-            workspace.groups.add(at, new TileGroup(window));
+            if (group.panes.size() == 1) group.mode = TileGroup.Mode.STACK;
+            workspace.groups.add(at, new TileGroup(pane));
         }
         if (focused != null) focusIn(workspace, focused);
         return true;
     }
 
     /**
-     * The window of Workspace {@code number} that is full screen: the flagged window, while it holds
+     * The pane of Workspace {@code number} that is full screen: the flagged pane, while it holds
      * focus; null when none is or the Workspace does not exist.
      */
     @Nullable
-    public TilingWindow fullScreenWindow(int number) {
+    public TilingPane fullScreenPane(int number) {
         if (number < 1 || number > workspaces.size()) return null;
         TilingWorkspace workspace = workspaces.get(number - 1);
-        TilingWindow focused = workspace.focused;
+        TilingPane focused = workspace.focused;
         return focused != null && focused.fullScreen ? focused : null;
     }
 
     /**
-     * Minimises window {@code id} or shows it again (#425). A minimised window keeps its place,
+     * Minimises pane {@code id} or shows it again (#425). A minimised pane keeps its place,
      * as a tile of its own (it leaves a stacked column first), a Float, or with its whole tab group:
      * a group minimises and comes back as one, its tabs, their order and the shown one kept. No
      * layout shows it and no sideways step lands on it; its Workspace's focus goes to the next
-     * shown window, staying on it when there is none. Its maximise ends. False when nothing changes.
+     * shown pane, staying on it when there is none. Its maximise ends. False when nothing changes.
      */
     public boolean setMinimised(long id, boolean minimised) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || window.minimised == minimised) return false;
-        // The Display place's window is the place: it is not put away.
+        if (pane == null || place == null || pane.minimised == minimised) return false;
+        // The Display place's pane is the place: it is not put away.
         if (minimised && !place.isHome() && isDisplayPlace(place.workspaceNumber())) return false;
         if (!minimised) {
-            window.minimised = false;
-            TileGroup tabs = tabGroupOf(place, window);
-            if (tabs != null) for (TilingWindow tab : tabs.windows) tab.minimised = false;
+            pane.minimised = false;
+            TileGroup tabs = tabGroupOf(place, pane);
+            if (tabs != null) for (TilingPane tab : tabs.panes) tab.minimised = false;
             return true;
         }
         if (place.isHome()) {
-            window.minimised = true;
-            window.maximised = false;
+            pane.minimised = true;
+            pane.maximised = false;
             return true;
         }
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int g = groupIndexOf(workspace, window);
-        TileGroup tabs = tabGroupOf(place, window);
-        if (tabs == null && g >= 0 && workspace.groups.get(g).windows.size() > 1) moveWithin(id, g + 1);
-        List<TilingWindow> before = units(workspace);
-        int at = before.indexOf(tabs != null ? tabs.active() : window);
-        List<TilingWindow> going = tabs != null ? tabs.windows : Collections.singletonList(window);
-        for (TilingWindow each : going) {
+        int g = groupIndexOf(workspace, pane);
+        TileGroup tabs = tabGroupOf(place, pane);
+        if (tabs == null && g >= 0 && workspace.groups.get(g).panes.size() > 1) moveWithin(id, g + 1);
+        List<TilingPane> before = units(workspace);
+        int at = before.indexOf(tabs != null ? tabs.active() : pane);
+        List<TilingPane> going = tabs != null ? tabs.panes : Collections.singletonList(pane);
+        for (TilingPane each : going) {
             each.minimised = true;
             each.maximised = false;
             each.fullScreen = false;
         }
         if (going.contains(workspace.focused)) {
-            List<TilingWindow> shown = units(workspace);
+            List<TilingPane> shown = units(workspace);
             if (!shown.isEmpty()) {
                 // The next shown unit after it, else the one before.
                 int next = at < 0 ? 0 : Math.min(at, shown.size() - 1);
@@ -624,45 +624,45 @@ public final class TilingStack {
     }
 
     /**
-     * Maximises tile {@code id} or puts it back (#425): while it is its Workspace's focused window
-     * it fills the Workspace's room. A Float, a minimised window or a Home page's has no maximise.
+     * Maximises tile {@code id} or puts it back (#425): while it is its Workspace's focused pane
+     * it fills the Workspace's room. A Float, a minimised pane or a Home page's has no maximise.
      * False when nothing changes.
      */
     public boolean setMaximised(long id, boolean maximised) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || window.maximised == maximised) return false;
-        if (maximised && (place.isHome() || window.floating || window.minimised)) return false;
-        window.maximised = maximised;
+        if (pane == null || place == null || pane.maximised == maximised) return false;
+        if (maximised && (place.isHome() || pane.floating || pane.minimised)) return false;
+        pane.maximised = maximised;
         return true;
     }
 
     /** Pins or unpins a Float, on a Workspace or a Home page: a pinned Float shows on every Workspace. */
     public boolean setPinned(long id, boolean pinned) {
-        TilingWindow window = window(id);
-        if (window == null || !window.floating) return false;
-        window.pinned = pinned;
+        TilingPane pane = pane(id);
+        if (pane == null || !pane.floating) return false;
+        pane.pinned = pinned;
         return true;
     }
 
     /**
-     * Where window {@code id} stands as a Float, in dp in its room ({@link FloatGeometry}); kept
-     * while it is a tile too. False when there is no such window.
+     * Where pane {@code id} stands as a Float, in dp in its room ({@link FloatGeometry}); kept
+     * while it is a tile too. False when there is no such pane.
      */
     public boolean setFloatBox(long id, @Nullable FloatGeometry.Box box) {
-        TilingWindow window = window(id);
-        if (window == null) return false;
-        window.floatBox = box;
+        TilingPane pane = pane(id);
+        if (pane == null) return false;
+        pane.floatBox = box;
         return true;
     }
 
-    /** Puts window {@code id} into {@code targetId}'s group as a tab, just after it. */
+    /** Puts pane {@code id} into {@code targetId}'s group as a tab, just after it. */
     public boolean joinTab(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.TABS, false);
     }
 
     /**
-     * Window {@code id} joins {@code targetId}'s tile as a tab just before it ({@code before}) or
+     * Pane {@code id} joins {@code targetId}'s tile as a tab just before it ({@code before}) or
      * just after it: a tab dropped at a header's insertion marker, or moved one place by a screen
      * reader within its own group.
      */
@@ -670,12 +670,12 @@ public final class TilingStack {
         return join(id, targetId, TileGroup.Mode.TABS, before);
     }
 
-    /** Stacks window {@code id} into {@code targetId}'s column, just below it. */
+    /** Stacks pane {@code id} into {@code targetId}'s column, just below it. */
     public boolean stack(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.STACK, false);
     }
 
-    /** Stacks window {@code id} into {@code targetId}'s column just above it, as {@link #stack} below (#433). */
+    /** Stacks pane {@code id} into {@code targetId}'s column just above it, as {@link #stack} below (#433). */
     public boolean stackAbove(long id, long targetId) {
         return join(id, targetId, TileGroup.Mode.STACK, true);
     }
@@ -683,16 +683,16 @@ public final class TilingStack {
     // ---- focus -----------------------------------------------------------------------------------
 
     /**
-     * Puts window {@code id}'s tile group {@code step} places along its Workspace's row (-1 left,
-     * 1 right), swapping with the group there. False for a Float, a window on Home, or the end.
+     * Puts pane {@code id}'s tile group {@code step} places along its Workspace's row (-1 left,
+     * 1 right), swapping with the group there. False for a Float, a pane on Home, or the end.
      */
     public boolean reorder(long id, int step) {
         Place place = placeOf(id);
-        TilingWindow window = window(id);
-        if (window == null || place == null || place.isHome() || window.floating
+        TilingPane pane = pane(id);
+        if (pane == null || place == null || place.isHome() || pane.floating
             || (step != -1 && step != 1)) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, window);
+        int at = groupIndexOf(workspace, pane);
         int to = at + step;
         if (at < 0 || to < 0 || to >= workspace.groups.size()) return false;
         Collections.swap(workspace.groups, at, to);
@@ -700,28 +700,28 @@ public final class TilingStack {
     }
 
     /**
-     * Leader+Shift+left or right (round 3, decision 7): window {@code id} stacked in a column with
-     * another joins the column on that side when that column has room for it (under its window
+     * Leader+Shift+left or right (round 3, decision 7): pane {@code id} stacked in a column with
+     * another joins the column on that side when that column has room for it (under its pane
      * going left, over it going right), else leaves its own as a column of its own on that side
      * ({@link #moveWithin}); any other tile (alone, or a tab group as one) swaps with the tile
-     * beside it ({@link #reorder}). False for a Float, a window on Home, or a swap past the end.
+     * beside it ({@link #reorder}). False for a Float, a pane on Home, or a swap past the end.
      */
     public boolean moveSideways(long id, int step) {
         Place place = placeOf(id);
-        TilingWindow window = window(id);
-        if (window == null || place == null || place.isHome() || window.floating
+        TilingPane pane = pane(id);
+        if (pane == null || place == null || place.isHome() || pane.floating
             || (step != -1 && step != 1)) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, window);
+        int at = groupIndexOf(workspace, pane);
         if (at < 0) return false;
         TileGroup group = workspace.groups.get(at);
-        if (group.mode == TileGroup.Mode.STACK && group.windows.size() > 1) {
+        if (group.mode == TileGroup.Mode.STACK && group.panes.size() > 1) {
             int to = at + step;
             TileGroup beside = to >= 0 && to < workspace.groups.size() ? workspace.groups.get(to) : null;
             if (beside != null && beside.mode == TileGroup.Mode.STACK
-                && beside.windows.size() < MAX_STACKED && !beside.active().minimised) {
-                return step < 0 ? stack(id, beside.windows.get(beside.windows.size() - 1).id())
-                    : stackAbove(id, beside.windows.get(0).id());
+                && beside.panes.size() < MAX_STACKED && !beside.active().minimised) {
+                return step < 0 ? stack(id, beside.panes.get(beside.panes.size() - 1).id())
+                    : stackAbove(id, beside.panes.get(0).id());
             }
             return moveWithin(id, step < 0 ? at : at + 1);
         }
@@ -732,26 +732,26 @@ public final class TilingStack {
     public boolean focusEnd(boolean last) {
         if (current < 0) return false;
         TilingWorkspace workspace = workspaces.get(current);
-        List<TilingWindow> units = new ArrayList<>();
+        List<TilingPane> units = new ArrayList<>();
         for (TileGroup group : workspace.groups) if (!group.active().minimised) units.add(group.active());
         if (units.isEmpty()) return false;
-        TilingWindow target = units.get(last ? units.size() - 1 : 0);
+        TilingPane target = units.get(last ? units.size() - 1 : 0);
         if (workspace.focused == target) return false;
         focusIn(workspace, target);
         return true;
     }
 
     /**
-     * Puts window {@code id} in the tab group of its neighbour in the row: the group before it,
-     * else the one after. A column of stacked windows is not turned into tabs, so it is passed
-     * over. False for a Float, a window on Home, or a Workspace with no group to join.
+     * Puts pane {@code id} in the tab group of its neighbour in the row: the group before it,
+     * else the one after. A column of stacked panes is not turned into tabs, so it is passed
+     * over. False for a Float, a pane on Home, or a Workspace with no group to join.
      */
     public boolean tabWithNeighbour(long id) {
         Place place = placeOf(id);
-        TilingWindow window = window(id);
-        if (window == null || place == null || place.isHome() || window.floating) return false;
+        TilingPane pane = pane(id);
+        if (pane == null || place == null || place.isHome() || pane.floating) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, window);
+        int at = groupIndexOf(workspace, pane);
         if (at < 0) return false;
         int next = tabbable(workspace, at - 1) ? at - 1 : tabbable(workspace, at + 1) ? at + 1 : -1;
         if (next < 0) return false;
@@ -761,25 +761,25 @@ public final class TilingStack {
     private static boolean tabbable(@NonNull TilingWorkspace workspace, int index) {
         if (index < 0 || index >= workspace.groups.size()) return false;
         TileGroup group = workspace.groups.get(index);
-        return group.windows.size() < 2 || group.mode == TileGroup.Mode.TABS;
+        return group.panes.size() < 2 || group.mode == TileGroup.Mode.TABS;
     }
 
     /**
-     * The tab group key: a window in a tab group leaves it as a tile of its own just after, any
+     * The tab group key: a pane in a tab group leaves it as a tile of its own just after, any
      * other joins its neighbour's tabs ({@link #tabWithNeighbour}). False when nothing changes.
      */
     public boolean toggleTab(long id) {
         Place place = placeOf(id);
-        TilingWindow window = window(id);
-        if (window == null || place == null || place.isHome() || window.floating) return false;
+        TilingPane pane = pane(id);
+        if (pane == null || place == null || place.isHome() || pane.floating) return false;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int at = groupIndexOf(workspace, window);
-        if (at >= 0 && workspace.groups.get(at).windows.size() > 1
+        int at = groupIndexOf(workspace, pane);
+        if (at >= 0 && workspace.groups.get(at).panes.size() > 1
             && workspace.groups.get(at).mode == TileGroup.Mode.TABS) return moveWithin(id, at + 1);
         return tabWithNeighbour(id);
     }
 
-    /** Goes to {@code place}, landing on the window it last had focused. */
+    /** Goes to {@code place}, landing on the pane it last had focused. */
     public boolean goTo(@NonNull Place place) {
         if (place.isHome()) {
             if (place.homePage() >= homeFloats.size()) return false;
@@ -787,40 +787,40 @@ public final class TilingStack {
             setCurrent(-1);
             return true;
         }
-        // The empty Workspace waiting at the end is not a place to go to; opening a window there starts it.
+        // The empty Workspace waiting at the end is not a place to go to; opening a pane there starts it.
         if (place.workspaceNumber() > reachableCount()) return false;
         setCurrent(place.workspaceNumber() - 1);
         return true;
     }
 
-    /** Focuses window {@code id} and goes to its place. */
-    public boolean focusWindow(long id) {
-        TilingWindow window = window(id);
+    /** Focuses pane {@code id} and goes to its place. */
+    public boolean focusPane(long id) {
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null) return false;
+        if (pane == null || place == null) return false;
         goTo(place);
-        // A minimised window is shown again by going to it (a tap on its mark); a minimised tab
+        // A minimised pane is shown again by going to it (a tap on its mark); a minimised tab
         // group comes back whole, with the tab it showed.
-        TileGroup tabs = window.minimised ? tabGroupOf(place, window) : null;
+        TileGroup tabs = pane.minimised ? tabGroupOf(place, pane) : null;
         if (tabs != null) {
-            for (TilingWindow tab : tabs.windows) tab.minimised = false;
-            window = tabs.active();
+            for (TilingPane tab : tabs.panes) tab.minimised = false;
+            pane = tabs.active();
         }
-        window.minimised = false;
-        if (place.isHome()) homeFocus.set(place.homePage(), window);
-        else focusIn(workspaces.get(current), window);
+        pane.minimised = false;
+        if (place.isHome()) homeFocus.set(place.homePage(), pane);
+        else focusIn(workspaces.get(current), pane);
         return true;
     }
 
-    /** {@code window}'s tab group when it is one of two or more tabs on a Workspace; null otherwise. */
+    /** {@code pane}'s tab group when it is one of two or more tabs on a Workspace; null otherwise. */
     @Nullable
-    private TileGroup tabGroupOf(@NonNull Place place, @NonNull TilingWindow window) {
-        if (place.isHome() || window.floating) return null;
+    private TileGroup tabGroupOf(@NonNull Place place, @NonNull TilingPane pane) {
+        if (place.isHome() || pane.floating) return null;
         TilingWorkspace workspace = workspaces.get(place.workspaceNumber() - 1);
-        int g = groupIndexOf(workspace, window);
+        int g = groupIndexOf(workspace, pane);
         if (g < 0) return null;
         TileGroup group = workspace.groups.get(g);
-        return group.mode == TileGroup.Mode.TABS && group.windows.size() > 1 ? group : null;
+        return group.mode == TileGroup.Mode.TABS && group.panes.size() > 1 ? group : null;
     }
 
     /**
@@ -856,22 +856,22 @@ public final class TilingStack {
         return !target.equals(current()) && goTo(target);
     }
 
-    /** One step left: the window before in the Workspace, or the Home page before. */
+    /** One step left: the pane before in the Workspace, or the Home page before. */
     public boolean focusLeft() {
         return sideways(-1);
     }
 
-    /** One step right: the window after in the Workspace, or the Home page after. */
+    /** One step right: the pane after in the Workspace, or the Home page after. */
     public boolean focusRight() {
         return sideways(1);
     }
 
-    /** One step up: the window above in a stacked column, else the place above. */
+    /** One step up: the pane above in a stacked column, else the place above. */
     public boolean focusUp() {
         return vertical(-1);
     }
 
-    /** One step down: the window below in a stacked column, else the place below. */
+    /** One step down: the pane below in a stacked column, else the place below. */
     public boolean focusDown() {
         return vertical(1);
     }
@@ -880,8 +880,8 @@ public final class TilingStack {
 
     /**
      * Moves Workspace {@code from} to number {@code to}; those between shift one step toward the
-     * gap. Only Workspaces holding windows move: the waiting one stays last and nothing goes after
-     * it. Everything a Workspace owns (windows, name, saved id, layout, Auto tile, focus) travels
+     * gap. Only Workspaces holding panes move: the waiting one stays last and nothing goes after
+     * it. Everything a Workspace owns (panes, name, saved id, layout, Auto tile, focus) travels
      * with it; its number follows its place. The place in front stays the same Workspace (or Home).
      * Undo is {@code moveWorkspace(to, from)}. False, with nothing changed, for a number out of
      * range, the waiting Workspace, or {@code from == to}.
@@ -935,34 +935,34 @@ public final class TilingStack {
         return true;
     }
 
-    /** The area the layout gave window {@code id}; the biggest window is its Workspace's main one. */
+    /** The area the layout gave pane {@code id}; the biggest pane is its Workspace's main one. */
     public boolean reportArea(long id, long area) {
-        TilingWindow window = window(id);
-        if (window == null) return false;
-        window.area = Math.max(0, area);
+        TilingPane pane = pane(id);
+        if (pane == null) return false;
+        pane.area = Math.max(0, area);
         return true;
     }
 
     /** A shell's working directory as it changes; restored with it. */
     public boolean setWorkingDirectory(long id, @Nullable String directory) {
-        TilingWindow window = window(id);
-        if (window == null || window.kind() != WindowKind.SHELL) return false;
-        window.workingDirectory = directory;
+        TilingPane pane = pane(id);
+        if (pane == null || pane.kind() != PaneKind.SHELL) return false;
+        pane.workingDirectory = directory;
         return true;
     }
 
-    /** Sets a Linux window's app id, learnt after it opened; false for another kind or no window. */
+    /** Sets a Linux window's app id, learnt after it opened; false for another kind or no pane. */
     public boolean setAppId(long id, @Nullable String appId) {
-        TilingWindow window = window(id);
-        if (window == null || window.kind() != WindowKind.LINUX_APP) return false;
-        window.appId = appId;
+        TilingPane pane = pane(id);
+        if (pane == null || pane.kind() != PaneKind.LINUX_APP) return false;
+        pane.appId = appId;
         return true;
     }
 
-    public boolean renameWindow(long id, @Nullable String name) {
-        TilingWindow window = window(id);
-        if (window == null) return false;
-        window.name = name;
+    public boolean renamePane(long id, @Nullable String name) {
+        TilingPane pane = pane(id);
+        if (pane == null) return false;
+        pane.name = name;
         return true;
     }
 
@@ -974,22 +974,22 @@ public final class TilingStack {
             homeFocus.add(null);
             homePageIds.add(NO_PAGE_ID);
         }
-        List<TilingWindow> orphans = new ArrayList<>();
-        TilingWindow shownFocus = null;
-        TilingWindow anyFocus = null;
+        List<TilingPane> orphans = new ArrayList<>();
+        TilingPane shownFocus = null;
+        TilingPane anyFocus = null;
         while (homeFloats.size() > count) {
             int page = homeFloats.size() - 1;
             orphans.addAll(0, homeFloats.remove(page));
             homePageIds.remove(page);
-            TilingWindow focused = homeFocus.remove(page);
+            TilingPane focused = homeFocus.remove(page);
             if (focused != null) {
                 if (anyFocus == null) anyFocus = focused;
                 if (current < 0 && homePage == page) shownFocus = focused;
             }
         }
-        for (TilingWindow window : orphans) {
-            if (count > 0) homeFloats.get(count - 1).add(window);
-            else attachTo(workspaces.get(workspaces.size() - 1), window, true, LAST);
+        for (TilingPane pane : orphans) {
+            if (count > 0) homeFloats.get(count - 1).add(pane);
+            else attachTo(workspaces.get(workspaces.size() - 1), pane, true, LAST);
         }
         if (count > 0) {
             // A focused Float that moves keeps focus: always when its page was in front, else
@@ -1034,21 +1034,21 @@ public final class TilingStack {
                 used[i] = true;
             }
         }
-        List<List<TilingWindow>> pages = new ArrayList<>();
-        List<TilingWindow> focus = new ArrayList<>();
+        List<List<TilingPane>> pages = new ArrayList<>();
+        List<TilingPane> focus = new ArrayList<>();
         int front = -1;
         for (int i = 0; i < ids.size(); i++) {
             pages.add(from[i] >= 0 ? homeFloats.get(from[i]) : new ArrayList<>());
             focus.add(from[i] >= 0 ? homeFocus.get(from[i]) : null);
             if (from[i] >= 0 && from[i] == homePage) front = i;
         }
-        List<TilingWindow> orphans = new ArrayList<>();
-        TilingWindow shownFocus = null;
-        TilingWindow anyFocus = null;
+        List<TilingPane> orphans = new ArrayList<>();
+        TilingPane shownFocus = null;
+        TilingPane anyFocus = null;
         for (int j = 0; j < oldCount; j++) {
             if (used[j]) continue;
             orphans.addAll(homeFloats.get(j));
-            TilingWindow focused = homeFocus.get(j);
+            TilingPane focused = homeFocus.get(j);
             if (focused != null) {
                 if (anyFocus == null) anyFocus = focused;
                 if (current < 0 && homePage == j) shownFocus = focused;
@@ -1088,9 +1088,9 @@ public final class TilingStack {
             JSONArray pages = new JSONArray();
             for (int i = 0; i < homeFloats.size(); i++) {
                 JSONObject page = new JSONObject();
-                page.put("floats", windowsJson(homeFloats.get(i)));
+                page.put("floats", panesJson(homeFloats.get(i)));
                 if (homePageIds.get(i) != NO_PAGE_ID) page.put("id", homePageIds.get(i).intValue());
-                TilingWindow focused = homeFocus.get(i);
+                TilingPane focused = homeFocus.get(i);
                 if (focused != null) page.put("focused", focused.id());
                 pages.put(page);
             }
@@ -1102,7 +1102,7 @@ public final class TilingStack {
     }
 
     /**
-     * Reads a saved form back. Windows it cannot read (an unknown kind, a repeated id) are left
+     * Reads a saved form back. Panes it cannot read (an unknown kind, a repeated id) are left
      * out, and the stack's rules are applied again.
      */
     @NonNull
@@ -1127,9 +1127,9 @@ public final class TilingStack {
             for (int i = 0; pages != null && i < pages.length() && i < stack.homeFloats.size(); i++) {
                 JSONObject page = pages.optJSONObject(i);
                 if (page == null) continue;
-                stack.homeFloats.get(i).addAll(readWindows(page.optJSONArray("floats"), seen, true,
+                stack.homeFloats.get(i).addAll(readPanes(page.optJSONArray("floats"), seen, true,
                     savedId -> savedId, new HashMap<>()));
-                stack.homeFocus.set(i, findIn(stack.homeFloats.get(i), page.optLong("focused", NO_WINDOW)));
+                stack.homeFocus.set(i, findIn(stack.homeFloats.get(i), page.optLong("focused", NO_PANE)));
                 stack.homePageIds.set(i, page.optInt("id", NO_PAGE_ID));
             }
             for (long id : seen) maxId = Math.max(maxId, id);
@@ -1157,7 +1157,7 @@ public final class TilingStack {
 
     /**
      * Workspace {@code number} in the saved form (#431): its name, layout and layout state, tile
-     * groups, Floats and focus, its windows under their ids here. Null for no such Workspace and
+     * groups, Floats and focus, its panes under their ids here. Null for no such Workspace and
      * for an empty one.
      */
     @Nullable
@@ -1173,10 +1173,10 @@ public final class TilingStack {
 
     /**
      * Adds a Workspace read from {@link #workspaceToJson}'s form as the last one before the
-     * waiting Workspace, each window under a new id; the place in front stays. The layout state
+     * waiting Workspace, each pane under a new id; the place in front stays. The layout state
      * is kept as given, naming the saved ids: the caller renumbers it. Returns each saved id to
      * its new one in the saved order, tiles before Floats; empty, with nothing added, when no
-     * window could be read.
+     * pane could be read.
      */
     @NonNull
     public Map<Long, Long> addWorkspace(@NonNull JSONObject json) {
@@ -1234,12 +1234,12 @@ public final class TilingStack {
         workspaces.addAll(kept);
         for (int i = 0; i < workspaces.size(); i++) workspaces.get(i).number = i + 1;
         for (TilingWorkspace workspace : workspaces) {
-            // At most the focused window is full screen.
-            for (TilingWindow window : workspace.windows()) {
-                if (window != workspace.focused) window.fullScreen = false;
+            // At most the focused pane is full screen.
+            for (TilingPane pane : workspace.panes()) {
+                if (pane != workspace.focused) pane.fullScreen = false;
             }
         }
-        for (List<TilingWindow> page : homeFloats) for (TilingWindow window : page) window.fullScreen = false;
+        for (List<TilingPane> page : homeFloats) for (TilingPane pane : page) pane.fullScreen = false;
         visited.retainAll(workspaces);
         if (current >= 0 || homeFloats.isEmpty()) {
             int index = workspaces.indexOf(front);
@@ -1249,7 +1249,7 @@ public final class TilingStack {
 
     /**
      * Where the view lands when the Workspace in front is gone: the one visited last that still
-     * holds windows, else the nearest above, else the nearest below; Workspace 1 when none does.
+     * holds panes, else the nearest above, else the nearest below; Workspace 1 when none does.
      * {@code old} is the stack as it stood, {@code frontIndex} the front's place in it.
      */
     private int landingAfterFront(@NonNull List<TilingWorkspace> old, int frontIndex) {
@@ -1265,97 +1265,97 @@ public final class TilingStack {
             int at = workspaces.indexOf(old.get(i));
             if (at >= 0 && !old.get(i).isEmpty()) return at;
         }
-        // No window anywhere: Workspace 1 with its add button, never the Display place.
+        // No pane anywhere: Workspace 1 with its add button, never the Display place.
         return workspaceOneNumber() - 1;
     }
 
     @NonNull
     private TilingWorkspace workspaceOrWaiting(int number) {
         TilingWorkspace workspace = workspace(number);
-        // Only openInDisplayPlace puts a window in the Display place: others go to the waiting Workspace.
+        // Only openInDisplayPlace puts a pane in the Display place: others go to the waiting Workspace.
         return workspace != null && !workspace.display ? workspace : workspaces.get(workspaces.size() - 1);
     }
 
-    /** Where {@link #attachTo} puts a tile: last, or just after the focused window's tile. */
+    /** Where {@link #attachTo} puts a tile: last, or just after the focused pane's tile. */
     private static final int LAST = 0;
     private static final int AFTER_FOCUSED = 1;
 
-    private void attach(@NonNull TilingWindow window, @NonNull Place place, boolean asFloat,
+    private void attach(@NonNull TilingPane pane, @NonNull Place place, boolean asFloat,
                         int where) {
         if (place.isHome() && place.homePage() < homeFloats.size()) {
-            window.floating = true;
-            window.pinned = false;
-            homeFloats.get(place.homePage()).add(window);
-            homeFocus.set(place.homePage(), window);
+            pane.floating = true;
+            pane.pinned = false;
+            homeFloats.get(place.homePage()).add(pane);
+            homeFocus.set(place.homePage(), pane);
             return;
         }
         int number = place.isHome() ? workspaces.size() : place.workspaceNumber();
-        attachTo(workspaceOrWaiting(number), window, asFloat, where);
+        attachTo(workspaceOrWaiting(number), pane, asFloat, where);
     }
 
-    /** Adds a window to {@code workspace} and makes it that Workspace's focused window. */
-    private void attachTo(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window,
+    /** Adds a pane to {@code workspace} and makes it that Workspace's focused pane. */
+    private void attachTo(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane,
                           boolean asFloat, int where) {
-        window.floating = asFloat;
-        if (!asFloat) window.pinned = false;
+        pane.floating = asFloat;
+        if (!asFloat) pane.pinned = false;
         if (asFloat) {
-            workspace.floats.add(window);
+            workspace.floats.add(pane);
         } else {
             int at = workspace.groups.size();
             if (where != LAST && workspace.focused != null && !workspace.focused.floating) {
                 int focusedGroup = groupIndexOf(workspace, workspace.focused);
                 if (focusedGroup >= 0) at = focusedGroup + 1;
             }
-            workspace.groups.add(at, new TileGroup(window));
+            workspace.groups.add(at, new TileGroup(pane));
         }
-        focusIn(workspace, window);
+        focusIn(workspace, pane);
     }
 
-    /** Takes a window out of wherever it is, handing its place's focus to a neighbour. */
-    private void detach(@NonNull TilingWindow window) {
+    /** Takes a pane out of wherever it is, handing its place's focus to a neighbour. */
+    private void detach(@NonNull TilingPane pane) {
         for (int i = 0; i < homeFloats.size(); i++) {
-            List<TilingWindow> page = homeFloats.get(i);
-            int index = page.indexOf(window);
+            List<TilingPane> page = homeFloats.get(i);
+            int index = page.indexOf(pane);
             if (index < 0) continue;
             page.remove(index);
-            if (homeFocus.get(i) == window)
+            if (homeFocus.get(i) == pane)
                 homeFocus.set(i, page.isEmpty() ? null : page.get(Math.min(index, page.size() - 1)));
             return;
         }
         for (TilingWorkspace workspace : workspaces) {
-            if (workspace.windows().contains(window)) {
-                removeFrom(workspace, window);
+            if (workspace.panes().contains(pane)) {
+                removeFrom(workspace, pane);
                 return;
             }
         }
     }
 
-    /** Removes a window from a Workspace; if it had focus, focus goes to its neighbour. */
-    private void removeFrom(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
-        boolean hadFocus = workspace.focused == window;
-        int unit = unitIndexOf(workspace, window);
-        TilingWindow next = null;
-        int floatIndex = workspace.floats.indexOf(window);
+    /** Removes a pane from a Workspace; if it had focus, focus goes to its neighbour. */
+    private void removeFrom(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
+        boolean hadFocus = workspace.focused == pane;
+        int unit = unitIndexOf(workspace, pane);
+        TilingPane next = null;
+        int floatIndex = workspace.floats.indexOf(pane);
         if (floatIndex >= 0) {
             workspace.floats.remove(floatIndex);
         } else {
-            int g = groupIndexOf(workspace, window);
+            int g = groupIndexOf(workspace, pane);
             TileGroup group = workspace.groups.get(g);
-            int index = group.windows.indexOf(window);
-            group.windows.remove(index);
-            if (group.windows.isEmpty()) {
+            int index = group.panes.indexOf(pane);
+            group.panes.remove(index);
+            if (group.panes.isEmpty()) {
                 workspace.groups.remove(g);
             } else {
-                if (group.active > index || group.active >= group.windows.size()) group.active--;
+                if (group.active > index || group.active >= group.panes.size()) group.active--;
                 group.active = Math.max(0, group.active);
-                if (group.windows.size() == 1) group.mode = TileGroup.Mode.STACK;
-                next = group.windows.get(Math.min(index, group.windows.size() - 1));
+                if (group.panes.size() == 1) group.mode = TileGroup.Mode.STACK;
+                next = group.panes.get(Math.min(index, group.panes.size() - 1));
             }
         }
-        window.pinned = window.pinned && window.floating;
+        pane.pinned = pane.pinned && pane.floating;
         if (!hadFocus) return;
         if (next == null) {
-            List<TilingWindow> unitsAfter = units(workspace);
+            List<TilingPane> unitsAfter = units(workspace);
             if (!unitsAfter.isEmpty() && unit >= 0)
                 next = unitsAfter.get(Math.min(unit, unitsAfter.size() - 1));
             else if (!unitsAfter.isEmpty()) next = unitsAfter.get(0);
@@ -1364,7 +1364,7 @@ public final class TilingStack {
         if (next != null) focusIn(workspace, next);
     }
 
-    /** Told of each window that joins another's group, for the desktop's log (diag: auto-tabbing). */
+    /** Told of each pane that joins another's group, for the desktop's log (diag: auto-tabbing). */
     public interface JoinLog {
         void joined(long id, long targetId, @NonNull String mode);
     }
@@ -1374,56 +1374,56 @@ public final class TilingStack {
 
     private boolean join(long id, long targetId, @NonNull TileGroup.Mode mode, boolean before) {
         if (id == targetId) return false;
-        TilingWindow window = window(id);
-        TilingWindow target = window(targetId);
+        TilingPane pane = pane(id);
+        TilingPane target = pane(targetId);
         Place targetPlace = placeOf(targetId);
-        if (window == null || target == null || targetPlace == null || targetPlace.isHome()
+        if (pane == null || target == null || targetPlace == null || targetPlace.isHome()
             || target.floating || target.minimised) return false;
         TilingWorkspace workspace = workspaces.get(targetPlace.workspaceNumber() - 1);
-        // The Display place holds one window: nothing joins it.
+        // The Display place holds one pane: nothing joins it.
         if (workspace.display) return false;
         TileGroup group = workspace.groups.get(groupIndexOf(workspace, target));
-        int joined = group.windows.size() + (group.windows.contains(window) ? 0 : 1);
+        int joined = group.panes.size() + (group.panes.contains(pane) ? 0 : 1);
         if (mode == TileGroup.Mode.STACK && joined > MAX_STACKED) return false;
         Place from = placeOf(id);
         TilingWorkspace source = from == null || from.isHome() ? null : workspaces.get(from.workspaceNumber() - 1);
-        boolean wasFocused = source != null && source.focused == window;
+        boolean wasFocused = source != null && source.focused == pane;
         // A tab that joins the group in focus is shown, so focus follows it.
-        boolean groupHadFocus = workspace.focused != null && group.windows.contains(workspace.focused);
-        detach(window);
-        window.floating = false;
-        window.pinned = false;
-        window.minimised = false;
-        group.windows.add(group.windows.indexOf(target) + (before ? 0 : 1), window);
+        boolean groupHadFocus = workspace.focused != null && group.panes.contains(workspace.focused);
+        detach(pane);
+        pane.floating = false;
+        pane.pinned = false;
+        pane.minimised = false;
+        group.panes.add(group.panes.indexOf(target) + (before ? 0 : 1), pane);
         group.mode = mode;
         if (wasFocused || workspace.focused == null
-            || (mode == TileGroup.Mode.TABS && groupHadFocus)) focusIn(workspace, window);
-        else if (mode == TileGroup.Mode.TABS) group.active = group.windows.indexOf(window);
+            || (mode == TileGroup.Mode.TABS && groupHadFocus)) focusIn(workspace, pane);
+        else if (mode == TileGroup.Mode.TABS) group.active = group.panes.indexOf(pane);
         normalize();
         if (joinLog != null) joinLog.joined(id, targetId, mode.key);
         return true;
     }
 
     /**
-     * Focuses window {@code id} within its own Workspace, its tab shown, without going there: the
-     * place in front stays. False on Home or for no such window.
+     * Focuses pane {@code id} within its own Workspace, its tab shown, without going there: the
+     * place in front stays. False on Home or for no such pane.
      */
     public boolean focusInWorkspace(long id) {
-        TilingWindow window = window(id);
+        TilingPane pane = pane(id);
         Place place = placeOf(id);
-        if (window == null || place == null || place.isHome()) return false;
-        focusIn(workspaces.get(place.workspaceNumber() - 1), window);
+        if (pane == null || place == null || place.isHome()) return false;
+        focusIn(workspaces.get(place.workspaceNumber() - 1), pane);
         return true;
     }
 
-    private static void focusIn(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
-        // Full screen belongs to the window in focus: focus moving on ends it.
-        if (workspace.focused != null && workspace.focused != window) workspace.focused.fullScreen = false;
-        workspace.focused = window;
-        int g = groupIndexOf(workspace, window);
+    private static void focusIn(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
+        // Full screen belongs to the pane in focus: focus moving on ends it.
+        if (workspace.focused != null && workspace.focused != pane) workspace.focused.fullScreen = false;
+        workspace.focused = pane;
+        int g = groupIndexOf(workspace, pane);
         if (g >= 0) {
             TileGroup group = workspace.groups.get(g);
-            group.active = group.windows.indexOf(window);
+            group.active = group.panes.indexOf(pane);
         }
     }
 
@@ -1447,7 +1447,7 @@ public final class TilingStack {
             return true;
         }
         TilingWorkspace workspace = workspaces.get(current);
-        List<TilingWindow> units = units(workspace);
+        List<TilingPane> units = units(workspace);
         if (units.isEmpty()) return false;
         int at = workspace.focused == null ? -1 : shownUnitIndexOf(workspace, units, workspace.focused);
         int next = at < 0 ? (step > 0 ? 0 : units.size() - 1) : at + step;
@@ -1459,15 +1459,15 @@ public final class TilingStack {
     private boolean vertical(int step) {
         if (current >= 0) {
             TilingWorkspace workspace = workspaces.get(current);
-            TilingWindow focused = workspace.focused;
+            TilingPane focused = workspace.focused;
             int g = focused == null ? -1 : groupIndexOf(workspace, focused);
-            // A stacked column's other window, or a tab group's next tab (leader+Up/Down): the
-            // other window in this tile; past the first or last, the place above or below.
+            // A stacked column's other pane, or a tab group's next tab (leader+Up/Down): the
+            // other pane in this tile; past the first or last, the place above or below.
             if (g >= 0) {
                 TileGroup group = workspace.groups.get(g);
-                int index = group.windows.indexOf(focused) + step;
-                if (index >= 0 && index < group.windows.size()) {
-                    focusIn(workspace, group.windows.get(index));
+                int index = group.panes.indexOf(focused) + step;
+                if (index >= 0 && index < group.panes.size()) {
+                    focusIn(workspace, group.panes.get(index));
                     return true;
                 }
             }
@@ -1480,40 +1480,40 @@ public final class TilingStack {
     }
 
     /**
-     * What a sideways step walks: each tile group (landing on its active window), then each Float;
-     * minimised windows are not walked.
+     * What a sideways step walks: each tile group (landing on its active pane), then each Float;
+     * minimised panes are not walked.
      */
     @NonNull
-    private static List<TilingWindow> units(@NonNull TilingWorkspace workspace) {
-        List<TilingWindow> units = new ArrayList<>();
+    private static List<TilingPane> units(@NonNull TilingWorkspace workspace) {
+        List<TilingPane> units = new ArrayList<>();
         for (TileGroup group : workspace.groups) if (!group.active().minimised) units.add(group.active());
-        for (TilingWindow window : workspace.floats) if (!window.minimised) units.add(window);
+        for (TilingPane pane : workspace.floats) if (!pane.minimised) units.add(pane);
         return units;
     }
 
-    /** Where {@code window} stands among the walked {@code units}: its group's, or -1 when it is not walked. */
-    private static int shownUnitIndexOf(@NonNull TilingWorkspace workspace, @NonNull List<TilingWindow> units,
-                                        @NonNull TilingWindow window) {
-        int g = groupIndexOf(workspace, window);
-        return units.indexOf(g >= 0 ? workspace.groups.get(g).active() : window);
+    /** Where {@code pane} stands among the walked {@code units}: its group's, or -1 when it is not walked. */
+    private static int shownUnitIndexOf(@NonNull TilingWorkspace workspace, @NonNull List<TilingPane> units,
+                                        @NonNull TilingPane pane) {
+        int g = groupIndexOf(workspace, pane);
+        return units.indexOf(g >= 0 ? workspace.groups.get(g).active() : pane);
     }
 
-    private static int unitIndexOf(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
-        int g = groupIndexOf(workspace, window);
+    private static int unitIndexOf(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
+        int g = groupIndexOf(workspace, pane);
         if (g >= 0) return g;
-        int f = workspace.floats.indexOf(window);
+        int f = workspace.floats.indexOf(pane);
         return f < 0 ? -1 : workspace.groups.size() + f;
     }
 
-    private static int groupIndexOf(@NonNull TilingWorkspace workspace, @NonNull TilingWindow window) {
+    private static int groupIndexOf(@NonNull TilingWorkspace workspace, @NonNull TilingPane pane) {
         for (int i = 0; i < workspace.groups.size(); i++)
-            if (workspace.groups.get(i).windows.contains(window)) return i;
+            if (workspace.groups.get(i).panes.contains(pane)) return i;
         return -1;
     }
 
     @Nullable
-    private static TilingWindow findIn(@NonNull List<TilingWindow> windows, long id) {
-        for (TilingWindow window : windows) if (window.id() == id) return window;
+    private static TilingPane findIn(@NonNull List<TilingPane> panes, long id) {
+        for (TilingPane pane : panes) if (pane.id() == id) return pane;
         return null;
     }
 
@@ -1535,41 +1535,41 @@ public final class TilingStack {
             JSONObject groupJson = new JSONObject();
             groupJson.put("mode", group.mode.key);
             groupJson.put("active", group.active);
-            groupJson.put("windows", windowsJson(group.windows));
+            groupJson.put("windows", panesJson(group.panes));
             groups.put(groupJson);
         }
         json.put("groups", groups);
-        json.put("floats", windowsJson(workspace.floats));
+        json.put("floats", panesJson(workspace.floats));
         return json;
     }
 
     @NonNull
-    private static JSONArray windowsJson(@NonNull List<TilingWindow> windows) throws JSONException {
+    private static JSONArray panesJson(@NonNull List<TilingPane> panes) throws JSONException {
         JSONArray array = new JSONArray();
-        for (TilingWindow window : windows) {
+        for (TilingPane pane : panes) {
             JSONObject json = new JSONObject();
-            json.put("id", window.id());
-            json.put("kind", window.kind().key);
-            if (window.name != null) json.put("name", window.name);
-            if (window.workingDirectory != null) json.put("dir", window.workingDirectory);
-            if (window.appId != null) json.put("appId", window.appId);
-            if (window.area > 0) json.put("area", window.area);
-            if (window.pinned) json.put("pinned", true);
-            if (window.minimised) json.put("minimised", true);
-            if (window.maximised) json.put("maximised", true);
-            if (window.floatBox != null) json.put("box", window.floatBox.toJson());
-            if (window.fullScreen) json.put("fullScreen", true);
+            json.put("id", pane.id());
+            json.put("kind", pane.kind().key);
+            if (pane.name != null) json.put("name", pane.name);
+            if (pane.workingDirectory != null) json.put("dir", pane.workingDirectory);
+            if (pane.appId != null) json.put("appId", pane.appId);
+            if (pane.area > 0) json.put("area", pane.area);
+            if (pane.pinned) json.put("pinned", true);
+            if (pane.minimised) json.put("minimised", true);
+            if (pane.maximised) json.put("maximised", true);
+            if (pane.floatBox != null) json.put("box", pane.floatBox.toJson());
+            if (pane.fullScreen) json.put("fullScreen", true);
             array.put(json);
         }
         return array;
     }
 
-    /** The id a read window takes for the id it was saved under. */
+    /** The id a read pane takes for the id it was saved under. */
     private interface IdSource {
         long idFor(long savedId);
     }
 
-    /** One Workspace of the saved form; windows already {@code seen} or unreadable are left out. */
+    /** One Workspace of the saved form; panes already {@code seen} or unreadable are left out. */
     @NonNull
     private static TilingWorkspace readWorkspace(@NonNull JSONObject object, @NonNull Set<Long> seen,
                                                  @NonNull IdSource ids) {
@@ -1589,59 +1589,59 @@ public final class TilingStack {
         workspace.layoutState = object.has("layoutState") && !WorkspaceLayout.needsResync(layoutKey)
             ? object.optString("layoutState", null) : null;
         workspace.autoTile = object.optBoolean("autoTile", true);
-        Map<Long, TilingWindow> bySavedId = new HashMap<>();
+        Map<Long, TilingPane> bySavedId = new HashMap<>();
         JSONArray groupArray = object.optJSONArray("groups");
         for (int g = 0; groupArray != null && g < groupArray.length(); g++) {
             JSONObject groupJson = groupArray.optJSONObject(g);
             if (groupJson == null) continue;
             TileGroup.Mode mode = TileGroup.Mode.fromKey(groupJson.optString("mode", null));
-            List<TilingWindow> windows = readWindows(groupJson.optJSONArray("windows"), seen, false, ids, bySavedId);
+            List<TilingPane> panes = readPanes(groupJson.optJSONArray("windows"), seen, false, ids, bySavedId);
             // A stack holds two at most: an over-full one is split into columns of two.
-            int size = mode == TileGroup.Mode.STACK ? MAX_STACKED : Math.max(1, windows.size());
-            for (int from = 0; from < windows.size(); from += size) {
+            int size = mode == TileGroup.Mode.STACK ? MAX_STACKED : Math.max(1, panes.size());
+            for (int from = 0; from < panes.size(); from += size) {
                 TileGroup group = new TileGroup();
                 group.mode = mode;
-                group.windows.addAll(windows.subList(from, Math.min(windows.size(), from + size)));
+                group.panes.addAll(panes.subList(from, Math.min(panes.size(), from + size)));
                 int active = groupJson.optInt("active", 0) - from;
-                group.active = Math.max(0, Math.min(active, group.windows.size() - 1));
-                if (group.windows.size() == 1) group.mode = TileGroup.Mode.STACK;
+                group.active = Math.max(0, Math.min(active, group.panes.size() - 1));
+                if (group.panes.size() == 1) group.mode = TileGroup.Mode.STACK;
                 workspace.groups.add(group);
             }
         }
-        workspace.floats.addAll(readWindows(object.optJSONArray("floats"), seen, true, ids, bySavedId));
-        workspace.focused = bySavedId.get(object.optLong("focused", NO_WINDOW));
+        workspace.floats.addAll(readPanes(object.optJSONArray("floats"), seen, true, ids, bySavedId));
+        workspace.focused = bySavedId.get(object.optLong("focused", NO_PANE));
         if (workspace.focused == null && !workspace.groups.isEmpty())
             workspace.focused = workspace.groups.get(0).active();
         return workspace;
     }
 
     @NonNull
-    private static List<TilingWindow> readWindows(@Nullable JSONArray array, @NonNull Set<Long> seen,
+    private static List<TilingPane> readPanes(@Nullable JSONArray array, @NonNull Set<Long> seen,
                                                   boolean floating, @NonNull IdSource ids,
-                                                  @NonNull Map<Long, TilingWindow> bySavedId) {
-        List<TilingWindow> windows = new ArrayList<>();
+                                                  @NonNull Map<Long, TilingPane> bySavedId) {
+        List<TilingPane> panes = new ArrayList<>();
         for (int i = 0; array != null && i < array.length(); i++) {
             JSONObject json = array.optJSONObject(i);
             if (json == null) continue;
-            long savedId = json.optLong("id", NO_WINDOW);
-            WindowKind kind = WindowKind.fromKey(json.optString("kind", null));
+            long savedId = json.optLong("id", NO_PANE);
+            PaneKind kind = PaneKind.fromKey(json.optString("kind", null));
             if (savedId <= 0 || kind == null || seen.contains(savedId)) continue;
             String appId = json.has("appId") ? json.optString("appId", null) : null;
-            if (kind == WindowKind.LINUX_APP && appId == null) continue;
+            if (kind == PaneKind.LINUX_APP && appId == null) continue;
             seen.add(savedId);
-            TilingWindow window = new TilingWindow(ids.idFor(savedId), kind,
+            TilingPane pane = new TilingPane(ids.idFor(savedId), kind,
                 json.has("name") ? json.optString("name", null) : null,
                 json.has("dir") ? json.optString("dir", null) : null, appId);
-            window.area = Math.max(0, json.optLong("area", 0));
-            window.floating = floating;
-            window.pinned = floating && json.optBoolean("pinned", false);
-            window.minimised = json.optBoolean("minimised", false);
-            window.maximised = !floating && !window.minimised && json.optBoolean("maximised", false);
-            window.floatBox = FloatGeometry.Box.fromJson(json.optJSONArray("box"));
-            window.fullScreen = json.optBoolean("fullScreen", false);
-            windows.add(window);
-            bySavedId.put(savedId, window);
+            pane.area = Math.max(0, json.optLong("area", 0));
+            pane.floating = floating;
+            pane.pinned = floating && json.optBoolean("pinned", false);
+            pane.minimised = json.optBoolean("minimised", false);
+            pane.maximised = !floating && !pane.minimised && json.optBoolean("maximised", false);
+            pane.floatBox = FloatGeometry.Box.fromJson(json.optJSONArray("box"));
+            pane.fullScreen = json.optBoolean("fullScreen", false);
+            panes.add(pane);
+            bySavedId.put(savedId, pane);
         }
-        return windows;
+        return panes;
     }
 }

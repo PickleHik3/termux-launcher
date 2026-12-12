@@ -9,7 +9,7 @@ import com.termux.app.journal.EditJournal;
 import com.termux.app.tiling.DisplayPlaceEdit;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Test;
 
@@ -21,13 +21,13 @@ public class DisplayPlaceOverviewTest {
     /** Home, Workspace 1, the Display place, Workspace 2, the waiting one. */
     private static TilingStack stack() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
-        stack.openInNewWorkspace(WindowSpec.shell("/tmp"));
+        stack.openInNewWorkspace(PaneSpec.shell("/tmp"));
         stack.addDisplayPlace(2);
         return stack;
     }
 
     @Test
-    public void theOverviewRowIsTheDisplayUnnumberedAndTakesNoWindow() {
+    public void theOverviewRowIsTheDisplayUnnumberedAndTakesNoPane() {
         StackOverviewModel model = StackOverviewModel.of(stack());
         List<StackOverviewModel.Row> rows = model.rows();
 
@@ -35,7 +35,7 @@ public class DisplayPlaceOverviewTest {
         assertTrue(display.display);
         assertEquals(Place.workspace(2), display.place);
         assertEquals(0, display.shownNumber);
-        assertFalse(display.takesWindows);
+        assertFalse(display.takesPanes);
         assertNull("no layout picture", display.layoutFacts);
         assertEquals(1, rows.get(1).shownNumber);
         assertEquals("the Workspace after it keeps its number", 2, rows.get(3).shownNumber);
@@ -43,12 +43,12 @@ public class DisplayPlaceOverviewTest {
     }
 
     @Test
-    public void aWindowDroppedOnTheDisplayRowDoesNothing() {
+    public void aPaneDroppedOnTheDisplayRowDoesNothing() {
         TilingStack stack = stack();
         StackOverviewModel model = StackOverviewModel.of(stack);
-        long shell = stack.workspace(1).windows().get(0).id();
+        long shell = stack.workspace(1).panes().get(0).id();
 
-        assertEquals(OverviewDropPolicy.StackDrop.NOTHING, OverviewDropPolicy.stackDrop(model, shell, 2, TilingStack.NO_WINDOW));
+        assertEquals(OverviewDropPolicy.StackDrop.NOTHING, OverviewDropPolicy.stackDrop(model, shell, 2, TilingStack.NO_PANE));
     }
 
     @Test

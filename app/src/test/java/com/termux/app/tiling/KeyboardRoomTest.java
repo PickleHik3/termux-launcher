@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Keyboard up (spec "The tiling wall", The keyboard): windows keep their places and only the
+ * Keyboard up (spec "The tiling wall", The keyboard): panes keep their places and only the
  * focused one changes its real size. The others are covered: a strip along the top or bottom, or
  * a sliver on their own side, each shown by moving and clipping its frame, never by resizing it.
  */
@@ -35,8 +35,8 @@ public class KeyboardRoomTest {
         assertTrue(KeyboardRoom.takesRoom(false, false, true));
     }
 
-    private static KeyboardRoom.Window win(long id, float l, float t, float r, float b) {
-        return new KeyboardRoom.Window(id, l, t, r, b);
+    private static KeyboardRoom.Pane win(long id, float l, float t, float r, float b) {
+        return new KeyboardRoom.Pane(id, l, t, r, b);
     }
 
     private static KeyboardRoom.Shown find(List<KeyboardRoom.Shown> shown, long id) {
@@ -44,8 +44,8 @@ public class KeyboardRoomTest {
         throw new AssertionError("no window " + id);
     }
 
-    private static List<KeyboardRoom.Shown> arrange(long focused, KeyboardRoom.Window... windows) {
-        return KeyboardRoom.arrange(Arrays.asList(windows), focused, 0f, W, V, GAP, 1f);
+    private static List<KeyboardRoom.Shown> arrange(long focused, KeyboardRoom.Pane... panes) {
+        return KeyboardRoom.arrange(Arrays.asList(panes), focused, 0f, W, V, GAP, 1f);
     }
 
     private static void assertBounds(KeyboardRoom.Shown s, float l, float t, float r, float b) {
@@ -56,14 +56,14 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void aLoneWindowTakesTheRoomAboveTheKeyboard() {
+    public void aLonePaneTakesTheRoomAboveTheKeyboard() {
         KeyboardRoom.Shown one = arrange(1, win(1, 0, 0, W, H)).get(0);
         assertBounds(one, 0, 0, W, V);
         assertFalse(one.covered());
     }
 
     @Test
-    public void theTopWindowFocusedGrowsDownAndTheBottomRowBecomesAStripAlongTheBottom() {
+    public void theTopPaneFocusedGrowsDownAndTheBottomRowBecomesAStripAlongTheBottom() {
         List<KeyboardRoom.Shown> shown = arrange(1, win(1, 0, 0, W, 496), win(2, 0, 504, W, H));
         assertBounds(find(shown, 1), 0, 0, W, V - STRIP - GAP);
         KeyboardRoom.Shown bottom = find(shown, 2);
@@ -78,7 +78,7 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void aBottomWindowFocusedLeavesTheTopWindowAStripAlongTheTop() {
+    public void aBottomPaneFocusedLeavesTheTopPaneAStripAlongTheTop() {
         List<KeyboardRoom.Shown> shown = arrange(2, win(1, 0, 0, W, 496), win(2, 0, 504, W, H));
         KeyboardRoom.Shown top = find(shown, 1);
         assertBounds(top, 0, 0, W, 496);
@@ -88,14 +88,14 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void inATTheFocusedBottomWindowWidensAndItsNeighbourStaysOnItsSideAsASliver() {
+    public void inATTheFocusedBottomPaneWidensAndItsNeighbourStaysOnItsSideAsASliver() {
         List<KeyboardRoom.Shown> shown = arrange(2,
             win(1, 0, 0, W, 496), win(2, 0, 504, 196, H), win(3, 204, 504, W, H));
         KeyboardRoom.Shown focused = find(shown, 2);
         assertBounds(focused, 0, STRIP + GAP, W - SLIVER - GAP, V);
         KeyboardRoom.Shown sliver = find(shown, 3);
         assertBounds(sliver, 204, 504, W, H);
-        // Its far side shows, level with the focused window.
+        // Its far side shows, level with the focused pane.
         assertEquals(W - 204f - SLIVER, sliver.clipLeft, EPS);
         assertEquals(W - 204f, sliver.clipRight, EPS);
         assertEquals(STRIP + GAP - 504f, sliver.dy, EPS);
@@ -121,8 +121,8 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void windowsOffTheViewAreLeftAlone() {
-        // A window scrolled off to the right is not a neighbour and is not touched.
+    public void panesOffTheViewAreLeftAlone() {
+        // A pane scrolled off to the right is not a neighbour and is not touched.
         List<KeyboardRoom.Shown> shown = arrange(1, win(1, 0, 0, W, H), win(2, W + GAP, 0, 2 * W + GAP, H));
         assertBounds(find(shown, 1), 0, 0, W, V);
         KeyboardRoom.Shown off = find(shown, 2);

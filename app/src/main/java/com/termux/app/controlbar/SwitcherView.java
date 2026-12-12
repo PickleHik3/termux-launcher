@@ -24,8 +24,8 @@ import com.termux.app.chrome.surface.PhysicalSurfaceDrawable;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.overview.WindowCard;
-import com.termux.app.tiling.Bays;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.Windows;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,11 +34,11 @@ import java.util.List;
 /**
  * The navigator's screen (#495, board "Navigator map"): a small map of the launcher floating over
  * the place in front. Places run up and down
- * as pills, each with its glyph and name (Home, a Workspace's number and its window's glyph, New),
+ * as pills, each with its glyph and name (Home, a Workspace's number and its pane's glyph, New),
  * the picked one larger with an accent outline. Home's row holds its pages beside its pill (the
- * Assistant left of Home 1, Home 2 onward right); the picked Workspace's row holds its windows,
- * each drawn as the bar's pips draw them ({@link TileMiniature}: its bay's tiling with its own tile
- * filled, or its app glyph when it fills its bay alone). The page or window showing now is filled
+ * Assistant left of Home 1, Home 2 onward right); the picked Workspace's row holds its panes,
+ * each drawn as the bar's pips draw them ({@link TileMiniature}: its window's tiling with its own tile
+ * filled, or its app glyph when it fills its window alone). The page or pane showing now is filled
  * with the accent; the pick wears an accent outline. Every pill and tile stands on the
  * shared {@link PhysicalSurface}, so the screen registers no glass. The view only applies what
  * {@link Switcher} decides ({@link SwitcherMap}); it draws when a step changes it and never at rest.
@@ -51,7 +51,7 @@ final class SwitcherView extends FrameLayout {
     static final float GLYPH_GAP_DP = 7f;
     /** The names' size, sp (the board's 13 px). */
     static final float TEXT_SP = 13f;
-    /** A window tile's miniature against the bar's pip's (#486): the same shape, this much larger. */
+    /** A pane tile's miniature against the bar's pip's (#486): the same shape, this much larger. */
     static final float MINIATURE_SCALE = 2f;
     /** The accent outline of the picked pill or tile, in dp. */
     static final float PICK_RIM_DP = 2f;
@@ -62,8 +62,8 @@ final class SwitcherView extends FrameLayout {
 
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** The bay a window tile stands for (ADR 0048); null for a window alone. */
-        @Nullable default Bays.Shape bayOf(long windowId) {
+        /** The window a pane tile stands for (ADR 0048); null for a pane alone. */
+        @Nullable default Windows.Shape windowOf(long paneId) {
             return null;
         }
     }
@@ -117,10 +117,10 @@ final class SwitcherView extends FrameLayout {
     /** The surfaces under the pills and the tiles, reused step to step. */
     @NonNull private final List<PhysicalSurfaceDrawable> mSurfaces = new ArrayList<>();
     private int mSurfaceCount;
-    /** The window tiles' glyphs and miniatures, by window, built once per opening. */
+    /** The pane tiles' glyphs and miniatures, by pane, built once per opening. */
     @NonNull private final java.util.Map<Long, Drawable> mGlyphs = new java.util.HashMap<>();
     @NonNull private final java.util.Map<Long, TileMiniature> mMiniatures = new java.util.HashMap<>();
-    /** The windows whose glyph is their app's own icon, drawn in its own colours. */
+    /** The panes whose glyph is their app's own icon, drawn in its own colours. */
     @NonNull private final java.util.Set<Long> mOwnIcons = new java.util.HashSet<>();
     private boolean mHeld;
 
@@ -301,19 +301,19 @@ final class SwitcherView extends FrameLayout {
         }
         if (tile.stop < 0 || tile.stop >= row.cards.size()) return;
         StackOverviewModel.Card card = row.cards.get(tile.stop);
-        TileMiniature tiles = miniatureOf(card.windowId);
-        int own = tiles == null ? -1 : tiles.tileOf(card.windowId);
+        TileMiniature tiles = miniatureOf(card.paneId);
+        int own = tiles == null ? -1 : tiles.tileOf(card.paneId);
         if (tiles == null || own < 0 || tiles.alone()) {
             Drawable g = glyphOf(card);
             // A Linux app's own icon keeps its colours; a kind's glyph wears the ink.
             if (g != null) drawGlyph(canvas, g, box.centerX() - glyph / 2f, box.centerY(), glyph, faceInk,
-                !mOwnIcons.contains(card.windowId));
+                !mOwnIcons.contains(card.paneId));
             return;
         }
         drawMiniature(canvas, tiles, own, box, faceInk);
     }
 
-    /** The bay's tiling small in the tile, as a pip draws it: its own tile filled, the others outlined. */
+    /** The window's tiling small in the tile, as a pip draws it: its own tile filled, the others outlined. */
     private void drawMiniature(@NonNull Canvas canvas, @NonNull TileMiniature tiles, int own,
                                @NonNull SwitcherMap.Box box, int ink) {
         WindowPips.miniatureBox(box.centerX(), box.centerY(), MINIATURE_SCALE, mDensity, mBox);
@@ -341,24 +341,24 @@ final class SwitcherView extends FrameLayout {
         }
     }
 
-    /** Window {@code windowId}'s bay miniature, built once; null for a window in no bay. */
+    /** Pane {@code paneId}'s window miniature, built once; null for a pane in no window. */
     @Nullable
-    private TileMiniature miniatureOf(long windowId) {
-        if (mMiniatures.containsKey(windowId)) return mMiniatures.get(windowId);
-        Bays.Shape bay = mStyle.bayOf(windowId);
-        TileMiniature tiles = bay == null ? null : TileMiniature.of(Collections.singletonList(bay));
-        mMiniatures.put(windowId, tiles);
+    private TileMiniature miniatureOf(long paneId) {
+        if (mMiniatures.containsKey(paneId)) return mMiniatures.get(paneId);
+        Windows.Shape window = mStyle.windowOf(paneId);
+        TileMiniature tiles = window == null ? null : TileMiniature.of(Collections.singletonList(window));
+        mMiniatures.put(paneId, tiles);
         return tiles;
     }
 
-    /** A window's glyph: a Linux app's own icon, else its kind's; built once. */
+    /** A pane's glyph: a Linux app's own icon, else its kind's; built once. */
     @Nullable
     private Drawable glyphOf(@NonNull StackOverviewModel.Card card) {
-        if (mGlyphs.containsKey(card.windowId)) return mGlyphs.get(card.windowId);
-        Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
-        if (own != null) mOwnIcons.add(card.windowId);
+        if (mGlyphs.containsKey(card.paneId)) return mGlyphs.get(card.paneId);
+        Drawable own = card.appId != null && card.kind == PaneKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
+        if (own != null) mOwnIcons.add(card.paneId);
         else own = glyph(getContext(), WindowCard.kindIcon(card.kind));
-        mGlyphs.put(card.windowId, own);
+        mGlyphs.put(card.paneId, own);
         return own;
     }
 
@@ -415,10 +415,10 @@ final class SwitcherView extends FrameLayout {
             : context.getString(R.string.overview_stack_workspace, number);
     }
 
-    /** A window's short title, or its kind's name when it has none. */
+    /** A pane's short title, or its kind's name when it has none. */
     @NonNull
-    static String windowLabel(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
-        return WindowMenuView.windowName(context, card.name, card.kind);
+    static String paneLabel(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
+        return PaneMenuView.paneName(context, card.name, card.kind);
     }
 
     /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque (the quick reply's card). */
