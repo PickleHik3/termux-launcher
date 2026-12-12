@@ -392,8 +392,8 @@ shell. It has no shortcut of its own, so it can inspect any key.
 
 ## Terminal engine
 
-Builds that carry libghostty-vt (Ghostty's terminal library) offer **Settings → Terminal →
-Clipboard & compatibility → Terminal engine**:
+Builds that carry libghostty-vt (Ghostty's terminal library) offer **Settings → Workspace →
+Terminal core**:
 
 - **Standard (Termux)**, the default, is the Java engine Termux has always used.
 - **Fast (LibGhostty)** reads output with libghostty-vt. It handles heavy output much faster,

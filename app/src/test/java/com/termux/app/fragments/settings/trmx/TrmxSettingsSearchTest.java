@@ -28,7 +28,7 @@ public class TrmxSettingsSearchTest {
             "terminal.scrollback"),
         setting("Bell", "What a terminal does when a program rings its bell. stop the terminal beeping",
             "terminal.bell"),
-        v1Row("Terminal engine", "terminal_engine"),
+        v1Row("Terminal fonts", "terminal_fonts"),
         setting("Terminal core", "Which engine new terminals run on.", "terminal.core"),
         new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.GROUP, "Workspace",
             "Scrollback, bell, clipboard and terminal core", "Settings",
@@ -53,7 +53,7 @@ public class TrmxSettingsSearchTest {
 
     @Test
     public void terlsOwnRowsComeBeforeV1PageRowsOfTheSameRank() {
-        assertEquals(Arrays.asList("Terminal core", "Terminal engine"), titles("terminal").subList(0, 2));
+        assertEquals(Arrays.asList("Terminal core", "Terminal fonts"), titles("terminal").subList(0, 2));
     }
 
     @Test
