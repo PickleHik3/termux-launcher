@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -13,8 +14,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.TimeUnit;
 
 /** The script a drawer tap runs, and which GPU profile it gets. */
 public class X11LinuxAppRunnerTest {
@@ -478,6 +481,57 @@ public class X11LinuxAppRunnerTest {
             .contains("unset DBUS_SESSION_BUS_ADDRESS"));
     }
 
+    @Test public void theWatcherWaitsForTheShellAndNoLonger() throws Exception {
+        assertWatcherWaitsForItsShell(null);
+    }
+
+    @Test public void theWatcherStillWaitsWhereTailCannotWatchAPid() throws Exception {
+        // busybox's tail refuses --pid: the loop behind it has to do the waiting.
+        File bin = temp.newFolder("bin");
+        File tail = new File(bin, "tail");
+        try (FileOutputStream out = new FileOutputStream(tail)) {
+            out.write("#!/bin/sh\nexit 1\n".getBytes(StandardCharsets.UTF_8));
+        }
+        assertTrue(tail.setExecutable(true));
+        assertWatcherWaitsForItsShell(bin);
+    }
+
+    /**
+     * Runs the watcher's wait as the session script does: in a subshell of a shell that ends a
+     * second later. The subshell writes "early" if the wait returns while the shell lives, and
+     * "done" once it has returned.
+     */
+    private void assertWatcherWaitsForItsShell(File pathFirst) throws Exception {
+        Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
+        File done = new File(temp.getRoot(), "done-" + (pathFirst == null ? "tail" : "loop"));
+        File script = temp.newFile(done.getName() + ".sh");
+        try (FileOutputStream out = new FileOutputStream(script)) {
+            out.write(("(" + X11LinuxAppRunner.SESSION_END_WAIT
+                + "kill -0 $$ 2>/dev/null && echo early\n"
+                + "echo done) > '" + done.getAbsolutePath() + ".tmp' 2>/dev/null &\n"
+                + "sleep 1\n").getBytes(StandardCharsets.UTF_8));
+        }
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", script.getAbsolutePath());
+        if (pathFirst != null) {
+            builder.environment().put("PATH",
+                pathFirst.getAbsolutePath() + File.pathSeparator + System.getenv("PATH"));
+        }
+        builder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
+        builder.redirectOutput(ProcessBuilder.Redirect.to(new File("/dev/null")));
+        builder.redirectError(ProcessBuilder.Redirect.to(new File("/dev/null")));
+        Process shell = builder.start();
+        assertTrue("the shell hung", shell.waitFor(10, TimeUnit.SECONDS));
+        File result = new File(done.getAbsolutePath() + ".tmp");
+        String text = "";
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < until) {
+            text = new String(Files.readAllBytes(result.toPath()), StandardCharsets.UTF_8);
+            if (text.contains("done")) break;
+            Thread.sleep(100);
+        }
+        assertEquals("the wait returns once the shell is gone, not before", "done\n", text);
+    }
+
     @Test public void everythingTheDesktopLeftBehindEndsWithIt() {
         // #391: xfconfd daemonised (ppid 1) and outlived the desktop, as did its panel. Every
         // process of the session carries the marker, so once the desktop's process is gone the
@@ -489,6 +543,7 @@ public class X11LinuxAppRunnerTest {
         assertTrue("one waiting tail where tail can, the polling loop behind it where it cannot",
             block.contains("tail --pid=$$ -f /dev/null 2>/dev/null\n"
                 + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n"));
+        assertTrue(block.contains(X11LinuxAppRunner.SESSION_END_WAIT));
         assertTrue(block.contains("tl_me=$(exec sh -c 'echo \"$PPID\"')\n"));
         assertTrue("the sweep spares itself",
             block.contains("[ \"${d#/proc/}\" = \"$tl_me\" ] && continue\n"));

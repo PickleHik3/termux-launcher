@@ -147,12 +147,17 @@ public final class X11LinuxAppRunner {
      * fails at once and the loop behind it waits instead, starting a {@code sleep} every second,
      * which was the busiest process of an idle desktop on pong (about 20 ms of CPU a second).
      */
+    /** The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK}. */
+    @VisibleForTesting
+    static final String SESSION_END_WAIT =
+        "tail --pid=$$ -f /dev/null 2>/dev/null\n"
+        + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n";
+
     @VisibleForTesting
     static final String SESSION_END_BLOCK =
         "export " + SESSION_MARKER_VAR + "=$$\n"
         + "(tl_me=$(exec sh -c 'echo \"$PPID\"')\n"
-        + "tail --pid=$$ -f /dev/null 2>/dev/null\n"
-        + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n"
+        + SESSION_END_WAIT
         + "for tl_sig in TERM KILL; do\n"
         + "for d in /proc/[0-9]*; do\n"
         + "[ \"${d#/proc/}\" = \"$tl_me\" ] && continue\n"
