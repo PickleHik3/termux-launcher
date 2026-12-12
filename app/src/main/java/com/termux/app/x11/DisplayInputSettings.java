@@ -39,6 +39,16 @@ public final class DisplayInputSettings {
     @NonNull private final Places mPlaces;
     @Nullable private X11DisplayPreferencesFragment.X11DisplayPreferencesDataStore mStore;
 
+    /**
+     * How long the scale waits after the slider's last tick before the Display takes it: each
+     * write re-lays a running Display, so a drag re-sizes it once, as the scale rail's lift does.
+     */
+    static final long SCALE_SETTLE_MS = 300;
+    /** The scale a drag has asked for and the Display has not taken yet; read back as the value. */
+    @Nullable private Integer mPendingScale;
+    private final android.os.Handler mMain = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mWriteScale = this::writePendingScale;
+
     public DisplayInputSettings(@NonNull Context context, @NonNull Places places) {
         mContext = context.getApplicationContext();
         mPlaces = places;
@@ -67,6 +77,7 @@ public final class DisplayInputSettings {
     public Object get(@NonNull String key) {
         switch (key) {
             case EditSession.Keyed.DISPLAY_SCALE: {
+                if (mPendingScale != null) return mPendingScale;
                 String mode = store().getString(KEY_RESOLUTION_MODE, null);
                 return mode == null ? null
                     : DisplayScaleSteps.shownScale(mode, store().getInt(KEY_SCALE, DisplayScaleSteps.STEPS[0]));
@@ -94,14 +105,12 @@ public final class DisplayInputSettings {
     /** Writes {@code value} for {@code key}; false for a key that is not the Display tab's. */
     public boolean set(@NonNull String key, @NonNull Object value) {
         switch (key) {
-            case EditSession.Keyed.DISPLAY_SCALE: {
-                // As the window's scale rail writes it: the percent, then the mode the display re-lays on.
-                int percent = Math.max(DisplayScaleSteps.SCALE_MIN, Math.min(DisplayScaleSteps.SCALE_MAX, (Integer) value));
-                String mode = DisplayScaleSteps.modeForScale(percent);
-                if (DisplayScaleSteps.MODE_SCALED.equals(mode)) store().putInt(KEY_SCALE, percent);
-                store().putString(KEY_RESOLUTION_MODE, mode);
+            case EditSession.Keyed.DISPLAY_SCALE:
+                mPendingScale = Math.max(DisplayScaleSteps.SCALE_MIN,
+                    Math.min(DisplayScaleSteps.SCALE_MAX, (Integer) value));
+                mMain.removeCallbacks(mWriteScale);
+                mMain.postDelayed(mWriteScale, SCALE_SETTLE_MS);
                 return true;
-            }
             case EditSession.Keyed.TOUCH_MODE:
                 if (X11AppSettings.isTouchMode((String) value)) store().putString(KEY_TOUCH_MODE, (String) value);
                 return true;
@@ -122,6 +131,16 @@ public final class DisplayInputSettings {
             default:
                 return false;
         }
+    }
+
+    /** As the window's scale rail writes it: the percent, then the mode the Display re-lays on. */
+    private void writePendingScale() {
+        Integer percent = mPendingScale;
+        mPendingScale = null;
+        if (percent == null) return;
+        String mode = DisplayScaleSteps.modeForScale(percent);
+        if (DisplayScaleSteps.MODE_SCALED.equals(mode)) store().putInt(KEY_SCALE, percent);
+        store().putString(KEY_RESOLUTION_MODE, mode);
     }
 
     /** One value for both orientations while they agree, else {@code portrait,landscape}. */
