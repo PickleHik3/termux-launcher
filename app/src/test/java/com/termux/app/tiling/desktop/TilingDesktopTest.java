@@ -3,6 +3,7 @@ package com.termux.app.tiling.desktop;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -4675,6 +4676,56 @@ public class TilingDesktopTest {
         assertEquals(Place.home(0), desktop.front());
     }
 
+    @Test public void focusingAFloatOfAnotherHomePageTurnsHomeThereAndShowsIt() {
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        desktop.setHomeTurner(host::showHomePage);
+        long id = desktop.stack().openIn(Place.home(1), PaneSpec.shell(null), true);
+        idle();
+        assertTrue(desktop.setPaneMinimised(id, true));
+        idle();
+
+        assertTrue(desktop.focusPane(id));
+        idle();
+
+        assertEquals("Home turned to the Float's page", Arrays.asList(1), host.shownPages);
+        assertEquals(Place.home(1), desktop.front());
+        assertFalse("it is back", desktop.stack().pane(id).isMinimised());
+        assertEquals(id, desktop.stack().focusedPaneId());
+    }
+
+    @Test public void focusingAFloatOfTheHomePageShownTurnsNothing() {
+        TilingDesktop desktop = start();
+        desktop.setHomeTurner(host::showHomePage);
+        desktop.newFloatHere();
+        idle();
+        long id = desktop.stack().focusedPaneId();
+        desktop.setPaneMinimised(id, true);
+        idle();
+
+        assertTrue(desktop.focusPane(id));
+
+        assertTrue(host.shownPages.isEmpty());
+        assertFalse(desktop.stack().pane(id).isMinimised());
+    }
+
+    @Test public void theMinimisedPanesInFrontAreTheHomePageShownsOnly() {
+        host.homeIds = new ArrayList<>(Arrays.asList(11, 22));
+        TilingDesktop desktop = start();
+        long here = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        long open = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
+        long there = desktop.stack().openIn(Place.home(1), PaneSpec.shell(null), true);
+        idle();
+        desktop.setPaneMinimised(here, true);
+        desktop.setPaneMinimised(there, true);
+        idle();
+
+        List<Long> ids = new ArrayList<>();
+        for (TilingPane pane : desktop.frontMinimised()) ids.add(pane.id());
+        assertEquals(Arrays.asList(here), ids);
+        assertNotEquals("each Float of a page has its own hue", desktop.hueOf(here), desktop.hueOf(open));
+    }
+
     @Test public void aHomePagesFloatStandsInHomesFloatLayerOnItsPageOnly() {
         host.homeLayer = new FrameLayout(activity);
         root.addView(host.homeLayer, new FrameLayout.LayoutParams(1000, 2000));
@@ -5072,6 +5123,12 @@ public class TilingDesktopTest {
         @Override @Nullable public android.view.ViewGroup homeFloatLayer() { return homeLayer; }
         @Override @NonNull public List<Integer> homePageIds() { return homeIds; }
         @Override public int homePageInFront() { return homePage; }
+        /** Every page Home was asked to turn to ({@link TilingDesktop.HomeTurner}); the wall follows at once. */
+        final List<Integer> shownPages = new ArrayList<>();
+        void showHomePage(int page) {
+            shownPages.add(page);
+            homePage = page;
+        }
 
         @Override @Nullable public TerminalPaneController panes() { return panes; }
         @Override public boolean shellsReady() { return ready; }

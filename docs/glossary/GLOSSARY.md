@@ -1065,10 +1065,21 @@ _Avoid_: window card (a window's card is Rename and Close only), window menu, ch
 
 **Pane pill** (decided 2026-11-30; moved into the **titlebar** 2026-12-02):
 The short capsule at the right end of a **pane**'s **titlebar**, in the focus colour on the
-focused pane. Dragging it picks the pane up at once (a **tab group** whole); a tap grows it into
+focused pane; a **Float**'s wears its **pane colour** instead. Dragging it picks the pane up at once (a **tab group** whole); a tap grows it into
 four floating glass buttons: minimise, maximise, float and close (`PaneButtons`). It no longer opens
 the **pane card**. Spec: `project-docs/active/terl-title-bar-2026-12-02.md`.
 _Avoid_: header, tab strip, grip, pill (alone), window pill
+
+**Pane colour** (decided 2026-12-12):
+A **pane**'s own colour within its place, one of the terminal scheme's six ANSI hues, kept for the
+pane's life: a **Float**'s **pane pill** wears it, and so does its **minimised pill**. Code: `PaneHues`.
+
+**Minimised pill** (decided 2026-12-12):
+A minimised **pane** of the place in front waiting above the **Dock** as its **pane pill**, in its
+**pane colour**, centred in a row of them; a tap, or a pull up, brings it back. Shown on Home and on a
+Workspace laid out in windows (where the Dock's marks are the windows), never in full screen; the
+panes keep the row's band clear. Code: `MinimisedPills`, `MinimisedPillsView`.
+_Avoid_: chip, taskbar, float chips row (v1's, retired in #91)
 
 **Pane state mark** (#488):
 What a **pane** whose program signalled a state wears wherever it is shown: a badge at its frame's

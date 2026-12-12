@@ -20,8 +20,8 @@ final class TitleBar {
     /** The largest the font scale grows the bar and its labels. */
     static final float TEXT_SCALE_CAP = 1.3f;
     /** The pane pill, in dp: a short capsule centred in the bar's height. */
-    static final float PILL_WIDTH_DP = 24f;
-    static final float PILL_HEIGHT_DP = 6f;
+    static final float PILL_WIDTH_DP = PanePill.WIDTH_DP;
+    static final float PILL_HEIGHT_DP = PanePill.HEIGHT_DP;
     /** How far a press beside the pill still takes it, in dp. */
     static final float PILL_REACH_DP = 8f;
     /** The room the name (or the first tab) keeps from the pane's side, in dp. */

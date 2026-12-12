@@ -451,6 +451,25 @@ final class TilingTabStrip {
         return true;
     }
 
+    /**
+     * The pane's own colour ({@code PaneHues}) its pill wears at rest, the colour of its pill above
+     * the Dock while it is minimised; {@link #NO_HUE} for the accent and ink. True when it changed.
+     */
+    boolean setHue(int colour) {
+        if (colour == mHue) return false;
+        mHue = colour;
+        return true;
+    }
+
+    /** No colour of its own: the pill rests in the accent (focused) or the ink. */
+    static final int NO_HUE = 0;
+
+    /** How much of its own colour the pill wears at rest, focused or not. */
+    static final int HUE_ALPHA = 0xCC;
+    static final int DIM_HUE_ALPHA = 0x99;
+
+    private int mHue = NO_HUE;
+
     /** The pane's card opened or closed: the pill wears the accent while it is open. True when it changed. */
     boolean setCardOpen(boolean open) {
         if (open == mCardOpen) return false;
@@ -897,28 +916,11 @@ final class TilingTabStrip {
      */
     private void drawPill(@NonNull Canvas canvas) {
         TitleBar.Box p = mPill;
-        float r = p.height() / 2f;
         boolean lit = pillLit();
-        if (lit) {
-            float shadow = mPillSpec.near.offsetYDp * mDensity;
-            mFill.setColor(mPillSpec.near.color);
-            canvas.drawRoundRect(p.left, p.top + shadow, p.right, p.bottom + shadow, r, r, mFill);
-        }
-        mFill.setColor(lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF) : restingGlass(mFocused, mAccent, mInk));
-        canvas.drawRoundRect(p.left, p.top, p.right, p.bottom, r, r, mFill);
-        float stroke = Math.max(1f, PhysicalSurface.RIM_DP * mDensity * 0.5f);
-        float s2 = stroke / 2f;
-        mFill.setStyle(Paint.Style.STROKE);
-        mFill.setStrokeWidth(stroke);
-        mFill.setColor(mPillSpec.rim);
-        canvas.drawRoundRect(p.left + s2, p.top + s2, p.right - s2, p.bottom - s2, r - s2, r - s2, mFill);
-        // The lit edge along its top half.
-        canvas.save();
-        canvas.clipRect(p.left, p.top, p.right, p.centerY());
-        mFill.setColor(mPillSpec.edge);
-        canvas.drawRoundRect(p.left + s2, p.top + s2, p.right - s2, p.bottom - s2, r - s2, r - s2, mFill);
-        canvas.restore();
-        mFill.setStyle(Paint.Style.FILL);
+        int fill = lit ? ColorUtils.setAlphaComponent(mAccent, 0xFF)
+            : mHue != NO_HUE ? ColorUtils.setAlphaComponent(mHue, mFocused ? HUE_ALPHA : DIM_HUE_ALPHA)
+            : restingGlass(mFocused, mAccent, mInk);
+        PanePill.draw(canvas, p.left, p.top, p.right, p.bottom, fill, lit, mPillSpec, mDensity, mFill);
     }
 
     // ---- a carried tab over this bar ---------------------------------------------------------------

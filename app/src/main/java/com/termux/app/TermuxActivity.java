@@ -40322,6 +40322,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFreshHomeLaunch = false;
         mFrontCommittedHome = mTilingDesktop.front().isHome();
         mTilingDesktop.setCommitListener(this::onFrontCommitted);
+        // A Float of another Home page focused from Overview: the wall owns Home's page and turns
+        // first, sliding on Home and jumping out of sight from a Workspace, as Home's page cards do.
+        mTilingDesktop.setHomeTurner(page -> {
+            if (mPaneWallController == null || mTilingDesktop == null) return;
+            boolean onHome = !mTilingDesktop.isWorkspaceInFront();
+            mPaneWallController.goToHomePageAt(page, onHome && !isReducedMotionEnabled());
+        });
         // Go to Display dims on the Dock while there is no display to go to.
         mTilingDesktop.setDisplayOpenListener(open -> {
             if (mControlBar != null) mControlBar.setDisplayOpen(open);
@@ -40783,6 +40790,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The folded tabs' pills (a row-form bar's): floating glass above the bar, riding with it.
         host.addView(mControlBar.foldRowView(), host.indexOfChild(bottomStack),
             mControlBarLayout.foldRowParams());
+        // A minimised pane's pill (2026-12-12): above the bar, riding with it; a tap brings it back.
+        host.addView(mControlBar.pillsView(), host.indexOfChild(bottomStack),
+            mControlBarLayout.pillsParams());
         // The keyboard's peek card (ADR 0048 §6): its top border with the keyboard down, over the
         // stack so it rides on the keyboard's top as the keyboard rises past it.
         host.addView(mControlBar.keyboardPeekView(), host.indexOfChild(bottomStack) + 1,

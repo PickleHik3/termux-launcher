@@ -270,14 +270,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** It stands on a Home page: its titlebar offers no Float. */
         final boolean home;
 
+        /** Its own colour, which its titlebar pill wears ({@link TilingTabStrip#NO_HUE} for none). */
+        final int hue;
+
         FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
                   boolean pinned, @NonNull TilingTabStrip.Tab tab) {
-            this(paneId, name, box, focused, pinned, tab, false);
+            this(paneId, name, box, focused, pinned, tab, false, TilingTabStrip.NO_HUE);
         }
 
         FloatSpec(long paneId, @NonNull String name, @NonNull FloatGeometry.Box box, boolean focused,
-                  boolean pinned, @NonNull TilingTabStrip.Tab tab, boolean home) {
+                  boolean pinned, @NonNull TilingTabStrip.Tab tab, boolean home, int hue) {
             this.home = home;
+            this.hue = hue;
             this.paneId = paneId;
             this.tab = tab;
             this.name = name;
@@ -5756,6 +5760,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void show(@NonNull FloatSpec spec, @NonNull FloatGeometry.Room room) {
             boolean drawn = relabelBar(spec.name, spec.tab);
             drawn |= mBar.setFocused(spec.focused);
+            drawn |= mBar.setHue(spec.hue);
             drawn |= mBar.setActions(true, spec.home);
             mHomeFloat = spec.home;
             drawn |= mBar.setPinned(spec.pinned);

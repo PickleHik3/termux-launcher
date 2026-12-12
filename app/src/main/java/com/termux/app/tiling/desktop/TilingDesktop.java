@@ -30,6 +30,7 @@ import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
+import com.termux.app.tiling.PaneHues;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
@@ -209,6 +210,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public interface CommitListener {
         void frontCommitted(@NonNull Place front);
+    }
+
+    /**
+     * Turns Home to page {@code page} (from 0) before one of its Floats is focused from elsewhere
+     * (Overview): Home owns the page it shows, and the stack follows it ({@code syncHomePage}).
+     */
+    public interface HomeTurner {
+        void showHomePage(int page);
     }
 
     /** What saving and loading a saved Workspace's Linux apps needs from the Linux side (#431). */
@@ -789,6 +798,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mCommitListener = listener;
     }
 
+    @Nullable private HomeTurner mHomeTurner;
+
+    /** Who turns Home's page for a Float of another page ({@link HomeTurner}); null for none. */
+    public void setHomeTurner(@Nullable HomeTurner turner) {
+        mHomeTurner = turner;
+    }
+
     /** The place in front: a Home page or a Workspace. */
     @NonNull
     public Place front() {
@@ -800,6 +816,48 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public List<TilingPane> frontPanes() {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         return workspace == null ? Collections.emptyList() : workspace.panes();
+    }
+
+    /**
+     * The minimised panes of the place in front, in the order they stand: a Workspace's, or the
+     * Floats of the Home page shown. Each waits as a pill above the Dock.
+     */
+    @NonNull
+    public List<TilingPane> frontMinimised() {
+        List<TilingPane> minimised = new ArrayList<>();
+        for (TilingPane pane : panesAt(mStack.current())) if (pane.isMinimised()) minimised.add(pane);
+        return minimised;
+    }
+
+    /**
+     * Pane {@code paneId}'s own colour among the panes of its place ({@link PaneHues}), as a hue;
+     * -1 for no such pane.
+     */
+    public int hueOf(long paneId) {
+        Place place = mStack.placeOf(paneId);
+        if (place == null) return -1;
+        List<TilingPane> panes = panesAt(place);
+        long[] ids = new long[panes.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = panes.get(i).id();
+        return PaneHues.of(paneId, ids);
+    }
+
+    /**
+     * The colour pane {@code paneId} wears ({@link #hueOf}): the terminal scheme's colour for its
+     * hue, opaque; 0 for no such pane.
+     */
+    public int hueColour(long paneId) {
+        int hue = hueOf(paneId);
+        if (hue < 0) return 0;
+        return 0xFF000000 | TerminalColors.COLOR_SCHEME.mDefaultColors[PaneHues.ansiIndex(hue)];
+    }
+
+    /** The panes of {@code place}: a Home page's Floats, or a Workspace's panes in their order. */
+    @NonNull
+    private List<TilingPane> panesAt(@NonNull Place place) {
+        if (place.isHome()) return mStack.homeFloats(place.homePage());
+        TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
+        return workspace == null ? Collections.<TilingPane>emptyList() : workspace.panes();
     }
 
     /** The pane whose icon stands for the Workspace in front; null on Home or when it is empty. */
@@ -821,6 +879,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     public boolean focusPane(long paneId) {
         TilingPane pane = mStack.pane(paneId);
         if (mDestroyed || pane == null) return false;
+        // A Float of another Home page: Home turns to it first, or the stack would follow Home
+        // back to the page it shows and the Float would stay out of sight.
+        Place at = mStack.placeOf(paneId);
+        HomeTurner turner = mHomeTurner;
+        if (turner != null && at != null && at.isHome() && at.homePage() != mHost.homePageInFront()) {
+            turner.showHomePage(at.homePage());
+        }
         // A minimised pane in focus (the only one its Workspace had) is shown by going to it.
         if (mStack.focusedPaneId() == paneId && isWorkspaceInFront() && !pane.isMinimised()) return true;
         Place before = mStack.current();
@@ -3934,7 +3999,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 PaneResidency.effectAreaPx(box.width * mDensity, box.height * mDensity, margin), level, holds);
             if (!holds) continue;
             specs.add(new TilingDesktopView.FloatSpec(pane.id(), tabName(pane), box,
-                pane.id() == focused, pane.isPinned(), headerTab(pane), place != null && place.isHome()));
+                pane.id() == focused, pane.isPinned(), headerTab(pane), place != null && place.isHome(),
+                hueColour(pane.id())));
             shown.add(pane.id());
         }
         return specs;
