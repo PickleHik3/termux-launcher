@@ -1571,7 +1571,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
         com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
-        return TerminalSurfacePolicy.terlWindowInk(true, isNightTheme(), decided);
+        return TerminalSurfacePolicy.terlWindowInk(isNightTheme(), decided);
     }
 
     /**

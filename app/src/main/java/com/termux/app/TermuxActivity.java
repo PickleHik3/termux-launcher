@@ -18483,7 +18483,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         mChrome.ink().setForcedPaneInk(com.termux.app.terminal.TerminalSurfacePolicy.terlWindowInk(
-            true, night, null));
+            night, null));
     }
 
     // ------------------------------------------------------------------ keybind hint popup

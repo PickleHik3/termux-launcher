@@ -310,8 +310,7 @@ public class TermuxApplication extends Application {
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
             // The panes wear pale ink in the dark theme, as the activity's own build has them.
-            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
-                true);
+            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
                 palettes.active())));
