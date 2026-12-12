@@ -403,6 +403,18 @@ public class TrmxHintCardTest {
     }
 
     @Test
+    public void aLatchedShiftOutlivesAReset() {
+        // The launcher keyboard says Shift only when it changes: a reset (the shade, Back) must not
+        // forget a latch, or the strip would name the plain keys while the chords arrive shifted.
+        FakeSurface surface = new FakeSurface();
+        TrmxHintCardPresenter presenter = new TrmxHintCardPresenter(surface, new FakeClock(), trmx(null), LABELS);
+        presenter.setOnScreenShift(true);
+        presenter.reset();
+        presenter.setTrmxKeyHeld(true);
+        assertTrue(surface.shift);
+    }
+
+    @Test
     public void aTableWithNothingUnderShiftKeepsThePlainLayer() {
         StringBuilder file = new StringBuilder();
         for (String key : new String[] {"enter", "left", "right", "up", "down", "f", "j", "r", "minus", "equals", "p",
@@ -499,6 +511,9 @@ public class TrmxHintCardTest {
         assertEquals("Page up, Up / down", String.valueOf(view.capDescription("PgUp")));
         assertTrue(view.tapCap("W"));
         assertEquals(java.util.Collections.singletonList("w"), fired);
+        assertTrue("a one-key row is tappable on its words too", view.tapRowOf("W"));
+        assertFalse("a row of several keys is not one key", view.tapRowOf("←"));
+        assertEquals(java.util.Arrays.asList("w", "w"), fired);
 
         // Shift down: the other layer, its rows without a ⇧ each (the foot says it).
         presenter.setOnScreenShift(true);
@@ -509,7 +524,7 @@ public class TrmxHintCardTest {
         assertFalse(rows.toString(), rows.contains("↵ New pane"));
         assertEquals("Shift Enter, New window", String.valueOf(view.capDescription("↵")));
         assertTrue(view.tapCap("↵"));
-        assertEquals(java.util.Arrays.asList("w", "shift+enter"), fired);
+        assertEquals(java.util.Arrays.asList("w", "w", "shift+enter"), fired);
 
         presenter.setTrmxKeyHeld(false);
         assertFalse(view.isShowing());

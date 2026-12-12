@@ -18742,12 +18742,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override
         public void onKeyboardModifiersChanged(com.termux.app.terminal.inappkeyboard.TerminalModifiers modifiers) {
+            com.termux.app.terminal.keybind.TrmxHintCardPresenter trmxCard = trmxHintCard();
+            // The keyboard says Shift only when it changes: the strip hears it wherever it happens.
+            if (trmxCard != null) trmxCard.setOnScreenShift(modifiers.isShift());
             // Over the display the modifiers are X's; the terminal's hint strip stays down.
             if (isDisplayWindowInFront()) return;
             // The hint card answers the held leader or Ctrl+Alt.
-            com.termux.app.terminal.keybind.TrmxHintCardPresenter trmxCard = trmxHintCard();
             if (trmxCard != null) {
-                trmxCard.setOnScreenShift(modifiers.isShift());
                 trmxCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
                 return;
             }

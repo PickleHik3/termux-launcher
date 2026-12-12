@@ -202,8 +202,8 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
         mHeld.clear();
         mSpent = false;
         mShownForSuper = false;
-        // The next report of either Shift sets it again.
-        mOnScreenShift = false;
+        // The hardware Shift is told again with every report of the leader; the launcher keyboard's
+        // is told only when it changes, so a latched one is kept as it was last said.
         mHardwareShift = false;
         cancelPending();
         if (mSurface.isShowing()) mSurface.hide();

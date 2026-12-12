@@ -386,7 +386,13 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         pair.setGravity(Gravity.CENTER_VERTICAL);
         pair.setMinimumHeight(dp(ROW_DP * step));
         pair.setPadding(dp(2f), 0, dp(2f), 0);
+        String only = null;
+        int chords = 0;
         for (TrmxHintCard.Cap cap : row.caps) {
+            if (cap.chord != null) {
+                only = cap.chord;
+                chords++;
+            }
             // The strip's foot says Shift is down: its rows do not each say it again.
             if (shift && cap.chord == null && TrmxHintCard.SHIFT_CAP.equals(cap.text)) continue;
             TextView face = text(cap.text, accent, TrmxHintCardFit.typeSp(12f, step), true);
@@ -418,6 +424,11 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.leftMargin = dp(4f);
         pair.addView(words, params);
+        // A row with one key is that key from edge to edge: the words are as good a target.
+        if (only != null && chords == 1) {
+            String chord = only;
+            pair.setOnClickListener(v -> mHost.fire(chord));
+        }
         return pair;
     }
 
@@ -594,6 +605,12 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     boolean tapCap(@NonNull String face) {
         TextView cap = capWithFace(face);
         return cap != null && cap.performClick();
+    }
+
+    /** Taps the row holding the key {@code face} on its words, for tests; false when that fires nothing. */
+    boolean tapRowOf(@NonNull String face) {
+        TextView cap = capWithFace(face);
+        return cap != null && ((View) cap.getParent()).performClick();
     }
 
     /** Whether the pair holding the key {@code face} is lit, for tests. */
