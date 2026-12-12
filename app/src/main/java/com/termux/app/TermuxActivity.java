@@ -35593,6 +35593,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         });
         mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
+        mLinuxWindows.setRefreshListener(on -> {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            android.view.Display display = android.os.Build.VERSION.SDK_INT >= 30
+                ? getDisplay() : getWindowManager().getDefaultDisplay();
+            int mode = on ? com.termux.app.window.TopRefreshMode.of(display) : 0;
+            if (lp.preferredDisplayModeId == mode) return;
+            lp.preferredDisplayModeId = mode;
+            getWindow().setAttributes(lp);
+        });
         mLinuxWindows.setEdgeRowListener((id, top, bottom) -> {
             if (mTilingDesktop != null) mTilingDesktop.linuxEdgeRows(id, top, bottom);
         });

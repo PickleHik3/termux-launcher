@@ -301,7 +301,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 t.setOpaque(false);
                 t.setSurfaceTextureListener(this);
                 v = t;
-                v.setOnTouchListener((tv, e) -> onTouch(this, e));
+                v.setOnTouchListener((tv, e) -> onTouch(tv, this, e));
                 v.setOnGenericMotionListener((tv, e) -> onGenericMotion(this, e));
                 view = v;
             }
@@ -351,6 +351,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 Trace.setCounter("Wl.texFrames:" + id, ++texFrames);
             }
             LinuxWindowsController.this.layer.onTextureFrame(id);
+            refresh.onFrame();
         }
     }
 
@@ -395,6 +396,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     private final LinuxClipboardBridge clipboard;
     /** The screen stays on while a window that holds an idle inhibitor is in front. */
     private final LinuxIdleInhibit idle;
+    /** The fastest refresh while a window's frames flow. */
+    private final LinuxRefreshVote refresh;
     private final int[] dialogFrame = new int[4];
     private final int[] fixedFrame = new int[4];
     /** The page in front, as the wall last told ({@link #setFrontPage}). */
@@ -694,6 +697,21 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     @NonNull private PasteShortcuts pasteShortcuts = appId -> false;
 
+    /** Who asks the display for its fastest refresh while a window animates ({@link #setRefreshListener}). */
+    public interface RefreshListener {
+        /**
+         * Ask for the display's fastest refresh ({@code on}) while a Linux window animates, and
+         * let the system choose again ({@link LinuxRefreshVote}).
+         */
+        void wantTopRefresh(boolean on);
+    }
+
+    @Nullable private RefreshListener refreshListener;
+
+    public void setRefreshListener(@Nullable RefreshListener listener) {
+        refreshListener = listener;
+    }
+
     /** Where the solid colours of a window's first and last row go ({@link #setEdgeRowListener}). */
     public interface EdgeRowListener {
         /**
@@ -737,6 +755,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         page.slot().addOnLayoutChangeListener(slotWatcher);
         this.clipboard = new LinuxClipboardBridge(context, this::sendClipboardText);
         this.idle = new LinuxIdleInhibit(on -> host.keepScreenOn(on));
+        this.refresh = new LinuxRefreshVote(on -> {
+            RefreshListener l = refreshListener;
+            if (l != null) l.wantTopRefresh(on);
+        }, new LinuxRefreshVote.Clock() {
+            @Override public long nowMs() { return SystemClock.uptimeMillis(); }
+            @Override public void postDelayed(@NonNull Runnable r, long delayMs) { main.postDelayed(r, delayMs); }
+            @Override public void cancel(@NonNull Runnable r) { main.removeCallbacks(r); }
+        });
         attention.setListener(id -> {
             rebuildChips();
             host.attentionChanged();
@@ -761,13 +787,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         bind();
     }
 
-    /** Binds the host without creating it (flags 0): the binding waits for the runner to start one. */
+    /**
+     * How the activity binds the host: without creating it (no {@code BIND_AUTO_CREATE}: the binding
+     * waits for the runner to start one), and important, so the host's process takes the launcher's
+     * scheduling group while the launcher is in front. Bound plainly it ran in the foreground group,
+     * on the little cores of a big.LITTLE phone: on pong its thread spent 99% of a scroll on cpu0-3,
+     * and a touch waited behind its frame copy (p90 7 ms between the launcher and the host).
+     */
+    static final int HOST_BIND_FLAGS = Context.BIND_IMPORTANT;
+
+    /** Binds the host with {@link #HOST_BIND_FLAGS}. */
     private void bind() {
         HostConnection c = new HostConnection();
         connection = c;
         boolean bound;
         try {
-            bound = context.bindService(new Intent(context, LinuxWindowsService.class), c, 0);
+            bound = context.bindService(new Intent(context, LinuxWindowsService.class), c, HOST_BIND_FLAGS);
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "cannot reach the Linux windows host: " + e);
             bound = false;
@@ -798,6 +833,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (fullscreen.gone(fullscreen.fullscreenId())) hideReveal();
         applyTextField(textFields.dropped());
         idle.clear();
+        refresh.stop();
         for (int i = forceCloseDue.size() - 1; i >= 0; i--) main.removeCallbacks(forceCloseDue.valueAt(i));
         forceCloseDue.clear();
         attention.retain(java.util.Collections.emptySet());
@@ -1216,6 +1252,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         if (fullscreen.gone(fullscreen.fullscreenId())) hideReveal();
         applyTextField(textFields.dropped());
         idle.clear();
+        refresh.stop();
         dropPanes();
         for (int i = 0; i < windows.size(); i++) detachViews(windows.valueAt(i));
         windows.clear();
@@ -1351,7 +1388,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         public void dressLayer(long id, @NonNull View layerView) {
             Win w = windows.get(id);
             if (w == null) return;
-            layerView.setOnTouchListener((lv, e) -> onTouch(w, e));
+            layerView.setOnTouchListener((lv, e) -> onTouch(lv, w, e));
             layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
         }
 
@@ -2893,6 +2930,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
     private static int viewHeight(@NonNull Win w) {
         return w.view == null ? 0 : w.view.getHeight();
+    }
+
+    private boolean onTouch(@NonNull View v, @NonNull Win w, @NonNull MotionEvent e) {
+        unbufferGesture(v::requestUnbufferedDispatch, e);
+        return onTouch(w, e);
+    }
+
+    /**
+     * A gesture on a window reaches it as the fingers move, not batched to the launcher's next
+     * frame: the app draws on its own clock, and a Linux compositor hands it every event as it
+     * comes. Asked once, as the gesture starts.
+     */
+    @androidx.annotation.VisibleForTesting
+    static void unbufferGesture(@NonNull java.util.function.Consumer<MotionEvent> unbuffer,
+                                @NonNull MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) unbuffer.accept(e);
     }
 
     /** The whole MotionEvent in one call: a second finger going down is one wl_touch frame. */

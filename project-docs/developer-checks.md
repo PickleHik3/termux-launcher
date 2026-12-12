@@ -10,6 +10,10 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record. Bef
 cut the developer works this list or accepts what is left (recorded as in
 `docs/agents/releasing.md`, "Cutting a stable release").
 
+## Wayland path, overnight performance round (2026-12-13, perf/wl-night)
+- 2026-12-13 · perf/wl-night (touches reach a Linux window as they come; the host runs in the launcher's scheduling group; 120 Hz while a window animates) · Scroll Herdr (`~/.local/lib/herdr-gui-wgpu/bin/herdr-app`) and a GTK app with a finger: the content follows the thumb at least as closely as before, flings are no rougher, and a page swipe that starts on a Linux window still moves the page smoothly. Measured over adb on pong: a touch's age at the host fell from 7 to 2 ms (median), launcher-to-host p90 from 7.1 to 1.8 ms; injected swipes cannot show resampling, a finger can. · pong, by hand.
+- 2026-12-13 · perf/wl-night (the display runs at 120 Hz only while a Linux window animates) · With a Linux window showing a blinking cursor and nothing else moving, leave Home still for ten seconds: the rate stays at 90 Hz (`dumpsys SurfaceFlinger | grep renderRate`) and nothing flickers; scroll the window and it reaches 120. · pong, by hand.
+
 ## Depth effects unlock entrance (2026-12-12, fix/unlock-entrance-once)
 - 2026-12-12 · fix/unlock-entrance-once (a second ACTION_USER_PRESENT for one unlock no longer replays the entrance) · A Layered photo with the clock behind the subject on Home, a staging build. Lock and unlock ten times, by fingerprint and by PIN: the clock rises once each time, never drops back and rises again; `logcat | grep "Entrance: unlock"` shows ", repeat ignored" on the second line of a pair. Unlock into another app, then press Home: no entrance. · pong, by hand.
 

@@ -141,9 +141,13 @@ public final class LinuxWindowsEnv {
      * What a new terminal session gets, as {@code NAME -> value}: {@code DISPLAY} and
      * {@code WAYLAND_DISPLAY}, each only when there is one; nothing when {@code wanted} (the
      * setting that gives new sessions the display) is off. While the Wayland host runs
-     * ({@code waylandDisplay} not null): {@code WAYLAND_DISPLAY}, and its Xwayland as
-     * {@code DISPLAY} ({@code x11Display} until Xwayland has said its number). Otherwise X11
-     * Display's server {@code x11Display} (null when it is not running), as before.
+     * ({@code waylandDisplay} not null): {@code WAYLAND_DISPLAY}, its Xwayland as
+     * {@code DISPLAY} ({@code x11Display} until Xwayland has said its number), and
+     * {@link #SHM_PRESENT}, so a Vulkan or Zink program started from the shell hands the host
+     * finished frames as an app opened from the drawer does: through a dmabuf this driver gives no
+     * fence, the host cannot tell a finished frame from one still drawing and shows almost none
+     * of a steady stream. Otherwise X11 Display's server {@code x11Display} (null when it is not
+     * running), as before.
      */
     @NonNull
     public static Map<String, String> forSession(boolean wanted, @Nullable String x11Display,
@@ -157,6 +161,10 @@ public final class LinuxWindowsEnv {
             if (!isBlank(xwaylandDisplay)) display = xwaylandDisplay;
         }
         if (!isBlank(display)) env.put("DISPLAY", display.trim());
+        if (!isBlank(waylandDisplay)) {
+            int eq = SHM_PRESENT.indexOf('=');
+            env.put(SHM_PRESENT.substring(0, eq), SHM_PRESENT.substring(eq + 1));
+        }
         return env;
     }
 

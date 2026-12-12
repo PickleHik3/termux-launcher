@@ -202,10 +202,13 @@ public class X11DisplayServerStateTest {
 
         X11DisplayServerState.setWaylandDisplays("/p/tmp/wayland-0", ":0");
         assertEquals(":0", displayForNewSession());
+        assertEquals("a Vulkan program from the shell presents finished frames",
+            "sw", TermuxShellEnvironment.getDisplayExtrasForNewSessions().get("MESA_VK_WSI_DEBUG"));
 
         X11DisplayServerState.setDisplayEnvWanted(false);
         assertNull(TermuxShellEnvironment.getWaylandDisplayForNewSessions());
         assertNull(displayForNewSession());
+        assertTrue(TermuxShellEnvironment.getDisplayExtrasForNewSessions().isEmpty());
 
         X11DisplayServerState.setDisplayEnvWanted(true);
         X11DisplayServerState.setWaylandDisplays(null, ":0");
