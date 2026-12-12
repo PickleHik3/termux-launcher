@@ -983,6 +983,16 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES);
     }
 
+    /**
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_SWIPE_DIRECTION}: whether a swipe on
+     * the Dock moves the screen with the finger. Anything but Point the way reads as following.
+     */
+    public boolean isTrmxDockSwipeFollows() {
+        String stored = SharedPreferenceUtils.getString(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION, null, true);
+        return !TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_SWIPE_DIRECTIONAL.equals(stored);
+    }
+
     /** Writes {@link #isTrmxBarReadingOn}. */
     public void setTrmxBarReadingOn(@NonNull String key, boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);

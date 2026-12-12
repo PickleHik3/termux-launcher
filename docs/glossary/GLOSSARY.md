@@ -1040,6 +1040,7 @@ that way, as a flick on the **Switcher**'s four-arrow button does. A key
 with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
 from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
+_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Follow the finger**, the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Point the way** steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
 **Top row** (2026-12-10: a Dock row standing on top):

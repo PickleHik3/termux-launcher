@@ -684,6 +684,19 @@ public final class SettingDeclarations {
             "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
 
+    /** Which way a swipe on the Dock moves: with the finger (the default), or the way it points. */
+    @NonNull
+    public static final SettingDeclaration DOCK_SWIPE_DIRECTION = SettingDeclaration.choice(
+        "gestures.dock_swipe_direction", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION,
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_SWIPE_NATURAL, TERMUX_APP.TRMX_DOCK_SWIPE_DIRECTIONAL),
+        Arrays.asList(TERMUX_APP.TRMX_DOCK_SWIPE_NATURAL, TERMUX_APP.TRMX_DOCK_SWIPE_DIRECTIONAL),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_SWIPE_DIRECTION, false, SettingRefresh.LISTENER)
+        .described("Swipe direction",
+            "Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe.")
+        .saidAs("swiping on the dock goes the wrong way", "invert the dock swipe",
+            "natural swiping on the dock", "dock swipe feels backwards");
+
     @NonNull
     private static SettingDeclaration barReading(@NonNull String id, @NonNull String key, @NonNull String title,
                                                  @NonNull String description, @NonNull String said) {
@@ -892,7 +905,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

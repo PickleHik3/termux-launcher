@@ -52,6 +52,7 @@ bar.show_media	Now playing. Shows what is playing in the dock's status, in the w
 bar.apps_per_page	Apps per page. How many apps each page of the dock holds; 0 fits as many as the dock has room for. People say: fewer apps in the dock; show five apps in the dock
 bar.status_place	Status. Shows the indicators and weather in the dock, in a bar at the top, or not at all. People say: move the status to the top; hide the status bar in the dock
 gestures.dock_swipe	Swipe on the Dock to move. Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace. People say: I want to swipe on the dock to switch windows; move between windows from the dock
+gestures.dock_swipe_direction	Swipe direction. Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. People say: swiping on the dock goes the wrong way; invert the dock swipe; natural swiping on the dock; dock swipe feels backwards
 home.labels	Labels. Shows the names under Home's icons and folders. People say: hide the app names on Home; show the names under the icons; no text under the icons
 home.label_size	Label size. How large the names under Home's icons and folders are. People say: the names on Home are too small; make the icon labels bigger; make the app names smaller
 home.label_shadow	Label shadow. Puts a soft shadow under Home's names, so they read on a light wallpaper. People say: can't read the app names on a light wallpaper; remove the shadow under the labels

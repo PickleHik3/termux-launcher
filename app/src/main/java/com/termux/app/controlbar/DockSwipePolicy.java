@@ -7,7 +7,7 @@ import com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy;
 /**
  * What a swipe that starts on the Dock does while "Swipe on the Dock to move" is on, pure. The
  * view asks once the finger has travelled {@link #FIRE_DP} and applies the answer: navigate (one
- * step, as the four-arrow button's flick), leave the swipe to the key it started on, or leave
+ * step, which way set by {@link #step}), leave the swipe to the key it started on, or leave
  * everything as it is today.
  *
  * <p>The rules: a swipe from anywhere on the Dock moves between places, except from the apps row
@@ -48,7 +48,7 @@ final class DockSwipePolicy {
         TODAY,
         /** The key's (or Search's) own swipe-up: today's path runs it. */
         KEY_SWIPE,
-        /** One step that way, as the four-arrow button's flick. */
+        /** One step, the way {@link #step} turns the swipe into. */
         NAVIGATE
     }
 
@@ -91,5 +91,22 @@ final class DockSwipePolicy {
         boolean sideways = way == JoystickSteps.Dir.LEFT || way == JoystickSteps.Dir.RIGHT;
         if (pagedRow && sideways) return Answer.TODAY;
         return Answer.NAVIGATE;
+    }
+
+    /**
+     * The step a swipe going {@code way} takes. Following the finger, the screen moves with it as
+     * Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace
+     * below. Otherwise the step goes the way the finger points, as the four-arrow button's flick.
+     */
+    @NonNull
+    static JoystickSteps.Dir step(@NonNull JoystickSteps.Dir way, boolean followsFinger) {
+        if (!followsFinger) return way;
+        switch (way) {
+            case LEFT: return JoystickSteps.Dir.RIGHT;
+            case RIGHT: return JoystickSteps.Dir.LEFT;
+            case UP: return JoystickSteps.Dir.DOWN;
+            case DOWN: return JoystickSteps.Dir.UP;
+            default: return way;
+        }
     }
 }

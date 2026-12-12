@@ -2718,9 +2718,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAppsPerPage(apps);
     }
 
-    /** Swipe on the Dock to move: a swipe on the Dock steps between places, as the four-arrow button's flick. */
+    /** Swipe on the Dock to move: a swipe on the Dock steps between places ({@link #setSwipeFollows} sets which way). */
     public void setSwipeNavigates(boolean on) {
         mView.setSwipeNavigates(on);
+    }
+
+    /** Whether a swipe on the Dock moves the screen with the finger ({@link DockSwipePolicy#step}). */
+    public void setSwipeFollows(boolean follows) {
+        mView.setSwipeFollows(follows);
     }
 
     /**

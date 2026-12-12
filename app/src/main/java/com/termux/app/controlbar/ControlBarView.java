@@ -491,6 +491,8 @@ public final class ControlBarView extends View {
     private boolean mAzEnabled;
     /** Swipe on the Dock to move is on. */
     private boolean mSwipeNavigates;
+    /** A swipe on the Dock moves the screen with the finger rather than the way it points. */
+    private boolean mSwipeFollows = true;
     /** Where the press went down, for {@link DockSwipePolicy}; and whether its key has a swipe-up. */
     @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
     private boolean mDownKeyUp;
@@ -2905,6 +2907,11 @@ public final class ControlBarView extends View {
         mSwipeNavigates = on;
     }
 
+    /** See {@link #mSwipeFollows}; the four-arrow button's flick points either way. */
+    public void setSwipeFollows(boolean follows) {
+        mSwipeFollows = follows;
+    }
+
     /** Home's pinned apps, in order; the view keeps these icon instances. */
     public void setPinnedApps(@NonNull List<PinnedApp> apps) {
         // Matches of the terminal's app search stand in the pins' place: the pins wait for them to go.
@@ -4993,8 +5000,8 @@ public final class ControlBarView extends View {
 
     /**
      * Whether the finger, moving to ({@code x}, {@code y}), has swiped far enough for {@link
-     * DockSwipePolicy} to step between places: it does that once, as the four-arrow button's flick
-     * does, and the rest of the finger's stream is spent. False leaves the move to today's code.
+     * DockSwipePolicy} to step between places: it does that once, following the finger or pointing
+     * the way as {@link #setSwipeFollows} says, and the rest of the finger's stream is spent. False leaves the move to today's code.
      */
     private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
         if (!mSwipeNavigates || mDownHeld) return false;
@@ -5008,7 +5015,7 @@ public final class ControlBarView extends View {
         }
         cancelGestures();
         mTouchSpent = true;
-        mListener.onThumbFlick(way, rawX, rawY);
+        mListener.onThumbFlick(DockSwipePolicy.step(way, mSwipeFollows), rawX, rawY);
         return true;
     }
 
