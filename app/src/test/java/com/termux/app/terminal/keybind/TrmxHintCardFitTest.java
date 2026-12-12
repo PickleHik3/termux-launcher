@@ -6,15 +6,18 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** How the hint card fits its room (pong round 4): columns by width, steps down, scroll last. */
+/** How the hint strip fits its room: lines broken where the next item does not fit, steps down, scroll last. */
 public class TrmxHintCardFitTest {
 
     @Test
-    public void aPhoneInPortraitHoldsTwoColumnsAndLandscapeUpToFour() {
-        // pong: 411 dp wide, less the card's side gaps and padding.
-        assertEquals(2, TrmxHintCardFit.columnsFor(411f - 12f - 24f));
-        assertEquals(4, TrmxHintCardFit.columnsFor(915f - 12f - 24f));
-        assertEquals("a narrow window still has one", 1, TrmxHintCardFit.columnsFor(120f));
+    public void itemsRunAlongALineAndBreakWhereTheNextDoesNotFit() {
+        org.junit.Assert.assertArrayEquals(new int[] {0, 2, 3},
+            TrmxHintCardFit.lineStarts(new int[] {40, 50, 80, 30}, 10, 100));
+        org.junit.Assert.assertArrayEquals("exactly filling a line is fitting it", new int[] {0},
+            TrmxHintCardFit.lineStarts(new int[] {40, 50}, 10, 100));
+        org.junit.Assert.assertArrayEquals("one wider than the line has a line to itself", new int[] {0, 1, 2},
+            TrmxHintCardFit.lineStarts(new int[] {20, 300, 20}, 10, 100));
+        assertEquals(0, TrmxHintCardFit.lineStarts(new int[0], 10, 100).length);
     }
 
     @Test
@@ -36,15 +39,6 @@ public class TrmxHintCardFitTest {
     public void typeNeverGoesUnderTheFloor() {
         assertEquals(10f, TrmxHintCardFit.typeSp(11f, 0.8f), 0f);
         assertEquals(12.5f, TrmxHintCardFit.typeSp(12.5f, 1f), 0f);
-    }
-
-    @Test
-    public void sectionsSplitWholeSoTheTallestColumnIsShortest() {
-        // Round 3's card: Open & close 5, Focus 4, Move 3, Resize & split 8, Workspaces 4, Layout 5, Tools 4.
-        int[] sizes = {5, 4, 3, 8, 4, 5, 4};
-        org.junit.Assert.assertArrayEquals(new int[] {0, 4}, TrmxHintCardFit.columnStarts(sizes, 2));
-        org.junit.Assert.assertArrayEquals(new int[] {0}, TrmxHintCardFit.columnStarts(sizes, 1));
-        assertEquals("never more columns than sections", 2, TrmxHintCardFit.columnStarts(new int[] {3, 3}, 4).length);
     }
 
     @Test

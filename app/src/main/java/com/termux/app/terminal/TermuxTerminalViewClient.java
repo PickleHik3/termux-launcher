@@ -652,6 +652,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         clearPendingKeyChordNotice();
         // Both endings retire the legend at once: a stroke that ran, and a stroke that turned out
         // not to be bound. Only letting the prefix go keeps the lingering fade.
+        if (step.kind != TerminalKeyBindingResolver.Step.Kind.CANCELLED && step.match != null) {
+            // The hint shows what ran before it goes.
+            String token = com.termux.app.leader.KeyTokens.keyToken(e.getKeyCode());
+            if (token != null) mHost.onLeaderChordFired(e.isShiftPressed() ? "shift+" + token : token);
+        }
         mHost.onKeybindHintConsumed();
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.CANCELLED) {
             mHost.playKeyChordCancelledSound();

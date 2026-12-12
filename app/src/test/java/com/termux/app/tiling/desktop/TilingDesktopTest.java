@@ -1380,6 +1380,22 @@ public class TilingDesktopTest {
     }
 
 
+    @Test public void splitGoesBesideNamesTheWaySplitGoes() {
+        TilingDesktop desktop = start();
+        assertNull("Home in front: nothing splits", desktop.splitGoesBeside(false));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        // Portrait: Split stacks, the other way is side by side; asking changes nothing.
+        assertEquals(Boolean.FALSE, desktop.splitGoesBeside(false));
+        assertEquals(Boolean.TRUE, desktop.splitGoesBeside(true));
+        assertEquals(1, desktop.stack().workspace(1).groups().size());
+
+        desktop.split();
+        idle();
+        assertTrue("it went the way it said: top over bottom",
+            bounds(frame(desktop, 1))[1] + bounds(frame(desktop, 1))[3] <= bounds(frame(desktop, 2))[1]);
+    }
+
     @Test public void leaderShiftJSplitsTheOtherWay() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
