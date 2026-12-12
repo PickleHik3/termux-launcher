@@ -142,4 +142,20 @@ public class ElevatedGlassTest {
         org.junit.Assert.assertEquals(ElevatedGlass.blurDp(sheets.blurDp), raised.blurDp);
         org.junit.Assert.assertEquals(ElevatedGlass.grainPercent(sheets.grainPercent), raised.grainPercent);
     }
+
+    /** A Look pick reaches the raised glass whole: its tint and corners are the Look's, not v1's. */
+    @org.junit.Test
+    public void underTrmxThePopupWearsTheLooksTintAndCorners() {
+        com.termux.app.look.TrmxLookStore store =
+            new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
+        store.setCornerRadiusDp(14);
+        com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
+            com.termux.app.look.TrmxSurface.SHEETS, store);
+        ElementGlass material = SheetGlass.of(new com.termux.shared.termux.settings.preferences.LookGrid(
+            new com.termux.shared.termux.settings.preferences.LookGrid.MemoryStore()));
+        ElementGlass raised = ElevatedGlass.ofTrmx(material, sheets);
+        org.junit.Assert.assertEquals(sheets.tintAmountPercent, raised.tintPercent);
+        org.junit.Assert.assertEquals(14, raised.cornersDp);
+    }
 }

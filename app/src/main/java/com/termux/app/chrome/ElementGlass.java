@@ -104,6 +104,14 @@ public final class ElementGlass {
             ownHue, ownRim);
     }
 
+    /** This glass with {@code tintPercent} of accent and {@code cornersDp} corners, the rest as it is. */
+    @NonNull
+    ElementGlass withTintAndCorners(int tintPercent, int cornersDp) {
+        if (tintPercent == this.tintPercent && cornersDp == this.cornersDp) return this;
+        return new ElementGlass(element, blurDp, opacityPercent, grainPercent,
+            clamp(tintPercent, 0, 100), Math.max(0, cornersDp), ownHue, ownRim);
+    }
+
     /**
      * Whether a value is this element's own rather than the Global one the
      * renderer's global look already carries.
