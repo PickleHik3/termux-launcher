@@ -10,7 +10,7 @@
 // no virtual members and derives only from `internal::BaseHandle<LiteRtTensorBuffer>`, whose
 // first member is `std::unique_ptr<LiteRtTensorBufferT, std::function<...>>`; under libc++ the
 // pointer is the unique_ptr's first word. So the C handle is the first word of the object
-// (LiteRT v2.3.2: litert/cc/litert_tensor_buffer.h, litert/cc/internal/litert_handle.h).
+// (unchanged between LiteRT v2.3.2 and v2.4.2: litert/cc/litert_tensor_buffer.h, litert/cc/internal/litert_handle.h).
 // The caller checks the packed size against the tensor's before trusting a handle.
 //
 // The C functions are looked up in the already loaded libLiteRt.so with dlsym; nothing links
@@ -22,7 +22,7 @@
 
 typedef int LiteRtStatus; // kLiteRtStatusOk == 0
 typedef void *LiteRtTensorBuffer;
-// kLiteRtTensorBufferLockModeRead (litert/c/litert_common.h, v2.3.2).
+// kLiteRtTensorBufferLockModeRead (litert/c/litert_common.h, same value in v2.3.2 and v2.4.2).
 #define TAI_LOCK_MODE_READ 0
 
 typedef LiteRtStatus (*LockFn)(LiteRtTensorBuffer, void **, int);
