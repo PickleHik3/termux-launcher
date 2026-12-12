@@ -29,6 +29,13 @@ public class AgentTitleRulesTest {
     }
 
     @Test
+    public void kiro_spinsItsNameWhileWorking() {
+        assertEquals(AgentStatus.State.WORKING, classify(AgentStatus.AGENT_KIRO, "◐ Kiro: fix the build"));
+        assertEquals(AgentStatus.State.WORKING, classify(AgentStatus.AGENT_KIRO, "/ kiro: fix the build"));
+        assertNull(classify(AgentStatus.AGENT_KIRO, "kiro: fix the build"));
+    }
+
+    @Test
     public void codex_callsAnyTitleItHasNotExplainedIdle() {
         assertEquals(AgentStatus.State.BLOCKED,
             classify(AgentStatus.AGENT_CODEX, "⚠ Action Required — codex"));

@@ -39,6 +39,11 @@ Three sources, in this order; a hook report always wins while it stands:
    quiet pane. Agents with no rules of their own only read as **Working** or **Idle**, from the
    pane's CPU use.
 
+Claude Code, Codex, pi, OpenCode, Gemini CLI, Cursor, Cline, GitHub Copilot CLI, Droid and Kiro
+have screen rules; Amp, Qwen, Grok, Hermes and Kiro are also read from their titles. An agent is
+recognised by the name of the program in the pane's foreground, so one running inside a
+proot-distro guest is read the same way as one installed in the launcher's own prefix.
+
 Panes whose foreground is not a known agent are never read.
 
 ## The commands

@@ -38,9 +38,11 @@ and in the source files' own headers. The same texts are in the app's
   `kitty/cursor_trail.c` at `226b6156ed73479ea1eee03b1416101138062515`; the Java files document local changes.
 - **[herdr](https://github.com/herdrdev/herdr)** — Apache-2.0 — herdr contributors.
   `AgentTitleRules.java` and `AgentScreenRules.java` adapt the agent-detection manifests recorded
-  on 2026-09-11 into ordered Java rules. The original work is credited here separately from the
-  independently written herdr colour template. The exact manifest revision was not recorded;
-  the upstream v0.9.0 distribution carries Apache-2.0.
+  on 2026-09-11 into ordered Java rules, refreshed on 2026-12-12 from
+  `distribution/agent-detection/` at commit `fc0f99a5c54e40e60270c4f91c20ebaef03bb924`. The
+  original work is credited here separately from the independently written herdr colour template.
+  The first snapshot's exact revision was not recorded; the upstream v0.9.0 distribution carries
+  Apache-2.0.
 - **[Google AI Edge LiteRT samples](https://github.com/google-ai-edge/litert-samples)** —
   Apache-2.0 — Copyright 2026 Google LLC; Copyright 2026 The Google AI Edge Authors.
   `TaiG2p.java`, `TaiTtsChunker.java`, and `ParakeetTdtDecoder.java` adapt the samples'
