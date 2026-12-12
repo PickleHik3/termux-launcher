@@ -71,7 +71,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The tiling desktop's tracer (#418, behind the Terl switch): Home, which is v1's Home, then
+ * The tiling desktop's tracer (#418): Home, which is v1's Home, then
  * Workspaces of terminal panes below it, each laid out by Auto (ADR 0045: a row of columns, a
  * column one pane, two stacked or a tab group). It joins the stack model
  * ({@link TilingStack}), the Scrolling geometry ({@link ScrollingColumns}), the view

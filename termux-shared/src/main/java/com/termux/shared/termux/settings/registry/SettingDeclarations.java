@@ -446,7 +446,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Terl desktop, the extra-keys row above the keyboard; off by default (#424). Not
-     * offered by the Assistant until the switch-over.
+     * offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration TERL_EXTRA_KEYS = SettingDeclaration.bool(
@@ -457,7 +457,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Terl desktop, the control bar's Drawer item in Home's row; on by default (#436).
-     * Not offered by the Assistant until the switch-over.
+     * Not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration TERL_DRAWER_TOOL = SettingDeclaration.bool(
@@ -468,8 +468,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427). Its
-     * row comes with the Control bar card (#452); until the switch-over it is not offered by the
-     * Assistant.
+     * row comes with the Control bar card (#452); it is not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration BAR_RAIL_SIDE = SettingDeclaration.choice(
@@ -483,8 +482,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
-     * off by default. Its row is Terl Settings › Home; not offered by the Assistant until the
-     * switch-over.
+     * off by default. Its row is Terl Settings › Home; not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
@@ -724,7 +722,7 @@ public final class SettingDeclarations {
     /**
      * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
      * it keeps): the air between windows and between the control bar and the screen's edges; 0
-     * stands the bar flush. Not offered until the switch-over.
+     * stands the bar flush. Not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
@@ -847,7 +845,7 @@ public final class SettingDeclarations {
     /**
      * Whether the other windows of a tiled Workspace fold into tabs while the keyboard is up
      * (#487); off keeps every window and shortens the tiling to end above the keyboard. Not offered
-     * until the switch-over.
+     * by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(

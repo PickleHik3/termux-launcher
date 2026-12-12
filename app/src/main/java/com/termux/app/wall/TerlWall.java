@@ -6,14 +6,14 @@ import androidx.annotation.Nullable;
 import com.termux.app.page.PageKind;
 
 /**
- * v1's wall under Terl (the Terl switch on, with the tiling desktop built): Home's pages, and the
+ * The wall under the tiling desktop: Home's pages, and the
  * AI page left of Home 1 while it is on (ADR 0043), ordered when the wall is laid out and never
  * written into the wall's pages. Terminals and the Display are windows of the
  * **Workspace** stack below Home, so the wall lays out no Terminal or Display page; the wall's
  * Assistant page is the AI page, laid out only while it is on. Home's page glyph row is always off
- * (the control bar shows a dot per Home page). With the switch off every answer is v1's.
+ * (the control bar shows a dot per Home page).
  *
- * <p>Pure: the switch goes in, the answers come out.
+ * <p>Pure: the answers come out of what goes in.
  */
 public final class TerlWall {
 
@@ -54,17 +54,17 @@ public final class TerlWall {
     }
 
     /**
-     * The ids the wall lays out, in order: with the switch off every page as v1 keeps them; under
-     * Terl Home's pages, with the AI page first while {@code aiPage} is on. The order is the
+     * The ids the wall lays out, in order: Home's pages, with the AI page first while
+     * {@code aiPage} is on. The order is the
      * layout's alone; the pages are never changed.
      */
     @NonNull
-    public static java.util.List<Integer> laidOutIds(@NonNull WallPages pages, boolean terl,
+    public static java.util.List<Integer> laidOutIds(@NonNull WallPages pages,
                                                       boolean aiPage) {
         java.util.List<Integer> ids = new java.util.ArrayList<>();
-        if (terl && aiPage) ids.add(aiPageId(pages));
+        if (aiPage) ids.add(aiPageId(pages));
         for (WallPages.Page page : pages.pages()) {
-            if (terl && page.kind != PageKind.HOME) continue;
+            if (page.kind != PageKind.HOME) continue;
             ids.add(page.id);
         }
         return ids;

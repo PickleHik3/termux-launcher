@@ -32,9 +32,10 @@ public class DockDoorsTest {
         // The "extra keys moved" card.
         {"app/TermuxActivity.java", "ExtraKeysMovedCard.showIfDue(this, mPreferences, this::openDockEditor)"},
         // The Home pill's Edit keys, the extrakeys.edit action and the intent above: one method,
-        // which under Terl is the Dock editor.
-        {"app/TermuxActivity.java", "if (com.termux.app.settings.ExtraKeysMoved.opensDockEditor(isTerlDesktopOn())) {\n"
-            + "            openDockEditor();"},
+        // which is the Dock editor.
+        {"app/TermuxActivity.java", "void showExtraKeysRowEditor() {\n"
+            + "        // The strip's keys are Dock buttons: every door lands here.\n"
+            + "        openDockEditor();"},
         {"app/terminal/TerminalActionDispatcher.java", "case TOOL_EXTRA_KEYS_EDIT:\n"
             + "                    host.showExtraKeysRowEditor();"},
     };

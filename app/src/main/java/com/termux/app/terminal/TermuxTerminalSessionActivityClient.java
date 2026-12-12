@@ -440,13 +440,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // Deliberately no corner notice here. A title changes whenever a command starts, finishes, or
         // reports progress, which made the notice fire several times a second for one background job.
-        // A window of this session says so on its own pill; another session's job gets a standing row
-        // in the corner stack. Neither needs a transient copy of the same news.
+        // A window says so on its own pill and needs no transient copy of the same news.
         //
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
         mHost.scheduleWindowBarRefresh();
-        mHost.syncBackgroundProcessStack();
         termuxSessionListNotifyUpdated();
     }
 
@@ -481,7 +479,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // line until Enter, as in stock Termux, rather than its window vanishing unexplained.
             // The snow plays on the pane as it is; nothing waits for it.
             panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW);
-            mHost.clearShellAttention(finishedSession.getPid());
             showKilledShellNotice(finishedSession);
             mHost.scheduleWindowBarRefresh();
             mHost.rebuildDrawerSessions();
@@ -536,7 +533,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (isPluginExecutionCommandWithPendingResult)
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.");
         }
-        mHost.clearShellAttention(finishedSession.getPid());
         if (mHost.isVisible() && finishedSession != mHost.currentSession()) {
             // Show indicator for non-current sessions that exit.
             // Verify that session was not removed before we got told about it finishing:
@@ -1571,7 +1567,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
         com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
-        return TerminalSurfacePolicy.terlWindowInk(true, isNightTheme(), decided);
+        return TerminalSurfacePolicy.terlWindowInk(isNightTheme(), decided);
     }
 
     /**

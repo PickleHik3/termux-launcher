@@ -19,10 +19,6 @@ import org.robolectric.RobolectricTestRunner;
 @RunWith(RobolectricTestRunner.class)
 public class ExtraKeysMovedTest {
 
-    @Test public void everyDoorIntoTheOldEditorOpensTheDockEditor() {
-        assertTrue(ExtraKeysMoved.opensDockEditor(true));
-    }
-
     @Test public void theNoticeIsDueOnlyWithTheStripOnAndNotSettled() {
         assertTrue(ExtraKeysMoved.noticeDue(true, false));
         assertFalse("the strip was off", ExtraKeysMoved.noticeDue(false, false));

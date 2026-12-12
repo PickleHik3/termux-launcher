@@ -11,9 +11,6 @@ import java.util.Set;
  * key itself never reaches an app. The activity asks it once, early in its key dispatch, and the
  * in-app keyboard asks it for the Terl key, so a terminal, Home, a Linux window, the X11 Display,
  * the Assistant, search and the drawer all answer alike.
- *
- * <p>With the Terl desktop switch off nothing here is Terl's: the verdict is always
- * {@link Verdict#PASS} and each screen keeps v1's own handling.
  */
 public final class LeaderGate {
 
@@ -30,14 +27,12 @@ public final class LeaderGate {
     private final Set<Integer> mRunKeys = new HashSet<>();
 
     /**
-     * @param terlDesktop whether the Terl desktop switch is on
      * @param fromTerlKey whether the stroke is typed under the keyboard's Terl key
      * @param bound whether the binding table holds the stroke (a binding, a prefix or the next
      *     key of a pending sequence)
      */
-    public static Verdict decide(boolean terlDesktop, boolean fromTerlKey, boolean bound) {
+    public static Verdict decide(boolean fromTerlKey, boolean bound) {
         if (fromTerlKey) return bound ? Verdict.RUN : Verdict.DROP_TERL_MODIFIER;
-        if (!terlDesktop) return Verdict.PASS;
         return bound ? Verdict.RUN : Verdict.PASS;
     }
 

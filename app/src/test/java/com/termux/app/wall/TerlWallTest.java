@@ -71,7 +71,7 @@ public class TerlWallTest {
         WallPages pages = WallPagesMigration.seed("home", 0, "home", 2);
         java.util.List<Integer> before = new java.util.ArrayList<>();
         for (WallPages.Page page : pages.pages()) before.add(page.id);
-        java.util.List<Integer> ids = TerlWall.laidOutIds(pages, true, true);
+        java.util.List<Integer> ids = TerlWall.laidOutIds(pages, true);
         // No Assistant page on the wall: the AI page goes by the wall's kind id for it.
         assertEquals(Integer.valueOf(PaneWallLayout.kindPageId(PageKind.ASSISTANT)), ids.get(0));
         java.util.List<Integer> homes = new java.util.ArrayList<>();
@@ -80,20 +80,15 @@ public class TerlWallTest {
         java.util.List<Integer> after = new java.util.ArrayList<>();
         for (WallPages.Page page : pages.pages()) after.add(page.id);
         assertEquals("the wall's pages are not changed", before, after);
-        assertFalse(TerlWall.laidOutIds(pages, true, false).contains(PaneWallLayout.kindPageId(PageKind.ASSISTANT)));
+        assertFalse(TerlWall.laidOutIds(pages, false).contains(PaneWallLayout.kindPageId(PageKind.ASSISTANT)));
     }
 
-    @Test public void v1sAssistantPageKeepsItsPlaceInV1AndIsTheAiPageUnderTerl() {
+    @Test public void theAssistantPageIsTheAiPageAndStandsFirst() {
         WallPages pages = WallPagesMigration.seed("home", 0, "home", 2);
         WallPages withAssistant = pages.add(PageKind.ASSISTANT, WallPages.END, null).pages;
         int assistant = withAssistant.assistant().id;
-        java.util.List<Integer> v1 = new java.util.ArrayList<>();
-        for (WallPages.Page page : withAssistant.pages()) v1.add(page.id);
-        // Switch off: every page where the user put it, the Assistant page last here.
-        assertEquals(v1, TerlWall.laidOutIds(withAssistant, false, true));
-        assertEquals(Integer.valueOf(assistant), v1.get(v1.size() - 1));
-        // Under Terl the same page stands first, by its own id, with its chats.
-        assertEquals(Integer.valueOf(assistant), TerlWall.laidOutIds(withAssistant, true, true).get(0));
+        // The same page stands first, by its own id, with its chats.
+        assertEquals(Integer.valueOf(assistant), TerlWall.laidOutIds(withAssistant, true).get(0));
         assertEquals(assistant, TerlWall.aiPageId(withAssistant));
     }
 

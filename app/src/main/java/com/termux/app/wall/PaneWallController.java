@@ -1394,7 +1394,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             WallPages.Page page = left ? pages.leftOf(current) : pages.rightOf(current);
             return page == null ? PaneWallLayout.NO_PAGE : page.id;
         }
-        java.util.List<Integer> ids = TerlWall.laidOutIds(pages, true, aiPageLaidOut());
+        java.util.List<Integer> ids = TerlWall.laidOutIds(pages, aiPageLaidOut());
         int at = ids.indexOf(current);
         int to = at + (left ? -1 : 1);
         return at < 0 || to < 0 || to >= ids.size() ? PaneWallLayout.NO_PAGE : ids.get(to);

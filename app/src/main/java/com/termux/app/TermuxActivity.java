@@ -1548,7 +1548,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * wait this long to be drawn.
      */
     private static final long SHELL_ACTIVITY_REFRESH_MS = 250L;
-    @Nullable private com.termux.app.statusbar.BackgroundProcessStackView mBackgroundProcessStack;
 
     /**
      * If between onResume() and onStop(). Note that only one session is in the foreground of the terminal view at the
@@ -2307,8 +2306,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String DOCK_GLASS = com.termux.app.chrome.TerlGlassWear.BAR_ELEMENT;
 
     /**
-     * v1's dock lets go of its picture and of the dock's entry, if it is the one holding it: under
-     * Terl the control bar holds the entry, and v1's teardown must never take it from the bar.
+     * The old dock surface lets go of its picture and of the dock's entry, if it is the one
+     * holding it: the control bar holds the entry, and this teardown must never take it from it.
      */
     private void releaseV1DockGlass(@NonNull View backdrop) {
         if (mLiveBackdrop != null) mLiveBackdrop.detach(backdrop);
@@ -3058,7 +3057,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         handleRerunSetupIntent(intent);
         handleShowSetupCardsIntent(intent);
         handleShellNotificationIntent(intent);
-        // A warm New session shortcut under Terl: a terminal window of the stack (v1 ignores it).
+        // A warm New session shortcut: a terminal window of the stack.
         if (mTilingDesktop != null && intent != null && asksForSession(intent)) openTerlTerminal();
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
@@ -5464,7 +5463,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private android.graphics.drawable.Drawable liveDockPicture(@NonNull ImageView backdrop,
                                                                int blurRadiusDp) {
-        // The control bar is the dock's entry; v1's dock stands down and holds none.
+        // The control bar is the dock's entry; the old dock surface holds none.
         if (mControlBar != null) {
             releaseV1DockGlass(backdrop);
             return null;
@@ -5736,21 +5735,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Terl's stack stands below Home, so the wallpaper's frame holds the reach below it
-     * for the stack's pan: always, even before the desktop is built.
-     */
-    private boolean wallpaperStacks() {
-        return true;
-    }
-
-    /**
      * Whether the stack drifts the wallpaper down, and its frame holds the reach below for it:
-     * {@link #wallpaperStacks} with the Workspaces below Home. Beside they pan it sideways by the
+     * the Workspaces below Home. Beside they pan it sideways by the
      * reach to the right Home's pages already share, and no reach below is kept. A stored framing
-     * is never re-fitted for it ({@link #refitWallCanvasRecord} keeps asking {@link #wallpaperStacks}).
+     * is never re-fitted for it.
      */
     private boolean wallpaperStacksDown() {
-        return wallpaperStacks() && mStackAxis.wallpaperDriftsDown();
+        return mStackAxis.wallpaperDriftsDown();
     }
 
     /**
@@ -8271,8 +8262,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int getEffectiveInAppKeyboardBlurRadius() {
         if (mPreferences == null || !wallpaperSampleable()) return 0;
-        return Math.max(0, terlKeyboardLook().blurDp(
-            mPreferences.getInAppKeyboardBlurRadius(stackLookPage())));
+        return Math.max(0, terlKeyboardLook().blurDp());
     }
 
     /**
@@ -8708,12 +8698,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassStack.Spec inAppKeyboardGlassSpec(@NonNull ChromeSpec state,
             boolean capsule, float cornerRadiusPx,
             @Nullable com.termux.app.chrome.GlassBackdropCache.Band band) {
-        // While the keyboard's opacity still follows Global it renders the shared material, so its
-        // own background colour and opacity are ignored here exactly as in the unified path. An
-        // overlaying keyboard ignores them for the other reason (D3): it is opaque, and both say
-        // how much of the wallpaper shows through.
-        boolean normalized = isInAppKeyboardOpacityLinked()
-            || !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays(),
+        // An overlaying keyboard ignores its own background colour and opacity (D3): it is opaque,
+        // and both say how much of the wallpaper shows through.
+        boolean normalized = !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays(),
                 inAppKeyboardOnHome(), inAppKeyboardOnDisplay());
         Integer schemeBackground = normalized ? null : resolveInAppKeyboardSchemeBackgroundColor();
         int blurRadiusDp = getEffectiveInAppKeyboardBlurRadius();
@@ -8730,7 +8717,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
             .withBlur(blurRadiusDp)
             // The grain is the Keyboard Blur stop's (#498).
-            .withGrain(terlKeyboardLook().grainPercent(getInAppKeyboardGrainPercent()))
+            .withGrain(terlKeyboardLook().grainPercent())
             // The tint the Keyboard look wears.
             .withTintAlpha(inAppKeyboardGlassAlpha(state))
             // A card is a card: its fill and rim are never faded out by the stack alpha a
@@ -8742,9 +8729,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .withTintColor(schemeBackground == null ? null : withAlphaComponent(schemeBackground,
                 Math.round(255f * getInAppKeyboardBackgroundOpacityPercent() / 100f)))
             .withBand(band)
-            // Under Terl the keyboard mixes in Global's Tint colour (none for Auto).
-            .withTintStrengthIf(terlKeyboardLook().worn(),
-                terlKeyboardLook().tintAmountPercent(0))
+            // The keyboard mixes in Global's Tint colour (none for Auto).
+            .withTintStrength(terlKeyboardLook().tintAmountPercent())
             // The page's ground over the frame, as the bars and the dock draw it (#283).
             .withGround(true);
     }
@@ -8757,8 +8743,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * raising the keyboard's opacity brightened the speckle instead of thickening the background.
      */
     private float inAppKeyboardGlassAlpha(@NonNull ChromeSpec state) {
-        if (isInAppKeyboardOpacityLinked())
-            return state.barAlpha;
         return getInAppKeyboardBackgroundOpacityPercent() / 100f;
     }
 
@@ -8798,8 +8782,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private int getInAppKeyboardBackgroundOpacityPercent() {
         return mPreferences != null
-            ? terlKeyboardLook().opacityPercent(
-                mPreferences.getInAppKeyboardBackgroundOpacity(stackLookPage()))
+            ? terlKeyboardLook().opacityPercent()
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BACKGROUND_OPACITY;
     }
 
@@ -8827,10 +8810,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #getInAppKeyboardBackgroundOpacityPercent()}, which is the tint's own colour intensity.
      */
     private int getInAppKeyboardBackdropOpacityPercent() {
-        return mPreferences != null
-            ? terlKeyboardLook().stackAlphaPercent(
-                com.termux.app.chrome.GlassStack.keyboardStackAlphaPercent(mPreferences, stackLookPage()))
-            : TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
+        // Terl fades the tint, not the stack.
+        return TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
     }
 
     /** Whether the keyboard on screen is the split one: the docked keyboard with its keys parted. */
@@ -8849,7 +8830,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard renders the shared material and the scheme keeps only its key colours.</p>
      */
     private boolean hasInAppKeyboardBackgroundOverride() {
-        return ChromePolicy.hasInAppKeyboardBackgroundOverride(isInAppKeyboardOpacityLinked(),
+        return ChromePolicy.hasInAppKeyboardBackgroundOverride(false,
             resolveInAppKeyboardSchemeBackgroundColor(),
             getInAppKeyboardBackgroundOpacityPercent(),
             mPreferences != null ? mPreferences.getAppBarOpacity(stackLookPage())
@@ -9162,13 +9143,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     rest.bottom, otherLook)) continue;
             int lookId = lookIdOf(other);
             int[] rows = new int[com.termux.app.chrome.ChromeInk.FACE_ROWS];
-            // Under Terl the keyboard wears one Look on every page: its own glass, as it is dressed.
-            float otherOpacity = terlKeyboardLook().worn()
-                ? getInAppKeyboardBackgroundOpacityPercent() / 100f
-                : mPreferences.getAppBarOpacity(lookId) / 100f;
-            int otherTint = terlKeyboardLook().worn()
-                ? inAppKeyboardGlassFactory().tintBase(terlKeyboardLook().tintAmountPercent(0))
-                : mChrome.glass().tintBase(mPreferences.getDockTintStrength(lookId));
+            // The keyboard wears one Look on every page: its own glass, as it is dressed.
+            float otherOpacity = getInAppKeyboardBackgroundOpacityPercent() / 100f;
+            int otherTint = inAppKeyboardGlassFactory().tintBase(terlKeyboardLook().tintAmountPercent());
             // The keyboard's glass shows the page's ground (#283): the arriving page's faces are
             // measured over its own, so the legends blend to what the landing measures there.
             int otherTone = com.termux.app.chrome.GlassGround.ON
@@ -9468,7 +9445,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardFrost = new com.termux.app.chrome.KeyboardFrost(this, mGlass);
         }
         mKeyboardFrost.show(surfaceHost, mDisplayKeys.displayView(),
-            terlKeyboardLook().blurDp(mPreferences.getInAppKeyboardBlurRadius(stackLookPage())),
+            terlKeyboardLook().blurDp(),
             getResources().getDisplayMetrics().density, cornerPx);
     }
 
@@ -9784,12 +9761,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Under Terl the keyboard is raised (TerlGlass#isRaised): where no wallpaper still can be
         // made it has no picture to blur what is beneath (the Floating card over terminal text), so
         // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
-        if (terlKeyboardLook().worn() && !wallpaperStillPossible()) {
+        if (!wallpaperStillPossible()) {
             int percent = Math.round(spec.tintAlpha * 100f);
             // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
             // picture, not a Blur of 0 chosen, which alone keeps the fill as it is.
             int cover = com.termux.app.look.TerlGlass.fillWithoutLivePercent(true, false,
-                terlKeyboardLook().blurDp(spec.blurRadiusDp), percent);
+                terlKeyboardLook().blurDp(), percent);
             if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
         }
         return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
@@ -9802,7 +9779,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.GlassSurfaceFactory inAppKeyboardGlassFactory() {
         com.termux.app.chrome.GlassSurfaceFactory glass = mChrome.glass();
-        if (mPreferences == null || !terlKeyboardLook().worn()) return glass;
+        if (mPreferences == null) return glass;
         return glass.withLook(com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
             mPreferences.getSurfaceGlassRim(),
             terlKeyboardLook().tintHue(mPreferences.getSurfaceGlassTintHue())));
@@ -10298,8 +10275,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
             record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
-            Math.max(screen.widthPixels, screen.heightPixels), wallpaperStacks(),
-            mWallCanvasScratch);
+            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch);
         if (next == record) return record;
         scheduleWallCanvasRefit(picture, record, next);
         // The crop in use is what is on disk: it changes when the write lands.
@@ -13376,8 +13352,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onServiceConnected(ComponentName componentName, IBinder service) {
         Logger.logDebug(LOG_TAG, "onServiceConnected");
         mTermuxService = ((TermuxService.LocalBinder) service).service;
-        // The tiling desktop's running shells come back into their windows before v1 adopts any
-        // shell it finds unshown.
+        // The tiling desktop's running shells come back into their windows before the
+        // session client adopts any shell it finds unshown.
         if (mTilingDesktop != null) mTilingDesktop.onServiceConnected();
         // Anything the Linux app runner owed while no activity could run scripts (a desktop that
         // ended mid-relaunch wants its window manager back) runs now that this one can.
@@ -13423,7 +13399,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
                 // Android 7.1 app shortcut from res/xml/shortcuts.xml.
                 boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                // Under Terl it is a terminal window of the stack: no v1 shell behind the removed page.
+                // It is a terminal window of the stack; no shell starts behind a page of its own.
                 if (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null, true)
                         == com.termux.app.tiling.desktop.TerlShellStart.Start.TERL_PANE) {
                     openTerlTerminal();
@@ -13464,7 +13440,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean installing = TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
             // Graphics for Linux apps: armed only by a start that installed the bootstrap (first
-            // setup), whatever the Terl switch; a later start only finishes a step still pending.
+            // setup); a later start only finishes a step still pending.
             com.termux.app.setup.MesaSetupRun.start(this, bootstrapReturned[0]);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
@@ -13489,8 +13465,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 com.termux.app.terminal.TerminalWorkspace rebuild = mPendingArrangementRebuild;
                 mPendingArrangementRebuild = null;
-                // Under Terl no v1 shell starts behind the removed Terminal page: a New session
-                // opens a pane of the stack, whose shell starts once the start settles below.
+                // No shell starts behind a page of its own: a New session opens a pane of the
+                // stack, whose shell starts once the start settles below.
                 switch (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null,
                         asksForSession(intent) && !mIsActivityRecreated)) {
                     case TERL_PANE:
@@ -13855,8 +13831,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onOpenWidgets(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 if (mWidgetPaneController == null) return;
-                // Under Terl Home is the desktop's place, brought forward over any Workspace (the
-                // picker would open hidden behind it); on v1 it is the wall's Home page.
+                // Home is the desktop's place, brought forward over any Workspace (the picker
+                // would open hidden behind it); without the desktop it is the wall's Home page.
                 if (mTilingDesktop != null) mTilingDesktop.home();
                 else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
                 else return;
@@ -15444,7 +15420,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * edit makes the kept legends stale; else the dock's ({@link #dockLegibilityLook}).
      */
     private int keyboardLegibilityLook(@NonNull com.termux.app.wall.PageRef page) {
-        if (mPreferences == null || !terlKeyboardLook().worn()) return dockLegibilityLook(page);
+        if (mPreferences == null) return dockLegibilityLook(page);
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
             terlKeyboardLook().surface(), terlLooks());
         int dress = com.termux.app.controlbar.ControlBarLegibility.look(
@@ -15482,8 +15458,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the store refuses it.
      */
     private void recordDockLegibility(@androidx.annotation.ColorInt int face) {
-        // Under Terl the dock band's correction is the control bar's (the dock's glass entry);
-        // v1's dock stands down and keeps none, or two rects would each make the other stale.
+        // The dock band's correction is the control bar's (the dock's glass entry); the old dock
+        // surface keeps none, or two rects would each make the other stale.
         if (mControlBar != null) return;
         syncLegibilityCrossing();
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
@@ -16266,11 +16242,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard.setKeyCorners(
             new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.KeyCorners() {
                 @Override public float radiusDp(float stored) {
-                    return terlKeyboardLook().keyCornerRadiusDp(stored);
+                    return terlKeyboardLook().keyCornerRadiusDp();
                 }
 
                 @Override public boolean worn() {
-                    return terlKeyboardLook().worn();
+                    return true;
                 }
             });
         // The effect was applied before the keyboard existed; it comes up in the deck look too.
@@ -16403,16 +16379,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mEditMode.openDockLayout();
     }
 
-    /**
-     * Opens the extra-keys editor page in Settings. Saving there rewrites the properties and asks
-     * for a styling reload, which rebuilds every toolbar page when this activity resumes.
-     */
+    /** Every door into the old extra-keys editor: the strip's keys are Dock buttons. */
     void showExtraKeysRowEditor() {
-        showExtraKeysRowEditor(null);
-    }
-
-    /** The same editor opened on one target's set; null opens it on Global, as always. */
-    void showExtraKeysRowEditor(@Nullable com.termux.app.terminal.io.ExtraKeysTarget target) {
         // The strip's keys are Dock buttons: every door lands here.
         openDockEditor();
     }
@@ -18395,17 +18363,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the keyboard's background opacity still follows Global. That is the question the old
-     * all-or-nothing "match all surfaces" switch was standing in for here: a keyboard on the shared
-     * value is the dock's material, and only a detached one paints its own.
-     */
-    private boolean isInAppKeyboardOpacityLinked() {
-        return mPreferences != null && terlKeyboardLook().opacityFollowsDock(
-            mPreferences.isSurfaceInheriting(TermuxAppSharedPreferences.SurfaceSlot.KEYBOARD,
-                TermuxAppSharedPreferences.SurfaceProperty.OPACITY, stackLookPage()));
-    }
-
-    /**
      * Terl's look model over the main preferences, built on first use; its changes (edit mode, an
      * outside write) re-dress the keyboard while the Terl desktop is on.
      */
@@ -18435,7 +18392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
-                // A new Tint colour rebuilds the keys' palette too, as v1's tint change does;
+                // A new Tint colour rebuilds the keys' palette too, as any other tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
                 String tint = mTerlLooks.tint();
                 if (!tint.equals(mTerlTintWorn)) {
@@ -18463,7 +18420,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.look.TerlKeyboardLook terlKeyboardLook() {
         if (mTerlKeyboardLook == null) {
             // Docked's one sheet: the keyboard in the stack wears the bar's Opacity and Blur.
-            mTerlKeyboardLook = new com.termux.app.look.TerlKeyboardLook(() -> true,
+            mTerlKeyboardLook = new com.termux.app.look.TerlKeyboardLook(
                 () -> com.termux.app.controlbar.DockedSheet.keyboardLook(isDockedForm(),
                     isKeyboardFloating()),
                 terlLooks());
@@ -18483,7 +18440,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         mChrome.ink().setForcedPaneInk(com.termux.app.terminal.TerminalSurfacePolicy.terlWindowInk(
-            true, night, null));
+            night, null));
     }
 
     // ------------------------------------------------------------------ keybind hint popup
@@ -18844,7 +18801,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void onKeyboardModifiersChanged(com.termux.app.terminal.inappkeyboard.TerminalModifiers modifiers) {
             // Over the display the modifiers are X's; the terminal's hint strip stays down.
             if (isDisplayWindowInFront()) return;
-            // Under Terl the hint card answers the held leader or Ctrl+Alt; v1's strip is retired.
+            // The hint card answers the held leader or Ctrl+Alt.
             com.termux.app.terminal.keybind.TerlHintCardPresenter terlCard = terlHintCard();
             if (terlCard != null) {
                 terlCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
@@ -19626,14 +19583,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * {@code arrangement} as drawn: with the control bar installed (#424) it stands in for v1's
-     * bars ({@link ResolvedArrangement#underControlBar}). Only what is drawn; the store is never
-     * told, so a v1 layout editor never writes the hidden bars back.
+     * {@code arrangement} as drawn: with the control bar installed (#424) it stands in for the
+     * old bars ({@link ResolvedArrangement#underControlBar}). Only what is drawn; the store is
+     * never told, so no editor writes the hidden bars back.
      */
     @NonNull
     private ResolvedArrangement underControlBar(@NonNull ResolvedArrangement arrangement) {
         if (mControlBar == null || mPreferences == null) return arrangement;
-        // Home's A–Z is the Dock layout's, never v1's stored alphabets: an item of the bar's card
+        // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
         return arrangement.underControlBar(false, terlAzJoinsBar() ? null : azEdge(azPlace()));
@@ -24087,7 +24044,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from v1's dock. */
+    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from the dock. */
     private final com.termux.app.controlbar.DeckHost mDeckHost = new com.termux.app.controlbar.DeckHost() {
         @Nullable @Override
         public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
@@ -26266,7 +26223,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The frame of the Linux window focused on the Terl desktop ({@link
      * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
-     * null while Terl is off or no Linux window has its focus.
+     * null while no Linux window has its focus.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage terlLinuxTypingPage() {
@@ -29426,7 +29383,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean hasPreferences() { return mPreferences != null; }
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
-        @Override public @Nullable com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack() { return mBackgroundProcessStack; }
         @Override public SurfaceEditorController surfaceEditor() { return mSurfaceEditor; }
         @Override public void showToast(String text, boolean longDuration) { TermuxActivity.this.showToast(text, longDuration); }
         // -------------------------------------------------------------- folder rename
@@ -32145,6 +32101,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setHomePageFactory(
             id -> new com.termux.app.launcher.home.HomePage(id, mHomePageHost, mHomeGlass));
         page.setGlass(mHomeGlass);
+        mHomeGlass.setAside(page::heldAside, page::runAtRest);
         mPaneWallController.setDisplayPageFactory(mDisplayPages::page);
         mPaneWallController.setTerminalStops(mTerminalPages);
         page.setHost(new com.termux.app.wall.WidgetPaneFrame.Host() {
@@ -33218,7 +33175,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The leader gate for a hardware key, the one owner of the leader's chords under Terl (the table, so a user's unmap or remap counts): every screen
      * asks the binding table first, so a bound leader chord runs wherever the keys are going (a
      * terminal, Home, a Linux window, the Display, a text field) and an unbound one goes on to
-     * them unchanged. Off with the Terl switch: v1's per-screen handling stays as it is.
+     * them unchanged.
      */
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
         if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
@@ -33232,7 +33189,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLeaderGate.swallows(down, event.getKeyCode(), event.getRepeatCount())) return true;
         if (!down || event.getRepeatCount() > 0) return false;
         boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event, isAppWindowInFront());
-        if (com.termux.app.leader.LeaderGate.decide(true, false, bound)
+        if (com.termux.app.leader.LeaderGate.decide(false, bound)
             != com.termux.app.leader.LeaderGate.Verdict.RUN) return false;
         mLeaderGate.ran(event.getKeyCode());
         return true;
@@ -37294,7 +37251,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Overview under the Terl switch (#430): the stack's rows, read from and acted on through the tiling desktop. */
+    /** Overview (#430): the stack's rows, read from and acted on through the tiling desktop. */
     private final class StackOverviewHost implements com.termux.app.overview.StackOverview.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
         @NonNull private final com.termux.app.tiling.desktop.SavedWorkspaces mSaved;
@@ -43894,8 +43851,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.noteShellAttention(session);
         }
 
-        @Override public void clearShellAttention(int shellPid) { }
-
         @Override public void onShellFinished(@NonNull TerminalSession session) {
             // A parked tiling window's shell has no pane to close it: its window closes here.
             if (mTilingDesktop != null) mTilingDesktop.onShellFinished(session);
@@ -43907,7 +43862,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSheets.showTerminalNotice(text, hold);
         }
 
-        @Override public void syncBackgroundProcessStack() { }
 
         @Override @NonNull public Sessions sessions() {
             return mDrawerSessionsSurface;
@@ -45835,7 +45789,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void openKeysEditor() {
-            showExtraKeysRowEditor(com.termux.app.terminal.io.ExtraKeysTarget.HOME);
+            showExtraKeysRowEditor();
         }
 
         // The layer's own reports.

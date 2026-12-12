@@ -177,8 +177,7 @@ public class TermuxApplication extends Application {
             // grid hold the glass's numbers.
             com.termux.app.look.StoredTerlLookStore.adoptLooks(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
-                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh,
-                true);
+                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
@@ -311,8 +310,7 @@ public class TermuxApplication extends Application {
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
             // The panes wear pale ink in the dark theme, as the activity's own build has them.
-            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
-                true);
+            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
                 palettes.active())));

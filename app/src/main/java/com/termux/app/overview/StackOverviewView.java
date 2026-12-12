@@ -37,7 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Overview's screen under the Terl switch (#430): a glass sheet low on the screen (the sheets'
+ * Overview's screen (#430): a glass sheet low on the screen (the sheets'
  * glass the Workspace list wears), "Overview" and an Edit pill along its top, then the rows of a
  * {@link StackOverviewModel} top to bottom, each place a rounded row (Home's pinned over the rest,
  * which scroll), then the Saved row. Each

@@ -14,10 +14,8 @@ import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 
 /**
- * The root of Terl's Settings, built into Settings' own root page while the Terl desktop switch is
- * on: the search field first (waiting for a tap, the full width), then the Appearance door and the groups (Home,
- * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System. v1's root stays as it
- * was with the switch off.
+ * The root of Terl's Settings, built into Settings' own root page: the search field first (waiting for a tap, the full width), then the Appearance door and the groups (Home,
+ * Workspace, AI, Keyboard &amp; input, System). The Changed list lives under System.
  */
 public final class TerlSettingsRoot {
 

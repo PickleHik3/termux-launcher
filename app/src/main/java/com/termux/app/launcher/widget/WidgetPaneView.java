@@ -1866,6 +1866,14 @@ public final class WidgetPaneView extends FrameLayout
         afterSettle.add(action);
     }
 
+    /**
+     * Runs {@code action} once the turn being rendered is at rest: after this pass, where the
+     * settle is posed, and then after that settle; soon after, when nothing moves.
+     */
+    public void runAtRest(@NonNull Runnable action) {
+        post(() -> runWhenContentSettles(action));
+    }
+
     private void runAfterSettle() {
         if (contentSettle != null || afterSettle.isEmpty()) return;
         java.util.List<Runnable> waiting = new java.util.ArrayList<>(afterSettle);
@@ -2019,6 +2027,25 @@ public final class WidgetPaneView extends FrameLayout
         layer.adoptCellsFrom(grid, leavingRecords);
         layer.refresh(source.gridDefinition(), leavingRecords);
         neighbourPage = leaving;
+    }
+
+    /**
+     * Whether {@code view} stands in the second page layer: a cell of the Home page beside the
+     * one in front, kept for the next turn, shown or not.
+     */
+    public boolean heldAside(@NonNull View view) {
+        WidgetGridView layer = neighbour;
+        if (layer == null) return false;
+        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == layer) return true;
+        }
+        return false;
+    }
+
+    /** The second page layer, shown or hidden with the page it keeps; for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable WidgetGridView keptLayer() {
+        return neighbour;
     }
 
     /** The second page layer's grid while a motion has one; for tests. */

@@ -151,16 +151,16 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * The ink a Terl pane's default text takes (round 5): under Terl ({@code terl}) with the app
-     * in its dark theme ({@code nightTheme}) the windows are dark glass with pale text, as the
-     * prototype's are, whatever the wallpaper's brightness voted ({@code decided}). The vote made
-     * a bright wallpaper give light windows with dark text in the dark theme. Off Terl, and in the
-     * light theme, the vote stands. A colour scheme the user chose does not come through here.
+     * The ink a Terl pane's default text takes: with the app in its dark theme
+     * ({@code nightTheme}) the windows are dark glass with pale text, as the prototype's are,
+     * whatever the wallpaper's brightness voted ({@code decided}). The vote made a bright
+     * wallpaper give light windows with dark text in the dark theme. In the light theme the vote
+     * stands. A colour scheme the user chose does not come through here.
      */
     @Nullable
-    public static ChromeInk.Polarity terlWindowInk(boolean terl, boolean nightTheme,
+    public static ChromeInk.Polarity terlWindowInk(boolean nightTheme,
                                                    @Nullable ChromeInk.Polarity decided) {
-        return terl && nightTheme ? ChromeInk.Polarity.PALE_INK : decided;
+        return nightTheme ? ChromeInk.Polarity.PALE_INK : decided;
     }
 
     /**
@@ -171,7 +171,7 @@ public final class TerminalSurfacePolicy {
      * 4.5:1 and drew the dark theme's windows in near-black text.
      */
     public static boolean holdsPaleInk(boolean nightTheme) {
-        return terlWindowInk(true, nightTheme, null) == ChromeInk.Polarity.PALE_INK;
+        return terlWindowInk(nightTheme, null) == ChromeInk.Polarity.PALE_INK;
     }
 
     /** {@code top} laid over {@code bottom}, both ARGB, straight alpha. */

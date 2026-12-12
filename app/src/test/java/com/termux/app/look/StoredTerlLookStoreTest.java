@@ -472,19 +472,19 @@ public class StoredTerlLookStoreTest {
         CountingPhysical physical = new CountingPhysical();
         physical.bend = StoredTerlLookStore.OLD_CLEAR_BEND_DP;
         physical.shine = StoredTerlLookStore.OLD_CLEAR_SHINE;
-        StoredTerlLookStore.adoptLooks(backing, physical, false, true);
+        StoredTerlLookStore.adoptLooks(backing, physical, false);
         TerlLookStore looks = new StoredTerlLookStore(backing, Collections.singletonList(TerlLooks.shipped()), physical);
         assertEquals("it wore Clear without storing it", TerlLooks.CLEAR, looks.look());
         assertEquals(90, looks.depth());
         assertEquals(85, looks.shine());
         // Once: a Depth set afterwards is not taken back.
         looks.setDepth(30);
-        StoredTerlLookStore.adoptLooks(backing, physical, false, true);
+        StoredTerlLookStore.adoptLooks(backing, physical, false);
         assertEquals(30, looks.depth());
 
         MemoryLookStore liquid = new MemoryLookStore();
         liquid.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.RETIRED_LIQUID);
-        StoredTerlLookStore.adoptLooks(liquid, new CountingPhysical(), false, false);
+        StoredTerlLookStore.adoptLooks(liquid, new CountingPhysical(), false);
         assertEquals(TerlLooks.CLEAR, new StoredTerlLookStore(liquid).look());
 
         MemoryLookStore tuned = new MemoryLookStore();
@@ -492,16 +492,16 @@ public class StoredTerlLookStoreTest {
         CountingPhysical own = new CountingPhysical();
         own.bend = 12;
         own.shine = 70;
-        StoredTerlLookStore.adoptLooks(tuned, own, false, false);
+        StoredTerlLookStore.adoptLooks(tuned, own, false);
         assertEquals("a Depth the user set stays", 12, own.bend);
         assertEquals(70, own.shine);
 
         MemoryLookStore fresh = new MemoryLookStore();
-        StoredTerlLookStore.adoptLooks(fresh, new CountingPhysical(), true, true);
+        StoredTerlLookStore.adoptLooks(fresh, new CountingPhysical(), true);
         assertEquals(TerlLooks.FROSTED, new StoredTerlLookStore(fresh).look());
         MemoryLookStore frosted = new MemoryLookStore();
         frosted.putString(StoredTerlLookStore.KEY_LOOK, TerlLooks.FROSTED);
-        StoredTerlLookStore.adoptLooks(frosted, new CountingPhysical(), false, false);
+        StoredTerlLookStore.adoptLooks(frosted, new CountingPhysical(), false);
         assertEquals(TerlLooks.FROSTED, new StoredTerlLookStore(frosted).look());
     }
 
@@ -524,22 +524,5 @@ public class StoredTerlLookStoreTest {
         assertEquals(50, looks.edgeWidth());
         looks.setEdgeWidth(1);
         assertEquals(10, looks.edgeWidth());
-    }
-
-    /** An install that never ran Terl keeps its glass: nothing is stored and its slab and light stay. */
-    @Test
-    public void anInstallThatNeverRanTerlIsLeftAlone() {
-        MemoryLookStore backing = new MemoryLookStore();
-        CountingPhysical v1 = new CountingPhysical();
-        v1.bend = StoredTerlLookStore.OLD_CLEAR_BEND_DP;
-        v1.shine = StoredTerlLookStore.OLD_CLEAR_SHINE;
-        StoredTerlLookStore.adoptLooks(backing, v1, false, false);
-        assertEquals(StoredTerlLookStore.OLD_CLEAR_BEND_DP, v1.bend);
-        assertEquals(StoredTerlLookStore.OLD_CLEAR_SHINE, v1.shine);
-        assertFalse(backing.has(StoredTerlLookStore.KEY_LOOK));
-        assertEquals("its first Terl start wears Frosted", TerlLooks.FROSTED, new StoredTerlLookStore(backing).look());
-        // And the step does not come back once Terl is on.
-        StoredTerlLookStore.adoptLooks(backing, v1, false, true);
-        assertEquals(StoredTerlLookStore.OLD_CLEAR_BEND_DP, v1.bend);
     }
 }

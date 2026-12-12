@@ -183,10 +183,10 @@ public final class OverviewController implements OverlayRegistry.Overlay {
     @Nullable private SessionRows mSessionRows;
 
     /**
-     * The stack's Overview (#430), set under the Terl switch: {@link #open} and {@link #toggle}
-     * (the control bar's hold, the old sessions tools) then open that instead, and the wall's pull
-     * past its first page brings in nothing. The Home-page editing doors keep v1's wall screen
-     * through {@link #openWall}. Null keeps v1's everywhere.
+     * The stack's Overview (#430): {@link #open} and {@link #toggle} (the control bar's hold, the
+     * old sessions tools) open that, and the wall's pull past its first page brings in nothing.
+     * The Home-page editing doors keep the wall screen through {@link #openWall}. Null keeps the
+     * wall's screen everywhere.
      */
     @Nullable private StackOverview mStack;
 
@@ -375,7 +375,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         else open();
     }
 
-    /** Opens Overview in place, with no slide: the stack's under the Terl switch, else the wall's. */
+    /** Opens Overview in place, with no slide: the stack's, else the wall's. */
     public void open() {
         if (mStack != null) {
             if (mView == null) mStack.open();

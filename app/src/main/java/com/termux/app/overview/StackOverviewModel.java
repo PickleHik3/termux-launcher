@@ -19,7 +19,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Overview under the Terl switch (#430, spec tiling-desktop-2026-11-27, "Overview"): the stack as
+ * Overview (#430, spec tiling-desktop-2026-11-27, "Overview"): the stack as
  * rows, one for Home and one for every Workspace, top to bottom, each pane a card drawn from its
  * Workspace's layout with its own tile lit (never a picture of it). Pure: it reads a
  * {@link TilingStack}; the view only applies it, and {@link OverviewDropPolicy#stackDrop} reads it
