@@ -21,6 +21,8 @@ import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
 import com.termux.ai.LayeredStore;
+import com.termux.app.editmode.EditRows;
+import com.termux.app.editmode.RowCapsules;
 import com.termux.app.launcher.widget.builtin.ClockFace;
 import com.termux.app.surfaces.EditSurfaceLook;
 import com.termux.app.things.Thing;
@@ -79,50 +81,42 @@ final class DepthCards {
             mHead = head;
             root.addView(head, matchWrap());
 
-            root.addView(stage(context), matchWrap());
-            root.addView(chooser(context), matchWrap());
-
-            LinearLayout controls = column(context);
-            controls.setPadding(0, 0, 0, 0);
+            // Edit mode's rows, each its own capsule: the stage or the chooser, then the controls.
+            LinearLayout rows = new LinearLayout(context);
+            rows.setOrientation(LinearLayout.VERTICAL);
+            rows.addView(stage(context), matchWrap());
+            rows.addView(chooser(context), matchWrap());
+            LinearLayout controls = new LinearLayout(context);
+            controls.setOrientation(LinearLayout.VERTICAL);
             mControls = controls;
-            root.addView(controls, matchWrap());
-            View card = root;
-            root = controls;
-            TextView front = door(context, R.string.depth_effects_in_front);
+            rows.addView(controls, matchWrap());
+            View front = EditRows.door(context, controls, R.string.depth_effects_in_front);
             front.setOnClickListener(v -> mOwner.choose());
             mFrontRow = front;
-            root.addView(front, matchWrap());
-
             // "Clock behind the subject ›" opens the Clock card; its switch turns the clock on or off.
-            LinearLayout clockRow = new LinearLayout(context);
-            clockRow.setOrientation(LinearLayout.HORIZONTAL);
-            clockRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView clockDoor = door(context, R.string.layered_photo_clock);
-            clockDoor.setOnClickListener(v -> mOwner.openClock());
-            clockRow.addView(clockDoor, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            mClock = toggle(context, 0, (b, on) -> {
+            mClock = EditRows.doorWithSwitch(context, controls, R.string.layered_photo_clock,
+                v -> mOwner.openClock());
+            mClock.setOnCheckedChangeListener((b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (mSetting || now == null) return;
                 LayeredStore.Clock c = now.clock;
                 mOwner.change(now.withClock(new LayeredStore.Clock(on, c.face, c.size, c.height, c.colour,
                     c.measured, c.date)));
             });
-            mClock.setContentDescription(context.getString(R.string.layered_photo_clock));
-            mClock.setPaddingRelative(dp(context, 8), 0, 0, 0);
-            clockRow.addView(mClock, wrap());
-            root.addView(clockRow, matchWrap());
-            mTilt = toggle(context, R.string.layered_photo_tilt, (b, on) -> {
+            mTilt = EditRows.switchRow(context, controls, R.string.layered_photo_tilt);
+            mTilt.setOnCheckedChangeListener((b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (!mSetting && now != null) mOwner.change(now.withTilt(on));
             });
-            root.addView(mTilt, matchWrap());
-            mLock = toggle(context, R.string.layered_photo_lock, (b, on) -> {
+            mLock = EditRows.switchRow(context, controls, R.string.layered_photo_lock);
+            mLock.setOnCheckedChangeListener((b, on) -> {
                 DepthDraft.Values now = mOwner.values();
                 if (!mSetting && now != null) mOwner.change(now.withLock(on));
             });
-            root.addView(mLock, matchWrap());
+            EditRows.dress(rows);
+            root.addView(rows);
             refresh();
-            return card;
+            return root;
         }
 
         /**
@@ -134,11 +128,11 @@ final class DepthCards {
         private View stage(@NonNull Context context) {
             LinearLayout stage = new LinearLayout(context);
             stage.setOrientation(LinearLayout.VERTICAL);
-            mStageText = new TextView(context);
-            mStageText.setTextColor(EditSurfaceLook.ink(context));
-            mStageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            // What it says, its bar and its button are one row, in one capsule.
+            RowCapsules.single(stage);
+            stage.setPadding(0, dp(context, 8), 0, 0);
+            mStageText = EditRows.label(context, "");
             mStageText.setMaxLines(3);
-            mStageText.setEllipsize(TextUtils.TruncateAt.END);
             stage.addView(mStageText, matchWrap());
             android.widget.ProgressBar bar = new android.widget.ProgressBar(context, null,
                 android.R.attr.progressBarStyleHorizontal);
@@ -157,6 +151,7 @@ final class DepthCards {
             stage.addView(mNote, matchWrap());
             Button action = new Button(context, null, android.R.attr.borderlessButtonStyle);
             action.setTextColor(accent);
+            action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             action.setAllCaps(false);
             action.setMinWidth(0);
             action.setMinHeight(dp(context, 48));
@@ -180,6 +175,7 @@ final class DepthCards {
         private View chooser(@NonNull Context context) {
             LinearLayout chooser = new LinearLayout(context);
             chooser.setOrientation(LinearLayout.VERTICAL);
+            RowCapsules.single(chooser);
             mHint = hint(context);
             chooser.addView(mHint, matchWrap());
             LinearLayout amount = new LinearLayout(context);
@@ -362,28 +358,22 @@ final class DepthCards {
             // ‹ goes up to the Depth card the clock belongs to, as Back does.
             root.addView(head(context, R.string.wallpaper_clock, mOwner::upFromClock), matchWrap());
 
-            root.addView(label(context, R.string.wallpaper_clock_face), matchWrap());
+            // Edit mode's rows, each its own capsule: Face, Size, Colour, Date under the time.
+            LinearLayout rows = new LinearLayout(context);
+            rows.setOrientation(LinearLayout.VERTICAL);
             mFaces = new LinearLayout(context);
             mFaces.setOrientation(LinearLayout.HORIZONTAL);
             for (ClockFace face : WallpaperClockArt.CARD_FACES) {
-                Button chip = new Button(context, null, android.R.attr.borderlessButtonStyle);
-                chip.setText(face.label);
-                chip.setAllCaps(false);
-                chip.setMinWidth(0);
-                chip.setMaxLines(1);
-                chip.setEllipsize(TextUtils.TruncateAt.END);
+                TextView chip = EditRows.chip(context, mFaces, context.getString(face.label), v -> changeClock(c ->
+                    new LayeredStore.Clock(c.on, (String) v.getTag(), c.size, c.height, c.colour, c.measured,
+                        c.date)));
                 chip.setTag(face.key);
-                chip.setOnClickListener(v -> changeClock(c -> new LayeredStore.Clock(c.on, (String) v.getTag(),
-                    c.size, c.height, c.colour, c.measured, c.date)));
-                mFaces.addView(chip, wrap());
             }
-            root.addView(scroll(context, mFaces), matchWrap());
+            // Eight faces never fit beside the label: they fold into a menu showing the face worn.
+            EditRows.choiceRow(context, rows, R.string.wallpaper_clock_face, scroll(context, mFaces));
 
-            LinearLayout size = new LinearLayout(context);
-            size.setOrientation(LinearLayout.HORIZONTAL);
-            size.setGravity(Gravity.CENTER_VERTICAL);
-            size.addView(label(context, R.string.layered_photo_clock_size), wrap());
-            mSize = slider(context, R.string.layered_photo_clock_size);
+            mSize = EditRows.sliderRow(context, rows, R.string.layered_photo_clock_size, new TextView(context));
+            mSize.setMax(SLIDER_MAX);
             mSize.setOnSeekBarChangeListener(new Slide() {
                 @Override void moved(float share) {
                     DepthDraft.Values now = mOwner.values();
@@ -399,10 +389,14 @@ final class DepthCards {
                     mOwner.settle();
                 }
             });
-            size.addView(mSize, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            root.addView(size, matchWrap());
 
-            root.addView(label(context, R.string.wallpaper_clock_colour), matchWrap());
+            // Colour: its label over its swatches, one row.
+            LinearLayout colourRow = new LinearLayout(context);
+            colourRow.setOrientation(LinearLayout.VERTICAL);
+            RowCapsules.single(colourRow);
+            TextView colourLabel = EditRows.label(context, context.getString(R.string.wallpaper_clock_colour));
+            colourLabel.setPadding(0, dp(context, 8), 0, dp(context, 8));
+            colourRow.addView(colourLabel, matchWrap());
             mColours = new LinearLayout(context);
             mColours.setOrientation(LinearLayout.HORIZONTAL);
             mColours.setGravity(Gravity.CENTER_VERTICAL);
@@ -422,13 +416,18 @@ final class DepthCards {
                 lp.setMarginEnd(gap);
                 mColours.addView(chip, lp);
             }
-            root.addView(scroll(context, mColours), matchWrap());
+            HorizontalScrollView colourScroll = scroll(context, mColours);
+            colourScroll.setPadding(0, 0, 0, dp(context, 8));
+            colourRow.addView(colourScroll, matchWrap());
+            rows.addView(colourRow);
 
-            mDate = toggle(context, R.string.layered_photo_clock_date, (b, on) -> {
+            mDate = EditRows.switchRow(context, rows, R.string.layered_photo_clock_date);
+            mDate.setOnCheckedChangeListener((b, on) -> {
                 if (!mSetting) changeClock(c -> new LayeredStore.Clock(c.on, c.face, c.size, c.height, c.colour,
                     c.measured, on));
             });
-            root.addView(mDate, matchWrap());
+            EditRows.dress(rows);
+            root.addView(rows);
             refresh();
             return root;
         }
@@ -466,12 +465,8 @@ final class DepthCards {
             int ink = EditSurfaceLook.ink(context);
             int accent = EditSurfaceLook.accent(context);
             for (int i = 0; i < mFaces.getChildCount(); i++) {
-                View chip = mFaces.getChildAt(i);
-                boolean lit = face.equals(chip.getTag());
-                if (chip.isSelected() != lit) {
-                    chip.setSelected(lit);
-                    ((Button) chip).setTextColor(lit ? accent : ink);
-                }
+                TextView chip = (TextView) mFaces.getChildAt(i);
+                EditRows.showChip(chip, face.equals(chip.getTag()));
             }
             for (int i = 0; i < mColours.getChildCount(); i++) {
                 View chip = mColours.getChildAt(i);
@@ -561,69 +556,19 @@ final class DepthCards {
 
     @NonNull
     private static TextView hint(@NonNull Context context) {
-        TextView view = new TextView(context);
-        view.setTextColor(ColorUtils.setAlphaComponent(EditSurfaceLook.ink(context), 0xB3));
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        TextView view = EditRows.note(context);
         view.setMaxLines(2);
-        view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setPadding(0, dp(context, 8), 0, 0);
         view.setVisibility(View.GONE);
         return view;
     }
 
     @NonNull
     private static SeekBar slider(@NonNull Context context, int description) {
-        SeekBar bar = new SeekBar(context);
+        SeekBar bar = EditRows.slider(context, description);
         bar.setMax(SLIDER_MAX);
-        bar.setContentDescription(context.getString(description));
-        int accent = EditSurfaceLook.accent(context);
-        bar.setProgressTintList(ColorStateList.valueOf(accent));
-        bar.setThumbTintList(ColorStateList.valueOf(accent));
         bar.setMinimumHeight(dp(context, 40));
         return bar;
-    }
-
-    @NonNull
-    private static CompoundButton toggle(@NonNull Context context, int text,
-                                         @NonNull CompoundButton.OnCheckedChangeListener listener) {
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        int ink = EditSurfaceLook.ink(context);
-        int accent = EditSurfaceLook.accent(context);
-        if (text != 0) toggle.setText(text);
-        toggle.setTextColor(ink);
-        toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        toggle.setMinHeight(dp(context, 48));
-        toggle.setMinWidth(0);
-        toggle.setMaxLines(1);
-        toggle.setEllipsize(TextUtils.TruncateAt.END);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
-        toggle.setOnCheckedChangeListener(listener);
-        return toggle;
-    }
-
-    /** A row that opens something: its name, and › at its end. */
-    @NonNull
-    static TextView door(@NonNull Context context, int text) {
-        TextView door = new TextView(context);
-        int ink = EditSurfaceLook.ink(context);
-        door.setText(text);
-        door.setTextColor(ink);
-        door.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        door.setMinHeight(dp(context, 48));
-        door.setGravity(Gravity.CENTER_VERTICAL);
-        door.setMaxLines(1);
-        door.setEllipsize(TextUtils.TruncateAt.END);
-        android.graphics.drawable.Drawable chevron = androidx.core.content.ContextCompat.getDrawable(context,
-            R.drawable.ic_editor_chevron_right);
-        if (chevron != null) {
-            chevron = chevron.mutate();
-            chevron.setTint(ink);
-            int size = dp(context, 24);
-            chevron.setBounds(0, 0, size, size);
-            door.setCompoundDrawablesRelative(null, null, chevron, null);
-        }
-        door.setClickable(true);
-        door.setFocusable(true);
-        return door;
     }
 
     @NonNull

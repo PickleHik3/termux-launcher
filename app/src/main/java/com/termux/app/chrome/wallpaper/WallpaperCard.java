@@ -183,22 +183,30 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             dp(context, PICKER_HEIGHT_DP)));
 
-        // Wallpaper tint and Parallax, then Depth effects, then the phone-wallpaper switch and its line.
-        root.addView(mLooks.apply(context));
+        // Wallpaper tint and Parallax, then Depth effects, then the phone-wallpaper switch and its line:
+        // one group of edit mode's row capsules.
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.addView(mLooks.apply(context));
         LinearLayout depth = new LinearLayout(context);
         depth.setOrientation(LinearLayout.VERTICAL);
         mDepthHolder = depth;
         // Hidden until the picker reports the tab it opened on (fitPickerHeight): a notification or a
         // framing result can open Video or Shader, so the stored kind does not decide it.
         depth.setVisibility(View.GONE);
-        root.addView(depth, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        rows.addView(depth, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mountDepthRow();
         LinearLayout trail = new LinearLayout(context);
         trail.setOrientation(LinearLayout.VERTICAL);
+        // The switch and its line are one row; hidden until the picker hands the switch over.
+        com.termux.app.editmode.RowCapsules.single(trail);
+        trail.setVisibility(View.GONE);
         mTrailHolder = trail;
-        root.addView(trail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        rows.addView(trail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
+        com.termux.app.editmode.EditRows.dress(rows);
+        root.addView(rows);
         return root;
     }
 
@@ -255,10 +263,12 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             android.widget.TextView line = new android.widget.TextView(context);
             line.setText(com.termux.R.string.wallpaper_picker_also_set_phone_line);
             line.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
-            line.setTextColor(com.termux.app.surfaces.EditSurfaceLook.ink(context));
-            line.setAlpha(0.7f);
+            line.setTextColor(com.google.android.material.color.MaterialColors.getColor(context,
+                com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
+            line.setPadding(0, 0, 0, dp(context, 8));
             trail.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
+            trail.setVisibility(View.VISIBLE);
         }
         page.onShown();
     }

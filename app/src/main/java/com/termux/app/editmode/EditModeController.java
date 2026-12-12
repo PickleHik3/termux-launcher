@@ -386,10 +386,10 @@ public final class EditModeController {
     static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
-    private static final int SLIDER_HEAD_DP = 24;
-    private static final int SLIDER_OVERLAP_DP = 8;
+    private static final int SLIDER_HEAD_DP = EditRows.SLIDER_HEAD_DP;
+    private static final int SLIDER_OVERLAP_DP = EditRows.SLIDER_OVERLAP_DP;
     /** The air above a slider row's head inside its capsule. */
-    private static final int SLIDER_TOP_DP = 10;
+    private static final int SLIDER_TOP_DP = EditRows.SLIDER_TOP_DP;
     /** Air over a label that heads a row or a run of rows (Picture, a section's heading). */
     private static final int LABEL_TOP_DP = 8;
     private static final float DISABLED_ALPHA = 0.38f;
@@ -404,7 +404,7 @@ public final class EditModeController {
     private static final float GLOBAL_CARD_MAX_SHARE = 0.55f;
     private static final int CORNERS_MAX_DP = 48;
     /** The end column a row's switch or glyph stands in, so they line up down a card. */
-    private static final int END_COLUMN_DP = 56;
+    private static final int END_COLUMN_DP = EditRows.END_COLUMN_DP;
     /** The Keyboard card's Height range, in percent of the standard height. */
     private static final int KEYBOARD_HEIGHT_MIN = Math.round(com.termux.shared.termux.settings
         .preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_IN_APP_KEYBOARD_HEIGHT_SCALE * 100f);
