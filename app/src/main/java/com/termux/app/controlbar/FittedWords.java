@@ -154,6 +154,65 @@ public final class FittedWords {
         }
     }
 
+    /**
+     * Words as {@link android.text.TextUtils#ellipsize} cuts them, kept with what they were cut
+     * from (the paint, its size and face, the words, the room, the end): for a view whose look is
+     * the platform's cut. A redraw that moved and changed nothing cuts none again. Holds a fixed
+     * number of answers, the oldest giving way.
+     */
+    public static final class Ellipsized {
+        @NonNull private final android.text.TextPaint[] mPaint;
+        @NonNull private final float[] mSize;
+        @NonNull private final Typeface[] mFace;
+        @NonNull private final String[] mText;
+        @NonNull private final float[] mWidth;
+        @NonNull private final android.text.TextUtils.TruncateAt[] mEnd;
+        @NonNull private final String[] mShown;
+        private int mNext;
+        private int mMade;
+
+        /** Keeps the last {@code slots} answers. */
+        public Ellipsized(int slots) {
+            mPaint = new android.text.TextPaint[slots];
+            mSize = new float[slots];
+            mFace = new Typeface[slots];
+            mText = new String[slots];
+            mWidth = new float[slots];
+            mEnd = new android.text.TextUtils.TruncateAt[slots];
+            mShown = new String[slots];
+        }
+
+        /** How many cuts this has made. */
+        public int made() {
+            return mMade;
+        }
+
+        @NonNull
+        public String cut(@NonNull android.text.TextPaint paint, @NonNull String text, float width,
+                          @NonNull android.text.TextUtils.TruncateAt end) {
+            float size = paint.getTextSize();
+            Typeface face = paint.getTypeface();
+            for (int i = 0; i < mShown.length; i++) {
+                if (mPaint[i] == paint && mSize[i] == size && mFace[i] == face && mWidth[i] == width
+                    && mEnd[i] == end && text.equals(mText[i])) {
+                    return mShown[i];
+                }
+            }
+            String shown = android.text.TextUtils.ellipsize(text, paint, width, end).toString();
+            int i = mNext;
+            mNext = (mNext + 1) % mShown.length;
+            mPaint[i] = paint;
+            mSize[i] = size;
+            mFace[i] = face;
+            mText[i] = text;
+            mWidth[i] = width;
+            mEnd[i] = end;
+            mShown[i] = shown;
+            mMade++;
+            return shown;
+        }
+    }
+
     /** How many times a fitted size is measured again before it stands: once is nearly always enough. */
     static final int SETTLE_STEPS = 3;
 

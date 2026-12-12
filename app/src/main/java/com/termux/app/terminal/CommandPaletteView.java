@@ -1707,54 +1707,14 @@ public final class CommandPaletteView extends View {
         return mCuts.cut(paint, text, width, TextUtils.TruncateAt.START);
     }
 
-    /**
-     * Every row's words as {@link TextUtils#ellipsize} cut them, kept with what they were cut from
-     * (the paint, its size and face, the words, the room, the end): the caret's blink and a redraw
-     * that moved nothing cut none again. {@link #SLOTS} answers, the oldest giving way.
-     */
-    private static final class KeptCuts {
-        static final int SLOTS = 48;
-        @NonNull private final TextPaint[] mPaint = new TextPaint[SLOTS];
-        private final float[] mSize = new float[SLOTS];
-        @NonNull private final android.graphics.Typeface[] mFace = new android.graphics.Typeface[SLOTS];
-        @NonNull private final String[] mText = new String[SLOTS];
-        private final float[] mWidth = new float[SLOTS];
-        @NonNull private final TextUtils.TruncateAt[] mEnd = new TextUtils.TruncateAt[SLOTS];
-        @NonNull private final String[] mShown = new String[SLOTS];
-        private int mNext;
-        int made;
-
-        @NonNull
-        String cut(@NonNull TextPaint paint, @NonNull String text, float width, @NonNull TextUtils.TruncateAt end) {
-            float size = paint.getTextSize();
-            android.graphics.Typeface face = paint.getTypeface();
-            for (int i = 0; i < SLOTS; i++) {
-                if (mPaint[i] == paint && mSize[i] == size && mFace[i] == face && mWidth[i] == width
-                    && mEnd[i] == end && text.equals(mText[i])) {
-                    return mShown[i];
-                }
-            }
-            String shown = TextUtils.ellipsize(text, paint, width, end).toString();
-            int i = mNext;
-            mNext = (mNext + 1) % SLOTS;
-            mPaint[i] = paint;
-            mSize[i] = size;
-            mFace[i] = face;
-            mText[i] = text;
-            mWidth[i] = width;
-            mEnd[i] = end;
-            mShown[i] = shown;
-            made++;
-            return shown;
-        }
-    }
-
-    @NonNull private final KeptCuts mCuts = new KeptCuts();
+    /** Every row's words as {@link TextUtils#ellipsize} cut them, kept: the caret's blink cuts none again. */
+    @NonNull private final com.termux.app.controlbar.FittedWords.Ellipsized mCuts =
+        new com.termux.app.controlbar.FittedWords.Ellipsized(48);
 
     /** How many cuts the palette has made: a redraw that moved and changed nothing makes none. */
     @androidx.annotation.VisibleForTesting
     int cutsMadeForTest() {
-        return mCuts.made;
+        return mCuts.made();
     }
 
     private static int withBodyAlpha(@ColorInt int color, int alpha) {

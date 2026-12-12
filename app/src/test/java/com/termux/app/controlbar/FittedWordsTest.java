@@ -72,6 +72,20 @@ public class FittedWordsTest {
         assertEquals(proportional, measure.width("1111", 20f, FACE), 0f);
     }
 
+    /** The platform's cut, kept: the same words, room and paint cut once; another size cuts again. */
+    @Test public void aPlatformCutIsKeptWithWhatItWasCutFrom() {
+        android.text.TextPaint text = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        text.setTextSize(18f);
+        FittedWords.Ellipsized cuts = new FittedWords.Ellipsized(4);
+        String once = cuts.cut(text, WORDS, 90f, android.text.TextUtils.TruncateAt.END);
+        assertEquals(android.text.TextUtils.ellipsize(WORDS, text, 90f, android.text.TextUtils.TruncateAt.END).toString(), once);
+        cuts.cut(text, WORDS, 90f, android.text.TextUtils.TruncateAt.END);
+        assertEquals(1, cuts.made());
+        text.setTextSize(14f);
+        cuts.cut(text, WORDS, 90f, android.text.TextUtils.TruncateAt.END);
+        assertEquals("a new size cuts again", 2, cuts.made());
+    }
+
     @Test public void theMeasureLeavesThePaintAsItFoundIt() {
         paint.setTextSize(9f);
         paint.setTypeface(Typeface.MONOSPACE);
