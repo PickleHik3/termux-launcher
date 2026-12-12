@@ -44,7 +44,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @NonNull private final int[] mWallAt = new int[2];
     @Nullable private View mWall;
     /** Glass that draws these bands over its own frame ({@link GroundUnderGlass}, #283). */
-    private static final int MAX_RIDERS = 8;
+    /**
+     * Every Trmx chrome glass on the stored route draws the ground (the bars, the keyboard, the
+     * Dock's pills and cards, the sheets), so there is room for all of them with some to spare.
+     */
+    private static final int MAX_RIDERS = 32;
     @NonNull private final GroundUnderGlass[] mRiders = new GroundUnderGlass[MAX_RIDERS];
     /** The bands the riders last drew, so a frame that moves nothing they show redraws none. */
     private final GroundBands mRidden = new GroundBands();
@@ -307,8 +311,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** Whether any two stops' grounds differ: a seam then travels while the wall moves. */
     @Override
     public boolean groundsDiffer() {
-        // The tint's seam crosses a surface that stays while the stack moves.
-        if ((mStackColor >>> 24) != 0) return true;
+        // The tint's seam crosses a surface that stays while the stack moves; on Home at rest it
+        // is out of sight, so Home's page swipes keep their frozen pages layer.
+        if (tintInSight()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }

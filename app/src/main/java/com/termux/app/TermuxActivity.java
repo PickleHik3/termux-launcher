@@ -42250,7 +42250,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
         // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), which windows leave out.
-        spec = spec.withGround(true);
+        // A floored glass (edit mode's own, the tip card) never depends on what lies beneath.
+        if (!floored) spec = spec.withGround(true);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null
             ? new com.termux.app.chrome.SharedFrameDrawable(frame,
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
