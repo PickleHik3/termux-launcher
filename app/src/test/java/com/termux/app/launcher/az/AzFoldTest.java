@@ -62,6 +62,38 @@ public class AzFoldTest {
         }
     }
 
+    /**
+     * The developer's review 2026-12-12: at 40 to 60% the gap before # was wider than the others and
+     * the row touched the item's ends. Folded, the gaps of one kind are equal from end to end (a
+     * glyph and its dot take STANDING_ROOM for every one a plain neighbour takes), and the end
+     * glyphs stand farther in than half a pitch when there is room.
+     */
+    @Test
+    public void foldedGlyphsShareTheTrackEvenly() {
+        for (int cells = 3; cells <= 9; cells++) {
+            AzFold.Plan plan = plan(cells);
+            if (!plan.folded()) continue;
+            float track = cells * 40f;
+            float dotted = Float.NaN;
+            float first = Float.NaN;
+            float last = Float.NaN;
+            int previous = -1;
+            for (int i = 0; i < COUNT; i++) {
+                if (!plan.stands(i)) continue;
+                if (Float.isNaN(first)) first = plan.along(i);
+                last = plan.along(i);
+                if (previous >= 0 && i - previous > 1) {
+                    float gap = plan.along(i) - plan.along(previous);
+                    if (Float.isNaN(dotted)) dotted = gap;
+                    assertEquals("gap before glyph " + i + " at " + cells, dotted, gap, 0.01f);
+                }
+                previous = i;
+            }
+            assertEquals("the two ends at " + cells, first, track - last, 0.01f);
+            assertTrue("inset at " + cells, first > PITCH / 2f);
+        }
+    }
+
     @Test
     public void sevenCellsFoldInsteadOfCrowdingTheLetters() {
         // 280 px for 28 glyphs is 10 px a slot: under the letters' pitch, so it folds.

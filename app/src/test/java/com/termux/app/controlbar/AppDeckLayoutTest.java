@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -104,12 +105,36 @@ public class AppDeckLayoutTest {
         assertEquals("never before the first", 0, AppDeckLayout.settlePage(0, 100f, 200f, 100L, 8f, 3));
     }
 
+    /** One page has no page marks to stand above: its icons sit in the middle of the item. */
+    @Test
+    public void onePageOfAppsStandsInTheMiddle() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 4, 1f);
+        assertEquals(1, g.pages);
+        assertEquals((g.deckTop + g.deckBottom) / 2f, g.iconCentreY, EPS);
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 40, 1f);
+        assertTrue(g.pages > 1);
+        assertEquals(AppDeckLayout.RAIL_BAND_DP / 2f, (g.deckTop + g.deckBottom) / 2f - g.iconCentreY, EPS);
+    }
+
+    /** Nothing pinned, nothing most used and no cell before the apps: the deck is empty and draws nothing. */
+    @Test
+    public void aDeckWithNothingInItIsEmpty() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 1f);
+        assertTrue(g.isEmpty());
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 1f);
+        assertFalse(g.isEmpty());
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 0, 1f, 0);
+        assertFalse("the drawer's cell before the apps", g.isEmpty());
+    }
+
     @Test
     public void theToolsPillGlyphsStandOnTheCapsulesCentreNotTheIconLine() {
         for (float density : new float[] {1f, 2.625f, 3.5f}) {
             AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
             float row = 68f * density;
-            g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 4, density);
+            g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 40, density);
             float capsuleCentre = (g.deckTop + g.deckBottom) / 2f;
             assertEquals(capsuleCentre, g.pillCentreY(), EPS);
             // The icons' line sits above the rail band; the pill's glyphs must not follow it.

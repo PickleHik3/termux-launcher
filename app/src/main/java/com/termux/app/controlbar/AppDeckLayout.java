@@ -270,9 +270,6 @@ public final class AppDeckLayout {
             iconDensity = density * this.scale;
             deckTop = rowTop + INSET_DP * density;
             deckBottom = Math.max(deckTop, rowBottom - INSET_DP * density);
-            float band = oneLine ? 0f : RAIL_BAND_DP * density;
-            iconCentreY = deckTop + Math.max(0f, deckBottom - deckTop - band) / 2f;
-            railCentreY = deckBottom - band / 2f;
             padPx = PAD_DP * iconDensity;
             innerPx = Math.max(0f, deckRight - plateLeft - 2f * padPx);
             // Counted in scaled dp, so a page holds the targets that fit at the grown size.
@@ -283,6 +280,10 @@ public final class AppDeckLayout {
             pinned = Math.max(0, apps);
             trailing = oneLine ? 0 : Math.max(0, Math.min(mostUsed, perPage));
             pages = oneLine ? Math.min(1, pageCount(pinned, 0, perPage)) : pageCount(pinned, trailing, perPage);
+            // The rail's band is kept only while there are pages to mark: one page stands in the middle.
+            float band = pages > 1 ? RAIL_BAND_DP * density : 0f;
+            iconCentreY = deckTop + Math.max(0f, deckBottom - deckTop - band) / 2f;
+            railCentreY = deckBottom - band / 2f;
             fallbackTargetPx = targetDp(innerDp, wanted) * iconDensity;
             radiusPx = RADIUS_DP * density;
             spread(pinned + trailing);
@@ -291,6 +292,11 @@ public final class AppDeckLayout {
         /** The density the icons are drawn at: {@link #iconDensity}, or {@code density} before the deck is placed. */
         public float iconDensity(float density) {
             return iconDensity > 0f ? iconDensity : density;
+        }
+
+        /** Whether the deck holds nothing: no pin, no Most-used app, no cell before the apps. */
+        public boolean isEmpty() {
+            return pinned + trailing + leading == 0;
         }
 
         /** How many pages the pins take, before the Most-used page. */

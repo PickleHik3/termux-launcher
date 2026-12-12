@@ -4283,6 +4283,20 @@ public final class ControlBarView extends View {
         canvas.restoreToCount(save);
     }
 
+    @Nullable private android.graphics.drawable.Drawable mEmptyDeckGlyph;
+    @NonNull private final RectF mEmptyDeckCell = new RectF();
+
+    /** The Pinned apps' glyph, dim, in the middle of the item: what the Dock editor shows while nothing is pinned. */
+    private void drawEmptyDeckNote(@NonNull Canvas canvas) {
+        if (mEmptyDeckGlyph == null) {
+            mEmptyDeckGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.R.drawable.ic_rl_apps);
+        }
+        mEmptyDeckCell.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+        mTools.drawIcon(canvas, mEmptyDeckGlyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
+    }
+
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
     private void drawContent(@NonNull Canvas canvas) {
         ControlBarRows rows = placedRows();
@@ -4291,7 +4305,11 @@ public final class ControlBarView extends View {
         mButtonDrawer.drawPills(canvas, mButtonPills);
         mButtonDrawer.drawDividers(canvas, mButtonDividers);
         drawTopRow(canvas, rows);
-        if (mDeckShown) {
+        // With nothing pinned the apps draw nothing; a carried app brings the plate back as its target,
+        // and the Dock editor marks the item's place with its glyph.
+        boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
+        if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
+        if (mDeckShown && !deckEmpty) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             int armed = mDrop.armed();
             if (armed >= 0) {
@@ -4308,7 +4326,7 @@ public final class ControlBarView extends View {
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
