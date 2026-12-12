@@ -478,6 +478,35 @@ public class DockSizedItemsRenderTest {
         return view.reelRectForTest();
     }
 
+    private static final int[][] FIT_SIZES = {{1, 1}, {2, 1}, {4, 1}, {2, 2}, {4, 2}, {6, 3}};
+
+    /**
+     * A redraw for a new ink (a page crossing's step, a glide, a press) measures no word again:
+     * every status item keeps its fit with what it was fitted from (spec redraw-work, 2026-12-12).
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void aRedrawForANewInkMeasuresNoWordAgain() {
+        feedMedia(true);
+        view.setInks(0xFFFFFFFF, 0xFF4488FF);
+        StringBuilder measured = new StringBuilder();
+        for (DockBlock block : DockBlock.values()) {
+            if (!StatusItemCells.holds(block)) continue;
+            for (int[] size : FIT_SIZES) {
+                if (show(block, size[0], size[1]) == null) continue;
+                Canvas canvas = new Canvas(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+                view.draw(canvas);
+                int before = view.readingDrawerForTest().measuresForTest();
+                view.setInk(0xFF101010);
+                view.draw(canvas);
+                view.setInk(0xFFFFFFFF);
+                int again = view.readingDrawerForTest().measuresForTest() - before;
+                if (again > 0) measured.append(block).append(' ').append(size[0]).append('x').append(size[1])
+                    .append(": ").append(again).append('\n');
+            }
+        }
+        assertEquals("measured again on a new ink:\n" + measured, "", measured.toString());
+    }
+
     /** A page crossing blends the bar's ink every frame: the clock's face keeps its drawer, and one landing remakes it once. */
     @Test public void aCrossingKeepsTheClockFacesDrawer() {
         view.setInks(0xFFFFFFFF, 0xFF4488FF);

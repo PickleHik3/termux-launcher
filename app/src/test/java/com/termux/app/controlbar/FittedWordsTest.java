@@ -61,6 +61,17 @@ public class FittedWordsTest {
         assertEquals(16f, new FittedWords().fit(measure, WORDS, room, 16f, 16f, FACE, FittedWords.Cut.END).size(), 0f);
     }
 
+    /** A width taken under other font features is another question: tabular figures are not proportional ones. */
+    @Test public void theFeaturesAWidthWasTakenWithArePartOfItsQuestion() {
+        float proportional = measure.width("1111", 20f, FACE);
+        int counted = measure.count();
+        paint.setFontFeatureSettings("tnum");
+        measure.width("1111", 20f, FACE);
+        assertTrue("asked again under other features", measure.count() > counted);
+        paint.setFontFeatureSettings(null);
+        assertEquals(proportional, measure.width("1111", 20f, FACE), 0f);
+    }
+
     @Test public void theMeasureLeavesThePaintAsItFoundIt() {
         paint.setTextSize(9f);
         paint.setTypeface(Typeface.MONOSPACE);

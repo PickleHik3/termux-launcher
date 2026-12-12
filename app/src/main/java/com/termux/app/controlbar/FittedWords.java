@@ -20,20 +20,91 @@ final class FittedWords {
     enum Cut { END, START }
 
     /**
-     * Text widths on one {@link Paint}, left as it was found. Each measure is counted, so a test
-     * can tell a redraw that measured nothing.
+     * Text widths on one {@link Paint}, left as it was found. Each answer is kept with the inputs it
+     * came from (the words, how much of them, the size, the face, the font features, the room), and
+     * a question asked again with the same inputs is answered from what was kept: a redraw for a
+     * colour, a glide or a press measures nothing. Each real measure is counted, so a test can tell.
+     * Keeps {@link #SETS} by two answers, the older of a pair giving way; nothing is allocated per question.
      */
     static final class Measure {
+        /** How many pairs of kept answers: room for every status item's words on a full bar. */
+        static final int SETS = 128;
+
         @NonNull private final Paint mPaint;
         private int mCount;
+        @NonNull private final Kept[] mKept = new Kept[SETS * 2];
+        /** Per pair, which of its two was asked last. */
+        @NonNull private final boolean[] mSecondLast = new boolean[SETS];
 
         Measure(@NonNull Paint paint) {
             mPaint = paint;
+            for (int i = 0; i < mKept.length; i++) mKept[i] = new Kept();
         }
 
         /** How many measures this has made. */
         int count() {
             return mCount;
+        }
+
+        /** One kept answer and what it came from. */
+        private static final class Kept {
+            @Nullable String text;
+            int end;
+            float size;
+            @Nullable Typeface face;
+            @Nullable String features;
+            /** NaN for a width; the room, for a count of characters that fit. */
+            float room;
+            boolean fromStart;
+            float answer;
+
+            boolean is(@NonNull String text, int end, float size, @NonNull Typeface face, @Nullable String features,
+                       float room, boolean fromStart) {
+                return this.text != null && end == this.end && size == this.size && face == this.face
+                    && fromStart == this.fromStart
+                    && (Float.isNaN(room) ? Float.isNaN(this.room) : room == this.room)
+                    && (features == null ? this.features == null : features.equals(this.features))
+                    && (text == this.text || text.equals(this.text));
+            }
+        }
+
+        private int set(@NonNull String text, int end, float size, @Nullable String features, float room) {
+            int hash = text.hashCode() * 31 + end;
+            hash = hash * 31 + Float.floatToIntBits(size);
+            hash = hash * 31 + (Float.isNaN(room) ? 0 : Float.floatToIntBits(room));
+            hash = hash * 31 + (features == null ? 0 : features.hashCode());
+            hash ^= hash >>> 16;
+            return (hash & 0x7fffffff) % SETS;
+        }
+
+        /** The kept answer for these inputs, or null; marks it asked last. */
+        @Nullable
+        private Kept find(int set, @NonNull String text, int end, float size, @NonNull Typeface face,
+                          @Nullable String features, float room, boolean fromStart) {
+            for (int k = 0; k < 2; k++) {
+                Kept kept = mKept[set * 2 + k];
+                if (kept.is(text, end, size, face, features, room, fromStart)) {
+                    mSecondLast[set] = k == 1;
+                    return kept;
+                }
+            }
+            return null;
+        }
+
+        private void keep(int set, @NonNull String text, int end, float size, @NonNull Typeface face,
+                          @Nullable String features, float room, boolean fromStart, float answer) {
+            // The one not asked last gives way.
+            int k = mSecondLast[set] ? 0 : 1;
+            Kept kept = mKept[set * 2 + k];
+            kept.text = text;
+            kept.end = end;
+            kept.size = size;
+            kept.face = face;
+            kept.features = features;
+            kept.room = room;
+            kept.fromStart = fromStart;
+            kept.answer = answer;
+            mSecondLast[set] = k == 1;
         }
 
         float width(@NonNull String text, float sizePx, @NonNull Typeface face) {
@@ -42,31 +113,44 @@ final class FittedWords {
 
         /** The width of {@code text}'s first {@code end} characters in {@code face} at {@code sizePx}, with {@code features} on. */
         float width(@NonNull String text, int end, float sizePx, @NonNull Typeface face, @Nullable String features) {
+            // Named or not, the features the width is taken with are part of what it came from.
+            String asked = features;
+            if (features == null) features = mPaint.getFontFeatureSettings();
+            int set = set(text, end, sizePx, features, Float.NaN);
+            Kept kept = find(set, text, end, sizePx, face, features, Float.NaN, true);
+            if (kept != null) return kept.answer;
             mCount++;
             float size = mPaint.getTextSize();
             Typeface face0 = mPaint.getTypeface();
-            String features0 = features == null ? null : mPaint.getFontFeatureSettings();
+            String features0 = asked == null ? null : mPaint.getFontFeatureSettings();
             mPaint.setTextSize(sizePx);
             mPaint.setTypeface(face);
-            if (features != null) mPaint.setFontFeatureSettings(features);
+            if (asked != null) mPaint.setFontFeatureSettings(asked);
             float width = mPaint.measureText(text, 0, end);
-            if (features != null) mPaint.setFontFeatureSettings(features0);
+            if (asked != null) mPaint.setFontFeatureSettings(features0);
             mPaint.setTextSize(size);
             mPaint.setTypeface(face0);
+            keep(set, text, end, sizePx, face, features, Float.NaN, true, width);
             return width;
         }
 
         /** How many characters of {@code text}, from its start or from its end, stand within {@code room}. */
         int fits(@NonNull String text, boolean fromStart, float room, float sizePx, @NonNull Typeface face) {
+            float within = Math.max(0f, room);
+            String features = mPaint.getFontFeatureSettings();
+            int set = set(text, text.length(), sizePx, features, within);
+            Kept kept = find(set, text, text.length(), sizePx, face, features, within, fromStart);
+            if (kept != null) return (int) kept.answer;
             mCount++;
             float size = mPaint.getTextSize();
             Typeface face0 = mPaint.getTypeface();
             mPaint.setTextSize(sizePx);
             mPaint.setTypeface(face);
-            int kept = mPaint.breakText(text, fromStart, Math.max(0f, room), null);
+            int count = mPaint.breakText(text, fromStart, within, null);
             mPaint.setTextSize(size);
             mPaint.setTypeface(face0);
-            return kept;
+            keep(set, text, text.length(), sizePx, face, features, within, fromStart, count);
+            return count;
         }
     }
 

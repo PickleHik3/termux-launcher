@@ -1773,6 +1773,12 @@ final class ReadingDrawer {
         return labels;
     }
 
+    /** How many widths this drawer has measured: a redraw that changed nothing it fits adds none. */
+    @androidx.annotation.VisibleForTesting
+    int measuresForTest() {
+        return mMeasure.count();
+    }
+
     /** The readings' names as the History size writes them ("CPU", "Memory", "GPU", "Battery"). Set once. */
     void setItemNames(@NonNull String cpu, @NonNull String memory, @NonNull String gpu, @NonNull String battery) {
         mItemNames[com.termux.app.controlbar.dock.DockBlock.CPU.ordinal()] = cpu;
