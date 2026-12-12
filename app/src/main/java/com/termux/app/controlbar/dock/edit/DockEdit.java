@@ -541,6 +541,7 @@ public final class DockEdit {
             DockItem moved = landed;
             if (samePage) {
                 source.set(at, moved);
+                layout = followedBy(layout, spot.row, spot.page, item, moved);
             } else {
                 source.remove(at);
                 target.add(moved);
@@ -558,6 +559,30 @@ public final class DockEdit {
             return Result.refused(DockRefusal.NO_ROOM_THERE);
         }
         return finish(layouts, kind, next, Spot.of(toRow, toPage, toFirst, toLine));
+    }
+
+    /**
+     * {@code layout} with the plate {@code item} stood on grown over where it moved to,
+     * {@code moved}, when that is on the plate or against its edge: a nudge takes the plate along
+     * ({@link #healed} then wraps it to its items). Moved away with room between, it leaves the group.
+     * Unchanged where the plate would leave the row or run into another group.
+     */
+    @NonNull
+    private static DockLayout followedBy(@NonNull DockLayout layout, int row, int page, @NonNull DockItem item,
+                                         @NonNull DockItem moved) {
+        DockRow at = layout.rows().get(row);
+        DockTrim trim = at.trim(page);
+        List<DockGroup> groups = new ArrayList<>(trim.groups());
+        for (int g = 0; g < groups.size(); g++) {
+            DockGroup group = groups.get(g);
+            if (!group.holds(item) || group.holds(moved) || !(group.touches(moved) || group.borders(moved))) continue;
+            DockGroup grown = group.grownOver(moved);
+            if (grown.end() > DockLayout.UNITS || grown.bottom() > at.lines()) return layout;
+            for (int o = 0; o < groups.size(); o++) if (o != g && groups.get(o).overlaps(grown)) return layout;
+            groups.set(g, grown);
+            return setRow(layout, row, at.withTrim(page, trim.withGroups(groups)));
+        }
+        return layout;
     }
 
     /**
@@ -652,7 +677,10 @@ public final class DockEdit {
             for (DockItem item : items) if (group.touches(item) && !group.holds(item)) group = group.grownOver(item);
             if (group.equals(before)) break;
         }
-        if (tooSmall(group, items)) return Result.refused(DockRefusal.GROUP_TOO_SMALL);
+        // The plate wraps what it holds, no free cells past them (the developer, 2026-12-12).
+        DockGroup wrapped = group.wrapping(items);
+        if (wrapped == null || tooSmall(wrapped, items)) return Result.refused(DockRefusal.GROUP_TOO_SMALL);
+        group = wrapped;
         DockTrim trim = band.row.trim(upper.page);
         List<DockGroup> groups = new ArrayList<>();
         for (DockGroup other : trim.groups()) {
@@ -1374,7 +1402,9 @@ public final class DockEdit {
     /**
      * {@code row} with the groups of {@code page} made whole again after its items changed: a group
      * an item now stands half on grows to hold it, and is taken apart when it cannot (it would
-     * leave the row or run into another group). Growing an item past its plate's edge widens the plate.
+     * leave the row or run into another group). Growing an item past its plate's edge widens the
+     * plate. Then each plate wraps what stands on it and no more, so it follows its items (the
+     * developer, 2026-12-12): nudged aside, they take the plate with them.
      */
     @NonNull
     public static DockRow healed(@NonNull DockRow row, int page, int cells) {
@@ -1399,6 +1429,8 @@ public final class DockEdit {
                 for (DockItem item : items) if (grown.touches(item) && !grown.holds(item)) grown = grown.grownOver(item);
                 if (grown.equals(before)) break;
             }
+            DockGroup wrapped = grown.wrapping(items);
+            if (wrapped != null) grown = wrapped;
             if (grown.equals(group)) continue;
             changed = true;
             boolean fits = grown.line() >= 0 && grown.first() >= 0 && grown.bottom() <= row.lines() && grown.end() <= cells;

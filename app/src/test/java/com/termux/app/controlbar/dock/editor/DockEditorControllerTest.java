@@ -121,6 +121,10 @@ public class DockEditorControllerTest {
     /** The Group tool: one drag makes the group, selects it and ends the tool; Ungroup takes it apart. */
     @Test
     public void theGroupToolMakesAGroupSelectsItAndEnds() {
+        stored = DockLayouts.linked(stored.of(DockLayoutKind.HOME), DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, java.util.Arrays.asList(
+                DockItem.button(DockButton.of(DockAct.key("esc")), 0, C),
+                DockItem.button(DockButton.of(DockAct.key("tab")), C, C))))));
         controller.open();
         controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
         controller.setTool(DockEditorController.Tool.GROUP);
@@ -128,7 +132,8 @@ public class DockEditorControllerTest {
         controller.groupCells(DockEdit.Spot.of(0, 0, 3 * C - 1), DockEdit.Spot.of(0, 0, 0));
         assertEquals(DockEditorController.Tool.NONE, controller.tool());
         assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 0)), controller.selection());
-        assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 3 * C),
+        // The plate wraps Esc and Tab, not the free cell drawn past them.
+        assertEquals(new com.termux.app.controlbar.dock.DockGroup(0, 0, 1, 2 * C),
             stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).groups().get(0));
         // The plate carries Esc with it and stays selected where it lands.
         assertTrue(controller.canMoveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C));
