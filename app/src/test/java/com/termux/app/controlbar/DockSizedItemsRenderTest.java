@@ -47,7 +47,7 @@ import java.util.List;
 public class DockSizedItemsRenderTest {
 
     private static final int WIDTH = 822;
-    private static final int[][] SIZES = {{1, 1}, {2, 1}, {4, 1}, {1, 2}, {2, 2}, {4, 2}, {5, 2}, {5, 3}};
+    private static final int[][] SIZES = {{1, 1}, {2, 1}, {4, 1}, {5, 1}, {6, 1}, {1, 2}, {2, 2}, {4, 2}, {5, 2}, {5, 3}};
     private static final DockBlock[] BLOCKS = {DockBlock.WEATHER, DockBlock.CPU, DockBlock.MEMORY, DockBlock.BATTERY};
 
     private Activity activity;
@@ -123,7 +123,8 @@ public class DockSizedItemsRenderTest {
         WeatherController.Weather weather = new WeatherController.Weather();
         weather.valid = true;
         weather.currentC = 24;
-        weather.currentCode = 0;
+        // Partly cloudy: a condition long enough to show the words shrinking to their room.
+        weather.currentCode = 2;
         weather.daily.add(new WeatherController.Daily("2026-12-09", 27, 18, 0));
         int[] codes = {0, 1, 2, 3, 61, 0};
         for (int h = 14; h < 20; h++) {
@@ -205,6 +206,50 @@ public class DockSizedItemsRenderTest {
     @org.junit.After public void dropTheFeed() {
         com.termux.app.statusbar.TopPaneFeed.setMedia(null);
         com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
+    }
+
+    /**
+     * The weather's words stand whole from four cells: the line and the taller forms shrink them to
+     * their room instead of cutting them ("Partly clou…" at 40% wide, 2026-12-12).
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void theWeathersWordsShrinkToTheirRoomWhole() {
+        int[][] sizes = {{4, 1}, {5, 1}, {6, 1}, {4, 2}, {5, 2}, {5, 3}};
+        for (int[] size : sizes) {
+            feed();
+            show(DockBlock.WEATHER, size[0], size[1]);
+            Words canvas = new Words(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+            view.draw(canvas);
+            String drawn = String.join(" | ", canvas.texts);
+            assertTrue(size[0] + "x" + size[1] + ": " + drawn, drawn.contains("Partly cloudy"));
+            for (String text : canvas.texts) {
+                org.junit.Assert.assertFalse(size[0] + "x" + size[1] + " cut: " + drawn, text.endsWith("\u2026"));
+            }
+        }
+    }
+
+    /** A canvas that keeps the words drawn on it. */
+    private static final class Words extends Canvas {
+        final List<String> texts = new ArrayList<>();
+
+        Words(@NonNull Bitmap bitmap) {
+            super(bitmap);
+        }
+
+        @Override public void drawText(@NonNull String text, float x, float y, @NonNull Paint paint) {
+            texts.add(text);
+            super.drawText(text, x, y, paint);
+        }
+
+        @Override public void drawText(@NonNull char[] text, int index, int count, float x, float y, @NonNull Paint paint) {
+            texts.add(new String(text, index, count));
+            super.drawText(text, index, count, x, y, paint);
+        }
+
+        @Override public void drawText(@NonNull String text, int start, int end, float x, float y, @NonNull Paint paint) {
+            texts.add(text.substring(start, end));
+            super.drawText(text, start, end, x, y, paint);
+        }
     }
 
     /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the pane. */

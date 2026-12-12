@@ -581,16 +581,18 @@ final class ReadingDrawer {
             wordsHeight(captionSize, mKit.labelFace));
         if (!layout.cover.isEmpty()) drawCover(canvas, layout.cover, state, form == DockItemForm.Form.MEDIA_COVER);
         if (!layout.title.isEmpty()) {
-            float top = layout.title.centerY() - wordsHeight(titleSize, mKit.readingFace) / 2f;
             String named = state.title == null || state.title.isEmpty() ? state.artist : state.title;
-            String title = fittedWords(named == null ? "" : named, layout.title.width(), titleSize,
-                mKit.readingFace);
-            drawWords(canvas, title, layout.title.left, top, titleSize, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
+            String whole = named == null ? "" : named;
+            float size = fitSize(whole, layout.title.width(), titleSize, mKit.readingFace);
+            String title = fittedWords(whole, layout.title.width(), size, mKit.readingFace);
+            drawWords(canvas, title, layout.title.left, layout.title.centerY() - wordsHeight(size, mKit.readingFace) / 2f,
+                size, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
         }
         if (!layout.artist.isEmpty()) {
-            String artist = fittedWords(state.artist == null ? "" : state.artist, layout.artist.width(), captionSize,
-                mKit.labelFace);
-            drawWords(canvas, artist, layout.artist.left, layout.artist.top, captionSize, mKit.labelFace, quietInk(),
+            String whole = state.artist == null ? "" : state.artist;
+            float size = fitSize(whole, layout.artist.width(), captionSize, mKit.labelFace);
+            String artist = fittedWords(whole, layout.artist.width(), size, mKit.labelFace);
+            drawWords(canvas, artist, layout.artist.left, layout.artist.top, size, mKit.labelFace, quietInk(),
                 Paint.Align.LEFT);
         }
         if (!layout.progress.isEmpty()) drawMediaProgress(canvas, layout.progress, state);
@@ -739,8 +741,26 @@ final class ReadingDrawer {
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         float timeWidth = wordsWidth(clock, value, mKit.readingFace);
         mText.setFontFeatureSettings(was);
-        float room = cell.width() - 2f * dp(ITEM_PAD_DP) - timeWidth - gap;
-        String date = room <= 0f ? "" : mClockDate.fit(art.date(), room, caption);
+        // The time and the date share one scale: as large as the item's height allows, shrunk
+        // with the width until both stand whole.
+        String fullDate = art.date();
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP);
+        float natural = timeWidth + (fullDate.isEmpty() ? 0f : gap + wordsWidth(fullDate, caption, mKit.labelFace));
+        float most = lineMostScale(cell, wordsHeight(value, mKit.readingFace));
+        float least = Math.min(leastScale(), most);
+        float scale = WordsFit.scale(natural, room, most, least);
+        for (int i = 0; i < SETTLE_STEPS && scale > least; i++) {
+            float drawn = tabularWidth(clock, value * scale, mKit.readingFace)
+                + (fullDate.isEmpty() ? 0f : gap * scale + wordsWidth(fullDate, caption * scale, mKit.labelFace));
+            if (drawn <= room) break;
+            scale = Math.max(least, scale * room / drawn);
+        }
+        value *= scale;
+        caption *= scale;
+        gap *= scale;
+        timeWidth = tabularWidth(clock, value, mKit.readingFace);
+        float dateRoom = room - timeWidth - gap;
+        String date = dateRoom <= 0f ? "" : mClockDate.fit(fullDate, dateRoom, caption);
         float dateWidth = date.isEmpty() ? 0f : gap + wordsWidth(date, caption, mKit.labelFace);
         float left = cell.centerX() - (timeWidth + dateWidth) / 2f;
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
@@ -781,8 +801,9 @@ final class ReadingDrawer {
         mClockBox.set(cell.centerX() - faceWidth / 2f, top, cell.centerX() + faceWidth / 2f, top + faceHeight);
         art.drawFace(canvas, mClockBox);
         if (words.isEmpty()) return;
-        String shown = mClockWords.fit(words, width, caption);
-        drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, caption, mKit.labelFace,
+        float wordsSize = fitSize(words, width, caption, mKit.labelFace);
+        String shown = mClockWords.fit(words, width, wordsSize);
+        drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, wordsSize, mKit.labelFace,
             quietInk(), Paint.Align.CENTER);
     }
 
@@ -1055,6 +1076,9 @@ final class ReadingDrawer {
         float glyph = Math.min(itemGlyphPx() * scale, cell.width() - 2f * dp(ITEM_PAD_DP));
         float gap = itemGapPx() * scale;
         float textScale = Math.min(scale, LARGER * 1.25f);
+        // The number shrinks to the cell's width before it is cut.
+        float textRoom = cell.width() - 2f * dp(ITEM_PAD_DP);
+        textScale = WordsFit.scale(readingTextWidth(text), textRoom, textScale, leastScale());
         float textHeight = textHeight() * textScale;
         float cx = cell.centerX();
         if (text.isEmpty() || cell.height() < glyph + gap + textHeight) {
@@ -1063,7 +1087,7 @@ final class ReadingDrawer {
         }
         float top = cell.centerY() - (glyph + gap + textHeight) / 2f;
         drawItemGlyph(canvas, block, cx, top + glyph / 2f, glyph, glyphs);
-        drawValueAt(canvas, fitted(text, (cell.width() - 2f * dp(ITEM_PAD_DP)) / textScale), cx, top + glyph + gap, textScale);
+        drawValueAt(canvas, fitted(text, textRoom / textScale), cx, top + glyph + gap, textScale);
     }
 
     /** {@link #drawValue} at {@code scale} of the reading's size. */
@@ -1171,12 +1195,60 @@ final class ReadingDrawer {
         return kept <= 0 ? "" : text.substring(0, kept).trim() + ellipsis;
     }
 
+    /**
+     * The size {@code text} in {@code face} stands whole in {@code room} at: {@code mostPx} where it
+     * fits, shrunk to the room where it does not, never below the least a reading stands at
+     * ({@link #leastPx}); below that {@link #fittedWords} cuts it.
+     */
+    private float fitSize(@NonNull String text, float room, float mostPx, @NonNull Typeface face) {
+        if (text.isEmpty() || mostPx <= 0f) return mostPx;
+        float least = Math.min(leastPx(), mostPx);
+        float size = mostPx * WordsFit.scale(wordsWidth(text, mostPx, face), room, 1f, least / mostPx);
+        // Text does not widen exactly with its size (hinting rounds each glyph): measured again at
+        // the size picked, and brought down by what it still overruns.
+        for (int i = 0; i < SETTLE_STEPS && size > least; i++) {
+            float drawn = wordsWidth(text, size, face);
+            if (drawn <= room) break;
+            size = Math.max(least, size * room / drawn);
+        }
+        return size;
+    }
+
+    /** How many times a fitted size is measured again before it stands: once is nearly always enough. */
+    private static final int SETTLE_STEPS = 3;
+
+    /** {@code text}'s width in {@code face} at {@code sizePx}, in tabular figures as a value is drawn. */
+    private float tabularWidth(@NonNull String text, float sizePx, @NonNull Typeface face) {
+        String was = mText.getFontFeatureSettings();
+        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
+        float width = wordsWidth(text, sizePx, face);
+        mText.setFontFeatureSettings(was);
+        return width;
+    }
+
+    /** The least size a reading's text stands at on screen, px: below it words are cut, not shrunk. */
+    private float leastPx() {
+        return mKit.sp(BarType.READING_SP) * leastScale();
+    }
+
+    /**
+     * The most a one-line item's text and glyph grow to in {@code cell}: with its height
+     * ({@link WordsFit#heightScale}), never under the size its neighbours on the line stand at.
+     */
+    private float lineMostScale(@NonNull RectF cell, float tallestPx) {
+        return Math.max(1f, WordsFit.heightScale(cell.height(), tallestPx));
+    }
+
     /** The second ink: captions and the facts under a number. */
     private int quietInk() {
         return ColorUtils.setAlphaComponent(mKit.ink, READING_TRACK_ALPHA + 60);
     }
 
-    /** One line, four cells: the glyph and temperature, then the condition and the day's high and low. */
+    /**
+     * One line, four cells: the glyph and temperature, then the condition and the day's high and
+     * low. The whole line shares one scale: as large as the item's height allows, shrunk with the
+     * width until it stands whole ({@link WordsFit}).
+     */
     private void drawWeatherLine(@NonNull Canvas canvas, @NonNull RectF cell, @Nullable ReadingGlyphs glyphs) {
         String temperature = glyphs == null ? "" : glyphs.weather();
         String more = mDockWeather.line;
@@ -1184,24 +1256,49 @@ final class ReadingDrawer {
             drawGlyphLine(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, cell, glyphs, 0, null);
             return;
         }
-        float scale = LARGER;
-        float glyph = dp(ReadingGlyphLayout.GLYPH_DP) * scale;
-        float gap = dp(ITEM_GAP_DP) * scale;
-        float pad = dp(ITEM_PAD_DP) * 2f;
-        float tempWidth = readingTextWidth(temperature) * scale;
+        float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
+        float gap = dp(ITEM_GAP_DP);
+        float tempWidth = readingTextWidth(temperature);
         float caption = mKit.sp(BarType.READING_SP) * 0.8f;
-        float room = cell.width() - 2f * dp(ITEM_PAD_DP) * 3f - glyph - gap - tempWidth - 2f * gap;
-        // Where the high and low do not fit whole, the condition stands alone: "Clear · 15…" read as a number cut short.
-        if (wordsWidth(more, caption, mKit.labelFace) > room) more = mDockWeather.condition;
-        String shown = fittedWords(more, room, caption, mKit.labelFace);
+        float edge = dp(ITEM_PAD_DP) * 3f;
+        float room = cell.width() - 2f * edge;
+        // The glyph, the temperature and the gaps before the words, at scale 1.
+        float lead = glyph + gap + tempWidth + 2f * gap;
+        float most = lineMostScale(cell, Math.max(glyph, textHeight()));
+        float scale = weatherLineScale(more, lead, caption, room, most);
+        if (lead * scale + wordsWidth(more, caption * scale, mKit.labelFace) > room) {
+            // Where the high and low do not fit whole even at the least size, the condition stands
+            // alone: "Clear · 15…" read as a number cut short.
+            more = mDockWeather.condition;
+            scale = weatherLineScale(more, lead, caption, room, most);
+        }
+        float words = caption * scale;
+        String shown = fittedWords(more, room - lead * scale, words, mKit.labelFace);
         // From the item's start, as the taller forms: spare width stays after the words.
-        float left = cell.left + dp(ITEM_PAD_DP) * 3f;
+        float left = cell.left + edge;
         float cy = cell.centerY();
-        drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph / 2f, cy, glyph, glyphs);
-        float textHeight = textHeight() * scale;
-        drawValueAt(canvas, temperature, left + glyph + gap + tempWidth / 2f, cy - textHeight / 2f, scale);
-        drawWords(canvas, shown, left + glyph + gap + tempWidth + 2f * gap, cy - wordsHeight(caption, mKit.labelFace) / 2f,
-            caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+        drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph * scale / 2f, cy,
+            glyph * scale, glyphs);
+        drawValueAt(canvas, temperature, left + (glyph + gap + tempWidth / 2f) * scale, cy - textHeight() * scale / 2f,
+            scale);
+        drawWords(canvas, shown, left + lead * scale, cy - wordsHeight(words, mKit.labelFace) / 2f,
+            words, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+    }
+
+    /**
+     * The scale the weather's line stands at: {@code lead} (glyph, temperature, gaps) and
+     * {@code words} at {@code captionPx}, at scale 1, shrunk from {@code most} until they hold in
+     * {@code room}, measured again at the scale picked ({@link #fitSize}).
+     */
+    private float weatherLineScale(@NonNull String words, float lead, float captionPx, float room, float most) {
+        float least = Math.min(leastScale(), most);
+        float scale = WordsFit.scale(lead + wordsWidth(words, captionPx, mKit.labelFace), room, most, least);
+        for (int i = 0; i < SETTLE_STEPS && scale > least; i++) {
+            float drawn = lead * scale + wordsWidth(words, captionPx * scale, mKit.labelFace);
+            if (drawn <= room) break;
+            scale = Math.max(least, scale * room / drawn);
+        }
+        return scale;
     }
 
     /**
@@ -1217,31 +1314,46 @@ final class ReadingDrawer {
         float gap = dp(ITEM_GAP_DP) * 3f;
         float big = mKit.sp(BarType.READING_SP) * Math.min(1.6f, Math.max(LARGER, height / dp(ControlBarPlacement.ROW_DP)));
         float caption = mKit.sp(BarType.READING_SP) * 0.85f;
-        float bigHeight = wordsHeight(big, mKit.readingFace);
-        float captionHeight = mDockWeather.highLow.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
-        float block = bigHeight + captionHeight;
         float left = cell.left + pad;
         float cy = top + height / 2f;
         drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph / 2f, cy, glyph, glyphs);
         float textLeft = left + glyph + gap;
         float room = cell.right - pad - textLeft;
+        // The temperature and the condition share their line and shrink together until it holds
+        // them whole; the high and low under them shrink on their own.
+        String condition = mDockWeather.condition;
+        // The gap between them keeps its width: only the words scale.
+        float between = temperature.isEmpty() || condition.isEmpty() ? 0f : gap;
+        float target = room - between;
+        float least = Math.min(leastPx(), big);
+        for (int i = 0; i <= SETTLE_STEPS && big > least; i++) {
+            float drawn = (temperature.isEmpty() ? 0f : tabularWidth(temperature, big, mKit.readingFace))
+                + (condition.isEmpty() ? 0f : wordsWidth(condition, big, mKit.labelFace));
+            if (drawn <= target) break;
+            big = Math.max(least, big * target / drawn);
+        }
+        caption = fitSize(mDockWeather.highLow, room, caption, mKit.labelFace);
+        float bigHeight = wordsHeight(big, mKit.readingFace);
+        float captionHeight = mDockWeather.highLow.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
+        float block = bigHeight + captionHeight;
         float textTop = cy - block / 2f;
         if (temperature.isEmpty() && mDockWeather.condition.isEmpty()) {
             // No answer yet: the cloud keeps the item's place and the words say why it is bare.
-            drawWords(canvas, mNoWeatherShown.fit(mNoWeather, room, caption), textLeft,
-                cy - wordsHeight(caption, mKit.labelFace) / 2f, caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+            float none = fitSize(mNoWeather, room, mKit.sp(BarType.READING_SP) * 0.85f, mKit.labelFace);
+            drawWords(canvas, mNoWeatherShown.fit(mNoWeather, room, none), textLeft,
+                cy - wordsHeight(none, mKit.labelFace) / 2f, none, mKit.labelFace, quietInk(), Paint.Align.LEFT);
             return;
         }
         String temp = temperature;
-        float tempWidth = temp.isEmpty() ? 0f : wordsWidth(temp, big, mKit.readingFace);
+        float tempWidth = temp.isEmpty() ? 0f : tabularWidth(temp, big, mKit.readingFace);
         String was = mText.getFontFeatureSettings();
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
         drawWords(canvas, temp, textLeft, textTop, big, mKit.readingFace, mKit.ink, Paint.Align.LEFT);
         mText.setFontFeatureSettings(was);
-        if (!mDockWeather.condition.isEmpty()) {
+        if (!condition.isEmpty()) {
             float conditionLeft = textLeft + tempWidth + (temp.isEmpty() ? 0f : gap);
-            String condition = fittedWords(mDockWeather.condition, cell.right - pad - conditionLeft, big, mKit.labelFace);
-            drawWords(canvas, condition, conditionLeft, textTop, big, mKit.labelFace, mKit.ink, Paint.Align.LEFT);
+            String shown = fittedWords(condition, cell.right - pad - conditionLeft, big, mKit.labelFace);
+                drawWords(canvas, shown, conditionLeft, textTop, big, mKit.labelFace, mKit.ink, Paint.Align.LEFT);
         }
         drawWords(canvas, fittedWords(mDockWeather.highLow, room, caption, mKit.labelFace), textLeft,
             textTop + bigHeight, caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
@@ -1262,12 +1374,29 @@ final class ReadingDrawer {
         float column = dp(HOUR_COLUMN_DP);
         int count = Math.min(Math.min(hours.size(), skies.length), (int) ((cell.width() - 2f * pad) / column));
         if (count <= 0) return;
+        float step = (cell.width() - 2f * pad) / count;
+        // Every column's words at one size: the widest hour or temperature fits its column whole.
         float caption = mKit.sp(BarType.READING_SP) * 0.75f;
+        String widest = "";
+        float widestPx = 0f;
+        for (int i = 0; i < count; i++) {
+            DockWeather.Hour hour = hours.get(i);
+            float label = wordsWidth(hour.label, caption, mKit.labelFace);
+            if (label > widestPx) {
+                widestPx = label;
+                widest = hour.label;
+            }
+            float temperature = wordsWidth(hour.temperature, caption, mKit.labelFace);
+            if (temperature > widestPx) {
+                widestPx = temperature;
+                widest = hour.temperature;
+            }
+        }
+        caption = fitSize(widest, step - dp(ITEM_GAP_DP), caption, mKit.labelFace);
         float captionHeight = wordsHeight(caption, mKit.labelFace);
         float sky = Math.min(dp(ReadingGlyphLayout.GLYPH_DP), cell.bottom - split - 2f * captionHeight - dp(ITEM_PAD_DP) * 2f);
         float blockHeight = 2f * captionHeight + sky + 2f * dp(ITEM_GAP_DP);
         float top = split + (cell.bottom - split - blockHeight) / 2f;
-        float step = (cell.width() - 2f * pad) / count;
         for (int i = 0; i < count; i++) {
             DockWeather.Hour hour = hours.get(i);
             float cx = cell.left + pad + step * (i + 0.5f);
@@ -1617,10 +1746,16 @@ final class ReadingDrawer {
         float wordsLeft = left + dp(ReadingGlyphLayout.GLYPH_DP) + gap;
         drawItemGlyph(canvas, block, left + dp(ReadingGlyphLayout.GLYPH_DP) / 2f, rowCentre, dp(ReadingGlyphLayout.GLYPH_DP), glyphs);
         float wordsRoom = right - numberWidth - gap - wordsLeft;
-        String words = mDetailWords[block.ordinal()].fit(namedFact(block), wordsRoom, caption);
-        // Where the name and its fact do not fit together, the name stands alone.
-        if (words.endsWith("\u2026")) words = mDetailNames[block.ordinal()].fit(nameOf(block), wordsRoom, caption);
-        drawWords(canvas, words, wordsLeft, rowCentre - wordsHeight(caption, mKit.labelFace) / 2f, caption,
+        // The name and its fact shrink to their room; where they do not fit together even then,
+        // the name stands alone.
+        String fact = namedFact(block);
+        float wordsSize = fitSize(fact, wordsRoom, caption, mKit.labelFace);
+        String words = mDetailWords[block.ordinal()].fit(fact, wordsRoom, wordsSize);
+        if (words.endsWith("\u2026")) {
+            wordsSize = fitSize(nameOf(block), wordsRoom, caption, mKit.labelFace);
+            words = mDetailNames[block.ordinal()].fit(nameOf(block), wordsRoom, wordsSize);
+        }
+        drawWords(canvas, words, wordsLeft, rowCentre - wordsHeight(wordsSize, mKit.labelFace) / 2f, wordsSize,
             mKit.labelFace, quietInk(), Paint.Align.LEFT);
         float top = cell.top + pad + rowHeight + gap;
         float bottom = cell.bottom - pad;
@@ -1633,7 +1768,8 @@ final class ReadingDrawer {
             float y = top + (bottom - top - thick - (both && untilHeight > 0f ? gap + untilHeight : 0f)) / 2f;
             drawTrack(canvas, left, y, right - left, thick, percentOf(block, glyphs), fillOf(block));
             if (both && untilHeight > 0f) {
-                drawWords(canvas, mDetailUntil.fit(until, right - left, caption), left, y + thick + gap, caption,
+                float untilSize = fitSize(until, right - left, caption, mKit.labelFace);
+                drawWords(canvas, mDetailUntil.fit(until, right - left, untilSize), left, y + thick + gap, untilSize,
                     mKit.labelFace, quietInk(), Paint.Align.LEFT);
             }
             return;
