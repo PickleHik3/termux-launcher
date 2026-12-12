@@ -497,4 +497,33 @@ public class DockSizedItemsRenderTest {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
         }
     }
+
+    /** While nothing plays Now playing draws nothing in the Dock; the Layout board keeps its note, so the item can be found. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void anIdleNowPlayingShowsItsNoteOnlyOnTheBoard() {
+        view.setInks(0xFFFFFFFF, 0xFF4488FF);
+        view.setReadingGlyphs(new ReadingGlyphs());
+        for (int[] size : new int[][] {{2, 1}, {5, 1}, {4, 2}}) {
+            view.setStaged(false, null);
+            assertEquals(size[0] + "x" + size[1] + " in the Dock", 0, inked(show(DockBlock.MEDIA, size[0], size[1])));
+            view.setStaged(true, ControlBarRows.of(ControlBarFront.home(3, 0)));
+            assertTrue(size[0] + "x" + size[1] + " on the board", inked(show(DockBlock.MEDIA, size[0], size[1])) > 0);
+        }
+        view.setStaged(false, null);
+    }
+
+    /** How many pixels the view draws inside {@code cell} on a clear ground. */
+    private int inked(StatusItemCells.Cell cell) {
+        org.junit.Assert.assertNotNull(cell);
+        Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(shot));
+        int count = 0;
+        // Inside the cell's edges: the row's own plate is not the item's drawing.
+        for (int y = Math.round(cell.rect.top) + 6; y < Math.round(cell.rect.bottom) - 6; y++) {
+            for (int x = Math.round(cell.rect.left) + 6; x < Math.round(cell.rect.right) - 6; x++) {
+                if ((shot.getPixel(x, y) & 0xFFFFFF) > 0xD0D0D0 && android.graphics.Color.alpha(shot.getPixel(x, y)) > 40) count++;
+            }
+        }
+        return count;
+    }
 }

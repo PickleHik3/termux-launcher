@@ -90,6 +90,8 @@ final class DockItemForm {
 
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
     static boolean readsHistory(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
+        // The battery's History is its level line and its own broadcast's heat: no sampler.
+        if (block == DockBlock.BATTERY) return false;
         Form form = of(block, widthDp, lines, minimal);
         return form == Form.BARS_LINE || form == Form.READING_DETAIL;
     }

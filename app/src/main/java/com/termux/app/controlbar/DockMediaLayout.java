@@ -35,7 +35,7 @@ final class DockMediaLayout {
     static final float COVER_SHARE = 0.45f;
     /** The room the title keeps beside a cover, and the title with the three buttons, dp. */
     static final float LEAST_TITLE_DP = 64f;
-    static final float LEAST_CARD_DP = 3f * LEAST_BUTTON_DP + 30f;
+    static final float LEAST_CARD_DP = 3f * LEAST_BUTTON_DP + 5f * GAP_DP;
 
     @NonNull final RectF cover = new RectF();
     @NonNull final RectF title = new RectF();

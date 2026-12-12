@@ -280,7 +280,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
 
     private void details(@NonNull BatteryChipState state) {
         mDetails.onBattery(state.percent(), state.temperatureTenths(), state.charging(),
-            state.kind() == BatteryChipState.Kind.FULL);        mDetails.batteryUntilFull = untilFull(state);
+            state.kind() == BatteryChipState.Kind.FULL);
+        mDetails.batteryUntilFull = untilFull(state);
     }
 
     /** "Full in 1 h 20 min" while the battery charges and the phone says how long; empty otherwise. */

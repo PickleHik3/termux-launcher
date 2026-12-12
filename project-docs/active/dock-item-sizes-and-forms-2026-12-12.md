@@ -115,7 +115,9 @@ Least widths, dp (`DockItemForm`, `WindowPips`, `WorkspaceReelGeometry`); height
 
 - A clock saved on Numerals or Tape wears Slab (the setting's default).
 - A swipe that stays inside one window's tab still goes one window along.
-- Minimal's Value keeps its caption over a short meter with no number, as before.
+- Minimal's Value and Meter are a caption over a meter with no number, as its one-line drawing was;
+  its Ring and History carry the number.
+- Down the landscape rail an item is as wide as its column is thick, so it wears the forms of that width.
 
 ## Not decided, on purpose
 

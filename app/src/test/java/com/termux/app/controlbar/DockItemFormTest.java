@@ -47,8 +47,9 @@ public class DockItemFormTest {
         for (DockBlock block : READINGS) {
             assertFalse(DockItemForm.readsHistory(block, 100f, 1, false));
             assertFalse(DockItemForm.readsHistory(block, 100f, 3, false));
-            assertTrue(DockItemForm.readsHistory(block, 160f, 1, false));
-            assertTrue(DockItemForm.readsHistory(block, 160f, 2, true));
+            // The battery's History is its level line and its own heat: it runs no sampler.
+            assertEquals(block != DockBlock.BATTERY, DockItemForm.readsHistory(block, 160f, 1, false));
+            assertEquals(block != DockBlock.BATTERY, DockItemForm.readsHistory(block, 160f, 2, true));
             assertEquals(block == DockBlock.CPU, DockItemForm.readsHardware(block, 160f, 2, false));
             assertFalse(DockItemForm.readsHardware(block, 160f, 1, false));
         }

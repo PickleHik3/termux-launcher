@@ -624,8 +624,9 @@ final class ReadingDrawer {
                            @Nullable ReadingGlyphs glyphs, @NonNull String clock, int waiting) {
         com.termux.app.statusbar.TopPaneMediaState state = glyphs == null ? null : glyphs.mediaState();
         if (state == null) {
-            // Nothing plays: the item draws nothing. The Layout board shows its note.
+            // Nothing plays: the item draws nothing. The Layout board shows its note, so the item can be found and moved.
             releaseCover();
+            if (mBoard) drawIdleNote(canvas, cell);
             return;
         }
         float titleSize = mediaTitleSp();
@@ -896,8 +897,11 @@ final class ReadingDrawer {
             case MEDIA: {
                 float pad = dp(ITEM_PAD_DP);
                 String title = glyphs == null ? "" : glyphs.mediaTitle();
-                // Nothing plays: the item draws nothing.
-                if (title.isEmpty()) break;
+                // Nothing plays: the item draws nothing, but for its note on the Layout board.
+                if (title.isEmpty()) {
+                    if (mBoard) drawIdleNote(canvas, cell);
+                    break;
+                }
                 float room = cell.width() - 2f * pad - glyph - gap;
                 // A title that does not fit whole is left out: the note alone says something plays.
                 String shown = room <= 0f || readingTextWidth(title) > room ? "" : title;
@@ -913,6 +917,22 @@ final class ReadingDrawer {
             default:
                 break;
         }
+    }
+
+    /** Whether this drawer draws the Layout board, where an item with nothing to show still marks its place. */
+    private boolean mBoard;
+
+    void setBoard(boolean board) {
+        mBoard = board;
+    }
+
+    /** Now playing's note, dim, in the middle of {@code cell}: what the Layout board shows while nothing plays. */
+    private void drawIdleNote(@NonNull Canvas canvas, @NonNull RectF cell) {
+        float glyph = itemGlyphPx();
+        mScratch.set(cell.centerX() - glyph / 2f, cell.centerY() - glyph / 2f, cell.centerX() + glyph / 2f,
+            cell.centerY() + glyph / 2f);
+        mTools.drawIcon(canvas, mReadingIcons.get(ReadingKind.MEDIA), mScratch, glyph,
+            ColorUtils.setAlphaComponent(mKit.ink, READING_TRACK_ALPHA));
     }
 
     /** Whether {@code block} is one of the readings Minimal draws as a caption over a meter. */
@@ -1278,7 +1298,7 @@ final class ReadingDrawer {
         float textTop = cy - block / 2f;
         if (temperature.isEmpty() && mDockWeather.condition.isEmpty()) {
             // No answer yet: the cloud keeps the item's place and the words say why it is bare.
-            drawWords(canvas, fittedWords(mNoWeather, room, caption, mKit.labelFace), textLeft,
+            drawWords(canvas, mNoWeatherShown.fit(mNoWeather, room, caption), textLeft,
                 cy - wordsHeight(caption, mKit.labelFace) / 2f, caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
             return;
         }
@@ -1338,6 +1358,7 @@ final class ReadingDrawer {
 
     /** "No weather yet", what a tall weather item says before the first answer. Set once. */
     @NonNull private String mNoWeather = "";
+    @NonNull private final FittedLabel mNoWeatherShown = new FittedLabel();
 
     void setNoWeatherWords(@NonNull String words) {
         mNoWeather = words;

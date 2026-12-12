@@ -1539,6 +1539,8 @@ public final class ControlBarView extends View {
             cancelGestures();
             stopTurn();
             mStaged = staged;
+            // The board shows an item's place even when it has nothing to show (an idle Now playing's note).
+            mReadingDrawer.setBoard(staged);
             if (staged) {
                 mStageA11y = getImportantForAccessibility();
                 setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);

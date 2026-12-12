@@ -141,6 +141,8 @@ final class WindowPipDrawer {
     private static final float CARD_PAD_DP = 5f;
     /** A card's miniature is never taller than this, dp. */
     private static final float CARD_MOST_PICTURE_DP = 54f;
+    /** A card's outlines and tile gaps grow with its miniature only this far. */
+    private static final float CARD_MOST_LINE_SCALE = 1.6f;
 
     /**
      * Two lines and taller: each window as its miniature with its name or number under it. The
@@ -180,7 +182,7 @@ final class WindowPipDrawer {
             TileMiniature picture = mark.picture;
             if (picture == null || mark.tile < 0 || picture.alone()) {
                 // One pane: its frame, lit when in front, around the app's glyph.
-                float stroke = WindowPips.OUTLINE_DP * density * Math.min(scale, 1.6f);
+                float stroke = WindowPips.OUTLINE_DP * density * Math.min(scale, CARD_MOST_LINE_SCALE);
                 float corner = WindowPips.TILE_CORNER_DP * density * scale;
                 mFill.setStyle(mark.lit ? Paint.Style.FILL : Paint.Style.STROKE);
                 mFill.setStrokeWidth(stroke);
@@ -191,7 +193,7 @@ final class WindowPipDrawer {
                 mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
                     mark.lit ? WindowPips.onAccent(mKit.accent) : ink);
             } else {
-                drawMiniature(canvas, picture, mark.tile, Math.min(scale, 1.6f), ink, own);
+                drawMiniature(canvas, picture, mark.tile, Math.min(scale, CARD_MOST_LINE_SCALE), ink, own);
             }
             if (mark.label != null) {
                 drawLabel(canvas, i, mark.label, cx - cell / 2f + pad / 2f, cx + cell / 2f - pad / 2f,
