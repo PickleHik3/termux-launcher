@@ -12,7 +12,8 @@ ext {
     // Bootstrap of a different variant must not be manually installed by the user after app installation
     // by replacing $PREFIX since app code is dependent on the variant used to build the APK.
     // Currently supported values are: ["apt-android-7", "apt-android-5"]
-    litertLmVersion = "0.19.0"
+    // Stops at 0.19.1: 0.20.0 and later ship Java 25 class files (version 69), which this build's JDK cannot read.
+    litertLmVersion = "0.19.1"
     packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
 }
 
@@ -250,9 +251,9 @@ dependencies {
     // Renders hicolor/scalable SVG icons a Linux app ships when it has no PNG (LinuxAppIcons).
     implementation "com.caverock:androidsvg-aar:1.4"
     implementation "com.google.ai.edge.litertlm:litertlm-android:${project.ext.litertLmVersion}"
-    implementation "com.google.ai.edge.litert:litert:2.3.2"
+    implementation "com.google.ai.edge.litert:litert:2.4.2"
     // The GPU accelerator (libLiteRtClGlAccelerator.so) CompiledModel loads for Accelerator.GPU.
-    implementation "com.google.ai.edge.litert:litert-gpu:2.3.2"
+    implementation "com.google.ai.edge.litert:litert-gpu:2.4.2"
     implementation project(":terminal-view")
     implementation project(":termux-shared")
     implementation project(":inapp-keyboard")
