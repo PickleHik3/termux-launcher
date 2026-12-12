@@ -46,9 +46,25 @@ public class LinuxRefreshVoteTest {
         assertEquals("nothing runs at rest", null, pending);
     }
 
+    private void animate() {
+        vote.onFrame();
+        advance(8);
+        vote.onFrame();
+    }
+
+    @Test
+    public void isolatedFramesDoNotAsk() {
+        for (int i = 0; i < 10; i++) {
+            vote.onFrame();
+            advance(500);
+        }
+        assertEquals(List.of(), asks);
+        assertEquals("nothing runs for a blinking cursor", null, pending);
+    }
+
     @Test
     public void aShortPauseKeepsTheAsk() {
-        vote.onFrame();
+        animate();
         advance(LinuxRefreshVote.IDLE_MS - 100);
         vote.onFrame();
         advance(LinuxRefreshVote.IDLE_MS - 1);
@@ -59,7 +75,7 @@ public class LinuxRefreshVoteTest {
 
     @Test
     public void stopEndsTheAskAtOnce() {
-        vote.onFrame();
+        animate();
         vote.stop();
         assertEquals(List.of(true, false), asks);
         assertEquals(null, pending);
