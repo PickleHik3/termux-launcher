@@ -72,6 +72,14 @@ public enum FrameStep {
     LINUX_LAYER,
 
     /**
+     * The Wallpaper tint's holes ({@code GroundStripView#followHoles}): armed while the tint is in
+     * sight on a Workspace, it reads where the windows stand before every drawn frame and redraws
+     * the tint only when one moved, before the glass commit records what Live glass shows. Never
+     * asks for a frame: at rest it costs nothing.
+     */
+    WORKSPACE_GROUND,
+
+    /**
      * The glass commit (ADR 0029 section 1), always last: the glass service re-dresses every
      * surface whose kind a policy event moved, back to front, then records the Live layers of
      * this frame. It reads the frame's laid-out places, so it runs only in the pre-draw hook of a
@@ -84,7 +92,7 @@ public enum FrameStep {
 
     /** Whether this step runs only in the pre-draw hook, against the frame's settled layout. */
     boolean drawStep() {
-        return this == GLASS_COMMIT;
+        return this == WORKSPACE_GROUND || this == GLASS_COMMIT;
     }
 
     /**

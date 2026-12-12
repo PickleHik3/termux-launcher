@@ -386,10 +386,10 @@ public final class EditModeController {
     static final int TOUCH_DP = 40;
     private static final int MARKER_DP = 12;
     /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
-    private static final int SLIDER_HEAD_DP = 24;
-    private static final int SLIDER_OVERLAP_DP = 8;
+    private static final int SLIDER_HEAD_DP = EditRows.SLIDER_HEAD_DP;
+    private static final int SLIDER_OVERLAP_DP = EditRows.SLIDER_OVERLAP_DP;
     /** The air above a slider row's head inside its capsule. */
-    private static final int SLIDER_TOP_DP = 10;
+    private static final int SLIDER_TOP_DP = EditRows.SLIDER_TOP_DP;
     /** Air over a label that heads a row or a run of rows (Picture, a section's heading). */
     private static final int LABEL_TOP_DP = 8;
     private static final float DISABLED_ALPHA = 0.38f;
@@ -404,7 +404,7 @@ public final class EditModeController {
     private static final float GLOBAL_CARD_MAX_SHARE = 0.55f;
     private static final int CORNERS_MAX_DP = 48;
     /** The end column a row's switch or glyph stands in, so they line up down a card. */
-    private static final int END_COLUMN_DP = 56;
+    private static final int END_COLUMN_DP = EditRows.END_COLUMN_DP;
     /** The Keyboard card's Height range, in percent of the standard height. */
     private static final int KEYBOARD_HEIGHT_MIN = Math.round(com.termux.shared.termux.settings
         .preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_IN_APP_KEYBOARD_HEIGHT_SCALE * 100f);
@@ -2135,15 +2135,15 @@ public final class EditModeController {
     }
 
     /**
-     * The Wallpaper card's Wallpaper tint and Parallax rows, for the card a slice registers over this
-     * one; empty while the host has no wallpaper.
+     * The Wallpaper card's Parallax row, for the card a slice registers over this one, which dresses
+     * it with its own rows; empty while the host has no wallpaper. Wallpaper tint is the Workspace's
+     * ({@link #addWorkspaceTint}).
      */
     @NonNull
     public View wallpaperLooks(@NonNull Context context) {
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);
-        if (mHost.wallpaper() != null) addWallpaperDimAndDrift(context, rows);
-        panelFrom(context, rows, 0);
+        if (mHost.wallpaper() != null) addWallpaperDrift(context, rows);
         return rows;
     }
 
@@ -2194,15 +2194,22 @@ public final class EditModeController {
 
     private void addWallpaperLooks(@NonNull Context context, @NonNull LinearLayout card) {
         if (mHost.wallpaper() == null) return;
-        addWallpaperDimAndDrift(context, card);
+        addWallpaperDrift(context, card);
     }
 
-    private void addWallpaperDimAndDrift(@NonNull Context context, @NonNull LinearLayout card) {
+    /**
+     * Wallpaper tint, on the Workspace's card: it darkens the wallpaper behind a Workspace's panes
+     * for a terminal that reads poorly over it, and never Home's (the developer, 2026-12-12).
+     */
+    private void addWorkspaceTint(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return;
-        // Wallpaper tint on one line (label, slider, value), as the Dock card's sliders are.
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
+    }
+
+    private void addWallpaperDrift(@NonNull Context context, @NonNull LinearLayout card) {
+        if (mHost.wallpaper() == null) return;
         mDriftSwitch = addSwitchRow(context, card, R.string.edit_mode_drift, on -> {
             if (mSession == null) return;
             mSession.setDrift(on);
@@ -4391,7 +4398,9 @@ public final class EditModeController {
                 0xFFFFFFFF)
             : AMBER);
         mMeterDimTo = state.dimTo;
-        setVisible(mMeterDim, state.offersDim());
+        // Wallpaper tint darkens a Workspace's wallpaper only: on Home it would change nothing.
+        boolean onWorkspace = mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPlace() != EditPlaces.HOME;
+        setVisible(mMeterDim, state.offersDim() && onWorkspace);
         setVisible(mMeter, true);
         place();
     }
@@ -5560,6 +5569,7 @@ public final class EditModeController {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
+        addWorkspaceTint(context, pane);
         mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,

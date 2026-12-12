@@ -542,6 +542,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mView;
     }
 
+    /**
+     * Writes where each shown window stands on screen, as {@link TilingDesktopView#windowOutlinesOnScreen}
+     * does; returns how many. The Wallpaper tint leaves them out.
+     */
+    public int windowOutlinesOnScreen(@NonNull float[] into) {
+        return mView.windowOutlinesOnScreen(into);
+    }
+
     // ---- reading ---------------------------------------------------------------------------------
 
     @VisibleForTesting

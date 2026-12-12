@@ -99,6 +99,9 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         default int topBarsBottomOnScreen() {
             return 0;
         }
+
+        /** Edit mode's rows, which the Depth cards and the Wallpaper card's row are built from. */
+        @NonNull CardRows rows();
     }
 
     /** What the maker says about one make. */
@@ -419,7 +422,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         mDraft = new DepthDraft(this::onDraftChanged);
         mSteps = back -> mWallpaper.recordOther(back);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
-        mRow = new DepthEffectsRow(context);
+        mRow = new DepthEffectsRow(context, host.rows());
         mRow.setActions(new DepthEffectsRow.Actions() {
             @Override public void onOpen() {
                 if (mDraft.now() != null) mHost.select(ThingIds.DEPTH);
@@ -438,6 +441,12 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
     }
 
     // ---- What the cards read and change -----------------------------------------------------
+
+    /** Edit mode's rows, for the Depth cards. */
+    @NonNull
+    CardRows rows() {
+        return mHost.rows();
+    }
 
     @Nullable
     DepthDraft.Values values() {

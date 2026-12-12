@@ -3,7 +3,6 @@ package com.termux.app.chrome.wallpaper;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.text.TextUtils;
-import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -16,14 +15,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
-import androidx.core.content.ContextCompat;
-import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
 import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
- * The Wallpaper card's Depth effects row: a door to the Depth card. It ends in what can be done
+ * The Wallpaper card's Depth effects row, in edit mode's row style: a door to the Depth card. It ends in what can be done
  * next ({@link DepthRow#trail}): ✦ to make the layers, the step while they are made ("3 of 6", still:
  * nothing on the row repaints while the make runs), or › and the
  * switch that shows or hides what is made. Without a photo it is dimmed with the reason under
@@ -49,18 +46,19 @@ public final class DepthEffectsRow extends LinearLayout {
     @NonNull private final TextView mStep;
     @NonNull private final ImageView mChevron;
     @NonNull private final CompoundButton mSwitch;
+    @NonNull private final View mSwitchColumn;
     @NonNull private final TextView mText;
     @Nullable private Actions mActions;
     @Nullable private DepthRow mShown;
     /** Set while the switch is turned from {@link #show}, so the listener ignores it. */
     private boolean mSetting;
 
-    public DepthEffectsRow(@NonNull Context context) {
+    public DepthEffectsRow(@NonNull Context context, @NonNull CardRows rows) {
         super(context);
         setOrientation(VERTICAL);
         int ink = EditSurfaceLook.ink(context);
         int accent = EditSurfaceLook.accent(context);
-        int minHeight = dp(context, 48);
+        int minHeight = dp(context, rows.rowHeightDp());
         int glyph = dp(context, 20);
 
         mDoor = new LinearLayout(context);
@@ -73,22 +71,10 @@ public final class DepthEffectsRow extends LinearLayout {
             if (mActions != null) mActions.onOpen();
         });
 
-        mLabel = new TextView(context);
-        mLabel.setText(R.string.depth_effects);
-        mLabel.setTextColor(ink);
-        mLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        // Edit mode's row label: the same size and ink as every row on the card.
+        mLabel = rows.label(context, context.getString(R.string.depth_effects));
         mLabel.setMaxLines(1);
-        mLabel.setEllipsize(TextUtils.TruncateAt.END);
         mLabel.setGravity(Gravity.CENTER_VERTICAL);
-        // The layers glyph leads the label, at the label's own size.
-        Drawable layers = ContextCompat.getDrawable(context, R.drawable.ic_ms_layers);
-        if (layers != null) {
-            layers = layers.mutate();
-            layers.setBounds(0, 0, glyph, glyph);
-            mLabel.setCompoundDrawablesRelative(layers, null, null, null);
-            mLabel.setCompoundDrawablePadding(dp(context, 12));
-            mLabel.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
-        }
         mDoor.addView(mLabel, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
 
         mMake = glyph(context, R.drawable.ic_ms_auto_awesome, accent, glyph);
@@ -103,26 +89,26 @@ public final class DepthEffectsRow extends LinearLayout {
         mChevron.setVisibility(GONE);
         mDoor.addView(mChevron, new LayoutParams(dp(context, 24), dp(context, 24)));
 
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        toggle.setContentDescription(context.getString(R.string.depth_effects));
-        toggle.setMinHeight(minHeight);
-        toggle.setMinWidth(0);
-        toggle.setPaddingRelative(dp(context, 8), 0, 0, 0);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
+        CompoundButton toggle = rows.toggle(context, R.string.depth_effects);
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (mSetting || mActions == null) return;
             mActions.onSwitch(checked);
         });
         toggle.setVisibility(GONE);
         mSwitch = toggle;
-        mDoor.addView(toggle, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        addView(mDoor, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        // The switch stands in the end column every row's control stands in, under Parallax's.
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(mDoor, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        mSwitchColumn = rows.endColumn(context, toggle);
+        mSwitchColumn.setVisibility(GONE);
+        line.addView(mSwitchColumn, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        addView(line, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        mText = new TextView(context);
-        mText.setTextColor(ColorUtils.setAlphaComponent(ink, 0xB3));
-        mText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        mText = rows.note(context);
         mText.setMaxLines(2);
-        mText.setEllipsize(TextUtils.TruncateAt.END);
+        mText.setPadding(0, 0, 0, dp(context, 8));
         mText.setText(R.string.depth_effects_needs_photo);
         mText.setVisibility(GONE);
         addView(mText, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -156,6 +142,7 @@ public final class DepthEffectsRow extends LinearLayout {
         setShown(mStep, trail == DepthRow.Trail.MAKING);
         setShown(mChevron, trail == DepthRow.Trail.MADE);
         setShown(mSwitch, trail == DepthRow.Trail.MADE);
+        setShown(mSwitchColumn, trail == DepthRow.Trail.MADE);
         setShown(mText, !enabled);
     }
 

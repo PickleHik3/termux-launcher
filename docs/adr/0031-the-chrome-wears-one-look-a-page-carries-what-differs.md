@@ -128,3 +128,12 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   the scrollback find strip) are fills of at least 85%. Research and alternatives:
   `docs/research/glass-layering-inventory-2026-12-11.md`,
   `docs/research/stacked-glass-guidance-2026-12-11.md`.
+
+- 2026-12-12 (amended, Trmx): the Wallpaper dim (Wallpaper tint) belongs to the Workspaces and
+  is set on the Workspace's card, not the Wallpaper card. It darkens the wallpaper around and
+  between a Workspace's windows, and Home keeps its wallpaper at full brightness. A window is a hole
+  in it: what is behind a pane is the panes' Opacity's to decide, so a pane looks the same at any
+  tint. The Dock, the bars and the keyboard show it through their glass as §5 says, Live or stored
+  alike, and their ink reads it. As the stack moves it travels with the Workspace, a soft seam on
+  the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
+  bars) (`WorkspaceGround`).

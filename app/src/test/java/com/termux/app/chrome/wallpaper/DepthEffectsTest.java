@@ -251,6 +251,8 @@ public class DepthEffectsTest {
             layered.sync(prefs, true, placement(), true);
             layered.dress(backdrop);
         }
+
+        @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     private Context app;
@@ -448,6 +450,77 @@ public class DepthEffectsTest {
         ByteBuffer buffer = ByteBuffer.allocate(bitmap.getByteCount());
         bitmap.copyPixelsToBuffer(buffer);
         return buffer.array();
+    }
+
+    // ---- Picture report (run with -Preports.renders) ----
+
+    /**
+     * The Depth effects row, the Depth card (before a make and once made) and the Clock card, drawn
+     * as edit mode's sheet holds them, light and dark, into app/build/reports/edit-mode/depth-*.png.
+     */
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @org.robolectric.annotation.Config(qualifiers = "w411dp-h891dp-xhdpi")
+    public void depthCardsPictureReport() throws IOException {
+        com.termux.app.testing.ReportRenders.assumeRequested();
+        for (boolean dark : new boolean[] {false, true}) {
+            String tail = dark ? "-dark" : "";
+            android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+                .setup().get();
+            if (dark) {
+                android.content.res.Configuration night = new android.content.res.Configuration(
+                    activity.getResources().getConfiguration());
+                night.uiMode = (night.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    | android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                activity.getResources().updateConfiguration(night, activity.getResources().getDisplayMetrics());
+            }
+            activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
+            setUp();
+            mDepthCardView = null;
+            open();
+            File tried = photo("pic" + tail + ".png");
+            env.kept = tried;
+            depth.shown(tried);
+            drain();
+            Thing depthThing = new Thing(ThingIds.DEPTH, ThingIds.DEPTH, ThingIds.WALLPAPER, "Depth effects", () -> null);
+            // Each picture from a card of its own, as edit mode builds one per visit.
+            DepthCards.Depth before = new DepthCards.Depth(depth);
+            shoot(activity, "depth-card-unmade" + tail, before.build(activity, depthThing));
+            makeFor(tried, "made" + tail);
+            View row = wallpaper.depthRow();
+            assertNotNull(row);
+            if (row.getParent() instanceof ViewGroup) ((ViewGroup) row.getParent()).removeView(row);
+            shoot(activity, "depth-row" + tail, row);
+            DepthCards.Depth made = new DepthCards.Depth(depth);
+            shoot(activity, "depth-card-made" + tail, made.build(activity, depthThing));
+            Thing clockThing = new Thing(ThingIds.CLOCK, ThingIds.CLOCK, ThingIds.DEPTH, "Clock", () -> null);
+            View clock = new DepthCards.Clock(depth).build(activity, clockThing);
+            shoot(activity, "depth-clock-card" + tail, clock);
+            close(false);
+        }
+    }
+
+    /** Draws {@code view} at the sheet's width on the sheet's colour. */
+    private static void shoot(android.app.Activity activity, String name, View view) throws IOException {
+        int width = activity.getResources().getDisplayMetrics().widthPixels
+            - Math.round(16 * activity.getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(activity);
+        holder.addView(view, new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        activity.setContentView(holder, new ViewGroup.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
+        shadowOf(Looper.getMainLooper()).idle();
+        holder.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        holder.layout(0, 0, holder.getMeasuredWidth(), holder.getMeasuredHeight());
+        Bitmap bitmap = Bitmap.createBitmap(width, Math.max(1, holder.getMeasuredHeight()), Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        canvas.drawColor(com.termux.app.surfaces.EditSurfaceLook.sheetColour(activity));
+        holder.draw(canvas);
+        holder.removeView(view);
+        File dir = new File("build/reports/edit-mode");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(dir, name + ".png"))) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
     }
 
     // ---- Tests ----
@@ -1924,7 +1997,7 @@ public class DepthEffectsTest {
         collect(clockCard(), all);
         int chips = 0;
         for (View v : all) {
-            if (v instanceof android.widget.Button && !(v instanceof CompoundButton) && v.getTag() instanceof String) chips++;
+            if (v instanceof android.widget.TextView && !(v instanceof CompoundButton) && v.getTag() instanceof String) chips++;
         }
         assertEquals(8, chips);
     }

@@ -2644,6 +2644,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFrames.bind(com.termux.app.window.FrameStep.LINUX_LAYER, () -> {
             if (mLinuxWindows != null) mLinuxWindows.beforeDraw();
         });
+        mFrames.bind(com.termux.app.window.FrameStep.WORKSPACE_GROUND, () -> {
+            if (mGroundStrip != null) mGroundStrip.followHoles();
+        });
         mPages.setHomeDefault(() -> mPaneWallController != null
             && mPaneWallController.goToHomePageOne(isVisible()));
         // The pages' glass lives in the glass service as long as the pages are registered, and
@@ -5751,6 +5754,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
         if (mChrome != null) mChrome.onWallpaperChanged();
         syncWallpaperParallax();
+        syncWorkspaceGround();
     }
 
     /**
@@ -6163,6 +6167,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (strip == null) return;
         if (wall == null || !shouldUseWallpaperPassthroughMode()) {
             strip.setVisibility(View.GONE);
+            armWorkspaceGround(false);
             return;
         }
         java.util.List<com.termux.app.page.PageKind> pages = groundKinds(wall);
@@ -6177,12 +6182,65 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setCover(getManagedWallpaperFrameRect());
         strip.setGrounds(mGroundScratch, count, current);
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
+        // The Wallpaper tint stands behind the Workspaces only (WorkspaceGround), never Home.
+        bindWorkspaceGround(strip);
+        strip.setStackGround(resolveWallpaperBackdropDimColor());
+        strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
-        // What the ink stands on changed with the page in front: the memoised answers go.
-        int key = mGroundScratch[current];
+        armWorkspaceGround(strip.followsHoles());
+        syncGroundInk();
+    }
+
+    /** The strip learns the Workspaces' view and where their windows stand (the tint's holes). */
+    private void bindWorkspaceGround(@NonNull com.termux.app.chrome.GroundStripView strip) {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+        strip.setStack(desktop == null ? null : desktop.view());
+        if (desktop == null) {
+            strip.setStackHoles(null);
+        } else if (mWorkspaceHoles == null || mWorkspaceHolesOf != desktop) {
+            mWorkspaceHolesOf = desktop;
+            mWorkspaceHoles = desktop::windowOutlinesOnScreen;
+            strip.setStackHoles(mWorkspaceHoles);
+        }
+    }
+
+    @Nullable private com.termux.app.chrome.GroundStripView.Holes mWorkspaceHoles;
+    @Nullable private com.termux.app.tiling.desktop.TilingDesktop mWorkspaceHolesOf;
+
+    /**
+     * Drops the ink's memoised answers when what it stands on at rest changed: the page in front's
+     * ground, and the Wallpaper tint once the stack settles on a Workspace or back on Home.
+     */
+    private void syncGroundInk() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        float share = strip.stackShare();
+        if (share > 0f && share < 1f) return;
+        int current = Math.min(mGroundScratch.length - 1, groundStop());
+        int key = com.termux.app.chrome.WorkspaceGround.over(
+            share >= 1f ? strip.stackGround() : 0, mGroundScratch[current]);
         if (key != mGroundInkKey) {
             mGroundInkKey = key;
             if (mChrome != null) mChrome.ink().invalidate();
+        }
+    }
+
+    /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
+    private void syncWorkspaceGround() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) {
+            armWorkspaceGround(false);
+            return;
+        }
+        strip.setStackPosition(mStackPosition, mStackAxis.sideways());
+        armWorkspaceGround(strip.followsHoles());
+        syncGroundInk();
+    }
+
+    /** The tint's holes follow the windows on every drawn frame only while the tint is in sight. */
+    private void armWorkspaceGround(boolean on) {
+        if (mFrames.isArmed(com.termux.app.window.FrameStep.WORKSPACE_GROUND) != on) {
+            mFrames.arm(com.termux.app.window.FrameStep.WORKSPACE_GROUND, on);
         }
     }
 
@@ -16467,6 +16525,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return bottom;
         }
+
+        @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
@@ -27679,6 +27739,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (live != null) mFramedForLauncherAlone = live.forLauncherAlone();
             return mFramedForLauncherAlone;
         }
+
+        @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     /** The Appearance editor's picker, for the setup wizard's own trip. */
@@ -40306,6 +40368,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackLastLevel = lastLevel;
             if (mStackAxis.sideways()) syncWallpaperParallax();
             else syncWallpaperStackPan();
+            syncWorkspaceGround();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
@@ -40316,6 +40379,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         params.addRule(android.widget.RelativeLayout.ABOVE, R.id.control_bar);
         params.alignWithParent = true;
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
+        if (mGroundStrip != null) bindWorkspaceGround(mGroundStrip);
         // A HOME press Android delivered as a new activity in a live process answers as one from
         // another app (Start in = Workspace lands on Workspace 1; Start in = Home does nothing).
         if (mFreshHomeLaunch) mTilingDesktop.homePress(true);
@@ -42184,6 +42248,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // their plain picture under the material's rim, as v1's panels.
             return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, bar);
         }
+        // Over the stored frame the glass draws the ground beneath it, as its Live picture records
+        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), which windows leave out.
+        // A floored glass (edit mode's own, the tip card) never depends on what lies beneath.
+        if (!floored) spec = spec.withGround(true);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null
             ? new com.termux.app.chrome.SharedFrameDrawable(frame,
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,

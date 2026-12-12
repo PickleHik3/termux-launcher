@@ -67,6 +67,8 @@ public class WallpaperCardTest {
         @Override public boolean framedForLauncherAlone() {
             return false;
         }
+
+        @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     private static class FakePage implements AppearanceSurfaceController.OverviewPage {
@@ -510,7 +512,7 @@ public class WallpaperCardTest {
 
     @Test
     public void depthRowIsDimmedWithoutAPhotoAndSaysWhy() {
-        DepthEffectsRow row = new DepthEffectsRow(mContext);
+        DepthEffectsRow row = new DepthEffectsRow(mContext, com.termux.app.editmode.EditRows.KIT);
         row.show(DepthRow.of(false, false, false, null, 0));
         assertFalse(row.door().isEnabled());
         assertEquals(mContext.getString(com.termux.R.string.depth_effects_needs_photo), row.lineText().toString());
@@ -525,7 +527,7 @@ public class WallpaperCardTest {
 
     @Test
     public void wallpaperCardsDepthRowOpensTheCardAndItsSwitchShowsWhatIsMade() {
-        DepthEffectsRow row = new DepthEffectsRow(mContext);
+        DepthEffectsRow row = new DepthEffectsRow(mContext, com.termux.app.editmode.EditRows.KIT);
         final boolean[] opened = {false};
         final boolean[] switched = {false};
         row.setActions(new DepthEffectsRow.Actions() {
@@ -556,7 +558,7 @@ public class WallpaperCardTest {
     @Test
     public void aDepthRowThatRegistersAfterTheCardIsBuiltJoinsWhenTheCardShows() {
         ViewGroup card = (ViewGroup) mCard.build(mContext, mThing);
-        DepthEffectsRow row = new DepthEffectsRow(mContext);
+        DepthEffectsRow row = new DepthEffectsRow(mContext, com.termux.app.editmode.EditRows.KIT);
         assertFalse(isInside(card, row));
         mWallpaper.setDepthRow(row);
         mCard.shown(mThing);

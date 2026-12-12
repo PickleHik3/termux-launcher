@@ -107,7 +107,6 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.SCHEME), global,
             com.termux.app.settings.TerminalColoursAdapter.ID, R.string.edit_mode_colour_scheme));
         // Wallpaper.
-        list.add(new Control(EditSession.Setting.DIM, wall, null, R.string.edit_mode_dim));
         list.add(new Control(EditSession.Setting.DRIFT, wall, null, R.string.edit_mode_drift));
         // Home.
         list.add(new Control(EditSession.Setting.COLUMNS, home, null, R.string.edit_mode_columns));
@@ -139,6 +138,7 @@ public final class EditModeControls {
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
+        list.add(new Control(EditSession.Setting.DIM, win, null, R.string.edit_mode_dim));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
             "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,

@@ -283,26 +283,54 @@ public class EditModeLooksCardsTest {
         assertNull(EditModeController.addContextId(null, null));
     }
 
-    @Test public void aSliderLabelHasTheLineToItselfWithTheSliderUnderIt() {
-        android.widget.LinearLayout rows = (android.widget.LinearLayout) controller.wallpaperLooks(layer.getContext());
-        // The rows stand in one panel; a slider row is a box: the head (label, value), then the slider's line.
-        ViewGroup panel = (ViewGroup) rows.getChildAt(0);
-        TextView dim = null;
-        ViewGroup box = null;
-        for (int i = 0; i < panel.getChildCount() && dim == null; i++) {
-            View row = panel.getChildAt(i);
-            if (row instanceof ViewGroup && ((ViewGroup) row).getChildAt(0) instanceof ViewGroup
-                && ((ViewGroup) ((ViewGroup) row).getChildAt(0)).getChildAt(0) instanceof TextView) {
-                box = (ViewGroup) row;
-                dim = (TextView) ((ViewGroup) box.getChildAt(0)).getChildAt(0);
-            }
-        }
-        assertNotNull(dim);
-        assertEquals(label(R.string.edit_mode_dim), dim.getText().toString());
+    /**
+     * Wallpaper tint darkens the wallpaper behind a Workspace only, so it is the Workspace card's
+     * (the developer, 2026-12-12), not Home's Wallpaper card; a slider row: the head (label,
+     * value), then the slider's line.
+     */
+    @Test public void wallpaperTintIsTheWorkspaceCardsSliderRow() {
+        View looks = controller.wallpaperLooks(layer.getContext());
+        assertFalse("the Wallpaper card has no Wallpaper tint",
+            holdsText(looks, label(R.string.edit_mode_dim)));
+        assertTrue("it keeps Parallax", holdsText(looks, label(R.string.edit_mode_drift)));
+        controller.open(Card.GLOBAL);
+        idle();
+        controller.openCard(Card.WINDOWS);
+        idle();
+        TextView dim = textOf(layer, label(R.string.edit_mode_dim));
+        assertNotNull("the Workspace card's Pane tab has Wallpaper tint", dim);
         assertEquals("one line, the value beside it", 1, dim.getMaxLines());
-        View under = box.getChildAt(1);
+        ViewGroup head = (ViewGroup) dim.getParent();
+        ViewGroup box = (ViewGroup) head.getParent();
+        View under = box.getChildAt(box.indexOfChild(head) + 1);
         assertTrue("the slider's line stands under its label and value",
             under instanceof ViewGroup && ((ViewGroup) under).getChildAt(0) instanceof android.widget.SeekBar);
+    }
+
+    /** Whether {@code view} holds a text view reading {@code words}, shown or not (it may not be attached). */
+    private static boolean holdsText(@NonNull View view, @NonNull String words) {
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) return true;
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (holdsText(group.getChildAt(i), words)) return true;
+        }
+        return false;
+    }
+
+    /** The shown text view reading {@code words}; null for none. */
+    @Nullable
+    private static TextView textOf(@NonNull View view, @NonNull String words) {
+        if (view instanceof TextView && view.isShown() && words.contentEquals(((TextView) view).getText())) {
+            return (TextView) view;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView found = textOf(group.getChildAt(i), words);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @Test public void theFilmstripIsTheShippedLooksAndCustomInOneRowThatNeverScrolls() {
