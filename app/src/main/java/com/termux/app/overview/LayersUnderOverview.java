@@ -10,7 +10,7 @@ import androidx.annotation.Nullable;
  * 0) so the page, its status row, its keyboard and the Home pill neither show through the sheet
  * material nor draw over it, and only the ground (the wallpaper and its dim) is under Overview.
  * Shown again when the Home exit starts, so the fade reveals the page, and at rest whenever
- * Overview goes. Alpha only, as Edit pages hides the shell ({@code RootUnderOverview}).
+ * Overview goes. Alpha only, as Edit pages hides the shell.
  */
 final class LayersUnderOverview {
 

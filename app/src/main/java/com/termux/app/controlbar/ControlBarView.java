@@ -583,7 +583,7 @@ public final class ControlBarView extends View {
     @NonNull private final StatusClock mClock = new StatusClock(this);
     /** The status item the finger or a screen reader last touched; null before any. */
     @Nullable private StatusItemCells.Cell mItemTouched;
-    /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
+    /** A Workspace's bottom row's two capsules; empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
