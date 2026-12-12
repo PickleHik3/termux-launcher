@@ -774,13 +774,22 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         bind();
     }
 
-    /** Binds the host without creating it (flags 0): the binding waits for the runner to start one. */
+    /**
+     * How the activity binds the host: without creating it (no {@code BIND_AUTO_CREATE}: the binding
+     * waits for the runner to start one), and important, so the host's process takes the launcher's
+     * scheduling group while the launcher is in front. Bound plainly it ran in the foreground group,
+     * on the little cores of a big.LITTLE phone: on pong its thread spent 99% of a scroll on cpu0-3,
+     * and a touch waited behind its frame copy (p90 7 ms between the launcher and the host).
+     */
+    static final int HOST_BIND_FLAGS = Context.BIND_IMPORTANT;
+
+    /** Binds the host with {@link #HOST_BIND_FLAGS}. */
     private void bind() {
         HostConnection c = new HostConnection();
         connection = c;
         boolean bound;
         try {
-            bound = context.bindService(new Intent(context, LinuxWindowsService.class), c, 0);
+            bound = context.bindService(new Intent(context, LinuxWindowsService.class), c, HOST_BIND_FLAGS);
         } catch (RuntimeException e) {
             Log.w(LOG_TAG, "cannot reach the Linux windows host: " + e);
             bound = false;
