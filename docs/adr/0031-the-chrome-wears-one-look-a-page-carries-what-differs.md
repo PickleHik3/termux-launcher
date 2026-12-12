@@ -134,6 +134,8 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   between a Workspace's windows, and Home keeps its wallpaper at full brightness. A window is a hole
   in it: what is behind a pane is the panes' Opacity's to decide, so a pane looks the same at any
   tint. The Dock, the bars and the keyboard show it through their glass as §5 says, Live or stored
-  alike, and their ink reads it. As the stack moves it travels with the Workspace, a soft seam on
+  alike, and their ink reads it; so do the sheets. A glass shows it whole, windows included: the
+  palette grown from the bar, a sheet or a Floating keyboard over a window darkens evenly, as its
+  Live blur of the page does, rather than showing the window as a sharp lighter shape. As the stack moves it travels with the Workspace, a soft seam on
   the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
   bars) (`WorkspaceGround`).

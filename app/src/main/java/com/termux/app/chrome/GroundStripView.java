@@ -24,6 +24,11 @@ import androidx.annotation.Nullable;
  * <p>Its band under any point of a page is that page's ground and moves as the page does, so live
  * glass riding a page carries the strip in its local layer while the wall moves
  * ({@link LiveBackdrop.WallGround}).
+ *
+ * <p>Over the bands it draws the Workspaces' Wallpaper tint ({@link WorkspaceGround}): where the
+ * Workspace stands as the stack moves, with each window a hole in it ({@link #setStackHoles}),
+ * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Glass that
+ * draws the ground ({@link #drawUnder}) and the ink ({@link #groundUnder}) take the tint whole.
  */
 public final class GroundStripView extends View implements LiveBackdrop.WallGround {
 
@@ -286,13 +291,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             mGlassPaint.setColor(color);
             canvas.drawRect(left + x0, top, left + x1, bottom, mGlassPaint);
         }
-        // The Wallpaper tint as it stands under this glass: the Dock, the bars and the keyboard
-        // show it; a window is a hole in it, so a pane's own glass never does.
+        // The Wallpaper tint as it stands under this glass, whole: the windows are holes only in the
+        // strip itself. A glass over a window (the palette grown from the bar, a sheet, a Floating
+        // keyboard) darkens evenly, as its Live blur of the page reads, rather than showing each
+        // window beneath as a sharp lighter shape. Panes draw no ground, so they never show it.
         if (tintInSight()) {
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
-                mGlassAt[0] + right, mGlassAt[1] + bottom, alpha);
+                mGlassAt[0] + right, mGlassAt[1] + bottom, alpha, false);
             canvas.restore();
         }
         return glassLeftInWall;
@@ -331,14 +338,14 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return WorkspaceGround.over(stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY()), band);
     }
 
-    /** The Workspaces' tint at a screen point, as {@link #onDraw} draws it there. */
+    /**
+     * The Workspaces' tint at a screen point, as {@link #drawUnder} draws it into a glass there:
+     * whole, the windows left in, so a glass's ink reads what its glass shows.
+     */
     private int stackGroundAt(float screenX, float screenY) {
         View stack = mStack;
         if (stack == null || !tintInSight()) return 0;
         stack.getLocationOnScreen(mStackAt);
-        for (int i = 0; i < mHoleCount; i++) {
-            if (WorkspaceGround.inHole(mHoleNow, i, screenX, screenY)) return 0;
-        }
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
@@ -386,7 +393,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         }
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
-                bottom + mOwn[1], 255);
+                bottom + mOwn[1], 255, true);
         }
     }
 
@@ -394,10 +401,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * The Wallpaper tint ({@link WorkspaceGround}) over the screen rect {@code coverLeft..}, drawn
      * into {@code canvas} whose origin stands at ({@code originX}, {@code originY}) on screen, at
      * {@code alpha} of its own: inside the Workspaces' view where the Workspace stands, outside it
-     * faded by the share, the windows cut out. Allocates nothing.
+     * faded by the share, the windows cut out when {@code holes}. Allocates nothing.
      */
     private void drawTint(@NonNull Canvas canvas, float originX, float originY, float coverLeft,
-                          float coverTop, float coverRight, float coverBottom, int alpha) {
+                          float coverTop, float coverRight, float coverBottom, int alpha,
+                          boolean holes) {
         View stack = mStack;
         if (stack == null) return;
         float extent = stackBands(stack);
@@ -411,27 +419,28 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         canvas.translate(-originX, -originY);
         int outside = GlassGround.faded(WorkspaceGround.outside(mStackColor, mStackShare), alpha);
         if ((outside >>> 24) != 0) {
-            if (sy0 > coverTop) tintRect(canvas, coverLeft, coverTop, coverRight, sy0, outside);
-            if (sy1 < coverBottom) tintRect(canvas, coverLeft, sy1, coverRight, coverBottom, outside);
-            if (sx0 > coverLeft) tintRect(canvas, coverLeft, sy0, sx0, sy1, outside);
-            if (sx1 < coverRight) tintRect(canvas, sx1, sy0, coverRight, sy1, outside);
+            if (sy0 > coverTop) tintRect(canvas, coverLeft, coverTop, coverRight, sy0, outside, holes);
+            if (sy1 < coverBottom) tintRect(canvas, coverLeft, sy1, coverRight, coverBottom, outside, holes);
+            if (sx0 > coverLeft) tintRect(canvas, coverLeft, sy0, sx0, sy1, outside, holes);
+            if (sx1 < coverRight) tintRect(canvas, sx1, sy0, coverRight, sy1, outside, holes);
         }
         for (int i = 0; i < mStackBands.count(); i++) {
             int color = GlassGround.faded(mStackBands.color(i), alpha);
             if ((color >>> 24) == 0) continue;
             float a = mStackBands.start(i);
             float b = mStackBands.end(i);
-            if (mStackSideways) tintRect(canvas, sx0 + a, sy0, sx0 + b, sy1, color);
-            else tintRect(canvas, sx0, sy0 + a, sx1, sy0 + b, color);
+            if (mStackSideways) tintRect(canvas, sx0 + a, sy0, sx0 + b, sy1, color, holes);
+            else tintRect(canvas, sx0, sy0 + a, sx1, sy0 + b, color, holes);
         }
         canvas.restore();
     }
 
-    /** One screen rect of the tint, the windows cut out of it, edges smoothed. */
-    private void tintRect(@NonNull Canvas canvas, float left, float top, float right, float bottom, int color) {
+    /** One screen rect of the tint, the windows cut out of it when {@code holes}, edges smoothed. */
+    private void tintRect(@NonNull Canvas canvas, float left, float top, float right, float bottom,
+                          int color, boolean holes) {
         if (right <= left || bottom <= top) return;
         mTintPaint.setColor(color);
-        if (mHoleCount == 0) {
+        if (!holes || mHoleCount == 0) {
             canvas.drawRect(left, top, right, bottom, mTintPaint);
             return;
         }

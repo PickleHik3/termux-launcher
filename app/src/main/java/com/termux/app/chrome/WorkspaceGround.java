@@ -8,9 +8,11 @@ import androidx.annotation.NonNull;
  * The Workspaces' ground: the Wallpaper tint, black over the wallpaper around and between a
  * Workspace's windows, and never over Home's (the developer, 2026-12-12). A window is a hole in
  * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
- * behind terminal text is the panes' Opacity's to decide); the Dock, the bars and the keyboard show
- * it through their glass as they show the ground beneath them ({@link GroundStripView#drawUnder}),
- * Live or stored alike, and their ink reads it.
+ * behind terminal text is the panes' Opacity's to decide); the Dock, the bars, the keyboard and the
+ * sheets show it through their glass as they show the ground beneath them
+ * ({@link GroundStripView#drawUnder}), Live or stored alike, and their ink reads it. A glass shows
+ * it whole, windows included: over a window it darkens evenly, as its Live blur of the page reads,
+ * rather than showing the window as a sharp lighter shape.
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
@@ -24,24 +26,6 @@ public final class WorkspaceGround {
     public static final int HOLE_STRIDE = 5;
 
     private WorkspaceGround() {}
-
-    /** Whether the screen point ({@code x}, {@code y}) stands in hole {@code index} of {@code holes}. */
-    public static boolean inHole(@NonNull float[] holes, int index, float x, float y) {
-        int at = index * HOLE_STRIDE;
-        float left = holes[at];
-        float top = holes[at + 1];
-        float right = holes[at + 2];
-        float bottom = holes[at + 3];
-        if (x < left || x >= right || y < top || y >= bottom) return false;
-        float r = Math.min(holes[at + 4], Math.min(right - left, bottom - top) / 2f);
-        if (r <= 0f) return true;
-        // Only the corners' squares need the circle.
-        float cx = x < left + r ? left + r : x > right - r ? right - r : x;
-        float cy = y < top + r ? top + r : y > bottom - r ? bottom - r : y;
-        float dx = x - cx;
-        float dy = y - cy;
-        return dx * dx + dy * dy <= r * r;
-    }
 
     /**
      * Fills {@code into} with the rect {@code left..bottom} less the first {@code count} of
