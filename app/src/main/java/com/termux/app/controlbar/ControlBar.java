@@ -3125,8 +3125,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * {@code row} is the Dock row holding it, null on the top bar.
      */
     private float itemDp(@NonNull DockItem item, @Nullable com.termux.app.controlbar.dock.DockRow row) {
-        // Down the rail a row is a column: an item there is as wide as its column is thick.
-        if (row != null && mView.form().isRail()) return row.lines() * ControlBarPlacement.ROW_DP;
+        // Down the rail a row is a column: an item there is as wide as its column is thick, the
+        // band height the view places columns by (a one-line column is as thick as its tallest item).
+        DockLayout front = dockLayout(mDockKind);
+        if (row != null && front != null && mView.form().isRail()) {
+            return DockBands.bandDp(row, front, ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
+        }
         return DockItemForm.widthDp(item.width(), mView.getResources().getConfiguration().screenWidthDp);
     }
 
