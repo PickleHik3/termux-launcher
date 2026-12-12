@@ -451,10 +451,11 @@ public final class ControlBarLayout {
     private void ridePills() {
         boolean rail = mBar.form().isRail();
         float density = mHost.getResources().getDisplayMetrics().density;
-        // The outline as drawn, as a wall page's foot reads it: Home's top row folds away over the
-        // keyboard's reveal, and the pills come down with it, not a row at once.
-        mBar.ridePills(MinimisedPills.bottomAbovePx(Math.round(drawnOutlineTopAbovePx()),
-            rail ? 0 : mFoldRowPx, density));
+        // Riding the keyboard, the outline as drawn, as a wall page's foot reads it: Home's top row
+        // folds away over the reveal and the pills come down with it, not a row at once. Otherwise
+        // the room the bar is laid out for: its own morphs (the palette closing) report no frames.
+        int top = ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
+        mBar.ridePills(MinimisedPills.bottomAbovePx(top, rail ? 0 : mFoldRowPx, density));
     }
 
     /** The pills' view: a row as wide as the bar's room above it, a column beside a rail ({@link #syncFoldRowAnchor}). */

@@ -835,9 +835,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     public int hueOf(long paneId) {
         TilingPane pane = mStack.pane(paneId);
-        boolean had = pane != null && pane.hue() >= 0;
+        int before = pane != null ? pane.hue() : -1;
         int hue = mStack.hueOf(paneId);
-        if (!had && hue >= 0) scheduleSave();
+        if (hue != before && hue >= 0) scheduleSave();
         return hue;
     }
 

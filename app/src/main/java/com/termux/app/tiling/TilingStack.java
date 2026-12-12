@@ -317,14 +317,25 @@ public final class TilingStack {
         TilingPane pane = pane(id);
         Place place = placeOf(id);
         if (pane == null || place == null) return -1;
-        if (pane.hue >= 0) return pane.hue;
         List<TilingPane> others = place.isHome() ? homeFloats(place.homePage())
             : workspace(place.workspaceNumber()) == null ? Collections.<TilingPane>emptyList()
             : workspace(place.workspaceNumber()).panes();
         boolean[] taken = new boolean[PaneHues.COUNT];
-        for (TilingPane other : others) if (other != pane && other.hue >= 0) taken[other.hue] = true;
+        boolean clash = false;
+        for (TilingPane other : others) {
+            if (other == pane || other.hue < 0) continue;
+            taken[other.hue] = true;
+            // A pane moved onto a place where its hue is held: the later id gives way.
+            if (other.hue == pane.hue && other.id() < pane.id()) clash = true;
+        }
+        if (pane.hue >= 0 && !(clash && anyFree(taken))) return pane.hue;
         pane.hue = PaneHues.pick(id, taken);
         return pane.hue;
+    }
+
+    private static boolean anyFree(@NonNull boolean[] taken) {
+        for (boolean held : taken) if (!held) return true;
+        return false;
     }
 
     /** Every pinned Float: Home page by Home page, then Workspace by Workspace. */

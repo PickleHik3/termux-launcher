@@ -783,12 +783,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPills.getTranslationY() != ty) mPills.setTranslationY(ty);
     }
 
-    /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     /** The pills hide with the Dock under the drawer's sheet, and under the palette standing on it. */
     private void syncPillsHidden() {
         mPills.setHidden(mUnderSheet || mView.paletteOpen());
     }
 
+    /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     private void syncPills(@NonNull ControlBarFront front) {
         List<TilingPane> minimised = !mFull.fullScreen() && MinimisedPills.shownFor(front)
             ? mDesktop.frontMinimised() : java.util.Collections.<TilingPane>emptyList();

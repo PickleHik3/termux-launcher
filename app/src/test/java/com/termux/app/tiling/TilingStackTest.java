@@ -209,6 +209,22 @@ public class TilingStackTest {
     }
 
     @Test
+    public void aFloatMovedOntoAPageWhereItsHueIsHeldTakesAFreeOne() {
+        // Second review: a Float kept its hue across a move, beside a Float of the same colour.
+        TilingStack stack = TilingStack.empty(2);
+        long here = stack.openIn(Place.home(0), SHELL, false);
+        for (int i = 1; i < PaneHues.COUNT; i++) stack.close(stack.openIn(Place.workspace(1), SHELL, false));
+        long moved = stack.openIn(Place.home(1), SHELL, false);
+        assertEquals(stack.hueOf(here), stack.hueOf(moved));
+
+        assertTrue(stack.movePane(moved, Place.home(0)));
+
+        assertTrue(stack.hueOf(moved) != stack.hueOf(here));
+        int kept = stack.hueOf(here);
+        assertEquals("the Float already there keeps its own", kept, stack.hueOf(here));
+    }
+
+    @Test
     public void aPanesHueIsSavedWithIt() throws Exception {
         TilingStack stack = TilingStack.empty(1);
         long id = stack.openIn(Place.home(0), SHELL, false);
