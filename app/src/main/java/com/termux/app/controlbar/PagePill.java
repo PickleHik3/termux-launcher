@@ -34,6 +34,8 @@ final class PagePill {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     @NonNull private final Paint mDigit = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The digits' widths, kept with what they came from: a glide's frame measures none. */
+    @NonNull private final FittedWords.Measure mDigitMeasure = new FittedWords.Measure(mDigit);
     @NonNull private final Paint mThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mRect = new RectF();
@@ -66,7 +68,7 @@ final class PagePill {
             float widest = 0f;
             for (int i = 0; i < numbers; i++) {
                 String text = labels.text(i);
-                if (text != null) widest = Math.max(widest, mDigit.measureText(text));
+                if (text != null) widest = Math.max(widest, mDigitMeasure.width(text, mDigit.getTextSize(), mDigit.getTypeface()));
             }
             mWidest = widest;
             mWidestNumbers = numbers;
@@ -122,7 +124,7 @@ final class PagePill {
                 continue;
             }
             mDigit.setTextSize(size);
-            mDigit.setTextSize(size * PageSegments.labelScale(mDigit.measureText(text), r - l, mKit.density));
+            mDigit.setTextSize(size * PageSegments.labelScale(mDigitMeasure.width(text, mDigit.getTextSize(), mDigit.getTypeface()), r - l, mKit.density));
             mDigit.setColor(ink);
             mDigit.getFontMetrics(mMetrics);
             canvas.drawText(text, (l + r) / 2f, top + height / 2f - (mMetrics.ascent + mMetrics.descent) / 2f,

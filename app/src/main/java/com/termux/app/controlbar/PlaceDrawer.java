@@ -128,11 +128,11 @@ final class PlaceDrawer {
     private float rowWidth(@NonNull ControlBarRows rows, boolean withLabel) {
         float badgeWidth = dp(8f) + dp(BADGE_ICON_DP) + dp(10f);
         if (!rows.home && rows.shownNumber() > 0) {
-            badgeWidth += dp(6f) + mKit.text.measureText(String.valueOf(rows.shownNumber()));
+            badgeWidth += dp(6f) + mKit.measure.width(String.valueOf(rows.shownNumber()), mKit.text.getTextSize(), mKit.text.getTypeface());
             if (rows.badgeKind == null) badgeWidth -= dp(BADGE_ICON_DP) + dp(6f);
         }
         String label = withLabel ? badgeLabel(rows) : null;
-        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.text.measureText(label) + dp(4f);
+        if (label != null) badgeWidth += dp(BADGE_LABEL_GAP_DP) + mKit.measure.width(label, mKit.text.getTextSize(), mKit.text.getTypeface()) + dp(4f);
         return badgeWidth;
     }
 
@@ -142,9 +142,9 @@ final class PlaceDrawer {
         String label = rows.home ? mContext.getString(R.string.page_switch_home) : rows.placeName;
         if (label != null) {
             float max = dp(BADGE_LABEL_MAX_DP);
-            if (mText.measureText(label) > max) {
+            if (mKit.measure.width(label, mText.getTextSize(), mText.getTypeface()) > max) {
                 int keep = label.length();
-                while (keep > 1 && mText.measureText(label, 0, keep) + mText.measureText("…") > max) keep--;
+                while (keep > 1 && mKit.measure.width(label, keep, mText.getTextSize(), mText.getTypeface(), null) + mKit.measure.width("…", mText.getTextSize(), mText.getTypeface()) > max) keep--;
                 label = label.substring(0, keep).trim() + "…";
             }
         }
@@ -189,7 +189,7 @@ final class PlaceDrawer {
             Paint.FontMetrics metrics = mText.getFontMetrics();
             float baseline = mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f;
             canvas.drawText(number, x, baseline, mText);
-            x += mText.measureText(number) + dp(6f);
+            x += mKit.measure.width(number, mText.getTextSize(), mText.getTypeface()) + dp(6f);
         }
         if (icon != null) {
             mScratch.set(x, mBadge.centerY() - iconSize / 2f, x + iconSize, mBadge.centerY() + iconSize / 2f);
@@ -214,7 +214,7 @@ final class PlaceDrawer {
                 String number = String.valueOf(rows.shownNumber());
                 mText.setColor(mKit.ink);
                 Paint.FontMetrics metrics = mText.getFontMetrics();
-                canvas.drawText(number, cx - mText.measureText(number) / 2f,
+                canvas.drawText(number, cx - mKit.measure.width(number, mText.getTextSize(), mText.getTypeface()) / 2f,
                     mBadge.centerY() - (metrics.ascent + metrics.descent) / 2f, mText);
             } else if (icon != null) {
                 mScratch.set(cx - iconSize / 2f, mBadge.centerY() - iconSize / 2f, cx + iconSize / 2f,
@@ -228,7 +228,7 @@ final class PlaceDrawer {
         mText.setColor(mKit.ink);
         Paint.FontMetrics metrics = mText.getFontMetrics();
         float top = mBadge.top + dp(6f);
-        canvas.drawText(number, cx - mText.measureText(number) / 2f, top - metrics.ascent, mText);
+        canvas.drawText(number, cx - mKit.measure.width(number, mText.getTextSize(), mText.getTypeface()) / 2f, top - metrics.ascent, mText);
         float iconTop = top + textHeight() + dp(4f);
         mScratch.set(cx - iconSize / 2f, iconTop, cx + iconSize / 2f, iconTop + iconSize);
         if (icon != null) mTools.drawIcon(canvas, icon, mScratch, iconSize, mKit.ink);

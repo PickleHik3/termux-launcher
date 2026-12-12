@@ -110,7 +110,7 @@ final class ReadingDrawer {
         mKit = kit;
         mFill = kit.fill;
         mText = kit.text;
-        mMeasure = new FittedWords.Measure(mText);
+        mMeasure = kit.measure;
         mScratch = kit.scratch;
         mIconBounds = kit.iconBounds;
         mReadingIcons = readingIcons;

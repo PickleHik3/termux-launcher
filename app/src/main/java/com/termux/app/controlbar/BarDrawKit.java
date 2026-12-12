@@ -19,6 +19,8 @@ final class BarDrawKit {
     float fontScale = 1f;
     @NonNull final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Every width taken on {@link #text}, kept with what it came from: a redraw that changed no words measures none. */
+    @NonNull final FittedWords.Measure measure = new FittedWords.Measure(text);
     @NonNull final Rect iconBounds = new Rect();
     @NonNull final RectF scratch = new RectF();
     /** The capsule glass every capsule is drawn with. */
