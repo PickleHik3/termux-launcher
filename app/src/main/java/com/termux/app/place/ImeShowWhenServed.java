@@ -16,8 +16,9 @@ import java.util.function.LongSupplier;
  * reaches the window manager; a show asked for before then is refused ("view is not served"), and
  * the insets API's request that stands in for it can be dropped on the way (the Layout table's
  * search took up to three taps on pong, 2026-12-12). So the field is checked every
- * {@link #STEP_MS} and shown the moment it is served, until it is no longer the one handed the
- * keyboard or the system-ime Hold's backstop has passed.
+ * {@link #STEP_MS}: once served it is shown, and asked again each step the keyboard is not up yet,
+ * until the keyboard shows, the field is no longer the one handed it, or the system-ime Hold's
+ * backstop has passed.
  */
 public final class ImeShowWhenServed {
 
@@ -29,11 +30,14 @@ public final class ImeShowWhenServed {
         /** Whether the keyboard is still this field's: given back, it is not shown any more. */
         boolean wanted();
 
-        /** Whether Android serves this field now, so a show for it lands. */
+        /** Whether Android serves this field now, so a show for it can land. */
         boolean served();
 
-        /** Shows the system keyboard for it. */
-        void show();
+        /** Whether the system keyboard is up in this window. */
+        boolean shown();
+
+        /** Asks for the system keyboard for it; false when the ask was refused. */
+        boolean show();
 
         /** Runs {@code step} after {@code delayMs}. */
         void later(@NonNull Runnable step, long delayMs);
@@ -41,16 +45,15 @@ public final class ImeShowWhenServed {
 
     private ImeShowWhenServed() {}
 
-    /** Checks {@code field} now and after every step until it is served and shown, or the backstop passes. */
+    /** Checks {@code field} now and after every step until its keyboard shows, or the backstop passes. */
     public static void start(@NonNull Field field, @NonNull LongSupplier clock) {
         long until = clock.getAsLong() + SystemImeRide.BACKSTOP_MS;
+        boolean[] asked = new boolean[1];
         Runnable[] step = new Runnable[1];
         step[0] = () -> {
-            if (!field.wanted()) return;
-            if (field.served()) {
-                field.show();
-                return;
-            }
+            if (!field.wanted() || field.shown()) return;
+            // Asked once and taken: the keyboard is on its way; a refused ask is made again.
+            if (field.served() && !asked[0]) asked[0] = field.show();
             if (clock.getAsLong() < until) field.later(step[0], STEP_MS);
         };
         step[0].run();
@@ -64,7 +67,11 @@ public final class ImeShowWhenServed {
         start(new Field() {
             @Override public boolean wanted() { return wanted.getAsBoolean() && view.hasFocus(); }
             @Override public boolean served() { return imm.isActive(view); }
-            @Override public void show() { imm.showSoftInput(view, 0); }
+            @Override public boolean shown() {
+                androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(view);
+                return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+            }
+            @Override public boolean show() { return imm.showSoftInput(view, 0); }
             @Override public void later(@NonNull Runnable step, long delayMs) { view.postDelayed(step, delayMs); }
         }, SystemClock::uptimeMillis);
     }

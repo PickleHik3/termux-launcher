@@ -23,11 +23,25 @@ public class ImeShowWhenServedTest {
         int servedFrom = 0;
         int checks;
         int shows;
+        /** How many asks are refused before one is taken. */
+        int refused;
+        /** The keyboard shows once an ask is taken and this many steps have run after it; -1 never. */
+        int showsAfter = 0;
+        int stepsSinceTaken = -1;
         final ArrayDeque<Runnable> queue = new ArrayDeque<>();
 
         @Override public boolean wanted() { return wanted; }
         @Override public boolean served() { int at = checks++; return servedFrom >= 0 && at >= servedFrom; }
-        @Override public void show() { shows++; }
+        @Override public boolean shown() {
+            if (stepsSinceTaken < 0 || showsAfter < 0) return false;
+            return stepsSinceTaken++ >= showsAfter;
+        }
+        @Override public boolean show() {
+            shows++;
+            if (shows <= refused) return false;
+            stepsSinceTaken = 0;
+            return true;
+        }
         @Override public void later(@NonNull Runnable step, long delayMs) { queue.add(() -> { now += delayMs; step.run(); }); }
 
         void runAll() {
@@ -36,11 +50,33 @@ public class ImeShowWhenServedTest {
     }
 
     @Test
-    public void aServedFieldIsShownAtOnce() {
+    public void aServedFieldIsShownAtOnceAndAskedOnlyOnce() {
         FakeField field = new FakeField();
+        field.showsAfter = 3;
         ImeShowWhenServed.start(field, () -> now);
         assertEquals(1, field.shows);
-        assertEquals("no more steps", 0, field.queue.size());
+        field.runAll();
+        assertEquals("taken: not asked again while it comes up", 1, field.shows);
+        assertEquals("no more steps once it shows", 0, field.queue.size());
+    }
+
+    /** Review 12-12: an ask refused even once served is made again. */
+    @Test
+    public void aRefusedAskIsMadeAgain() {
+        FakeField field = new FakeField();
+        field.refused = 2;
+        ImeShowWhenServed.start(field, () -> now);
+        field.runAll();
+        assertEquals(3, field.shows);
+    }
+
+    @Test
+    public void aKeyboardAlreadyUpIsLeftAlone() {
+        FakeField field = new FakeField();
+        field.stepsSinceTaken = 0;
+        ImeShowWhenServed.start(field, () -> now);
+        assertEquals(0, field.shows);
+        assertEquals(0, field.queue.size());
     }
 
     @Test
