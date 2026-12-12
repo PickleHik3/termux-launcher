@@ -56,18 +56,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Runs the Assistant page: which chat is open, what the thread shows, what is sent and held, the
- * model chip, notice and sheet, dictation and the Chats list. All model and chat work goes through
- * {@link AssistantEngine}, {@link AssistantChatStore} and {@link AssistantModelStatus}; reads of the
- * store happen on one background thread. It listens only while the page is on screen; an answer
- * that kept going meanwhile is read again (its live text included) when the page returns.
+ * Runs the Assistant page: it draws the {@link Conversation}'s snapshot (the open chat, what is
+ * sent and held, the Chats list) and passes the person's actions to it, and it runs the model
+ * chip, notice and sheet, dictation, the bot and the screen. It listens only while the page is on
+ * screen; an answer that kept going meanwhile is read again (its live text included) when the
+ * page returns.
  */
-final class AssistantPageController implements AssistantEngine.Listener, AssistantModelStatus.Observer,
+final class AssistantPageController implements Conversation.Observer, AssistantModelStatus.Observer,
     AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
     AssistantChatsView.ImeListener, AssistantModelSheet.Host {
 
     static final String PREFS = "assistant_page";
-    static final String KEY_CHAT = "chat";
     private static final String KEY_MIC_ASKED = "mic_asked";
     private static final int REQUEST_MIC = 0x4153;
     private static final long SNACKBAR_MS = 4000L;
@@ -100,9 +99,6 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     /** The message whose answer is being watched for the bot (0 when none), and how much of its text was seen. */
     private long botRequestId;
     private int botLiveLength;
-    /** Messages whose answer the person stopped or that failed: a tag arriving for one never applies. */
-    private long stoppedId;
-    private long failedId;
     /** The answer whose done impulse the tag already applied. */
     private long moodDoneId;
     private boolean dictating;
@@ -120,7 +116,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private final AssistantChatView chatView;
     private final AssistantChatsView chatsView;
     private final AssistantEngine engine;
-    private final AssistantChatStore store;
+    private final Conversation conversation;
     private final AssistantModelStatus status;
     private final AssistantDictation dictation;
     private final AssistantContextWindow window;
@@ -136,21 +132,12 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private AssistantUi.Palette palette;
 
     private boolean shown;
-    private boolean restored;
-    private long chatId = -1L;
-    private List<AssistantMessage> messages = Collections.emptyList();
-    private int cutIndex = -1;
-    private String chatTitle = "";
-    private int loadSeq;
     private boolean renderScheduled;
     private boolean forceFollow;
-    private List<String> sending = Collections.emptyList();
-    private int sendingBase;
     @Nullable private AssistantModelStatus.Snapshot snapshot;
     @Nullable private AssistantNoticeView.Content composerNotice;
     private boolean micRequestPending;
     private boolean chatsOpen;
-    private long pendingDeleteId = -1L;
     @Nullable private AssistantModelSheet sheet;
     @Nullable private Snackbar deleteSnackbar;
 
@@ -163,6 +150,15 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
                             @NonNull Page self, @NonNull AssistantChatView chatView,
                             @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
                             @NonNull FaceViews faceViews, @Nullable FaceClock faceClock) {
+        this(context, page, host, self, chatView, chatsView, palette, faceViews, faceClock, null);
+    }
+
+    /** {@code conversation} null builds the page's own, over the app's engine and chat store. */
+    AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
+                            @NonNull Page self, @NonNull AssistantChatView chatView,
+                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
+                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock,
+                            @Nullable Conversation conversation) {
         this.context = context;
         this.faceViews = faceViews;
         this.faceClock = faceClock == null ? INERT_CLOCK : faceClock;
@@ -179,10 +175,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         this.palette = palette;
         Context app = context.getApplicationContext();
         engine = AssistantEngine.getInstance(app);
-        store = AssistantChatStore.getInstance(app);
         status = AssistantModelStatus.getInstance(app);
         dictation = new AssistantDictation(app);
         window = new AssistantContextWindow(app);
+        this.conversation = conversation != null ? conversation
+            : new Conversation(AssistantChatStore.getInstance(app), engine, Conversation.memoryIn(prefs()),
+                window::servingWindowTokens, io, main::post, System::currentTimeMillis);
+        this.conversation.setObserver(this);
         offers = new AssistantOffersController(app, chatView.offers(), prefs(), io, new AssistantOffersController.Host() {
             @Override public void sortNow() { CategorySortNow.start(context); }
             @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
@@ -204,17 +203,11 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     void onShown() {
         if (shown) return;
         shown = true;
-        if (!restored) {
-            restored = true;
-            long saved = prefs().getLong(KEY_CHAT, -1L);
-            chatId = saved;
-        }
         stopFaceTail();
-        engine.addListener(this);
+        engine.addListener(engineListener);
         status.addObserver(this);
         updateFace();
-        reload();
-        loadRecent();
+        conversation.attach();
         render();
         offers.onShown();
     }
@@ -233,16 +226,16 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         if (!shown) return;
         shown = false;
         offers.onHidden();
-        engine.removeListener(this);
+        engine.removeListener(engineListener);
         dictating = false;
         updateFace();
-        if (engine.isGenerating()) startFaceTail();
+        if (conversation.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
         status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
-        commitPendingDelete();
+        conversation.detach();
     }
 
     /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
@@ -280,52 +273,18 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     // ------------------------------------------------------------------------ loading
 
-    private void reload() {
-        final int seq = ++loadSeq;
-        final long id = chatId;
-        io.execute(() -> {
-            List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
-            AssistantChat chat = id > 0 ? store.chat(id) : null;
-            int cut = -1;
-            if (!loaded.isEmpty()) {
-                try {
-                    cut = AssistantRows.cutIndex(loaded, window.servingWindowTokens());
-                } catch (RuntimeException e) {
-                    cut = -1;
-                }
-            }
-            final int cutResult = cut;
-            main.post(() -> {
-                if (seq != loadSeq) return;
-                if (id > 0 && chat == null) {
-                    // The chat is gone (deleted elsewhere): back to an empty one.
-                    chatId = -1L;
-                    prefs().edit().remove(KEY_CHAT).apply();
-                    messages = Collections.emptyList();
-                    cutIndex = -1;
-                    chatTitle = "";
-                } else {
-                    messages = loaded;
-                    cutIndex = cutResult;
-                    chatTitle = chat == null ? "" : chat.title;
-                }
-                if (messages.size() > sendingBase) sending = Collections.emptyList();
-                render();
-            });
-        });
+    private void loadRecent() {
+        conversation.loadRecent();
     }
 
-    private void loadRecent() {
-        io.execute(() -> {
-            List<AssistantChat> latest = store.latestChats(3);
-            List<AssistantChatView.Recent> cards = new ArrayList<>();
-            long now = System.currentTimeMillis();
-            for (AssistantChat chat : latest) {
-                if (chat.id == pendingDeleteId) continue;
-                cards.add(new AssistantChatView.Recent(chat.id, displayTitle(chat), whenLabel(chat.updatedMs, now)));
-            }
-            main.post(() -> chatView.setRecent(cards));
-        });
+    @Override
+    public void onRecent(@NonNull List<AssistantChat> latest) {
+        List<AssistantChatView.Recent> cards = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (AssistantChat chat : latest) {
+            cards.add(new AssistantChatView.Recent(chat.id, displayTitle(chat), whenLabel(chat.updatedMs, now)));
+        }
+        chatView.setRecent(cards);
     }
 
     @NonNull
@@ -353,20 +312,20 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     private void render() {
+        Conversation.Snapshot snap = conversation.snapshot();
         AssistantRows.Context rc = new AssistantRows.Context();
-        long generating = engine.generatingMessageId();
-        rc.generatingId = generating;
-        rc.liveText = generating == 0L ? null : engine.liveText(generating);
-        rc.sending = sending;
+        rc.generatingId = snap.generatingId;
+        rc.liveText = snap.liveText;
+        rc.sending = snap.pending;
         AssistantCards cards = AssistantCards.shared();
-        cards.adopt(messages);
+        cards.adopt(snap.messages);
         if (cards.anyApplied()) cards.refreshAll(registry());
         rc.cards = cards.all();
-        AssistantModelStatus.Snapshot snap = snapshot;
-        rc.offerE2b = snap != null && snap.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
-            && snap.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
-            && !AssistantModelStatus.sameModel(snap.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
-        List<AssistantRows.Row> rows = AssistantRows.build(messages, cutIndex, rc);
+        AssistantModelStatus.Snapshot model = snapshot;
+        rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
+            && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
+            && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
+        List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
         boolean follow = forceFollow || chatView.atBottom();
         forceFollow = false;
         chatView.adapter().submit(rows);
@@ -376,27 +335,22 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         if (follow) chatView.thread().post(chatView::scrollToEnd);
         else chatView.updateJump();
         chatView.setNewChatEnabled(!rows.isEmpty());
-        chatView.composer().setGenerating(engine.isGenerating());
+        chatView.composer().setGenerating(conversation.isGenerating());
         updateChip();
         updateNotice();
-        updateAnswerStatus();
-        updateFace();
+        updateAnswerStatus(snap);
+        updateFace(snap);
         // An answer the store still calls streaming that nobody is writing: read it as the store has it.
-        if (generating == 0L && !messages.isEmpty() && AssistantMessage.STATE_STREAMING
-            .equals(messages.get(messages.size() - 1).state) && !renderScheduled) {
-            reload();
-        }
+        if (snap.staleStreaming() && !renderScheduled) conversation.reload();
     }
 
     /** The status line above the composer: loading, thinking or responding while an answer is in progress. */
-    private void updateAnswerStatus() {
-        long id = engine.generatingMessageId();
-        String live = id == 0L ? null : engine.liveText(id);
-        AssistantModelStatus.Snapshot snap = snapshot;
-        AssistantModelStatus.Kind kind = snap == null ? AssistantModelStatus.Kind.NONE : snap.defaultModel.state.kind;
-        AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(engine.isGenerating(),
-            live == null || live.isEmpty(), kind, engine.answerPhase());
-        String name = snap == null ? "" : modelName(snap.defaultModel.modelId, false);
+    private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
+        AssistantModelStatus.Snapshot model = snapshot;
+        AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
+        AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(conversation.isGenerating(),
+            snap.liveEmpty(), kind, snap.phase);
+        String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
         chatView.setAnswerStatus(stage, name);
     }
 
@@ -404,9 +358,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     /** The bot, the on-device line and the screen follow the model and the request that runs. */
     private void updateFace() {
-        AssistantModelStatus.Snapshot snap = snapshot;
-        AssistantModelStatus.Kind kind = snap == null ? null : snap.defaultModel.state.kind;
-        trackBot(kind);
+        updateFace(conversation.snapshot());
+    }
+
+    private void updateFace(@NonNull Conversation.Snapshot snap) {
+        AssistantModelStatus.Snapshot model = snapshot;
+        AssistantModelStatus.Kind kind = model == null ? null : model.defaultModel.state.kind;
+        trackBot(kind, snap);
         boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
             || kind == AssistantModelStatus.Kind.DOWNLOADED;
         chatView.setOnDevice(onPhone);
@@ -426,10 +384,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
-    private void trackBot(@Nullable AssistantModelStatus.Kind kind) {
+    private void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
         bot.setAsleep(botAsleep(kind));
         bot.setFieldFocused(fieldFocused);
-        long id = engine.generatingMessageId();
+        long id = snap.generatingId;
         if (id == 0L) {
             if (botRequestId != 0L) botRequestGone();
             return;
@@ -438,8 +396,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
             botRequestId = id;
             botLiveLength = 0;
         }
-        if (!containsMessage(id)) return;
-        String live = engine.liveText(id);
+        if (!snap.contains(id)) return;
+        String live = snap.liveText;
         botText(live == null ? 0 : live.length());
     }
 
@@ -460,37 +418,27 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         botRequestId = 0L;
         botLiveLength = 0;
         bot.setWaiting(false);
-        if (id == stoppedId) {
+        if (conversation.wasStopped(id)) {
             bot.endSpeech();
             return;
         }
-        try {
-            io.execute(() -> {
-                AssistantMessage m = store.message(id);
-                SettingsCard card = m == null || m.card == null ? null : SettingsCard.fromJson(m.card);
-                final String state = m == null ? null : m.state;
-                final boolean noMatch = card != null && card.kind == SettingsCard.Kind.NO_MATCH;
-                main.post(() -> botRequestEnded(id, state, noMatch));
-            });
-        } catch (RuntimeException rejected) {
-            bot.endSpeech();
-        }
+        if (!conversation.readEnd(id, this::botRequestEnded)) bot.endSpeech();
     }
 
     /** How the request ended, as the store has it: done (and a no-match card), error, or stopped elsewhere. */
     void botRequestEnded(long messageId, @Nullable String state, boolean noMatchCard) {
-        if (messageId == stoppedId) {
+        if (conversation.wasStopped(messageId)) {
             bot.endSpeech();
         } else if (AssistantMessage.STATE_COMPLETE.equals(state)) {
             if (moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
             if (noMatchCard) moodEvent(AppMoodEvents.SETTING_FAILED);
             bot.onAnswerEnd();
         } else if (AssistantMessage.STATE_ERROR.equals(state)) {
-            failedId = messageId;
+            conversation.noteFailed(messageId);
             moodEvent(AppMoodEvents.ERROR);
             bot.endSpeech();
         } else {
-            if (AssistantMessage.STATE_STOPPED.equals(state)) failedId = messageId;
+            if (AssistantMessage.STATE_STOPPED.equals(state)) conversation.noteFailed(messageId);
             bot.endSpeech();
         }
     }
@@ -503,9 +451,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     /** The answer's tag: its impulses, then the Answer done event. Never after stop or error. */
-    @Override
     public void onMoodTag(long changedChat, long messageId, @NonNull MoodTag tag) {
-        if (messageId == stoppedId || messageId == failedId || tag.isEmpty()) return;
+        if (conversation.wasStopped(messageId) || conversation.hasFailed(messageId) || tag.isEmpty()) return;
         bot.advanceEngine();
         MoodRecipes.expand(tag, moodDeltas);
         for (int c = 0; c < moodDeltas.length; c++) {
@@ -531,12 +478,13 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     private void setTitleFor(@NonNull Screen s) {
         chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
-            : chatTitle.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chatTitle);
+            : conversation.title().isEmpty() ? context.getString(R.string.assistant_chat_title_new) : conversation.title());
     }
 
-    private final AssistantEngine.Listener faceTailListener = new AssistantEngine.Listener() {
-        @Override public void onMessageChanged(long chatId, long messageId) { main.post(AssistantPageController.this::faceTick); }
-        @Override public void onChatsChanged() { main.post(AssistantPageController.this::faceTick); }
+    /** What the controller hears of the engine: the mood tag always, and (page away) each change that ticks the bot. */
+    private final AssistantEngine.Listener engineListener = new AssistantEngine.Listener() {
+        @Override public void onMessageChanged(long chatId, long messageId) { if (faceTail) main.post(AssistantPageController.this::faceTick); }
+        @Override public void onChatsChanged() { if (faceTail) main.post(AssistantPageController.this::faceTick); }
         @Override public void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
             AssistantPageController.this.onMoodTag(chatId, messageId, tag);
         }
@@ -546,77 +494,53 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     private void startFaceTail() {
         if (faceTail) return;
         faceTail = true;
-        engine.addListener(faceTailListener);
+        engine.addListener(engineListener);
     }
 
     private void stopFaceTail() {
         if (!faceTail) return;
         faceTail = false;
-        engine.removeListener(faceTailListener);
+        engine.removeListener(engineListener);
     }
 
     private void faceTick() {
         if (!faceTail) return;
         updateFace();
-        if (!engine.isGenerating()) stopFaceTail();
+        if (!conversation.isGenerating()) stopFaceTail();
     }
 
-    private boolean containsMessage(long id) {
-        for (AssistantMessage m : messages) if (m.id == id) return true;
-        return false;
-    }
-
-    // ------------------------------------------------------------------ engine events
+    // ------------------------------------------------------------- the conversation's changes
 
     @Override
-    public void onMessageChanged(long changedChat, long messageId) {
-        if (changedChat != chatId) return;
-        if (messageId == engine.generatingMessageId() && containsMessage(messageId)) scheduleRender();
-        else reload();
-    }
-
-    @Override
-    public void onChatsChanged() {
-        loadRecent();
-        if (chatsOpen) loadChats();
-        reload();
-    }
-
-    // ------------------------------------------------------------------------- sending
-
-    @Override
-    public void onSend(@NonNull String text) {
-        chatView.composer().clearText();
-        forceFollow = true;
-        if (chatId > 0) {
-            submit(chatId, text);
-            return;
+    public void onChanged(@NonNull Conversation.Change change) {
+        switch (change) {
+            case STREAMED:
+                scheduleRender();
+                break;
+            case LISTS:
+                if (chatsOpen) loadChats();
+                break;
+            default:
+                render();
+                break;
         }
-        io.execute(() -> {
-            long id = store.createChat(System.currentTimeMillis());
-            main.post(() -> {
-                if (id < 0) {
-                    chatView.composer().setText(text);
-                    return;
-                }
-                chatId = id;
-                prefs().edit().putLong(KEY_CHAT, id).apply();
-                submit(id, text);
-            });
-        });
     }
 
-    private void submit(long id, @NonNull String text) {
-        AssistantModelStatus.Snapshot snap = snapshot;
-        boolean ready = snap != null && AssistantModelPresenter.canAnswer(snap);
-        engine.setModelReady(ready);
-        boolean accepted;
-        if (ready && !hasWaiting()) {
-            accepted = engine.send(id, text);
-            if (accepted) noteSending(id, text);
-        } else {
-            accepted = engine.hold(id, text);
+    @Override
+    public void onChatList(@NonNull Conversation.ChatList list) {
+        if (!chatsOpen) return;
+        Map<Long, CharSequence> previews = new HashMap<>();
+        for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
+            Conversation.Preview p = e.getValue();
+            previews.put(e.getKey(), p.match
+                ? AssistantChatsView.highlight(p.text, list.query, palette.primary) : p.text);
         }
+        chatsView.bind(new AssistantChatsView.Data(list.items, previews, list.anyChats, list.query),
+            conversation.openChatId());
+    }
+
+    @Override
+    public void onSent(@NonNull String text, boolean accepted) {
         if (accepted) {
             moodEvent(AppMoodEvents.SEND);
             bot.onSend();
@@ -626,54 +550,44 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         render();
     }
 
-    private void noteSending(long id, @NonNull String text) {
-        if (id != chatId) return;
-        List<String> next = new ArrayList<>(sending);
-        if (sending.isEmpty()) sendingBase = messages.size();
-        next.add(text);
-        sending = next;
-    }
+    // ------------------------------------------------------------------------- sending
 
-    /** A question of the open chat is stored as waiting for the model. */
-    private boolean hasWaiting() {
-        for (AssistantMessage m : messages) {
-            if (AssistantMessage.STATE_WAITING.equals(m.state)) return true;
-        }
-        return false;
+    @Override
+    public void onSend(@NonNull String text) {
+        chatView.composer().clearText();
+        forceFollow = true;
+        conversation.send(text);
     }
 
     @Override
     public void onStop() {
-        noteStopped(engine.generatingMessageId());
-        engine.stop();
+        conversation.stop();
         bot.endSpeech();
         updateFace();
     }
 
     /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
     void noteStopped(long messageId) {
-        if (messageId != 0L) stoppedId = messageId;
+        conversation.noteStopped(messageId);
     }
 
     @Override
     public void retry(long messageId) {
-        AssistantMessage m = null;
-        for (AssistantMessage candidate : messages) if (candidate.id == messageId) m = candidate;
+        AssistantMessage m = conversation.snapshot().find(messageId);
         AssistantRows.ErrorKind kind = m != null && AssistantMessage.STATE_ERROR.equals(m.state)
             ? AssistantRows.errorKind(m.errorCode) : null;
-        if (stoppedId == messageId) stoppedId = 0L;
-        if (failedId == messageId) failedId = 0L;
+        conversation.forgetEnd(messageId);
         bot.endSpeech();
         boolean needsModel = kind == AssistantRows.ErrorKind.MODEL_STOPPED || kind == AssistantRows.ErrorKind.NOT_LOADED
             || kind == AssistantRows.ErrorKind.MEMORY;
         if (needsModel) {
             status.load(result -> {
                 if (!result.ok && isMemory(result)) failures.put(defaultModelId(), AssistantModelPresenter.Failure.NO_MEMORY);
-                engine.retry(messageId);
+                conversation.retry(messageId);
                 render();
             });
         } else {
-            engine.retry(messageId);
+            conversation.retry(messageId);
         }
         forceFollow = true;
     }
@@ -691,7 +605,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     public void useE2b(@NonNull AssistantRows.Row row) {
         status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B, r -> {
             failures.remove(AssistantModelStatus.MODEL_E4B);
-            status.load(l -> engine.retry(row.messageId));
+            status.load(l -> conversation.retry(row.messageId));
         });
     }
 
@@ -768,16 +682,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     @Override
     public void onNewChat() {
         if (chatsOpen) closeChats();
-        chatId = -1L;
-        messages = Collections.emptyList();
-        cutIndex = -1;
-        chatTitle = "";
-        sending = Collections.emptyList();
         bot.endSpeech();
-        prefs().edit().remove(KEY_CHAT).apply();
-        loadSeq++;
-        loadRecent();
-        render();
+        conversation.newChat();
     }
 
     @Override
@@ -793,14 +699,8 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     private void openChat(long id) {
         bot.endSpeech();
-        chatId = id;
-        messages = Collections.emptyList();
-        cutIndex = -1;
-        sending = Collections.emptyList();
-        prefs().edit().putLong(KEY_CHAT, id).apply();
         forceFollow = true;
-        reload();
-        render();
+        conversation.open(id);
     }
 
     @Override
@@ -875,48 +775,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
     }
 
     private void loadChats() {
-        final String query = chatsView.query();
-        final long exclude = pendingDeleteId;
-        io.execute(() -> {
-            List<AssistantChat> chats = new ArrayList<>(store.listChats(query.isEmpty() ? null : query));
-            if (exclude > 0) {
-                for (int i = chats.size() - 1; i >= 0; i--) if (chats.get(i).id == exclude) chats.remove(i);
-            }
-            boolean any = !query.isEmpty() || !chats.isEmpty() ? true : false;
-            if (!query.isEmpty()) any = !store.latestChats(1).isEmpty();
-            Map<Long, CharSequence> previews = new HashMap<>();
-            int limit = Math.min(chats.size(), 200);
-            for (int i = 0; i < limit; i++) previews.put(chats.get(i).id, previewOf(chats.get(i).id, query));
-            List<AssistantChatGroups.Item> items;
-            if (query.isEmpty()) {
-                items = AssistantChatGroups.build(chats, System.currentTimeMillis(), TimeZone.getDefault());
-            } else {
-                items = new ArrayList<>();
-                for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
-            }
-            AssistantChatsView.Data data = new AssistantChatsView.Data(items, previews, any, query);
-            main.post(() -> {
-                if (chatsOpen) chatsView.bind(data, chatId);
-            });
-        });
-    }
-
-    @NonNull
-    private CharSequence previewOf(long id, @NonNull String query) {
-        List<AssistantMessage> all = store.messages(id);
-        if (!query.isEmpty()) {
-            for (AssistantMessage m : all) {
-                if (m.text.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
-                    return AssistantChatsView.highlight(AssistantChatsView.matchLine(m.text, query), query, palette.primary);
-                }
-            }
-        }
-        for (int i = all.size() - 1; i >= 0; i--) {
-            AssistantMessage m = all.get(i);
-            if (!m.isUser() && !m.text.isEmpty()) return AssistantMarkdown.plain(m.text);
-        }
-        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isUser()) return all.get(i).text;
-        return "";
+        conversation.loadChats(chatsView.query());
     }
 
     @Override
@@ -931,50 +790,16 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
 
     /** The chat leaves the list at once and is removed from storage when the snackbar ends. */
     private void deferDelete(long id) {
-        commitPendingDelete();
-        pendingDeleteId = id;
-        boolean wasCurrent = id == chatId;
-        if (wasCurrent) {
-            chatId = -1L;
-            messages = Collections.emptyList();
-            cutIndex = -1;
-            chatTitle = "";
-            prefs().edit().remove(KEY_CHAT).apply();
-            loadSeq++;
-        }
-        loadChats();
-        loadRecent();
-        render();
+        conversation.delete(id);
         Snackbar bar = Snackbar.make(page, R.string.assistant_chat_deleted, (int) SNACKBAR_MS);
-        bar.setAction(R.string.assistant_undo, v -> {
-            if (pendingDeleteId != id) return;
-            pendingDeleteId = -1L;
-            if (wasCurrent) {
-                chatId = id;
-                prefs().edit().putLong(KEY_CHAT, id).apply();
-                reload();
-            }
-            loadChats();
-            loadRecent();
-        });
+        bar.setAction(R.string.assistant_undo, v -> conversation.undoDelete(id));
         bar.addCallback(new BaseTransientBottomBar.BaseCallback<Snackbar>() {
             @Override public void onDismissed(Snackbar transientBottomBar, int event) {
-                if (event != DISMISS_EVENT_ACTION && pendingDeleteId == id) commitPendingDelete();
+                if (event != DISMISS_EVENT_ACTION && conversation.isDeleted(id)) conversation.commitDelete();
             }
         });
         deleteSnackbar = bar;
         bar.show();
-    }
-
-    private void commitPendingDelete() {
-        final long id = pendingDeleteId;
-        if (id <= 0) return;
-        pendingDeleteId = -1L;
-        io.execute(() -> {
-            AssistantCards.shared().forget(store.messages(id));
-            store.deleteChat(id);
-        });
-        main.post(this::loadRecent);
     }
 
     // -------------------------------------------------------------------------- model
@@ -993,9 +818,10 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
         if (sheet != null) sheet.refresh();
         updateChip();
         updateNotice();
-        updateAnswerStatus();
-        updateFace();
-        engine.setModelReady(AssistantModelPresenter.canAnswer(next));
+        Conversation.Snapshot snap = conversation.snapshot();
+        updateAnswerStatus(snap);
+        updateFace(snap);
+        conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
     }
 
     /** A download that stopped without the person cancelling it failed. */
@@ -1092,7 +918,7 @@ final class AssistantPageController implements AssistantEngine.Listener, Assista
                     null, null, context.getString(R.string.assistant_cancel), () -> cancelDownload(def.modelId), false);
             }
             case LOADING:
-                if (!hasWaiting()) return null;
+                if (!conversation.hasWaiting()) return null;
                 return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_loading_title, name),
                     context.getString(R.string.assistant_notice_loading_body), -1, false, null, null, null, null, false);
             default:

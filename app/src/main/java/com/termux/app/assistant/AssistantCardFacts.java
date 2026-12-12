@@ -40,8 +40,8 @@ public final class AssistantCardFacts {
         IO.execute(() -> {
             CardFacts.Assistant facts = null;
             try {
-                long chatId = app.getSharedPreferences(AssistantPageController.PREFS,
-                    Context.MODE_PRIVATE).getLong(AssistantPageController.KEY_CHAT, -1L);
+                long chatId = Conversation.savedOpenChat(app.getSharedPreferences(
+                    AssistantPageController.PREFS, Context.MODE_PRIVATE));
                 if (chatId > 0) {
                     facts = of(AssistantChatStore.getInstance(app).messages(chatId));
                 }
