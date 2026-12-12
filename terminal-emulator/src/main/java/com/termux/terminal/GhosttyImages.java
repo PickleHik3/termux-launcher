@@ -10,8 +10,9 @@ import java.util.List;
  *
  * <ul>
  *   <li><b>Placements.</b> Ghostty's render state lists every image on screen with its layer, z,
- *   cell, offset, size and source rectangle. The list is read again only when its generation
- *   moves, into reused {@link KittyPlacement}s that {@code KittyLayerPainter} draws in the layer
+ *   cell, offset, size and source rectangle, and the native side adds the ones that have scrolled
+ *   wholly into history, at negative rows. The list is read again only when its generation
+ *   moves, or each frame while the view is scrolled back over history that has images, into reused {@link KittyPlacement}s that {@code KittyLayerPainter} draws in the layer
  *   Ghostty names: below the cell backgrounds, below the text, or above it.</li>
  *   <li><b>Unicode placeholders.</b> Their entries in the list are not drawn as placements: the
  *   placeholder cells draw them in their row's image node, as on the Java core, through
@@ -106,7 +107,10 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
             mStorageGeneration = storage;
             mVirtualsStale = true;
         }
-        if (!mHavePlacements || placements != mPlacementsGeneration) {
+        // Scrolled back, the pictures in history are the ones on show, and their rows move with
+        // every line of output without the render state's generation moving: read them each frame.
+        boolean historyOnShow = topRow < 0 && !mPlacements.isEmpty();
+        if (!mHavePlacements || placements != mPlacementsGeneration || historyOnShow) {
             mPlacementsGeneration = placements;
             mHavePlacements = true;
             readPlacements(cellWidth, cellHeight);

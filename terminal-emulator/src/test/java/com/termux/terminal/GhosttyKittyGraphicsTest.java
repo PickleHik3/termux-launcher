@@ -264,6 +264,46 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
     }
 
     /**
+     * A picture that output has pushed wholly off the screen is still there when the user scrolls
+     * back to it, on the rows it was drawn on, and keeps moving up as more output arrives.
+     */
+    public void testAPictureScrolledIntoHistoryIsStillOnItsRows() {
+        if (!ghostty(10, 30)) return;
+        enterString("ab");
+        enterString(apc("a=T,i=3,f=32,s=2,v=1,q=2", rgba(0xffff0000, 0x8000ff00)));
+        // Far enough that it is not merely just above the screen, where the render state still
+        // lists it: 29 lines reach the bottom row, 50 more scroll the picture 50 rows up.
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < 79; i++) lines.append("\r\n").append(i);
+        enterString(lines.toString());
+        assertEquals(0, collect().size());
+
+        List<KittyPlacement> back = new ArrayList<>();
+        mImages.collect(-50, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(1, back.size());
+        KittyPlacement p = back.get(0);
+        assertEquals(3, p.getImageId());
+        assertEquals(2, p.getColumn());
+        assertEquals(-50, p.getRow());
+        assertEquals(2, p.getWidth());
+        assertEquals(1, p.getHeight());
+        assertEquals(KittyPlacement.LAYER_ABOVE_TEXT, p.getLayer());
+        assertEquals(0xffff0000, mBitmaps.pixels.get(p.getBitmap())[0]);
+
+        enterString("\r\n79");
+        back.clear();
+        mImages.collect(-51, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(1, back.size());
+        assertEquals(-51, back.get(0).getRow());
+
+        // Cleared with the scrollback, it is gone.
+        enterString("\033[3J\033[2J");
+        back.clear();
+        mImages.collect(-51, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(0, back.size());
+    }
+
+    /**
      * A program that re-sends an image under the same id every frame (terminal-browser) must not
      * lose the picture while the next transmission is still arriving: libghostty-vt before 1.0.1
      * deleted the old image and its placements the moment the first chunk came in.
