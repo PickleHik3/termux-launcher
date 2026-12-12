@@ -24,6 +24,8 @@ final class ReadingDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final Paint mFill;
     @NonNull private final Paint mText;
+    /** Every width this drawer takes, on {@link #mText}: counted, so a test can tell a redraw that measured nothing. */
+    @NonNull private final FittedWords.Measure mMeasure;
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
     @NonNull private final RectF mScratch;
     @NonNull private final Rect mIconBounds;
@@ -108,6 +110,7 @@ final class ReadingDrawer {
         mKit = kit;
         mFill = kit.fill;
         mText = kit.text;
+        mMeasure = kit.measure;
         mScratch = kit.scratch;
         mIconBounds = kit.iconBounds;
         mReadingIcons = readingIcons;
@@ -128,14 +131,7 @@ final class ReadingDrawer {
 
     /** The width of {@code text}'s first {@code end} characters at the reading size. */
     private float readingTextWidth(@NonNull String text, int end) {
-        Typeface was = mText.getTypeface();
-        float size = mText.getTextSize();
-        mText.setTypeface(mKit.readingFace);
-        mText.setTextSize(mKit.sp(BarType.READING_SP));
-        float width = mText.measureText(text, 0, end);
-        mText.setTypeface(was);
-        mText.setTextSize(size);
-        return width;
+        return mMeasure.width(text, end, mKit.sp(BarType.READING_SP), mKit.readingFace, null);
     }
 
     private float dp(float value) {
@@ -762,7 +758,7 @@ final class ReadingDrawer {
         gap *= scale;
         timeWidth = tabularWidth(clock, value, mKit.readingFace);
         float dateRoom = room - timeWidth - gap;
-        String date = dateRoom <= 0f ? "" : mClockDate.fit(fullDate, dateRoom, caption);
+        String date = dateRoom <= 0f ? "" : mClockDate.fit(mMeasure, fullDate, dateRoom, caption, caption, mKit.labelFace, FittedWords.Cut.END).shown();
         float dateWidth = date.isEmpty() ? 0f : gap + wordsWidth(date, caption, mKit.labelFace);
         float left = cell.centerX() - (timeWidth + dateWidth) / 2f;
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
@@ -804,7 +800,7 @@ final class ReadingDrawer {
         art.drawFace(canvas, mClockBox);
         if (words.isEmpty()) return;
         float wordsSize = fitSize(words, width, caption, mKit.labelFace);
-        String shown = mClockWords.fit(words, width, wordsSize);
+        String shown = mClockWords.fit(mMeasure, words, width, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
         drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, wordsSize, mKit.labelFace,
             quietInk(), Paint.Align.CENTER);
     }
@@ -812,27 +808,8 @@ final class ReadingDrawer {
     /** Narrower than this a face is not drawn, dp: its digits would not read. */
     private static final float CLOCK_FACE_LEAST_DP = 40f;
 
-    /** The clock's words cut to their room once per change of words, room or size: a draw makes none. */
-    private final class FittedLabel {
-        @Nullable private String from;
-        private float room = -1f;
-        private float size = -1f;
-        @NonNull private String shown = "";
-
-        @NonNull
-        String fit(@NonNull String text, float room, float size) {
-            if (!text.equals(from) || room != this.room || size != this.size) {
-                from = text;
-                this.room = room;
-                this.size = size;
-                shown = fittedWords(text, room, size, mKit.labelFace);
-            }
-            return shown;
-        }
-    }
-
-    @NonNull private final FittedLabel mClockWords = new FittedLabel();
-    @NonNull private final FittedLabel mClockDate = new FittedLabel();
+    @NonNull private final FittedWords mClockWords = new FittedWords();
+    @NonNull private final FittedWords mClockDate = new FittedWords();
 
     /** The face's box inside a clock's cell, kept so a draw makes none. */
     @NonNull private final RectF mClockBox = new RectF();
@@ -1171,14 +1148,7 @@ final class ReadingDrawer {
 
     /** {@code text}'s width in {@code face} at {@code sizePx}. */
     private float wordsWidth(@NonNull String text, float sizePx, @NonNull Typeface face) {
-        float size = mText.getTextSize();
-        Typeface was = mText.getTypeface();
-        mText.setTextSize(sizePx);
-        mText.setTypeface(face);
-        float width = mText.measureText(text);
-        mText.setTextSize(size);
-        mText.setTypeface(was);
-        return width;
+        return mMeasure.width(text, sizePx, face);
     }
 
     /** A line's height in {@code face} at {@code sizePx}. */
@@ -1197,16 +1167,7 @@ final class ReadingDrawer {
     /** {@code text} cut to {@code room} px in {@code face} at {@code sizePx}, an ellipsis where cut. */
     @NonNull
     private String fittedWords(@NonNull String text, float room, float sizePx, @NonNull Typeface face) {
-        if (text.isEmpty() || wordsWidth(text, sizePx, face) <= room) return text;
-        float size = mText.getTextSize();
-        Typeface was = mText.getTypeface();
-        mText.setTextSize(sizePx);
-        mText.setTypeface(face);
-        String ellipsis = "\u2026";
-        int kept = mText.breakText(text, true, Math.max(0f, room - mText.measureText(ellipsis)), null);
-        mText.setTextSize(size);
-        mText.setTypeface(was);
-        return kept <= 0 ? "" : text.substring(0, kept).trim() + ellipsis;
+        return FittedWords.cut(mMeasure, text, room, sizePx, face, FittedWords.Cut.END);
     }
 
     /**
@@ -1215,32 +1176,18 @@ final class ReadingDrawer {
      * ({@link #leastPx}); below that {@link #fittedWords} cuts it.
      */
     private float fitSize(@NonNull String text, float room, float mostPx, @NonNull Typeface face) {
-        if (text.isEmpty() || mostPx <= 0f) return mostPx;
-        float least = Math.min(leastPx(), mostPx);
-        float size = mostPx * WordsFit.scale(wordsWidth(text, mostPx, face), room, 1f, least / mostPx);
-        // Text does not widen exactly with its size (hinting rounds each glyph): measured again at
-        // the size picked, and brought down by what it still overruns.
-        for (int i = 0; i < SETTLE_STEPS && size > least; i++) {
-            float drawn = wordsWidth(text, size, face);
-            if (drawn <= room) break;
-            size = Math.max(least, size * room / drawn);
-        }
-        return size;
+        return FittedWords.size(mMeasure, text, room, mostPx, leastPx(), face);
     }
+
+    /** How many times a fitted size is measured again before it stands ({@link FittedWords#SETTLE_STEPS}). */
+    private static final int SETTLE_STEPS = FittedWords.SETTLE_STEPS;
 
     /** The words beside a one-line reading (the weather's condition, the clock's date), of the reading's size. */
     private static final float CAPTION_OF_READING = 0.8f;
 
-    /** How many times a fitted size is measured again before it stands: once is nearly always enough. */
-    private static final int SETTLE_STEPS = 3;
-
     /** {@code text}'s width in {@code face} at {@code sizePx}, in tabular figures as a value is drawn. */
     private float tabularWidth(@NonNull String text, float sizePx, @NonNull Typeface face) {
-        String was = mText.getFontFeatureSettings();
-        mText.setFontFeatureSettings(ReadingDetail.TABULAR);
-        float width = wordsWidth(text, sizePx, face);
-        mText.setFontFeatureSettings(was);
-        return width;
+        return mMeasure.width(text, text.length(), sizePx, face, ReadingDetail.TABULAR);
     }
 
     /** The least size a reading's text stands at on screen, px: below it words are cut, not shrunk. */
@@ -1351,7 +1298,7 @@ final class ReadingDrawer {
         if (temperature.isEmpty() && mDockWeather.condition.isEmpty()) {
             // No answer yet: the cloud keeps the item's place and the words say why it is bare.
             float none = fitSize(mNoWeather, room, mKit.sp(BarType.READING_SP) * 0.85f, mKit.labelFace);
-            drawWords(canvas, mNoWeatherShown.fit(mNoWeather, room, none), textLeft,
+            drawWords(canvas, mNoWeatherShown.fit(mMeasure, mNoWeather, room, none, none, mKit.labelFace, FittedWords.Cut.END).shown(), textLeft,
                 cy - wordsHeight(none, mKit.labelFace) / 2f, none, mKit.labelFace, quietInk(), Paint.Align.LEFT);
             return;
         }
@@ -1428,7 +1375,7 @@ final class ReadingDrawer {
 
     /** "No weather yet", what a tall weather item says before the first answer. Set once. */
     @NonNull private String mNoWeather = "";
-    @NonNull private final FittedLabel mNoWeatherShown = new FittedLabel();
+    @NonNull private final FittedWords mNoWeatherShown = new FittedWords();
 
     void setNoWeatherWords(@NonNull String words) {
         mNoWeather = words;
@@ -1761,10 +1708,10 @@ final class ReadingDrawer {
         // the name stands alone.
         String fact = namedFact(block);
         float wordsSize = fitSize(fact, wordsRoom, caption, mKit.labelFace);
-        String words = mDetailWords[block.ordinal()].fit(fact, wordsRoom, wordsSize);
+        String words = mDetailWords[block.ordinal()].fit(mMeasure, fact, wordsRoom, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
         if (words.endsWith("\u2026")) {
             wordsSize = fitSize(nameOf(block), wordsRoom, caption, mKit.labelFace);
-            words = mDetailNames[block.ordinal()].fit(nameOf(block), wordsRoom, wordsSize);
+            words = mDetailNames[block.ordinal()].fit(mMeasure, nameOf(block), wordsRoom, wordsSize, wordsSize, mKit.labelFace, FittedWords.Cut.END).shown();
         }
         drawWords(canvas, words, wordsLeft, rowCentre - wordsHeight(wordsSize, mKit.labelFace) / 2f, wordsSize,
             mKit.labelFace, quietInk(), Paint.Align.LEFT);
@@ -1780,7 +1727,7 @@ final class ReadingDrawer {
             drawTrack(canvas, left, y, right - left, thick, percentOf(block, glyphs), fillOf(block));
             if (both && untilHeight > 0f) {
                 float untilSize = fitSize(until, right - left, caption, mKit.labelFace);
-                drawWords(canvas, mDetailUntil.fit(until, right - left, untilSize), left, y + thick + gap, untilSize,
+                drawWords(canvas, mDetailUntil.fit(mMeasure, until, right - left, untilSize, untilSize, mKit.labelFace, FittedWords.Cut.END).shown(), left, y + thick + gap, untilSize,
                     mKit.labelFace, quietInk(), Paint.Align.LEFT);
             }
             return;
@@ -1812,15 +1759,21 @@ final class ReadingDrawer {
     @NonNull private final String[] mItemNames = new String[BLOCKS];
     @NonNull private final String[] mNamedFrom = new String[BLOCKS];
     @NonNull private final String[] mNamed = new String[BLOCKS];
-    @NonNull private final FittedLabel[] mDetailWords = fittedLabels();
-    @NonNull private final FittedLabel[] mDetailNames = fittedLabels();
-    @NonNull private final FittedLabel mDetailUntil = new FittedLabel();
+    @NonNull private final FittedWords[] mDetailWords = fittedLabels();
+    @NonNull private final FittedWords[] mDetailNames = fittedLabels();
+    @NonNull private final FittedWords mDetailUntil = new FittedWords();
 
     @NonNull
-    private FittedLabel[] fittedLabels() {
-        FittedLabel[] labels = new FittedLabel[BLOCKS];
-        for (int i = 0; i < labels.length; i++) labels[i] = new FittedLabel();
+    private FittedWords[] fittedLabels() {
+        FittedWords[] labels = new FittedWords[BLOCKS];
+        for (int i = 0; i < labels.length; i++) labels[i] = new FittedWords();
         return labels;
+    }
+
+    /** How many widths this drawer has measured: a redraw that changed nothing it fits adds none. */
+    @androidx.annotation.VisibleForTesting
+    int measuresForTest() {
+        return mMeasure.count();
     }
 
     /** The readings' names as the History size writes them ("CPU", "Memory", "GPU", "Battery"). Set once. */
@@ -1834,16 +1787,7 @@ final class ReadingDrawer {
     /** {@code text} cut to fit {@code room} px in the reading's type, with an ellipsis when cut. */
     @NonNull
     private String fitted(@NonNull String text, float room) {
-        if (readingTextWidth(text) <= room) return text;
-        Typeface was = mText.getTypeface();
-        float size = mText.getTextSize();
-        mText.setTypeface(mKit.readingFace);
-        mText.setTextSize(mKit.sp(BarType.READING_SP));
-        String ellipsis = "\u2026";
-        int kept = mText.breakText(text, true, Math.max(0f, room - mText.measureText(ellipsis)), null);
-        mText.setTypeface(was);
-        mText.setTextSize(size);
-        return kept <= 0 ? "" : text.substring(0, kept).trim() + ellipsis;
+        return FittedWords.cut(mMeasure, text, room, mKit.sp(BarType.READING_SP), mKit.readingFace, FittedWords.Cut.END);
     }
 
     /** The number an item shows beside its glyph; empty for none. */
