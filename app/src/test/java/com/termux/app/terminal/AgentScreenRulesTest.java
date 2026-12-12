@@ -164,6 +164,9 @@ public class AgentScreenRulesTest {
                 + "Showing detailed transcript · ctrl+o to toggle\n"));
         assertNull(read(AgentStatus.AGENT_CLAUDE,
             "Select model\n❯ 1. Default\n  2. Opus\n\nEnter to set as default · Esc to cancel\n"));
+        // Claude Code 2.1's footer.
+        assertNull(read(AgentStatus.AGENT_CLAUDE, "  Select model\n    1. Default (recommended)\n"
+            + "  ❯ 2. Opus ✔\n\n  s to use this session only · Enter to save · Esc to cancel\n"));
         assertNull(read(AgentStatus.AGENT_CODEX,
             "• Working (4s • esc to interrupt)\n\n"
                 + "↑/↓ to scroll   pgup/pgdn to page   home/end to jump   q to quit\n"));

@@ -68,7 +68,7 @@ public final class AgentScreenRules {
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, null,
             "(?i)showing detailed transcript"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, null,
-            "(?is)\\A(?=.*select model)(?=.*enter to set as default)(?=.*esc to cancel)"
+            "(?is)\\A(?=.*select model)(?=.*enter to (?:set as default|save))(?=.*esc to cancel)"
                 + "(?!.*do you want to proceed\\?)(?!.*enter to select)"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED,
             "(?mi)^\\s*do you want to\\b"));

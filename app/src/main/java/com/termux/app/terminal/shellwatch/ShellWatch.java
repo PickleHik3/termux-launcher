@@ -275,7 +275,12 @@ public final class ShellWatch {
         raise(pid, PaneAttention.Cause.PROGRESS_ERROR, shell.progressError(), onScreen);
         ShellPhaseTracker.Phase phase = mPhases.observe(pid, now, working(shell, info, now),
             info != null, info != null && info.idle,
-            () -> ShellAttentionCues.looksLikeQuestion(shell.screen()), pid == onScreen);
+            // An agent that reads as resting is not asking: its pickers and menus look like
+            // questions to the general cues. One that reads as working keeps the cues as a
+            // backstop for a prompt its own rules do not know.
+            () -> agent != AgentStatus.State.IDLE
+                && ShellAttentionCues.looksLikeQuestion(shell.screen()),
+            pid == onScreen);
         Boolean finished = WindowStateMark.finishedBy(phase);
         if (finished != null) finish(pid, finished, onScreen);
         Boolean asks = WindowStateMark.asksBy(phase);
