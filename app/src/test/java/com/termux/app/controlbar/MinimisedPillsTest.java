@@ -23,12 +23,12 @@ public class MinimisedPillsTest {
     }
 
     @Test
-    public void aWorkspaceInWindowsShowsPillsAndOneWithMarksPerPaneDoesNot() {
+    public void aWorkspaceShowsNoPillsWithOrWithoutWindows() {
         ControlBarFront marks = ControlBarFront.workspace(1, PaneKind.SHELL,
             Collections.singletonList(new ControlBarFront.Pane(1, PaneKind.SHELL, null, true)), 1);
-        assertFalse("its marks carry the minimised panes", MinimisedPills.shownFor(marks));
+        assertFalse(MinimisedPills.shownFor(marks));
         Windows.Shape one = new Windows.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 0.5f);
-        assertTrue(MinimisedPills.shownFor(marks.withWindows(Arrays.asList(one))));
+        assertFalse("the Dock's windows reach them", MinimisedPills.shownFor(marks.withWindows(Arrays.asList(one))));
     }
 
     @Test
@@ -66,7 +66,5 @@ public class MinimisedPillsTest {
     public void theBandStandsClearOfTheDockAndOfTheFoldedTabs() {
         assertEquals(100f + MinimisedPills.LIFT_DP * D, MinimisedPills.bottomAbovePx(100f, 0, D), 1e-3f);
         assertEquals(140f + MinimisedPills.LIFT_DP * D, MinimisedPills.bottomAbovePx(100f, 40, D), 1e-3f);
-        assertEquals(0, MinimisedPills.roomPx(false, D));
-        assertEquals(Math.round((MinimisedPills.BAND_DP + MinimisedPills.LIFT_DP) * D), MinimisedPills.roomPx(true, D));
     }
 }

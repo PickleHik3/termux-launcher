@@ -4000,7 +4000,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (!holds) continue;
             specs.add(new TilingDesktopView.FloatSpec(pane.id(), tabName(pane), box,
                 pane.id() == focused, pane.isPinned(), headerTab(pane), place != null && place.isHome(),
-                hueColour(pane.id())));
+                // Home's Floats wear their colour: it is their pill's above the Dock once minimised.
+                place != null && place.isHome() ? hueColour(pane.id()) : TilingTabStrip.NO_HUE));
             shown.add(pane.id());
         }
         return specs;

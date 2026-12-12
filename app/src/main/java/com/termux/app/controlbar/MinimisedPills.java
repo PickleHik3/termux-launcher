@@ -5,10 +5,9 @@ import androidx.annotation.NonNull;
 import com.termux.app.tiling.desktop.PanePill;
 
 /**
- * The minimised panes' pills above the Dock (the developer, 2026-12-12): each minimised pane of the
- * place in front waits as its titlebar pill, in its own colour, and a tap brings it back. Where the
- * Dock's row already gives a minimised pane a mark (a Workspace without windows) the marks carry
- * them and no pill shows.
+ * The minimised Floats' pills above the Dock on Home (the developer, 2026-12-12): each minimised
+ * Float of the Home page shown waits as its titlebar pill, in its own colour, and a tap brings it
+ * back. Workspaces show none: their room is the panes', and the Dock's windows reach them.
  *
  * <p>The row is a band laid along the Dock's top, its bottom {@link #LIFT_DP} above the Dock's
  * drawn top so Home's grabber under it keeps its line; the pills stand centred in slots a
@@ -25,12 +24,9 @@ public final class MinimisedPills {
 
     private MinimisedPills() {}
 
-    /**
-     * Whether the place in front shows its minimised panes as pills: Home always; a Workspace laid
-     * out in windows (its Dock row's marks are the windows and give minimised panes none).
-     */
+    /** Whether the place in front shows its minimised panes as pills: Home only. */
     public static boolean shownFor(@NonNull ControlBarFront front) {
-        return front.home || !front.windows.isEmpty();
+        return front.home;
     }
 
     /** How many of {@code count} pills fit a row {@code widthPx} wide; the rest wait in Overview. */
@@ -75,10 +71,5 @@ public final class MinimisedPills {
      */
     public static float bottomAbovePx(float dockTopAbovePx, int foldRowPx, float density) {
         return dockTopAbovePx + Math.max(0, foldRowPx) + LIFT_DP * density;
-    }
-
-    /** The room the panes keep clear above the Dock while a pill waits: the band and its lift. */
-    public static int roomPx(boolean shown, float density) {
-        return shown ? Math.round((BAND_DP + LIFT_DP) * density) : 0;
     }
 }

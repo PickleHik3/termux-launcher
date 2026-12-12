@@ -616,7 +616,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final FullScreenHandleView mHandle;
     /** The minimised panes' pills above the bar ({@link MinimisedPills}), added to the pages host. */
     @NonNull private final MinimisedPillsView mPills;
-    /** Runs when the pills came or went: the panes keep their band clear, or take it back. */
+    /** Runs when the pills came or went: the row takes its place over the bar. */
     @Nullable private Runnable mPillsListener;
     /** The keyboard's peek card (spec "The tiling wall"): on a Workspace with the keyboard down. */
     @NonNull private final KeyboardPeekView mKeyboardPeek;
@@ -783,10 +783,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mPills.getTranslationY() != ty) mPills.setTranslationY(ty);
     }
 
-    /**
-     * The pills of the place in front: its minimised panes, each in its colour, where the Dock's
-     * row gives them no mark; none in full screen, which keeps the bar's room for the pane.
-     */
+    /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
     private void syncPills(@NonNull ControlBarFront front) {
         List<TilingPane> minimised = !mFull.fullScreen() && MinimisedPills.shownFor(front)
             ? mDesktop.frontMinimised() : java.util.Collections.<TilingPane>emptyList();

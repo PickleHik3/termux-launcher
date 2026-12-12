@@ -210,11 +210,8 @@ public final class ControlBarLayout {
         mWorkspaces = workspaces;
         mLauncher = launcher;
         mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
-        // A minimised pane's pill came or went: the Workspaces keep its band clear, or take it back.
-        mBar.setPillsListener(() -> {
-            syncWorkspaces(mBar.form());
-            ridePills();
-        });
+        // A minimised Float's pill came: it stands where the bar is now.
+        mBar.setPillsListener(this::ridePills);
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
@@ -945,11 +942,8 @@ public final class ControlBarLayout {
         int above = standOnStack ? 0 : room != null ? room.getId() : bar;
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
-        // A minimised pane's pill keeps its band clear above the bar (or the stack beside a rail).
-        int pills = over ? 0 : MinimisedPills.roomPx(mBar.pillsShown(),
-            mHost.getResources().getDisplayMetrics().density);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? stoodOnPx() + pills : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx) + pills);
+            standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
         // Beside a rail the folded tabs' column stands between it and the panes
         // (FoldTabRow#columnRoomPx, the one number the column's view reads too).
         int column = rail && !over ? mFoldRowPx : 0;
