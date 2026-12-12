@@ -293,8 +293,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     static final float FULL_SCREEN_HOLD_DP = 12f;
     /** The gap between two columns, in dp. */
     public static final float GAP_DP = 8f;
-    /** A pane frame's corner radius, in dp. */
-    public static final float CORNER_DP = 14f;
     /** The square at a Float's bottom-right corner that sizes it, in dp. */
     static final float FLOAT_CORNER_DP = 32f;
     /** The band along a Float's sides and bottom that moves it, as its name strip does, in dp. */

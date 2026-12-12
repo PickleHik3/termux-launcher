@@ -5170,8 +5170,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int paneCornerRadiusDp() {
-                // The pane wears Corners under both Styles, a stored 0 being square corners.
-                return Math.round(layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME) / getResources().getDisplayMetrics().density);
+                // A pane wears the windows' Corners (Global's until they hold their own).
+                return mPreferences == null ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+                    : com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
+                        mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
             }
 
             @Override public int paneGapDp() {
@@ -7752,9 +7754,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private int chromeCornersDp(@NonNull com.termux.app.place.SeamDress.Surface surface) {
+        // Global's Corners as the Appearance editor sets them; the v1 store no longer moves.
         return mPreferences == null
-            ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS
-            : mPreferences.getLayoutCornersDp(chromeWearsHomeShape(surface));
+            ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+            : trmxLooks().cornerRadiusDp();
     }
 
     /** Margin in dp as stored for the chrome on screen. */

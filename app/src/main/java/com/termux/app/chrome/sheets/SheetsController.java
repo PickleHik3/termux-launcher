@@ -1077,7 +1077,7 @@ public final class SheetsController {
     @NonNull
     public android.graphics.drawable.Drawable buildTerminalSheetSurface() {
         android.graphics.drawable.Drawable trmx = mHost.trmxSheetSurface(
-            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp()));
+            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp(mHost.preferences())));
         if (trmx != null) return trmx;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             mHost.preferences();
@@ -1087,7 +1087,7 @@ public final class SheetsController {
         int grain = preferences != null ? sheets.grainPercent
             : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
         return mHost.chromeGlass().forElement(sheets).surface(barAlpha, 0f, 1f, false, grain,
-            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp()), !sheets.rimOff(),
+            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp(mHost.preferences())), !sheets.rimOff(),
             null, sheets.tintPercent);
     }
 }
