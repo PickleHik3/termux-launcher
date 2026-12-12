@@ -21984,7 +21984,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             moved |= wall.pageBottomInsetPx(kind) != before;
         }
         // A new front page or rest: the Assistant's cut is read again (uncut away from the front).
-        applyAssistantKeyboardRide();
+        mAssistantRide.apply();
         int frontRoomPx = frontPageRoomPx();
         boolean home = mLastWallPage == com.termux.app.page.PageKind.HOME;
         // The body surface is laid out once, at the smallest room any page has, and cut down to a
@@ -22026,68 +22026,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int pageWallInsetPx(@NonNull com.termux.app.page.PageKind kind) {
         int rest = pageRestWallInsetPx(kind);
-        if (kind != com.termux.app.page.PageKind.ASSISTANT || !assistantRidesBar()) return rest;
-        // While the bar rides the keyboard the Assistant is laid out once, under the bar's lowest
-        // top, and cut to its drawn top on each frame (applyAssistantKeyboardRide).
-        return com.termux.app.controlbar.PageKeyboardRide.laidOutInsetPx(rest, mAssistantRiding,
-            mControlBarLayout.rideFloorAbovePx());
+        return kind == com.termux.app.page.PageKind.ASSISTANT
+            ? mAssistantRide.wallInsetPx(rest) : rest;
     }
 
-    /** Whether the Assistant page stands on a row-form bar in front: its foot rides the keyboard with the bar. */
-    private boolean assistantRidesBar() {
-        return mControlBarLayout != null && mControlBar != null && !mControlBar.form().isRail()
-            && mLastWallPage == com.termux.app.page.PageKind.ASSISTANT;
-    }
+    /** The AI page's foot riding the keyboard with the bar: the room it is laid out with and its cut. */
+    private final com.termux.app.assistant.AssistantRideAdapter mAssistantRide =
+        new com.termux.app.assistant.AssistantRideAdapter(new AssistantRideBar(),
+            new com.termux.app.assistant.AssistantRideSeat(
+                () -> mPaneWallController == null ? null : mPaneWallController.wall()));
 
-    /** Whether the Assistant's layout stands for a ride (PageKeyboardRide#laidOutInsetPx), as last written. */
-    private boolean mAssistantRiding;
-
-    /** The Assistant page whose layout landings re-cut it; null before the first ride. */
-    @Nullable private View mAssistantRidePage;
-
-    private final View.OnLayoutChangeListener mAssistantRelaid =
-        (v, l, t, r, b, ol, ot, or, ob) -> applyAssistantKeyboardRide();
-
-    private final Runnable mAssistantRoomWrite = this::writeAssistantRoom;
-
-    /**
-     * The Assistant's foot on the bar's drawn top, on every frame the bar rides
-     * ({@link com.termux.app.controlbar.PageKeyboardRide}): a ride's start and landing each write
-     * its room once; every frame between only cuts its outline and lifts its composer. The cut is
-     * read against the inset the page is laid out at now, so a room written this frame and laid
-     * out on the next draws no frame off the bar; its landing cuts it again (the page's layout
-     * listener). Terl off, a rail, or another page in front: uncut.
-     */
-    private void applyAssistantKeyboardRide() {
-        if (mPaneWallController == null) return;
-        com.termux.app.wall.PaneWallLayout wall = mPaneWallController.wall();
-        View view = wall.pageView(com.termux.app.page.PageKind.ASSISTANT);
-        if (!(view instanceof com.termux.app.assistant.AssistantPageView)) return;
-        if (view != mAssistantRidePage) {
-            if (mAssistantRidePage != null) mAssistantRidePage.removeOnLayoutChangeListener(mAssistantRelaid);
-            view.addOnLayoutChangeListener(mAssistantRelaid);
-            mAssistantRidePage = view;
+    /** What the AI page's ride reads of the bar and the window. */
+    private final class AssistantRideBar implements com.termux.app.assistant.AssistantRideAdapter.Bar {
+        @Override public boolean standsOnRowBar() {
+            return mControlBarLayout != null && mControlBar != null && !mControlBar.form().isRail()
+                && mLastWallPage == com.termux.app.page.PageKind.ASSISTANT;
         }
-        boolean rides = assistantRidesBar() && !mCrossing.crossing();
-        boolean riding = rides && mControlBarLayout.ridingKeyboard();
-        if (riding != mAssistantRiding) {
-            mAssistantRiding = riding;
-            // Never a layout asked for from inside one (a landing's listener runs in its pass).
-            if (wall.isInLayout()) wall.post(mAssistantRoomWrite);
-            else writeAssistantRoom();
+        @Override public boolean crossing() { return mCrossing.crossing(); }
+        @Override public boolean ridingKeyboard() { return mControlBarLayout.ridingKeyboard(); }
+        @Override public int rideFloorPx() { return mControlBarLayout.rideFloorAbovePx(); }
+        @Override public float drawnOutlineTopAbovePx() {
+            return mControlBarLayout.drawnOutlineTopAbovePx();
         }
-        ((com.termux.app.assistant.AssistantPageView) view).setKeyboardRidePx(rides
-            ? com.termux.app.controlbar.PageKeyboardRide.cutPx(
-                wall.laidOutPageBottomInsetPx(com.termux.app.page.PageKind.ASSISTANT),
-                mControlBarLayout.drawnOutlineTopAbovePx())
-            : 0);
-    }
-
-    /** Writes the Assistant's room for the ride or the rest it stands for now; compared in the wall. */
-    private void writeAssistantRoom() {
-        if (mPaneWallController == null || mCrossingController == null || mCrossing.crossing()) return;
-        mPaneWallController.wall().setPageBottomInsetPx(com.termux.app.page.PageKind.ASSISTANT,
-            pageWallInsetPx(com.termux.app.page.PageKind.ASSISTANT));
+        @Override public int restWallInsetPx() {
+            return pageRestWallInsetPx(com.termux.app.page.PageKind.ASSISTANT);
+        }
+        @Override public boolean canWriteRoom() {
+            return mPaneWallController != null && mCrossingController != null && !mCrossing.crossing();
+        }
     }
 
     /** {@code kind}'s wall inset at its own rest, under the bar where it stands under one. */
@@ -42438,14 +42404,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void barMoved() {
             // The Assistant's foot stands on the bar's top wherever a layout put it.
-            applyAssistantKeyboardRide();
+            mAssistantRide.apply();
             // So does a grouped A–Z column's.
             placeAzColumnOverBar();
         }
 
         @Override public void barRode() {
             // The Assistant's foot stands on the bar's drawn top on the same frame.
-            applyAssistantKeyboardRide();
+            mAssistantRide.apply();
             // The palette from the bar stands above it wherever it went (round 6).
             com.termux.app.terminal.TerminalCommandPaletteController palette =
                 mSheets.commandPaletteIfBuilt();
