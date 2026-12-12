@@ -8271,8 +8271,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int getEffectiveInAppKeyboardBlurRadius() {
         if (mPreferences == null || !wallpaperSampleable()) return 0;
-        return Math.max(0, terlKeyboardLook().blurDp(
-            mPreferences.getInAppKeyboardBlurRadius(stackLookPage())));
+        return Math.max(0, terlKeyboardLook().blurDp());
     }
 
     /**
@@ -8708,12 +8707,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.GlassStack.Spec inAppKeyboardGlassSpec(@NonNull ChromeSpec state,
             boolean capsule, float cornerRadiusPx,
             @Nullable com.termux.app.chrome.GlassBackdropCache.Band band) {
-        // While the keyboard's opacity still follows Global it renders the shared material, so its
-        // own background colour and opacity are ignored here exactly as in the unified path. An
-        // overlaying keyboard ignores them for the other reason (D3): it is opaque, and both say
-        // how much of the wallpaper shows through.
-        boolean normalized = isInAppKeyboardOpacityLinked()
-            || !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays(),
+        // An overlaying keyboard ignores its own background colour and opacity (D3): it is opaque,
+        // and both say how much of the wallpaper shows through.
+        boolean normalized = !KeyboardMaterialPolicy.opacityApplies(inAppKeyboardForm(), inAppKeyboardOverlays(),
                 inAppKeyboardOnHome(), inAppKeyboardOnDisplay());
         Integer schemeBackground = normalized ? null : resolveInAppKeyboardSchemeBackgroundColor();
         int blurRadiusDp = getEffectiveInAppKeyboardBlurRadius();
@@ -8730,7 +8726,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences, stackLookPage(), state.barAlpha, capsule ? cornerRadiusPx : 0f, mFancierGlassLook)
             .withBlur(blurRadiusDp)
             // The grain is the Keyboard Blur stop's (#498).
-            .withGrain(terlKeyboardLook().grainPercent(getInAppKeyboardGrainPercent()))
+            .withGrain(terlKeyboardLook().grainPercent())
             // The tint the Keyboard look wears.
             .withTintAlpha(inAppKeyboardGlassAlpha(state))
             // A card is a card: its fill and rim are never faded out by the stack alpha a
@@ -8742,9 +8738,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .withTintColor(schemeBackground == null ? null : withAlphaComponent(schemeBackground,
                 Math.round(255f * getInAppKeyboardBackgroundOpacityPercent() / 100f)))
             .withBand(band)
-            // Under Terl the keyboard mixes in Global's Tint colour (none for Auto).
-            .withTintStrengthIf(terlKeyboardLook().worn(),
-                terlKeyboardLook().tintAmountPercent(0))
+            // The keyboard mixes in Global's Tint colour (none for Auto).
+            .withTintStrength(terlKeyboardLook().tintAmountPercent())
             // The page's ground over the frame, as the bars and the dock draw it (#283).
             .withGround(true);
     }
@@ -8757,8 +8752,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * raising the keyboard's opacity brightened the speckle instead of thickening the background.
      */
     private float inAppKeyboardGlassAlpha(@NonNull ChromeSpec state) {
-        if (isInAppKeyboardOpacityLinked())
-            return state.barAlpha;
         return getInAppKeyboardBackgroundOpacityPercent() / 100f;
     }
 
@@ -8798,8 +8791,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private int getInAppKeyboardBackgroundOpacityPercent() {
         return mPreferences != null
-            ? terlKeyboardLook().opacityPercent(
-                mPreferences.getInAppKeyboardBackgroundOpacity(stackLookPage()))
+            ? terlKeyboardLook().opacityPercent()
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_BACKGROUND_OPACITY;
     }
 
@@ -8827,10 +8819,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #getInAppKeyboardBackgroundOpacityPercent()}, which is the tint's own colour intensity.
      */
     private int getInAppKeyboardBackdropOpacityPercent() {
-        return mPreferences != null
-            ? terlKeyboardLook().stackAlphaPercent(
-                com.termux.app.chrome.GlassStack.keyboardStackAlphaPercent(mPreferences, stackLookPage()))
-            : TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
+        // Terl fades the tint, not the stack.
+        return TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_BACKDROP_OPACITY;
     }
 
     /** Whether the keyboard on screen is the split one: the docked keyboard with its keys parted. */
@@ -8849,7 +8839,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard renders the shared material and the scheme keeps only its key colours.</p>
      */
     private boolean hasInAppKeyboardBackgroundOverride() {
-        return ChromePolicy.hasInAppKeyboardBackgroundOverride(isInAppKeyboardOpacityLinked(),
+        return ChromePolicy.hasInAppKeyboardBackgroundOverride(false,
             resolveInAppKeyboardSchemeBackgroundColor(),
             getInAppKeyboardBackgroundOpacityPercent(),
             mPreferences != null ? mPreferences.getAppBarOpacity(stackLookPage())
@@ -9162,13 +9152,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     rest.bottom, otherLook)) continue;
             int lookId = lookIdOf(other);
             int[] rows = new int[com.termux.app.chrome.ChromeInk.FACE_ROWS];
-            // Under Terl the keyboard wears one Look on every page: its own glass, as it is dressed.
-            float otherOpacity = terlKeyboardLook().worn()
-                ? getInAppKeyboardBackgroundOpacityPercent() / 100f
-                : mPreferences.getAppBarOpacity(lookId) / 100f;
-            int otherTint = terlKeyboardLook().worn()
-                ? inAppKeyboardGlassFactory().tintBase(terlKeyboardLook().tintAmountPercent(0))
-                : mChrome.glass().tintBase(mPreferences.getDockTintStrength(lookId));
+            // The keyboard wears one Look on every page: its own glass, as it is dressed.
+            float otherOpacity = getInAppKeyboardBackgroundOpacityPercent() / 100f;
+            int otherTint = inAppKeyboardGlassFactory().tintBase(terlKeyboardLook().tintAmountPercent());
             // The keyboard's glass shows the page's ground (#283): the arriving page's faces are
             // measured over its own, so the legends blend to what the landing measures there.
             int otherTone = com.termux.app.chrome.GlassGround.ON
@@ -9468,7 +9454,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mKeyboardFrost = new com.termux.app.chrome.KeyboardFrost(this, mGlass);
         }
         mKeyboardFrost.show(surfaceHost, mDisplayKeys.displayView(),
-            terlKeyboardLook().blurDp(mPreferences.getInAppKeyboardBlurRadius(stackLookPage())),
+            terlKeyboardLook().blurDp(),
             getResources().getDisplayMetrics().density, cornerPx);
     }
 
@@ -9784,12 +9770,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Under Terl the keyboard is raised (TerlGlass#isRaised): where no wallpaper still can be
         // made it has no picture to blur what is beneath (the Floating card over terminal text), so
         // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
-        if (terlKeyboardLook().worn() && !wallpaperStillPossible()) {
+        if (!wallpaperStillPossible()) {
             int percent = Math.round(spec.tintAlpha * 100f);
             // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
             // picture, not a Blur of 0 chosen, which alone keeps the fill as it is.
             int cover = com.termux.app.look.TerlGlass.fillWithoutLivePercent(true, false,
-                terlKeyboardLook().blurDp(spec.blurRadiusDp), percent);
+                terlKeyboardLook().blurDp(), percent);
             if (cover != percent) spec = spec.withTintAlpha(cover / 100f);
         }
         return buildInAppKeyboardGlass(spec, state, surfaceHost, keep);
@@ -9802,7 +9788,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.GlassSurfaceFactory inAppKeyboardGlassFactory() {
         com.termux.app.chrome.GlassSurfaceFactory glass = mChrome.glass();
-        if (mPreferences == null || !terlKeyboardLook().worn()) return glass;
+        if (mPreferences == null) return glass;
         return glass.withLook(com.termux.app.chrome.GlassLook.of(mPreferences.getSurfaceGlassTint(),
             mPreferences.getSurfaceGlassRim(),
             terlKeyboardLook().tintHue(mPreferences.getSurfaceGlassTintHue())));
@@ -15444,7 +15430,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * edit makes the kept legends stale; else the dock's ({@link #dockLegibilityLook}).
      */
     private int keyboardLegibilityLook(@NonNull com.termux.app.wall.PageRef page) {
-        if (mPreferences == null || !terlKeyboardLook().worn()) return dockLegibilityLook(page);
+        if (mPreferences == null) return dockLegibilityLook(page);
         com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
             terlKeyboardLook().surface(), terlLooks());
         int dress = com.termux.app.controlbar.ControlBarLegibility.look(
@@ -16266,11 +16252,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mInAppKeyboard.setKeyCorners(
             new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.KeyCorners() {
                 @Override public float radiusDp(float stored) {
-                    return terlKeyboardLook().keyCornerRadiusDp(stored);
+                    return terlKeyboardLook().keyCornerRadiusDp();
                 }
 
                 @Override public boolean worn() {
-                    return terlKeyboardLook().worn();
+                    return true;
                 }
             });
         // The effect was applied before the keyboard existed; it comes up in the deck look too.
@@ -18387,17 +18373,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether the keyboard's background opacity still follows Global. That is the question the old
-     * all-or-nothing "match all surfaces" switch was standing in for here: a keyboard on the shared
-     * value is the dock's material, and only a detached one paints its own.
-     */
-    private boolean isInAppKeyboardOpacityLinked() {
-        return mPreferences != null && terlKeyboardLook().opacityFollowsDock(
-            mPreferences.isSurfaceInheriting(TermuxAppSharedPreferences.SurfaceSlot.KEYBOARD,
-                TermuxAppSharedPreferences.SurfaceProperty.OPACITY, stackLookPage()));
-    }
-
-    /**
      * Terl's look model over the main preferences, built on first use; its changes (edit mode, an
      * outside write) re-dress the keyboard while the Terl desktop is on.
      */
@@ -18455,7 +18430,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.look.TerlKeyboardLook terlKeyboardLook() {
         if (mTerlKeyboardLook == null) {
             // Docked's one sheet: the keyboard in the stack wears the bar's Opacity and Blur.
-            mTerlKeyboardLook = new com.termux.app.look.TerlKeyboardLook(() -> true,
+            mTerlKeyboardLook = new com.termux.app.look.TerlKeyboardLook(
                 () -> com.termux.app.controlbar.DockedSheet.keyboardLook(isDockedForm(),
                     isKeyboardFloating()),
                 terlLooks());
