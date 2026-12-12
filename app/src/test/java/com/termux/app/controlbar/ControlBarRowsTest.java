@@ -307,4 +307,20 @@ public class ControlBarRowsTest {
         assertEquals(2, rows.withToolsOnly(ControlBarTool.NEW_TERMINAL).shownNumber());
         assertEquals(2, rows.withToolFirst(ControlBarTool.NEW_TERMINAL).shownNumber());
     }
+
+    /** A window's tab reads the name the user gave it, else its number among the Workspace's windows. */
+    @Test public void aWindowsLabelIsItsNameOrItsNumber() {
+        java.util.List<ControlBarFront.Window> panes = java.util.Arrays.asList(
+            new ControlBarFront.Window(1, WindowKind.SHELL, "nvim"), new ControlBarFront.Window(2, WindowKind.SHELL, "htop"),
+            new ControlBarFront.Window(3, WindowKind.SHELL, "logs"));
+        ControlBarRows bays = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, panes, 1)
+            .withBays(java.util.Arrays.asList(
+                new com.termux.app.tiling.Bays.Shape(new long[] {1, 2}, new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.55f, 1),
+                new com.termux.app.tiling.Bays.Shape(new long[] {3}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 3, new float[0], "web"))));
+        org.junit.Assert.assertEquals("unnamed: its number, not its pane's name", "1", bays.marks.get(0).label);
+        org.junit.Assert.assertEquals("web", bays.marks.get(1).label);
+        ControlBarRows loose = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, panes, 1));
+        org.junit.Assert.assertEquals("a mark per pane, numbered", "3", loose.marks.get(2).label);
+        org.junit.Assert.assertNull("Home's pages have none", ControlBarRows.of(ControlBarFront.home(2, 0)).marks.get(0).label);
+    }
 }

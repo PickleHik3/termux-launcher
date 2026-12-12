@@ -31,8 +31,11 @@ final class DockMediaLayout {
     static final float LEAST_BUTTON_DP = 22f;
     /** The progress line's thickness, dp. */
     static final float PROGRESS_DP = 2f;
-    /** The largest share of the item's width the cover takes beside the words. */
+    /** The share of the item's width the cover may always take beside the words. */
     static final float COVER_SHARE = 0.45f;
+    /** The room the title keeps beside a cover, and the title with the three buttons, dp. */
+    static final float LEAST_TITLE_DP = 64f;
+    static final float LEAST_CARD_DP = 3f * LEAST_BUTTON_DP + 5f * GAP_DP;
 
     @NonNull final RectF cover = new RectF();
     @NonNull final RectF title = new RectF();
@@ -92,7 +95,10 @@ final class DockMediaLayout {
             case MEDIA_COVER_TITLE:
             case MEDIA_CARD:
             case MEDIA_FULL: {
-                float side = Math.max(0f, Math.min(cell.height() - 2f * pad, cell.width() * COVER_SHARE));
+                // The cover stands as tall as the item wherever the words keep their least room.
+                float kept = (form == DockItemForm.Form.MEDIA_COVER_TITLE ? LEAST_TITLE_DP : LEAST_CARD_DP) * density;
+                float side = Math.max(0f, Math.min(cell.height() - 2f * pad,
+                    Math.max(cell.width() * COVER_SHARE, cell.width() - 2f * pad - gap - kept)));
                 cover.set(cell.left + pad, cell.centerY() - side / 2f, cell.left + pad + side,
                     cell.centerY() + side / 2f);
                 float left = cover.right + gap;

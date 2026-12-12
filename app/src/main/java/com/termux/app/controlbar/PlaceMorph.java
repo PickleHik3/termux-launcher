@@ -129,8 +129,8 @@ public final class PlaceMorph {
 
     /**
      * A Workspace's window pips on {@code strip} (a row's), as {@link #pagesPill}: the track behind
-     * the first {@code count} pips and the lit pip's disc ({@link WindowPips#disc}). False with no
-     * pips or none lit.
+     * the first {@code count} pips and the lit window's fill ({@link WindowPips#lit}). False with no
+     * pips, none lit, or cards, which wear no fill.
      */
     public static boolean windowPill(@NonNull MarkStrip strip, int count, float stripStart, float bandFrom,
                                      float bandTo, int lit, float density, @NonNull float[] track,
@@ -141,7 +141,9 @@ public final class PlaceMorph {
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         PageSegments.track(stripStart + strip.cellStart(0), stripStart + strip.cellEnd(n - 1), top, height,
             track);
-        WindowPips.disc(stripStart + strip.cellStart(lit), stripStart + strip.cellEnd(lit), top, height,
+        // Cards wear no accent plate: there is no thumb to move.
+        if (WindowPips.form(strip.cellWidth(), bandTo - bandFrom, density) == WindowPips.Form.CARD) return false;
+        WindowPips.lit(stripStart + strip.cellStart(lit), stripStart + strip.cellEnd(lit), top, height,
             density, thumb);
         return true;
     }

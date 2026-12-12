@@ -97,7 +97,7 @@ public class DockSizedItemsRenderTest {
     /** Each item knows its width in shipped keys and the lines it stands in, which pick its form. */
     @Test public void anItemCarriesItsGridSize() {
         StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
-        assertEquals(4, cell.cells);
+        assertEquals("its width in dp, less the row's edges", 164f, cell.widthDp, 12f);
         assertEquals(2, cell.lines);
         assertTrue("two lines stand taller than one", cell.rect.height() > show(DockBlock.CPU, 1, 1).rect.height() * 1.5f);
     }
@@ -362,11 +362,15 @@ public class DockSizedItemsRenderTest {
         view.setDockNotes(notes());
         StatusItemCells.Cell cell = show(DockBlock.NOTIFICATIONS, 5, 3);
         org.junit.Assert.assertNotNull(cell);
-        float third = cell.rect.height() / 3f;
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 2.5f);
+        // The list's rows are tight and start at the top: the first and the third by their own height.
+        float row = DockNotesLayout.ROW_DP * activity.getResources().getDisplayMetrics().density;
+        float rows = (float) Math.floor((cell.rect.height() - 2f * DockNotesLayout.PAD_DP
+            * activity.getResources().getDisplayMetrics().density) / row);
+        float top = cell.rect.top + (cell.rect.height() - rows * row) / 2f;
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 0.5f);
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 2.5f);
         view.setDockNotes(DockNotes.EMPTY);
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 0.5f);
         assertEquals(java.util.Arrays.asList("k1", "k3", "null"), opened);
     }
 
@@ -492,5 +496,34 @@ public class DockSizedItemsRenderTest {
         try (FileOutputStream stream = new FileOutputStream(new File(dir, "clock.png"))) {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
         }
+    }
+
+    /** While nothing plays Now playing draws nothing in the Dock; the Layout board keeps its note, so the item can be found. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void anIdleNowPlayingShowsItsNoteOnlyOnTheBoard() {
+        view.setInks(0xFFFFFFFF, 0xFF4488FF);
+        view.setReadingGlyphs(new ReadingGlyphs());
+        for (int[] size : new int[][] {{2, 1}, {5, 1}, {4, 2}}) {
+            view.setStaged(false, null);
+            assertEquals(size[0] + "x" + size[1] + " in the Dock", 0, inked(show(DockBlock.MEDIA, size[0], size[1])));
+            view.setStaged(true, ControlBarRows.of(ControlBarFront.home(3, 0)));
+            assertTrue(size[0] + "x" + size[1] + " on the board", inked(show(DockBlock.MEDIA, size[0], size[1])) > 0);
+        }
+        view.setStaged(false, null);
+    }
+
+    /** How many pixels the view draws inside {@code cell} on a clear ground. */
+    private int inked(StatusItemCells.Cell cell) {
+        org.junit.Assert.assertNotNull(cell);
+        Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(shot));
+        int count = 0;
+        // Inside the cell's edges: the row's own plate is not the item's drawing.
+        for (int y = Math.round(cell.rect.top) + 6; y < Math.round(cell.rect.bottom) - 6; y++) {
+            for (int x = Math.round(cell.rect.left) + 6; x < Math.round(cell.rect.right) - 6; x++) {
+                if ((shot.getPixel(x, y) & 0xFFFFFF) > 0xD0D0D0 && android.graphics.Color.alpha(shot.getPixel(x, y)) > 40) count++;
+            }
+        }
+        return count;
     }
 }

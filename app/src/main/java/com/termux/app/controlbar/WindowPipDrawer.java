@@ -18,6 +18,8 @@ import java.util.Map;
 /**
  * Draws a Workspace's window marks in the control bar on the Workspaces capsule's lit plate
  * ({@link WorkspaceCapsule}): a round pip per window (the code's bay) shown, from the rows' {@code pipFirst}.
+ * On one line with room a window is a tab: its pip, then its name or number; on a taller item a
+ * card, its miniature over those words ({@link WindowPips#form}).
  * A pip draws its window's split small ({@link ControlBarRows.Mark#picture}) with the pane in front
  * filled and the others as faint outlines; a window of one pane wears its app glyph instead. The
  * window holding the focused pane has its pip filled with the accent, its content in the ink that reads on it; the
@@ -84,22 +86,34 @@ final class WindowPipDrawer {
         int n = Math.min(strip.count(), rows.marks.size() - first);
         if (n <= 0) return;
         float density = mKit.density;
+        WindowPips.Form form = rail ? WindowPips.Form.PIP
+            : WindowPips.form(strip.cellWidth(), bandTo - bandFrom, density);
+        if (form == WindowPips.Form.CARD) {
+            drawCards(canvas, rows, strip, first, n, stripStart, bandFrom, bandTo, carried);
+            return;
+        }
         float height = PageSegments.heightPx(bandTo - bandFrom, density);
         float top = PageSegments.top((bandFrom + bandTo) / 2f, height);
         int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
         int onAccent = WindowPips.onAccent(mKit.accent);
+        boolean tab = form == WindowPips.Form.TAB;
         for (int i = 0; i < n; i++) {
             ControlBarRows.Mark mark = rows.marks.get(first + i);
             float start = stripStart + strip.cellStart(i);
             float end = stripStart + strip.cellEnd(i);
-            WindowPips.disc(start, end, top, height, density, mEdges);
+            // A tab's picture stands in a pip's square at its start; its words take the rest.
+            float pipEnd = tab ? Math.min(end, start + height) : end;
+            WindowPips.disc(start, pipEnd, top, height, density, mEdges);
             set(mDisc, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-            float scale = WindowPips.scale(end - start, height, density);
+            float scale = WindowPips.scale(pipEnd - start, height, density);
             boolean carriedHere = mark.target == carried;
             if ((mark.lit && chrome) || (carriedHere && !mark.lit)) {
                 mFill.setStyle(Paint.Style.FILL);
                 mFill.setColor(mark.lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.accent, 110));
-                canvas.drawOval(mDisc, mFill);
+                WindowPips.lit(start, end, top, height, density, mEdges);
+                set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
+                float r = Math.min(mScratch.width(), mScratch.height()) / 2f;
+                canvas.drawRoundRect(mScratch, r, r, mFill);
             }
             int ink = !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
@@ -107,11 +121,139 @@ final class WindowPipDrawer {
             if (picture == null || mark.tile < 0 || picture.alone()) {
                 mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
             } else {
-                drawMiniature(canvas, picture, mark.tile, scale, ink);
+                WindowPips.miniatureBox(mDisc.centerX(), mDisc.centerY(), scale, density, mBox);
+                drawMiniature(canvas, picture, mark.tile, scale, ink, ink);
+            }
+            if (tab && mark.label != null) {
+                float left = mDisc.right + LABEL_GAP_DP * density;
+                drawLabel(canvas, i, mark.label, left, end - LABEL_END_DP * density, top + height / 2f, ink,
+                    Paint.Align.LEFT);
             }
             if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
+    }
+
+    /** Between a tab's picture and its words, and after the words, dp. */
+    private static final float LABEL_GAP_DP = 2f;
+    private static final float LABEL_END_DP = 8f;
+    /** Around a card's miniature and between it and its words, dp. */
+    private static final float CARD_PAD_DP = 5f;
+    /** A card's miniature is never taller than this, dp. */
+    private static final float CARD_MOST_PICTURE_DP = 54f;
+    /** A card's outlines and tile gaps grow with its miniature only this far. */
+    private static final float CARD_MOST_LINE_SCALE = 1.6f;
+
+    /**
+     * Two lines and taller: each window as its miniature with its name or number under it. The
+     * window in front has its focused pane filled with the accent and its words in the full ink;
+     * a window of one pane is a frame around its app glyph.
+     */
+    private void drawCards(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
+                           int first, int n, float stripStart, float bandFrom, float bandTo, long carried) {
+        float density = mKit.density;
+        float pad = CARD_PAD_DP * density;
+        float size = mKit.sp(BarType.READING_SP) * 0.8f;
+        Paint text = mKit.text;
+        float was = text.getTextSize();
+        text.setTextSize(size);
+        text.getFontMetrics(mMetrics);
+        text.setTextSize(was);
+        float words = mMetrics.descent - mMetrics.ascent;
+        float cell = strip.cellWidth();
+        float boxHeight = Math.min(CARD_MOST_PICTURE_DP * density, bandTo - bandFrom - 2f * pad - words - pad);
+        float boxWidth = Math.min(cell - 2f * pad, boxHeight * WindowPips.MINIATURE_WIDTH_DP / WindowPips.MINIATURE_HEIGHT_DP);
+        boxHeight = Math.min(boxHeight, boxWidth * WindowPips.MINIATURE_HEIGHT_DP / WindowPips.MINIATURE_WIDTH_DP);
+        if (boxHeight <= 0f) return;
+        float scale = boxHeight / (WindowPips.MINIATURE_HEIGHT_DP * density);
+        float top = (bandFrom + bandTo) / 2f - (boxHeight + pad + words) / 2f;
+        int idle = ColorUtils.setAlphaComponent(mKit.ink, Math.round(255f * PageSegments.IDLE_INK));
+        for (int i = 0; i < n; i++) {
+            ControlBarRows.Mark mark = rows.marks.get(first + i);
+            float cx = stripStart + strip.cellCentre(i);
+            int ink = mark.lit ? mKit.ink : idle;
+            if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
+            int own = mark.lit || mark.target == carried ? mKit.accent : ink;
+            mBox[0] = cx - boxWidth / 2f;
+            mBox[1] = top;
+            mBox[2] = cx + boxWidth / 2f;
+            mBox[3] = top + boxHeight;
+            mDisc.set(mBox[0], mBox[1], mBox[2], mBox[3]);
+            TileMiniature picture = mark.picture;
+            if (picture == null || mark.tile < 0 || picture.alone()) {
+                // One pane: its frame, lit when in front, around the app's glyph.
+                float stroke = WindowPips.OUTLINE_DP * density * Math.min(scale, CARD_MOST_LINE_SCALE);
+                float corner = WindowPips.TILE_CORNER_DP * density * scale;
+                mFill.setStyle(mark.lit ? Paint.Style.FILL : Paint.Style.STROKE);
+                mFill.setStrokeWidth(stroke);
+                mFill.setColor(mark.lit ? own : ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * WindowPips.OUTLINE_INK)));
+                mScratch.set(mDisc.left + stroke / 2f, mDisc.top + stroke / 2f, mDisc.right - stroke / 2f, mDisc.bottom - stroke / 2f);
+                canvas.drawRoundRect(mScratch, corner, corner, mFill);
+                mFill.setStyle(Paint.Style.FILL);
+                mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
+                    mark.lit ? WindowPips.onAccent(mKit.accent) : ink);
+            } else {
+                drawMiniature(canvas, picture, mark.tile, Math.min(scale, CARD_MOST_LINE_SCALE), ink, own);
+            }
+            if (mark.label != null) {
+                drawLabel(canvas, i, mark.label, cx - cell / 2f + pad / 2f, cx + cell / 2f - pad / 2f,
+                    top + boxHeight + pad + words / 2f, ink, Paint.Align.CENTER);
+            }
+            if (WindowMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, 1f);
+        }
+        mFill.setStyle(Paint.Style.FILL);
+    }
+
+    @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
+    /** Each shown window's words as last cut to their room, so a draw cuts none. */
+    @NonNull private String[] mLabelFrom = new String[0];
+    @NonNull private String[] mLabelShown = new String[0];
+    @NonNull private float[] mLabelRoom = new float[0];
+
+    /**
+     * Window {@code slot}'s name or number between {@code from} and {@code to}, centred on
+     * {@code centreY}: cut with an ellipsis where it does not fit, left out where even that does not.
+     */
+    private void drawLabel(@NonNull Canvas canvas, int slot, @NonNull String label, float from, float to,
+                           float centreY, int ink, @NonNull Paint.Align align) {
+        float room = to - from;
+        if (room <= 0f) return;
+        Paint text = mKit.text;
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        Paint.Align was = text.getTextAlign();
+        android.graphics.Typeface face = text.getTypeface();
+        text.setTypeface(mKit.labelFace);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.8f);
+        if (slot >= mLabelFrom.length) {
+            int grown = Math.max(slot + 1, mLabelFrom.length * 2);
+            mLabelFrom = java.util.Arrays.copyOf(mLabelFrom, grown);
+            mLabelShown = java.util.Arrays.copyOf(mLabelShown, grown);
+            mLabelRoom = java.util.Arrays.copyOf(mLabelRoom, grown);
+        }
+        if (!label.equals(mLabelFrom[slot]) || mLabelRoom[slot] != room) {
+            mLabelFrom[slot] = label;
+            mLabelRoom[slot] = room;
+            String shown = label;
+            if (text.measureText(label) > room) {
+                String ellipsis = "\u2026";
+                int kept = text.breakText(label, true, Math.max(0f, room - text.measureText(ellipsis)), null);
+                shown = kept <= 0 ? "" : label.substring(0, kept).trim() + ellipsis;
+            }
+            mLabelShown[slot] = shown;
+        }
+        String shown = mLabelShown[slot];
+        if (!shown.isEmpty()) {
+            text.setColor(ink);
+            text.setTextAlign(align);
+            text.getFontMetrics(mMetrics);
+            float x = align == Paint.Align.CENTER ? (from + to) / 2f : from;
+            canvas.drawText(shown, x, centreY - (mMetrics.ascent + mMetrics.descent) / 2f, text);
+        }
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setColor(colour);
+        text.setTextAlign(was);
     }
 
     /**
@@ -145,14 +287,13 @@ final class WindowPipDrawer {
     }
 
     /**
-     * The tiling small on the pip's disc: its own tile filled in {@code ink}, the others outlined
+     * The tiling in the box {@code mBox} holds: its own tile filled in {@code ownInk}, the others outlined
      * at {@link WindowPips#OUTLINE_INK} of it; past {@link TileMiniature#MOST_OUTLINED} tiles, the
      * tiling's frame outlined and its own tile filled at its place.
      */
     private void drawMiniature(@NonNull Canvas canvas, @NonNull TileMiniature tiles, int own, float scale,
-                               int ink) {
+                               int ink, int ownInk) {
         float density = mKit.density;
-        WindowPips.miniatureBox(mDisc.centerX(), mDisc.centerY(), scale, density, mBox);
         float gap = WindowPips.TILE_GAP_DP * density * scale;
         float corner = WindowPips.TILE_CORNER_DP * density * scale;
         float stroke = WindowPips.OUTLINE_DP * density * scale;
@@ -177,7 +318,7 @@ final class WindowPipDrawer {
                 WindowPips.LEAST_TILE_DP * density * scale, mTile);
         }
         mFill.setStyle(Paint.Style.FILL);
-        mFill.setColor(ink);
+        mFill.setColor(ownInk);
         mScratch.set(mTile[0], mTile[1], mTile[2], mTile[3]);
         float r = Math.min(corner, Math.min(mScratch.width(), mScratch.height()) / 2f);
         canvas.drawRoundRect(mScratch, r, r, mFill);

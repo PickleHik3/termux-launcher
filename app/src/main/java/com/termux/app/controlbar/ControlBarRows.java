@@ -97,6 +97,11 @@ public final class ControlBarRows {
         public final int bay;
         /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
         @NonNull public final WindowStateMark state;
+        /**
+         * What the mark's tab reads beside its picture: the name the user gave the window, else its
+         * number among the Workspace's windows ("1", "2", …); null for a Home page's dot.
+         */
+        @Nullable public final String label;
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name) {
             this(target, kind, lit, name, false);
@@ -117,6 +122,13 @@ public final class ControlBarRows {
 
         Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim,
              @Nullable TileMiniature picture, int tile, @NonNull WindowStateMark state, int bay) {
+            this(target, kind, lit, name, dim, picture, tile, state, bay, null);
+        }
+
+        Mark(long target, @Nullable WindowKind kind, boolean lit, @Nullable String name, boolean dim,
+             @Nullable TileMiniature picture, int tile, @NonNull WindowStateMark state, int bay,
+             @Nullable String label) {
+            this.label = label;
             this.bay = bay;
             this.picture = picture;
             this.target = target;
@@ -139,7 +151,8 @@ public final class ControlBarRows {
             Mark that = (Mark) other;
             return target == that.target && kind == that.kind && lit == that.lit
                 && Objects.equals(name, that.name) && dim == that.dim && tile == that.tile
-                && state == that.state && Objects.equals(picture, that.picture) && bay == that.bay;
+                && state == that.state && Objects.equals(picture, that.picture) && bay == that.bay
+                && Objects.equals(label, that.label);
         }
 
         @Override
@@ -290,9 +303,10 @@ public final class ControlBarRows {
         WindowKind focusedKind = null;
         for (ControlBarFront.Window window : front.windows) if (window.id == front.focusedId) focusedKind = window.kind;
         if (front.bays.isEmpty()) {
+            // A Workspace without windows keeps a mark per pane, numbered in their order.
             for (ControlBarFront.Window window : front.windows) {
                 marks.add(new Mark(window.id, window.kind, window.id == front.focusedId, window.name, window.minimised,
-                    -1, window.state));
+                    null, -1, window.state, -1, String.valueOf(marks.size() + 1)));
             }
         } else {
             // A mark per window, the code's bay, left to right (the developer, 2026-12-12): each
@@ -320,7 +334,8 @@ public final class ControlBarRows {
                 if (picture.alone()) picture = null;
                 // The window's own name when the user gave it one, else its pane's (for the spoken label).
                 marks.add(new Mark(target, window.kind, lit, shape.name != null ? shape.name : window.name, false,
-                    picture, picture == null ? -1 : picture.tileOf(target), state, b));
+                    picture, picture == null ? -1 : picture.tileOf(target), state, b,
+                    shape.name != null && !shape.name.trim().isEmpty() ? shape.name.trim() : String.valueOf(b + 1)));
             }
         }
         // With no window focused the first one's tools stand, as focus falls there.

@@ -31,6 +31,8 @@ a bay, and a **pane** is one shell or app inside a window.
 - Label: B1, B2… was picked. "Bay" then became "window" in user words, so the label follows: see
   open question 1.
 - The "Home and workspaces" item (the place chip) is always its vertical variant, at every size.
+  Amended the same day (dock-item-sizes-and-forms-2026-12-12): it still turns up and down at every
+  size, and a one-line item with room for words also names the place in front beside a rail of dots.
 
 ## Overview
 
@@ -76,7 +78,8 @@ a bay, and a **pane** is one shell or app inside a window.
 
 ## Open questions
 
-1. **Labels.** Windows were to be B1, B2…, and the plan also had Workspaces as W1, W2… With
+1. **Labels.** Answered 2026-12-12 (dock-item-sizes-and-forms): a window reads the name the user
+   gave it, else its number, 1, 2, 3 in the Dock row. The question as it stood: Windows were to be B1, B2…, and the plan also had Workspaces as W1, W2… With
    "window" the user word, W reads as both. My recommendation:
    - windows numbered 1, 2, 3 in the Dock row, since the row is already the windows of one
      Workspace;

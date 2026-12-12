@@ -258,20 +258,23 @@ public class ControlBarViewTest {
 
     /**
      * Developer decision, pong round 4: a sideways swipe on the marks' row goes one window along
-     * from the focused one (window 1 here), through the bar's real touch path; a tap there does
-     * nothing, and a slide up from it raises nothing (the Switcher lives on the four-arrow button).
+     * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
+     * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
+     * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
+     * stays inside a tab: it reaches no other window's, and still steps one along.
      */
     @Test public void aSidewaysSwipeOnTheMarksRowGoesOneWindowAlong() {
-        float free = markX(2) + 60f;
-        swipe(free, 26f, free + 60f, 28f);
+        android.graphics.Rect tab = view.markCell(2);
+        float from = tab.left + 3f;
+        float to = tab.right - 3f;
+        assertTrue("a tab is wide enough to swipe inside", to - from > 24f);
+        swipe(from, 26f, to, 28f);
         assertEquals("right: the next window", Arrays.asList("mark 1"), heard);
         heard.clear();
-        swipe(free, 26f, free - 60f, 24f);
+        swipe(to, 26f, from, 24f);
         assertEquals("left of the first: nothing", Collections.emptyList(), heard);
-        tap(free, 26f);
-        assertEquals("a tap there does nothing", Collections.emptyList(), heard);
         view.setListEnabled(true);
-        swipe(free, 40f, free, -60f);
+        swipe(from, 40f, from, -60f);
         assertEquals(Collections.emptyList(), heard);
     }
 

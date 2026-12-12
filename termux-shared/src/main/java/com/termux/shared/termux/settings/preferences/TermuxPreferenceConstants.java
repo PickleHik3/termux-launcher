@@ -1743,11 +1743,12 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERL_DOCK_CLOCK_FACE = "terl_dock_clock_face";
         public static final String DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE = "slab";
         /**
-         * Every face the Dock's clock can wear, in the clock card's order: the Clock widget's two,
-         * then the bar styles' values ({@code TOP_PANE_CLOCK_STYLE_*}, declared further down).
+         * Every face the Dock's clock can wear, in the clock card's order: the Clock widget's dial,
+         * then the bar styles' values ({@code TOP_PANE_CLOCK_STYLE_*}, declared further down) that
+         * read at the Dock's sizes. Numerals and Tape do not, and a stored one wears the default.
          */
         public static final java.util.List<String> TERL_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
-            java.util.Arrays.asList("analog", "numerals", "slab", "flip", "lcd", "led", "tape", "minimal"));
+            java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
         public static final String TERL_WORKSPACES_PLACE_BELOW = "below";
         public static final String TERL_WORKSPACES_PLACE_BESIDE = "beside";
         public static final String DEFAULT_VALUE_TERL_WORKSPACES_PLACE = TERL_WORKSPACES_PLACE_BELOW;

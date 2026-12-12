@@ -47,20 +47,31 @@ public class DockNotesLayoutTest {
         assertTrue("wider shows more apps", wider.icons.size() > l.icons.size());
     }
 
-    @Test public void theNewestTakeALineEach() {
+    /** The row starts at the item's start, so spare width shows more apps and no air before them. */
+    @Test public void theRowStartsAtTheItemsStart() {
+        DockNotesLayout l = new DockNotesLayout();
+        l.place(Form.NOTE_APPS, cell(6, 1), DENSITY, 2, 2);
+        assertEquals(DockNotesLayout.EDGE_DP * DENSITY, l.icons.get(0).left, 0.01f);
+    }
+
+    /** The list's rows are tight and not tied to the Dock's lines: two lines hold four, three hold six. */
+    @Test public void theListHoldsAsManyRowsAsItIsTall() {
         DockNotesLayout two = new DockNotesLayout();
-        two.place(Form.NOTE_TWO, cell(4, 2), DENSITY, 3, 5);
-        assertEquals(2, two.lines.size());
+        two.place(Form.NOTE_LIST, cell(4, 2), DENSITY, 3, 9);
+        assertEquals(3, two.lines.size());
         assertEquals(0, two.lineAt(10f, two.lines.get(0).centerY()));
         assertEquals(1, two.lineAt(10f, two.lines.get(1).centerY()));
+        assertEquals(DockNotesLayout.ROW_DP * DENSITY, two.lines.get(0).height(), 0.01f);
         DockNotesLayout three = new DockNotesLayout();
-        three.place(Form.NOTE_THREE, cell(5, 3), DENSITY, 3, 5);
-        assertEquals(3, three.lines.size());
-        DockNotesLayout one = new DockNotesLayout();
-        one.place(Form.NOTE_THREE, cell(5, 3), DENSITY, 1, 1);
-        assertEquals("only what waits", 1, one.lines.size());
-        assertEquals(-1, one.lineAt(10f, cell(5, 3).bottom - 1f));
+        three.place(Form.NOTE_LIST, cell(5, 3), DENSITY, 3, 9);
+        assertEquals(5, three.lines.size());
+        for (RectF line : three.lines) assertTrue(cell(5, 3).contains(line));
         for (RectF words : three.lineWords) assertTrue(words.left > three.lineIcons.get(0).right);
+        DockNotesLayout one = new DockNotesLayout();
+        one.place(Form.NOTE_LIST, cell(5, 3), DENSITY, 1, 1);
+        assertEquals("only what waits", 1, one.lines.size());
+        assertEquals("from the top", three.lines.get(0).top, one.lines.get(0).top, 0.01f);
+        assertEquals(-1, one.lineAt(10f, cell(5, 3).bottom - 1f));
     }
 
     @Test public void nothingWaitingPlacesNothing() {

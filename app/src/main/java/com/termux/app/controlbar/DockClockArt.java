@@ -75,9 +75,22 @@ final class DockClockArt {
 
     /** The face's key as {@code dock.clock_face} stores it; an unknown key keeps the default. */
     void setFace(@Nullable String key) {
-        ClockFace face = ClockFace.fromKey(key);
+        // Only the faces the Dock offers: a key it no longer does (Numerals, Tape) wears the default.
+        ClockFace face = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+            .TERL_DOCK_CLOCK_FACES.contains(key) ? ClockFace.fromKey(key) : null;
         mFace = face == null ? ClockWidgetSettings.FALLBACK_FACE : face;
     }
+
+    /**
+     * The face's box, its width over its height: the dial is round, the written faces are a line
+     * of digits. The Dock gives the face a box of this shape so it scales as one piece.
+     */
+    float widthOverHeight() {
+        return mFace == ClockFace.ANALOG ? 1f : DIGITS_WIDTH_OVER_HEIGHT;
+    }
+
+    /** A written face's box: wide enough for "12:34" at the height its digits stand. */
+    private static final float DIGITS_WIDTH_OVER_HEIGHT = 2.4f;
 
     @NonNull
     ClockFace face() {

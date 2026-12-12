@@ -104,7 +104,11 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private boolean mRichHardware;
     private boolean mCardWanted;
 
+    /** For the battery's time until full and its words. */
+    @NonNull private final Context mContext;
+
     public ReadingSlot(@NonNull Context context, @NonNull Host host, @NonNull Sink sink) {
+        mContext = context.getApplicationContext() == null ? context : context.getApplicationContext();
         mHost = host;
         mSink = sink;
         mBattery = new BatteryChipController(context, state -> {
@@ -277,6 +281,26 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private void details(@NonNull BatteryChipState state) {
         mDetails.onBattery(state.percent(), state.temperatureTenths(), state.charging(),
             state.kind() == BatteryChipState.Kind.FULL);
+        mDetails.batteryUntilFull = untilFull(state);
+    }
+
+    /** "Full in 1 h 20 min" while the battery charges and the phone says how long; empty otherwise. */
+    @NonNull
+    private String untilFull(@NonNull BatteryChipState state) {
+        if (!state.charging() || state.kind() == BatteryChipState.Kind.FULL
+                || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return "";
+        long ms;
+        try {
+            android.os.BatteryManager manager = mContext.getSystemService(android.os.BatteryManager.class);
+            ms = manager == null ? -1L : manager.computeChargeTimeRemaining();
+        } catch (RuntimeException e) {
+            ms = -1L;
+        }
+        if (ms <= 0L) return "";
+        long minutes = Math.max(1L, Math.round(ms / 60000.0));
+        return minutes >= 60L
+            ? mContext.getString(com.termux.R.string.dock_battery_full_in_hours, minutes / 60L, minutes % 60L)
+            : mContext.getString(com.termux.R.string.dock_battery_full_in_minutes, minutes);
     }
 
     // ---- sources ---------------------------------------------------------------------------------

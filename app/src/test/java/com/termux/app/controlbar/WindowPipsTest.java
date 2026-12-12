@@ -96,4 +96,37 @@ public class WindowPipsTest {
         org.junit.Assert.assertEquals("one pip at least", 1, tight.shown);
         org.junit.Assert.assertEquals(4, tight.first);
     }
+
+    /** A window is a pip where it is tight, a tab on one line with room, a card on a taller item. */
+    @Test public void aWindowsFormFollowsItsRoom() {
+        float d = 2f;
+        org.junit.Assert.assertEquals(WindowPips.Form.PIP, WindowPips.form(26f * d, 44f * d, d));
+        org.junit.Assert.assertEquals(WindowPips.Form.TAB, WindowPips.form(WindowPips.TAB_LEAST_DP * d, 44f * d, d));
+        org.junit.Assert.assertEquals(WindowPips.Form.CARD, WindowPips.form(WindowPips.CARD_LEAST_DP * d, 88f * d, d));
+        org.junit.Assert.assertEquals("too narrow for a card", WindowPips.Form.PIP, WindowPips.form(30f * d, 88f * d, d));
+    }
+
+    /** The windows share the item's spare width, a tab each at most, never under their least cell. */
+    @Test public void theWindowsTakeTheSpareWidth() {
+        float d = 2f;
+        float least = WindowPips.leastCellPx(44f * d, d);
+        org.junit.Assert.assertEquals("three share 300", (300f - 2f * 4f) / 3f,
+            WindowPips.spreadCellPx(3, 300f, 4f, least, 44f * d, d), 0.01f);
+        org.junit.Assert.assertEquals("a tab at most", WindowPips.TAB_MOST_DP * d,
+            WindowPips.spreadCellPx(2, 2000f, 4f, least, 44f * d, d), 0.01f);
+        org.junit.Assert.assertEquals("never under the least", least,
+            WindowPips.spreadCellPx(9, 100f, 4f, least, 44f * d, d), 0.01f);
+        org.junit.Assert.assertEquals("a card at most on a taller item", WindowPips.CARD_MOST_DP * d,
+            WindowPips.spreadCellPx(1, 2000f, 4f, WindowPips.leastCellPx(88f * d, d), 88f * d, d), 0.01f);
+    }
+
+    /** The accent fill is the pip's disc, and the whole tab once the cell is a tab: the drawer's and the move's one answer. */
+    @Test public void theLitFillIsTheDiscOrTheWholeTab() {
+        float d = 2f;
+        float[] out = new float[4];
+        WindowPips.lit(0f, 26f * d, 0f, 26f * d, d, out);
+        org.junit.Assert.assertEquals("a disc", out[2] - out[0], out[3] - out[1], 0.01f);
+        WindowPips.lit(0f, 90f * d, 0f, 26f * d, d, out);
+        org.junit.Assert.assertTrue("the tab", out[2] - out[0] > 2f * (out[3] - out[1]));
+    }
 }

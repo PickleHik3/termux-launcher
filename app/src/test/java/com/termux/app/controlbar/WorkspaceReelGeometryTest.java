@@ -16,14 +16,21 @@ public class WorkspaceReelGeometryTest {
 
     @Test
     public void shapeFollowsTheBlocksCellsAndLines() {
-        assertEquals(WorkspaceReelGeometry.Shape.SQUARE, WorkspaceReelGeometry.shapeOf(1, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(2, 1));
-        assertEquals("no flat row: Workspaces stand one under another", WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(5, 1));
-        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(4, 2));
-        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(1, 3));
-        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(3, 4));
-        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(1, 2));
-        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(3, 2));
+        assertEquals(WorkspaceReelGeometry.Shape.SQUARE, WorkspaceReelGeometry.shapeOf(41f, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.WIDE, WorkspaceReelGeometry.shapeOf(82f, 1));
+        assertEquals("with room for words the place in front is named", WorkspaceReelGeometry.Shape.NAME, WorkspaceReelGeometry.shapeOf(110f, 1));
+        assertEquals(WorkspaceReelGeometry.Shape.NAME, WorkspaceReelGeometry.shapeOf(400f, 1));
+        assertTrue("the named reel turns up and down too", WorkspaceReelGeometry.vertical(WorkspaceReelGeometry.Shape.NAME, false));
+        assertEquals("at rest a line shows no neighbour", 0f, WorkspaceReelGeometry.neighbourShare(2f), 0f);
+        assertEquals("in a turn it shows them", 1f, WorkspaceReelGeometry.neighbourShare(2.5f), 0f);
+        assertEquals(0.4f, WorkspaceReelGeometry.neighbourShare(1.9f), 1e-4f);
+        assertTrue(WorkspaceReelGeometry.oneLine(WorkspaceReelGeometry.Shape.SQUARE));
+        assertTrue(!WorkspaceReelGeometry.oneLine(WorkspaceReelGeometry.Shape.TALL));
+        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(164f, 2));
+        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(41f, 3));
+        assertEquals(WorkspaceReelGeometry.Shape.COLUMN, WorkspaceReelGeometry.shapeOf(123f, 4));
+        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(41f, 2));
+        assertEquals(WorkspaceReelGeometry.Shape.TALL, WorkspaceReelGeometry.shapeOf(123f, 2));
     }
 
     @Test

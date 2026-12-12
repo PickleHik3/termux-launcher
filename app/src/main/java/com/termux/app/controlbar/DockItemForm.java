@@ -5,10 +5,11 @@ import androidx.annotation.NonNull;
 import com.termux.app.controlbar.dock.DockBlock;
 
 /**
- * Which drawing a sized Dock item wears at its size (spec dock-items-by-size-2026-12-09, "Items by
- * size"): the richest form its cells and lines hold. Pure; the drawer only draws the answer.
- * Under the
- * Minimal status look a reading keeps its one-line drawing at every size.
+ * Which drawing a sized Dock item wears at its size (spec dock-item-sizes-and-forms-2026-12-12):
+ * each item ships a few named sizes, and an item wears the richest one whose least width it has.
+ * Widths are dp, not shares of the line: the same drawing needs the same room on every screen.
+ * Heights are lines, since the Dock's rows snap. Pure; the drawer only draws the answer, and the
+ * part of each drawing that takes spare width is the drawer's ({@code ReadingDrawer}).
  */
 final class DockItemForm {
 
@@ -57,61 +58,95 @@ final class DockItemForm {
         MEDIA_FULL,
         /** The notifications, two cells and wider: the waiting apps' icons, newest first, then "+n" for the rest. */
         NOTE_APPS,
-        /** The notifications, two lines and four cells: the two newest, one line each. */
-        NOTE_TWO,
-        /** The notifications, three lines and five cells: the three newest with sender and text. */
-        NOTE_THREE
+        /** The notifications, taller than a line and wide: the newest, one tight row each, as many as the item is tall. */
+        NOTE_LIST
     }
 
     private DockItemForm() {}
 
+    /** Narrower than this an item is one glyph wide: the Value size, the bell, the cover alone. */
+    static final float NARROW_DP = 60f;
+    /** From this width a reading on one line shows its history, and a tall one its History size. */
+    static final float READING_WIDE_DP = 140f;
+    /** From this width the weather, the clock and the notifications have room for words. */
+    static final float WORDS_DP = 150f;
+    /** From this width the clock at three lines names the next alarm under the date. */
+    static final float CLOCK_FULL_DP = 190f;
+    /** From this width Now playing has room for a title beside a button or a cover. */
+    static final float MEDIA_TITLE_DP = 110f;
+    /** From this width Now playing has room for its three buttons. */
+    static final float MEDIA_BUTTONS_DP = 190f;
+    /** From this width Now playing at three lines shows its progress line. */
+    static final float MEDIA_FULL_DP = 230f;
+
+    /**
+     * An item's width in dp: {@code units} of a line {@code lineDp} wide. The one conversion both
+     * the bar (which starts the samplers a form reads) and the view (which draws the form) use, so
+     * they agree on the form at every width.
+     */
+    static float widthDp(int units, float lineDp) {
+        return units * lineDp / com.termux.app.controlbar.dock.DockLayout.UNITS;
+    }
+
     /** Whether a {@code block} at this size draws the last minute's bars or a second fact, which need the sampler running. */
-    static boolean readsHistory(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
-        Form form = of(block, cells, lines, minimal);
+    static boolean readsHistory(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
+        // The battery's History is its level line and its own broadcast's heat: no sampler.
+        if (block == DockBlock.BATTERY) return false;
+        Form form = of(block, widthDp, lines, minimal);
         return form == Form.BARS_LINE || form == Form.READING_DETAIL;
     }
 
     /** Whether a {@code block} at this size shows a heat that only the hardware nodes give (the processor's). */
-    static boolean readsHardware(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
-        return block == DockBlock.CPU && of(block, cells, lines, minimal) == Form.READING_DETAIL;
+    static boolean readsHardware(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
+        return block == DockBlock.CPU && of(block, widthDp, lines, minimal) == Form.READING_DETAIL;
+    }
+
+    /** Whether a Notifications item at this size shows more than the bell, which needs the shade read. */
+    static boolean listsNotes(float widthDp, int lines) {
+        Form form = of(DockBlock.NOTIFICATIONS, widthDp, lines, false);
+        return form == Form.NOTE_APPS || form == Form.NOTE_LIST;
     }
 
     /**
-     * The form {@code block} wears {@code cells} wide and {@code lines} tall; {@code minimal} is the
-     * Minimal status look, whose readings look the same at every size.
+     * The form {@code block} wears {@code widthDp} wide and {@code lines} tall. {@code minimal} is
+     * the Minimal status look: its readings take the same sizes in their own quiet drawing, which
+     * the drawer picks.
      */
     @NonNull
-    static Form of(@NonNull DockBlock block, int cells, int lines, boolean minimal) {
-        cells = Math.max(1, cells);
+    static Form of(@NonNull DockBlock block, float widthDp, int lines, boolean minimal) {
         lines = Math.max(1, lines);
+        boolean narrow = widthDp < NARROW_DP;
         switch (block) {
             case WEATHER:
-                if (lines == 1) return cells >= 4 ? Form.WEATHER_LINE : Form.GLYPH_LINE;
-                if (cells == 1) return Form.STACK;
-                if (cells < 4) return Form.BIG_STACK;
-                return lines >= 3 && cells >= 5 ? Form.WEATHER_HOURS : Form.WEATHER_DETAIL;
+                if (lines == 1) return widthDp >= WORDS_DP ? Form.WEATHER_LINE : Form.GLYPH_LINE;
+                if (narrow) return Form.STACK;
+                if (widthDp < WORDS_DP) return Form.BIG_STACK;
+                return lines >= 3 ? Form.WEATHER_HOURS : Form.WEATHER_DETAIL;
             case CPU:
             case MEMORY:
             case GPU:
             case BATTERY:
-                if (minimal) return Form.GLYPH_LINE;
-                if (lines == 1) return cells >= 4 ? Form.BARS_LINE : cells >= 2 ? Form.METER_LINE : Form.GLYPH_LINE;
-                if (cells == 1) return Form.STACK;
-                return cells >= 5 ? Form.READING_DETAIL : Form.RING;
+                if (lines == 1) {
+                    return widthDp >= READING_WIDE_DP ? Form.BARS_LINE : narrow ? Form.GLYPH_LINE : Form.METER_LINE;
+                }
+                if (narrow) return Form.STACK;
+                return widthDp >= READING_WIDE_DP ? Form.READING_DETAIL : Form.RING;
             case CLOCK:
-                if (lines == 1) return cells >= 4 ? Form.CLOCK_DATE_LINE : Form.PLAIN;
-                if (lines >= 3 && cells >= 5) return Form.CLOCK_FULL;
-                return cells >= 4 ? Form.CLOCK_FACE_DATE : Form.CLOCK_FACE;
+                if (lines == 1) return widthDp >= WORDS_DP ? Form.CLOCK_DATE_LINE : Form.PLAIN;
+                if (widthDp < WORDS_DP) return Form.CLOCK_FACE;
+                return lines >= 3 && widthDp >= CLOCK_FULL_DP ? Form.CLOCK_FULL : Form.CLOCK_FACE_DATE;
             case NOTIFICATIONS:
-                if (lines == 1) return cells >= 2 ? Form.NOTE_APPS : Form.PLAIN;
-                if (cells == 1) return Form.STACK;
-                if (cells < 4) return Form.NOTE_APPS;
-                return lines >= 3 && cells >= 5 ? Form.NOTE_THREE : Form.NOTE_TWO;
+                if (lines == 1) return narrow ? Form.PLAIN : Form.NOTE_APPS;
+                if (narrow) return Form.STACK;
+                return widthDp < WORDS_DP ? Form.NOTE_APPS : Form.NOTE_LIST;
             case MEDIA:
-                if (lines == 1) return cells >= 5 ? Form.MEDIA_LINE_BUTTONS : cells >= 3 ? Form.MEDIA_LINE : Form.PLAIN;
-                if (cells < 3) return Form.MEDIA_COVER;
-                if (cells < 5) return Form.MEDIA_COVER_TITLE;
-                return lines >= 3 && cells >= 6 ? Form.MEDIA_FULL : Form.MEDIA_CARD;
+                if (lines == 1) {
+                    return widthDp >= MEDIA_BUTTONS_DP ? Form.MEDIA_LINE_BUTTONS
+                        : widthDp >= MEDIA_TITLE_DP ? Form.MEDIA_LINE : Form.PLAIN;
+                }
+                if (widthDp < MEDIA_TITLE_DP) return Form.MEDIA_COVER;
+                if (widthDp < MEDIA_BUTTONS_DP) return Form.MEDIA_COVER_TITLE;
+                return lines >= 3 && widthDp >= MEDIA_FULL_DP ? Form.MEDIA_FULL : Form.MEDIA_CARD;
             default:
                 return Form.PLAIN;
         }

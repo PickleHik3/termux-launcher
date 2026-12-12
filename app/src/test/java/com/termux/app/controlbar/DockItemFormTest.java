@@ -1,115 +1,135 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.DockItemForm.Form;
 import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockLayout;
 
 import org.junit.Test;
 
-/** The size table of spec dock-items-by-size-2026-12-09, one row per step where the form changes. */
+/**
+ * The sizes of spec dock-item-sizes-and-forms-2026-12-12: an item wears the richest form whose
+ * least width in dp it has, whatever share of the line that is.
+ */
 public class DockItemFormTest {
 
-    @Test public void weatherByCellsAndLines() {
-        assertEquals("one cell: glyph and temperature on one line", Form.GLYPH_LINE, DockItemForm.of(DockBlock.WEATHER, 1, 1, false));
-        assertEquals(Form.GLYPH_LINE, DockItemForm.of(DockBlock.WEATHER, 3, 1, false));
-        assertEquals(Form.WEATHER_LINE, DockItemForm.of(DockBlock.WEATHER, 4, 1, false));
-        assertEquals(Form.STACK, DockItemForm.of(DockBlock.WEATHER, 1, 2, false));
-        assertEquals(Form.BIG_STACK, DockItemForm.of(DockBlock.WEATHER, 2, 2, false));
-        assertEquals(Form.BIG_STACK, DockItemForm.of(DockBlock.WEATHER, 3, 3, false));
-        assertEquals(Form.WEATHER_DETAIL, DockItemForm.of(DockBlock.WEATHER, 4, 2, false));
-        assertEquals(Form.WEATHER_DETAIL, DockItemForm.of(DockBlock.WEATHER, 8, 2, false));
-        assertEquals(Form.WEATHER_DETAIL, DockItemForm.of(DockBlock.WEATHER, 4, 3, false));
-        assertEquals(Form.WEATHER_HOURS, DockItemForm.of(DockBlock.WEATHER, 5, 3, false));
-    }
+    private static final DockBlock[] READINGS = {DockBlock.CPU, DockBlock.MEMORY, DockBlock.GPU, DockBlock.BATTERY};
 
-    @Test public void readingsByCellsAndLines() {
-        for (DockBlock block : new DockBlock[] {DockBlock.CPU, DockBlock.MEMORY, DockBlock.GPU, DockBlock.BATTERY}) {
-            assertEquals(Form.GLYPH_LINE, DockItemForm.of(block, 1, 1, false));
-            assertEquals(Form.METER_LINE, DockItemForm.of(block, 2, 1, false));
-            assertEquals(Form.METER_LINE, DockItemForm.of(block, 3, 1, false));
-            assertEquals(Form.BARS_LINE, DockItemForm.of(block, 4, 1, false));
-            assertEquals(Form.STACK, DockItemForm.of(block, 1, 3, false));
-            assertEquals(Form.RING, DockItemForm.of(block, 2, 2, false));
-            assertEquals(Form.RING, DockItemForm.of(block, 4, 3, false));
-            assertEquals(Form.READING_DETAIL, DockItemForm.of(block, 5, 2, false));
-            assertEquals(Form.READING_DETAIL, DockItemForm.of(block, 5, 3, false));
-        }
-    }
-
-    /** Minimal keeps a reading's one-line drawing at every size, and runs no history for it. */
-    @Test public void minimalReadingsLookTheSameAtEverySize() {
-        for (DockBlock block : new DockBlock[] {DockBlock.CPU, DockBlock.MEMORY, DockBlock.GPU, DockBlock.BATTERY}) {
-            for (int cells = 1; cells <= 6; cells++) {
-                for (int lines = 1; lines <= 3; lines++) {
-                    assertEquals(block + " " + cells + "x" + lines, Form.GLYPH_LINE, DockItemForm.of(block, cells, lines, true));
-                    org.junit.Assert.assertFalse(DockItemForm.readsHistory(block, cells, lines, true));
-                    org.junit.Assert.assertFalse(DockItemForm.readsHardware(block, cells, lines, true));
-                }
+    @Test public void readingsShipFourSizes() {
+        for (DockBlock block : READINGS) {
+            for (boolean minimal : new boolean[] {false, true}) {
+                assertEquals("Value", Form.GLYPH_LINE, DockItemForm.of(block, 41f, 1, minimal));
+                assertEquals("Meter", Form.METER_LINE, DockItemForm.of(block, 60f, 1, minimal));
+                assertEquals(Form.METER_LINE, DockItemForm.of(block, 139f, 1, minimal));
+                assertEquals("History on one line", Form.BARS_LINE, DockItemForm.of(block, 140f, 1, minimal));
+                assertEquals(Form.STACK, DockItemForm.of(block, 41f, 3, minimal));
+                assertEquals("Ring", Form.RING, DockItemForm.of(block, 60f, 2, minimal));
+                assertEquals(Form.RING, DockItemForm.of(block, 139f, 3, minimal));
+                assertEquals("History", Form.READING_DETAIL, DockItemForm.of(block, 140f, 2, minimal));
+                assertEquals(Form.READING_DETAIL, DockItemForm.of(block, 400f, 3, minimal));
             }
         }
-        assertEquals("the weather keeps its forms", Form.WEATHER_HOURS, DockItemForm.of(DockBlock.WEATHER, 5, 3, true));
-        assertEquals("the clock keeps its forms", Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 5, 3, true));
     }
 
-    /** The clock's table row: 2: time, 4: and date; taller the face, from 4 cells the date, at 5×3 the alarm. */
-    @Test public void clockByCellsAndLines() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 2, 1, false));
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 3, 1, false));
-        assertEquals(Form.CLOCK_DATE_LINE, DockItemForm.of(DockBlock.CLOCK, 4, 1, false));
-        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 2, 2, false));
-        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 3, 3, false));
-        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 4, 2, false));
-        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 5, 2, false));
-        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 4, 3, false));
-        assertEquals(Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 5, 3, false));
+    /** The form follows the room in dp: the same share of a wider screen holds a richer form. */
+    @Test public void theSameShareHoldsMoreOnAWiderScreen() {
+        int third = DockLayout.UNITS * 3 / 10;
+        assertEquals(Form.METER_LINE, DockItemForm.of(DockBlock.CPU, DockItemForm.widthDp(third, 411f), 1, false));
+        assertEquals(Form.BARS_LINE, DockItemForm.of(DockBlock.CPU, DockItemForm.widthDp(third, 800f), 1, false));
+        assertEquals(41.1f, DockItemForm.widthDp(DockLayout.UNITS / 10, 411f), 0.01f);
     }
 
-    /** The clock card offers every Clock widget face, each under the key the widget stores. */
-    @Test public void theDockClockOffersEveryWidgetFace() {
+    /** Only the History sizes read the last minute, and only the processor's reads the hardware for its heat. */
+    @Test public void onlyHistoryRunsTheSampler() {
+        for (DockBlock block : READINGS) {
+            assertFalse(DockItemForm.readsHistory(block, 100f, 1, false));
+            assertFalse(DockItemForm.readsHistory(block, 100f, 3, false));
+            // The battery's History is its level line and its own heat: it runs no sampler.
+            assertEquals(block != DockBlock.BATTERY, DockItemForm.readsHistory(block, 160f, 1, false));
+            assertEquals(block != DockBlock.BATTERY, DockItemForm.readsHistory(block, 160f, 2, true));
+            assertEquals(block == DockBlock.CPU, DockItemForm.readsHardware(block, 160f, 2, false));
+            assertFalse(DockItemForm.readsHardware(block, 160f, 1, false));
+        }
+        assertFalse(DockItemForm.readsHistory(DockBlock.WEATHER, 300f, 3, false));
+    }
+
+    @Test public void weatherBySize() {
+        assertEquals(Form.GLYPH_LINE, DockItemForm.of(DockBlock.WEATHER, 41f, 1, false));
+        assertEquals(Form.GLYPH_LINE, DockItemForm.of(DockBlock.WEATHER, 123f, 1, false));
+        assertEquals(Form.WEATHER_LINE, DockItemForm.of(DockBlock.WEATHER, 150f, 1, false));
+        assertEquals(Form.STACK, DockItemForm.of(DockBlock.WEATHER, 41f, 2, false));
+        assertEquals(Form.BIG_STACK, DockItemForm.of(DockBlock.WEATHER, 82f, 2, false));
+        assertEquals(Form.BIG_STACK, DockItemForm.of(DockBlock.WEATHER, 123f, 3, false));
+        assertEquals(Form.WEATHER_DETAIL, DockItemForm.of(DockBlock.WEATHER, 150f, 2, false));
+        assertEquals(Form.WEATHER_DETAIL, DockItemForm.of(DockBlock.WEATHER, 330f, 2, false));
+        assertEquals("the hours come as soon as the detail fits", Form.WEATHER_HOURS, DockItemForm.of(DockBlock.WEATHER, 150f, 3, false));
+        assertEquals("Minimal keeps the weather's forms", Form.WEATHER_HOURS, DockItemForm.of(DockBlock.WEATHER, 205f, 3, true));
+    }
+
+    @Test public void clockBySize() {
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 82f, 1, false));
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.CLOCK, 123f, 1, false));
+        assertEquals(Form.CLOCK_DATE_LINE, DockItemForm.of(DockBlock.CLOCK, 150f, 1, false));
+        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 82f, 2, false));
+        assertEquals(Form.CLOCK_FACE, DockItemForm.of(DockBlock.CLOCK, 123f, 3, false));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 150f, 2, false));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 300f, 2, false));
+        assertEquals(Form.CLOCK_FACE_DATE, DockItemForm.of(DockBlock.CLOCK, 150f, 3, false));
+        assertEquals(Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 190f, 3, true));
+    }
+
+    /** The clock card offers the faces that read in the Dock; Numerals and Tape went, and the default is one of them. */
+    @Test public void theDockClockOffersTheFacesThatRead() {
         java.util.List<String> keys = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
             .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
-        com.termux.app.launcher.widget.builtin.ClockFace[] faces = com.termux.app.launcher.widget.builtin.ClockFace.values();
-        assertEquals(faces.length, keys.size());
-        for (int i = 0; i < faces.length; i++) assertEquals(faces[i].key, keys.get(i));
+        assertEquals(java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"), keys);
+        for (String key : keys) {
+            org.junit.Assert.assertNotNull(key, com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key));
+        }
+        assertTrue(keys.contains(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE));
         assertEquals(com.termux.app.launcher.widget.builtin.ClockWidgetSettings.FALLBACK_FACE.key,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
     }
 
-    /** Now playing's row: 3: title and play/pause, 5: the three buttons; taller the cover, from 3 its words, at 6×3 the progress. */
-    @Test public void nowPlayingByCellsAndLines() {
+    @Test public void nowPlayingBySize() {
         for (boolean minimal : new boolean[] {false, true}) {
-            assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.MEDIA, 2, 1, minimal));
-            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 3, 1, minimal));
-            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 4, 1, minimal));
-            assertEquals(Form.MEDIA_LINE_BUTTONS, DockItemForm.of(DockBlock.MEDIA, 5, 1, minimal));
-            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 2, 2, minimal));
-            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 2, 3, minimal));
-            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 3, 2, minimal));
-            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 4, 3, minimal));
-            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 5, 2, minimal));
-            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 5, 3, minimal));
-            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 8, 2, minimal));
-            assertEquals(Form.MEDIA_FULL, DockItemForm.of(DockBlock.MEDIA, 6, 3, minimal));
+            assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.MEDIA, 82f, 1, minimal));
+            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 110f, 1, minimal));
+            assertEquals(Form.MEDIA_LINE, DockItemForm.of(DockBlock.MEDIA, 164f, 1, minimal));
+            assertEquals(Form.MEDIA_LINE_BUTTONS, DockItemForm.of(DockBlock.MEDIA, 190f, 1, minimal));
+            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 82f, 2, minimal));
+            assertEquals(Form.MEDIA_COVER, DockItemForm.of(DockBlock.MEDIA, 82f, 3, minimal));
+            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 110f, 2, minimal));
+            assertEquals(Form.MEDIA_COVER_TITLE, DockItemForm.of(DockBlock.MEDIA, 164f, 3, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 190f, 2, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 205f, 3, minimal));
+            assertEquals(Form.MEDIA_CARD, DockItemForm.of(DockBlock.MEDIA, 330f, 2, minimal));
+            assertEquals(Form.MEDIA_FULL, DockItemForm.of(DockBlock.MEDIA, 230f, 3, minimal));
         }
-        org.junit.Assert.assertTrue(DockItemForm.isMedia(Form.MEDIA_FULL));
-        org.junit.Assert.assertFalse(DockItemForm.isMedia(Form.PLAIN));
+        assertTrue(DockItemForm.isMedia(Form.MEDIA_FULL));
+        assertFalse(DockItemForm.isMedia(Form.PLAIN));
     }
 
-    /** The notifications' row: 1: bell and count, 2: the apps; two lines from 4 the two newest, three lines from 5 the three. */
-    @Test public void notificationsByCellsAndLines() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 1, false));
-        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 2, 1, false));
-        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 1, false));
-        assertEquals(Form.STACK, DockItemForm.of(DockBlock.NOTIFICATIONS, 1, 2, false));
-        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 3, 2, false));
-        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 2, false));
-        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 4, 3, false));
-        assertEquals(Form.NOTE_TWO, DockItemForm.of(DockBlock.NOTIFICATIONS, 6, 2, false));
-        assertEquals(Form.NOTE_THREE, DockItemForm.of(DockBlock.NOTIFICATIONS, 5, 3, false));
+    /** The bell, the icon row, the list: the list from two lines, however many more the item stands. */
+    @Test public void notificationsBySize() {
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.NOTIFICATIONS, 41f, 1, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 60f, 1, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 400f, 1, false));
+        assertEquals(Form.STACK, DockItemForm.of(DockBlock.NOTIFICATIONS, 41f, 2, false));
+        assertEquals(Form.NOTE_APPS, DockItemForm.of(DockBlock.NOTIFICATIONS, 123f, 2, false));
+        assertEquals(Form.NOTE_LIST, DockItemForm.of(DockBlock.NOTIFICATIONS, 150f, 2, false));
+        assertEquals(Form.NOTE_LIST, DockItemForm.of(DockBlock.NOTIFICATIONS, 150f, 3, false));
+        assertFalse("the bell reads no shade", DockItemForm.listsNotes(41f, 1));
+        assertFalse(DockItemForm.listsNotes(41f, 3));
+        assertTrue(DockItemForm.listsNotes(60f, 1));
+        assertTrue(DockItemForm.listsNotes(150f, 2));
     }
 
-    @Test public void theRestKeepTheirDrawingForNow() {
-        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 1, 1, false));
+    @Test public void theRestKeepTheirDrawing() {
+        assertEquals(Form.PLAIN, DockItemForm.of(DockBlock.TEXT_SIZE, 41f, 1, false));
     }
 }

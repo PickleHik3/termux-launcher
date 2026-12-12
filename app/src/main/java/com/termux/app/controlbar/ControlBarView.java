@@ -893,6 +893,9 @@ public final class ControlBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
+        mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
+            context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
         mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
             icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         mDeckDrawer = new DeckDrawer(mKit);
@@ -1536,6 +1539,8 @@ public final class ControlBarView extends View {
             cancelGestures();
             stopTurn();
             mStaged = staged;
+            // The board shows an item's place even when it has nothing to show (an idle Now playing's note).
+            mReadingDrawer.setBoard(staged);
             if (staged) {
                 mStageA11y = getImportantForAccessibility();
                 setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -1950,7 +1955,7 @@ public final class ControlBarView extends View {
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
-                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
                 if (item.block().isStatus()) {
                     // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
@@ -2033,7 +2038,7 @@ public final class ControlBarView extends View {
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
+                            mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                         }
                         break;
                 }
@@ -2107,9 +2112,14 @@ public final class ControlBarView extends View {
                 mStripRail = false;
                 // Home's numbered segments show only with more than one Home page.
                 int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
-                float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+                float band = bottom - top;
+                float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks())
+                    : WindowPips.leastCellPx(band, mKit.density);
                 float markGap = dp(MARK_GAP_DP);
-                if (!rows.home) {
+                if (rows.home) {
+                    // Home's pages spread over the item: each segment takes its share, up to a tab's width.
+                    if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
+                } else {
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
@@ -2125,9 +2135,12 @@ public final class ControlBarView extends View {
                         hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
                     }
                     mMarksMoreState = hiddenState;
+                    // The windows take the item's spare width: tabs on one line, cards on a taller item.
+                    float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
+                    cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
                     if (fold.hidden > 0) {
                         float at = from + fold.shown * (cell + markGap);
-                        mMarksMore.set(at, top, Math.min(to, at + cell), bottom);
+                        mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
                         mStripRoom = Math.max(0f, at - markGap - from);
                     }
                 }
@@ -2235,14 +2248,15 @@ public final class ControlBarView extends View {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
         // The reel turns up and down, Workspaces standing one under another either way (the
         // developer, 2026-12-12); only the landscape rail's square one turns sideways.
-        mReelDrawer.place(mReelBlock, com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(),
-            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
-        mBadge.set(mReelDrawer.rect());
-        mPlace.unfitBadge();
         int first = mListener.placeFirst();
         int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
         // Home's rows name no Display place; the reel lists it from Home too, so it asks.
         mReelDrawer.setStations(first, count, mListener.placeDisplay());
+        mReelDrawer.setName(reelName(rows));
+        mReelDrawer.place(mReelBlock, mReelBlock.width() / mKit.density, item.height(),
+            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        mBadge.set(mReelDrawer.rect());
+        mPlace.unfitBadge();
         mReel.setCount(count);
         int level = rows.home ? 0 : rows.workspaceNumber;
         // The reel follows the launcher only when its place changed: a pass in between (a layout
@@ -2253,6 +2267,14 @@ public final class ControlBarView extends View {
         }
         mReelOn = true;
         if (mReel.moving() && !mReel.dragging()) invalidateReel();
+    }
+
+    /** The place in front as the reel's name form writes it: "Home", the Workspace's name or "Workspace N". */
+    @NonNull
+    private String reelName(@NonNull ControlBarRows rows) {
+        if (rows.home) return getContext().getString(R.string.workspace_list_home);
+        if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName.trim();
+        return getContext().getString(R.string.workspace_list_unnamed, rows.shownNumber());
     }
 
     /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
@@ -4380,7 +4402,7 @@ public final class ControlBarView extends View {
             mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
-                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
+                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.widthDp, cell.lines, mGlyphs, time,
                     mDotPackages.size(), cell.paired ? cell.line : null);
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
@@ -4414,9 +4436,9 @@ public final class ControlBarView extends View {
     private void tickMedia(@NonNull StatusItemCells.Cell cell) {
         removeCallbacks(mMediaTick);
         com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
-        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.cells, cell.lines) || !isAttachedToWindow()) return;
+        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.widthDp, cell.lines) || !isAttachedToWindow()) return;
         long delay = DockMediaProgress.nextTickMs(state,
-            mReadingDrawer.mediaProgressPx(cell.rect, cell.cells, cell.lines), android.os.SystemClock.elapsedRealtime());
+            mReadingDrawer.mediaProgressPx(cell.rect, cell.widthDp, cell.lines), android.os.SystemClock.elapsedRealtime());
         if (delay <= 0L) return;
         int top = Math.round(contentTopPx());
         mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),
@@ -5145,9 +5167,9 @@ public final class ControlBarView extends View {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
         ReadingKind kind = StatusItemCells.kindOf(item.block);
         if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
-            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.widthDp, item.lines, x, y), playing);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
-            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
+            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
         } else if (kind != null) {
