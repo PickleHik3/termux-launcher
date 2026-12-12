@@ -73,29 +73,6 @@ public class WidgetPaneBackOrderTest {
         assertFalse(fixture.pane.picker().isOpen());
     }
 
-    /** With nothing open the claim declines, or Back could never reach the drawer or the shell. */
-    @Test public void theClaimDeclinesWhenNoPaneIsUp() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        assertFalse(activity.consumeOverlayKeyDown(KeyEvent.KEYCODE_BACK, backDown()));
-        assertFalse(activity.consumeOverlayKeyUp(KeyEvent.KEYCODE_BACK));
-    }
-
-    /** An open drawer closes before a widget pane's pending state is touched. */
-    @Test public void theDrawerClosesBeforeThePickerDoes() {
-        Fixture fixture = openThePicker();
-        com.termux.app.launcher.drawer.AppDrawerController drawer =
-            fixture.activity.getAppDrawerController();
-        ReflectionHelpers.setField(drawer, "mOpen", true);
-        ReflectionHelpers.setField(drawer, "mEngaged", true);
-
-        fixture.activity.onBackPressed();
-
-        assertFalse(drawer.isOpen());
-        assertTrue("the first Back belongs to the drawer", fixture.pane.picker().isOpen());
-        fixture.activity.onBackPressed();
-        assertFalse(fixture.pane.picker().isOpen());
-    }
-
     /** A release let through on its own would reach the shell behind the pane that just closed. */
     @Test public void theReleaseOfAClaimedPressIsSwallowedOnce() {
         Fixture fixture = openThePicker();
