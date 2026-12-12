@@ -66,11 +66,20 @@ public class SettingsTwoPaneTest {
         idle(activity);
     }
 
+    /** A wide screen (the class's own qualifiers) shows one page at a time too: no list beside it. */
+    @Test
+    public void aWideScreenStaysOnePane() {
+        SettingsActivity activity = open().get();
+        assertNull(list(activity));
+        android.view.View pane = activity.findViewById(R.id.settings_list);
+        assertTrue(pane == null || pane.getVisibility() != android.view.View.VISIBLE);
+        assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
+    }
+
     @Test
     @Config(qualifiers = "sw400dp-w860dp-h400dp-land")
     public void aPhoneInLandscapeStaysOnePane() {
         SettingsActivity activity = open().get();
-        assertFalse(activity.isTwoPane());
         assertNull(list(activity));
         assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }
@@ -79,7 +88,6 @@ public class SettingsTwoPaneTest {
     @Config(qualifiers = "sw400dp-w400dp-h800dp")
     public void aPhoneHasOnePane() {
         SettingsActivity activity = open().get();
-        assertFalse(activity.isTwoPane());
         assertNull(list(activity));
         assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }

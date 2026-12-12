@@ -99,12 +99,9 @@ public final class AppDrawerPreferencesFragment extends MaterialPreferenceFragme
         // The layout can also be changed from the launcher itself, so re-gate on every resume, and
         // off the store rather than the bound preference — the bound value is a stale cache then.
         applyCategoryVisibility(storedViewType());
-        // Terl's Settings carries this as "Auto-open keyboard"; the v1 row is for Terl off.
+        // Settings carries this as "Auto-open keyboard" on its own page; this page's row stays hidden.
         Preference searchOnOpen = findPreference("app_launcher_drawer_search_on_open");
-        if (searchOnOpen != null) {
-            searchOnOpen.setVisible(
-                !com.termux.app.fragments.settings.terl.TerlSettings.isOn(context));
-        }
+        if (searchOnOpen != null) searchOnOpen.setVisible(false);
         updateRefreshSummary(context);
         if (LauncherCategorySortService.isRunning()) handler.postDelayed(refreshRunnable, POLL_INTERVAL_MS);
     }

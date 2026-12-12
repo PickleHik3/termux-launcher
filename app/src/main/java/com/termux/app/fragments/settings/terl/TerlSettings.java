@@ -30,12 +30,6 @@ public final class TerlSettings {
 
     private TerlSettings() {}
 
-    /** Whether Settings opens as Terl's: the Terl desktop switch ({@code terl.desktop}). */
-    public static boolean isOn(@NonNull Context context) {
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-        return preferences != null && preferences.isTerlDesktopEnabled();
-    }
-
     /**
      * Terl's Settings is one page at a time on every screen: on a wide screen the root list that
      * would stand beside the page ({@code list}) and the line between them step aside.
