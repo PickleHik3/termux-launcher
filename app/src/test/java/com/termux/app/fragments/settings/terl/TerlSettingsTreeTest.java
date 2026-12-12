@@ -301,7 +301,7 @@ public class TerlSettingsTreeTest {
         SettingDeclarations.PAGE_TRANSITION.id, SettingDeclarations.DOCK_STYLE.id,
         SettingDeclarations.STATUS_BATTERY.id, SettingDeclarations.STATUS_MEDIA.id,
         SettingDeclarations.STATUS_WEATHER.id, SettingDeclarations.STATUS_CLOCK_AM_PM.id,
-        SettingDeclarations.NOTIFICATION_BADGE_STYLE.id, SettingDeclarations.TERL_DESKTOP.id));
+        SettingDeclarations.NOTIFICATION_BADGE_STYLE.id));
 
     /**
      * v1's pages holding retired rows: Shell and Start in (General), Empty Workspace and the Layout

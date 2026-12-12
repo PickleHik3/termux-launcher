@@ -55,13 +55,6 @@ public class LiveBlurSettingAdapterTest {
     }
 
     @Test
-    public void v1ReadsOff() {
-        preferences.getSharedPreferences().edit()
-            .putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, false).commit();
-        assertEquals("false", registry(12L * GIB).get(LiveBlurSettingAdapter.ID));
-    }
-
-    @Test
     public void theUsersOwnValueWinsAndDefaultForgetsIt() {
         SettingsRegistry registry = registry(12L * GIB);
         SettingsRegistry.Outcome off = registry.set(LiveBlurSettingAdapter.ID, "false");

@@ -135,9 +135,7 @@ public final class HomeSettings {
     @NonNull
     public static HomeGestures.Action gestureAction(@NonNull Context context,
                                                     @NonNull HomeGestures.Gesture gesture) {
-        return HomeGestures.parse(gesture, getString(context, gesture.key, null),
-            getBoolean(context, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP,
-                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP));
+        return HomeGestures.parse(gesture, getString(context, gesture.key, null), true);
     }
 
     /**

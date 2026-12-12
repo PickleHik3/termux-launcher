@@ -1089,6 +1089,9 @@ public class TermuxInAppKeyboardTest {
 
     @Test
     public void asyncCustomLayoutInvalidatesFallbackLayoutMeasurement() throws Exception {
+        // Under Terl a layout file is the keyboard only when Custom is chosen.
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mActivity, false)
+            .getSharedPreferences().edit().putString(TerlKeyboardLayout.KEY, TerlKeyboardLayout.CUSTOM).commit();
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);
         mController.onStart();

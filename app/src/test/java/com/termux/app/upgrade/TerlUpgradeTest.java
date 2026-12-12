@@ -127,6 +127,33 @@ public class TerlUpgradeTest {
         assertTrue("a saved file stays", saved.exists());
     }
 
+    /** A pre-release install with the old switch on is Terl's already: its look and desktop stay. */
+    @Test
+    public void anInstallAlreadyOnTerlKeepsEverythingAndIsMarkedOnce() throws IOException {
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        File desktop = write(TilingDesktopStore.FILE_NAME);
+        Map<String, ?> before = new HashMap<>(store.getAll());
+
+        assertFalse(TerlUpgrade.run(app, prefs, home.getRoot()));
+
+        Map<String, Object> expected = new HashMap<>(before);
+        expected.put(TerlUpgradePlan.KEY_DONE, TerlUpgradePlan.VERSION);
+        assertEquals(expected, store.getAll());
+        assertTrue(desktop.exists());
+        // The marker holds from then on, whatever the old switch says later.
+        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, false).commit();
+        assertFalse(TerlUpgrade.run(app, prefs, home.getRoot()));
+        assertEquals("frost", store.getString("terl.look.id", null));
+    }
+
+    @Test
+    public void aNewInstallIsOnlyMarked() {
+        store.edit().clear().commit();
+        assertFalse(TerlUpgrade.runOnce(app, true));
+        assertEquals(java.util.Collections.singletonMap(TerlUpgradePlan.KEY_DONE, TerlUpgradePlan.VERSION),
+            store.getAll());
+    }
+
     @Test
     public void aSecondStartChangesNothing() throws IOException {
         assertTrue(TerlUpgrade.run(app, prefs, home.getRoot()));
@@ -219,20 +246,14 @@ public class TerlUpgradeTest {
     }
 
     @Test
-    public void startInIsRegisteredEitherWayAndAppliesOnlyUnderTerl() {
-        assertTrue(offersStartIn(false));
-        assertFalse(com.termux.app.settings.StartInAdapter.over(app).applies());
-        assertTrue(offersStartIn(true));
-        assertTrue(com.termux.app.settings.StartInAdapter.over(app).applies());
-    }
-
-    private boolean offersStartIn(boolean terl) {
-        store.edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, terl).commit();
+    public void startInIsRegisteredAndApplies() {
+        boolean offered = false;
         for (com.termux.shared.termux.settings.registry.SettingAdapter adapter :
                 com.termux.app.settings.LauncherSettingsAdapters.forDevice(app, () -> {})) {
-            if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) return true;
+            if (adapter.declaration(com.termux.app.settings.StartInAdapter.ID) != null) offered = true;
         }
-        return false;
+        assertTrue(offered);
+        assertTrue(com.termux.app.settings.StartInAdapter.over(app).applies());
     }
 
     private void wallStartsIn(String startIn) {

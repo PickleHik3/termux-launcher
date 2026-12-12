@@ -38,19 +38,6 @@ public class SetupStateTest {
         assertEquals(TERMUX_APP.LAUNCHER_START_IN_HOME, prefs.getLauncherStartIn());
     }
 
-    @Test
-    public void terminalOnlyWithTerlOffStartsInTheTerminal() {
-        TermuxAppSharedPreferences prefs = prefs(false);
-        prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_HOME);
-        SetupState state = new SetupState(RuntimeEnvironment.getApplication(), true);
-
-        state.setUseAs(UseAs.TERMINAL);
-        assertTrue(state.startInChanges());
-        state.apply();
-
-        assertEquals(TERMUX_APP.LAUNCHER_START_IN_TERMINAL, prefs.getLauncherStartIn());
-    }
-
     private static TermuxAppSharedPreferences prefs(boolean terl) {
         Context context = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);

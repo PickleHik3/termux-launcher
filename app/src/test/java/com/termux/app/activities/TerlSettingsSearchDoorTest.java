@@ -71,12 +71,4 @@ public class TerlSettingsSearchDoorTest {
         assertEquals("scrollback", shown.getArguments().getString(SettingsSearchFragment.ARG_QUERY));
     }
 
-    @Test
-    public void withTheSwitchOffItOpensV1sSearch() {
-        terl(false);
-        Intent door = SettingsActivity.searchIntent(context, "scrollback");
-        assertEquals(SettingsSearchFragment.class.getName(),
-            door.getStringExtra(SettingsActivity.EXTRA_INITIAL_FRAGMENT));
-        assertTrue(openedBy(door) instanceof SettingsSearchFragment);
-    }
 }

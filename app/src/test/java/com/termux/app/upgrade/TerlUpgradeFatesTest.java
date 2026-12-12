@@ -129,6 +129,6 @@ public class TerlUpgradeFatesTest {
     @Test
     public void terlsOwnLookStartsFresh() {
         assertEquals(Fate.FRESH, TerlUpgradeFates.ofKey("terl.look.own.bar.opacity"));
-        assertEquals(Fate.CARRY, TerlUpgradeFates.ofKey(TERMUX_APP.KEY_TERL_DESKTOP));
+        assertEquals(Fate.DROP, TerlUpgradeFates.ofKey(TERMUX_APP.KEY_TERL_DESKTOP));
     }
 }

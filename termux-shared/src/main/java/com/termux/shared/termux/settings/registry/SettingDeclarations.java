@@ -445,19 +445,8 @@ public final class SettingDeclarations {
             "I want to feel the keys");
 
     /**
-     * The switch for Terl's tiling desktop and edit mode, off by default until the switch-over.
-     * Not in Settings and never offered by the Assistant; set it with {@code launcherctl config}.
-     */
-    @NonNull
-    public static final SettingDeclaration TERL_DESKTOP = SettingDeclaration.bool(
-        "terl.desktop", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_DESKTOP,
-        TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP, SettingRefresh.RESTYLE).described("Terl desktop",
-        "Opens on Home and Workspaces of windows, in place of the dock and status bar.")
-        .saidAs("turn on the tiling desktop", "try Terl").notOffered();
-
-    /**
      * Under the Terl desktop, the extra-keys row above the keyboard; off by default (#424). Not
-     * offered by the Assistant until the switch-over, as {@link #TERL_DESKTOP} is not.
+     * offered by the Assistant until the switch-over.
      */
     @NonNull
     public static final SettingDeclaration TERL_EXTRA_KEYS = SettingDeclaration.bool(
@@ -468,7 +457,7 @@ public final class SettingDeclarations {
 
     /**
      * Under the Terl desktop, the control bar's Drawer item in Home's row; on by default (#436).
-     * Not offered by the Assistant until the switch-over, as {@link #TERL_DESKTOP} is not.
+     * Not offered by the Assistant until the switch-over.
      */
     @NonNull
     public static final SettingDeclaration TERL_DRAWER_TOOL = SettingDeclaration.bool(
@@ -480,7 +469,7 @@ public final class SettingDeclarations {
     /**
      * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427). Its
      * row comes with the Control bar card (#452); until the switch-over it is not offered by the
-     * Assistant, as {@link #TERL_DESKTOP} is not.
+     * Assistant.
      */
     @NonNull
     public static final SettingDeclaration BAR_RAIL_SIDE = SettingDeclaration.choice(
@@ -495,7 +484,7 @@ public final class SettingDeclarations {
     /**
      * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
      * off by default. Its row is Terl Settings › Home; not offered by the Assistant until the
-     * switch-over, as {@link #TERL_DESKTOP} is not.
+     * switch-over.
      */
     @NonNull
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
@@ -604,7 +593,7 @@ public final class SettingDeclarations {
      * The old Reading switch (#428), kept so scripts and terl.conf lines still work: an alias of
      * {@link #BAR_STATUS_PLACE} (#492) that {@code SettingAliases} reads and writes. Off hides
      * status and keeps its last place; on puts it back there; it reads off exactly while status is
-     * hidden. Not offered by the Assistant, as {@link #TERL_DESKTOP} is not.
+     * hidden. Not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
@@ -904,7 +893,7 @@ public final class SettingDeclarations {
             PALETTE_GLANCE,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
-            CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS, TERL_DESKTOP,
+            CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
             TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,

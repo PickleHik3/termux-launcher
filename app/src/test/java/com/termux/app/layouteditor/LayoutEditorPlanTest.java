@@ -322,27 +322,6 @@ public class LayoutEditorPlanTest {
             plan.restore(LayoutEditorPlan.TrayItem.STATUS_BAR));
     }
 
-    /** A type chip writes the orientation on the toggle alone. */
-    @Test
-    public void aTypeChipWritesTheOrientationOnTheToggleAlone() {
-        LayoutEditorPlan plan = enterOnTerminalInPortrait();
-
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.setKeyboardForm(KeyboardForm.FLOATING));
-        assertEquals(KeyboardForm.FLOATING, places.keyboardForm(PORTRAIT));
-        assertNull("landscape untouched",
-            prefs.getString("layout.landscape.keyboard_form", null));
-        assertEquals("the chip already checked writes nothing", LayoutEditorPlan.Drop.NONE,
-            plan.setKeyboardForm(KeyboardForm.FLOATING));
-
-        plan.showOrientation(LANDSCAPE);
-        assertEquals("read again for the orientation now shown",
-            KeyboardForm.DOCKED, plan.keyboardForm());
-        assertEquals(LayoutEditorPlan.Drop.MINIATURE, plan.setKeyboardForm(KeyboardForm.SPLIT));
-        assertEquals(KeyboardForm.SPLIT, places.keyboardForm(LANDSCAPE));
-        assertEquals("portrait keeps what it was given",
-            KeyboardForm.FLOATING, places.keyboardForm(PORTRAIT));
-    }
-
     /** The grid's corner handle writes both counts, for the orientation on the toggle. */
     @Test
     public void theGridHandleWritesTheOrientationOnTheToggleAlone() {

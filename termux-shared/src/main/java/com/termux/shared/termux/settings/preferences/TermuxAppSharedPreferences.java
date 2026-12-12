@@ -847,11 +847,12 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_STATUS_BAR_HORIZONTAL_INSET, clampSurfaceHorizontalInset(value));
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_DESKTOP}. */
+    /**
+     * Always true: Terl is the only desktop. Kept while the code that still asks is cleared of
+     * its v1 branches; new code does not call it.
+     */
     public boolean isTerlDesktopEnabled() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP);
+        return true;
     }
 
     /**

@@ -37,7 +37,6 @@ cutout.inset	Room around the camera. How much space is kept clear around the cam
 keyboard.key_sound	Key sound. Plays a click as you type on the launcher keyboard. People say: the keyboard is silent; turn off the typing sound; keys should click
 keyboard.key_popup	Key preview. Shows the letter above your finger as you press a key. People say: I can't see which key I pressed; hide the key popups
 keyboard.haptics	Vibrate on keypress. Gives a short vibration for each key you press. People say: the keyboard vibrates too much; stop the keyboard buzzing; I want to feel the keys
-terl.desktop	Terl desktop. Opens on Home and Workspaces of windows, in place of the dock and status bar. People say: turn on the tiling desktop; try Terl
 terl.extra_keys	Extra keys row. The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. People say: show the extra keys; bring back the key row above the keyboard
 terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. People say: show the drawer button; hide the drawer button
 bar.rail_side	Dock side in landscape. Which side of the screen the Dock stands on when the phone is turned sideways. People say: move the dock to the left in landscape; put the dock on the other side

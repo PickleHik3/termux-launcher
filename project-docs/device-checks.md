@@ -17,6 +17,10 @@ Cleared 2026-12-12: every item from before 2026-12-11 was dropped unchecked (the
 is in git at c4e6b8d057). Grouped by where on the phone you stand to check them, newest first
 within a group; add a new item to the group for its place, at the top.
 
+## First start after an update
+
+- 2026-12-12 · refactor/terl-for-everyone (Terl is the only desktop; the one-time upgrade from v1 runs at start-up) · Emulator. (1) Install the 1.3.0 stable, set a dock style, a status bar look and a keyboard layout, then install this build over it: the launcher opens on Home with Workspace 1 holding one terminal, the look and layout are the defaults, the keyboard layout and pinned apps are kept, and a second start changes nothing. (2) A new install opens the same way. (3) On pong (already on Terl through the old switch), with the developer's go-ahead: after the update the look, the Dock layout and the saved desktop are as they were. Passes when all three hold and logcat shows no `TerlUpgrade` error.
+
 ## The Dock, its items and its editor (edit mode › Dock)
 
 Edit mode › Dock › Layout on Home and on a Workspace; most items want Docked and Floating, keyboard down and up.

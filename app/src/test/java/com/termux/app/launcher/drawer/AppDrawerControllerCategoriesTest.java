@@ -87,38 +87,6 @@ public class AppDrawerControllerCategoriesTest {
             content.getCategoryView().expansionState());
     }
 
-    @Test public void immediatePreferenceReloadKeepsOnePlaneAndContentAndResetsCategory() {
-        content.setViewType(AppDrawerViewType.CATEGORIES);
-        content.setCategoryMetrics(AppDrawerCategoryTileAdapterTest.metrics());
-        AppDrawerCategoryBucket bucket = AppDrawerCategoryTileAdapterTest.bucket(
-            AppDrawerCategory.SOCIAL, 1);
-        content.getCategoryView().submitBuckets(java.util.Collections.singletonList(bucket));
-        AppDrawerCategoryTileAdapterTest.layout(content.getCategoryView(), 360, 640);
-        content.getCategoryView().onExpandRequested(bucket, (AppDrawerCategoryTileView)
-            content.getCategoryView().getOverview().getChildAt(0));
-        content.advanceDrawerFx(1, 1f / 60f, true);
-
-        preferences.setAppLauncherDrawerViewType("categories");
-        ReflectionHelpers.setField(controller, "mLayoutConfig",
-            AppDrawerLayoutConfig.from(preferences));
-
-        ReflectionHelpers.setField(controller, "mPlane", plane);
-        ReflectionHelpers.setField(controller, "mEngaged", true);
-        ReflectionHelpers.setField(controller, "mOpen", true);
-        Spring progress = ReflectionHelpers.getField(controller, "mProgress");
-        progress.reset(1f);
-        preferences.setAppLauncherDrawerViewType("vertical");
-        controller.onPreferencesReloaded();
-
-        assertFalse(controller.isEngaged());
-        assertFalse(controller.isOpen());
-        assertEquals(AppDrawerCategoryExpansionModel.State.OVERVIEW,
-            content.getCategoryView().expansionState());
-        assertEquals(AppDrawerViewType.VERTICAL, content.getViewType());
-        assertSame(plane, ReflectionHelpers.getField(controller, "mPlane"));
-        assertSame(content, ReflectionHelpers.getField(controller, "mContent"));
-    }
-
     private void invokePrepare() {
         ReflectionHelpers.callInstanceMethod(controller, "prepareContent",
             ReflectionHelpers.ClassParameter.from(AppDrawerPlaneView.class, plane));

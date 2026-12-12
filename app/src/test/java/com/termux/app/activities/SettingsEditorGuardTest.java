@@ -108,7 +108,7 @@ public class SettingsEditorGuardTest {
         idle(activity);
         activity.openSearch();
         idle(activity);
-        assertTrue(shown(activity) instanceof SettingsSearchFragment);
+        assertTrue(shown(activity) instanceof com.termux.app.fragments.settings.terl.TerlSettingsSearchFragment);
         controller.pause().stop();
         String saved = RuntimeEnvironment.getApplication().getSharedPreferences(
                 TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE)

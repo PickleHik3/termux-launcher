@@ -44,8 +44,7 @@ public final class LeaderSetting {
         apply(prefs);
         // Held here: SharedPreferences keeps its listeners weakly.
         sListener = (changed, key) -> {
-            if (LEADER_KEY.equals(key) || LeaderChordSettingAdapter.KEY.equals(key)
-                || TERMUX_APP.KEY_TERL_DESKTOP.equals(key)) apply(changed);
+            if (LEADER_KEY.equals(key) || LeaderChordSettingAdapter.KEY.equals(key)) apply(changed);
         };
         prefs.registerOnSharedPreferenceChangeListener(sListener);
     }
@@ -92,14 +91,8 @@ public final class LeaderSetting {
 
     private static void apply(@NonNull SharedPreferences prefs) {
         sPrefs = prefs;
-        boolean terl;
-        try {
-            terl = prefs.getBoolean(TERMUX_APP.KEY_TERL_DESKTOP, TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP);
-        } catch (ClassCastException e) {
-            terl = TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP;
-        }
         TerminalKeyBindingResolver.setLeader(
-            LeaderChordSettingAdapter.leaderFrom(LauncherSettings.preferencesStore(prefs)), terl,
-            terl && sDesktopRunning);
+            LeaderChordSettingAdapter.leaderFrom(LauncherSettings.preferencesStore(prefs)), true,
+            sDesktopRunning);
     }
 }

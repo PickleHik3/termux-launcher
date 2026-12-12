@@ -214,16 +214,7 @@ public class KeyboardPreferencesFragmentTest {
         }
     }
 
-    /** Today's Keyboard page has no leader row: it is Terl's, behind the Terl desktop switch. */
-    @Test
-    public void theLeaderRowWaitsForTheTerlSwitch() {
-        terlDesktop(false);
-        Preference row = launch().getPreferenceScreen().findPreference(LeaderRow.KEY);
-        assertNotNull(row);
-        assertFalse(row.isVisible());
-    }
-
-    /** With the switch on, the leader row sits with the hardware keyboard and names the leader. */
+    /** The leader row sits with the hardware keyboard and names the leader. */
     @Test
     public void theLeaderRowNamesTheLeader() {
         terlDesktop(true);

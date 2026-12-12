@@ -134,7 +134,6 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.KEYBOARD_KEY_SOUND.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_KEY_POPUP.id, Fate.CARRY);
         m.put(SettingDeclarations.KEYBOARD_HAPTICS.id, Fate.CARRY);
-        m.put(SettingDeclarations.TERL_DESKTOP.id, Fate.CARRY);
         m.put(SettingDeclarations.TERL_EXTRA_KEYS.id, Fate.CARRY);
         m.put(SettingDeclarations.TERL_DRAWER_TOOL.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_RAIL_SIDE.id, Fate.CARRY);
@@ -204,6 +203,8 @@ public final class TerlUpgradeFates {
                 m.put(each.key, fate);
         }
         m.put(LeaderChordSettingAdapter.KEY, Fate.CARRY);
+        // The pre-releases' switch for Terl: nothing follows it now.
+        m.put(TERMUX_APP.KEY_TERL_DESKTOP, Fate.DROP);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.KEY, Fate.CARRY);
         // Home's A–Z edge retired into the layout's A-Z item; a v1 value never reaches the migration.
         m.put(TERMUX_APP.KEY_TERL_HOME_AZ_EDGE, Fate.FRESH);

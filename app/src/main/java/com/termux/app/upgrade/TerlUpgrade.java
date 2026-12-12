@@ -35,18 +35,21 @@ public final class TerlUpgrade {
 
     /**
      * Runs the upgrade unless this install already has; never throws (a failure is logged and the
-     * upgrade runs again next start). Call it in the start-up chain before the look steps, as
-     * {@code AppearanceReset.runAtStartUp} is.
+     * upgrade runs again next start). The start-up chain calls it before the look steps, as it
+     * does {@code AppearanceReset.runAtStartUp}, after the wall's pages are seeded (Start in is
+     * read from them).
      *
-     * <p>Nothing calls it yet: until the switch-over (#444) Terl is a developer switch over a v1
-     * install, and v1 still uses what this removes. #444 calls it when Terl becomes the app.
+     * <p>A new install, and one that already ran Terl through the pre-releases' switch, only
+     * store the marker: neither holds anything of v1's to start fresh from.
      *
-     * @return whether it ran on this call
+     * @param freshInstall whether this is a new install's first start
+     * @return whether it removed v1's look and layout on this call
      */
-    public static boolean runOnce(@NonNull Context context) {
+    public static boolean runOnce(@NonNull Context context, boolean freshInstall) {
         try {
             TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context, false);
             if (prefs == null) return false;
+            if (freshInstall) return markDone(prefs.getSharedPreferences());
             return run(context, prefs, TermuxConstants.TERMUX_HOME_DIR);
         } catch (Throwable t) {
             Logger.logStackTraceWithMessage(LOG_TAG, "The upgrade to Terl failed", t);
@@ -61,6 +64,7 @@ public final class TerlUpgrade {
         if (store == null) return false;
         TerlUpgradePlan plan = TerlUpgradePlan.of(store.getAll());
         if (!plan.due) return false;
+        if (plan.alreadyTerl) return markDone(store);
 
         // The layouts are read while their flat copies are still stored, then written whole.
         try {
@@ -87,6 +91,13 @@ public final class TerlUpgrade {
         }
         Logger.logInfo(LOG_TAG, "Upgraded to Terl: " + plan.removed.size() + " settings removed");
         return true;
+    }
+
+    /** Stores the marker and nothing else; always false, since nothing of v1's was removed. */
+    private static boolean markDone(@androidx.annotation.Nullable SharedPreferences store) {
+        if (store != null && !store.contains(TerlUpgradePlan.KEY_DONE))
+            store.edit().putInt(TerlUpgradePlan.KEY_DONE, TerlUpgradePlan.VERSION).apply();
+        return false;
     }
 
     /** Stored once the wall's Start in has been carried, or the user chose one under Terl. */

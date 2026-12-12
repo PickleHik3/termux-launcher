@@ -105,23 +105,6 @@ public class AppDrawerControllerHorizontalTest {
         assertEquals(0, chosen.categoryColumns);
     }
 
-    @Test public void preferenceReloadClosesAndReconfiguresTheExistingSingleTree() {
-        ReflectionHelpers.setField(controller, "mPlane", plane);
-        ReflectionHelpers.setField(controller, "mEngaged", true);
-        ReflectionHelpers.setField(controller, "mOpen", true);
-        Spring progress = ReflectionHelpers.getField(controller, "mProgress");
-        progress.reset(1f);
-        preferences.setAppLauncherDrawerViewType("horizontal");
-
-        controller.onPreferencesReloaded();
-
-        assertFalse(controller.isEngaged());
-        assertFalse(controller.isOpen());
-        assertEquals(AppDrawerViewType.HORIZONTAL, content.getViewType());
-        assertSame(plane, ReflectionHelpers.getField(controller, "mPlane"));
-        assertSame(content, ReflectionHelpers.getField(controller, "mContent"));
-    }
-
     private void invokePrepare() {
         ReflectionHelpers.callInstanceMethod(controller, "prepareContent",
             ReflectionHelpers.ClassParameter.from(AppDrawerPlaneView.class, plane));

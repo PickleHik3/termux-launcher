@@ -160,8 +160,11 @@ public class TermuxApplication extends Application {
             // A build with a higher appearance reset number puts everything the Appearance editor
             // owns back to a new install's, once; the look steps below then run as on a new
             // install. After the wall and page steps, which it keeps; never throws.
+            // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
+            // steps below then run as on a new install. After the wall's pages, which it reads.
+            final boolean fromV1 = com.termux.app.upgrade.TerlUpgrade.runOnce(context, freshInstall);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
-                context, surfacePreferences, freshInstall) || freshInstall;
+                context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass
             // controls' start-up work reads and writes looks through it.
             com.termux.app.wall.WallPagesStore wallStore =

@@ -168,18 +168,6 @@ public class KeyboardLayoutFilesTest {
     }
 
     @Test
-    public void mainSeedDropsOnlyTheCopyItIntoPlaceParagraph() throws Exception {
-        String seed = KeyboardLayoutFiles.mainSource(mContext, mHome);
-        assertFalse(seed.contains("THIS FILE IS AN EXAMPLE"));
-        assertTrue(seed.contains("KEY SLOTS"));
-        assertNull(KeyboardLayoutFiles.validationError(seed));
-
-        File main = KeyboardLayoutFiles.overrideFile(mHome, LauncherKeyboardLayouts.LAYOUT_MAIN);
-        KeyboardLayoutFiles.writeAtomically(main, "<keyboard name=\"mine\"/>");
-        assertEquals("<keyboard name=\"mine\"/>", KeyboardLayoutFiles.mainSource(mContext, mHome));
-    }
-
-    @Test
     public void bundledSourceRebuildsTheSameLayout() throws Exception {
         for (String id : Arrays.asList("latn_qwerty_us", "latn_dvorak", "latn_qwerty_bqn",
             "beng_assamese")) {

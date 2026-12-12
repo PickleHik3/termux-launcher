@@ -451,7 +451,8 @@ public class SettingsActivity extends AppCompatActivity implements
             // The search screen is a moment, not a place: a reopen lands where it was opened from.
             List<SettingsBackStackState.Entry> kept = new ArrayList<>();
             for (SettingsBackStackState.Entry entry : mPushedScreens) {
-                if (!SettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
+                if (!SettingsSearchFragment.class.getName().equals(entry.className)
+                    && !TerlSettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
             }
             SettingsBackStackState state = new SettingsBackStackState(kept, stoppedAtEpochMs);
             getSettingsBackStackPreferences().edit()

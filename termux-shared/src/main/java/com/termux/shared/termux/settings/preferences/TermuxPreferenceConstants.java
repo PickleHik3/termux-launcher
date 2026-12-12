@@ -1533,11 +1533,11 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_LAZY_MODE = false;
 
         /**
-         * Terl's tiling desktop in place of v1's dock, status bar and sessions, and edit mode's
-         * doors. Off by default until the switch-over (#444); read once as the launcher starts.
+         * The pre-releases' switch for Terl's tiling desktop, from before Terl became the only
+         * desktop. Nothing follows it now; the upgrade from v1 reads it once, to tell an install
+         * that already ran Terl ({@code TerlUpgradePlan}).
          */
         public static final String KEY_TERL_DESKTOP = "terl_desktop";
-        public static final boolean DEFAULT_VALUE_TERL_DESKTOP = false;
 
         /**
          * Under the Terl desktop, whether the extra-keys row shows above the keyboard. Off by

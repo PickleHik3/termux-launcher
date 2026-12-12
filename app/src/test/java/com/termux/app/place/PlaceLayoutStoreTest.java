@@ -1158,28 +1158,6 @@ public class PlaceLayoutStoreTest {
     }
 
     @Test
-    public void theMinimalLayoutIsSeededFromTheNormalOneWithMinimalModeTakenOff() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 6);
-        java.util.Map<String, Object> before = normalKeys();
-
-        PlaceLayout minimal = store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.MINIMAL);
-
-        for (Element element : Element.values())
-            assertTrue(element.name(), minimal.slot(element).hidden);
-        // What is not an element's is the normal layout's, as it stood.
-        assertEquals(KeyboardForm.SPLIT, minimal.keyboardForm);
-        assertEquals(6, minimal.widgetColumns);
-        assertEquals("the normal layout is not touched by reading the minimal one",
-            before, normalKeys());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL)
-            .slot(Element.APPS).hidden);
-        assertTrue(prefs.contains("layout.minimal.portrait.apps_row"));
-    }
-
-    @Test
     public void theMinimalLayoutIsSeededOnceAndTheUsersEditsAreItsOwn() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
@@ -1203,46 +1181,6 @@ public class PlaceLayoutStoreTest {
         assertEquals("the other orientation is seeded on its own", true,
             again.resolve(PlaceOrientation.LANDSCAPE, LayoutVariant.MINIMAL)
                 .slot(Element.APPS).hidden);
-    }
-
-    @Test
-    public void aStoreFollowsMinimalModeUnlessItIsPinnedToAVariant() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertEquals(LayoutVariant.NORMAL, store.activeVariant());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-
-        store.setMinimal(true);
-        assertEquals(LayoutVariant.MINIMAL, store.activeVariant());
-        assertTrue(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // An edit while minimal lands on the minimal layout.
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // A store pinned to the normal layout keeps reading and writing it whatever the mode is.
-        PlaceLayoutStore normal = store.forVariant(LayoutVariant.NORMAL);
-        normal.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        assertEquals(KeyboardForm.SPLIT, normal.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-        assertEquals(KeyboardForm.DOCKED, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-
-        store.setMinimal(false);
-        assertEquals(KeyboardForm.SPLIT, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-    }
-
-    @Test
-    public void clearingTheMinimalLayoutSeedsItAgainAndLeavesTheNormalOneBe() {
-        PlaceLayoutStore store = store();
-        PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
-        minimal.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        java.util.Map<String, Object> before = normalKeys();
-
-        minimal.clear(PlaceOrientation.PORTRAIT);
-
-        PlaceLayout reset = minimal.resolve(PlaceOrientation.PORTRAIT);
-        assertTrue(reset.slot(Element.APPS).hidden);
-        assertEquals("re-seeded from the normal layout as it is now", KeyboardForm.SPLIT,
-            reset.keyboardForm);
-        assertEquals(before, normalKeys());
     }
 
     @Test
