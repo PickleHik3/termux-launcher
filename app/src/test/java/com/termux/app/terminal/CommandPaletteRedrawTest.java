@@ -57,8 +57,11 @@ public class CommandPaletteRedrawTest {
         draw(view);
         int made = view.gradientsMadeForTest();
         assertTrue("the first draw made its gradients", made > 0);
+        int cut = view.cutsMadeForTest();
+        assertTrue("the first draw cut its rows' words", cut > 0);
         for (int blink = 0; blink < 6; blink++) draw(view);
         assertEquals("the caret's redraws made none", made, view.gradientsMadeForTest());
+        assertEquals("and cut no words again", cut, view.cutsMadeForTest());
         // A frame that moves makes them again.
         int width = view.getWidth();
         view.setFrame(new RectF(14f * density, 180f * density, width - 14f * density, 560f * density),
