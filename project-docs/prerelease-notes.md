@@ -85,7 +85,6 @@ Latest stable: v1.3.0.
 
 ### Terminal
 - Pictures that terminal programs draw keep showing when they redraw every frame, scroll into history on the Fast engine, or keep their files elsewhere (terminal-browser no longer stays on its first white frame).
-- The Fast engine is updated to its newest version.
 - Window marks recognise six more agents (Gemini CLI, Cursor, Cline, GitHub Copilot CLI, Droid, Kiro), read more of Claude Code's, Codex's and pi's questions, and see an agent running inside a proot-distro guest.
 - The launcher keyboard has Select all, Cut, Copy and Paste on swipes of A, X, C and V (QWERTY layout), and each does what it says in a terminal, a Linux window or a text field.
 - A text field in a pane's program raises the launcher keyboard, and a program can raise and lower it itself with launcherctl.
