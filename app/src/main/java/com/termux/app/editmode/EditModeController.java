@@ -4122,12 +4122,16 @@ public final class EditModeController {
         @Override public boolean hasSelection() {
             return !mSelection.isEmpty();
         }
-        @Override public void select(@NonNull ThingRegistry.Hit hit) {
-            // A tap on the Dock opens its card on the Layout tab, selected already or not.
+        @Override public void tap(@NonNull ThingRegistry.Hit hit) {
+            // A tap on the Dock opens its card on the Layout tab, selected already or not; a drag
+            // or a hold on it only selects it.
             if (ThingIds.DOCK.equals(hit.thing.id) && !mArranging && !mListShown) {
                 tapThing(ThingIds.DOCK);
                 return;
             }
+            select(hit);
+        }
+        @Override public void select(@NonNull ThingRegistry.Hit hit) {
             if (mSelection.size() == 1 && mSelection.contains(hit.thing.id) && !mListShown) {
                 // Arrange: tap once selects a Dock item, tap it again opens its card.
                 if (mArranging && hit.provider instanceof DockBoard) ((DockBoard) hit.provider).openItemForm();

@@ -40,6 +40,11 @@ public final class TouchDispatch {
         /** Selects {@code thing} alone. */
         void select(@NonNull ThingRegistry.Hit hit);
 
+        /** A tap on {@code thing}: a press let go where it began, before any hold. Selects it, unless the target reads a tap as more. */
+        default void tap(@NonNull ThingRegistry.Hit hit) {
+            select(hit);
+        }
+
         /** Adds {@code thing} to the selection. */
         void add(@NonNull ThingRegistry.Hit hit);
 
@@ -227,7 +232,7 @@ public final class TouchDispatch {
         if (hit == null) return;
         switch (state) {
             case PRESSED:
-                if (!canceled) mTarget.select(hit);
+                if (!canceled) mTarget.tap(hit);
                 return;
             case HELD:
                 if (canceled) return;

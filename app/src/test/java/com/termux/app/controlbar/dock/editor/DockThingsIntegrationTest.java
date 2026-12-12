@@ -2006,6 +2006,14 @@ public class DockThingsIntegrationTest {
         controller().undo();
         assertFalse("undone, the group is closed", controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
 
+        // Another layout and back again, nothing edited: the group closed with its layout.
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().editGroup();
+        assertTrue(controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+        controller().chooseKind(DockLayoutKind.HOME);
+        controller().chooseKind(DockLayoutKind.TERMINAL);
+        assertFalse("back on its layout, the group is closed", controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+
         controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
         controller().ungroup();
         stage.land();

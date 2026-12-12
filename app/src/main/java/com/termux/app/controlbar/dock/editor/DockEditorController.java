@@ -560,6 +560,9 @@ public final class DockEditorController {
         mKind = kind;
         mPage = 0;
         mSelection = Selection.NONE;
+        // A group opened for its items closes with its layout, even when this one comes back unchanged.
+        mOpenGroup = null;
+        mOpenIn = null;
         mTyping = shownTyping();
         mStage.show(mKind, mTyping, mPage);
         refresh();
