@@ -152,3 +152,9 @@ card (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Global card and L
   new Clear, taking its slab and light only where it still had the old Clear's
   (`StoredTerlLookStore.adoptLooks`, once); no appearance reset is raised. v1's presets in the
   Appearance editor keep their numbers, Liquid included.
+- 2026-12-12: a Look wears the same numbers on every surface by default. The legibility floors
+  (the bar, keyboard and sheets lifted toward their opacity floors, raised surfaces given a least
+  Blur) apply only while Global › Reading › **Thicker glass behind text** is on
+  (`TrmxLookStore.readableGlass`, `terl.look.readable_glass`, absent is off). Existing installs
+  move to it too: nothing pins the floors on for them.
+  Edit mode's own bar and cards stay floored either way.

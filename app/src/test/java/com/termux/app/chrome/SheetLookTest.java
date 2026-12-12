@@ -18,6 +18,11 @@ import org.junit.Test;
 public class SheetLookTest {
 
     private final TrmxLookStore trmx = new StoredTrmxLookStore(new MemoryLookStore());
+
+    {
+        // These pin the floors, which Thicker glass behind text turns on (off by default).
+        trmx.setReadableGlass(true);
+    }
     private final ElementGlass v1 = SheetGlass.of(new LookGrid(new LookGrid.MemoryStore()));
     private final LookGlassSpec v1Widgets = LookGlassSpec.of(true, 7, 31, 9, 22, 18);
 

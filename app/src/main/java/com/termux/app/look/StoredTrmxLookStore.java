@@ -28,6 +28,8 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     static final String KEY_BEND = PREFIX + "bend";
     static final String KEY_SHINE = PREFIX + "shine";
     static final String KEY_EDGE_WIDTH = PREFIX + "edge_width";
+    /** Whether the glass behind text is thickened ({@link #readableGlass}); absent is off. */
+    static final String KEY_READABLE_GLASS = PREFIX + "readable_glass";
     /** The Grain stop, absent while Grain follows Blur. */
     static final String KEY_GRAIN = PREFIX + "grain";
     /** Written once the Looks of 2026-12-09 are in ({@link #adoptLooks}); outside {@link #PREFIX}, so nothing that clears the look clears it. */
@@ -188,8 +190,20 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public int floorShare() {
+        if (!readableGlass()) return 0;
         TrmxLookSource.Look worn = preset(look());
         return worn == null ? TrmxGlass.FULL_FLOOR : worn.floorShare;
+    }
+
+    @Override
+    public boolean readableGlass() {
+        return store.getBoolean(KEY_READABLE_GLASS, false);
+    }
+
+    @Override
+    public void setReadableGlass(boolean on) {
+        if (on) store.putBoolean(KEY_READABLE_GLASS, true);
+        else store.remove(KEY_READABLE_GLASS);
     }
 
     @Override

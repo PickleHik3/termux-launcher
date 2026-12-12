@@ -130,6 +130,7 @@ public class ElevatedGlassTest {
     public void underTrmxThePopupIsRaisedOverTheLooksSheets() {
         com.termux.app.look.TrmxLookStore store =
             new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
+        store.setReadableGlass(true);
         store.pick(com.termux.app.look.TrmxLooks.PRISM, true);
         com.termux.app.look.TrmxGlass.Worn sheets = com.termux.app.look.TrmxGlass.resolve(
             com.termux.app.look.TrmxSurface.SHEETS, store);

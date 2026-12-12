@@ -200,9 +200,19 @@ public interface TrmxLookStore {
 
     /**
      * How far the legibility floors lift the worn Look now, percent ({@link
-     * TrmxLookSource.Look#floorShare}): a shipped Look's own; Custom wears them whole.
+     * TrmxLookSource.Look#floorShare}): none while {@link #readableGlass} is off; else a shipped
+     * Look's own, and Custom wears them whole.
      */
     int floorShare();
+
+    /**
+     * Whether the glass behind text is made thicker for reading: the bar, keyboard and sheets
+     * lifted toward their opacity floors and raised surfaces given a least Blur. Off by default
+     * (developer, 2026-12-12), so a Look wears the same numbers on every surface.
+     */
+    boolean readableGlass();
+
+    void setReadableGlass(boolean on);
 
     /**
      * Depth, 0 to 100, app-wide (ADR 0033): the position the slab's thickness reads as, keeping

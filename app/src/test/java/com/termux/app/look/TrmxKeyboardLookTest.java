@@ -8,6 +8,11 @@ import org.junit.Test;
 public class TrmxKeyboardLookTest {
 
     private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
+
+    {
+        // These pin the floors and the raised Blur, which Thicker glass behind text turns on.
+        store.setReadableGlass(true);
+    }
     private final TrmxKeyboardLook look = new TrmxKeyboardLook(store);
 
     @Test
