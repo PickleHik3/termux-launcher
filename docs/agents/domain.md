@@ -4,11 +4,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY-MAP.md`** at the repo root. This repo is multi-context: it points at three glossaries,
-  `docs/glossary/{shared,classic,terl}/GLOSSARY.md`. Read Shared and the one for the desktop the
-  code path runs under (Terl when it checks `isTerlDesktopEnabled()` or lives in `tiling/`,
-  `controlbar/`, `editmode/`; Classic otherwise). Search them for the terms in your area rather
-  than reading them whole.
+- **`GLOSSARY-MAP.md`** at the repo root. It points at the one glossary,
+  `docs/glossary/GLOSSARY.md`. Search it for the terms in your area rather than reading it whole.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. ADRs are system-wide;
   there are no per-context ADR folders.
 
@@ -23,17 +20,12 @@ resolved.
 /
 ├── GLOSSARY-MAP.md
 ├── docs/
-│   ├── adr/                           ← every decision, both desktops
-│   └── glossary/
-│       ├── shared/GLOSSARY.md         ← words both desktops use
-│       ├── classic/GLOSSARY.md        ← the wall, Terl off (the default)
-│       └── terl/GLOSSARY.md           ← the tiling desktop
+│   ├── adr/                           ← every decision
+│   └── glossary/GLOSSARY.md           ← the one glossary
 └── app/
 ```
 
-A new term goes in Shared when it means the same with either desktop, otherwise in the desktop's
-own glossary. A word both desktops define differently is listed under "Same word, two meanings" in
-the map.
+A new term goes in the glossary's section for its area.
 
 ## Use the glossary's vocabulary
 
