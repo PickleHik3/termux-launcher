@@ -68,7 +68,7 @@ public final class AgentScreenRules {
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, null,
             "(?i)showing detailed transcript"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, null,
-            "(?is)\\A(?=.*select model)(?=.*enter to set as default)(?=.*esc to cancel)"
+            "(?is)\\A(?=.*select model)(?=.*enter to (?:set as default|save))(?=.*esc to cancel)"
                 + "(?!.*do you want to proceed\\?)(?!.*enter to select)"));
         rules.add(new Rule(AgentStatus.AGENT_CLAUDE, AgentStatus.State.BLOCKED,
             "(?mi)^\\s*do you want to\\b"));
@@ -284,6 +284,19 @@ public final class AgentScreenRules {
             if (rule.pattern.matcher(screen).find()) return rule.state;
         }
         return null;
+    }
+
+    /**
+     * Whether {@code screen} is one of {@code agent}'s own viewers or pickers: the first rule it
+     * matches says nothing about the turn. Such a screen is not the agent asking either.
+     */
+    public static boolean holds(@Nullable String agent, @Nullable String screen) {
+        if (agent == null || screen == null || screen.isEmpty()) return false;
+        for (Rule rule : RULES) {
+            if (!rule.agent.equals(agent)) continue;
+            if (rule.pattern.matcher(screen).find()) return rule.state == null;
+        }
+        return false;
     }
 
     /** Whether {@code agent} has rules in the table, rather than only the CPU fallback. */

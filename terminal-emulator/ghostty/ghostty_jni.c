@@ -2195,8 +2195,82 @@ JNIEXPORT jboolean JNICALL Java_com_termux_terminal_GhosttyNative_nativeKittyFra
     return JNI_TRUE;
 }
 
-// The render state's image list from the last sync, KP_INTS ints per Kitty placement while out has
-// room. Returns how many there are, so a caller with too small an array can grow it and ask again.
+static void put_placement(JNIEnv* env, jintArray out, jint index, const jint* p) {
+    (*env)->SetIntArrayRegion(env, out, index * KP_INTS, KP_INTS, p);
+}
+
+// The placements that have scrolled wholly into history, after the n the render state listed, in
+// the same KP_INTS form with a negative row counted from the top of the active screen. The render
+// state lists only what is on screen (the library's viewport never leaves the active screen: Java
+// scrolls its own transcript), so without these a picture scrolled out of sight is gone for good
+// when the user scrolls back to it. Returns the new count.
+static jint history_placements(JNIEnv* env, Core* c, jintArray out, jsize cap, jint n) {
+    KittyState* k = c->kitty;
+    GhosttyKittyGraphics g = kitty_graphics(c);
+    size_t history = history_rows(c);
+    if (g == NULL || history == 0
+        || ghostty_kitty_graphics_get(g, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, &k->placements) != GHOSTTY_SUCCESS)
+        return n;
+    while (ghostty_kitty_graphics_placement_next(k->placements)) {
+        bool is_virtual = false;
+        uint32_t image_id = 0, placement_id = 0, off_x = 0, off_y = 0;
+        int32_t z = 0;
+        ghostty_kitty_graphics_placement_get(k->placements, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_IS_VIRTUAL, &is_virtual);
+        if (is_virtual) continue;
+        GhosttyKittyGraphicsPlacementData keys[] = {
+            GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_IMAGE_ID, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_PLACEMENT_ID,
+            GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_X_OFFSET, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_Y_OFFSET,
+            GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_Z,
+        };
+        void* values[] = {&image_id, &placement_id, &off_x, &off_y, &z};
+        if (ghostty_kitty_graphics_placement_get_multi(k->placements, sizeof(keys) / sizeof(keys[0]), keys, values, NULL) != GHOSTTY_SUCCESS)
+            continue;
+        GhosttyKittyGraphicsImage image = ghostty_kitty_graphics_image(g, image_id);
+        if (image == NULL) continue;
+        GhosttySelection rect;
+        GhosttyPointCoordinate start, end;
+        if (ghostty_kitty_graphics_placement_rect(k->placements, image, c->term, &rect) != GHOSTTY_SUCCESS
+            || ghostty_terminal_point_from_grid_ref(c->term, &rect.start, GHOSTTY_POINT_TAG_SCREEN, &start) != GHOSTTY_SUCCESS
+            || ghostty_terminal_point_from_grid_ref(c->term, &rect.end, GHOSTTY_POINT_TAG_SCREEN, &end) != GHOSTTY_SUCCESS)
+            continue;
+        uint32_t top = start.y < end.y ? start.y : end.y, bottom = start.y < end.y ? end.y : start.y;
+        // Any part on the active screen: the render state has it already.
+        if ((size_t) bottom >= history) continue;
+        uint32_t width = 0, height = 0, cols = 0, rows = 0, src_x = 0, src_y = 0, src_w = 0, src_h = 0;
+        if (ghostty_kitty_graphics_placement_pixel_size(k->placements, image, c->term, &width, &height) != GHOSTTY_SUCCESS
+            || ghostty_kitty_graphics_placement_grid_size(k->placements, image, c->term, &cols, &rows) != GHOSTTY_SUCCESS
+            || ghostty_kitty_graphics_placement_source_rect(k->placements, image, &src_x, &src_y, &src_w, &src_h) != GHOSTTY_SUCCESS)
+            continue;
+        if (n < cap) {
+            jint p[KP_INTS];
+            p[KP_IMAGE_ID] = (jint) image_id;
+            p[KP_KIND] = (jint) GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED;
+            p[KP_LAYER] = (jint) (z < INT32_MIN / 2 ? GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND
+                : z < 0 ? GHOSTTY_IMAGE_LAYER_BELOW_TEXT : GHOSTTY_IMAGE_LAYER_ABOVE_TEXT);
+            p[KP_Z] = z;
+            p[KP_COL] = (jint) (start.x < end.x ? start.x : end.x);
+            p[KP_ROW] = (jint) ((int64_t) top - (int64_t) history);
+            p[KP_GRID_COLS] = (jint) cols;
+            p[KP_GRID_ROWS] = (jint) rows;
+            p[KP_OFFSET_X] = (jint) off_x;
+            p[KP_OFFSET_Y] = (jint) off_y;
+            p[KP_WIDTH] = (jint) width;
+            p[KP_HEIGHT] = (jint) height;
+            p[KP_SRC_X] = (jint) src_x;
+            p[KP_SRC_Y] = (jint) src_y;
+            p[KP_SRC_W] = (jint) src_w;
+            p[KP_SRC_H] = (jint) src_h;
+            p[KP_PLACEMENT_ID] = (jint) placement_id;
+            put_placement(env, out, n, p);
+        }
+        n++;
+    }
+    return n;
+}
+
+// The render state's image list from the last sync and then the placements wholly in history
+// (history_placements), KP_INTS ints per Kitty placement while out has room. Returns how many
+// there are, so a caller with too small an array can grow it and ask again.
 JNIEXPORT jint JNICALL Java_com_termux_terminal_GhosttyNative_nativeKittyPlacements(
     JNIEnv* env, jclass cls, jlong h, jintArray out) {
     (void) cls;
@@ -2251,11 +2325,11 @@ JNIEXPORT jint JNICALL Java_com_termux_terminal_GhosttyNative_nativeKittyPlaceme
             p[KP_SRC_W] = (jint) src_w;
             p[KP_SRC_H] = (jint) src_h;
             p[KP_PLACEMENT_ID] = (jint) placement_id;
-            (*env)->SetIntArrayRegion(env, out, n * KP_INTS, KP_INTS, p);
+            put_placement(env, out, n, p);
         }
         n++;
     }
-    return n;
+    return history_placements(env, c, out, cap, n);
 }
 
 // The active screen's virtual placements (the ones Unicode placeholder cells show), KV_INTS ints

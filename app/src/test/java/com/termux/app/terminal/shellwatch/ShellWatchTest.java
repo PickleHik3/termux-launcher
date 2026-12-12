@@ -29,6 +29,8 @@ public class ShellWatchTest {
     private static final class FakeShell implements ShellWatch.Shell {
         final int pid;
         String screen = "$ make\n";
+        /** The bottom rows when they differ from the screen's text; null to use the screen. */
+        String screenTail;
         boolean progressError;
 
         FakeShell(int pid) {
@@ -41,7 +43,7 @@ public class ShellWatchTest {
         @Override public boolean fullScreen() { return false; }
         @Override public boolean progressError() { return progressError; }
         @Nullable @Override public String screen() { return screen; }
-        @Nullable @Override public String screenTail() { return screen; }
+        @Nullable @Override public String screenTail() { return screenTail == null ? screen : screenTail; }
     }
 
     private static final class FakeSource implements ShellWatch.Source {
@@ -212,6 +214,69 @@ public class ShellWatchTest {
 
         watch.agentReport(PID, AgentStatus.AGENT_CLAUDE, AgentStatus.State.WORKING);
         assertEquals(WindowStateMark.NONE, watch.mark(PID));
+    }
+
+    /** Claude Code 2.1's model picker, as it stood on the phone: a highlighted numbered row. */
+    private static final String CLAUDE_MODEL_PICKER = "  Select model\n"
+        + "  Your pick is the default for new sessions. For other models, use --model.\n\n"
+        + "    1. Default (recommended)  Use the default model\n"
+        + "  \u276F 2. Opus \u2714                 Best for everyday, complex tasks\n"
+        + "    3. Fable                  Most capable\n\n"
+        + "  s to use this session only \u00B7 Enter to save \u00B7 Esc to cancel\n";
+
+    private void foregroundIs(String program) {
+        foreground.readings.put(PID, new WindowForegroundResolver.ForegroundInfo(false, PID + 1,
+            program, null, java.util.Collections.singletonList(program), 0d, ticker.now));
+    }
+
+    @Test
+    public void anAgentsPickerIsNotAQuestion() {
+        foregroundIs("claude");
+        shell.screen = CLAUDE_MODEL_PICKER;
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertFalse(watch.mark(PID) == WindowStateMark.ATTENTION);
+    }
+
+    @Test
+    public void anAgentsPickerAboveBlankRowsIsNotAQuestion() {
+        // A fresh session: the picker is drawn under the banner and the pane is not full, so
+        // the bottom rows the agent rules read are mostly blank and miss the picker's header.
+        foregroundIs("claude");
+        shell.screen = "~/project $ claude\n Claude Code\n\n" + CLAUDE_MODEL_PICKER
+            + "\n\n\n\n\n\n\n\n\n\n\n";
+        shell.screenTail = "  s to use this session only \u00B7 Enter to save \u00B7 Esc to cancel\n"
+            + "\n\n\n\n\n\n\n\n\n\n\n";
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertFalse(watch.mark(PID) == WindowStateMark.ATTENTION);
+    }
+
+    @Test
+    public void anAgentsUnknownPromptStillAsks() {
+        // Gemini's rules end in "anything else is resting": a prompt they do not know must still ask.
+        foregroundIs("gemini");
+        shell.screen = "Apply this change?\n\u276F 1. Yes\n  2. No\n";
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertEquals(WindowStateMark.ATTENTION, watch.mark(PID));
+    }
+
+    @Test
+    public void theSameScreenUnderAnotherProgramStillAsks() {
+        foregroundIs("fzf");
+        shell.screen = CLAUDE_MODEL_PICKER;
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertEquals(WindowStateMark.ATTENTION, watch.mark(PID));
     }
 
     @Test

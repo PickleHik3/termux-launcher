@@ -3,6 +3,7 @@ package com.termux.app.terminal.shellwatch;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.AgentScreenRules;
 import com.termux.app.terminal.AgentStatus;
 import com.termux.app.terminal.AgentStatusTracker;
 import com.termux.app.terminal.PaneAttention;
@@ -275,7 +276,11 @@ public final class ShellWatch {
         raise(pid, PaneAttention.Cause.PROGRESS_ERROR, shell.progressError(), onScreen);
         ShellPhaseTracker.Phase phase = mPhases.observe(pid, now, working(shell, info, now),
             info != null, info != null && info.idle,
-            () -> ShellAttentionCues.looksLikeQuestion(shell.screen()), pid == onScreen);
+            // An agent's own picker or viewer looks like a question to the general cues and is
+            // not one. Every other screen of an agent still goes through them, for the prompts
+            // its own rules do not know.
+            () -> !onAgentsOwnPicker(shell) && ShellAttentionCues.looksLikeQuestion(shell.screen()),
+            pid == onScreen);
         Boolean finished = WindowStateMark.finishedBy(phase);
         if (finished != null) finish(pid, finished, onScreen);
         Boolean asks = WindowStateMark.asksBy(phase);
@@ -297,6 +302,15 @@ public final class ShellWatch {
         }
         return ShellWorkingPolicy.isWorking(now, shell.lastInputMs(), INPUT_GRACE_MS, info,
             shell.fullScreen(), mActivity.isWorking(pid, now));
+    }
+
+    private boolean onAgentsOwnPicker(@NonNull Shell shell) {
+        AgentStatus status = mAgents.get(shell.pid());
+        // The lines the cues read, not the bottom rows the agent rules read: a picker drawn in
+        // a pane that is not yet full has blank rows under it.
+        String screen = shell.screen();
+        return status != null && screen != null && AgentScreenRules.holds(status.agent,
+            ShellAttentionCues.tail(screen, ShellAttentionCues.TAIL_LINES));
     }
 
     /** The agent reading for one shell, from its foreground and (when due) its screen. */
