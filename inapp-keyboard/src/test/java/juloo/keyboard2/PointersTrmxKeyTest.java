@@ -44,7 +44,7 @@ public class PointersTrmxKeyTest
     pointers = new Pointers(handler, builder.build());
     KeyboardData data = KeyboardData.load_string_exn(
         "<keyboard bottom_row='false'><row>"
-        + "<key c='ctrl' ne='trmx'/>"
+        + "<key c='ctrl' ne='terl'/>"
         + "<key c='a'/>"
         + "</row></keyboard>");
     ctrl = data.rows.get(0).keys.get(0);

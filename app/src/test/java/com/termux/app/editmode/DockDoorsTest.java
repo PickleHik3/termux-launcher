@@ -27,7 +27,7 @@ public class DockDoorsTest {
     /** Each door: the file it is in, and the call that must be there. */
     private static final String[][] DOORS = {
         // Settings › Dock layout, and the setup wizard's last step: the intent the activity answers.
-        {"app/fragments/settings/terl/TerlSettingRows.java", "SettingsEditorDoors.dockEditorIntent(context)"},
+        {"app/fragments/settings/trmx/TrmxSettingRows.java", "SettingsEditorDoors.dockEditorIntent(context)"},
         {"app/setup/SetupWizardController.java", "SettingsEditorDoors.dockEditorIntent(context)"},
         // The "extra keys moved" card.
         {"app/TermuxActivity.java", "ExtraKeysMovedCard.showIfDue(this, mPreferences, this::openDockEditor)"},

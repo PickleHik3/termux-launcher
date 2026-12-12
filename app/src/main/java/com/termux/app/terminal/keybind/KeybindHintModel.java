@@ -296,7 +296,7 @@ public final class KeybindHintModel {
         boolean leader = prefix.endsWith(">");
         String body = prefix;
         if (body.startsWith(TerminalKeyBindingResolver.LEADER_HINT_PREFIX))
-            body = "terl+" + body.substring(TerminalKeyBindingResolver.LEADER_HINT_PREFIX.length());
+            body = "trmx+" + body.substring(TerminalKeyBindingResolver.LEADER_HINT_PREFIX.length());
         while (body.endsWith("+") || body.endsWith(">"))
             body = body.substring(0, body.length() - 1);
         StringBuilder label = new StringBuilder(body.length() + 2);
