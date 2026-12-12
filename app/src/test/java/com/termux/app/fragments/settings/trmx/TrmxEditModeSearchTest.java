@@ -57,7 +57,8 @@ public class TrmxEditModeSearchTest {
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
         assertEquals("GLOBAL", editModeHit("padding", "Padding").card);
-        assertEquals("WALLPAPER", editModeHit("wallpaper tint", "Wallpaper tint").card);
+        // Wallpaper tint sits on the Workspace card: the tint shows only behind windows (2026-12-12).
+        assertEquals("WINDOWS", editModeHit("wallpaper tint", "Wallpaper tint").card);
         assertEquals("HOME", editModeHit("columns", "Columns").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);
