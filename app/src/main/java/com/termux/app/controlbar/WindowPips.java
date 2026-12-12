@@ -60,7 +60,7 @@ public final class WindowPips {
     public static final float TAB_MOST_DP = 104f;
     public static final float TAB_LEAST_DP = 44f;
     /** A tab wraps its glyph and name and is never wider than this, dp: a fifth short of {@link #TAB_MOST_DP}; a longer name is cut. */
-    public static final float TAB_NAME_MOST_DP = 83f;
+    public static final float TAB_NAME_MOST_DP = TAB_MOST_DP * 0.8f;
     /** A card is never wider than this, dp, nor narrower than {@link #CARD_LEAST_DP}. */
     public static final float CARD_MOST_DP = 76f;
     public static final float CARD_LEAST_DP = 40f;

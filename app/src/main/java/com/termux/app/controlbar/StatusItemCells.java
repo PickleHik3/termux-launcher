@@ -24,9 +24,22 @@ final class StatusItemCells {
         @NonNull final RectF rect = new RectF();
         /**
          * Where the item draws: its cells, kept clear of a group plate's round end where it stands at
-         * the plate's start or end ({@link #padOnPlates}).
+         * the plate's start or end ({@link #padOnPlates}), as far as its room allows ({@link #takePad}).
          */
         @NonNull final RectF drawn = new RectF();
+        /** How far in from a plate's round end the item would rather start and end, px; 0 off a plate's ends. */
+        float padStart;
+        float padEnd;
+        /**
+         * Draws {@code share} (0 to 1) of the item's plate pads: an item whose line has spare room
+         * steps clear of the plate's round end with it, a full one keeps its size and its cells.
+         */
+        void takePad(float share) {
+            float k = Math.max(0f, Math.min(1f, share));
+            drawn.set(rect.left + padStart * k, rect.top, rect.right - padEnd * k, rect.bottom);
+            if (drawn.right < drawn.left) drawn.left = drawn.right = rect.centerX();
+        }
+
         /** The item's width in dp and its height in lines, which pick its form ({@link DockItemForm}). */
         float widthDp;
         int lines = 1;
@@ -60,6 +73,8 @@ final class StatusItemCells {
         cell.block = block;
         cell.rect.set(left, top, right, bottom);
         cell.drawn.set(cell.rect);
+        cell.padStart = 0f;
+        cell.padEnd = 0f;
         cell.widthDp = 0f;
         cell.lines = 1;
     }
@@ -86,13 +101,9 @@ final class StatusItemCells {
                 RectF pill = pills.get(p);
                 if (!pill.contains(cell.rect.centerX(), cell.rect.centerY())) continue;
                 float pad = DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, plateHeightPx, mShape));
-                float left = cell.drawn.left;
-                float right = cell.drawn.right;
-                if (Math.abs(cell.rect.left - pill.left) < EDGE_SLOP_PX) left += pad;
-                if (Math.abs(cell.rect.right - pill.right) < EDGE_SLOP_PX) right -= pad;
-                if (right < left) left = right = (cell.drawn.left + cell.drawn.right) / 2f;
-                cell.drawn.left = left;
-                cell.drawn.right = right;
+                cell.padStart = Math.abs(cell.rect.left - pill.left) < EDGE_SLOP_PX ? pad : 0f;
+                cell.padEnd = Math.abs(cell.rect.right - pill.right) < EDGE_SLOP_PX ? pad : 0f;
+                cell.takePad(1f);
                 break;
             }
         }

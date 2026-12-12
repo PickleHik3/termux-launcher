@@ -57,4 +57,27 @@ public class StatusItemCellsPlateTest {
         assertEquals(200f, cells.get(0).drawn.left, DELTA);
         assertEquals(250f, cells.get(0).drawn.right, DELTA);
     }
+
+    /** A lone item on a plate wants both pads; one whose line is full takes only what it can spare. */
+    @Test
+    public void aFullItemTakesOnlyThePadItsRoomSpares() {
+        StatusItemCells cells = new StatusItemCells();
+        cells.add(DockBlock.CPU, 0f, 0f, 40f, 40f);
+        List<RectF> pills = new ArrayList<>();
+        pills.add(new DockPlate(0f, 0f, 40f, 40f, 1, 2f));
+        cells.padOnPlates(0, pills, 0, PLATE);
+        StatusItemCells.Cell cell = cells.get(0);
+        float pad = DockPlate.endPadPx(PLATE / 2f);
+        assertEquals("alone on its plate: both ends", pad, cell.padStart, DELTA);
+        assertEquals(pad, cell.padEnd, DELTA);
+
+        cell.takePad(0.5f);
+        assertEquals(pad / 2f, cell.drawn.left, DELTA);
+        assertEquals(40f - pad / 2f, cell.drawn.right, DELTA);
+        cell.takePad(-3f);
+        assertEquals("a full item keeps its cells", 0f, cell.drawn.left, DELTA);
+        assertEquals(40f, cell.drawn.right, DELTA);
+        cell.takePad(7f);
+        assertEquals("never more than its pad", pad, cell.drawn.left, DELTA);
+    }
 }

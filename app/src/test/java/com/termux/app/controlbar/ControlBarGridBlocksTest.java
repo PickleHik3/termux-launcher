@@ -344,6 +344,42 @@ public class ControlBarGridBlocksTest {
     private static final int[] ITEM_WIDTH = {2, 1, 2, 1, 2};
 
     /** A Home whose first row is the place chip and five status items, over the shipped apps row. */
+    /**
+     * Review of fix/window-names-group-padding: CPU, memory and weather grouped one cell each keep
+     * the size and the numbers they have ungrouped; the plate's pad comes only from spare room.
+     */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void groupingNarrowReadingsKeepsTheirLinesSize() {
+        float[] alone = narrowReadingsScales(false);
+        float[] grouped = narrowReadingsScales(true);
+        for (int i = 0; i < alone.length; i++) {
+            assertEquals("item " + i + " scale", alone[i], grouped[i], 1e-4f);
+        }
+        assertEquals("bare alike", alone[alone.length - 1], grouped[grouped.length - 1], 0f);
+    }
+
+    /** The line scale of each of three one-cell readings drawn, then 1 when they drop their unit. */
+    private float[] narrowReadingsScales(boolean grouped) {
+        ReadingGlyphs glyphs = new ReadingGlyphs();
+        glyphs.update(100, 100, 100, false, "-12\u00b0");
+        view.setReadingGlyphs(glyphs);
+        DockRow row = row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.CPU, 2, 1), blk(DockBlock.MEMORY, 3, 1),
+            blk(DockBlock.WEATHER, 4, 1));
+        if (grouped) row = com.termux.app.controlbar.dock.TestGroups.grouped(row, 0, group(0, 2, 3));
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(row);
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        android.graphics.Canvas canvas = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+            view.getWidth(), view.getHeight(), android.graphics.Bitmap.Config.ARGB_8888));
+        view.draw(canvas);
+        assertEquals(3, view.mStatusItems.count());
+        float[] out = new float[4];
+        for (int i = 0; i < 3; i++) out[i] = view.mStatusItems.get(i).line.scale;
+        out[3] = view.mStatusItems.get(0).line.bare ? 1f : 0f;
+        return out;
+    }
+
     private void showStatusItems() {
         pins(4);
         List<DockItem> items = new ArrayList<>();

@@ -2162,7 +2162,7 @@ public final class ControlBarView extends View {
                         hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
                     }
                     mMarksMoreState = hiddenState;
-                    // The windows take the item's spare width: tabs on one line, cards on a taller item.
+                    // Dots and cards spread over the item's spare width; tabs wrap their names (below).
                     float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
                     cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
                     if (WindowPips.form(cell, band, mKit.density) == WindowPips.Form.TAB) {
