@@ -77,7 +77,7 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
      * Appended to our XTVERSION name on this core. Programs that match "ghostty" in the answer
      * then pick kitty graphics, which this core draws; DA1 and TERM_PROGRAM stay ours.
      */
-    static final String XTVERSION_SUFFIX = " (libghostty-vt 1.0)";
+    static final String XTVERSION_SUFFIX = " (libghostty-vt 1.1)";
 
     /** The XTVERSION answer of a Ghostty pane: the Java core's name and {@link #XTVERSION_SUFFIX}. */
     static String xtVersionName() {

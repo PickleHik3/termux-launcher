@@ -43,7 +43,7 @@ with. Verified on device: a session opened straight after the file edit still re
 `xterm-256color`, while one opened after `termux-reload-settings` reported `xterm-kitty`.
 
 XTVERSION reports `termux-launcher(version)`; with the Fast [terminal engine](#terminal-engine) it
-reports `termux-launcher(version) (libghostty-vt 1.0)`. XTSMGRAPHICS reports the Sixel color-register count and
+reports `termux-launcher(version) (libghostty-vt 1.1)`. XTSMGRAPHICS reports the Sixel color-register count and
 geometry for the current screen. Capability detectors such as chafa and notcurses can therefore pick
 a supported renderer instead of relying on a conservative terminal-name fallback.
 
