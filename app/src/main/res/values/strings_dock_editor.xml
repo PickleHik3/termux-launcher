@@ -84,7 +84,7 @@
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
     <string name="dock_editor_reset">Reset this layout</string>
-    <string name="dock_editor_copy">Copy as trmx.conf</string>
+    <string name="dock_editor_copy">Copy as terl.conf</string>
 
     <!-- The Add button sheet. -->
     <string name="dock_editor_close">Close</string>
@@ -137,7 +137,7 @@
     <string name="dock_editor_cancel">Cancel</string>
 
     <!-- The editor's notices. -->
-    <string name="dock_editor_copied">Copied as trmx.conf lines.</string>
+    <string name="dock_editor_copied">Copied as terl.conf lines.</string>
     <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>
     <string name="dock_editor_button_gone">That button is gone.</string>
     <string name="dock_editor_not_allowed">That change is not allowed.</string>

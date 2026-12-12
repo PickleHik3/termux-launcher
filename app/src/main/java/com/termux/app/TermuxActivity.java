@@ -1590,6 +1590,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * was killed by android.
      */
     private boolean mIsActivityRecreated = false;
+    /** A launch's request for a failsafe shell, spent by the next plain shell that starts. */
+    private final com.termux.app.terminal.FailsafeRequest mFailsafeRequest =
+        new com.termux.app.terminal.FailsafeRequest();
 
     /**
      * The {@link TermuxActivity} is in an invalid state and must not be run.
@@ -3056,7 +3059,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         handleShowSetupCardsIntent(intent);
         handleShellNotificationIntent(intent);
         // A warm New session shortcut: a terminal window of the stack.
-        if (mTilingDesktop != null && intent != null && asksForSession(intent)) openTrmxTerminal();
+        if (mTilingDesktop != null && intent != null && asksForSession(intent)) {
+            mFailsafeRequest.note(asksForFailsafe(intent));
+            openTrmxTerminal();
+        }
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
         }
@@ -13397,6 +13403,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
                 // Android 7.1 app shortcut from res/xml/shortcuts.xml.
                 // It is a terminal window of the stack; no shell starts behind a page of its own.
+                mFailsafeRequest.note(asksForFailsafe(intent));
                 openTrmxTerminal();
             } else {
                 mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
@@ -13453,7 +13460,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             try {
                 // No shell starts behind a page of its own: a New session opens a pane of the
                 // stack, whose shell starts once the start settles below.
-                if (asksForSession(intent) && !mIsActivityRecreated) openTrmxTerminal();
+                if (asksForSession(intent) && !mIsActivityRecreated) {
+                    mFailsafeRequest.note(asksForFailsafe(intent));
+                    openTrmxTerminal();
+                }
                 armArrangementAutosave();
                 mEmptySessionRecoveryInProgress = false;
             } catch (WindowManager.BadTokenException e) {
@@ -13465,6 +13475,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A waiting setup wizard opens when the install ends, or now when none started.
         if (installing) mBootstrapInstalling = true;
         else onBootstrapSettled();
+    }
+
+    /** A launch that asks for the failsafe shell, the way in when the login shell is broken. */
+    private static boolean asksForFailsafe(@Nullable Intent intent) {
+        return intent != null
+            && intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
     }
 
     /** A launch that names a shell of its own: the New session shortcut, or a failsafe one. */
@@ -39484,7 +39500,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         if (cwd == null) cwd = getProperties().getDefaultWorkingDirectory();
         com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(null, null, null, cwd, false, sessionName);
+            mTermuxService.createTermuxSession(null, null, null, cwd, mFailsafeRequest.take(),
+                sessionName);
         return created == null ? null : created.getTerminalSession();
     }
 

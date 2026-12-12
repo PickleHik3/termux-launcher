@@ -1317,8 +1317,8 @@
     <string name="window_menu_workspace">Workspace %1$d</string>
     <string name="window_menu_new_workspace">New Workspace</string>
     <string name="window_menu_home">Home</string>
-    <string name="trmx_conf_not_applied">trmx.conf not applied</string>
-    <string name="trmx_conf_too_large">trmx.conf is too large to read</string>
+    <string name="trmx_conf_not_applied">terl.conf not applied</string>
+    <string name="trmx_conf_too_large">terl.conf is too large to read</string>
     <string name="notice_tap_to_open">tap to open</string>
     <string name="notice_shell_wants_attention">%1$s wants attention</string>
     <string name="notice_program_needs_input">%1$s needs input</string>

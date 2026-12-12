@@ -337,7 +337,7 @@ fails when the catalogue has gone stale.
   settings, input-method, layout-switch, emoji, caps, compose, clipboard, edit and
   window/session keys: only the app's `KeyboardSymbolIcons` table did.
 
-- The Trmx key (local addition, 2026-11-27, ADR 0042): `KeyValue.Modifier.TRMX`, the `trmx` key
+- The Trmx key (local addition, 2026-11-27, ADR 0042): `KeyValue.Modifier.TRMX`, the `terl` key (its name in layout files)
   name, `KeyValue.TRMX_KEY_SYMBOL` and `KeyValue.isTrmxKey`. It is the launcher's leader, a key no
   app receives, and changes no key it is applied to (`KeyModifier.modify` falls through to its
   default); the host reads it off the modifiers a key is sent with. It sits at the end of the
@@ -354,7 +354,7 @@ fails when the catalogue has gone stale.
   handlers compile unchanged. The cap draws U+F0633 from the symbols face unless the host's
   `SymbolIcons` replaces it with Trmx's glyph. Test: `PointersTrmxKeyTest`. On a refresh, re-add
   the enum value, the key name and the five `Pointers` branches.
-- Trmx's launcher layout (local addition, 2026-11-27): `res/xml/terl_launcher_qwerty.xml`, a copy
+- Trmx's launcher layout (local addition, 2026-11-27): `res/xml/trmx_launcher_qwerty.xml`, a copy
   of `termux_launcher_qwerty.xml` with the Trmx key on Ctrl's north-east corner, the clipboard key
   moved from there to Alt's north-east corner and the switch-keyboard key from there to Alt's
   south-west, the space bar's four diagonal window and session swipes removed, and the edit keys
@@ -368,7 +368,7 @@ fails when the catalogue has gone stale.
 - Trmx's other layouts (local addition, 2026-11-28, #456): `res/xml/terl_launcher_qwertz.xml`,
   `terl_launcher_azerty.xml`, `terl_launcher_dvorak.xml` and `terl_launcher_colemak.xml`. Each is the letter rows of
   `latn_qwertz.xml`, `latn_azerty_fr.xml`, `latn_dvorak.xml` and `latn_colemak.xml` with
-  `terl_launcher_qwerty.xml`'s bottom row and Fn layer (`bottom_row="false"`) and the edit keys as south-east swipes
+  `trmx_launcher_qwerty.xml`'s bottom row and Fn layer (`bottom_row="false"`) and the edit keys as south-east swipes
   on A, X, C and V. Symbols those south-east slots held moved to a free slot: AZERTY Esc to Q, `?` to M and `.` to
   N's south-west; Dvorak `!` to I and `}` to G; Colemak Tab to A's north-west. No `name`, so the picker leaves them
   out; the app's `TrmxKeyboardLayout.resFor` picks one from Settings' `keyboard.layout` while the switch is on
