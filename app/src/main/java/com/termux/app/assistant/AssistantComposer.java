@@ -45,6 +45,9 @@ final class AssistantComposer extends FrameLayout {
 
         /** The field took (true) or lost (false) focus, or was tapped: the launcher's keyboard follows. */
         void onFieldFocused(boolean focused);
+
+        /** The field was tapped: a focused field's keyboard comes back if it was lowered; focus itself is the listener's. */
+        default void onFieldTapped() { }
     }
 
     /** Which screen's composer is drawn; set by the page, Idle until then. */
@@ -145,7 +148,8 @@ final class AssistantComposer extends FrameLayout {
             if (listener != null) listener.onFieldFocused(hasFocus);
         });
         field.setOnClickListener(v -> {
-            if (listener != null) listener.onFieldFocused(true);
+            if (!field.hasFocus()) field.requestFocus();
+            if (listener != null) listener.onFieldTapped();
         });
         send.setOnClickListener(v -> {
             if (listener == null) return;

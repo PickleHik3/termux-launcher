@@ -85,13 +85,13 @@ public class AssistantPageBackTest {
 
     private void assertTyping(AssistantPageView view, EditText field) {
         assertTrue(field.hasFocus());
-        assertEquals(AssistantPageController.Screen.COMPOSING, view.controllerForTest().screenForTest());
+        assertEquals(AssistantScreen.Screen.COMPOSING, view.controllerForTest().screenForTest());
         assertFalse(view.chatForTest().isEmptyShown());
     }
 
     private void assertIdle(AssistantPageView view, EditText field) {
         assertFalse("the field lost focus", field.hasFocus());
-        assertEquals(AssistantPageController.Screen.IDLE, view.controllerForTest().screenForTest());
+        assertEquals(AssistantScreen.Screen.IDLE, view.controllerForTest().screenForTest());
         assertTrue(view.chatForTest().isEmptyShown());
     }
 
@@ -129,5 +129,40 @@ public class AssistantPageBackTest {
         view.setKeyboardRidePx(0);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertTrue(field.hasFocus());
+    }
+
+    @Test public void openingChatsDropsTheComposersFocusAndLowersTheKeyboard() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        keyboardUp = true;
+        assertTrue(field.requestFocus());
+
+        view.controllerForTest().onChats();
+
+        assertFalse("the composer let go of focus", field.hasFocus());
+        assertEquals("the keyboard was asked to go down", 1, lowered);
+        assertTrue("the first Back then closes the list", view.onBack());
+        assertEquals(1, lowered);
+    }
+
+    @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
+        AssistantPageView view = page();
+        view.controllerForTest().onChats();
+        assertEquals(0, lowered);
+    }
+
+    @Test public void backInAConversationWithTheKeyboardDownGoesHomeInOnePress() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        view.controllerForTest().conversationShownForTest();
+        keyboardUp = false;
+        assertTrue(field.requestFocus());
+
+        assertFalse("nothing to lower: the chain goes Home", view.onBack());
+
+        assertFalse("and the focus did not stay behind", field.hasFocus());
+        assertEquals(0, lowered);
     }
 }

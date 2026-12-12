@@ -9,10 +9,10 @@ public class AssistantPageScreenTest {
 
     @Test public void eachScreenDressesTheComposerForItself() {
         assertEquals(AssistantComposer.Screen.IDLE,
-            AssistantPageView.composerScreen(AssistantPageController.Screen.IDLE));
+            AssistantPageView.composerScreen(AssistantScreen.Screen.IDLE));
         assertEquals(AssistantComposer.Screen.COMPOSING,
-            AssistantPageView.composerScreen(AssistantPageController.Screen.COMPOSING));
+            AssistantPageView.composerScreen(AssistantScreen.Screen.COMPOSING));
         assertEquals(AssistantComposer.Screen.CONVERSATION,
-            AssistantPageView.composerScreen(AssistantPageController.Screen.CONVERSATION));
+            AssistantPageView.composerScreen(AssistantScreen.Screen.CONVERSATION));
     }
 }
