@@ -10,6 +10,9 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record. Bef
 cut the developer works this list or accepts what is left (recorded as in
 `docs/agents/releasing.md`, "Cutting a stable release").
 
+## Depth effects unlock entrance (2026-12-12, fix/unlock-entrance-once)
+- 2026-12-12 · fix/unlock-entrance-once (a second ACTION_USER_PRESENT for one unlock no longer replays the entrance) · A Layered photo with the clock behind the subject on Home, a staging build. Lock and unlock ten times, by fingerprint and by PIN: the clock rises once each time, never drops back and rises again; `logcat | grep "Entrance: unlock"` shows ", repeat ignored" on the second line of a pair. Unlock into another app, then press Home: no entrance. · pong, by hand.
+
 ## Agents inside a proot-distro guest (2026-12-12, feat/upstream-refresh)
 - 2026-12-12 · feat/upstream-refresh · In a proot-distro guest run one of Gemini CLI, Cursor, Cline, Copilot CLI, Droid or Kiro. The window chip shows the agent's dot at all (the guest program is recognised by name), Working during a turn, Needs you on an approval prompt, Idle at rest. The rules for these six were written from herdr's manifests, not from the agents' real screens, so a wrong reading here is a rule to correct, not a surprise.
 
