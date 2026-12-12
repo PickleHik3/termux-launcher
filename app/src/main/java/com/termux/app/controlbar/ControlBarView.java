@@ -606,6 +606,9 @@ public final class ControlBarView extends View {
     @NonNull private final RectF mMarksMoreDisc = new RectF();
     @NonNull private final RectF mWorkspaceRight = new RectF();
     @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
+    /** What each shown window's tab takes, and the width it gets ({@link WindowPips#hugTabsPx}): grown, never shrunk. */
+    @NonNull private float[] mTabWants = new float[0];
+    @NonNull private float[] mTabWidths = new float[0];
     /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
     private float mStripRoom;
     /** Where the strip starts along its line: x along a row, y down the rail. */
@@ -1931,6 +1934,7 @@ public final class ControlBarView extends View {
             takeToolButtons(placed, mToolCells, mToolOrder);
             com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
             mStatusRun.reset();
+            int itemsBefore = mStatusItems.count();
             List<com.termux.app.controlbar.dock.DockItem> own = row.itemsOf(0);
             for (com.termux.app.controlbar.dock.DockItem item : own) {
                 if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS
@@ -1986,6 +1990,8 @@ public final class ControlBarView extends View {
                         StatusItemCells.holds(item.block()) ? span.to : statusDrawnEnd(item.block(), capsule));
                 }
             }
+            // Placed after the apps, whose capsule a plate on their line wears: its corner is known now.
+            mStatusItems.padOnPlates(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonLook.PLATE_DP));
             y = bottom;
             if (!row.holdsOnlyAz()) pressEnd = y;
         }
@@ -2158,14 +2164,29 @@ public final class ControlBarView extends View {
                         hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
                     }
                     mMarksMoreState = hiddenState;
-                    // The windows take the item's spare width: tabs on one line, cards on a taller item.
+                    // Dots and cards spread over the item's spare width; tabs wrap their names (below).
                     float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
                     cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
+                    if (WindowPips.form(cell, band, mKit.density) == WindowPips.Form.TAB) {
+                        // A tab wraps its glyph and name, up to a most past which the name is cut.
+                        if (mTabWants.length < shown) {
+                            mTabWants = new float[shown];
+                            mTabWidths = new float[shown];
+                        }
+                        for (int w = 0; w < shown; w++) {
+                            mTabWants[w] = mPips.tabWantPx(rows.marks.get(fold.first + w).label, band);
+                        }
+                        WindowPips.hugTabsPx(mTabWants, shown, room - more, markGap, mKit.density, mTabWidths);
+                        mStrip = new MarkStrip(java.util.Arrays.copyOf(mTabWidths, shown), markGap, mStripRoom);
+                    } else {
+                        mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
+                    }
                     if (fold.hidden > 0) {
-                        float at = from + fold.shown * (cell + markGap);
+                        float at = from + mStrip.packedLength() + markGap;
                         mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
                         mStripRoom = Math.max(0f, at - markGap - from);
                     }
+                    break;
                 }
                 mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
                 break;
@@ -4453,7 +4474,7 @@ public final class ControlBarView extends View {
             mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
-                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.widthDp, cell.lines, mGlyphs, time,
+                mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
                     mDotPackages.size(), cell.paired ? cell.line : null);
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
@@ -4489,7 +4510,7 @@ public final class ControlBarView extends View {
         com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
         if (state == null || !ReadingDrawer.mediaShowsProgress(cell.widthDp, cell.lines) || !isAttachedToWindow()) return;
         long delay = DockMediaProgress.nextTickMs(state,
-            mReadingDrawer.mediaProgressPx(cell.rect, cell.widthDp, cell.lines), android.os.SystemClock.elapsedRealtime());
+            mReadingDrawer.mediaProgressPx(cell.drawn, cell.widthDp, cell.lines), android.os.SystemClock.elapsedRealtime());
         if (delay <= 0L) return;
         int top = Math.round(contentTopPx());
         mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),

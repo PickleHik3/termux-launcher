@@ -34,6 +34,18 @@ final class DockPlate extends RectF {
         appsCorner = corner;
     }
 
+    /**
+     * The room an item's drawing keeps from a plate's round end, px, for a plate of
+     * {@code cornerPx} corner: half the corner, so a glyph or a number at the group's start or end
+     * clears the curve by about what it keeps from the plate's top and bottom.
+     */
+    static float endPadPx(float cornerPx) {
+        return Math.max(0f, cornerPx) * END_PAD_OF_CORNER;
+    }
+
+    /** How much of a plate's corner an item at its end keeps clear ({@link #endPadPx}). */
+    static final float END_PAD_OF_CORNER = 0.5f;
+
     /** Whether the plate wears the pinned apps' capsule's height and corner. */
     boolean matchesApps() {
         return lines == 1 && !Float.isNaN(appsTop);

@@ -53,9 +53,14 @@ public final class WindowPips {
         CARD
     }
 
-    /** A tab is never wider than this, dp, and shows its words only from {@link #TAB_LEAST_DP}. */
+    /**
+     * The widest share a window takes before its form is chosen, dp (Home's page segments stop
+     * there too); a tab shows its words only from {@link #TAB_LEAST_DP}.
+     */
     public static final float TAB_MOST_DP = 104f;
     public static final float TAB_LEAST_DP = 44f;
+    /** A tab wraps its glyph and name and is never wider than this, dp: a fifth short of {@link #TAB_MOST_DP}; a longer name is cut. */
+    public static final float TAB_NAME_MOST_DP = TAB_MOST_DP * 0.8f;
     /** A card is never wider than this, dp, nor narrower than {@link #CARD_LEAST_DP}. */
     public static final float CARD_MOST_DP = 76f;
     public static final float CARD_LEAST_DP = 40f;
@@ -95,6 +100,40 @@ public final class WindowPips {
         float most = (bandPx >= CARD_BAND_DP * density ? CARD_MOST_DP : TAB_MOST_DP) * density;
         float share = (roomPx - gapPx * (shown - 1)) / shown;
         return Math.max(leastPx, Math.min(most, share));
+    }
+
+    /**
+     * Each of {@code n} tabs' width into {@code out}: what its glyph and name take ({@code wantsPx}),
+     * never under {@link #TAB_LEAST_DP} nor over {@link #TAB_NAME_MOST_DP}. Where they would run past
+     * {@code roomPx} ({@code gapPx} between two), the widest give way first, down to one common
+     * width, so a short name keeps its tab whole while a long one is cut.
+     */
+    public static void hugTabsPx(float[] wantsPx, int n, float roomPx, float gapPx, float density, float[] out) {
+        float least = TAB_LEAST_DP * density;
+        float most = TAB_NAME_MOST_DP * density;
+        float sum = 0f;
+        for (int i = 0; i < n; i++) {
+            out[i] = Math.max(least, Math.min(most, wantsPx[i]));
+            sum += out[i];
+        }
+        float room = roomPx - gapPx * Math.max(0, n - 1);
+        if (n <= 0 || sum <= room) return;
+        // The common width the widest are cut to: the tabs under it keep theirs, the rest share
+        // what is left. Found by walking the widths from the narrowest up.
+        float[] sorted = java.util.Arrays.copyOf(out, n);
+        java.util.Arrays.sort(sorted);
+        float kept = 0f;
+        float cap = room / n;
+        for (int i = 0; i < n; i++) {
+            float share = (room - kept) / (n - i);
+            if (sorted[i] >= share) {
+                cap = share;
+                break;
+            }
+            kept += sorted[i];
+        }
+        cap = Math.max(least, cap);
+        for (int i = 0; i < n; i++) out[i] = Math.min(out[i], cap);
     }
 
     /** The miniature's box inside a full-size pip, in dp: a little wider than tall (the board's). */

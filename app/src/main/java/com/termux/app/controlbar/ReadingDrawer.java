@@ -1001,6 +1001,8 @@ final class ReadingDrawer {
     @NonNull private float[] mNeedWhole = new float[8];
     @NonNull private float[] mNeedBare = new float[8];
     @NonNull private float[] mNeedCell = new float[8];
+    /** Which of the items each need above belongs to. */
+    @NonNull private int[] mNeedAt = new int[8];
 
     /** The reading's number size, px: the one size the status items' glyphs, gaps and air follow ({@link DockMetrics}). */
     private float itemNumberPx() {
@@ -1087,13 +1089,22 @@ final class ReadingDrawer {
                 if (m == mNeedWhole.length) growNeeds();
                 mNeedWhole[m] = mNeedPair[0];
                 mNeedBare[m] = mNeedPair[1];
+                // Fitted on its whole cells: a plate's pad comes only out of room the line leaves spare.
                 mNeedCell[m] = cell.rect.width();
+                mNeedAt[m] = j;
                 m++;
-                height = Math.min(height, heightScale(cell.rect));
+                height = Math.min(height, heightScale(cell.drawn));
             }
             GlyphLineFit.Line shared = first.line;
             GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, leastScale(), shared);
             shared.scale = Math.min(shared.scale, height);
+            for (int k = 0; k < m; k++) {
+                StatusItemCells.Cell cell = items.get(mNeedAt[k]);
+                float pads = cell.padStart + cell.padEnd;
+                if (pads <= 0f) continue;
+                float pair = (shared.bare ? mNeedBare[k] : mNeedWhole[k]) * shared.scale;
+                cell.takePad((mNeedCell[k] - 2f * edge - pair) / pads);
+            }
             for (int j = i + 1; j < n; j++) {
                 StatusItemCells.Cell cell = items.get(j);
                 if (cell.paired && sameLine(first.rect, cell.rect)) {
@@ -1113,6 +1124,7 @@ final class ReadingDrawer {
         mNeedWhole = java.util.Arrays.copyOf(mNeedWhole, size);
         mNeedBare = java.util.Arrays.copyOf(mNeedBare, size);
         mNeedCell = java.util.Arrays.copyOf(mNeedCell, size);
+        mNeedAt = java.util.Arrays.copyOf(mNeedAt, size);
     }
 
     /** One step larger: a tall item's caption and its big number. Weather on one line stands at the line's size. */
