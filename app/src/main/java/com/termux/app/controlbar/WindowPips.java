@@ -43,6 +43,60 @@ public final class WindowPips {
 
     private WindowPips() {}
 
+    /** How the Open windows item shows a window, by the room it has (spec dock-item-sizes-and-forms-2026-12-12). */
+    public enum Form {
+        /** A round pip: the split picture or the app glyph alone. */
+        PIP,
+        /** One line with room: the picture, then the window's name or number. */
+        TAB,
+        /** Two lines and taller: the window's miniature with its name or number under it. */
+        CARD
+    }
+
+    /** A tab is never wider than this, dp, and shows its words only from {@link #TAB_LEAST_DP}. */
+    public static final float TAB_MOST_DP = 104f;
+    public static final float TAB_LEAST_DP = 44f;
+    /** A card is never wider than this, dp, nor narrower than {@link #CARD_LEAST_DP}. */
+    public static final float CARD_MOST_DP = 76f;
+    public static final float CARD_LEAST_DP = 40f;
+    /** A band at least this tall holds cards, dp: two of the Dock's lines. */
+    public static final float CARD_BAND_DP = 72f;
+
+    /** The form a window wears in a cell {@code cellPx} along a band {@code bandPx} across. */
+    @androidx.annotation.NonNull
+    public static Form form(float cellPx, float bandPx, float density) {
+        if (bandPx >= CARD_BAND_DP * density && cellPx >= CARD_LEAST_DP * density) return Form.CARD;
+        return cellPx >= TAB_LEAST_DP * density ? Form.TAB : Form.PIP;
+    }
+
+    /**
+     * The accent fill under the window in front, in its cell from {@code start} to {@code end}
+     * along a track from {@code top} {@code heightPx} across: the pip's disc, or the whole tab.
+     * The one answer the drawer and the move between Home and a Workspace ({@link PlaceMorph}) read.
+     */
+    public static void lit(float start, float end, float top, float heightPx, float density, float[] out) {
+        if (end - start >= TAB_LEAST_DP * density) PageSegments.litFill(start, end, top, heightPx, density, out);
+        else disc(start, end, top, heightPx, density, out);
+    }
+
+    /** The least cell a window takes in a band {@code bandPx} across: a card's in a tall band, else the pip's. */
+    public static float leastCellPx(float bandPx, float density) {
+        return bandPx >= CARD_BAND_DP * density ? CARD_LEAST_DP * density : cellPx(bandPx, density);
+    }
+
+    /**
+     * The cell {@code shown} windows share in {@code roomPx}: the windows are the part that takes
+     * the item's spare width, each at most a tab (a card in a tall band) wide and never under
+     * {@code leastPx}.
+     */
+    public static float spreadCellPx(int shown, float roomPx, float gapPx, float leastPx, float bandPx,
+                                     float density) {
+        if (shown <= 0) return leastPx;
+        float most = (bandPx >= CARD_BAND_DP * density ? CARD_MOST_DP : TAB_MOST_DP) * density;
+        float share = (roomPx - gapPx * (shown - 1)) / shown;
+        return Math.max(leastPx, Math.min(most, share));
+    }
+
     /** The miniature's box inside a full-size pip, in dp: a little wider than tall (the board's). */
     public static final float MINIATURE_WIDTH_DP = 13f;
     public static final float MINIATURE_HEIGHT_DP = 11f;

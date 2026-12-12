@@ -22,6 +22,11 @@ public final class WorkspaceReelGeometry {
         SQUARE(40f, 40f, 23f),
         /** Two cells or more wide, one line tall: 76 x 40, travelling vertically as the square one does, with room for a label. */
         WIDE(76f, 40f, 23f),
+        /**
+         * One line with room for words: the square reel, then the place in front by name and a
+         * rail of dots, one per place. The container is as wide as its block, {@link #NAME_MOST_DP} at most.
+         */
+        NAME(40f, 40f, 23f),
         /** Two lines tall: 40 x 76, vertical. */
         TALL(40f, 76f, 34f),
         /** Every place in a row, flat: no longer chosen, Workspaces standing one under another (2026-12-12). */
@@ -79,16 +84,37 @@ public final class WorkspaceReelGeometry {
     /** A touch that moved less than this, design px, is a tap. */
     public static final float TAP_SLOP = 4f;
 
+    /** From this width a one-line block names the place in front, dp; the container is never wider than the most. */
+    public static final float NAME_LEAST_DP = 110f;
+    public static final float NAME_MOST_DP = 190f;
+    /** From this width a one-line block holds the wide reel, dp: it scales down a little to its block. */
+    public static final float WIDE_LEAST_DP = 64f;
+
     /**
-     * The places a block {@code cells} wide and {@code lines} tall holds: Workspaces stand one
-     * under another, so the chip always runs up and down whatever its width (the developer,
-     * 2026-12-12, spec windows-and-workspaces): three lines every place in a column, two lines the
-     * tall reel, one line the wide reel from two cells (still turning up and down), the square one in one.
+     * The places a block {@code widthDp} wide and {@code lines} tall holds (spec
+     * dock-item-sizes-and-forms-2026-12-12, amending 2026-12-12's "always the reel"): three lines
+     * every place in a column, two lines the tall reel, one line the square reel, the wide one
+     * with room, and with room for words the place in front by name. Every reel turns up and down.
      */
-    public static Shape shapeOf(int cells, int lines) {
+    public static Shape shapeOf(float widthDp, int lines) {
         if (lines >= 3) return Shape.COLUMN;
         if (lines >= 2) return Shape.TALL;
-        return cells >= 2 ? Shape.WIDE : Shape.SQUARE;
+        return widthDp >= NAME_LEAST_DP ? Shape.NAME : widthDp >= WIDE_LEAST_DP ? Shape.WIDE : Shape.SQUARE;
+    }
+
+    /**
+     * How much of a one-line reel's neighbours shows at {@code position}: nothing at rest on a
+     * place (a line has no room for them, and half a glyph cut at the edge reads as a fault), all
+     * of them a quarter of a station into a turn. The arrows at the reel's ends show by the rest.
+     */
+    public static float neighbourShare(float position) {
+        float away = Math.abs(position - Math.round(position));
+        return Math.max(0f, Math.min(1f, away * 4f));
+    }
+
+    /** Whether {@code shape} stands in one line, where neighbours show only in a turn. */
+    public static boolean oneLine(Shape shape) {
+        return shape == Shape.SQUARE || shape == Shape.WIDE || shape == Shape.NAME;
     }
 
     /**
@@ -117,6 +143,7 @@ public final class WorkspaceReelGeometry {
         switch (shape) {
             case TALL:
             case COLUMN:
+            case NAME:
             case WIDE: return true;
             case ROW: return false;
             default: return !squareSideways;

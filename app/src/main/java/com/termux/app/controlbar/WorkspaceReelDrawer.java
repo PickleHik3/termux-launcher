@@ -89,8 +89,10 @@ final class WorkspaceReelDrawer {
      * y for the tall reel and x for the wide one; the square one goes along x when
      * {@code squareSideways} (the landscape rail). {@code rtl} mirrors a horizontal reel's order.
      */
-    void place(@NonNull RectF block, int cells, int lines, boolean squareSideways, boolean rtl) {
-        mShape = WorkspaceReelGeometry.shapeOf(cells, lines);
+    void place(@NonNull RectF block, float widthDp, int lines, boolean squareSideways, boolean rtl) {
+        mShape = WorkspaceReelGeometry.shapeOf(widthDp, lines);
+        mRail.setEmpty();
+        mWords.setEmpty();
         mVertical = WorkspaceReelGeometry.vertical(mShape, squareSideways);
         mDir = !mVertical && rtl ? -1 : 1;
         if (mShape.flat()) {
@@ -103,13 +105,59 @@ final class WorkspaceReelDrawer {
             } else {
                 mReel.set(block.left, block.centerY() - cross / 2f, block.right, block.centerY() + cross / 2f);
             }
+            mTurn.set(mReel);
             return;
         }
         mUnit = WorkspaceReelGeometry.unitPx(mShape, block.width(), block.height());
         float w = mShape.width * mUnit;
         float h = mShape.height * mUnit;
         float left = rtl ? block.right - w : block.left;
-        mReel.set(left, block.centerY() - h / 2f, left + w, block.centerY() + h / 2f);
+        mTurn.set(left, block.centerY() - h / 2f, left + w, block.centerY() + h / 2f);
+        mReel.set(mTurn);
+        if (mShape != WorkspaceReelGeometry.Shape.NAME) return;
+        // The container runs on past the turning part: the name, then the rail of dots at its end.
+        float width = Math.min(block.width(), mKit.dp(WorkspaceReelGeometry.NAME_MOST_DP));
+        if (rtl) mReel.left = mReel.right - width;
+        else mReel.right = mReel.left + width;
+        int dots = mNumbers.length <= MOST_DOTS ? mNumbers.length : 0;
+        float pitch = mKit.dp(DOT_DP + DOT_GAP_DP);
+        float end = mKit.dp(NAME_END_DP);
+        float rail = dots <= 1 ? 0f : dots * pitch;
+        // The name comes first: the rail stands only where the name keeps its least room beside it.
+        if (width - mTurn.width() - rail - 2f * end < mKit.dp(NAME_WORDS_LEAST_DP)) rail = 0f;
+        if (rtl) {
+            if (rail > 0f) mRail.set(mReel.left + end, mReel.top, mReel.left + end + rail, mReel.bottom);
+            mWords.set((rail > 0f ? mRail.right : mReel.left) + end, mReel.top, mTurn.left, mReel.bottom);
+        } else {
+            if (rail > 0f) mRail.set(mReel.right - end - rail, mReel.top, mReel.right - end, mReel.bottom);
+            mWords.set(mTurn.right, mReel.top, (rail > 0f ? mRail.left : mReel.right) - end, mReel.bottom);
+        }
+    }
+
+    /** A dot of the name form's rail and the air between two, dp; past {@link #MOST_DOTS} places the rail is left out. */
+    private static final float DOT_DP = 4f;
+    private static final float DOT_GAP_DP = 5f;
+    private static final int MOST_DOTS = 8;
+    /** The room the name keeps before the rail is left out, dp. */
+    private static final float NAME_WORDS_LEAST_DP = 84f;
+    /** After the rail, and between the name and the rail, dp. */
+    private static final float NAME_END_DP = 10f;
+    /** The part that turns: the whole reel, but in the name form its square at the start. */
+    @NonNull private final RectF mTurn = new RectF();
+    /** The name form's rail of dots and the room its words have; empty in the other forms. */
+    @NonNull private final RectF mRail = new RectF();
+    @NonNull private final RectF mWords = new RectF();
+    /** The place in front by name, and that name as last cut to its room. */
+    @NonNull private String mName = "";
+    @NonNull private String mNameShown = "";
+    private float mNameRoom = -1f;
+    @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
+
+    /** The place in front by name ("Home", a Workspace's name, "Workspace 2"), which the name form writes. */
+    void setName(@NonNull String name) {
+        if (name.equals(mName)) return;
+        mName = name;
+        mNameRoom = -1f;
     }
 
     /** The reel's rectangle in the block, empty before {@link #place}. */
@@ -171,7 +219,7 @@ final class WorkspaceReelDrawer {
 
     /** {@code (x, y)}'s distance from the reel's centre along its axis, design px, on the screen's side. */
     float alongOf(float x, float y) {
-        return (mVertical ? y - mReel.centerY() : x - mReel.centerX()) / mUnit;
+        return (mVertical ? y - mTurn.centerY() : x - mTurn.centerX()) / mUnit;
     }
 
     /** Whether every place stands side by side (a row or a column), with no reel to turn. */
@@ -187,6 +235,13 @@ final class WorkspaceReelDrawer {
             float along = mVertical ? y - mReel.top : mDir > 0 ? x - mReel.left : mReel.right - x;
             return WorkspaceReelGeometry.flatStationAt(along, length, motion.count());
         }
+        // The name form: a dot goes to its place; the name is the place in front.
+        if (!mRail.isEmpty() && x >= mRail.left - mKit.dp(DOT_GAP_DP) && x <= mRail.right + mKit.dp(DOT_GAP_DP)) {
+            float along = mWords.right <= mTurn.left ? mRail.right - x : x - mRail.left;
+            return WorkspaceReelGeometry.flatStationAt(Math.max(0f, Math.min(mRail.width(), along)), mRail.width(),
+                motion.count());
+        }
+        if (!mTurn.contains(x, y)) return -1;
         float half = (mVertical ? WorkspaceReelGeometry.STATION_HEIGHT : WorkspaceReelGeometry.STATION_WIDTH) / 2f;
         return WorkspaceReelGeometry.stationAt(alongOf(x, y), motion.position(), motion.count(),
             mShape.radius, half, mDir);
@@ -216,17 +271,20 @@ final class WorkspaceReelDrawer {
         int from = Math.max(0, (int) Math.ceil(position - WorkspaceReelGeometry.VISIBLE_RANGE));
         int to = Math.min(last, (int) Math.floor(position + WorkspaceReelGeometry.VISIBLE_RANGE));
         float radius = mShape.radius;
-        float cx = mReel.centerX();
-        float cy = mReel.centerY();
-        float axisStart = mVertical ? mReel.top : mReel.left;
-        float axisLength = mVertical ? mReel.height() : mReel.width();
+        float cx = mTurn.centerX();
+        float cy = mTurn.centerY();
+        float axisStart = mVertical ? mTurn.top : mTurn.left;
+        float axisLength = mVertical ? mTurn.height() : mTurn.width();
         int inkAlpha = android.graphics.Color.alpha(mKit.ink);
+        // One line has no room for the neighbours: they show only in a turn, arrows at rest.
+        boolean oneLine = WorkspaceReelGeometry.oneLine(mShape);
+        float neighbours = oneLine ? WorkspaceReelGeometry.neighbourShare(position) : 1f;
         // Back to front: the farther stations first, the front one last.
         for (int pass = 0; pass < 2; pass++) {
             for (int i = from; i <= to; i++) {
                 float d = i - position;
                 if ((Math.abs(d) < 0.5f) != (pass == 1)) continue;
-                int alpha = Math.round(inkAlpha * WorkspaceReelGeometry.alpha(d));
+                int alpha = Math.round(inkAlpha * WorkspaceReelGeometry.alpha(d) * (pass == 1 ? 1f : neighbours));
                 if (alpha <= 0) continue;
                 float offset = mDir * WorkspaceReelGeometry.offset(d, radius) * mUnit;
                 float cross = WorkspaceReelGeometry.crossScale(d, radius) * mUnit * GLYPH_FIT;
@@ -267,6 +325,85 @@ final class WorkspaceReelDrawer {
         mStroke.setShader(null);
         mChevron.setShader(null);
         mNumber.setShader(null);
+        if (oneLine && neighbours < 1f) drawArrows(canvas, position, last, Math.round(inkAlpha * ARROW_ALPHA * (1f - neighbours)));
+        if (mShape == WorkspaceReelGeometry.Shape.NAME) drawName(canvas, motion);
+    }
+
+    /** The arrows' share of the ink, their half width and their height, design px, and their air from the reel's edge. */
+    private static final float ARROW_ALPHA = 0.5f;
+    private static final float ARROW_HALF = 3.2f;
+    private static final float ARROW_HEIGHT = 2.2f;
+    private static final float ARROW_EDGE = 2.6f;
+
+    /** A small arrow at each end of a one-line reel that has a place past it: up for the one before, down for the one after. */
+    private void drawArrows(@NonNull Canvas canvas, float position, int last, int alpha) {
+        if (alpha <= 0 || !mVertical) return;
+        int front = Math.round(position);
+        mChevron.setColor(mKit.ink);
+        mChevron.setAlpha(alpha);
+        float width = mChevron.getStrokeWidth();
+        mChevron.setStrokeWidth(CHEVRON_STROKE * mUnit * 0.8f);
+        float cx = mTurn.centerX();
+        float half = ARROW_HALF * mUnit;
+        float height = ARROW_HEIGHT * mUnit;
+        float edge = ARROW_EDGE * mUnit;
+        if (front > 0) {
+            float tip = mTurn.top + edge;
+            canvas.drawLine(cx - half, tip + height, cx, tip, mChevron);
+            canvas.drawLine(cx, tip, cx + half, tip + height, mChevron);
+        }
+        if (front < last) {
+            float tip = mTurn.bottom - edge;
+            canvas.drawLine(cx - half, tip - height, cx, tip, mChevron);
+            canvas.drawLine(cx, tip, cx + half, tip - height, mChevron);
+        }
+        mChevron.setStrokeWidth(width);
+    }
+
+    /** The name form's words and its rail: the place in front by name, then a dot per place, the front one lit. */
+    private void drawName(@NonNull Canvas canvas, @NonNull WorkspaceReelMotion motion) {
+        Paint text = mKit.text;
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        Paint.Align align = text.getTextAlign();
+        Typeface face = text.getTypeface();
+        text.setTypeface(mKit.labelFace);
+        text.setTextSize(mKit.sp(BarType.READING_SP));
+        float room = mWords.width();
+        if (room != mNameRoom) {
+            mNameRoom = room;
+            String shown = mName;
+            if (room <= 0f) shown = "";
+            else if (text.measureText(shown) > room) {
+                String ellipsis = "\u2026";
+                int kept = text.breakText(shown, true, Math.max(0f, room - text.measureText(ellipsis)), null);
+                shown = kept <= 0 ? "" : shown.substring(0, kept).trim() + ellipsis;
+            }
+            mNameShown = shown;
+        }
+        boolean mirrored = mWords.right <= mTurn.left;
+        if (!mNameShown.isEmpty()) {
+            text.setColor(mKit.ink);
+            text.setTextAlign(mirrored ? Paint.Align.RIGHT : Paint.Align.LEFT);
+            text.getFontMetrics(mMetrics);
+            canvas.drawText(mNameShown, mirrored ? mWords.right : mWords.left,
+                mWords.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
+        }
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setColor(colour);
+        text.setTextAlign(align);
+        if (mRail.isEmpty()) return;
+        int count = motion.count();
+        float slot = mRail.width() / Math.max(1, count);
+        float r = mKit.dp(DOT_DP) / 2f;
+        int lit = Math.round(motion.position());
+        for (int i = 0; i < count; i++) {
+            float cx = mirrored ? mRail.right - (i + 0.5f) * slot : mRail.left + (i + 0.5f) * slot;
+            mKit.fill.setColor(i == lit ? mKit.ink : ColorUtils.setAlphaComponent(mKit.ink,
+                Math.round(android.graphics.Color.alpha(mKit.ink) * 0.35f)));
+            canvas.drawCircle(cx, mRail.centerY(), r, mKit.fill);
+        }
     }
 
     /** A place that is not in front, in a row or column: this share of the ink. */

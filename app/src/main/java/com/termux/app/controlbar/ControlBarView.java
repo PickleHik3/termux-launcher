@@ -2110,9 +2110,14 @@ public final class ControlBarView extends View {
                 mStripRail = false;
                 // Home's numbered segments show only with more than one Home page.
                 int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
-                float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+                float band = bottom - top;
+                float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks())
+                    : WindowPips.leastCellPx(band, mKit.density);
                 float markGap = dp(MARK_GAP_DP);
-                if (!rows.home) {
+                if (rows.home) {
+                    // Home's pages spread over the item: each segment takes its share, up to a tab's width.
+                    if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
+                } else {
                     // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
                     WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
                     mPipFirst = fold.first;
@@ -2128,9 +2133,12 @@ public final class ControlBarView extends View {
                         hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
                     }
                     mMarksMoreState = hiddenState;
+                    // The windows take the item's spare width: tabs on one line, cards on a taller item.
+                    float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
+                    cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
                     if (fold.hidden > 0) {
                         float at = from + fold.shown * (cell + markGap);
-                        mMarksMore.set(at, top, Math.min(to, at + cell), bottom);
+                        mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
                         mStripRoom = Math.max(0f, at - markGap - from);
                     }
                 }
@@ -2238,14 +2246,15 @@ public final class ControlBarView extends View {
         mReelBlock.set(from, top, Math.max(from, to), bottom);
         // The reel turns up and down, Workspaces standing one under another either way (the
         // developer, 2026-12-12); only the landscape rail's square one turns sideways.
-        mReelDrawer.place(mReelBlock, com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(),
-            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
-        mBadge.set(mReelDrawer.rect());
-        mPlace.unfitBadge();
         int first = mListener.placeFirst();
         int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
         // Home's rows name no Display place; the reel lists it from Home too, so it asks.
         mReelDrawer.setStations(first, count, mListener.placeDisplay());
+        mReelDrawer.setName(reelName(rows));
+        mReelDrawer.place(mReelBlock, mReelBlock.width() / mKit.density, item.height(),
+            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        mBadge.set(mReelDrawer.rect());
+        mPlace.unfitBadge();
         mReel.setCount(count);
         int level = rows.home ? 0 : rows.workspaceNumber;
         // The reel follows the launcher only when its place changed: a pass in between (a layout
@@ -2256,6 +2265,14 @@ public final class ControlBarView extends View {
         }
         mReelOn = true;
         if (mReel.moving() && !mReel.dragging()) invalidateReel();
+    }
+
+    /** The place in front as the reel's name form writes it: "Home", the Workspace's name or "Workspace N". */
+    @NonNull
+    private String reelName(@NonNull ControlBarRows rows) {
+        if (rows.home) return getContext().getString(R.string.workspace_list_home);
+        if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName.trim();
+        return getContext().getString(R.string.workspace_list_unnamed, rows.shownNumber());
     }
 
     /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
