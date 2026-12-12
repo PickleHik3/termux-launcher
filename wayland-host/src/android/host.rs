@@ -1602,6 +1602,20 @@ impl State {
     }
 
     /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
+    /// The display switched rate (60, 90, 120 Hz): the output's mode says so, for clients that pace
+    /// themselves by it (Chromium, Firefox) as well as by frame callbacks.
+    fn follow_refresh(&mut self) {
+        let now = crate::presentation::output_refresh_mhz(self.frame_period);
+        let Some(mode) = self.output.current_mode() else { return };
+        if !crate::presentation::refresh_changed(mode.refresh, now) {
+            return;
+        }
+        let mode = OutputMode { size: mode.size, refresh: now };
+        linfo!("the display runs at {} Hz now", now / 1000);
+        self.output.change_current_state(Some(mode), None, None, None);
+        self.output.set_preferred(mode);
+    }
+
     fn want_vsync(&mut self) {
         let Some(v) = self.vsync.as_mut() else { return };
         let now = Instant::now();
@@ -1620,6 +1634,7 @@ impl State {
         let fresh = self.pacer.on_vsync(t);
         self.frame_period = self.pacer.period();
         trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
+        self.follow_refresh();
         if self.waiting().0 {
             if fresh {
                 let next = self.tick(Some(t));
