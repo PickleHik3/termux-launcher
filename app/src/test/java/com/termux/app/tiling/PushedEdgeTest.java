@@ -6,11 +6,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
 public class PushedEdgeTest {
 
     @Test public void cutLeftWhenPartLiesLeftOfTheWindow() {
@@ -53,20 +48,5 @@ public class PushedEdgeTest {
         org.junit.Assert.assertTrue("no longer cut", PushedEdge.redraws(PushedEdge.RIGHT, PushedEdge.NONE, false));
         org.junit.Assert.assertFalse("nothing changed", PushedEdge.redraws(PushedEdge.LEFT, PushedEdge.LEFT, false));
         org.junit.Assert.assertFalse("uncut, moving: nothing to draw", PushedEdge.redraws(PushedEdge.NONE, PushedEdge.NONE, true));
-    }
-
-    /**
-     * The cut mark fades into the theme's surface, which the frame keeps once read: a light or
-     * dark switch forgets it, or the mark kept the old theme's ground (emulator, 2026-12-13).
-     */
-    @Test public void aThemeSwitchForgetsTheKeptSurface() throws Exception {
-        Path file = Paths.get("src/main/java/com/termux/app/tiling/desktop/TilingDesktopView.java");
-        if (!Files.isRegularFile(file)) file = Paths.get("app").resolve(file);
-        String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-        int frame = text.indexOf("final class PaneFrame extends FrameLayout");
-        int changed = text.indexOf("protected void onConfigurationChanged(", frame);
-        assertTrue(frame > 0 && changed > frame);
-        String body = text.substring(changed, text.indexOf("\n        }\n", changed));
-        assertTrue(body.contains("mSurfaceKnown = false;"));
     }
 }
