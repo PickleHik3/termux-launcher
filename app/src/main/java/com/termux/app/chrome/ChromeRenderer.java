@@ -132,9 +132,10 @@ public final class ChromeRenderer {
         /**
          * The ground under {@code screenRect}: the dim of the wall page (or pages, at a seam)
          * the rect stands on, which on a Terminal page folds in the canvas tint when it is not
-         * glass. Home never carries the terminal's tint. Asked by the ink for a band, a widget or
-         * a pane instead of one wall-wide dim; the default is {@link #wallpaperDimColor()} for
-         * hosts that have no per-page ground.
+         * glass. Home never carries the terminal's tint. On a Workspace it holds the Wallpaper
+         * tint whole, as glass shows it. Asked by the ink for a band or a widget instead of one
+         * wall-wide dim (a pane asks {@link #windowGroundUnder}); the default is
+         * {@link #wallpaperDimColor()} for hosts that have no per-page ground.
          */
         default int groundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return wallpaperDimColor();
