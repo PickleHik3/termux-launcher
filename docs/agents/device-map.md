@@ -551,3 +551,49 @@ a Linux app.
   tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the
   window card (Tiled / Maximised / Floating / Full screen / Split beside / Split below / …).
 - Don't press Back on Home: it leaves to the stock launcher's search.
+
+## Routes learned in the 2026-12-13 pre-release checks (office and local emulators, 1080×2400 at 420 dpi)
+
+- **A fresh install does not take Android's home role**, even after the setup sheet's "Home
+  screen": `ad shell cmd package set-home-activity com.termux/.app.TermuxActivity`. The setup
+  cards' home card sits below Shizuku, Accessibility and notifications. On a fresh install the
+  shell takes about 5 s to draw its prompt.
+- **Offline first start:** `ad airplane on` does not cut the network on the Android 16 images; use
+  `ad shell cmd connectivity airplane-mode enable`, `svc wifi disable`, `svc data disable`. The
+  setup sheet has 7 cards (Continue ≈888,2253); Finish asks for storage, then the "Setup cards"
+  sheet's "Open launcher" closes it.
+- **Live glass on office:** set `low_memory_preset` and `lazy_mode` false, `fancier_glass` and
+  `live_blur` true in the prefs (run-as + sed, before the force-stop), and set a wallpaper through
+  the launcher: `launcherctl wallpaper set $HOME/x.png --home` with an absolute path.
+- **Home hold menu** (Edit / Widgets / Wallpaper / Float terminal / Settings): hold empty Home
+  ~1500 ms where no widget or icon is (≈700,1700 or 900,600 on an empty page) and screenshot at
+  once. Tap its rows by coordinates; a text tap can miss.
+- **Edit mode's sheet opens on the last page used:** tap Global (116,1600), then Look (183,1926),
+  before the Look chips (y≈2134), or the taps land on Workspace sliders. A filled dot at a
+  slider's right end means detached; tap it to follow Global again. A vertical swipe on a slider
+  sets it by x, so scroll the sheet at x≈90.
+- **The Switcher** is the top bar's left chip (≈110,199): a tap opens Home / Workspaces / New (not
+  in `ui`), a hold opens Overview. Window marks are the top bar's chips, left to right as the
+  windows stand. Overview also comes from the Dock palette: the search glyph, type `overview`.
+- **The AI page is off on a fresh install:** palette › type `assistant` › Go to Assistant › Turn on.
+  Then the sparkle chip is ≈335,199 and the Chats button ≈105,356.
+- **The Trmx key** is a flick up-right on Ctrl (`motionevent DOWN 80 2270`, MOVE to 150,2205, hold
+  2.5 s for the hint strip); `ad swipe 80 2270 150 2205 150` then a tap on `j` (752,1968) splits.
+- **Pane divider:** `motionevent` DOWN at the handle (≈540,1160), then MOVE steps.
+- **`launcherctl window open`** on a Workspace tiles into the current window as a split; the Dock's
+  "+" (≈68,2173) makes a new window and inherits the focused pane's folder. A Float terminal on
+  Home cannot be closed with `launcherctl window close` (not_owned): type `exit` in it.
+- **The Dock editor:** a tap on the Dock opens Home › Dock › Layout. Dragging the board's handle
+  between the top row and the Dock (≈540,676) up adds a row, down removes an empty one. An item's
+  "NN% × N" label shows its steppers. The layout lives in `shared_prefs/dock_layouts.xml` (absent
+  means the shipped layouts); pinned apps in `app_launcher_pinned_items_v2` in the main prefs.
+- **The A-Z fan:** `motionevent` DOWN on a letter, MOVE slowly, and `zoom` while the finger is
+  down; `ad swipe` shows nothing mid-gesture. Starting on the star shows only a back chevron.
+- **Terminal engine:** Settings › Workspace › Terminal core (Termux = Standard, libghostty =
+  Fast); it applies to new windows with no restart. DA1 on Fast is `?62;4;22;52c`, on Standard
+  `?64;1;2;4;6;9;15;18;21;22c`. Reading a terminal reply in a script: `stty -echo -icanon min 0
+  time 10; printf QUERY; sleep 1.5; dd bs=512 count=1 | cat -v`. A plain install needs
+  `pkg update -y` (≈3 min) before `pkg install` works.
+- **Rotation:** `settings put system accelerometer_rotation 0`, `user_rotation 1`; restore
+  `accelerometer_rotation 1`.
+- `ad launch com.termux` resumes where the launcher was left; `ad home` brings Home.
