@@ -11,8 +11,7 @@ import java.util.List;
  * Settings › Home › Gestures: what each gesture on a Home page's free area does. Pure, so the
  * Settings rows, the pane's detectors and the activity's dispatch all read one table.
  *
- * <p>The defaults are Home as it always was: a swipe up opens the palette with the keyboard and
- * every other gesture does nothing. A swipe down that meets an open palette or a raised keyboard
+ * <p>The defaults: a swipe up opens the drawer sheet and every other gesture does nothing. A swipe down that meets an open palette or a raised keyboard
  * always puts it away, whatever it is set to — that way out is never given up — so its action
  * runs only when nothing is up.
  *
@@ -97,19 +96,13 @@ public final class HomeGestures {
         }
     }
 
-    /** What {@code gesture} does when nothing has been chosen: Home as it always was. */
-    @NonNull
-    public static Action defaultAction(@NonNull Gesture gesture) {
-        return gesture == Gesture.SWIPE_UP ? Action.PALETTE : Action.NONE;
-    }
-
     /**
-     * {@link #defaultAction} with Terl's desktop on: a one-finger swipe up on Home's empty space
-     * opens the drawer sheet (#436); every other default is Home's. A stored choice still wins.
+     * What {@code gesture} does when nothing has been chosen: a one-finger swipe up on Home's empty
+     * space opens the drawer sheet (#436), every other gesture does nothing. A stored choice wins.
      */
     @NonNull
-    public static Action defaultAction(@NonNull Gesture gesture, boolean terlDesktop) {
-        return terlDesktop && gesture == Gesture.SWIPE_UP ? Action.DRAWER : defaultAction(gesture);
+    public static Action defaultAction(@NonNull Gesture gesture) {
+        return gesture == Gesture.SWIPE_UP ? Action.DRAWER : Action.NONE;
     }
 
     /**
@@ -123,17 +116,11 @@ public final class HomeGestures {
     /** The action a stored value names for {@code gesture}; unknown or unset is the default. */
     @NonNull
     public static Action parse(@NonNull Gesture gesture, @Nullable String stored) {
-        return parse(gesture, stored, false);
-    }
-
-    /** {@link #parse(Gesture, String)} where an unset or unknown value reads as Terl's default when on. */
-    @NonNull
-    public static Action parse(@NonNull Gesture gesture, @Nullable String stored, boolean terlDesktop) {
-        if (stored == null) return defaultAction(gesture, terlDesktop);
+        if (stored == null) return defaultAction(gesture);
         if (LEGACY_PALETTE.equals(stored)) return Action.PALETTE;
         if (LEGACY_OFF.equals(stored)) return Action.NONE;
         for (Action action : Action.values()) if (action.value.equals(stored)) return action;
-        return defaultAction(gesture, terlDesktop);
+        return defaultAction(gesture);
     }
 
     /**

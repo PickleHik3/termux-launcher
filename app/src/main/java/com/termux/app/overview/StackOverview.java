@@ -20,9 +20,9 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview under the Terl switch (#430): {@link OverviewController} hands its opening, closing and
- * Back here once {@link OverviewController#setStack} is given one, and v1's wall Overview is left
- * as it was. It puts {@link StackOverviewView} on the sheets layer with the pages and chrome
+ * Overview (#430): {@link OverviewController} hands its opening, closing and
+ * Back here once {@link OverviewController#setStack} is given one, and the wall's Overview is
+ * left as it was. It puts {@link StackOverviewView} on the sheets layer with the pages and chrome
  * hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and the control
  * bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}),
  * reads the rows from the stack each time it opens or something moved, and carries out what a tap or

@@ -100,7 +100,7 @@ public class TerlPaleInkBandTest {
         assertEquals("a bright wallpaper votes dark ink on its own",
             ChromeInk.Polarity.DARK_INK, ink.bandPolarity());
 
-        ink.setForcedPaneInk(TerminalSurfacePolicy.terlWindowInk(true, true, ink.bandPolarity()));
+        ink.setForcedPaneInk(TerminalSurfacePolicy.terlWindowInk(true, ink.bandPolarity()));
         measureBoth();
         assertEquals(ChromeInk.Polarity.PALE_INK, ink.bandPolarity());
         int ground = ink.terminalPaneGround(TINT);

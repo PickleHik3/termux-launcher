@@ -387,11 +387,6 @@ public final class TerminalActionDispatcher {
             public boolean isInAppKeyboardEnabled() {
                 return inAppKeyboard;
             }
-
-            @Override
-            public boolean isTerlDesktopEnabled() {
-                return true;
-            }
         };
     }
 

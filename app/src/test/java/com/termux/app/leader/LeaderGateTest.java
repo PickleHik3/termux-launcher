@@ -13,28 +13,22 @@ public class LeaderGateTest {
 
     @Test
     public void aBoundTerlKeyChordRuns() {
-        assertEquals(Verdict.RUN, LeaderGate.decide(true, true, true));
+        assertEquals(Verdict.RUN, LeaderGate.decide(true, true));
     }
 
     @Test
     public void anUnboundTerlKeyChordGoesOnWithoutTheTerlKey() {
-        assertEquals(Verdict.DROP_TERL_MODIFIER, LeaderGate.decide(true, true, false));
+        assertEquals(Verdict.DROP_TERL_MODIFIER, LeaderGate.decide(true, false));
     }
 
     @Test
     public void aBoundHardwareLeaderChordRuns() {
-        assertEquals(Verdict.RUN, LeaderGate.decide(true, false, true));
+        assertEquals(Verdict.RUN, LeaderGate.decide(false, true));
     }
 
     @Test
     public void anUnboundHardwareLeaderChordReachesWhatIsInFront() {
-        assertEquals(Verdict.PASS, LeaderGate.decide(true, false, false));
-    }
-
-    @Test
-    public void withTheSwitchOffNoScreenGainsALeader() {
-        assertEquals(Verdict.PASS, LeaderGate.decide(false, false, true));
-        assertEquals(Verdict.PASS, LeaderGate.decide(false, false, false));
+        assertEquals(Verdict.PASS, LeaderGate.decide(false, false));
     }
 
     @Test

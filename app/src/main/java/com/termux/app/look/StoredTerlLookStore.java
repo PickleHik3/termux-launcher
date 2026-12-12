@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * {@link TerlLookStore} over a {@link LookStore} key-value adapter: {@link PrefsLookStore} in the
- * app, {@link MemoryLookStore} in tests. Every key starts with {@code terl.look.}, which no v1 look
+ * app, {@link MemoryLookStore} in tests. Every key starts with {@code terl.look.}, which no older look
  * key does, so the two models share a preferences file without touching each other.
  */
 public final class StoredTerlLookStore implements TerlLookStore {
@@ -97,17 +97,8 @@ public final class StoredTerlLookStore implements TerlLookStore {
      * new Clear, taking its slab and light where it still had the old Clear's or Liquid's own (a
      * Depth or Edge brightness the user set stays). Nothing else is touched.
      */
-    public static void adoptLooks(@NonNull LookStore store, @NonNull Physical physical, boolean freshInstall,
-                                  boolean terlOn) {
+    public static void adoptLooks(@NonNull LookStore store, @NonNull Physical physical, boolean freshInstall) {
         if (store.getBoolean(KEY_LOOKS_ADOPTED, false)) return;
-        // Only an install that has run Terl wore one of its Looks: without that the slab and light
-        // are v1's own (whose shipped pair is the old Clear's) and are not to be moved.
-        boolean ranTerl = terlOn;
-        for (String key : store.keys()) if (key.startsWith(PREFIX)) ranTerl = true;
-        if (!ranTerl) {
-            store.putBoolean(KEY_LOOKS_ADOPTED, true);
-            return;
-        }
         String id = store.getString(KEY_LOOK, "");
         if (id.isEmpty()) {
             if (!freshInstall) store.putString(KEY_LOOK, TerlLooks.CLEAR);
@@ -127,7 +118,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     }
 
     /**
-     * Depth and Shine where the renderer reads them: v1's app-wide glass values in the look grid
+     * Depth and Shine where the renderer reads them: the app-wide glass values in the look grid
      * ({@code GlassRefraction.Look.of}), which the Appearance editor writes too.
      */
     @NonNull

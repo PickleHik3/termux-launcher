@@ -9,11 +9,6 @@ public final class ExtraKeysMoved {
 
     private ExtraKeysMoved() {}
 
-    /** Whether a way into the old extra-keys editor opens the Dock editor instead. */
-    public static boolean opensDockEditor(boolean terlDesktopOn) {
-        return terlDesktopOn;
-    }
-
     /**
      * Whether the one-time notice that the extra keys moved is due: the old strip was switched
      * on, and the notice has not been settled (dismissed or acted on) yet.

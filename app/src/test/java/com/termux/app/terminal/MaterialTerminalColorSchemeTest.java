@@ -1012,15 +1012,15 @@ public class MaterialTerminalColorSchemeTest {
             Context themed = themedContext();
             TerminalContrastLevel level = TerminalContrastLevel.DEFAULT;
             ChromeInk.Polarity voted = ChromeInk.Polarity.DARK_INK;
-            ChromeInk.Polarity ink = TerminalSurfacePolicy.terlWindowInk(true, true, voted);
+            ChromeInk.Polarity ink = TerminalSurfacePolicy.terlWindowInk(true, voted);
             Properties windows = MaterialTerminalColorScheme.create(themed, level, SKY, ink, true);
             assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(windows));
             assertTrue("a dark background", tone(windows, "background") < 50d);
             assertTrue("pale text", tone(windows, "foreground") > 50d);
-            // Off Terl the vote stands: the same sky still flips the palette light.
-            Properties v1 = MaterialTerminalColorScheme.create(themed, level, SKY,
-                TerminalSurfacePolicy.terlWindowInk(false, true, voted), true);
-            assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.polarityOf(v1));
+            // In the light theme the vote stands: the same sky still flips the palette light.
+            Properties day = MaterialTerminalColorScheme.create(themed, level, SKY,
+                TerminalSurfacePolicy.terlWindowInk(false, voted), true);
+            assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.polarityOf(day));
         } finally {
             RuntimeEnvironment.setQualifiers("+notnight");
         }
@@ -1066,7 +1066,7 @@ public class MaterialTerminalColorSchemeTest {
                 MaterialTerminalColorScheme.lastGroundPolarity(context));
 
             // The export with no activity builds on it: the sky's flip, light roles and all.
-            RuntimeEnvironment.setQualifiers("+night");
+            RuntimeEnvironment.setQualifiers("+notnight");
             PaletteSet palettes = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
                 themedContext(), TerminalContrastLevel.DEFAULT);
             assertEquals("light", palettes.active().getProperty("mode"));
@@ -1079,10 +1079,10 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
-     * Round 6 (emulator, 50): under Terl the dark theme's panes wear pale ink (round 5's
-     * terlWindowInk), but the day/night flip's export, built from the application on the ink the
-     * light theme had recorded on the sky, pushed near-black text into every shell. Under Terl in
-     * the dark theme the export wears pale ink; off Terl it keeps the recorded ink.
+     * Round 6 (emulator, 50): the dark theme's panes wear pale ink (round 5's terlWindowInk),
+     * but the day/night flip's export, built from the application on the ink the light theme had
+     * recorded on the sky, pushed near-black text into every shell. In the dark theme the export
+     * wears pale ink; in the light theme it keeps the recorded ink.
      */
     @Test
     public void underTerlTheNightFlipsExportWearsPaleInkWhateverInkWasRecorded() {
@@ -1094,19 +1094,15 @@ public class MaterialTerminalColorSchemeTest {
                 com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
             RuntimeEnvironment.setQualifiers("+night");
             PaletteSet terl = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
-                themedContext(), TerminalContrastLevel.DEFAULT, true);
+                themedContext(), TerminalContrastLevel.DEFAULT);
             assertEquals("pale ink: the dark palette", "dark", terl.active().getProperty("mode"));
             assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
                 MaterialTerminalColorScheme.polarityOf(terl.active()));
-            PaletteSet v1 = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
-                themedContext(), TerminalContrastLevel.DEFAULT, false);
-            assertEquals("off Terl the recorded ink stands", "light",
-                v1.active().getProperty("mode"));
 
             RuntimeEnvironment.setQualifiers("+notnight");
             PaletteSet day = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
-                themedContext(), TerminalContrastLevel.DEFAULT, true);
-            assertEquals("in the light theme the recorded ink stands under Terl too", "light",
+                themedContext(), TerminalContrastLevel.DEFAULT);
+            assertEquals("in the light theme the recorded ink stands", "light",
                 day.active().getProperty("mode"));
         } finally {
             RuntimeEnvironment.setQualifiers("+notnight");
@@ -1129,7 +1125,7 @@ public class MaterialTerminalColorSchemeTest {
         assertTrue(TerminalSurfacePolicy.holdsPaleInk(true));
         org.junit.Assert.assertFalse(TerminalSurfacePolicy.holdsPaleInk(false));
         com.termux.app.chrome.ChromeInk.Polarity ink =
-            TerminalSurfacePolicy.terlWindowInk(true, true, null);
+            TerminalSurfacePolicy.terlWindowInk(true, null);
         Properties palette = MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.DEFAULT,
             bright, ink, true);
         int foreground = Color.parseColor(palette.getProperty("foreground"));

@@ -1622,19 +1622,16 @@ public final class EditModeController {
         return scroll;
     }
 
-    /** Edit mode opens only under the Terl desktop (ADR 0040), whose keyboard is Docked or Floating. */
-    private static final boolean UNDER_TERL = true;
-
     /**
-     * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms(boolean)} offers under
-     * Terl (Docked and Floating). The form worn is the one lit, and a tap on another writes it; a
-     * stored Split, which Terl does not offer, stays for Terl off.
+     * The Keyboard card's Form row: the forms {@link KeyboardCardRules#forms()} offers (Docked and
+     * Floating). The form worn is the one lit, and a tap on another writes it; a stored Split,
+     * which is not offered, is left as it is.
      */
     @NonNull
     private LinearLayout keyboardFormRow(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        for (PlaceLayout.KeyboardForm form : KeyboardCardRules.forms(UNDER_TERL)) {
+        for (PlaceLayout.KeyboardForm form : KeyboardCardRules.forms()) {
             TextView chip = addChip(context, row, context.getString(formName(form)), view -> {
                 if (mSession == null || form == wornKeyboardForm(keyed)) return;
                 mSession.setKeyedChoice(EditSession.Keyed.KEYBOARD_FORM, form.storageValue());
@@ -1660,7 +1657,7 @@ public final class EditModeController {
         Object form = keyed.get(EditSession.Keyed.KEYBOARD_FORM);
         if (!(form instanceof String)) return null;
         return KeyboardCardRules.worn(PlaceLayout.KeyboardForm.parse((String) form,
-            PlaceLayout.KeyboardForm.DOCKED), UNDER_TERL);
+            PlaceLayout.KeyboardForm.DOCKED));
     }
 
     /** The end column every row's control stands in, so switches and glyphs line up down a card. */

@@ -171,7 +171,6 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable TermuxService service;
     final List<TerminalSession> shellActivity = new ArrayList<>();
     final List<TerminalSession> shellAttention = new ArrayList<>();
-    final List<Integer> clearedShellAttentionPids = new ArrayList<>();
 
     // Sibling clients
     @Nullable TermuxTerminalSessionActivityClient sessionClient;
@@ -612,19 +611,10 @@ class FakeTerminalHost implements TerminalHost {
         shellAttention.add(session);
     }
 
-    @Override public void clearShellAttention(int shellPid) {
-        record("clearShellAttention");
-        clearedShellAttentionPids.add(shellPid);
-    }
-
     @Override public void showTerminalNotice(@Nullable String text,
             @NonNull com.termux.app.notice.AppNoticeItem.Hold hold) {
         record("showTerminalNotice");
         terminalNotices.add(text);
-    }
-
-    @Override public void syncBackgroundProcessStack() {
-        record("syncBackgroundProcessStack");
     }
 
     // --- Sessions, windows and the drawer ---

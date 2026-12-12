@@ -2113,7 +2113,7 @@ public final class TermuxInAppKeyboard {
 
     @Nullable private KeyCorners mKeyCorners;
 
-    /** Under the Terl switch the keys' corners follow the look's (null: the stored radius). */
+    /** Has the keys' corners follow the look's (null: the stored radius). */
     public void setKeyCorners(@Nullable KeyCorners corners) {
         mKeyCorners = corners;
     }

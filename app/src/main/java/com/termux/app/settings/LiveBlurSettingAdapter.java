@@ -14,9 +14,9 @@ import java.util.List;
 
 /**
  * Live blur as a setting (ADR 0041: the settings store is the truth). Its default is not one value:
- * under Terl it is on with more than 6 GiB of RAM, off below, and off under v1
+ * it is on with more than 6 GiB of RAM and off below
  * ({@link com.termux.app.chrome.LiveBlurPolicy#switchOn}). So it answers through an adapter that
- * resolves the stored choice, else that default, and every door (Terl's Settings row, v1's,
+ * resolves the stored choice, else that default, and every door (the Settings row,
  * terl.conf, the assistant, launcherctl) reads the one value the glass runs on. A set stores the
  * user's own choice, which then wins; {@code default} forgets it.
  */
@@ -43,7 +43,7 @@ public final class LiveBlurSettingAdapter implements SettingAdapter {
     public static final SettingDeclaration DECLARATION = SettingDeclaration.bool(ID,
         SettingDeclaration.Store.APP_PREFERENCES, "live_blur", false, SettingRefresh.RESTYLE)
         .described("Live blur", "Blurs whatever moves behind glass surfaces, not just the wallpaper.")
-        .shownAs("true or false", "true with Terl on a phone with more than 6 GB of RAM, else false")
+        .shownAs("true or false", "true on a phone with more than 6 GB of RAM, else false")
         .saidAs("my battery drains too fast", "swiping between pages is laggy", "the blur looks stale")
         .notOffered();
 

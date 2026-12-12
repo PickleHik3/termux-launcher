@@ -105,11 +105,6 @@ public final class LauncherToolRegistry {
         default boolean isInAppKeyboardEnabled() {
             return false;
         }
-
-        /** Whether the Terl desktop is on: its tools only mean something then. */
-        default boolean isTerlDesktopEnabled() {
-            return false;
-        }
     }
 
     /** Whether an action can run right now, and why not when it cannot. */
@@ -650,12 +645,12 @@ public final class LauncherToolRegistry {
             addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
                 "Go to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_WORKSPACE, WORKSPACE_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_WORKSPACE, WORKSPACE_GO_TITLES[n - 1], 0, null);
         }
         addUi(map, TOOL_WORKSPACE_AUTO_TILE,
             "Turn Auto tile on or off for the Workspace in front: on, a new pane splits the focused one.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WORKSPACE, R.string.tool_workspace_auto_tile, 0, null, REQUIRES_TERL);
+            CATEGORY_WORKSPACE, R.string.tool_workspace_auto_tile, 0, null);
         addUi(map, TOOL_OVERVIEW_TOGGLE,
             "Open Overview, every Workspace and its windows, or close it.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -735,7 +730,7 @@ public final class LauncherToolRegistry {
             addUi(map, TOOL_PANE_GO_PREFIX + n,
                 "Focus pane " + n + " of the Workspace in front.",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_PANE, PANE_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_PANE, PANE_GO_TITLES[n - 1], 0, null);
         }
         terlTool(map, TOOL_PANE_MOVE_LEFT, "Move the focused pane one place left: it trades places with its neighbour.",
             R.string.tool_pane_move_left, ToolRisk.LOW);
@@ -749,7 +744,7 @@ public final class LauncherToolRegistry {
             addUi(map, TOOL_PANE_SEND_PREFIX + n,
                 "Send the focused pane to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_PANE, PANE_SEND_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_PANE, PANE_SEND_TITLES[n - 1], 0, null);
         }
         terlTool(map, TOOL_PANE_WIDTH_INCREASE, "Make the focused pane a tenth wider.",
             R.string.tool_pane_width_increase, ToolRisk.LOW);
@@ -823,11 +818,11 @@ public final class LauncherToolRegistry {
         addUi(map, TOOL_BAR_SEARCH,
             "Open the control bar's search, or put it away.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_bar_search, 0, null, REQUIRES_TERL);
+            CATEGORY_APP, R.string.tool_bar_search, 0, null);
         addUi(map, TOOL_EDIT_MODE_OPEN,
             "Open edit mode.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_edit_mode_open, 0, null, REQUIRES_TERL);
+            CATEGORY_APP, R.string.tool_edit_mode_open, 0, null);
 
         // The row editor's in-terminal entry: bindable, palette-visible, and usable as a
         // "tool:extrakeys.edit" key in the row itself. There is no long-press entry on the row
@@ -1422,11 +1417,11 @@ public final class LauncherToolRegistry {
      * <p>Only add a tool here once {@code TerminalActionDispatcher} can execute
      * it, otherwise the palette advertises an action that answers 501.
      */
-    /** A Terl desktop tool with no arguments, listed by Settings and the palette only with the switch on. */
+    /** A Terl desktop tool with no arguments. */
     private static void terlTool(@NonNull Map<String, ToolMetadata> map, @NonNull String name,
                                  @NonNull String description, int title, @NonNull ToolRisk risk) {
         addUi(map, name, description, schemaEmpty(), risk, risk != ToolRisk.LOW, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, title, 0, null, REQUIRES_TERL);
+            CATEGORY_PANE, title, 0, null);
     }
 
     private static void addUi(
@@ -1488,12 +1483,6 @@ public final class LauncherToolRegistry {
         R.string.tool_pane_send_7, R.string.tool_pane_send_8, R.string.tool_pane_send_9,
         R.string.tool_pane_send_10, R.string.tool_pane_send_11, R.string.tool_pane_send_12,
         R.string.tool_pane_send_13, R.string.tool_pane_send_14, R.string.tool_pane_send_15};
-
-    /** Actions only the Terl desktop runs. */
-    private static final AvailabilityPredicate REQUIRES_TERL = context ->
-        context.isTerlDesktopEnabled()
-            ? Availability.available()
-            : Availability.unavailable(R.string.palette_unavailable_terl_off);
 
     /** Actions that run a command as root. */
     private static final AvailabilityPredicate REQUIRES_ROOT = context ->

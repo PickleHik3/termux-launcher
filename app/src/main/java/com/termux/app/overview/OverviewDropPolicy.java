@@ -20,7 +20,7 @@ import java.util.List;
  * are. A gap beside the held card, or a card with nowhere to go, lands nowhere: a drop there
  * changes nothing. Free ordering of every kind arrives with the three-kind wall.
  *
- * <p>Under the Terl switch Overview shows the stack ({@link StackOverviewModel}) and a held pane
+ * <p>Overview shows the stack ({@link StackOverviewModel}) and a held pane
  * card lands by {@link #stackDrop}: onto another card it joins it as a tab, onto another row it
  * moves there.
  */

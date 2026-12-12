@@ -185,9 +185,8 @@ public class TerminalSurfacePolicyTest {
     public void terlsDarkThemeWindowsTakePaleInk() {
         com.termux.app.chrome.ChromeInk.Polarity dark = com.termux.app.chrome.ChromeInk.Polarity.DARK_INK;
         assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
-            TerminalSurfacePolicy.terlWindowInk(true, true, dark));
-        assertSame("the light theme keeps the vote", dark, TerminalSurfacePolicy.terlWindowInk(true, false, dark));
-        assertSame("off Terl the vote stands", dark, TerminalSurfacePolicy.terlWindowInk(false, true, dark));
-        assertNull(TerminalSurfacePolicy.terlWindowInk(false, false, null));
+            TerminalSurfacePolicy.terlWindowInk(true, dark));
+        assertSame("the light theme keeps the vote", dark, TerminalSurfacePolicy.terlWindowInk(false, dark));
+        assertNull(TerminalSurfacePolicy.terlWindowInk(false, null));
     }
 }
