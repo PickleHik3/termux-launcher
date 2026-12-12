@@ -432,7 +432,7 @@ public class ControlBarTopSpotTest {
         DockItem cpu = DockItem.block(DockBlock.CPU, 0, C);
         DockLayout layout = DockLayout.of(Arrays.asList(DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(cpu))));
         workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
-            Collections.<ControlBarFront.Window>emptyList(), -1L)));
+            Collections.<ControlBarFront.Pane>emptyList(), -1L)));
         workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
         float pad = TopStatusBar.endPadPx(workspace.getHeight(), activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),

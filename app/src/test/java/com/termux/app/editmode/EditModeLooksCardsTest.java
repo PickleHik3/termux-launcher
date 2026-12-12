@@ -59,7 +59,7 @@ import java.util.Map;
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class EditModeLooksCardsTest {
 
-    private interface TestHost extends EditModeController.WindowsHost, EditModeController.LooksHost { }
+    private interface TestHost extends EditModeController.PanesHost, EditModeController.LooksHost { }
 
     private EditModeController controller;
     private FrameLayout layer;
@@ -115,7 +115,7 @@ public class EditModeLooksCardsTest {
         @Override public void setColoursFromWallpaper(boolean on) { }
     };
 
-    private final EditSession.Keyed windows = new EditSession.Keyed() {
+    private final EditSession.Keyed panes = new EditSession.Keyed() {
         @Nullable @Override public Object get(@NonNull String key) { return keyed.get(key); }
         @Override public void set(@NonNull String key, @NonNull Object value) { keyed.put(key, value); }
     };
@@ -159,8 +159,8 @@ public class EditModeLooksCardsTest {
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed windows() { return windows; }
-            @Override public void onWindowTap(@Nullable Runnable tap) { }
+            @Nullable @Override public EditSession.Keyed panes() { return panes; }
+            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }

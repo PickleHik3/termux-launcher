@@ -6,7 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.ControlBarToolOrder.Place;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Test;
 
@@ -93,13 +93,13 @@ public class ControlBarToolOrderTest {
     public void rowsReadTheStoredToolsForThePlaceInFront() {
         ControlBarRows.StoredTools stored = new ControlBarRows.StoredTools(
             "pinned_apps", "split,keyboard", "window_menu");
-        ControlBarFront shell = ControlBarFront.workspace(1, WindowKind.SHELL,
-            Collections.singletonList(new ControlBarFront.Window(5, WindowKind.SHELL, null)), 5);
+        ControlBarFront shell = ControlBarFront.workspace(1, PaneKind.SHELL,
+            Collections.singletonList(new ControlBarFront.Pane(5, PaneKind.SHELL, null)), 5);
         // The tools that moved to the pills leave a stored list; New window always stays.
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL),
             ControlBarRows.of(shell, true, stored).tools);
-        ControlBarFront app = ControlBarFront.workspace(1, WindowKind.LINUX_APP,
-            Collections.singletonList(new ControlBarFront.Window(6, WindowKind.LINUX_APP, null)), 6);
+        ControlBarFront app = ControlBarFront.workspace(1, PaneKind.LINUX_APP,
+            Collections.singletonList(new ControlBarFront.Pane(6, PaneKind.LINUX_APP, null)), 6);
         ControlBarRows.StoredTools mouseFirst = new ControlBarRows.StoredTools(
             "pinned_apps", "mouse_mode,new_terminal", "mouse_mode,new_terminal");
         assertEquals("a stored order stands", Arrays.asList(ControlBarTool.MOUSE_MODE, ControlBarTool.NEW_TERMINAL),

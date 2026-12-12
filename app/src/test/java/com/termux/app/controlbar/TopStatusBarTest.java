@@ -33,7 +33,7 @@ public class TopStatusBarTest {
     }
 
     @Test
-    public void itsLengthIsTheWindowLessASideMarginEachSideAt412Dp() {
+    public void itsLengthIsThePaneLessASideMarginEachSideAt412Dp() {
         assertEquals((412f - 2f * TopStatusBar.SIDE_MARGIN_DP) * DENSITY, TopStatusBar.widthPx(412f * DENSITY, DENSITY), 1e-3f);
         assertEquals(0f, TopStatusBar.widthPx(10f, DENSITY), 0f);
     }

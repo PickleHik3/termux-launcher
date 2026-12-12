@@ -23,8 +23,8 @@ public class EditOutlinesTest {
             Collections.emptyList(), BAR, 20f, keyboard, 0f, 1f);
     }
 
-    private static EditOutlines.Scene workspace(EditOutlines.Window... windows) {
-        return new EditOutlines.Scene(SCREEN, null, Arrays.asList(windows), BAR, 20f, null, 0f, 1f);
+    private static EditOutlines.Scene workspace(EditOutlines.Pane... panes) {
+        return new EditOutlines.Scene(SCREEN, null, Arrays.asList(panes), BAR, 20f, null, 0f, 1f);
     }
 
     private static String surfaces(List<EditOutlines.Outline> outlines) {
@@ -57,13 +57,13 @@ public class EditOutlinesTest {
     }
 
     @Test
-    public void onAWorkspaceEachWindowWearsItsName() {
+    public void onAWorkspaceEachPaneWearsItsName() {
         List<EditOutlines.Outline> outlines = EditOutlines.of(workspace(
-            new EditOutlines.Window(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish"),
-            new EditOutlines.Window(new EditOutlines.Box(208, 40, 600, 690), 14f, "vim"),
-            new EditOutlines.Window(new EditOutlines.Box(-300, 40, -8, 690), 14f, "gone")), LABELS, null);
+            new EditOutlines.Pane(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish"),
+            new EditOutlines.Pane(new EditOutlines.Box(208, 40, 600, 690), 14f, "vim"),
+            new EditOutlines.Pane(new EditOutlines.Box(-300, 40, -8, 690), 14f, "gone")), LABELS, null);
         assertEquals("a window off screen has none; one half on is clipped",
-            "WALLPAPER:Wallpaper WINDOW:fish WINDOW:vim BAR:Dock", surfaces(outlines));
+            "WALLPAPER:Wallpaper PANE:fish PANE:vim BAR:Dock", surfaces(outlines));
         assertEquals(new EditOutlines.Box(208, 40, 400, 690), outlines.get(2).box);
         assertEquals(14f, outlines.get(1).radiusPx, 0f);
     }
@@ -73,14 +73,14 @@ public class EditOutlinesTest {
         assertTrue(EditOutlines.of(home(null), LABELS, EditModeController.Card.WALLPAPER).get(0).lit);
         assertTrue(EditOutlines.of(home(null), LABELS, EditModeController.Card.HOME).get(1).lit);
         assertTrue(EditOutlines.of(home(null), LABELS, EditModeController.Card.BAR).get(2).lit);
-        List<EditOutlines.Outline> windows = EditOutlines.of(workspace(
-            new EditOutlines.Window(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish")), LABELS,
+        List<EditOutlines.Outline> panes = EditOutlines.of(workspace(
+            new EditOutlines.Pane(new EditOutlines.Box(8, 40, 200, 690), 14f, "fish")), LABELS,
             EditModeController.Card.WINDOWS);
-        assertTrue(windows.get(1).lit);
-        assertFalse(windows.get(0).lit);
+        assertTrue(panes.get(1).lit);
+        assertFalse(panes.get(0).lit);
         // The lit window's own rim is what its card edits: the view draws no ring over it.
-        assertTrue(EditOutlinesView.hidesItsRim(windows.get(1)));
-        assertFalse(EditOutlinesView.hidesItsRim(windows.get(0)));
+        assertTrue(EditOutlinesView.hidesItsRim(panes.get(1)));
+        assertFalse(EditOutlinesView.hidesItsRim(panes.get(0)));
         // Global's card is every surface's look: no one outline is lit.
         for (EditOutlines.Outline outline : EditOutlines.of(home(null), LABELS, EditModeController.Card.GLOBAL))
             assertFalse(outline.lit);
@@ -346,11 +346,11 @@ public class EditOutlinesTest {
     }
 
     @Test
-    public void windowsSideBySideNeverWearLabelsOverEachOther() {
+    public void panesSideBySideNeverWearLabelsOverEachOther() {
         EditOutlines.Scene scene = new EditOutlines.Scene(new EditOutlines.Box(0, 0, W, H), null,
-            Arrays.asList(new EditOutlines.Window(new EditOutlines.Box(0, 300, 540, 1700), 14f, "fish"),
-                new EditOutlines.Window(new EditOutlines.Box(540, 300, W, 1000), 14f, "vim"),
-                new EditOutlines.Window(new EditOutlines.Box(540, 1000, W, 1700), 14f, "htop")),
+            Arrays.asList(new EditOutlines.Pane(new EditOutlines.Box(0, 300, 540, 1700), 14f, "fish"),
+                new EditOutlines.Pane(new EditOutlines.Box(540, 300, W, 1000), 14f, "vim"),
+                new EditOutlines.Pane(new EditOutlines.Box(540, 1000, W, 1700), 14f, "htop")),
             new EditOutlines.Box(0, 1782, W, 2165), 20f * D, null, 0f, new EditOutlines.Box(0, 150, W, 260),
             12f * D, false, D);
         List<EditOutlines.Outline> outlines = EditOutlines.of(scene, STATUS_LABELS, null);
@@ -404,7 +404,7 @@ public class EditOutlinesTest {
                 30f, "", EditOutlines.LabelAt.ON_EDGE, true),
             new EditOutlines.Outline(EditOutlines.Surface.WALLPAPER, new EditOutlines.Box(103, 53, 497, 847),
                 100f, "", EditOutlines.LabelAt.CHIP, true),
-            new EditOutlines.Outline(EditOutlines.Surface.WINDOW, new EditOutlines.Box(-50, -50, 40, 40),
+            new EditOutlines.Outline(EditOutlines.Surface.PANE, new EditOutlines.Box(-50, -50, 40, 40),
                 10f, "", EditOutlines.LabelAt.INSIDE, true)), room, 4f, 20f);
         assertEquals("a ring wholly outside is dropped", 2, rings.size());
         assertEquals(new EditOutlines.Box(104, 600, 496, 846), rings.get(0).box);

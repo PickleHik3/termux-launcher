@@ -120,10 +120,10 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // The rim's switch and colour become one colour (the rim is always drawn), once.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // An install from before the wall rework takes Start in from its usage mode, once.
             android.content.SharedPreferences nudgeStore = surfacePreferences.getSharedPreferences();
             wallMigrationStoredBefore = nudgeStore != null && nudgeStore.contains(

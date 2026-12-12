@@ -16,7 +16,7 @@ import java.util.List;
 public final class ScrollingLayoutPolicy {
 
     /** The focused window of a Workspace with no windows. */
-    public static final long NO_WINDOW = -1;
+    public static final long NO_PANE = -1;
 
     private ScrollingLayoutPolicy() {}
 
@@ -37,7 +37,7 @@ public final class ScrollingLayoutPolicy {
 
     /** A window's rectangle in strip coordinates, with its bay ({@code column}) and its place in it ({@code row}). */
     public static final class Placement {
-        public final long windowId;
+        public final long paneId;
         public final int column;
         public final int row;
         public final float left;
@@ -45,8 +45,8 @@ public final class ScrollingLayoutPolicy {
         public final float right;
         public final float bottom;
 
-        Placement(long windowId, int column, int row, float left, float top, float right, float bottom) {
-            this.windowId = windowId;
+        Placement(long paneId, int column, int row, float left, float top, float right, float bottom) {
+            this.paneId = paneId;
             this.column = column;
             this.row = row;
             this.left = left;
@@ -80,20 +80,20 @@ public final class ScrollingLayoutPolicy {
          * the start of the bay at the viewport's left edge when it is scrolled into, else the
          * bay before. Whatever the bays' widths. The scroll as given when there is no such bay.
          */
-        public float adjacentBayScroll(float scroll, boolean forward, float room) {
+        public float adjacentWindowScroll(float scroll, boolean forward, float room) {
             float eps = 1f;
             float most = Math.max(0f, stripWidth - room);
             // The leftmost bay with any of itself right of the viewport's left edge.
             int current = Integer.MAX_VALUE;
             for (Placement p : placements) if (p.right > scroll + eps && p.column < current) current = p.column;
             if (current == Integer.MAX_VALUE) return scroll;
-            float own = bayLeft(current);
+            float own = windowLeft(current);
             if (!forward && own < scroll - eps) return Math.max(0f, Math.min(most, own));
-            float left = bayLeft(forward ? current + 1 : current - 1);
+            float left = windowLeft(forward ? current + 1 : current - 1);
             return left == Float.MAX_VALUE ? scroll : Math.max(0f, Math.min(most, left));
         }
 
-        private float bayLeft(int column) {
+        private float windowLeft(int column) {
             float left = Float.MAX_VALUE;
             for (Placement p : placements) if (p.column == column && p.left < left) left = p.left;
             return left;
@@ -101,9 +101,9 @@ public final class ScrollingLayoutPolicy {
     }
 
     /** One window filling {@code width} by {@code height} (full screen, #426). */
-    public static Layout single(long windowId, float width, float height) {
+    public static Layout single(long paneId, float width, float height) {
         List<Placement> out = new ArrayList<>();
-        out.add(new Placement(windowId, 0, 0, 0f, 0f, width, height));
+        out.add(new Placement(paneId, 0, 0, 0f, 0f, width, height));
         return new Layout(out, width);
     }
 }

@@ -117,8 +117,8 @@ public final class TerlGlassWear {
 
     /** The registry element of window {@code windowId}'s glass. */
     @NonNull
-    public static String windowElement(long windowId) {
-        return "terl-window-" + windowId;
+    public static String paneElement(long paneId) {
+        return "terl-window-" + paneId;
     }
 
     /**

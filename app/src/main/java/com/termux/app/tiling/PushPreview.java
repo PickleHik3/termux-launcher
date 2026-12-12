@@ -44,8 +44,8 @@ public final class PushPreview {
 
     /** The plan of {@code drag}, which began on {@code state} laid out in {@code metrics}. */
     @NonNull
-    public static PushPreview of(@NonNull Bays.Drag drag, @NonNull Bays.State state, @NonNull Bays.Metrics metrics) {
-        Bays.Edge edge = drag.edge();
+    public static PushPreview of(@NonNull Windows.Drag drag, @NonNull Windows.State state, @NonNull Windows.Metrics metrics) {
+        Windows.Edge edge = drag.edge();
         float min = drag.minTravel();
         float max = drag.maxTravel();
         float home = Math.max(min, Math.min(max, drag.homeTravel()));
@@ -56,7 +56,7 @@ public final class PushPreview {
             if (!seen) samples.add(d);
         }
         java.util.Collections.sort(samples);
-        long[] ids = state.bays.get(edge.bay).windows();
+        long[] ids = state.windows.get(edge.window).panes();
         float[] travels = new float[samples.size()];
         float[][] rects = new float[samples.size()][ids.length * 4];
         float[] centres = new float[samples.size()];
@@ -65,8 +65,8 @@ public final class PushPreview {
             float d = samples.get(k);
             travels[k] = d;
             if (Math.abs(d) < 0.01f) origin = k;
-            Bays.Arranged arranged = Bays.arrange(d == 0f ? state : drag.to(d), metrics);
-            for (Bays.Placed p : arranged.placed) {
+            Windows.Arranged arranged = Windows.arrange(d == 0f ? state : drag.to(d), metrics);
+            for (Windows.Placed p : arranged.placed) {
                 for (int i = 0; i < ids.length; i++) {
                     if (ids[i] != p.id) continue;
                     rects[k][i * 4] = p.left;
@@ -75,8 +75,8 @@ public final class PushPreview {
                     rects[k][i * 4 + 3] = p.bottom - p.top;
                 }
             }
-            for (Bays.Edge e : arranged.edges) {
-                if (e.bay == edge.bay && java.util.Arrays.equals(e.path, edge.path)) {
+            for (Windows.Edge e : arranged.edges) {
+                if (e.window == edge.window && java.util.Arrays.equals(e.path, edge.path)) {
                     centres[k] = edge.horizontal ? (e.top + e.bottom) / 2f : (e.left + e.right) / 2f;
                 }
             }

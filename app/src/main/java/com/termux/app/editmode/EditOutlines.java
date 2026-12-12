@@ -78,12 +78,12 @@ public final class EditOutlines {
     }
 
     /** A window of the place in front: where it stands, its corner radius and its name. */
-    public static final class Window {
+    public static final class Pane {
         @NonNull public final Box box;
         public final float radiusPx;
         @NonNull public final String name;
 
-        public Window(@NonNull Box box, float radiusPx, @NonNull String name) {
+        public Pane(@NonNull Box box, float radiusPx, @NonNull String name) {
             this.box = box;
             this.radiusPx = radiusPx;
             this.name = name;
@@ -91,7 +91,7 @@ public final class EditOutlines {
     }
 
     /** Which surface an outline marks. */
-    public enum Surface { WALLPAPER, HOME, WINDOW, BAR, STATUS, KEYBOARD }
+    public enum Surface { WALLPAPER, HOME, PANE, BAR, STATUS, KEYBOARD }
 
     /** Where an outline's label stands. */
     public enum LabelAt {
@@ -152,7 +152,7 @@ public final class EditOutlines {
     public static final class Scene {
         @NonNull final Box screen;
         @Nullable final Box home;
-        @NonNull final List<Window> windows;
+        @NonNull final List<Pane> panes;
         @Nullable final Box bar;
         final float barRadiusPx;
         @Nullable final Box keyboard;
@@ -164,13 +164,13 @@ public final class EditOutlines {
         final boolean statusLit;
         final float density;
 
-        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
+        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Pane> panes,
                      @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
                      float keyboardRadiusPx, float density) {
-            this(screen, home, windows, bar, barRadiusPx, keyboard, keyboardRadiusPx, null, 0f, false, density);
+            this(screen, home, panes, bar, barRadiusPx, keyboard, keyboardRadiusPx, null, 0f, false, density);
         }
 
-        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Window> windows,
+        public Scene(@NonNull Box screen, @Nullable Box home, @NonNull List<Pane> panes,
                      @Nullable Box bar, float barRadiusPx, @Nullable Box keyboard,
                      float keyboardRadiusPx, @Nullable Box status, float statusRadiusPx, boolean statusLit,
                      float density) {
@@ -179,7 +179,7 @@ public final class EditOutlines {
             this.statusRadiusPx = statusRadiusPx;
             this.screen = screen;
             this.home = home;
-            this.windows = windows;
+            this.panes = panes;
             this.bar = bar;
             this.barRadiusPx = barRadiusPx;
             this.keyboard = keyboard;
@@ -204,7 +204,7 @@ public final class EditOutlines {
                                    @Nullable EditModeController.Card open) {
         if (scene.screen.isEmpty()) return Collections.emptyList();
         float d = scene.density;
-        List<Outline> out = new ArrayList<>(4 + scene.windows.size());
+        List<Outline> out = new ArrayList<>(4 + scene.panes.size());
         float frame = FRAME_INSET_DP * d;
         out.add(new Outline(Surface.WALLPAPER, scene.screen.inset(frame, frame, frame, frame),
             FRAME_RADIUS_DP * d, labels.wallpaper, LabelAt.CHIP, open == EditModeController.Card.WALLPAPER));
@@ -216,10 +216,10 @@ public final class EditOutlines {
                     open == EditModeController.Card.HOME));
             }
         }
-        for (Window window : scene.windows) {
-            Box box = window.box.clippedTo(scene.screen);
+        for (Pane pane : scene.panes) {
+            Box box = pane.box.clippedTo(scene.screen);
             if (box.isEmpty()) continue;
-            out.add(new Outline(Surface.WINDOW, box, window.radiusPx, window.name, LabelAt.INSIDE,
+            out.add(new Outline(Surface.PANE, box, pane.radiusPx, pane.name, LabelAt.INSIDE,
                 open == EditModeController.Card.WINDOWS));
         }
         if (scene.bar != null && !scene.bar.isEmpty()) {

@@ -196,16 +196,16 @@ public final class EditModeController {
      * window kind (#451, shown as the Windows card until #482; a sub-interface: Host
      * stands at its method cap). A host that is not a WindowsHost has no Workspace card.
      */
-    public interface WindowsHost extends BarHost {
+    public interface PanesHost extends BarHost {
         /** The window gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
         @Nullable
-        EditSession.Keyed windows();
+        EditSession.Keyed panes();
 
         /**
          * Calls {@code tap} when a finger taps any window (its body acts on nothing meanwhile);
          * null stops.
          */
-        void onWindowTap(@Nullable Runnable tap);
+        void onPaneTap(@Nullable Runnable tap);
 
         /** The font families already installed, as {id, name} pairs; none when there are none. */
         @NonNull
@@ -258,7 +258,7 @@ public final class EditModeController {
     public interface OutlineHost extends Host {
         /** The place in front's windows as they stand on screen (screen px); none on Home. */
         @NonNull
-        List<EditOutlines.Window> windowsOnScreen();
+        List<EditOutlines.Pane> panesOnScreen();
 
         /** Home's page as it stands on screen (screen px) while Home is in front, else null. */
         @Nullable
@@ -268,7 +268,7 @@ public final class EditModeController {
          * Calls {@code atRest} once each time the windows come to rest after moving without a
          * layout (a Workspace's columns scrolled, a move between places); null stops.
          */
-        void onWindowsAtRest(@Nullable Runnable atRest);
+        void onPanesAtRest(@Nullable Runnable atRest);
     }
 
     /**
@@ -519,13 +519,13 @@ public final class EditModeController {
     @Nullable private EditOutlines.Labels mOutlineLabels;
     @NonNull private final int[] mOutlineOrigin = new int[2];
     @NonNull private final int[] mOutlineAt = new int[2];
-    @NonNull private final List<EditOutlines.Window> mOutlineWindows = new ArrayList<>();
+    @NonNull private final List<EditOutlines.Pane> mOutlinePanes = new ArrayList<>();
     @Nullable private View mCard;
     @Nullable private View mGlobalCard;
     @Nullable private View mWallpaperCard;
     @Nullable private View mHomeCard;
     @Nullable private View mBarCard;
-    @Nullable private View mWindowsCard;
+    @Nullable private View mPanesCard;
     @NonNull private final List<Chip> mTitleBarChips = new ArrayList<>();
     @NonNull private final List<Chip> mWorkspacesPlaceChips = new ArrayList<>();
     @NonNull private final List<Chip> mKeyboardFormChips = new ArrayList<>();
@@ -615,7 +615,7 @@ public final class EditModeController {
     private int mStartPlace = EditPlaces.STAY;
     /** The place a chip last moved edit mode to, or STAY when none did: leaving goes back from it. */
     private int mMovedTo = EditPlaces.STAY;
-    private final java.util.function.IntPredicate mHoldsWindow = number -> workspaceHolds(number, false);
+    private final java.util.function.IntPredicate mHoldsPane = number -> workspaceHolds(number, false);
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
     private final TerlLookStore.Listener mLookListener = () -> {
@@ -679,7 +679,7 @@ public final class EditModeController {
         EditSession restored = null;
         if (cut >= 0) {
             restored = EditSession.restore(carried.substring(cut + 1), mHost.looks(), mHost.launcher(),
-                mHost.wallpaper(), mHost.home(), barSettings(), windowSettings());
+                mHost.wallpaper(), mHost.home(), barSettings(), paneSettings());
         }
         if (isOpen() || !build(restored)) return;
         // The place the visit began on and the one it moved to, kept so Done still goes back to the start.
@@ -720,8 +720,8 @@ public final class EditModeController {
     }
 
     @Nullable
-    private EditSession.Keyed windowSettings() {
-        return mHost instanceof WindowsHost ? ((WindowsHost) mHost).windows() : null;
+    private EditSession.Keyed paneSettings() {
+        return mHost instanceof PanesHost ? ((PanesHost) mHost).panes() : null;
     }
 
     /** Opens edit mode on {@code card}'s thing (see {@link #openOn}); null opens with nothing selected. */
@@ -740,7 +740,7 @@ public final class EditModeController {
      */
     private void openCard(@NonNull Card card, boolean move) {
         if (!isOpen() || mCard == null || mGlobalCard == null || mWallpaperCard == null || mHomeCard == null
-            || mBarCard == null || mWindowsCard == null) return;
+            || mBarCard == null || mPanesCard == null) return;
         if (mOpenCard == card) {
             // Chosen again after the user moved away: back to its place, the keyboard up again.
             if (move && movePlaceFor(card) && card == Card.KEYBOARD && !mHost.isKeyboardShown()) {
@@ -779,7 +779,7 @@ public final class EditModeController {
         if (!(mHost instanceof PlaceHost)) return false;
         PlaceHost host = (PlaceHost) mHost;
         int to = EditPlaces.target(card, host.frontPlace(), host.lastWorkspace(), host.workspaceCount(),
-            mHoldsWindow, mHoldsTerminal);
+            mHoldsPane, mHoldsTerminal);
         if (to == EditPlaces.STAY || !host.goToPlace(to)) return false;
         mMovedTo = to;
         return true;
@@ -805,7 +805,7 @@ public final class EditModeController {
     private View cardView(@NonNull Card card) {
         View view = card == Card.GLOBAL ? mGlobalCard
             : card == Card.WALLPAPER ? mWallpaperCard : card == Card.HOME ? mHomeCard
-            : card == Card.BAR ? mBarCard : card == Card.WINDOWS ? mWindowsCard : mCard;
+            : card == Card.BAR ? mBarCard : card == Card.WINDOWS ? mPanesCard : mCard;
         if (view == null) throw new IllegalStateException("edit mode is not open");
         return view;
     }
@@ -843,7 +843,7 @@ public final class EditModeController {
         if (mWallpaperCard != null) setVisible(mWallpaperCard, false);
         if (mHomeCard != null) setVisible(mHomeCard, false);
         if (mBarCard != null) setVisible(mBarCard, false);
-        if (mWindowsCard != null) setVisible(mWindowsCard, false);
+        if (mPanesCard != null) setVisible(mPanesCard, false);
         for (RowViews row : mRows) endDrag(row);
         hideMeter();
         dismissAsk(false);
@@ -1089,7 +1089,7 @@ public final class EditModeController {
         if (home != null) home.onEmptyTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarTap(null);
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(null);
-        if (mHost instanceof WindowsHost) ((WindowsHost) mHost).onWindowTap(null);
+        if (mHost instanceof PanesHost) ((PanesHost) mHost).onPaneTap(null);
         FrameLayout overlay = mOverlay;
         if (overlay != null) overlay.removeCallbacks(mOutlinesAgain);
         mOutlinesPosted = false;
@@ -1140,8 +1140,8 @@ public final class EditModeController {
         mSheetRaised = false;
         mOutlines = null;
         mOutlineLabels = null;
-        mOutlineWindows.clear();
-        if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onWindowsAtRest(null);
+        mOutlinePanes.clear();
+        if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onPanesAtRest(null);
         mCard = null;
         mGlobalCard = null;
         mWallpaperCard = null;
@@ -1152,7 +1152,7 @@ public final class EditModeController {
         mDockAppsRows = null;
         mDockTitle = null;
         mDockColumn = null;
-        mWindowsCard = null;
+        mPanesCard = null;
         java.util.Arrays.fill(mCardTab, 0);
         java.util.Arrays.fill(mTabs, null);
         mKeyboardFormChips.clear();
@@ -1334,7 +1334,7 @@ public final class EditModeController {
         mMovedTo = EditPlaces.STAY;
         mSession = restored != null ? restored
             : EditSession.begin(mHost.looks(), mHost.launcher(), mHost.wallpaper(), mHost.home(),
-                barSettings(), windowSettings());
+                barSettings(), paneSettings());
         // The one Undo history: the looks first (a restored session brings its entries back), then
         // every provider's domain as it attaches.
         mJournal = new EditJournal();
@@ -1392,7 +1392,7 @@ public final class EditModeController {
             context.getString(R.string.edit_mode_card_keyboard),
             context.getString(R.string.edit_mode_card_status));
         // Windows that scroll or move with no layout after them: the ring follows at rest.
-        if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onWindowsAtRest(this::place);
+        if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onPanesAtRest(this::place);
         overlay.addView(mOutlines, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         // The one touch owner, over the ring and under every card and the bar: those take their
@@ -1456,9 +1456,9 @@ public final class EditModeController {
         mBarCard = buildBarCard(context);
         overlay.addView(mBarCard, cardParams());
         setVisible(mBarCard, false);
-        mWindowsCard = buildWindowsCard(context);
-        overlay.addView(mWindowsCard, cardParams());
-        setVisible(mWindowsCard, false);
+        mPanesCard = buildPanesCard(context);
+        overlay.addView(mPanesCard, cardParams());
+        setVisible(mPanesCard, false);
         mMeter = buildMeter(context);
         FrameLayout.LayoutParams meterParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1498,8 +1498,8 @@ public final class EditModeController {
         // The outlines follow the bar wherever its translation is written (a ride, the lift).
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
         // A tap on any window selects the Workspace; a window's body acts on nothing meanwhile.
-        if (mHost instanceof WindowsHost && windowSettings() != null) {
-            ((WindowsHost) mHost).onWindowTap(() -> tapThing(ThingIds.WORKSPACE));
+        if (mHost instanceof PanesHost && paneSettings() != null) {
+            ((PanesHost) mHost).onPaneTap(() -> tapThing(ThingIds.WORKSPACE));
         }
         for (ThingProvider provider : mThings.providers()) {
             provider.attach(mJournal);
@@ -1563,7 +1563,7 @@ public final class EditModeController {
                 R.string.edit_mode_keyboard_style, view -> links.openKeyboardStyle())));
             appearance.addView(style);
         }
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed == null) {
             card.addView(appearance);
             return scroll;
@@ -1711,7 +1711,7 @@ public final class EditModeController {
 
     /** The Keyboard card as the settings hold it: its switches. */
     private void refreshKeyboard() {
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed == null || mOpenCard != Card.KEYBOARD) return;
         refreshKeyedSwitches(keyed);
         int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
@@ -1788,7 +1788,7 @@ public final class EditModeController {
         card.setPadding(pad, pad, pad, pad / 2);
         card.addView(text(context, R.string.edit_mode_card_global, 18,
             com.google.android.material.R.attr.colorOnSurface));
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
 
         // Look: the filmstrip and its ask, Custom's rows while it is worn, then Depth and Shine.
         LinearLayout lookTab = tabGroup(context);
@@ -2311,7 +2311,7 @@ public final class EditModeController {
         // Icons: Show app labels, Icon size, Icon pack, Monochrome icons (v2's settings, where
         // Settings writes them).
         LinearLayout iconsTab = tabGroup(context);
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed != null && keyed.get(EditSession.Keyed.LABELS_SHOWN) != null) {
             mLabelsSwitch = addSwitchRow(context, iconsTab, R.string.edit_mode_labels, on -> {
                 if (mSession == null) return;
@@ -2470,7 +2470,7 @@ public final class EditModeController {
         if (home == null || !home.available() || mOpenCard != Card.HOME) return;
         mSettingSwitch = true;
         try {
-            EditSession.Keyed keyed = windowSettings();
+            EditSession.Keyed keyed = paneSettings();
             if (keyed != null) {
                 showSwitch(mLabelsSwitch, keyed, EditSession.Keyed.LABELS_SHOWN);
                 showSwitch(mMonochromeSwitch, keyed, EditSession.Keyed.MONOCHROME);
@@ -2939,7 +2939,7 @@ public final class EditModeController {
     /** A {@link EditSession.Keyed} choice as it stands (the Dock card's Form), or null where no card knows it. */
     @Nullable
     public String keyedChoice(@NonNull String key) {
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         Object value = keyed == null ? null : keyed.get(key);
         return value == null ? null : value.toString();
     }
@@ -4282,7 +4282,7 @@ public final class EditModeController {
                 context.getString(R.string.edit_mode_wallpaper_chip), this::screenBox));
             out.add(new Thing(ThingIds.HOME, ThingIds.HOME, null, context.getString(R.string.edit_mode_card_home),
                 home ? this::homeBox : null));
-            if (windowSettings() != null) {
+            if (paneSettings() != null) {
                 out.add(new Thing(ThingIds.WORKSPACE, ThingIds.WORKSPACE, null,
                     context.getString(R.string.edit_mode_card_windows), home ? null : this::screenBox));
             }
@@ -4477,7 +4477,7 @@ public final class EditModeController {
         refreshWallpaper(accent);
         refreshHome(accent);
         refreshBar(accent);
-        refreshWindows(accent);
+        refreshPanes(accent);
         refreshKeyboard();
         refreshOneBar(context, session);
     }
@@ -4552,8 +4552,8 @@ public final class EditModeController {
         float shiftY = overlayAt[1] - origin[1];
         EditOutlines.Box screen = new EditOutlines.Box(pose.left + shiftX, pose.top + shiftY,
             pose.right + shiftX, pose.bottom + shiftY);
-        List<EditOutlines.Window> windows = mOutlineWindows;
-        windows.clear();
+        List<EditOutlines.Pane> panes = mOutlinePanes;
+        panes.clear();
         // Each ring stands outside its surface's own outline (its corners mapped into the
         // miniature) by a named gap and half the stroke, so it never draws over the surface.
         float out = dp(MiniatureGeometry.RING_GAP_DP) + dp(OUTLINE_STROKE_DP) / 2f;
@@ -4561,9 +4561,9 @@ public final class EditModeController {
         EditOutlines.Box home = null;
         if (mHost instanceof OutlineHost) {
             OutlineHost host = (OutlineHost) mHost;
-            for (EditOutlines.Window window : host.windowsOnScreen()) {
-                windows.add(new EditOutlines.Window(grow(map.toScreen(window.box, origin[0], origin[1]), out),
-                    window.radiusPx * scale + out, window.name));
+            for (EditOutlines.Pane pane : host.panesOnScreen()) {
+                panes.add(new EditOutlines.Pane(grow(map.toScreen(pane.box, origin[0], origin[1]), out),
+                    pane.radiusPx * scale + out, pane.name));
             }
             EditOutlines.Box onScreen = host.homeOnScreen();
             // Home's ring is the Home page's area: the miniature's width, from its top to the page's end.
@@ -4594,7 +4594,7 @@ public final class EditModeController {
                 origin[1]), out);
             strip = null;
         }
-        EditOutlines.Scene scene = new EditOutlines.Scene(screen, home, windows,
+        EditOutlines.Scene scene = new EditOutlines.Scene(screen, home, panes,
             barBox, barBox == null ? 0f : ringRadius(bar, BAR_OUTLINE_RADIUS_DP, scale, out, barBox),
             keyboardBox, keyboardBox == null ? 0f
                 : ringRadius(keyboard, KEYBOARD_OUTLINE_RADIUS_DP, scale, out, keyboardBox),
@@ -4863,7 +4863,7 @@ public final class EditModeController {
         int padding = to.cardBottomPadding(room, ime) + (toTop - frameTop);
         float shift = lerp(fromTop, toTop, t) - toTop;
         int paneRight = dp(GAP_DP);
-        for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard, mList,
+        for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mPanesCard, mList,
             mShelfCard}) {
             if (card != null) standCard(card, to.paneLeft, paneRight, frameTop, height, padding, shift + (toTop - frameTop));
         }
@@ -5006,7 +5006,7 @@ public final class EditModeController {
     /** The sheet as {@link SheetTouchFrame} moves it: a drag on the card raises or lowers it. */
     @NonNull private final SheetTouchFrame.Sheet mSheetDrags = new SheetTouchFrame.Sheet() {
         @Override public boolean isSheetCard(@NonNull View child) {
-            for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mWindowsCard,
+            for (View card : new View[] {mCard, mGlobalCard, mWallpaperCard, mHomeCard, mBarCard, mPanesCard,
                 mList, mShelfCard}) {
                 if (card == child) return true;
             }
@@ -5232,7 +5232,7 @@ public final class EditModeController {
             return;
         }
         int to = EditPlaces.target(Card.WINDOWS, host.frontPlace(), host.lastWorkspace(),
-            host.workspaceCount(), mHoldsWindow, mHoldsTerminal);
+            host.workspaceCount(), mHoldsPane, mHoldsTerminal);
         if (to == EditPlaces.STAY) to = host.lastWorkspace() > EditPlaces.HOME ? host.lastWorkspace() : 1;
         showPlace(to);
     }
@@ -5405,7 +5405,7 @@ public final class EditModeController {
         mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
             R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
             EditSession.Setting.BAR_APPS);
-        EditSession.Keyed dockKeyed = windowSettings();
+        EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
                 if (mSession == null) return;
@@ -5517,7 +5517,7 @@ public final class EditModeController {
         int capacity = bar.appsPerPageCapacity();
         int apps = com.termux.app.controlbar.AppDeckLayout.shownPerPage(bar.appsPerPage(), capacity);
         showStepper(mAppsStepper, apps, 1, capacity <= 0 ? apps : capacity, accent);
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             mSettingSwitch = true;
             try {
@@ -5538,7 +5538,7 @@ public final class EditModeController {
      * written where Settings writes them, so every terminal wears them as the card changes.
      */
     @NonNull
-    private View buildWindowsCard(@NonNull Context context) {
+    private View buildPanesCard(@NonNull Context context) {
         ScrollView scroll = scrollPanel(context);
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -5547,39 +5547,39 @@ public final class EditModeController {
         card.addView(text(context, R.string.edit_mode_card_windows, 18,
             com.google.android.material.R.attr.colorOnSurface));
         scroll.addView(card);
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed == null) return scroll;
 
-        LinearLayout window = tabGroup(context);
-        mRows.add(addOwnRow(context, window, TerlSurface.WINDOWS, TerlProperty.OPACITY,
+        LinearLayout pane = tabGroup(context);
+        mRows.add(addOwnRow(context, pane, TerlSurface.WINDOWS, TerlProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, window, TerlSurface.WINDOWS, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, pane, TerlSurface.WINDOWS, TerlProperty.BLUR,
             R.string.edit_mode_blur));
-        addRimColourRow(context, window);
-        mRows.add(addSliderRow(context, window,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.WINDOW_CORNERS), null, null, 0,
+        addRimColourRow(context, pane);
+        mRows.add(addSliderRow(context, pane,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS), null, null, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
-            () -> keyedNumber(keyed, EditSession.Keyed.WINDOW_CORNERS)));
-        mRows.add(addSliderRow(context, window,
+            () -> keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS)));
+        mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
-        labelled(context, window, R.string.edit_mode_title_bar,
+        labelled(context, pane, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
                 new String[] {"top", "bottom"}, new String[] {
                     context.getString(R.string.edit_mode_title_bar_top),
                     context.getString(R.string.edit_mode_title_bar_bottom)}));
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
-            labelled(context, window, R.string.edit_mode_workspaces_place,
+            labelled(context, pane, R.string.edit_mode_workspaces_place,
                 choiceRow(context, mWorkspacesPlaceChips, EditSession.Keyed.WORKSPACES_PLACE,
                     new String[] {"below", "beside"}, new String[] {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
-        mRows.add(addSliderRow(context, window,
+        mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
@@ -5587,9 +5587,9 @@ public final class EditModeController {
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and
         // Adaptive legibility are Global's Colour and Reading tabs; Display scaling is Global's.
         LinearLayout textTab = tabGroup(context);
-        int[] fontSizes = mHost instanceof WindowsHost
-            ? ((WindowsHost) mHost).fontSizeRangeDp()
-            : new int[] {WindowsHost.FONT_SIZE_MIN_DP, WindowsHost.FONT_SIZE_MAX_DP};
+        int[] fontSizes = mHost instanceof PanesHost
+            ? ((PanesHost) mHost).fontSizeRangeDp()
+            : new int[] {PanesHost.FONT_SIZE_MIN_DP, PanesHost.FONT_SIZE_MAX_DP};
         mRows.add(addSliderRow(context, textTab,
             EditSession.Setting.keyedNumber(EditSession.Keyed.FONT_SIZE), null, null, fontSizes[0],
             Math.max(fontSizes[0], fontSizes[1]), 1, R.string.edit_mode_dp,
@@ -5625,8 +5625,8 @@ public final class EditModeController {
         textTab.addView(effects);
         mEffectsBox = effects;
         setVisible(effects, false);
-        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_window,
-            R.string.edit_mode_tab_text}, window, textTab);
+        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_pane,
+            R.string.edit_mode_tab_text}, pane, textTab);
         return scroll;
     }
 
@@ -5666,14 +5666,14 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         row.setContentDescription(context.getString(R.string.edit_mode_font));
         row.setOnClickListener(view -> {
-            if (mHost instanceof WindowsHost) ((WindowsHost) mHost).openFonts();
+            if (mHost instanceof PanesHost) ((PanesHost) mHost).openFonts();
         });
         copyable(row, EditModeControls.idOfTitle(R.string.edit_mode_font));
         group.addView(row);
         mFontName = name;
         mFontNames.clear();
-        if (mHost instanceof WindowsHost) {
-            for (String[] font : ((WindowsHost) mHost).installedFonts()) mFontNames.put(font[0], font[1]);
+        if (mHost instanceof PanesHost) {
+            for (String[] font : ((PanesHost) mHost).installedFonts()) mFontNames.put(font[0], font[1]);
         }
     }
 
@@ -5773,7 +5773,7 @@ public final class EditModeController {
             closeRimField();
             return;
         }
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         Object stored = keyed == null ? null : keyed.get(EditSession.Keyed.RIM_COLOUR);
         Integer custom = stored instanceof String && !RimColour.isRole((String) stored)
             ? RimColour.parseHex((String) stored) : null;
@@ -5864,7 +5864,7 @@ public final class EditModeController {
         List<String> names = new ArrayList<>();
         values.add(com.termux.app.colours.TerminalColours.WALLPAPER);
         names.add(context.getString(R.string.edit_mode_scheme_wallpaper));
-        if (mHost instanceof WindowsHost && ((WindowsHost) mHost).hasOwnColours()) {
+        if (mHost instanceof PanesHost && ((PanesHost) mHost).hasOwnColours()) {
             values.add(com.termux.app.colours.TerminalColours.OWN);
             names.add(context.getString(R.string.edit_mode_scheme_own));
         }
@@ -5950,8 +5950,8 @@ public final class EditModeController {
         return scroll;
     }
 
-    private void refreshWindows(int accent) {
-        EditSession.Keyed keyed = windowSettings();
+    private void refreshPanes(int accent) {
+        EditSession.Keyed keyed = paneSettings();
         if (keyed == null || mOpenCard != Card.WINDOWS) return;
         refreshRimDots(mHost.context(), keyed, accent);
         refreshFontName(keyed);
@@ -5972,7 +5972,7 @@ public final class EditModeController {
     private void showEffectChips(@NonNull EditSession.Keyed keyed, int accent) {
         boolean offered = com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
             android.os.Build.VERSION.SDK_INT,
-            mHost instanceof WindowsHost && ((WindowsHost) mHost).terminalGlassOn());
+            mHost instanceof PanesHost && ((PanesHost) mHost).terminalGlassOn());
         String starfield = EditSession.Keyed.EFFECT + "="
             + com.termux.app.terminal.PaneRetroStyle.STARFIELD.id();
         String none = EditSession.Keyed.EFFECT + "="
@@ -6083,7 +6083,7 @@ public final class EditModeController {
             if (TerlLookStore.TINT_AUTO.equals(chip.value)) showChip(chip.view, chosen, accent);
             else showDot(chip.view, tintColour(context, chip.value), chosen, accent);
         }
-        EditSession.Keyed keyed = windowSettings();
+        EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
             for (Chip chip : mSchemeChips) showKeyedChip(chip, keyed, accent);

@@ -128,7 +128,7 @@ public class DockButtonLookTest {
     }
 
     @Test
-    public void keysWithNoWindowInFrontAreDimmedInPlace() {
+    public void keysWithNoPaneInFrontAreDimmedInPlace() {
         assertTrue(DockButtonLook.dimmed(key("esc"), false));
         assertFalse(DockButtonLook.dimmed(key("esc"), true));
         com.termux.app.controlbar.dock.DockButton display = com.termux.app.controlbar.dock.DockButton.of(

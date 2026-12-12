@@ -61,15 +61,15 @@ public class StickyDropTest {
     }
 
     @Test
-    public void aGapHoldsAgainstTheWindowBesideIt() {
+    public void aGapHoldsAgainstThePaneBesideIt() {
         // The gap between the bays catches 28 px into each window.
         NavigationDrop.Drop gap = at(404f, 200f);
         assertEquals(NavigationDrop.Type.COLUMN, gap.type);
         // Just past the band into window 1: still the gap.
         assertSame(gap, StickyDrop.hold(gap, PROBE, 370f, 200f, MARGIN));
-        NavigationDrop.Drop window = StickyDrop.hold(gap, PROBE, 340f, 200f, MARGIN);
-        assertEquals(NavigationDrop.Type.SIDE, window.type);
-        assertEquals(1L, window.targetId);
+        NavigationDrop.Drop pane = StickyDrop.hold(gap, PROBE, 340f, 200f, MARGIN);
+        assertEquals(NavigationDrop.Type.SIDE, pane.type);
+        assertEquals(1L, pane.targetId);
     }
 
     @Test

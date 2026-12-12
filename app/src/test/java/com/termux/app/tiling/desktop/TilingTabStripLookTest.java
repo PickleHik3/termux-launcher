@@ -28,13 +28,13 @@ public class TilingTabStripLookTest {
     private static TilingTabStrip strip() {
         View host = new View(ApplicationProvider.getApplicationContext());
         return new TilingTabStrip(host, new TilingTabStrip.Listener() {
-            @Override public void onTabPressed(long windowId) { }
-            @Override public void onTabHeld(long windowId, float rawX, float rawY) { }
+            @Override public void onTabPressed(long paneId) { }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
             @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
                                            @NonNull Rect anchor) { }
-            @Override public void onTabMove(long windowId, int step) { }
-            @Override public void onTabDetach(long windowId) { }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
         }, 0xFFFFFFFF, 0xFF3366CC);
     }
 
@@ -85,12 +85,12 @@ public class TilingTabStripLookTest {
         assertFalse(strip.setLook(12f, 90, 0xFF203040));
     }
 
-    @Test public void theBarWearsTheWindowsTintAStepStronger() {
+    @Test public void theBarWearsThePanesTintAStepStronger() {
         TilingTabStrip strip = strip();
         strip.setLook(12f, 40, 0xFF203040);
         int colour = strip.barColour();
         assertEquals(0x203040, colour & 0xFFFFFF);
-        assertEquals(WindowLook.glassAlpha(40) + TilingTabStrip.BAR_TINT_STEP, colour >>> 24);
+        assertEquals(PaneLook.glassAlpha(40) + TilingTabStrip.BAR_TINT_STEP, colour >>> 24);
         assertEquals("never past opaque", 255, TilingTabStrip.barAlpha(100));
     }
 
@@ -113,12 +113,12 @@ public class TilingTabStripLookTest {
     private static java.util.List<TilingTabStrip.Tab> tabs(String... names) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
         for (int i = 0; i < names.length; i++) {
-            out.add(new TilingTabStrip.Tab(i + 1, com.termux.app.tiling.WindowKind.SHELL, names[i], null, null));
+            out.add(new TilingTabStrip.Tab(i + 1, com.termux.app.tiling.PaneKind.SHELL, names[i], null, null));
         }
         return out;
     }
 
-    @Test public void aSoleWindowShowsItsNameFocusedOrNot() {
+    @Test public void aSolePaneShowsItsNameFocusedOrNot() {
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("vim"), 1, false);
         assertEquals("vim", strip.barName());
@@ -171,7 +171,7 @@ public class TilingTabStripLookTest {
         strip.tabBounds(1, second);
         assertEquals(TabStripLayout.ON_TAB, strip.partAt(second.exactCenterX()));
         assertEquals(2L, strip.holdTargetAt(second.exactCenterX()));
-        assertTrue(strip.holdTargetAt(-50f) != TilingStack.NO_WINDOW);
+        assertTrue(strip.holdTargetAt(-50f) != TilingStack.NO_PANE);
     }
 
     @Test public void theScreenReaderFindsThePillsFourButtons() {
@@ -190,13 +190,13 @@ public class TilingTabStripLookTest {
     private static TilingTabStrip recording(java.util.List<Long> pressed, java.util.List<Long> torn) {
         View host = new View(ApplicationProvider.getApplicationContext());
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
-            @Override public void onTabPressed(long windowId) { pressed.add(windowId); }
-            @Override public void onTabHeld(long windowId, float rawX, float rawY) { torn.add(windowId); }
+            @Override public void onTabPressed(long paneId) { pressed.add(paneId); }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { torn.add(paneId); }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
             @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
                                            @NonNull Rect anchor) { }
-            @Override public void onTabMove(long windowId, int step) { }
-            @Override public void onTabDetach(long windowId) { }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
         }, 0xFFFFFFFF, 0xFF3366CC);
         host.layout(0, 0, 400, 200);
         return strip;
@@ -232,7 +232,7 @@ public class TilingTabStripLookTest {
     /** Each listed window's tab, in order, as a tab row ({@link #tabs} names window i+1 "names[i]"). */
     private static java.util.List<TilingTabStrip.Tab> tabsOf(long... ids) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
-        for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.WindowKind.SHELL, "w" + id, null, null));
+        for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.PaneKind.SHELL, "w" + id, null, null));
         return out;
     }
 
@@ -374,7 +374,7 @@ public class TilingTabStripLookTest {
         assertEquals(java.util.Arrays.asList(TilingTabStrip.Button.MINIMISE, TilingTabStrip.Button.CLOSE),
             java.util.Arrays.asList(home));
         assertEquals("a Float says it goes back to tiles", com.termux.R.string.tiling_header_tile,
-            WindowButtons.nameOf(TilingTabStrip.Button.TILE, false));
+            PaneButtons.nameOf(TilingTabStrip.Button.TILE, false));
 
         TilingTabStrip strip = laidOut(600);
         strip.set(tabs("vim"), 1, false);
@@ -415,13 +415,13 @@ public class TilingTabStripLookTest {
             }
         };
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {
-            @Override public void onTabPressed(long windowId) { }
-            @Override public void onTabHeld(long windowId, float rawX, float rawY) { }
+            @Override public void onTabPressed(long paneId) { }
+            @Override public void onTabHeld(long paneId, float rawX, float rawY) { }
             @Override public void onGripHeld(long shownId, float rawX, float rawY) { }
             @Override public void onButton(long shownId, @NonNull TilingTabStrip.Button button,
                                            @NonNull Rect anchor) { }
-            @Override public void onTabMove(long windowId, int step) { }
-            @Override public void onTabDetach(long windowId) { }
+            @Override public void onTabMove(long paneId, int step) { }
+            @Override public void onTabDetach(long paneId) { }
         }, 0xFFFFFFFF, 0xFF3366CC);
         host.layout(0, 0, 400, 200);
         strip.set(tabs("vim"), 1, false);
@@ -457,7 +457,7 @@ public class TilingTabStripLookTest {
         }
     }
 
-    private static java.util.List<TilingTabStrip.Tab> tabOfKind(com.termux.app.tiling.WindowKind kind) {
+    private static java.util.List<TilingTabStrip.Tab> tabOfKind(com.termux.app.tiling.PaneKind kind) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
         out.add(new TilingTabStrip.Tab(1, kind, "w", null, null));
         return out;
@@ -510,7 +510,7 @@ public class TilingTabStripLookTest {
     @Test public void aLinuxWindowWithNoRowEndsTheBarStraightOnItsTint() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
         int tint = strip.barColour();
         assertFalse("no fade", strip.fades());
         android.graphics.Bitmap bitmap = drawn(strip);
@@ -522,7 +522,7 @@ public class TilingTabStripLookTest {
     @Test public void aLinuxWindowWithASolidRowWearsItWithNoFade() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
         int tint = strip.barColour();
         assertTrue(strip.setTopRow(0xFF112233));
         assertEquals(0xFF112233, strip.barColour());
@@ -538,7 +538,7 @@ public class TilingTabStripLookTest {
 
     @Test public void aLinuxRowIsWornAtTheLinuxOpacity() {
         TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.LINUX_APP), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.LINUX_APP), 1, false);
         strip.setTopRow(0xFF112233);
         assertTrue(strip.setLinuxOpacity(50));
         assertEquals(Math.round(255 * 0.5f), strip.barColour() >>> 24);
@@ -547,7 +547,7 @@ public class TilingTabStripLookTest {
 
     @Test public void aTintChangeUnderAWornRowDrawsNothingNew() {
         TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.SHELL), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.SHELL), 1, false);
         strip.setTopRow(0xFF112233);
         assertFalse("the drawn colour is the row's still", strip.setLook(0f, 30, 0xFF203040));
         assertTrue("a corner is drawn", strip.setLook(8f, 30, 0xFF203040));
@@ -556,8 +556,8 @@ public class TilingTabStripLookTest {
     @Test public void switchingFromAShellToALinuxTabNeverShowsTheShellsRow() {
         TilingTabStrip strip = laidOut(600);
         java.util.List<TilingTabStrip.Tab> both = new java.util.ArrayList<>();
-        both.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.WindowKind.SHELL, "sh", null, null));
-        both.add(new TilingTabStrip.Tab(2, com.termux.app.tiling.WindowKind.LINUX_APP, "app", null, null));
+        both.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.PaneKind.SHELL, "sh", null, null));
+        both.add(new TilingTabStrip.Tab(2, com.termux.app.tiling.PaneKind.LINUX_APP, "app", null, null));
         strip.set(both, 1, false);
         strip.setTopRow(0xFF112233);
         assertEquals(0xFF112233, strip.barColour());
@@ -574,7 +574,7 @@ public class TilingTabStripLookTest {
     @Test public void aDisplayEndsTheBarStraightWhateverRowItIsGiven() {
         TilingTabStrip strip = laidOut(600);
         strip.setLook(0f, 60, 0xFF203040);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.DISPLAY), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.DISPLAY), 1, false);
         int tint = strip.barColour();
         assertFalse("no fade", strip.fades());
         assertFalse("a row means nothing to it", strip.setTopRow(0xFF112233));
@@ -587,7 +587,7 @@ public class TilingTabStripLookTest {
 
     @Test public void anAssistantBarKeepsItsFade() {
         TilingTabStrip strip = laidOut(600);
-        strip.set(tabOfKind(com.termux.app.tiling.WindowKind.ASSISTANT), 1, false);
+        strip.set(tabOfKind(com.termux.app.tiling.PaneKind.ASSISTANT), 1, false);
         assertTrue(strip.fades());
     }
 
@@ -596,9 +596,9 @@ public class TilingTabStripLookTest {
         strip.set(tabs("vim"), 1, false);
         strip.setTopRow(0xFFF5F5F5);
         assertEquals(TitleBarJoin.INK_ON_LIGHT, TitleBarJoin.ink(
-            com.termux.app.tiling.WindowKind.SHELL, 0xFFF5F5F5, 0xFFFFFFFF));
+            com.termux.app.tiling.PaneKind.SHELL, 0xFFF5F5F5, 0xFFFFFFFF));
         assertEquals(TitleBarJoin.INK_ON_DARK, TitleBarJoin.ink(
-            com.termux.app.tiling.WindowKind.SHELL, 0xFF101010, 0xFF000000));
+            com.termux.app.tiling.PaneKind.SHELL, 0xFF101010, 0xFF000000));
     }
 
     @Test public void aBackgroundTabClosingKeepsTheScroll() {

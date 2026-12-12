@@ -14,8 +14,8 @@ public final class FocusRim {
     private FocusRim() { }
 
     /** Whether a Workspace of {@code windowsOnScreen} windows shows the cue. */
-    public static boolean crowded(int windowsOnScreen) {
-        return windowsOnScreen >= 2;
+    public static boolean crowded(int panesOnScreen) {
+        return panesOnScreen >= 2;
     }
 
     /** Whether a page's {@code tiles} and {@code floats}, with the {@code pinnedFloats} over every page, show the cue. */

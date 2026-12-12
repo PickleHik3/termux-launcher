@@ -11,7 +11,7 @@ import java.util.List;
 /** Where a window carried in navigation mode lands (#433): a half, the centre, or a gap. */
 public class NavigationDropTest {
 
-    private static final long NONE = NavigationDrop.NO_WINDOW;
+    private static final long NONE = NavigationDrop.NO_PANE;
     private static final float CATCH = 30f;
     /** The page's room, in its strip's coordinates. */
     private static final float[] SPAN = {0f, 0f, 1000f, 2000f};
@@ -32,7 +32,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void theCentreOfAnotherWindowJoinsItAsATab() {
+    public void theCentreOfAnotherPaneJoinsItAsATab() {
         NavigationDrop.Drop drop = scrolling(4L, 245f, 1000f);
         assertEquals(NavigationDrop.Type.TAB, drop.type);
         assertEquals(1L, drop.targetId);
@@ -51,7 +51,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void aWindowsTopOrBottomHalfStacksAboveOrBelowIt() {
+    public void aPanesTopOrBottomHalfStacksAboveOrBelowIt() {
         NavigationDrop.Drop top = scrolling(4L, 245f, 150f);
         assertEquals(NavigationDrop.Type.SIDE, top.type);
         assertEquals(NavigationDrop.Side.TOP, top.side);
@@ -66,7 +66,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void aWindowsLeftOrRightHalfGoesBesideItWithABandAThirdDeepLit() {
+    public void aPanesLeftOrRightHalfGoesBesideItWithABandAThirdDeepLit() {
         // One window filling the room: its left and right halves; the glow a third of it deep.
         List<NavigationDrop.Tile> one = Collections.singletonList(tile(1L, 0, 0f, 0f, 1000f, 2000f));
         NavigationDrop.Drop left = NavigationDrop.at(one, 9L, 120f, 1000f, CATCH, SPAN);
@@ -82,7 +82,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void theCentreGlowsAsTheWholeTargetWindow() {
+    public void theCentreGlowsAsTheWholeTargetPane() {
         NavigationDrop.Drop drop = scrolling(4L, 245f, 1000f);
         assertEquals(0f, drop.left, 0.01f);
         assertEquals(490f, drop.right, 0.01f);
@@ -91,7 +91,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void aGapBesideItsOwnStackIsNamedByTheWindowItLeaves() {
+    public void aGapBesideItsOwnStackIsNamedByThePaneItLeaves() {
         // Window 2, the top of the middle stack, into the gap on its right: a column of its own
         // after window 3, never "right of itself".
         NavigationDrop.Drop right = scrolling(2L, 1010f, 400f);
@@ -124,7 +124,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void theGapCatchesALittleInsideTheWindowsBesideIt() {
+    public void theGapCatchesALittleInsideThePanesBesideIt() {
         assertEquals(NavigationDrop.Type.COLUMN, scrolling(4L, 490f - CATCH + 1f, 400f).type);
         assertEquals(NavigationDrop.Type.COLUMN, scrolling(4L, 510f + CATCH - 1f, 400f).type);
     }
@@ -143,7 +143,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void anEmptyPlaceTakesTheWindowAsItsFirstColumn() {
+    public void anEmptyPlaceTakesThePaneAsItsFirstColumn() {
         NavigationDrop.Drop drop = NavigationDrop.at(Collections.<NavigationDrop.Tile>emptyList(),
             4L, 500f, 500f, CATCH, SPAN);
         assertEquals(NavigationDrop.Type.COLUMN, drop.type);
@@ -153,7 +153,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void theCarriedWindowItselfIsNoPlaceToLand() {
+    public void theCarriedPaneItselfIsNoPlaceToLand() {
         assertEquals(NavigationDrop.Type.NONE, scrolling(1L, 245f, 1000f).type);
         assertEquals(NavigationDrop.Type.NONE, scrolling(1L, 245f, 100f).type);
     }
@@ -185,7 +185,7 @@ public class NavigationDropTest {
     }
 
     @Test
-    public void aTabTornFromTheLastBaysGroupStillMakesABayPastIt() {
+    public void aTabTornFromTheLastWindowsGroupStillMakesAWindowPastIt() {
         List<NavigationDrop.Tile> tiles = Arrays.asList(
             new NavigationDrop.Tile(1, 0, 0f, 0f, 400f, 800f),
             new NavigationDrop.Tile(2, 1, 420f, 0f, 820f, 800f));

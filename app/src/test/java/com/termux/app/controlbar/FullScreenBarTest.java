@@ -32,7 +32,7 @@ public class FullScreenBarTest {
         assertFalse(bar.enter());
     }
 
-    @Test public void aSlideUpRaisesTheBarOverTheWindow() {
+    @Test public void aSlideUpRaisesTheBarOverThePane() {
         FullScreenBar bar = new FullScreenBar();
         bar.enter();
         assertTrue(bar.slideUp());

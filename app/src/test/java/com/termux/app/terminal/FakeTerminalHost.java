@@ -46,7 +46,7 @@ class FakeTerminalHost implements TerminalHost {
     @androidx.annotation.Nullable Boolean tilingFloats;
 
     @androidx.annotation.Nullable @Override
-    public Boolean tilingWindowFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
+    public Boolean tilingPaneFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
         return tilingFloats;
     }
 
@@ -711,10 +711,10 @@ class FakeTerminalHost implements TerminalHost {
     }
 
     /** The stack's windows the window routes read under Terl; null for v1's row. */
-    @Nullable TerlWindows terlWindows;
+    @Nullable TerlPanes terlPanes;
 
-    @Override @Nullable public TerlWindows terlWindows() {
-        return terlWindows;
+    @Override @Nullable public TerlPanes terlPanes() {
+        return terlPanes;
     }
 
     /** Tools the tiling desktop takes besides {@link #tilingTakes}. */

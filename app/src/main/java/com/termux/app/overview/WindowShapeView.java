@@ -9,7 +9,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 
 /**
  * A window's panes in Overview, laid out as its split stands ({@link WindowShapeGeometry}): the
@@ -33,10 +33,10 @@ final class WindowShapeView extends View {
     private final float mDensity;
     private final int mInk;
     private final int mAccent;
-    @Nullable private Bays.Shape mShape;
+    @Nullable private Windows.Shape mShape;
     /** The pane count a window past three panes shows, made when the shape is set. */
     @NonNull private String mCount = "";
-    private long mLit = Bays.NONE;
+    private long mLit = Windows.NONE;
     private boolean mFitted;
 
     WindowShapeView(@NonNull Context context, int ink, int accent) {
@@ -52,7 +52,7 @@ final class WindowShapeView extends View {
     }
 
     /** Shows {@code shape} with pane {@code lit} in front. */
-    void setShape(@NonNull Bays.Shape shape, long lit) {
+    void setShape(@NonNull Windows.Shape shape, long lit) {
         mShape = shape;
         mLit = lit;
         mCount = Integer.toString(shape.ids.length);
@@ -63,8 +63,8 @@ final class WindowShapeView extends View {
 
     /** The pane at ({@code x}, {@code y}) in this view; {@link com.termux.app.tiling.TilingStack#NO_WINDOW} for none. */
     long paneAt(float x, float y) {
-        Bays.Shape shape = mShape;
-        return shape == null ? com.termux.app.tiling.TilingStack.NO_WINDOW
+        Windows.Shape shape = mShape;
+        return shape == null ? com.termux.app.tiling.TilingStack.NO_PANE
             : WindowShapeGeometry.paneAt(shape, getWidth(), getHeight(), x, y);
     }
 
@@ -76,7 +76,7 @@ final class WindowShapeView extends View {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        Bays.Shape shape = mShape;
+        Windows.Shape shape = mShape;
         if (shape == null || getWidth() <= 0 || getHeight() <= 0) return;
         float corner = CORNER_DP * mDensity;
         if (!WindowShapeGeometry.drawn(shape)) {

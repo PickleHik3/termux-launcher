@@ -17,7 +17,7 @@ import java.util.List;
 public class OverviewModelTest {
 
     /** Ids 1.. in order from a kind string: H Home, T Terminal, A Assistant. */
-    private static PageBarModel.Input wall(String kinds, String... windows) {
+    private static PageBarModel.Input wall(String kinds, String... panes) {
         PageBarModel.Input in = new PageBarModel.Input();
         List<PageBarModel.Page> pages = new ArrayList<>();
         for (int i = 0; i < kinds.length(); i++) {
@@ -26,8 +26,8 @@ public class OverviewModelTest {
             pages.add(new PageBarModel.Page(i + 1, kind, null));
         }
         in.pages = pages;
-        in.windowNames = Arrays.asList(windows);
-        in.currentWindow = windows.length == 0 ? -1 : 0;
+        in.windowNames = Arrays.asList(panes);
+        in.currentWindow = panes.length == 0 ? -1 : 0;
         return in;
     }
 
@@ -35,7 +35,7 @@ public class OverviewModelTest {
         return OverviewModel.of(PageBarModel.build(in));
     }
 
-    @Test public void homePagesThenEachWindowThenAssistant() {
+    @Test public void homePagesThenEachPaneThenAssistant() {
         OverviewModel m = model(wall("HHTA", "one", "two"));
         List<OverviewModel.Card> cards = m.cards();
         assertEquals(5, cards.size());
@@ -46,7 +46,7 @@ public class OverviewModelTest {
         assertEquals(PageKind.ASSISTANT, cards.get(4).kind);
     }
 
-    @Test public void windowsKeepTheirOwnNames() {
+    @Test public void panesKeepTheirOwnNames() {
         OverviewModel m = model(wall("HT", "build", "logs"));
         assertEquals("build", m.cards().get(1).label);
         assertEquals("logs", m.cards().get(2).label);
@@ -61,28 +61,28 @@ public class OverviewModelTest {
         assertFalse(m.cards().get(0).origin);
     }
 
-    @Test public void originIsTheWindowInFront() {
+    @Test public void originIsThePaneInFront() {
         PageBarModel.Input in = wall("HT", "a", "b");
         in.currentPageId = 2;
         in.currentWindow = 1;
         assertEquals(2, model(in).originIndex());
     }
 
-    @Test public void originIsTheCurrentPageNotTheWindowToReturnTo() {
+    @Test public void originIsTheCurrentPageNotThePaneToReturnTo() {
         PageBarModel.Input in = wall("TH", "a", "b");
         in.currentPageId = 2;
         in.currentWindow = 1;
         assertEquals(2, model(in).originIndex());
     }
 
-    @Test public void originFallsBackToTheWindowToReturnTo() {
+    @Test public void originFallsBackToThePaneToReturnTo() {
         PageBarModel.Input in = wall("HT", "a");
         in.currentPageId = -1;
         in.currentWindow = 0;
         assertEquals(1, model(in).originIndex());
     }
 
-    @Test public void noCurrentPageRingsTheNearestTerminalWindowNotTheFirstCard() {
+    @Test public void noCurrentPageRingsTheNearestTerminalPaneNotTheFirstCard() {
         // The wall on a page the strip does not hold: the window to return to, the nearest terminal.
         PageBarModel.Input in = wall("HHT", "a", "b", "c");
         in.currentPageId = -1;
@@ -114,7 +114,7 @@ public class OverviewModelTest {
         assertEquals(2, m.cards().get(1).target.pageId);
     }
 
-    @Test public void aWindowNotInFrontIsGoneToByItsIndex() {
+    @Test public void aPaneNotInFrontIsGoneToByItsIndex() {
         PageBarModel.Input in = wall("HT", "a", "b");
         in.currentPageId = 1;
         OverviewModel m = model(in);
@@ -122,7 +122,7 @@ public class OverviewModelTest {
         assertEquals(1, m.cards().get(2).target.index);
     }
 
-    @Test public void aTerminalPageWithNoWindowIsOneCard() {
+    @Test public void aTerminalPageWithNoPaneIsOneCard() {
         OverviewModel m = model(wall("HT"));
         assertEquals(2, m.cards().size());
         assertEquals(PageKind.TERMINAL, m.cards().get(1).kind);

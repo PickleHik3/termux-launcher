@@ -22,7 +22,7 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -230,8 +230,8 @@ public class ControlBarGridBlocksTest {
         DockLayout terminal = DockLayoutDefaults.terminalOnlyRow();
         List<DockRow> rows = new ArrayList<>(terminal.rows());
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PINNED_APPS, 0, 10)));
-        show(rows, terminal, ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1));
+        show(rows, terminal, ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.deckShown());
         // The Workspace row keeps its capsule (the place) at its cells.
@@ -454,8 +454,8 @@ public class ControlBarGridBlocksTest {
     /** The Place block alone is the Workspaces reel, which holds no pips:the marks draw theirs in their own row. */
     @Test public void workspacePipsStandInTheMarksRowBesideTheReelInEitherRowOrder() {
         DockLayout terminal = DockLayoutDefaults.terminal();
-        ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
+        ControlBarFront front = ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1);
         DockRow place = row(DockRow.Show.ALWAYS, blk(DockBlock.PLACE, 0, 4), key("esc", 9));
         DockRow marks = row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10));
         for (int order = 0; order < 2; order++) {
@@ -476,8 +476,8 @@ public class ControlBarGridBlocksTest {
 
     @Test public void theStripKeepsNothingOfARemovedCapsule() {
         DockLayout terminal = DockLayoutDefaults.terminal();
-        ControlBarFront front = ControlBarFront.workspace(1, WindowKind.SHELL, Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.SHELL)), 1);
+        ControlBarFront front = ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1);
         DockRow place = row(DockRow.Show.ALWAYS, blk(DockBlock.PLACE, 0, 4), key("esc", 9));
         DockRow marks = row(DockRow.Show.ALWAYS, blk(DockBlock.MARKS, 0, 10));
         // The capsule in the second row, the marks row first, then the capsule's row gone.

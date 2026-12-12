@@ -314,7 +314,7 @@ public final class EditSession {
         /** The gap between windows, in dp (number); the Margin is the dock's. */
         String TILE_GAP = "tile_gap";
         /** The windows' own corner radius, in dp (number); Global's Corners rule everything else. */
-        String WINDOW_CORNERS = "window_corners";
+        String PANE_CORNERS = "window_corners";
         /** The side of its window the titlebar sits on: "top" or "bottom" (choice). */
         String TITLE_BAR = "title_bar";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */

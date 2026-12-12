@@ -271,7 +271,7 @@ final class LandingOverlay {
     }
 
     private void rect(@NonNull Canvas canvas, float l, float t, float r, float b, int cornerDp, float density) {
-        float radius = WindowLook.cornerPx(cornerDp, density, Math.round(r - l), Math.round(b - t));
+        float radius = PaneLook.cornerPx(cornerDp, density, Math.round(r - l), Math.round(b - t));
         canvas.drawRoundRect(l, t, r, b, radius, radius, mPaint);
     }
 

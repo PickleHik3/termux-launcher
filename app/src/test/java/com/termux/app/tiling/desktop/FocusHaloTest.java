@@ -44,7 +44,7 @@ public class FocusHaloTest {
         assertEquals(0, FocusHalo.ringAlpha(FocusHalo.RINGS, 1f, 1f));
     }
 
-    @Test public void itFollowsTheCueAndTheWindowsFade() {
+    @Test public void itFollowsTheCueAndThePanesFade() {
         assertEquals(Math.round(FocusHalo.PEAK_ALPHA * FocusGlow.QUIET), FocusHalo.ringAlpha(0, FocusGlow.QUIET, 1f));
         assertEquals(Math.round(FocusHalo.PEAK_ALPHA * 0.5f), FocusHalo.ringAlpha(0, 1f, 0.5f));
         assertEquals(0, FocusHalo.ringAlpha(0, 0f, 1f));

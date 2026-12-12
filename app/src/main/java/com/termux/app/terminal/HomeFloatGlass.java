@@ -29,7 +29,7 @@ public final class HomeFloatGlass {
 
     /** The alpha (0 to 255) of a float's tint under Terl: the Windows Opacity. */
     public static int tintAlpha(@NonNull TerlGlass.Worn windows) {
-        return com.termux.app.tiling.desktop.WindowLook.glassAlpha(windows.opacityPercent);
+        return com.termux.app.tiling.desktop.PaneLook.glassAlpha(windows.opacityPercent);
     }
 
     /**

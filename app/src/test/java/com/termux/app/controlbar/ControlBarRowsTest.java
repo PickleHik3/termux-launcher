@@ -7,7 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Test;
 
@@ -81,15 +81,15 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aWorkspaceShowsItsNumberItsMainWindowsIconAndAMarkPerWindow() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.SHELL,
-            windows(win(7, WindowKind.SHELL), win(9, WindowKind.LINUX_APP), win(11, WindowKind.SHELL)), 9));
+    public void aWorkspaceShowsItsNumberItsMainPanesIconAndAMarkPerPane() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL,
+            panes(win(7, PaneKind.SHELL), win(9, PaneKind.LINUX_APP), win(11, PaneKind.SHELL)), 9));
         assertFalse(rows.home);
         assertEquals(2, rows.workspaceNumber);
-        assertEquals(WindowKind.SHELL, rows.badgeKind);
+        assertEquals(PaneKind.SHELL, rows.badgeKind);
         assertEquals(3, rows.marks.size());
         assertEquals(7, rows.marks.get(0).target);
-        assertEquals(WindowKind.LINUX_APP, rows.marks.get(1).kind);
+        assertEquals(PaneKind.LINUX_APP, rows.marks.get(1).kind);
         assertTrue(rows.marks.get(1).lit);
         assertFalse(rows.marks.get(0).lit);
         assertFalse(rows.marks.get(2).lit);
@@ -97,27 +97,27 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aTerminalInFrontHasNewWindowOnly() {
+    public void aTerminalInFrontHasNewPaneOnly() {
         // Spec "The tiling wall": the keyboard, split and the window's menu moved to the pills.
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(1, WindowKind.SHELL)), 1));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(win(1, PaneKind.SHELL)), 1));
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
         assertEquals(Arrays.asList(ControlBarTool.NAVIGATION, ControlBarTool.SEARCH), rows.trailing);
     }
 
     @Test
     public void aLinuxAppOrTheDisplayInFrontAddsMouseMode() {
-        for (WindowKind kind : new WindowKind[] {WindowKind.LINUX_APP, WindowKind.DISPLAY}) {
+        for (PaneKind kind : new PaneKind[] {PaneKind.LINUX_APP, PaneKind.DISPLAY}) {
             ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, kind,
-                windows(win(4, kind)), 4));
+                panes(win(4, kind)), 4));
             assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
         }
     }
 
     @Test
-    public void theAssistantInFrontHasNewWindowOnly() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.ASSISTANT,
-            windows(win(4, WindowKind.ASSISTANT)), 4));
+    public void theAssistantInFrontHasNewPaneOnly() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.ASSISTANT,
+            panes(win(4, PaneKind.ASSISTANT)), 4));
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
     }
 
@@ -128,14 +128,14 @@ public class ControlBarRowsTest {
     @Test
     public void aWorkspacesMarksAreItsWindowsEachWithItsOwnSplit() {
         // Bay A: 2 over 1; bay B: 4 alone; 3 minimised; 1 focused; B's lead 4.
-        com.termux.app.tiling.Bays.Shape a = new com.termux.app.tiling.Bays.Shape(new long[] {2, 1},
+        com.termux.app.tiling.Windows.Shape a = new com.termux.app.tiling.Windows.Shape(new long[] {2, 1},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f, 2);
-        com.termux.app.tiling.Bays.Shape b = new com.termux.app.tiling.Bays.Shape(new long[] {4},
+        com.termux.app.tiling.Windows.Shape b = new com.termux.app.tiling.Windows.Shape(new long[] {4},
             new float[] {0f, 0f, 1f, 1f}, 0.5f);
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(1, WindowKind.SHELL), win(2, WindowKind.SHELL), new ControlBarFront.Window(3, WindowKind.SHELL, null, true),
-                win(4, WindowKind.LINUX_APP)), 1)
-            .withBays(Arrays.asList(a, b)));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(win(1, PaneKind.SHELL), win(2, PaneKind.SHELL), new ControlBarFront.Pane(3, PaneKind.SHELL, null, true),
+                win(4, PaneKind.LINUX_APP)), 1)
+            .withWindows(Arrays.asList(a, b)));
         assertEquals("two windows, no mark per pane, none for the minimised one", 2, rows.marks.size());
         ControlBarRows.Mark first = rows.marks.get(0);
         assertTrue("it holds the focused pane", first.lit);
@@ -147,29 +147,29 @@ public class ControlBarRowsTest {
         assertFalse(second.lit);
         assertEquals("a tap goes to the pane focused there last", 4, second.target);
         assertNull("a window of one pane wears its pane's glyph", second.picture);
-        assertEquals(WindowKind.LINUX_APP, second.kind);
+        assertEquals(PaneKind.LINUX_APP, second.kind);
         assertEquals(0, rows.litIndex());
     }
 
     /** A window away from the focus lights the pane focused there last. */
     @Test
     public void aWindowAwayLightsItsLead() {
-        com.termux.app.tiling.Bays.Shape a = new com.termux.app.tiling.Bays.Shape(new long[] {5},
+        com.termux.app.tiling.Windows.Shape a = new com.termux.app.tiling.Windows.Shape(new long[] {5},
             new float[] {0f, 0f, 1f, 1f}, 0.5f);
-        com.termux.app.tiling.Bays.Shape b = new com.termux.app.tiling.Bays.Shape(new long[] {6, 7},
+        com.termux.app.tiling.Windows.Shape b = new com.termux.app.tiling.Windows.Shape(new long[] {6, 7},
             new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.5f, 7);
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(5, WindowKind.SHELL), win(6, WindowKind.SHELL), win(7, WindowKind.SHELL)), 5)
-            .withBays(Arrays.asList(a, b)));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(win(5, PaneKind.SHELL), win(6, PaneKind.SHELL), win(7, PaneKind.SHELL)), 5)
+            .withWindows(Arrays.asList(a, b)));
         ControlBarRows.Mark away = rows.marks.get(1);
         assertEquals(7, away.target);
         assertEquals("the right pane", 0.5f, away.picture.left(away.tile), 1e-4f);
     }
 
     @Test
-    public void aFrontWithoutBaysHasAMarkPerPaneAndNoPictures() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(1, WindowKind.SHELL)), 1));
+    public void aFrontWithoutWindowsHasAMarkPerPaneAndNoPictures() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(win(1, PaneKind.SHELL)), 1));
         assertNull(rows.marks.get(0).picture);
         assertEquals(-1, rows.marks.get(0).tile);
     }
@@ -177,7 +177,7 @@ public class ControlBarRowsTest {
     @Test
     public void anEmptyWorkspaceOffersANewTerminalAndNoMarks() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, null,
-            Collections.emptyList(), TilingStack.NO_WINDOW));
+            Collections.emptyList(), TilingStack.NO_PANE));
         assertEquals(3, rows.workspaceNumber);
         assertNull(rows.badgeKind);
         assertTrue(rows.marks.isEmpty());
@@ -186,44 +186,44 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void aFocusNoWindowHoldsLightsNothingAndTakesTheFirstWindowsTools() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.LINUX_APP,
-            windows(win(1, WindowKind.LINUX_APP), win(2, WindowKind.SHELL)), 99));
+    public void aFocusNoPaneHoldsLightsNothingAndTakesTheFirstPanesTools() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.LINUX_APP,
+            panes(win(1, PaneKind.LINUX_APP), win(2, PaneKind.SHELL)), 99));
         assertEquals(-1, rows.litIndex());
         assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
     }
 
     @Test
     public void rowsCompareByWhatTheyHold() {
-        ControlBarFront a = ControlBarFront.workspace(1, WindowKind.SHELL, windows(win(1, WindowKind.SHELL)), 1);
-        ControlBarFront b = ControlBarFront.workspace(1, WindowKind.SHELL, windows(win(1, WindowKind.SHELL)), 1);
+        ControlBarFront a = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
+        ControlBarFront b = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
         assertEquals(ControlBarRows.of(a), ControlBarRows.of(b));
         assertEquals(ControlBarRows.of(a).hashCode(), ControlBarRows.of(b).hashCode());
         assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(ControlBarFront.home(1, 0))));
     }
 
     @Test
-    public void aWindowsStateMarkRidesOnItsPipTiledOrNot() {
-        com.termux.app.tiling.Bays.Shape t = new com.termux.app.tiling.Bays.Shape(new long[] {1},
+    public void aPanesStateMarkRidesOnItsPipTiledOrNot() {
+        com.termux.app.tiling.Windows.Shape t = new com.termux.app.tiling.Windows.Shape(new long[] {1},
             new float[] {0f, 0f, 1f, 1f}, 0.5f);
-        ControlBarFront.Window asking = new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
+        ControlBarFront.Pane asking = new ControlBarFront.Pane(1, PaneKind.SHELL, null, false,
             com.termux.app.terminal.WindowStateMark.ATTENTION);
-        ControlBarFront.Window done = new ControlBarFront.Window(2, WindowKind.SHELL, null, true,
+        ControlBarFront.Pane done = new ControlBarFront.Pane(2, PaneKind.SHELL, null, true,
             com.termux.app.terminal.WindowStateMark.FINISHED);
-        ControlBarRows tiled = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(asking, done), 1).withBays(Collections.singletonList(t)));
+        ControlBarRows tiled = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(asking, done), 1).withWindows(Collections.singletonList(t)));
         assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, tiled.marks.get(0).state);
         assertEquals("a minimised pane has no mark of its own here", 1, tiled.marks.size());
         // A window wears the most urgent state among its panes.
-        com.termux.app.tiling.Bays.Shape two = new com.termux.app.tiling.Bays.Shape(new long[] {1, 4},
+        com.termux.app.tiling.Windows.Shape two = new com.termux.app.tiling.Windows.Shape(new long[] {1, 4},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f);
-        ControlBarRows both = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(new ControlBarFront.Window(1, WindowKind.SHELL, null, false,
-                com.termux.app.terminal.WindowStateMark.FINISHED), new ControlBarFront.Window(4, WindowKind.SHELL, null, false,
-                com.termux.app.terminal.WindowStateMark.ATTENTION)), 1).withBays(Collections.singletonList(two)));
+        ControlBarRows both = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(new ControlBarFront.Pane(1, PaneKind.SHELL, null, false,
+                com.termux.app.terminal.WindowStateMark.FINISHED), new ControlBarFront.Pane(4, PaneKind.SHELL, null, false,
+                com.termux.app.terminal.WindowStateMark.ATTENTION)), 1).withWindows(Collections.singletonList(two)));
         assertEquals(com.termux.app.terminal.WindowStateMark.ATTENTION, both.marks.get(0).state);
-        ControlBarRows plain = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(asking, win(3, WindowKind.SHELL)), 3));
+        ControlBarRows plain = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(asking, win(3, PaneKind.SHELL)), 3));
         assertEquals("the focused one or not", com.termux.app.terminal.WindowStateMark.ATTENTION,
             plain.marks.get(0).state);
         assertEquals(com.termux.app.terminal.WindowStateMark.NONE, plain.marks.get(1).state);
@@ -233,18 +233,18 @@ public class ControlBarRowsTest {
 
     @Test
     public void aMarkChangingIsNewsToTheBar() {
-        ControlBarFront a = ControlBarFront.workspace(1, WindowKind.SHELL, windows(win(1, WindowKind.SHELL)), 1);
-        ControlBarFront b = ControlBarFront.workspace(1, WindowKind.SHELL, windows(new ControlBarFront.Window(1,
-            WindowKind.SHELL, null, false, com.termux.app.terminal.WindowStateMark.FINISHED)), 1);
+        ControlBarFront a = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
+        ControlBarFront b = ControlBarFront.workspace(1, PaneKind.SHELL, panes(new ControlBarFront.Pane(1,
+            PaneKind.SHELL, null, false, com.termux.app.terminal.WindowStateMark.FINISHED)), 1);
         assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(b)));
     }
 
-    private static ControlBarFront.Window win(long id, WindowKind kind) {
-        return new ControlBarFront.Window(id, kind);
+    private static ControlBarFront.Pane win(long id, PaneKind kind) {
+        return new ControlBarFront.Pane(id, kind);
     }
 
-    private static List<ControlBarFront.Window> windows(ControlBarFront.Window... windows) {
-        return Arrays.asList(windows);
+    private static List<ControlBarFront.Pane> panes(ControlBarFront.Pane... panes) {
+        return Arrays.asList(panes);
     }
 
     @Test
@@ -259,9 +259,9 @@ public class ControlBarRowsTest {
 
     /** Round 4: in full screen the window's menu stays first, so one row keeps it. */
     @Test
-    public void aFullScreenWindowsMenuStandsFirstAmongTheTools() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(win(7, WindowKind.SHELL)), 7));
+    public void aFullScreenPanesMenuStandsFirstAmongTheTools() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(win(7, PaneKind.SHELL)), 7));
         ControlBarRows first = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
         assertEquals(ControlBarTool.WINDOW_MENU, first.tools.get(0));
         assertEquals("no tool twice", rows.tools.size() + (rows.tools.contains(ControlBarTool.WINDOW_MENU) ? 0 : 1),
@@ -272,12 +272,12 @@ public class ControlBarRowsTest {
     @Test
     public void aWorkspaceAfterTheDisplayPlaceShowsItsOwnNumberAndTheDisplayNone() {
         // Workspace 1, the Display place at level 2, Workspace 2 at level 3.
-        ControlBarRows after = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
-            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
-        ControlBarRows before = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
-        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(2, WindowKind.DISPLAY,
-            Collections.<ControlBarFront.Window>emptyList(), -1).named("Display").withDisplayLevel(2));
+        ControlBarRows after = ControlBarRows.of(ControlBarFront.workspace(3, PaneKind.SHELL,
+            Collections.<ControlBarFront.Pane>emptyList(), -1).withDisplayLevel(2));
+        ControlBarRows before = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            Collections.<ControlBarFront.Pane>emptyList(), -1).withDisplayLevel(2));
+        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.DISPLAY,
+            Collections.<ControlBarFront.Pane>emptyList(), -1).named("Display").withDisplayLevel(2));
 
         assertEquals(2, after.shownNumber());
         assertEquals(3, after.workspaceNumber);
@@ -290,8 +290,8 @@ public class ControlBarRowsTest {
 
     @Test
     public void theDisplayInFrontWithNoWorkspaceListedShowsNoNumber() {
-        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.DISPLAY,
-            Collections.<ControlBarFront.Window>emptyList(), -1)
+        ControlBarRows display = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.DISPLAY,
+            Collections.<ControlBarFront.Pane>emptyList(), -1)
             .withWorkspaces(Collections.<ControlBarFront.Workspace>emptyList()).withDisplayLevel(1));
 
         assertEquals(0, display.shownNumber());
@@ -301,8 +301,8 @@ public class ControlBarRowsTest {
 
     @Test
     public void theDisplayLevelSurvivesTheToolWithers() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
-            Collections.<ControlBarFront.Window>emptyList(), -1).withDisplayLevel(2));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, PaneKind.SHELL,
+            Collections.<ControlBarFront.Pane>emptyList(), -1).withDisplayLevel(2));
 
         assertEquals(2, rows.withToolsOnly(ControlBarTool.NEW_TERMINAL).shownNumber());
         assertEquals(2, rows.withToolFirst(ControlBarTool.NEW_TERMINAL).shownNumber());
@@ -310,16 +310,16 @@ public class ControlBarRowsTest {
 
     /** A window's tab reads the name the user gave it, else its number among the Workspace's windows. */
     @Test public void aWindowsLabelIsItsNameOrItsNumber() {
-        java.util.List<ControlBarFront.Window> panes = java.util.Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL, "nvim"), new ControlBarFront.Window(2, WindowKind.SHELL, "htop"),
-            new ControlBarFront.Window(3, WindowKind.SHELL, "logs"));
-        ControlBarRows bays = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, panes, 1)
-            .withBays(java.util.Arrays.asList(
-                new com.termux.app.tiling.Bays.Shape(new long[] {1, 2}, new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.55f, 1),
-                new com.termux.app.tiling.Bays.Shape(new long[] {3}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 3, new float[0], "web"))));
-        org.junit.Assert.assertEquals("unnamed: its number, not its pane's name", "1", bays.marks.get(0).label);
-        org.junit.Assert.assertEquals("web", bays.marks.get(1).label);
-        ControlBarRows loose = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL, panes, 1));
+        java.util.List<ControlBarFront.Pane> panes = java.util.Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL, "nvim"), new ControlBarFront.Pane(2, PaneKind.SHELL, "htop"),
+            new ControlBarFront.Pane(3, PaneKind.SHELL, "logs"));
+        ControlBarRows windows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1)
+            .withWindows(java.util.Arrays.asList(
+                new com.termux.app.tiling.Windows.Shape(new long[] {1, 2}, new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.55f, 1),
+                new com.termux.app.tiling.Windows.Shape(new long[] {3}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 3, new float[0], "web"))));
+        org.junit.Assert.assertEquals("unnamed: its number, not its pane's name", "1", windows.marks.get(0).label);
+        org.junit.Assert.assertEquals("web", windows.marks.get(1).label);
+        ControlBarRows loose = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1));
         org.junit.Assert.assertEquals("a mark per pane, numbered", "3", loose.marks.get(2).label);
         org.junit.Assert.assertNull("Home's pages have none", ControlBarRows.of(ControlBarFront.home(2, 0)).marks.get(0).label);
     }

@@ -19,22 +19,22 @@ public final class NavigationSettle {
     private NavigationSettle() {}
 
     /** A candidate that is a place, not a window. */
-    public static final long NO_WINDOW = -1L;
+    public static final long NO_PANE = -1L;
 
     /** A window, or a place with none, where it stands on screen, in px. */
     public static final class Candidate {
         /** Its place's level: Home 0, Workspace n n. */
         public final int level;
         /** The window, or {@link #NO_WINDOW} for the place itself. */
-        public final long windowId;
+        public final long paneId;
         public final float left;
         public final float top;
         public final float right;
         public final float bottom;
 
-        public Candidate(int level, long windowId, float left, float top, float right, float bottom) {
+        public Candidate(int level, long paneId, float left, float top, float right, float bottom) {
             this.level = level;
-            this.windowId = windowId;
+            this.paneId = paneId;
             this.left = left;
             this.top = top;
             this.right = right;
@@ -51,18 +51,18 @@ public final class NavigationSettle {
         public Candidate clippedTo(float viewLeft, float viewRight) {
             float l = Math.max(left, viewLeft);
             float r = Math.min(right, viewRight);
-            return r > l ? new Candidate(level, windowId, l, top, r, bottom) : null;
+            return r > l ? new Candidate(level, paneId, l, top, r, bottom) : null;
         }
     }
 
     /** Where the view settles: a place, and the window in it to focus ({@link #NO_WINDOW} for none). */
     public static final class Target {
         public final int level;
-        public final long windowId;
+        public final long paneId;
 
-        Target(int level, long windowId) {
+        Target(int level, long paneId) {
             this.level = level;
-            this.windowId = windowId;
+            this.paneId = paneId;
         }
     }
 
@@ -105,7 +105,7 @@ public final class NavigationSettle {
                 bestMiddle = middle;
             }
         }
-        return best == null ? nearest(candidates, x, y) : new Target(best.level, best.windowId);
+        return best == null ? nearest(candidates, x, y) : new Target(best.level, best.paneId);
     }
 
     private static float edge(@NonNull Candidate c, float x, float y) {
@@ -139,6 +139,6 @@ public final class NavigationSettle {
                 bestMiddle = middle;
             }
         }
-        return best == null ? null : new Target(best.level, best.windowId);
+        return best == null ? null : new Target(best.level, best.paneId);
     }
 }

@@ -19,15 +19,15 @@ public final class ScrollingColumns {
      * shown window's frame the window draws its tabs in, in strip coordinates.
      */
     public static final class TabStrip {
-        @NonNull public final long[] windows;
+        @NonNull public final long[] panes;
         public final long shown;
         public final float left;
         public final float top;
         public final float right;
         public final float bottom;
 
-        public TabStrip(@NonNull long[] windows, long shown, float left, float top, float right, float bottom) {
-            this.windows = windows.clone();
+        public TabStrip(@NonNull long[] panes, long shown, float left, float top, float right, float bottom) {
+            this.panes = panes.clone();
             this.shown = shown;
             this.left = left;
             this.top = top;
@@ -64,14 +64,14 @@ public final class ScrollingColumns {
                                        float stripPx) {
         List<TabStrip> strips = null;
         for (TileGroup group : workspace.groups()) {
-            if (group.mode() != TileGroup.Mode.TABS || group.windows().size() < 2 || group.active().isMinimised()) continue;
+            if (group.mode() != TileGroup.Mode.TABS || group.panes().size() < 2 || group.active().isMinimised()) continue;
             long shown = group.active().id();
             for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-                if (p.windowId != shown) continue;
+                if (p.paneId != shown) continue;
                 if (strips == null) strips = new ArrayList<>();
                 float stripBottom = Math.min(p.bottom, p.top + Math.max(0f, stripPx));
-                long[] ids = new long[group.windows().size()];
-                for (int w = 0; w < ids.length; w++) ids[w] = group.windows().get(w).id();
+                long[] ids = new long[group.panes().size()];
+                for (int w = 0; w < ids.length; w++) ids[w] = group.panes().get(w).id();
                 strips.add(new TabStrip(ids, shown, p.left, p.top, p.right, stripBottom));
             }
         }

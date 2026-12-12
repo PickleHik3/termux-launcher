@@ -3,7 +3,7 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 /**
  * How a window's titlebar meets the content beside it (spec {@code terl-title-bar-2026-12-02.md},
@@ -27,17 +27,17 @@ final class TitleBarJoin {
     }
 
     /** Whether a {@code kind} window's content can tell the bar its facing row's colour: a terminal's, or a Linux app's pixels. */
-    static boolean readsRow(@NonNull WindowKind kind) {
-        return kind == WindowKind.SHELL || kind == WindowKind.LINUX_APP;
+    static boolean readsRow(@NonNull PaneKind kind) {
+        return kind == PaneKind.SHELL || kind == PaneKind.LINUX_APP;
     }
 
     /** Whether the bar of a {@code kind} window wears the colour of the row facing it. */
-    static boolean wearsRow(@NonNull WindowKind kind, int rowColour) {
+    static boolean wearsRow(@NonNull PaneKind kind, int rowColour) {
         return readsRow(kind) && hasRow(rowColour);
     }
 
     /** The bar's colour: the row's as the terminal draws it, else {@code tint}, today's. */
-    static int barColour(@NonNull WindowKind kind, int rowColour, int tint) {
+    static int barColour(@NonNull PaneKind kind, int rowColour, int tint) {
         return barColour(kind, rowColour, tint, 100);
     }
 
@@ -46,10 +46,10 @@ final class TitleBarJoin {
      * {@code linuxOpacityPercent}: a worn Linux row takes that alpha, so bar and body match; a
      * shell's terminal cells are drawn opaque, so its row stays as sampled.
      */
-    static int barColour(@NonNull WindowKind kind, int rowColour, int tint, int linuxOpacityPercent) {
+    static int barColour(@NonNull PaneKind kind, int rowColour, int tint, int linuxOpacityPercent) {
         if (!wearsRow(kind, rowColour)) return tint;
-        if (kind != WindowKind.LINUX_APP) return rowColour;
-        int alpha = Math.round((rowColour >>> 24) * WindowLook.linuxAlpha(linuxOpacityPercent));
+        if (kind != PaneKind.LINUX_APP) return rowColour;
+        int alpha = Math.round((rowColour >>> 24) * PaneLook.linuxAlpha(linuxOpacityPercent));
         return ColorUtils.setAlphaComponent(rowColour, alpha);
     }
 
@@ -58,13 +58,13 @@ final class TitleBarJoin {
      * for a Linux window or a Display, whose bar ends straight without one. A shell and an assistant
      * card keep it.
      */
-    static boolean fades(@NonNull WindowKind kind, int rowColour) {
-        if (kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY) return false;
+    static boolean fades(@NonNull PaneKind kind, int rowColour) {
+        if (kind == PaneKind.LINUX_APP || kind == PaneKind.DISPLAY) return false;
         return !wearsRow(kind, rowColour);
     }
 
     /** The label and pill ink: {@code defaultInk} on today's bar, light or dark by the colour it wears. */
-    static int ink(@NonNull WindowKind kind, int rowColour, int defaultInk) {
+    static int ink(@NonNull PaneKind kind, int rowColour, int defaultInk) {
         if (!wearsRow(kind, rowColour)) return defaultInk;
         return ColorUtils.calculateLuminance(rowColour | 0xFF000000) > 0.5 ? INK_ON_LIGHT : INK_ON_DARK;
     }

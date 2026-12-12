@@ -25,7 +25,7 @@ import com.termux.R;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,10 +51,10 @@ final class TilingTabStrip {
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
         /** A tap on a tab: its window shows. */
-        void onTabPressed(long windowId);
+        void onTabPressed(long paneId);
 
         /** A tab pulled off its row: that window alone is carried, the finger at ({@code rawX}, {@code rawY}) on screen. */
-        void onTabHeld(long windowId, float rawX, float rawY);
+        void onTabHeld(long paneId, float rawX, float rawY);
 
         /**
          * The finger of a carry that began from the shown tab's Move button, which lives in a popup
@@ -66,42 +66,42 @@ final class TilingTabStrip {
         void onGripHeld(long shownId, float rawX, float rawY);
 
         /** A button of the bar was used on {@code windowId}; {@code anchor} is the pill (or the tab) on screen. */
-        void onButton(long windowId, @NonNull Button button, @NonNull Rect anchor);
+        void onButton(long paneId, @NonNull Button button, @NonNull Rect anchor);
 
         /** A screen reader asked to move {@code windowId} one tab {@code step} (-1 left, 1 right) in its group. */
-        void onTabMove(long windowId, int step);
+        void onTabMove(long paneId, int step);
 
         /** A tab slid along its row: {@code windowId} goes beside {@code besideId}, before it or after it. */
-        default void onTabSlid(long windowId, long besideId, boolean before) {}
+        default void onTabSlid(long paneId, long besideId, boolean before) {}
 
         /** A screen reader asked to take {@code windowId} out of its group into a window of its own. */
-        void onTabDetach(long windowId);
+        void onTabDetach(long paneId);
 
         /** The moves a screen reader offers for {@code windowId} ({@link TilingDesktop#windowMoves}). */
         @NonNull
-        default List<WindowMove> windowMoves(long windowId) {
+        default List<PaneMove> paneMoves(long paneId) {
             return java.util.Collections.emptyList();
         }
 
         /** A screen reader ran {@code move} on {@code windowId}; true when it acted. */
-        default boolean onWindowMove(long windowId, @NonNull WindowMove move) {
+        default boolean onPaneMove(long paneId, @NonNull PaneMove move) {
             return false;
         }
     }
 
     /** One tab: its window, kind, label, full path (a terminal's folder; null otherwise) and own icon. */
     static final class Tab {
-        final long windowId;
-        @NonNull final WindowKind kind;
+        final long paneId;
+        @NonNull final PaneKind kind;
         /** What the tab says: a program's title, a folder ({@code ~/src}) or an app's name. */
         @NonNull final String name;
         /** The full folder, for a screen reader; null when unknown or not a terminal. */
         @Nullable final String path;
         @Nullable final Bitmap icon;
 
-        Tab(long windowId, @NonNull WindowKind kind, @NonNull String name, @Nullable String path,
+        Tab(long paneId, @NonNull PaneKind kind, @NonNull String name, @Nullable String path,
             @Nullable Bitmap icon) {
-            this.windowId = windowId;
+            this.paneId = paneId;
             this.kind = kind;
             this.name = name;
             this.path = path;
@@ -112,13 +112,13 @@ final class TilingTabStrip {
         public boolean equals(Object o) {
             if (!(o instanceof Tab)) return false;
             Tab other = (Tab) o;
-            return windowId == other.windowId && kind == other.kind && name.equals(other.name)
+            return paneId == other.paneId && kind == other.kind && name.equals(other.name)
                 && Objects.equals(path, other.path) && icon == other.icon;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(windowId, kind, name, path, System.identityHashCode(icon));
+            return Objects.hash(paneId, kind, name, path, System.identityHashCode(icon));
         }
     }
 
@@ -170,8 +170,8 @@ final class TilingTabStrip {
     }
 
     /** The bar's alpha for a window glass of {@code windowsOpacityPercent}: a step more than the window's own. */
-    static int barAlpha(int windowsOpacityPercent) {
-        return Math.min(255, WindowLook.glassAlpha(windowsOpacityPercent) + BAR_TINT_STEP);
+    static int barAlpha(int panesOpacityPercent) {
+        return Math.min(255, PaneLook.glassAlpha(panesOpacityPercent) + BAR_TINT_STEP);
     }
 
     private static final int ON_NOTHING = TabStripLayout.ON_NOTHING;
@@ -225,8 +225,8 @@ final class TilingTabStrip {
     /** The window's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
     private int mLinuxOpacity = 100;
     /** The window the row in {@link #mTopRow} was read from, so a row never outlives it. */
-    private long mTopRowWindow = -1;
-    @Nullable private WindowKind mTopRowKind;
+    private long mTopRowPane = -1;
+    @Nullable private PaneKind mTopRowKind;
     /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
     private boolean mFades = true;
     // The tint's ease into the body (layOutSeam): its band, the colour it was built for, its paint.
@@ -272,14 +272,14 @@ final class TilingTabStrip {
     private float mSlideDx;
     private float mSlideDy;
     /** The window the touch went down on, so a change of the tabs under the finger finds it again. */
-    private long mDownWindow = TilingStack.NO_WINDOW;
+    private long mDownPane = TilingStack.NO_PANE;
     /** The row's scroll as the touch went down, and the finger's frame x now: a scrolled row carries the tab. */
     private float mDownScroll;
     private float mFingerX;
     private boolean mHeld;
     private boolean mMoved;
     private final Runnable mHold = this::onHold;
-    @Nullable private WindowButtons mButtons;
+    @Nullable private PaneButtons mButtons;
 
     TilingTabStrip(@NonNull View host, @NonNull Listener listener, int ink, int accent) {
         mHost = host;
@@ -342,7 +342,7 @@ final class TilingTabStrip {
             // landing frame's tab shape predicts it, layOutLanding); a reorder keeps its scroll.
             // Only a tab that joined, or a changed shown tab (below), resets it: a tab that left
             // leaves the scroll under the finger to the clamp.
-            if (!sameWindows(tabs, mTabs) && tabs.size() > mTabs.size()) {
+            if (!samePanes(tabs, mTabs) && tabs.size() > mTabs.size()) {
                 mScrollToShown = true;
                 mScroll = 0f;
             }
@@ -359,13 +359,13 @@ final class TilingTabStrip {
         if (shown != mShown) mScrollToShown = true;
         mShown = shown;
         mShownIndex = 0;
-        for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).windowId == shown) mShownIndex = i;
+        for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).paneId == shown) mShownIndex = i;
         // The row was the previous window's: it is read again for this one, never worn meanwhile.
-        WindowKind kind = shownKind();
-        if (mTopRowKind != kind || mTopRowWindow != shown) {
+        PaneKind kind = shownKind();
+        if (mTopRowKind != kind || mTopRowPane != shown) {
             mTopRow = 0;
             mTopRowKind = kind;
-            mTopRowWindow = shown;
+            mTopRowPane = shown;
         }
         rejoin();
         tintIcons();
@@ -374,11 +374,11 @@ final class TilingTabStrip {
     }
 
     /** Whether {@code a} and {@code b} hold the same windows, in any order. */
-    private static boolean sameWindows(@NonNull List<Tab> a, @NonNull List<Tab> b) {
+    private static boolean samePanes(@NonNull List<Tab> a, @NonNull List<Tab> b) {
         if (a.size() != b.size()) return false;
         outer:
         for (Tab tab : a) {
-            for (Tab other : b) if (other.windowId == tab.windowId) continue outer;
+            for (Tab other : b) if (other.paneId == tab.paneId) continue outer;
             return false;
         }
         return true;
@@ -392,7 +392,7 @@ final class TilingTabStrip {
     private void followGestureInto(@NonNull List<Tab> next) {
         if (mDownOn != ON_TAB) return;
         int found = -1;
-        for (int i = 0; i < next.size(); i++) if (next.get(i).windowId == mDownWindow) found = i;
+        for (int i = 0; i < next.size(); i++) if (next.get(i).paneId == mDownPane) found = i;
         if (found >= 0) {
             mDownIndex = found;
             return;
@@ -403,7 +403,7 @@ final class TilingTabStrip {
         mSlideDy = 0f;
         mHeld = true;
         mDownIndex = -1;
-        mDownWindow = TilingStack.NO_WINDOW;
+        mDownPane = TilingStack.NO_PANE;
     }
 
     /** The window is a Float ({@code floating}) of Home or not: its pill offers what runs. True when it changed. */
@@ -467,11 +467,11 @@ final class TilingTabStrip {
      * Takes the window look the bar follows: the window's corner (px), its Windows Opacity and the
      * colour its glass is tinted with ({@code tint}, alpha ignored). True when anything changed.
      */
-    boolean setLook(float windowCornerPx, int windowsOpacityPercent, int tint) {
-        int colour = ColorUtils.setAlphaComponent(tint, barAlpha(windowsOpacityPercent));
-        if (mCornerPx == windowCornerPx && mTintColour == colour) return false;
-        boolean cornerChanged = mCornerPx != windowCornerPx;
-        mCornerPx = windowCornerPx;
+    boolean setLook(float paneCornerPx, int panesOpacityPercent, int tint) {
+        int colour = ColorUtils.setAlphaComponent(tint, barAlpha(panesOpacityPercent));
+        if (mCornerPx == paneCornerPx && mTintColour == colour) return false;
+        boolean cornerChanged = mCornerPx != paneCornerPx;
+        mCornerPx = paneCornerPx;
         mTintColour = colour;
         boolean drawn = rejoin();
         // The corner is a layout input; the tint alone changes layout only through the join.
@@ -491,8 +491,8 @@ final class TilingTabStrip {
 
     /** The kind of the shown window; a bar with no tabs reads as a shell's. */
     @NonNull
-    private WindowKind shownKind() {
-        return mShownIndex < mTabs.size() ? mTabs.get(mShownIndex).kind : WindowKind.SHELL;
+    private PaneKind shownKind() {
+        return mShownIndex < mTabs.size() ? mTabs.get(mShownIndex).kind : PaneKind.SHELL;
     }
 
     /**
@@ -508,7 +508,7 @@ final class TilingTabStrip {
 
     /** The kind of the shown window, for the frame that finds the row facing the bar. */
     @NonNull
-    WindowKind shown() {
+    PaneKind shown() {
         return shownKind();
     }
 
@@ -522,7 +522,7 @@ final class TilingTabStrip {
      * again) only when the colour, the fade or the ink changed.
      */
     private boolean rejoin() {
-        WindowKind kind = shownKind();
+        PaneKind kind = shownKind();
         int colour = TitleBarJoin.barColour(kind, mTopRow, mTintColour, mLinuxOpacity);
         boolean fades = TitleBarJoin.fades(kind, mTopRow);
         int ink = TitleBarJoin.ink(kind, mTopRow, mDefaultInk);
@@ -946,7 +946,7 @@ final class TilingTabStrip {
     private int mLandSpan;
     private int mLandCount;
     private int mLandSelected;
-    private long mLandCarried = TilingStack.NO_WINDOW;
+    private long mLandCarried = TilingStack.NO_PANE;
     /** The row as the drop will lay it out: its fit and scroll, and each of this row's tabs' place in it. */
     @Nullable private TabStripLayout.Tabs mLandFit;
     private float mLandScroll;
@@ -1005,7 +1005,7 @@ final class TilingTabStrip {
         boolean reorder = false;
         int k = 0;
         for (int i = 0; i < n; i++) {
-            if (mTabs.get(i).windowId == mLandCarried) {
+            if (mTabs.get(i).paneId == mLandCarried) {
                 mLandSlotOf[i] = -1;
                 reorder = true;
                 continue;
@@ -1144,9 +1144,9 @@ final class TilingTabStrip {
     long holdTargetAt(float frameX) {
         int on = partAt(frameX, mCursorHit);
         int i = mCursorHit[0];
-        if (on == ON_TAB && i >= 0 && i < mTabs.size()) return mTabs.get(i).windowId;
+        if (on == ON_TAB && i >= 0 && i < mTabs.size()) return mTabs.get(i).paneId;
         if (on == ON_GRIP || on == ON_PILL) return mShown;
-        return TilingStack.NO_WINDOW;
+        return TilingStack.NO_PANE;
     }
 
     /** A long press: a name (a tab's or a sole window's) is renamed. */
@@ -1158,12 +1158,12 @@ final class TilingTabStrip {
             showButtons();
             return;
         }
-        long window = TilingStack.NO_WINDOW;
-        if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) window = mTabs.get(mDownIndex).windowId;
-        else if (mDownOn == ON_GRIP && sole()) window = mShown;
-        if (window == TilingStack.NO_WINDOW) return;
+        long pane = TilingStack.NO_PANE;
+        if (mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()) pane = mTabs.get(mDownIndex).paneId;
+        else if (mDownOn == ON_GRIP && sole()) pane = mShown;
+        if (pane == TilingStack.NO_PANE) return;
         mHeld = true;
-        press(window, Button.RENAME, mPill);
+        press(pane, Button.RENAME, mPill);
     }
 
     /** A touch that went down where {@link #takesTouch} said, in the frame's coordinates; this takes the whole touch. */
@@ -1180,8 +1180,8 @@ final class TilingTabStrip {
                 mHost.removeCallbacks(mHold);
                 mDownOn = partAt(mDownX, mCursorHit);
                 mDownIndex = mCursorHit[0];
-                mDownWindow = mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()
-                    ? mTabs.get(mDownIndex).windowId : TilingStack.NO_WINDOW;
+                mDownPane = mDownOn == ON_TAB && mDownIndex >= 0 && mDownIndex < mTabs.size()
+                    ? mTabs.get(mDownIndex).paneId : TilingStack.NO_PANE;
                 mDownScroll = mScroll;
                 mFingerX = mDownX;
                 if (mDownOn == ON_TAB || mDownOn == ON_PILL || mDownOn == ON_GRIP && sole()) mHost.postDelayed(mHold, mHoldMs);
@@ -1210,13 +1210,13 @@ final class TilingTabStrip {
                 if (mSliding && mDownIndex >= 0 && mDownIndex < mTabs.size()) {
                     if (TitleBar.tears(dy, TitleBar.tearPx(mDensity))) {
                         // Pulled off its row: the tab tears away into a carry.
-                        long window = mTabs.get(mDownIndex).windowId;
+                        long pane = mTabs.get(mDownIndex).paneId;
                         mSliding = false;
                         mHeld = true;
                         // The slide took the stream from the ancestors; the carry's moves and drop live in the
                         // desktop, so it gets the stream back, as the pill's drag leaves it.
                         if (mHost.getParent() != null) mHost.getParent().requestDisallowInterceptTouchEvent(false);
-                        mListener.onTabHeld(window, ev.getRawX(), ev.getRawY());
+                        mListener.onTabHeld(pane, ev.getRawX(), ev.getRawY());
                     } else {
                         mFingerX = ev.getX();
                         mSlideDx = dx + (mScroll - mDownScroll);
@@ -1250,7 +1250,7 @@ final class TilingTabStrip {
                     showButtons();
                 } else if (on == ON_TAB && index >= 0 && index < mTabs.size()) {
                     if (index == mShownIndex) showTabControls(index);
-                    else mListener.onTabPressed(mTabs.get(index).windowId);
+                    else mListener.onTabPressed(mTabs.get(index).paneId);
                 }
                 return true;
             }
@@ -1288,7 +1288,7 @@ final class TilingTabStrip {
     private void slideTo(int from, int slot) {
         int[] beside = TitleBar.reorder(from, slot, mTabs.size());
         if (beside == null) return;
-        mListener.onTabSlid(mTabs.get(from).windowId, mTabs.get(beside[0]).windowId, beside[1] == 1);
+        mListener.onTabSlid(mTabs.get(from).paneId, mTabs.get(beside[0]).paneId, beside[1] == 1);
     }
 
     /** A tap on the pill (a press of a Float's): its four buttons float off the bar. */
@@ -1308,17 +1308,17 @@ final class TilingTabStrip {
     private void showTabControls(int index) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
-        final long window = mTabs.get(index).windowId;
+        final long pane = mTabs.get(index).paneId;
         float l = mLead + fit.lefts[index] - mScroll;
         TitleBar.Box box = TitleBar.tabControls(l, l + fit.widths[index], mLaidWidth, mBar, mDensity, mAtBottom,
             TAB_BUTTONS.length);
         final TitleBar.Box anchor = new TitleBar.Box(l, mBar.top, l + fit.widths[index], mBar.bottom);
         buttons().show(box, anchor, TAB_BUTTONS, mMaximised,
-            button -> press(window, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),
-            new WindowButtons.Drag() {
+            button -> press(pane, button == Button.CLOSE_TAB ? Button.CLOSE : button, anchor),
+            new PaneButtons.Drag() {
                 @Override
                 public void begin(float rawX, float rawY) {
-                    mListener.onTabHeld(window, rawX, rawY);
+                    mListener.onTabHeld(pane, rawX, rawY);
                 }
 
                 @Override
@@ -1358,18 +1358,18 @@ final class TilingTabStrip {
     }
 
     @NonNull
-    private WindowButtons buttons() {
-        if (mButtons == null) mButtons = new WindowButtons(mHost);
+    private PaneButtons buttons() {
+        if (mButtons == null) mButtons = new PaneButtons(mHost);
         return mButtons;
     }
 
     /** Presses {@code button} on {@code window}, anchored at {@code box} of the frame. */
-    private void press(long window, @NonNull Button button, @NonNull TitleBar.Box box) {
+    private void press(long pane, @NonNull Button button, @NonNull TitleBar.Box box) {
         Rect anchor = new Rect(Math.round(box.left), Math.round(box.top), Math.round(box.right),
             Math.round(box.bottom));
         mHost.getLocationOnScreen(mOnScreen);
         anchor.offset(mOnScreen[0], mOnScreen[1]);
-        mListener.onButton(window, button, anchor);
+        mListener.onButton(pane, button, anchor);
     }
 
     /** A screen reader pressed control {@code k}, which is {@code button}, of the shown window. */
@@ -1398,8 +1398,8 @@ final class TilingTabStrip {
     }
 
     /** Whether window {@code windowId} is one of this bar's tabs. */
-    boolean holds(long windowId) {
-        for (Tab tab : mTabs) if (tab.windowId == windowId) return true;
+    boolean holds(long paneId) {
+        for (Tab tab : mTabs) if (tab.paneId == paneId) return true;
         return false;
     }
 
@@ -1481,7 +1481,7 @@ final class TilingTabStrip {
     }
 
     @DrawableRes
-    static int kindIcon(@NonNull WindowKind kind) {
+    static int kindIcon(@NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;
             case DISPLAY: return R.drawable.ic_ms_desktop_windows;

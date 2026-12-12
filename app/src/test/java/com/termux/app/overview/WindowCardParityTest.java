@@ -19,7 +19,7 @@ public class WindowCardParityTest {
     }
 
     @Test
-    public void overviewAndTheSwitcherBuildCardsThroughWindowCard() throws Exception {
+    public void overviewAndTheSwitcherBuildCardsThroughPaneCard() throws Exception {
         String overview = source("overview/StackOverviewView.java");
         String switcher = source("controlbar/SwitcherView.java");
         assertTrue(overview.contains("new WindowCard("));

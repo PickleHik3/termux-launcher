@@ -282,7 +282,7 @@ public final class ControlBarLayout {
             == Configuration.ORIENTATION_LANDSCAPE;
         // The palette in the bar's glass stands on the one row, with the keyboard up or down.
         float density = mHost.getResources().getDisplayMetrics().density;
-        boolean wide = com.termux.app.tiling.Bays.baysShown(mHost.getWidth(), density, 0f) > 1;
+        boolean wide = com.termux.app.tiling.Windows.windowsShown(mHost.getWidth(), density, 0f) > 1;
         return ControlBarForm.of(landscape, launcherUp || mLauncher.phoneKeyboardShown()
             || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }

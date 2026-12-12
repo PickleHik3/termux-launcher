@@ -109,7 +109,7 @@ public class EditSessionWallpaperTest {
     }
 
     @Test
-    public void aSettingWrittenElsewhereWhileTheWindowWasRebuiltIsTheOutsides() {
+    public void aSettingWrittenElsewhereWhileThePaneWasRebuiltIsTheOutsides() {
         EditSession session = begin();
         session.setTheme("true");
         String saved = session.save();

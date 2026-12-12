@@ -10,7 +10,7 @@ import org.junit.Test;
 public class LinuxRelaunchTest {
 
     @Test
-    public void aWindowGoesToTheOldestWaitingWindowOfItsApp() {
+    public void aPaneGoesToTheOldestWaitingPaneOfItsApp() {
         LinuxRelaunch relaunch = new LinuxRelaunch();
         relaunch.await(7, "firefox", null);
         relaunch.await(5, "firefox", null);
@@ -18,7 +18,7 @@ public class LinuxRelaunchTest {
 
         assertEquals(5, relaunch.claim("firefox", null));
         assertEquals(7, relaunch.claim("firefox", null));
-        assertEquals(TilingStack.NO_WINDOW, relaunch.claim("firefox", null));
+        assertEquals(TilingStack.NO_PANE, relaunch.claim("firefox", null));
         assertTrue(relaunch.isWaiting(6));
     }
 
@@ -37,20 +37,20 @@ public class LinuxRelaunchTest {
         LinuxRelaunch relaunch = new LinuxRelaunch();
         relaunch.await(1, "", null);
 
-        assertEquals(TilingStack.NO_WINDOW, relaunch.claim("", null));
-        assertEquals(TilingStack.NO_WINDOW, relaunch.claim(null, ""));
+        assertEquals(TilingStack.NO_PANE, relaunch.claim("", null));
+        assertEquals(TilingStack.NO_PANE, relaunch.claim(null, ""));
         assertTrue(relaunch.isWaiting(1));
     }
 
     @Test
-    public void itsWaitingWindowsRoundTripThroughJson() throws Exception {
+    public void itsWaitingPanesRoundTripThroughJson() throws Exception {
         LinuxRelaunch relaunch = new LinuxRelaunch();
         relaunch.await(4, "gimp", "gimp.desktop");
         relaunch.await(2, "kate", null);
 
         LinuxRelaunch read = LinuxRelaunch.fromJson(relaunch.toJson(), id -> id != 3);
 
-        assertEquals(java.util.Arrays.asList(2L, 4L), read.windows());
+        assertEquals(java.util.Arrays.asList(2L, 4L), read.panes());
         assertEquals(4, read.claim(null, "gimp.desktop"));
         assertEquals(2, read.claim("kate", null));
         assertTrue(LinuxRelaunch.fromJson(null, id -> true).isEmpty());
@@ -59,7 +59,7 @@ public class LinuxRelaunchTest {
     }
 
     @Test
-    public void aForgottenWindowWaitsNoMore() {
+    public void aForgottenPaneWaitsNoMore() {
         LinuxRelaunch relaunch = new LinuxRelaunch();
         relaunch.await(1, "firefox", null);
 
@@ -67,6 +67,6 @@ public class LinuxRelaunchTest {
 
         assertFalse(relaunch.isWaiting(1));
         assertTrue(relaunch.isEmpty());
-        assertEquals(TilingStack.NO_WINDOW, relaunch.claim("firefox", null));
+        assertEquals(TilingStack.NO_PANE, relaunch.claim("firefox", null));
     }
 }

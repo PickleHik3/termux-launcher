@@ -2,7 +2,7 @@ package com.termux.app.controlbar;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 
 import java.util.Arrays;
 import java.util.List;
@@ -37,14 +37,14 @@ public final class TileMiniature {
      * with no size (a window the tree does not place) is left out.
      */
     @NonNull
-    public static TileMiniature of(@NonNull List<Bays.Shape> bays) {
+    public static TileMiniature of(@NonNull List<Windows.Shape> windows) {
         int n = 0;
-        for (Bays.Shape shape : bays) n += shape.ids.length;
+        for (Windows.Shape shape : windows) n += shape.ids.length;
         long[] ids = new long[n];
         float[] rects = new float[n * 4];
         int k = 0;
         float x = 0f;
-        for (Bays.Shape shape : bays) {
+        for (Windows.Shape shape : windows) {
             float width = Math.max(0f, shape.aspect);
             for (int i = 0; i < shape.ids.length && i * 4 + 3 < shape.panes.length; i++) {
                 float l = shape.panes[i * 4];

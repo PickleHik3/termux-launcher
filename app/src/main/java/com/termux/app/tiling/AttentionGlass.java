@@ -32,7 +32,7 @@ public final class AttentionGlass {
     /** The extra light at the swell's peak. */
     public static final float GLOW_PEAK = 0.5f;
     /** Beam colours: amber light, whitened at the core. */
-    public static final int AMBER = WindowMarkLook.ATTENTION_FILL;
+    public static final int AMBER = PaneMarkLook.ATTENTION_FILL;
     public static final int CORE = 0xFFFFEBC2;
 
     private static final float SWELL_END = 0.55f;

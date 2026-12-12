@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.Map;
 
@@ -34,13 +34,13 @@ final class PlaceDrawer {
     /** Whether the badge draws its label: decided at layout by {@link #fitBadge}. */
     private boolean mLabelShown = true;
     @Nullable private final Drawable mHomeIcon;
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     /** The badge's corner, px; negative for a pill. */
     private float mCornerPx = -1f;
 
     PlaceDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull RectF badge,
-                @Nullable Drawable homeIcon, @NonNull Map<WindowKind, Drawable> kindIcons,
+                @Nullable Drawable homeIcon, @NonNull Map<PaneKind, Drawable> kindIcons,
                 @NonNull ToolDrawer tools) {
         mContext = context;
         mKit = kit;

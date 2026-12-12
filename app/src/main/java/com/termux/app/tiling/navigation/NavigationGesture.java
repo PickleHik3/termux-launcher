@@ -113,8 +113,8 @@ public final class NavigationGesture {
      * The long-press timer ran at {@code nowMs}: a pending finger over a window
      * ({@code onWindow}) picks it up. True when it did.
      */
-    public boolean longPress(long nowMs, boolean onWindow) {
-        if (mPhase != Phase.PENDING || !onWindow || nowMs < longPressAt()) return false;
+    public boolean longPress(long nowMs, boolean onPane) {
+        if (mPhase != Phase.PENDING || !onPane || nowMs < longPressAt()) return false;
         mPhase = Phase.CARRYING;
         return true;
     }

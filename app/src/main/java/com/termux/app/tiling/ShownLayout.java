@@ -50,7 +50,7 @@ public final class ShownLayout {
 
         /** The room {@code metrics} describe with the keyboard down. */
         @NonNull
-        public static Room down(@NonNull Bays.Metrics metrics) {
+        public static Room down(@NonNull Windows.Metrics metrics) {
             return new Room(KeyboardFold.Mode.SHORTEN, metrics.width, metrics.width, metrics.height, metrics.height,
                 metrics.gap, metrics.density, false, metrics.width, metrics.height);
         }
@@ -79,7 +79,7 @@ public final class ShownLayout {
         public boolean shows(long id) {
             KeyboardRoom.Shown cover = covered == null ? null : covered.covers.get(id);
             if (cover != null && (cover.clipRight <= cover.clipLeft || cover.clipBottom <= cover.clipTop)) return false;
-            for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.windowId == id) return true;
+            for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.paneId == id) return true;
             return false;
         }
     }
@@ -90,14 +90,14 @@ public final class ShownLayout {
      * (each {@link TilingStack#NO_WINDOW} for none), in {@code room}.
      */
     @NonNull
-    public static Shown of(@NonNull Bays.Arranged arranged, float scroll, long focused, long maximised,
+    public static Shown of(@NonNull Windows.Arranged arranged, float scroll, long focused, long maximised,
                            long fullScreen, @NonNull Room room) {
-        boolean full = fullScreen != TilingStack.NO_WINDOW;
+        boolean full = fullScreen != TilingStack.NO_PANE;
         ScrollingLayoutPolicy.Layout row = full
             ? ScrollingLayoutPolicy.single(fullScreen, room.fullWidth, room.fullHeight)
             : arranged.layout();
-        long max = full ? TilingStack.NO_WINDOW : maximised;
-        ScrollingLayoutPolicy.Layout maxed = max == TilingStack.NO_WINDOW ? row
+        long max = full ? TilingStack.NO_PANE : maximised;
+        ScrollingLayoutPolicy.Layout maxed = max == TilingStack.NO_PANE ? row
             : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight);
         KeyboardFold.Arranged covered = full ? null
             : KeyboardFold.arrange(room.keyboardMode, maxed, focused, scroll, room.viewWidth, room.viewportHeight,
@@ -111,9 +111,9 @@ public final class ShownLayout {
      * a maximised window not in focus stands in its tile.
      */
     public static long maximisedOf(@NonNull TilingWorkspace workspace) {
-        TilingWindow focused = workspace.focusedWindow();
-        if (workspace.isDisplayPlace()) return focused == null ? TilingStack.NO_WINDOW : focused.id();
+        TilingPane focused = workspace.focusedPane();
+        if (workspace.isDisplayPlace()) return focused == null ? TilingStack.NO_PANE : focused.id();
         return focused != null && focused.isMaximised() && !focused.isMinimised() && !focused.isFloat()
-            ? focused.id() : TilingStack.NO_WINDOW;
+            ? focused.id() : TilingStack.NO_PANE;
     }
 }

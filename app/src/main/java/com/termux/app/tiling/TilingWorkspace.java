@@ -14,7 +14,7 @@ import java.util.List;
 public final class TilingWorkspace {
 
     final List<TileGroup> groups = new ArrayList<>();
-    final List<TilingWindow> floats = new ArrayList<>();
+    final List<TilingPane> floats = new ArrayList<>();
     @NonNull WorkspaceLayout layout = WorkspaceLayout.AUTO;
     @Nullable String layoutState;
     /** Whether new windows tile where the user is (ADR 0050); off, each opens a bay of its own. */
@@ -22,7 +22,7 @@ public final class TilingWorkspace {
     @Nullable String name;
     /** The saved Workspace it was saved as or loaded from (#431), by its id; null for none. */
     @Nullable String savedId;
-    @Nullable TilingWindow focused;
+    @Nullable TilingPane focused;
     int number;
     /**
      * Whether this is the Display place (ADR 0055): a stop of its own that stands among the
@@ -94,7 +94,7 @@ public final class TilingWorkspace {
 
     /** The window it last had focused, tile or Float; null when it has none. */
     @Nullable
-    public TilingWindow focusedWindow() {
+    public TilingPane focusedPane() {
         return focused;
     }
 
@@ -113,22 +113,22 @@ public final class TilingWorkspace {
     }
 
     @NonNull
-    public List<TilingWindow> floats() {
+    public List<TilingPane> floats() {
         return Collections.unmodifiableList(floats);
     }
 
     /** Its tiled windows in order, group by group. */
     @NonNull
-    public List<TilingWindow> tiledWindows() {
-        List<TilingWindow> all = new ArrayList<>();
-        for (TileGroup group : groups) all.addAll(group.windows);
+    public List<TilingPane> tiledPanes() {
+        List<TilingPane> all = new ArrayList<>();
+        for (TileGroup group : groups) all.addAll(group.panes);
         return all;
     }
 
     /** Every window it owns: the tiles in order, then the Floats. */
     @NonNull
-    public List<TilingWindow> windows() {
-        List<TilingWindow> all = tiledWindows();
+    public List<TilingPane> panes() {
+        List<TilingPane> all = tiledPanes();
         all.addAll(floats);
         return all;
     }
@@ -138,12 +138,12 @@ public final class TilingWorkspace {
      * Null for an empty Workspace.
      */
     @Nullable
-    public TilingWindow mainWindow() {
-        TilingWindow main = null;
-        for (TilingWindow window : windows()) {
-            if (main == null || window.area > main.area
-                || (window.area == main.area && window.id() < main.id())) {
-                main = window;
+    public TilingPane mainPane() {
+        TilingPane main = null;
+        for (TilingPane pane : panes()) {
+            if (main == null || pane.area > main.area
+                || (pane.area == main.area && pane.id() < main.id())) {
+                main = pane;
             }
         }
         return main;

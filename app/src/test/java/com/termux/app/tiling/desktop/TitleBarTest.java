@@ -180,7 +180,7 @@ public class TitleBarTest {
     }
 
     @Test
-    public void theLitTabTakesTheWindowsCornerCappedByHalfItsHeight() {
+    public void theLitTabTakesThePanesCornerCappedByHalfItsHeight() {
         assertEquals(10f, TitleBar.litRadiusPx(10f, 36f), 0.001f);
         assertEquals("a corner past half the height is a capsule", 18f, TitleBar.litRadiusPx(52f, 36f), 0.001f);
         assertEquals("a square window gives a square tab", 0f, TitleBar.litRadiusPx(0f, 36f), 0.001f);

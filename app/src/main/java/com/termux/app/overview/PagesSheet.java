@@ -209,7 +209,7 @@ public final class PagesSheet {
             added = at >= 0;
             if (added) mJournal.addedHomePage(at);
         } else {
-            long mark = mJournal.windowMark();
+            long mark = mJournal.paneMark();
             int number = mHost.addWorkspace();
             added = number > 0;
             if (added) mJournal.addedWorkspace(number, mark);

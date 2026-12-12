@@ -6,7 +6,7 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.Map;
 
@@ -23,7 +23,7 @@ final class MarkDrawer {
     @NonNull private final PillThumb mThumb;
     /** The rows the pill's labels read, set for each draw. */
     @Nullable private ControlBarRows mLabelRows;
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     /**
      * Home's pips as the pill labels them: the Assistant's sparkle for the AI page, else the
@@ -38,11 +38,11 @@ final class MarkDrawer {
         }
 
         @Nullable @Override public Drawable icon(int pip) {
-            return mKindIcons.get(WindowKind.ASSISTANT);
+            return mKindIcons.get(PaneKind.ASSISTANT);
         }
     };
 
-    MarkDrawer(@NonNull BarDrawKit kit, @NonNull Map<WindowKind, Drawable> kindIcons,
+    MarkDrawer(@NonNull BarDrawKit kit, @NonNull Map<PaneKind, Drawable> kindIcons,
                @NonNull ToolDrawer tools, @NonNull PillThumb thumb) {
         mKit = kit;
         mKindIcons = kindIcons;

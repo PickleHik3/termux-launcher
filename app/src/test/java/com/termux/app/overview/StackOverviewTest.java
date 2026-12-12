@@ -28,7 +28,7 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 import com.termux.app.wall.pageswitch.PageBarModel;
 import com.termux.app.wall.pageswitch.PageSwitchTargets;
 
@@ -83,15 +83,15 @@ public class StackOverviewTest {
 
         // Home, Workspace 1 with two terminals (the second in front), Workspace 2 with one, waiting 3.
         mStack = TilingStack.firstStart(1, "/home");
-        mFirst = mStack.workspace(1).windows().get(0).id();
-        mSecond = mStack.openIn(Place.workspace(1), WindowSpec.shell("/home"), false);
-        mThird = mStack.openIn(Place.workspace(2), WindowSpec.shell("/home"), false);
-        mStack.focusWindow(mSecond);
+        mFirst = mStack.workspace(1).panes().get(0).id();
+        mSecond = mStack.openIn(Place.workspace(1), PaneSpec.shell("/home"), false);
+        mThird = mStack.openIn(Place.workspace(2), PaneSpec.shell("/home"), false);
+        mStack.focusPane(mSecond);
 
         mController = new OverviewController(activity, new V1Host());
         StackOverview overview = new StackOverview(activity, new StackOverview.Host() {
             @NonNull @Override public TilingStack stack() { return mStack; }
-            @Nullable @Override public String titleOf(long windowId) { return mTitles.get(windowId); }
+            @Nullable @Override public String titleOf(long paneId) { return mTitles.get(paneId); }
             @Override public void openEditMode() { mAsked.add("edit"); }
             @Override public int cutoutClearPx(int cutoutPx) { return cutoutPx; }
             @Override public boolean offersHome(@NonNull Place place) {
@@ -113,16 +113,16 @@ public class StackOverviewTest {
                 return true;
             }
             @Nullable @Override public String pageName(int page) { return mPageNames.get(page); }
-            @Override public boolean moveWindow(long windowId, @NonNull Place place, boolean whole) {
-                mAsked.add((whole ? "move window " : "move ") + windowId + " " + place);
-                return mStack.moveWindow(windowId, place);
+            @Override public boolean movePane(long paneId, @NonNull Place place, boolean whole) {
+                mAsked.add((whole ? "move window " : "move ") + paneId + " " + place);
+                return mStack.movePane(paneId, place);
             }
-            @Override public boolean joinTab(long windowId, long targetId) {
-                mAsked.add("tab " + windowId + " " + targetId);
-                return mStack.joinTab(windowId, targetId);
+            @Override public boolean joinTab(long paneId, long targetId) {
+                mAsked.add("tab " + paneId + " " + targetId);
+                return mStack.joinTab(paneId, targetId);
             }
-            @Override public boolean focusWindow(long windowId) {
-                mAsked.add("focus " + windowId);
+            @Override public boolean focusPane(long paneId) {
+                mAsked.add("focus " + paneId);
                 return true;
             }
             @Override public boolean goTo(@NonNull Place place) {
@@ -306,7 +306,7 @@ public class StackOverviewTest {
 
     @Test public void aDropOverTheHeaderMovesNothingIntoARowScrolledUnderIt() {
         // Enough Workspaces that the rows scroll, then scrolled so rows stand behind the header.
-        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), WindowSpec.shell("/home"), false);
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
         mController.open();
         idle();
         List<View> scrollers = new ArrayList<>();
@@ -379,7 +379,7 @@ public class StackOverviewTest {
         assertNotNull("the row reads again", text("No saved Workspaces"));
     }
 
-    @Test public void aTapOnACardGoesToItsWindow() {
+    @Test public void aTapOnACardGoesToItsPane() {
         mController.open();
         idle();
 
@@ -538,30 +538,30 @@ public class StackOverviewTest {
     @Test public void picturesOfOverviewBelowAndBesideHome() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         mAiPage = true;
-        long a = mStack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long b = mStack.openIn(Place.workspace(1), WindowSpec.shell("/b"), false);
-        mStack.openIn(Place.workspace(2), WindowSpec.shell("/c"), false);
-        com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        long a = mStack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long b = mStack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
+        mStack.openIn(Place.workspace(2), PaneSpec.shell("/c"), false);
+        com.termux.app.tiling.Windows.Metrics room = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
         List<long[]> tiles = new ArrayList<>();
-        com.termux.app.tiling.Bays.State bays = null;
+        com.termux.app.tiling.Windows.State windows = null;
         for (com.termux.app.tiling.TileGroup group : mStack.workspace(1).groups()) {
             long id = group.active().id();
             tiles.add(new long[] {id});
-            bays = com.termux.app.tiling.Bays.sync(tiles, bays, id == b ? com.termux.app.tiling.Bays.NONE : id, room);
+            windows = com.termux.app.tiling.Windows.sync(tiles, windows, id == b ? com.termux.app.tiling.Windows.NONE : id, room);
         }
-        mStack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+        mStack.setLayoutState(1, com.termux.app.tiling.Windows.encode(windows));
         // Workspace 2: one window of four panes, past what Overview draws pane by pane.
         long c = mThird;
         List<long[]> four = new ArrayList<>();
         four.add(new long[] {c});
-        com.termux.app.tiling.Bays.State two = com.termux.app.tiling.Bays.sync(four, null, c, room);
+        com.termux.app.tiling.Windows.State two = com.termux.app.tiling.Windows.sync(four, null, c, room);
         long last = c;
         for (int i = 0; i < 3; i++) {
-            long more = mStack.openIn(Place.workspace(2), WindowSpec.shell("/m" + i), false);
-            two = com.termux.app.tiling.Bays.split(two, last, more, i % 2 == 0, room);
+            long more = mStack.openIn(Place.workspace(2), PaneSpec.shell("/m" + i), false);
+            two = com.termux.app.tiling.Windows.split(two, last, more, i % 2 == 0, room);
             last = more;
         }
-        mStack.setLayoutState(2, com.termux.app.tiling.Bays.encode(two));
+        mStack.setLayoutState(2, com.termux.app.tiling.Windows.encode(two));
         mStack.goTo(Place.workspace(1));
         java.io.File dir = new java.io.File("build/reports/overview");
         dir.mkdirs();
@@ -766,7 +766,7 @@ public class StackOverviewTest {
     }
 
     /** Round 3: a saved Workspace's card says what it holds. */
-    @Test public void aSavedWorkspacesCardSaysHowManyWindowsItHolds() {
+    @Test public void aSavedWorkspacesCardSaysHowManyPanesItHolds() {
         mSaved.add(SavedCard.of("dev", savedOneShell()));
         mController.open();
         idle();
@@ -774,7 +774,7 @@ public class StackOverviewTest {
         assertNotNull(text("1 window"));
     }
 
-    @Test public void draggingACardOntoAnotherRowMovesItsWindowThere() {
+    @Test public void draggingACardOntoAnotherRowMovesItsPaneThere() {
         mController.open();
         idle();
 
@@ -805,12 +805,12 @@ public class StackOverviewTest {
 
     /** Workspace 1's two terminals made one window, split top and bottom. */
     private void splitWorkspaceOne() {
-        com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        com.termux.app.tiling.Windows.Metrics room = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
         List<long[]> tiles = new ArrayList<>();
         tiles.add(new long[] {mFirst});
-        com.termux.app.tiling.Bays.State bays = com.termux.app.tiling.Bays.sync(tiles, null, mFirst, room);
-        bays = com.termux.app.tiling.Bays.split(bays, mFirst, mSecond, false, room);
-        mStack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+        com.termux.app.tiling.Windows.State windows = com.termux.app.tiling.Windows.sync(tiles, null, mFirst, room);
+        windows = com.termux.app.tiling.Windows.split(windows, mFirst, mSecond, false, room);
+        mStack.setLayoutState(1, com.termux.app.tiling.Windows.encode(windows));
     }
 
     /** The window card of Workspace 1 showing its split. */
@@ -879,7 +879,7 @@ public class StackOverviewTest {
 
         assertEquals(Collections.singletonList("move " + mThird + " Home page 1"), mAsked);
         assertEquals(Place.home(0), mStack.placeOf(mThird));
-        assertTrue(mStack.window(mThird).isFloat());
+        assertTrue(mStack.pane(mThird).isFloat());
     }
 
     @Test public void draggingACardOntoAnotherCardMakesThemTabs() {
@@ -935,7 +935,7 @@ public class StackOverviewTest {
     }
 
     @Test public void aDropFindsItsRowAgainWhenAWorkspaceAboveEmptiesWhileOpen() {
-        long fourth = mStack.openIn(Place.workspace(3), WindowSpec.shell("/home"), false);
+        long fourth = mStack.openIn(Place.workspace(3), PaneSpec.shell("/home"), false);
         mController.open();
         idle();
         View fourthCard = cardLabelled("Terminal in Workspace 3", 0);
@@ -1038,7 +1038,7 @@ public class StackOverviewTest {
     @NonNull
     private static com.termux.app.tiling.SavedWorkspace savedOneShell() {
         TilingStack stack = TilingStack.empty(0);
-        stack.openIn(Place.workspace(1), WindowSpec.shell("/home"), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell("/home"), false);
         return com.termux.app.tiling.SavedWorkspace.of(stack, 1, Collections.emptyMap());
     }
 
@@ -1164,7 +1164,7 @@ public class StackOverviewTest {
         @Override public void rename(@NonNull OverviewModel.Card card, @NonNull Runnable renamed) { }
         @Override public void remove(@NonNull OverviewModel.Card card) { }
         @Override public void moveWallPage(int pageId, int refPageId, boolean after) { }
-        @Override public void moveWindow(int from, int to) { }
+        @Override public void movePane(int from, int to) { }
         @Override @Nullable public String commandOf(@NonNull OverviewModel.Card card) { return null; }
         @Override @NonNull public OverviewLook look() { return look_(); }
     }

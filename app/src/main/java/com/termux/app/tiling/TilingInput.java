@@ -137,10 +137,10 @@ public final class TilingInput {
      * tiled window group by group, a tab group's tabs and a column's stacked windows included,
      * then the Floats (2026-11-29). {@link TilingStack#NO_WINDOW} past the last one.
      */
-    public static long windowNumbered(@Nullable TilingWorkspace workspace, int number) {
-        if (workspace == null || number < 1) return TilingStack.NO_WINDOW;
-        List<TilingWindow> windows = workspace.windows();
-        return number <= windows.size() ? windows.get(number - 1).id() : TilingStack.NO_WINDOW;
+    public static long paneNumbered(@Nullable TilingWorkspace workspace, int number) {
+        if (workspace == null || number < 1) return TilingStack.NO_PANE;
+        List<TilingPane> panes = workspace.panes();
+        return number <= panes.size() ? panes.get(number - 1).id() : TilingStack.NO_PANE;
     }
 
     /** The Workspace number 1…15 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
@@ -207,7 +207,7 @@ public final class TilingInput {
      * swipes is the back gesture's (the hold sees a cancel and does nothing).
      */
     @NonNull
-    public static Zone windowEdgeAt(float x, float y, float width, float top, float bottom,
+    public static Zone paneEdgeAt(float x, float y, float width, float top, float bottom,
                                     float roomLeft, float roomTop, float roomRight, float roomBottom,
                                     float bandPx) {
         if (bandPx <= 0f || roomRight - roomLeft <= 2f * bandPx || roomBottom - roomTop <= 2f * bandPx) {
@@ -216,7 +216,7 @@ public final class TilingInput {
         BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft + bandPx, roomTop + bandPx,
             roomRight - bandPx, roomBottom - bandPx);
         return border == BorderDrag.Border.NONE ? Zone.NONE
-            : new Zone(Zone.Kind.WINDOW_EDGE, border, -1, 0f, 0f);
+            : new Zone(Zone.Kind.PANE_EDGE, border, -1, 0f, 0f);
     }
 
     /** What a finger moving from an outer-edge hold decides ({@link #swipe}). */
@@ -269,7 +269,7 @@ public final class TilingInput {
 
     /** Whether {@code zone} is on the desktop's outer edge: the air round the windows or a full-screen window's band. */
     public static boolean isOuterEdge(@NonNull Zone zone) {
-        return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.WINDOW_EDGE;
+        return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.PANE_EDGE;
     }
 
     /** The zone of nothing held: CONTENT. */
@@ -292,7 +292,7 @@ public final class TilingInput {
              * The outer band of a full-screen window, which leaves no air round it
              * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
              */
-            WINDOW_EDGE,
+            PANE_EDGE,
             /** Anything else, a window's body above all: the touch belongs to it. */
             CONTENT
         }
@@ -338,7 +338,7 @@ public final class TilingInput {
     @NonNull
     public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
-                                  @NonNull List<Bays.Edge> edges, float scroll, float stripPx) {
+                                  @NonNull List<Windows.Edge> edges, float scroll, float stripPx) {
         return edgeZoneAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom, edges, scroll,
             stripPx, null, 0);
     }
@@ -351,7 +351,7 @@ public final class TilingInput {
     @NonNull
     public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
                                   float roomLeft, float roomTop, float roomRight, float roomBottom,
-                                  @NonNull List<Bays.Edge> edges, float scroll, float stripPx,
+                                  @NonNull List<Windows.Edge> edges, float scroll, float stripPx,
                                   @Nullable float[] pills, int pillCount) {
         BorderDrag.Border border = holdAt(x, y, width, top, bottom, roomLeft, roomTop, roomRight, roomBottom);
         if (border != BorderDrag.Border.NONE) return new Zone(Zone.Kind.OUTER, border, -1, 0f, 0f);
@@ -362,7 +362,7 @@ public final class TilingInput {
         float py = y - roomTop;
         if (inAnyRect(px, py, pills, pillCount)) return Zone.NONE;
         for (int i = 0; i < edges.size(); i++) {
-            Bays.Edge e = edges.get(i);
+            Windows.Edge e = edges.get(i);
             if (e.horizontal) {
                 float mid = (e.top + e.bottom) / 2f;
                 float reach = edgeReach(e, stripPx);
@@ -383,7 +383,7 @@ public final class TilingInput {
     }
 
     /** How far either side of edge {@code e}'s middle its touch strip reaches: half the strip, or the whole gap. */
-    private static float edgeReach(@NonNull Bays.Edge e, float stripPx) {
+    private static float edgeReach(@NonNull Windows.Edge e, float stripPx) {
         float half = Math.max(0f, stripPx) / 2f;
         return Math.max(half, (e.horizontal ? e.bottom - e.top : e.right - e.left) / 2f);
     }
@@ -392,7 +392,7 @@ public final class TilingInput {
      * The touch strip {@link #edgeZoneAt} gives edge {@code e}, in the edges' coordinates, into
      * {@code out} as {left, top, right, bottom}: what the Workspace cursor shows as a resize.
      */
-    public static void edgeStrip(@NonNull Bays.Edge e, float stripPx, @NonNull float[] out) {
+    public static void edgeStrip(@NonNull Windows.Edge e, float stripPx, @NonNull float[] out) {
         float reach = edgeReach(e, stripPx);
         if (e.horizontal) {
             float mid = (e.top + e.bottom) / 2f;

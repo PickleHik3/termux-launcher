@@ -6,7 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 
 import org.junit.Test;
 
@@ -19,15 +19,15 @@ public class TileMiniatureTest {
     private static final float EPS = 1e-4f;
 
     /** A bay of three: one window on top, two below (the bay's fill order). */
-    private static Bays.Shape three(long top, long bottomLeft, long bottomRight) {
-        return new Bays.Shape(new long[] {top, bottomLeft, bottomRight}, new float[] {
+    private static Windows.Shape three(long top, long bottomLeft, long bottomRight) {
+        return new Windows.Shape(new long[] {top, bottomLeft, bottomRight}, new float[] {
             0f, 0f, 1f, 0.5f,
             0f, 0.5f, 0.5f, 1f,
             0.5f, 0.5f, 1f, 1f}, 0.45f);
     }
 
-    private static Bays.Shape one(long id, float aspect) {
-        return new Bays.Shape(new long[] {id}, new float[] {0f, 0f, 1f, 1f}, aspect);
+    private static Windows.Shape one(long id, float aspect) {
+        return new Windows.Shape(new long[] {id}, new float[] {0f, 0f, 1f, 1f}, aspect);
     }
 
     private static float[] rect(TileMiniature m, int tile) {
@@ -35,7 +35,7 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void threeTiledWindowsGiveTheTopTheBottomLeftAndTheBottomRight() {
+    public void threeTiledPanesGiveTheTopTheBottomLeftAndTheBottomRight() {
         TileMiniature m = TileMiniature.of(Collections.singletonList(three(7, 8, 9)));
         assertEquals(3, m.count());
         assertArrayEquals(new float[] {0f, 0f, 1f, 0.5f}, rect(m, m.tileOf(7)), EPS);
@@ -46,14 +46,14 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void baysStandSideBySideAtTheirOwnWidths() {
+    public void windowsStandSideBySideAtTheirOwnWidths() {
         TileMiniature m = TileMiniature.of(Arrays.asList(one(1, 0.5f), one(2, 1.5f)));
         assertArrayEquals("the narrow bay takes a quarter", new float[] {0f, 0f, 0.25f, 1f}, rect(m, 0), EPS);
         assertArrayEquals(new float[] {0.25f, 0f, 1f, 1f}, rect(m, 1), EPS);
     }
 
     @Test
-    public void tilesKeepTheBaysFillOrder() {
+    public void tilesKeepTheWindowsFillOrder() {
         TileMiniature m = TileMiniature.of(Arrays.asList(three(5, 4, 3), one(2, 0.45f)));
         assertEquals(0, m.tileOf(5));
         assertEquals(1, m.tileOf(4));
@@ -62,8 +62,8 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void aWindowWithNoPaneHasNoTile() {
-        Bays.Shape unplaced = new Bays.Shape(new long[] {1, 2}, new float[] {0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f}, 0.5f);
+    public void aPaneWithNoPaneHasNoTile() {
+        Windows.Shape unplaced = new Windows.Shape(new long[] {1, 2}, new float[] {0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f}, 0.5f);
         TileMiniature m = TileMiniature.of(Collections.singletonList(unplaced));
         assertEquals(1, m.count());
         assertEquals(-1, m.tileOf(2));
@@ -72,15 +72,15 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void noBaysIsAnEmptyMiniature() {
-        TileMiniature m = TileMiniature.of(Collections.<Bays.Shape>emptyList());
+    public void noWindowsIsAnEmptyMiniature() {
+        TileMiniature m = TileMiniature.of(Collections.<Windows.Shape>emptyList());
         assertEquals(0, m.count());
         assertFalse(m.alone());
     }
 
     @Test
     public void fourTilesAreOutlinedAndFiveFallBack() {
-        Bays.Shape four = new Bays.Shape(new long[] {1, 2, 3}, three(1, 2, 3).panes, 0.45f);
+        Windows.Shape four = new Windows.Shape(new long[] {1, 2, 3}, three(1, 2, 3).panes, 0.45f);
         assertTrue(TileMiniature.of(Arrays.asList(four, one(4, 0.45f))).outlined());
         assertFalse(TileMiniature.of(Arrays.asList(four, one(4, 0.45f), one(5, 0.45f))).outlined());
         assertEquals(4, TileMiniature.MOST_OUTLINED);
@@ -111,7 +111,7 @@ public class TileMiniatureTest {
     }
 
     @Test
-    public void threeWindowsPipsAreDistinguishable() {
+    public void threePanesPipsAreDistinguishable() {
         TileMiniature m = TileMiniature.of(Collections.singletonList(three(7, 8, 9)));
         float[] a = new float[4];
         float[] b = new float[4];

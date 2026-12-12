@@ -35,8 +35,8 @@ public class KeyboardRoomTest {
         assertTrue(KeyboardRoom.takesRoom(false, false, true));
     }
 
-    private static KeyboardRoom.Window win(long id, float l, float t, float r, float b) {
-        return new KeyboardRoom.Window(id, l, t, r, b);
+    private static KeyboardRoom.Pane win(long id, float l, float t, float r, float b) {
+        return new KeyboardRoom.Pane(id, l, t, r, b);
     }
 
     private static KeyboardRoom.Shown find(List<KeyboardRoom.Shown> shown, long id) {
@@ -44,8 +44,8 @@ public class KeyboardRoomTest {
         throw new AssertionError("no window " + id);
     }
 
-    private static List<KeyboardRoom.Shown> arrange(long focused, KeyboardRoom.Window... windows) {
-        return KeyboardRoom.arrange(Arrays.asList(windows), focused, 0f, W, V, GAP, 1f);
+    private static List<KeyboardRoom.Shown> arrange(long focused, KeyboardRoom.Pane... panes) {
+        return KeyboardRoom.arrange(Arrays.asList(panes), focused, 0f, W, V, GAP, 1f);
     }
 
     private static void assertBounds(KeyboardRoom.Shown s, float l, float t, float r, float b) {
@@ -56,14 +56,14 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void aLoneWindowTakesTheRoomAboveTheKeyboard() {
+    public void aLonePaneTakesTheRoomAboveTheKeyboard() {
         KeyboardRoom.Shown one = arrange(1, win(1, 0, 0, W, H)).get(0);
         assertBounds(one, 0, 0, W, V);
         assertFalse(one.covered());
     }
 
     @Test
-    public void theTopWindowFocusedGrowsDownAndTheBottomRowBecomesAStripAlongTheBottom() {
+    public void theTopPaneFocusedGrowsDownAndTheBottomRowBecomesAStripAlongTheBottom() {
         List<KeyboardRoom.Shown> shown = arrange(1, win(1, 0, 0, W, 496), win(2, 0, 504, W, H));
         assertBounds(find(shown, 1), 0, 0, W, V - STRIP - GAP);
         KeyboardRoom.Shown bottom = find(shown, 2);
@@ -78,7 +78,7 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void aBottomWindowFocusedLeavesTheTopWindowAStripAlongTheTop() {
+    public void aBottomPaneFocusedLeavesTheTopPaneAStripAlongTheTop() {
         List<KeyboardRoom.Shown> shown = arrange(2, win(1, 0, 0, W, 496), win(2, 0, 504, W, H));
         KeyboardRoom.Shown top = find(shown, 1);
         assertBounds(top, 0, 0, W, 496);
@@ -88,7 +88,7 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void inATTheFocusedBottomWindowWidensAndItsNeighbourStaysOnItsSideAsASliver() {
+    public void inATTheFocusedBottomPaneWidensAndItsNeighbourStaysOnItsSideAsASliver() {
         List<KeyboardRoom.Shown> shown = arrange(2,
             win(1, 0, 0, W, 496), win(2, 0, 504, 196, H), win(3, 204, 504, W, H));
         KeyboardRoom.Shown focused = find(shown, 2);
@@ -121,7 +121,7 @@ public class KeyboardRoomTest {
     }
 
     @Test
-    public void windowsOffTheViewAreLeftAlone() {
+    public void panesOffTheViewAreLeftAlone() {
         // A window scrolled off to the right is not a neighbour and is not touched.
         List<KeyboardRoom.Shown> shown = arrange(1, win(1, 0, 0, W, H), win(2, W + GAP, 0, 2 * W + GAP, H));
         assertBounds(find(shown, 1), 0, 0, W, V);

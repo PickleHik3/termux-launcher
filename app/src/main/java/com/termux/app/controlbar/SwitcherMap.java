@@ -67,8 +67,8 @@ public final class SwitcherMap {
 
         /** A Workspace (or the waiting New one) with {@code windows} window tiles. */
         @NonNull
-        public static Row workspace(float contentPx, int windows) {
-            return new Row(contentPx, windows, -1, false);
+        public static Row workspace(float contentPx, int panes) {
+            return new Row(contentPx, panes, -1, false);
         }
 
         /** Home's page at stop {@code stop}: {@link ThumbHome#AI}, or a page index from 0. */
@@ -271,8 +271,8 @@ public final class SwitcherMap {
         int rightTo;
         if (row.pillStop >= 0) {
             // Home: the stops before the pill's stand left of it, the ones after it right.
-            int[] left = window(0, row.pillStop, perSide, focus, true);
-            int[] right = window(row.pillStop + 1, row.stops, perSide, focus, false);
+            int[] left = pane(0, row.pillStop, perSide, focus, true);
+            int[] right = pane(row.pillStop + 1, row.stops, perSide, focus, false);
             leftFrom = left[0];
             leftTo = left[1];
             rightFrom = right[0];
@@ -304,7 +304,7 @@ public final class SwitcherMap {
      * Returned as {start, end}.
      */
     @NonNull
-    private static int[] window(int from, int to, int cap, int focus, boolean nearHigh) {
+    private static int[] pane(int from, int to, int cap, int focus, boolean nearHigh) {
         int n = Math.max(0, to - from);
         if (n <= cap) return new int[] {from, from + n};
         int start;

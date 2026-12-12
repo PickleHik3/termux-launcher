@@ -27,7 +27,7 @@ public class KeyboardMoveFoldParityTest {
         float down = 1600f;
         float up = 1000f;
         float gap = 16f;
-        ScrollingLayoutPolicy.Layout layout = twoWindows(width, down, gap);
+        ScrollingLayoutPolicy.Layout layout = twoPanes(width, down, gap);
         KeyboardFold.Arranged rest = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, layout, 1L, 0f, width, down,
             up, gap, density);
         KeyboardFold.Arranged moving = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, layout, 1L, 0f, width, down,
@@ -71,7 +71,7 @@ public class KeyboardMoveFoldParityTest {
         assertEquals(up, rest.layout.placements.get(1).bottom, EPS);
     }
 
-    private static ScrollingLayoutPolicy.Layout twoWindows(float width, float height, float gap) {
+    private static ScrollingLayoutPolicy.Layout twoPanes(float width, float height, float gap) {
         float half = (width - gap) / 2f;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>();
         placements.add(new ScrollingLayoutPolicy.Placement(1L, 0, 0, 0f, 0f, half, height));

@@ -173,7 +173,7 @@ public class TrackpadGestureTest {
     }
 
     @Test
-    public void aCancelledHoldPutsTheWindowBack() {
+    public void aCancelledHoldPutsThePaneBack() {
         log.takeHold = true;
         one(TrackpadGesture.DOWN, 10f, 10f, 0L);
         g.holdDue(500L, log);

@@ -36,11 +36,11 @@ public class WorkspaceLayoutTest {
     /** A stack with a tab group (b, c) and a stack (d over e), saved under {@code word} with a layout state. */
     private static TilingStack saved(String word) throws Exception {
         TilingStack stack = TilingStack.empty(1);
-        long a = stack.open(WindowSpec.shell("/home"));
-        long b = stack.open(WindowSpec.shell("/home"));
-        long c = stack.open(WindowSpec.shell("/home"));
-        long d = stack.open(WindowSpec.shell("/home"));
-        long e = stack.open(WindowSpec.shell("/home"));
+        long a = stack.open(PaneSpec.shell("/home"));
+        long b = stack.open(PaneSpec.shell("/home"));
+        long c = stack.open(PaneSpec.shell("/home"));
+        long d = stack.open(PaneSpec.shell("/home"));
+        long e = stack.open(PaneSpec.shell("/home"));
         assertTrue(stack.joinTab(c, b));
         assertTrue(stack.stack(e, d));
         int number = stack.placeOf(a).workspaceNumber();
@@ -75,8 +75,8 @@ public class WorkspaceLayoutTest {
         assertNull(workspace.layoutState());
         assertEquals(3, workspace.groups().size());
         assertEquals(TileGroup.Mode.TABS, workspace.groups().get(1).mode());
-        assertEquals(2, workspace.groups().get(1).windows().size());
-        assertEquals(2, workspace.groups().get(2).windows().size());
+        assertEquals(2, workspace.groups().get(1).panes().size());
+        assertEquals(2, workspace.groups().get(2).panes().size());
     }
 
     @Test
@@ -89,15 +89,15 @@ public class WorkspaceLayoutTest {
     }
 
     @Test
-    public void aTabGroupsStripIsTheTopOfItsWindowWhichKeepsItsWholeColumn() throws Exception {
+    public void aTabGroupsStripIsTheTopOfItsPaneWhichKeepsItsWholeColumn() throws Exception {
         TilingWorkspace workspace = first(saved("scrolling"));
         ScrollingLayoutPolicy.Viewport v = new ScrollingLayoutPolicy.Viewport(1000f, 2000f, 10f, false);
-        Bays.Metrics m = new Bays.Metrics(v.width, v.height, v.gap, 1f, 0f, 0f);
-        ScrollingLayoutPolicy.Layout layout = Bays.arrange(Bays.sync(Bays.tilesOf(workspace), null, -1L, m), m).layout();
+        Windows.Metrics m = new Windows.Metrics(v.width, v.height, v.gap, 1f, 0f, 0f);
+        ScrollingLayoutPolicy.Layout layout = Windows.arrange(Windows.sync(Windows.tilesOf(workspace), null, -1L, m), m).layout();
         ScrollingColumns.Tabbed tabbed = ScrollingColumns.withTabStrips(workspace, layout, 26f);
         assertEquals(1, tabbed.strips.size());
         ScrollingColumns.TabStrip strip = tabbed.strips.get(0);
-        assertEquals(2, strip.windows.length);
+        assertEquals(2, strip.panes.length);
         long shown = workspace.groups().get(1).active().id();
         assertEquals(shown, strip.shown);
         assertEquals(layout.placements.size(), tabbed.layout.placements.size());
@@ -108,7 +108,7 @@ public class WorkspaceLayoutTest {
             // One shape: the window keeps its place, and the strip is the top of its frame.
             assertEquals(before.top, p.top, 0.01f);
             assertEquals(before.bottom, p.bottom, 0.01f);
-            if (p.windowId != shown) continue;
+            if (p.paneId != shown) continue;
             found = true;
             assertEquals(p.top, strip.top, 0.01f);
             assertEquals(p.left, strip.left, 0.01f);

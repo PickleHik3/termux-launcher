@@ -13,7 +13,7 @@ public class EditModePlacementTest {
     }
 
     @Test
-    public void aWindowAlreadyResizedForTheKeyboardOrNoKeyboardCoversNothing() {
+    public void aPaneAlreadyResizedForTheKeyboardOrNoKeyboardCoversNothing() {
         assertEquals(0, EditModePlacement.imeOverlapPx(true, 880, 2400, 1520));
         assertEquals(0, EditModePlacement.imeOverlapPx(false, 880, 2400, 2400));
     }

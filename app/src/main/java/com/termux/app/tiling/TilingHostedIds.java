@@ -15,18 +15,18 @@ public final class TilingHostedIds {
     private TilingHostedIds() {}
 
     /** The hosted id of window {@code windowId}, or {@link #NONE} outside 1 … Integer.MAX_VALUE. */
-    public static int hostedId(long windowId) {
-        if (windowId < 1 || windowId > Integer.MAX_VALUE) return NONE;
-        return (int) -windowId;
+    public static int hostedId(long paneId) {
+        if (paneId < 1 || paneId > Integer.MAX_VALUE) return NONE;
+        return (int) -paneId;
     }
 
     /** Whether {@code hostedId} names a tiling window rather than a widget's float. */
-    public static boolean isTilingWindow(int hostedId) {
+    public static boolean isTilingPane(int hostedId) {
         return hostedId < 0 && hostedId != Integer.MIN_VALUE;
     }
 
     /** The window id behind {@code hostedId}, or {@link TilingStack#NO_WINDOW} for a widget's. */
-    public static long windowId(int hostedId) {
-        return isTilingWindow(hostedId) ? -(long) hostedId : TilingStack.NO_WINDOW;
+    public static long paneId(int hostedId) {
+        return isTilingPane(hostedId) ? -(long) hostedId : TilingStack.NO_PANE;
     }
 }

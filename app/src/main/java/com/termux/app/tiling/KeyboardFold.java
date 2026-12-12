@@ -43,11 +43,11 @@ public final class KeyboardFold {
 
     /** One folded window's tab: its window and its place in the Workspace, from 1. */
     public static final class Tab {
-        public final long windowId;
+        public final long paneId;
         public final int number;
 
-        public Tab(long windowId, int number) {
-            this.windowId = windowId;
+        public Tab(long paneId, int number) {
+            this.paneId = paneId;
             this.number = number;
         }
 
@@ -55,12 +55,12 @@ public final class KeyboardFold {
         public boolean equals(Object other) {
             if (!(other instanceof Tab)) return false;
             Tab that = (Tab) other;
-            return windowId == that.windowId && number == that.number;
+            return paneId == that.paneId && number == that.number;
         }
 
         @Override
         public int hashCode() {
-            return Long.hashCode(windowId) * 31 + number;
+            return Long.hashCode(paneId) * 31 + number;
         }
     }
 
@@ -126,7 +126,7 @@ public final class KeyboardFold {
         float k = Math.max(0f, visibleBottom) / laidHeight;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            placements.add(new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row, p.left, p.top * k,
+            placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left, p.top * k,
                 p.right, p.bottom * k));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
@@ -138,7 +138,7 @@ public final class KeyboardFold {
                                  float viewWidth, float visibleBottom) {
         int shown = -1;
         for (int i = 0; i < layout.placements.size(); i++) {
-            if (layout.placements.get(i).windowId == focused) shown = i;
+            if (layout.placements.get(i).paneId == focused) shown = i;
         }
         if (shown < 0) return null;
         int count = layout.placements.size() - 1;
@@ -148,15 +148,15 @@ public final class KeyboardFold {
         for (int i = 0; i < layout.placements.size(); i++) {
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             if (i == shown) {
-                placements.add(new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row, scroll, 0f,
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, scroll, 0f,
                     scroll + viewWidth, Math.max(0f, visibleBottom)));
                 continue;
             }
             placements.add(p);
             // Hidden where it stands, at its own size: moved nowhere and clipped to nothing.
-            covers.put(p.windowId, new KeyboardRoom.Shown(p.windowId, p.left, p.top, p.right, p.bottom, 0f, 0f,
+            covers.put(p.paneId, new KeyboardRoom.Shown(p.paneId, p.left, p.top, p.right, p.bottom, 0f, 0f,
                 0f, 0f, 0f, 0f));
-            tabs.add(new Tab(p.windowId, i + 1));
+            tabs.add(new Tab(p.paneId, i + 1));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth), covers, tabs);
     }

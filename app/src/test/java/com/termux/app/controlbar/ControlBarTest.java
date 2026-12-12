@@ -13,7 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -37,7 +37,7 @@ public class ControlBarTest {
     private boolean frontTakesKeyboard;
     private List<ControlBarView.PinnedApp> resolvablePins = Collections.emptyList();
     private ControlBar bar;
-    private List<TilingWindow> windows = Collections.emptyList();
+    private List<TilingPane> panes = Collections.emptyList();
     private long focused = -1;
     private boolean fullScreen;
     private final com.termux.app.tiling.TilingStack stack = com.termux.app.tiling.TilingStack.empty(1);
@@ -81,7 +81,7 @@ public class ControlBarTest {
         up.recycle();
     }
 
-    @Test public void mouseModeIsOnlyTheWindowInFronts() {
+    @Test public void mouseModeIsOnlyThePaneInFronts() {
         bar.onTool(ControlBarTool.MOUSE_MODE);
         assertEquals(Collections.singletonList("desktop mouse"), calls);
     }
@@ -95,7 +95,7 @@ public class ControlBarTest {
         assertEquals(Arrays.asList("split", "new terminal", "search"), calls);
     }
 
-    @Test public void theKeyboardGoesToTheWindowInFrontFirstThenTheKeyboardKey() {
+    @Test public void theKeyboardGoesToThePaneInFrontFirstThenTheKeyboardKey() {
         bar.setKeyboardToggle(() -> calls.add("keyboard key"));
         // A shell: the window does not take it, the keyboard key's toggle runs.
         bar.onTool(ControlBarTool.KEYBOARD);
@@ -142,11 +142,11 @@ public class ControlBarTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return front; }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return windows; }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return focused; }
-        @NonNull @Override public ControlBar.WindowActions windowActions() { return new FakeActions(); }
-        @Override public boolean focusWindow(long windowId) { calls.add("focus " + windowId); return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return panes; }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return focused; }
+        @NonNull @Override public ControlBar.PaneActions paneActions() { return new FakeActions(); }
+        @Override public boolean focusPane(long paneId) { calls.add("focus " + paneId); return true; }
         @Override public void split() { calls.add("split"); }
         @Override public void newTerminal() { calls.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { calls.add("desktop keyboard"); return frontTakesKeyboard; }
@@ -155,152 +155,152 @@ public class ControlBarTest {
         @Override public boolean setFrontFullScreen(boolean fullScreen) { return false; }
 
         @Override public void saveFront() { calls.add("save"); }
-        @NonNull @Override public List<com.termux.app.tiling.Bays.Shape> frontBays() { return bays; }
-        @Override public boolean renameFrontBay(long pane, @Nullable String name) { calls.add("name window " + pane + " " + name); return true; }
-        @Override public boolean closeFrontBay(long pane) { calls.add("close window " + pane); return true; }
+        @NonNull @Override public List<com.termux.app.tiling.Windows.Shape> frontWindows() { return windows; }
+        @Override public boolean renameFrontWindow(long pane, @Nullable String name) { calls.add("name window " + pane + " " + name); return true; }
+        @Override public boolean closeFrontWindow(long pane) { calls.add("close window " + pane); return true; }
     }
 
     /** The front's windows (the code's bays); none unless a test sets them. */
-    @NonNull private List<com.termux.app.tiling.Bays.Shape> bays = Collections.emptyList();
+    @NonNull private List<com.termux.app.tiling.Windows.Shape> windows = Collections.emptyList();
 
-    private final class FakeActions implements ControlBar.WindowActions {
-        @Nullable @Override public WindowMenu.Subject menuOf(long windowId) {
-            return WindowMenu.subjectOf(stack, windowId, true);
+    private final class FakeActions implements ControlBar.PaneActions {
+        @Nullable @Override public PaneMenu.Subject menuOf(long paneId) {
+            return PaneMenu.subjectOf(stack, paneId, true);
         }
-        @Override public boolean toggleFloat(long windowId) { calls.add("float " + windowId); return true; }
-        @Override public boolean togglePin(long windowId) { calls.add("pin " + windowId); return true; }
-        @Override public boolean setFullScreen(long windowId, boolean fullScreen) {
-            calls.add((fullScreen ? "full screen " : "leave full screen ") + windowId);
+        @Override public boolean toggleFloat(long paneId) { calls.add("float " + paneId); return true; }
+        @Override public boolean togglePin(long paneId) { calls.add("pin " + paneId); return true; }
+        @Override public boolean setFullScreen(long paneId, boolean fullScreen) {
+            calls.add((fullScreen ? "full screen " : "leave full screen ") + paneId);
             return true;
         }
-        @Override public boolean setMinimised(long windowId, boolean minimised) {
-            calls.add((minimised ? "minimise " : "restore ") + windowId);
+        @Override public boolean setMinimised(long paneId, boolean minimised) {
+            calls.add((minimised ? "minimise " : "restore ") + paneId);
             return true;
         }
-        @Override public boolean toggleMaximised(long windowId) { calls.add("maximise " + windowId); return true; }
-        @Override public boolean showScale(long windowId) { calls.add("scale " + windowId); return true; }
-        @Override public boolean moveTo(long windowId, @NonNull Place place) {
-            calls.add("move " + windowId + " " + place);
+        @Override public boolean toggleMaximised(long paneId) { calls.add("maximise " + paneId); return true; }
+        @Override public boolean showScale(long paneId) { calls.add("scale " + paneId); return true; }
+        @Override public boolean moveTo(long paneId, @NonNull Place place) {
+            calls.add("move " + paneId + " " + place);
             return true;
         }
-        @Override public void close(long windowId) { calls.add("close " + windowId); }
-        @Override public boolean split(long windowId, boolean beside) {
-            calls.add("split " + windowId + (beside ? " beside" : " stacked"));
+        @Override public void close(long paneId) { calls.add("close " + paneId); }
+        @Override public boolean split(long paneId, boolean beside) {
+            calls.add("split " + paneId + (beside ? " beside" : " stacked"));
             return true;
         }
-        @Override public void rename(long windowId) { calls.add("rename " + windowId); }
-        @Override public void cardShown(long windowId, boolean open) {
-            calls.add((open ? "card open " : "card closed ") + windowId);
+        @Override public void rename(long paneId) { calls.add("rename " + paneId); }
+        @Override public void cardShown(long paneId, boolean open) {
+            calls.add((open ? "card open " : "card closed ") + paneId);
         }
-        @Override public boolean reorder(long windowId, long targetId) {
-            calls.add("reorder " + windowId + " " + targetId);
+        @Override public boolean reorder(long paneId, long targetId) {
+            calls.add("reorder " + paneId + " " + targetId);
             return true;
         }
     }
 
     /** Workspace 1 with a shell and a Linux app, the bar's rows read from it. */
-    private long[] twoWindows() {
+    private long[] twoPanes() {
         stack.goTo(Place.workspace(1));
-        long shell = stack.open(com.termux.app.tiling.WindowSpec.shell(null));
-        long app = stack.open(com.termux.app.tiling.WindowSpec.linuxApp("org.example", "App"));
-        windows = stack.workspace(1).windows();
+        long shell = stack.open(com.termux.app.tiling.PaneSpec.shell(null));
+        long app = stack.open(com.termux.app.tiling.PaneSpec.linuxApp("org.example", "App"));
+        panes = stack.workspace(1).panes();
         focused = app;
         bar.onFrontChanged();
         return new long[] {shell, app};
     }
 
-    @Test public void eachCardPartGoesToItsWindowsAction() {
-        long[] w = twoWindows();
-        WindowMenu.Subject menu = WindowMenu.subjectOf(stack, w[1], true);
-        for (WindowMenu.Row row : menu.flat()) bar.onWindowMenuRow(w[1], row);
+    @Test public void eachCardPartGoesToItsPanesAction() {
+        long[] w = twoPanes();
+        PaneMenu.Subject menu = PaneMenu.subjectOf(stack, w[1], true);
+        for (PaneMenu.Row row : menu.flat()) bar.onPaneMenuRow(w[1], row);
         // The fake stack does not change under the calls: each state tile steps from Tiled.
         assertEquals(Arrays.asList("rename 2", "maximise 2", "float 2", "full screen 2",
             "split 2 beside", "split 2 stacked", "minimise 2", "float 2", "pin 2", "scale 2",
             "move 2 Home page 1", "move 2 Workspace 2", "close 2"), calls);
     }
 
-    @Test public void aStateTileTakesTheStepsFromWhereTheWindowStands() {
-        long[] w = twoWindows();
+    @Test public void aStateTileTakesTheStepsFromWhereThePaneStands() {
+        long[] w = twoPanes();
         stack.setFloat(w[1], true);
-        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).states.get(1));
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).states.get(1));
         assertEquals("a Float tiles, then maximises", Arrays.asList("float 2", "maximise 2"), calls);
     }
 
     @Test public void theLitTileDoesNothing() {
-        long[] w = twoWindows();
-        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).states.get(0));
+        long[] w = twoPanes();
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).states.get(0));
         assertEquals(Collections.emptyList(), calls);
     }
 
     /** A window's mark (the code's bay): its hold opens its card and focuses nothing; it is not carried. */
     @Test public void aWindowsMarkIsHeldForItsCardAndOffersRenameAndClose() {
-        long[] w = twoWindows();
-        bays = Collections.singletonList(new com.termux.app.tiling.Bays.Shape(new long[] {w[0], w[1]},
+        long[] w = twoPanes();
+        windows = Collections.singletonList(new com.termux.app.tiling.Windows.Shape(new long[] {w[0], w[1]},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f, w[1]));
         bar.onFrontChanged();
         calls.clear();
         assertFalse("no carry from a window's mark", bar.markCarries(0));
         bar.onMarkHeld(0, new android.graphics.Rect(0, 0, 10, 10));
         assertEquals("the hold focuses nothing", Collections.emptyList(), calls);
-        List<WindowMenu.Row> actions = bar.markActions(0);
-        assertEquals(Arrays.asList(WindowMenu.Action.RENAME, WindowMenu.Action.CLOSE),
+        List<PaneMenu.Row> actions = bar.markActions(0);
+        assertEquals(Arrays.asList(PaneMenu.Action.RENAME, PaneMenu.Action.CLOSE),
             Arrays.asList(actions.get(0).action, actions.get(1).action));
         bar.onMarkAction(0, actions.get(1));
         assertEquals("by its lead pane, not its place in the row", Collections.singletonList("close window " + w[1]), calls);
     }
 
-    @Test public void aHeldMarkFocusesItsWindowFirst() {
-        long[] w = twoWindows();
+    @Test public void aHeldMarkFocusesItsPaneFirst() {
+        long[] w = twoPanes();
         bar.onMarkHeld(0, new android.graphics.Rect(0, 0, 10, 10));
         assertEquals("focus " + w[0], calls.get(0));
     }
 
     @Test public void aHeldMinimisedMarkStaysMinimised() {
-        long[] w = twoWindows();
+        long[] w = twoPanes();
         stack.setMinimised(w[1], true);
-        windows = stack.workspace(1).windows();
+        panes = stack.workspace(1).panes();
         bar.onFrontChanged();
         bar.onMarkHeld(1, new android.graphics.Rect(0, 0, 10, 10));
         assertEquals(Collections.emptyList(), calls);
     }
 
     @Test public void aScreenReadersMarkActionsAreTheMenusFlatRows() {
-        twoWindows();
-        assertEquals(WindowMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
+        twoPanes();
+        assertEquals(PaneMenu.subjectOf(stack, 1, true).flat().size(), bar.markActions(0).size());
         bar.onMarkAction(0, bar.markActions(0).get(0));
         assertEquals(Collections.singletonList("rename 1"), calls);
     }
 
-    @Test public void aCarriedMarkReordersOntoAnotherMarksWindow() {
-        long[] w = twoWindows();
+    @Test public void aCarriedMarkReordersOntoAnotherMarksPane() {
+        long[] w = twoPanes();
         bar.onMarkReorder(1, 0);
         bar.onMarkReorder(1, 1);
         assertEquals(Collections.singletonList("reorder " + w[1] + " " + w[0]), calls);
     }
 
-    @Test public void restoreFromTheMenuGoesToTheWindowAsATapDoes() {
-        long[] w = twoWindows();
+    @Test public void restoreFromTheMenuGoesToThePaneAsATapDoes() {
+        long[] w = twoPanes();
         stack.setMinimised(w[1], true);
-        bar.onWindowMenuRow(w[1], WindowMenu.subjectOf(stack, w[1], true).actions.get(2));
+        bar.onPaneMenuRow(w[1], PaneMenu.subjectOf(stack, w[1], true).actions.get(2));
         assertEquals(Collections.singletonList("focus " + w[1]), calls);
     }
 
     @Test public void aMenuRowFromStaleRowsIsSpentAndTheRowsAreReadAgain() {
-        long[] w = twoWindows();
-        WindowMenu.Subject shown = WindowMenu.subjectOf(stack, w[1], true);
-        WindowMenu.Row move = shown.sendTo.get(1);
+        long[] w = twoPanes();
+        PaneMenu.Subject shown = PaneMenu.subjectOf(stack, w[1], true);
+        PaneMenu.Row move = shown.sendTo.get(1);
         // A Workspace comes under the card's numbers before the tap.
-        stack.moveWindow(w[0], Place.workspace(2));
-        windows = stack.workspace(1).windows();
+        stack.movePane(w[0], Place.workspace(2));
+        panes = stack.workspace(1).panes();
 
         assertEquals(false, bar.chooseFromMenu(w[1], shown, move));
         assertEquals(Collections.emptyList(), calls);
-        assertEquals(true, bar.chooseFromMenu(w[1], WindowMenu.subjectOf(stack, w[1], true),
-            WindowMenu.subjectOf(stack, w[1], true).actions.get(0)));
+        assertEquals(true, bar.chooseFromMenu(w[1], PaneMenu.subjectOf(stack, w[1], true),
+            PaneMenu.subjectOf(stack, w[1], true).actions.get(0)));
     }
 
     @Test public void withoutTheListALiftedMarkMovesNothing() {
-        twoWindows();
+        twoPanes();
         bar.onMarkLifted(5f, 50f);
         bar.onMarkDropped(1, 5f, 50f);
         bar.onMarkDragCancelled();

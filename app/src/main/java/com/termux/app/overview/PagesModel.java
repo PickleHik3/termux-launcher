@@ -28,7 +28,7 @@ public final class PagesModel {
         /** The place in front is this one (for Home, this page when Home is in front). */
         public final boolean front;
         /** A Workspace's windows; 0 for a Home page. */
-        public final int windows;
+        public final int panes;
         /** A Workspace's layout as a small picture; null for none and for Home. */
         @Nullable public final CardFacts.Workspace facts;
         /** The Display place's card (ADR 0055): it stands among the Workspaces and moves like one. */
@@ -36,12 +36,12 @@ public final class PagesModel {
         /** The number a Workspace's card shows; 0 for a Home page and the Display place. */
         public final int shownNumber;
 
-        Item(boolean home, int index, @Nullable String name, boolean front, int windows,
+        Item(boolean home, int index, @Nullable String name, boolean front, int panes,
              @Nullable CardFacts.Workspace facts) {
-            this(home, index, name, front, windows, facts, false, home ? 0 : index);
+            this(home, index, name, front, panes, facts, false, home ? 0 : index);
         }
 
-        Item(boolean home, int index, @Nullable String name, boolean front, int windows,
+        Item(boolean home, int index, @Nullable String name, boolean front, int panes,
              @Nullable CardFacts.Workspace facts, boolean display, int shownNumber) {
             this.display = display;
             this.shownNumber = shownNumber;
@@ -49,7 +49,7 @@ public final class PagesModel {
             this.index = index;
             this.name = name;
             this.front = front;
-            this.windows = windows;
+            this.panes = panes;
             this.facts = facts;
         }
 

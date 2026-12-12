@@ -60,7 +60,7 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void centresTheMiniatureWithTheColumnAtTheWindowsLeftEdge() {
+    public void centresTheMiniatureWithTheColumnAtThePanesLeftEdge() {
         MiniatureGeometry.Pose pose = MiniatureGeometry.pose(phone(), false);
         assertTrue(Math.abs(pose.left - (1080 - pose.right)) <= 1);
         assertEquals(dp(MiniatureGeometry.GAP_DP), pose.columnLeft);
@@ -85,14 +85,14 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void aTallWindowRestsAtTheRestScale() {
+    public void aTallPaneRestsAtTheRestScale() {
         MiniatureGeometry.Room room = new MiniatureGeometry.Room(1600, 3200, 48, 48, 0, 48, 1600, 2400,
             112, 128, 2f);
         assertEquals(MiniatureGeometry.REST_SCALE, MiniatureGeometry.pose(room, false).scale, 0f);
     }
 
     @Test
-    public void shortWindowKeepsControlsReachable() {
+    public void shortPaneKeepsControlsReachable() {
         // A tall window that is short (a narrow split-screen half): at the floor the miniature
         // would leave the card nothing, so it gives way below the floor and the card keeps its
         // least height in both heights.
@@ -111,7 +111,7 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void aWindowTooShortForTheMiniatureHidesItAndKeepsTheControls() {
+    public void aPaneTooShortForTheMiniatureHidesItAndKeepsTheControls() {
         // A split-screen half: no room for a miniature one target tall over the card.
         MiniatureGeometry.Room room = new MiniatureGeometry.Room(700, 800, 0, 0, 0, 0, 700, 800,
             dp(56), dp(64), DENSITY);
@@ -175,7 +175,7 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void aWideWindowLaysTheMiniatureLeftAndTheSheetRightAtOneHeight() {
+    public void aWidePaneLaysTheMiniatureLeftAndTheSheetRightAtOneHeight() {
         MiniatureGeometry.Room room = landscape();
         MiniatureGeometry.Pose rest = MiniatureGeometry.pose(room, false);
         MiniatureGeometry.Pose raised = MiniatureGeometry.pose(room, true);
@@ -199,7 +199,7 @@ public class MiniatureGeometryTest {
     }
 
     @Test
-    public void aTallWindowKeepsItsPortraitNumbersAndAHandle() {
+    public void aTallPaneKeepsItsPortraitNumbersAndAHandle() {
         MiniatureGeometry.Room room = phone();
         MiniatureGeometry.Pose pose = MiniatureGeometry.pose(room, false);
         assertEquals(dp(MiniatureGeometry.GAP_DP), pose.paneLeft);

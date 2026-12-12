@@ -10,7 +10,7 @@ import com.termux.app.look.TerlLookStore;
 import com.termux.app.look.TerlLooks;
 import com.termux.app.look.TerlProperty;
 import com.termux.app.look.TerlSurface;
-import com.termux.app.tiling.desktop.WindowLook;
+import com.termux.app.tiling.desktop.PaneLook;
 
 import org.junit.Test;
 
@@ -31,7 +31,7 @@ public class TerlGlassSpecsTest {
         for (TerlSurface surface : new TerlSurface[] {TerlSurface.WINDOWS, TerlSurface.SHEETS}) {
             TerlGlass.Worn worn = TerlGlass.resolve(surface, looks);
             GlassStack.Spec spec = surface == TerlSurface.WINDOWS
-                ? WindowLook.terlGroundSpec(global, 20f, null, worn.blurDp, worn.opacityPercent,
+                ? PaneLook.terlGroundSpec(global, 20f, null, worn.blurDp, worn.opacityPercent,
                     worn.tintAmountPercent)
                 : TerlGlassSpecs.surface(global, 20f, null, worn);
             assertEquals(40, spec.tintStrengthPercent);

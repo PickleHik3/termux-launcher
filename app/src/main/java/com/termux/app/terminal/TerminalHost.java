@@ -516,13 +516,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * controller, so its own float mark says nothing of the window's.
      */
     @Nullable
-    default Boolean tilingWindowFloats(@NonNull TerminalSession session) { return null; }
+    default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
     /** Whether the Terl desktop switch is on: the tools only it runs are unavailable otherwise. */
     default boolean isTerlDesktopOn() { return false; }
 
     /** Terl's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
-    @Nullable default TerlWindows terlWindows() { return null; }
+    @Nullable default TerlPanes terlPanes() { return null; }
 
     /**
      * A new terminal asked for while Home is in front opens as a Home float on the page in view,

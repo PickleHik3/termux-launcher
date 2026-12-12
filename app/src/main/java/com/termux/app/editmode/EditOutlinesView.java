@@ -172,7 +172,7 @@ final class EditOutlinesView extends View {
             float padX = (chip ? CHIP_PAD_DP : PILL_PAD_X_DP) * d;
             float room = Math.max(0f, outline.box.width() - 2f * EditOutlines.INSIDE_LEFT_DP * d - 2f * padX);
             String shown = ellipsize(outline.label, labelRoom(room, outline.label, getWidth() - 2f * padX,
-                outline.surface == EditOutlines.Surface.WINDOW));
+                outline.surface == EditOutlines.Surface.PANE));
             mShown[i] = shown;
             if (shown.isEmpty()) {
                 mSizes[2 * i] = 0f;
@@ -232,7 +232,7 @@ final class EditOutlinesView extends View {
 
     /** Whether {@code outline}'s line would cover the thing its card edits: a lit window's rim. */
     static boolean hidesItsRim(@NonNull EditOutlines.Outline outline) {
-        return outline.lit && outline.surface == EditOutlines.Surface.WINDOW;
+        return outline.lit && outline.surface == EditOutlines.Surface.PANE;
     }
 
     @Override

@@ -93,7 +93,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
          */
         void moveWallPage(int pageId, int refPageId, boolean after);
         /** The Workspace's window at row place {@code from} moves to place {@code to}. */
-        void moveWindow(int from, int to);
+        void movePane(int from, int to);
         /**
          * What runs in front in {@code card}'s window where the terminal already knows it (a
          * cached reading, never a new one); null for none.
@@ -930,7 +930,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         OverviewDropPolicy.Drop drop = OverviewDropPolicy.drop(mStops, from, gap);
         switch (drop.type) {
             case WINDOW:
-                mHost.moveWindow(drop.from, drop.to);
+                mHost.movePane(drop.from, drop.to);
                 break;
             case PAGE:
                 mHost.moveWallPage(drop.pageId, drop.refPageId, drop.after);

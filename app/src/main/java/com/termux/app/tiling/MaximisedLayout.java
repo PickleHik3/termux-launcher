@@ -19,19 +19,19 @@ public final class MaximisedLayout {
      * when the window is not in it.
      */
     @NonNull
-    public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long windowId,
+    public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
                                                     float scroll, float width, float height) {
         ScrollingLayoutPolicy.Placement found = null;
-        for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.windowId == windowId) found = p;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) if (p.paneId == paneId) found = p;
         if (found == null) return layout;
         return new ScrollingLayoutPolicy.Layout(Collections.singletonList(new ScrollingLayoutPolicy.Placement(
-            windowId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
+            paneId, found.column, 0, scroll, 0f, scroll + width, height)), layout.stripWidth);
     }
 
     /** {@link #fills(ScrollingLayoutPolicy.Layout, long, float, float, float, float)} within half a pixel. */
-    public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long windowId,
+    public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
                                 float scroll, float width, float height) {
-        return fills(layout, windowId, scroll, width, height, 0f);
+        return fills(layout, paneId, scroll, width, height, 0f);
     }
 
     /**
@@ -42,11 +42,11 @@ public final class MaximisedLayout {
      * window gap, so a change no larger than the gaps does not count. False when it is not in
      * {@code layout}.
      */
-    public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long windowId,
+    public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
                                 float scroll, float width, float height, float slack) {
         float within = Math.max(0.5f, slack);
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            if (p.windowId != windowId) continue;
+            if (p.paneId != paneId) continue;
             return Math.abs(p.left - scroll) <= within && Math.abs(p.top) <= within
                 && Math.abs(p.right - (scroll + width)) <= within && Math.abs(p.bottom - height) <= within;
         }

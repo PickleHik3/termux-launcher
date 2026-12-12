@@ -10,7 +10,7 @@ import com.termux.app.journal.EditJournal;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Test;
 
@@ -71,9 +71,9 @@ public class PagesJournalTest {
             ids.remove(index);
             return true;
         }
-        @Override public long newestWindowId() { return 0; }
-        @Override public long freshWindow(int number) { return workspaceKey(number); }
-        @Override public boolean removeFreshWorkspace(int number, long windowId) {
+        @Override public long newestPaneId() { return 0; }
+        @Override public long freshPane(int number) { return workspaceKey(number); }
+        @Override public boolean removeFreshWorkspace(int number, long paneId) {
             if (refuseClose) return false;
             workspaces.remove(number - 1);
             return true;
@@ -226,19 +226,19 @@ public class PagesJournalTest {
         final TilingStack stack = TilingStack.empty(0);
 
         long open(int workspace) {
-            return stack.openIn(Place.workspace(workspace), WindowSpec.shell("/"), false);
+            return stack.openIn(Place.workspace(workspace), PaneSpec.shell("/"), false);
         }
 
         @Override public int workspaceCount() { return stack.movableWorkspaceCount(); }
-        @Override public long newestWindowId() { return stack.newestWindowId(); }
-        @Override public long freshWindow(int number) {
-            return stack.workspace(number) == null || stack.workspace(number).windows().size() != 1 ? 0
-                : stack.workspace(number).windows().get(0).id();
+        @Override public long newestPaneId() { return stack.newestPaneId(); }
+        @Override public long freshPane(int number) {
+            return stack.workspace(number) == null || stack.workspace(number).panes().size() != 1 ? 0
+                : stack.workspace(number).panes().get(0).id();
         }
-        @Override public boolean removeFreshWorkspace(int number, long windowId) {
-            if (freshWindow(number) != windowId) return true;
-            stack.close(windowId);
-            return stack.window(windowId) == null;
+        @Override public boolean removeFreshWorkspace(int number, long paneId) {
+            if (freshPane(number) != paneId) return true;
+            stack.close(paneId);
+            return stack.pane(paneId) == null;
         }
         @Override public long workspaceKey(int number) {
             return stack.workspace(number) == null || stack.workspace(number).isEmpty() ? 0
@@ -445,7 +445,7 @@ public class PagesJournalTest {
         assertFalse(PagesModel.oneRow(StackAxis.BELOW));
     }
 
-    @Test public void undoAddDoesNotCloseReplacementWindow() {
+    @Test public void undoAddDoesNotCloseReplacementPane() {
         StackPages pages = new StackPages();
         pages.open(1);
         pages.open(2);
@@ -455,16 +455,16 @@ public class PagesJournalTest {
         domain.addedWorkspace(3);
         // The user sends another window in and closes the fresh shell.
         long other = pages.open(1);
-        assertTrue(pages.stack.moveWindow(other, Place.workspace(3)));
+        assertTrue(pages.stack.movePane(other, Place.workspace(3)));
         pages.stack.close(fresh);
         assertEquals(Place.workspace(3), pages.stack.placeOf(other));
 
         assertTrue(journal.undo());
 
-        assertNotNull("the window the user moved in survives", pages.stack.window(other));
+        assertNotNull("the window the user moved in survives", pages.stack.pane(other));
     }
 
-    @Test public void undoAddWithLateFirstWindowRemovesWorkspace() {
+    @Test public void undoAddWithLateFirstPaneRemovesWorkspace() {
         StackPages pages = new StackPages();
         pages.open(1);
         pages.open(2);
@@ -476,24 +476,24 @@ public class PagesJournalTest {
 
         assertTrue(journal.undo());
 
-        assertNull("the fresh shell is closed with its Workspace", pages.stack.window(fresh));
+        assertNull("the fresh shell is closed with its Workspace", pages.stack.pane(fresh));
         assertEquals(2, pages.workspaceCount());
     }
 
-    @Test public void undoAddDoesNotCloseAnOlderWindowMovedInBeforeTheShell() {
+    @Test public void undoAddDoesNotCloseAnOlderPaneMovedInBeforeTheShell() {
         StackPages pages = new StackPages();
         pages.open(1);
         long older = pages.open(1);
         pages.open(2);
         PagesJournal domain = new PagesJournal(pages);
         domain.attach(journal);
-        domain.addedWorkspace(3, domain.windowMark());
+        domain.addedWorkspace(3, domain.paneMark());
         // The user moves an existing window into the new Workspace; no shell ever arrives.
-        assertTrue(pages.stack.moveWindow(older, Place.workspace(3)));
+        assertTrue(pages.stack.movePane(older, Place.workspace(3)));
         domain.learn();
 
         assertTrue(journal.undo());
 
-        assertNotNull("the user's window survives", pages.stack.window(older));
+        assertNotNull("the user's window survives", pages.stack.pane(older));
     }
 }

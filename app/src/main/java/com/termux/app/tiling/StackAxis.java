@@ -91,9 +91,9 @@ public enum StackAxis {
      * right from Home to Workspace 1.
      */
     public int stepOf(int direction, int level) {
-        if (sideways() && level <= 0) return direction == Bays.RIGHT ? 1 : 0;
-        if (sideways() && level == 1) return direction == Bays.LEFT ? -1 : direction == Bays.DOWN ? 1 : 0;
-        return direction == Bays.UP ? -1 : direction == Bays.DOWN ? 1 : 0;
+        if (sideways() && level <= 0) return direction == Windows.RIGHT ? 1 : 0;
+        if (sideways() && level == 1) return direction == Windows.LEFT ? -1 : direction == Windows.DOWN ? 1 : 0;
+        return direction == Windows.UP ? -1 : direction == Windows.DOWN ? 1 : 0;
     }
 
     /**

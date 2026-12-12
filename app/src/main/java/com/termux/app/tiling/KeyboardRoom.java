@@ -25,14 +25,14 @@ public final class KeyboardRoom {
     public static final float SLIVER_DP = 44f;
 
     /** A window as laid out with the keyboard down. */
-    public static final class Window {
+    public static final class Pane {
         public final long id;
         public final float left;
         public final float top;
         public final float right;
         public final float bottom;
 
-        public Window(long id, float left, float top, float right, float bottom) {
+        public Pane(long id, float left, float top, float right, float bottom) {
             this.id = id;
             this.left = left;
             this.top = top;
@@ -78,7 +78,7 @@ public final class KeyboardRoom {
             return !Float.isNaN(clipLeft);
         }
 
-        static Shown as(@NonNull Window w) {
+        static Shown as(@NonNull Pane w) {
             return new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, 0f, Float.NaN, Float.NaN, Float.NaN, Float.NaN);
         }
     }
@@ -102,9 +102,9 @@ public final class KeyboardRoom {
      * down) or {@code focused} is not among them.
      */
     @Nullable
-    public static List<Shown> arrange(@NonNull List<Window> windows, long focused, float viewLeft, float viewRight,
+    public static List<Shown> arrange(@NonNull List<Pane> panes, long focused, float viewLeft, float viewRight,
                                       float visibleBottom, float gap, float density) {
-        return arrange(windows, focused, viewLeft, viewRight, visibleBottom, gap, density, false);
+        return arrange(panes, focused, viewLeft, viewRight, visibleBottom, gap, density, false);
     }
 
     /**
@@ -112,11 +112,11 @@ public final class KeyboardRoom {
      * where the titlebar is, standing where its top strip would.
      */
     @Nullable
-    public static List<Shown> arrange(@NonNull List<Window> windows, long focused, float viewLeft, float viewRight,
+    public static List<Shown> arrange(@NonNull List<Pane> panes, long focused, float viewLeft, float viewRight,
                                       float visibleBottom, float gap, float density, boolean barAtBottom) {
-        Window f = null;
+        Pane f = null;
         float lowest = 0f;
-        for (Window w : windows) {
+        for (Pane w : panes) {
             if (w.id == focused) f = w;
             if (w.right > viewLeft + EPS && w.left < viewRight - EPS) lowest = Math.max(lowest, w.bottom);
         }
@@ -125,9 +125,9 @@ public final class KeyboardRoom {
         float sliver = SLIVER_DP * density;
         boolean above = false;
         boolean below = false;
-        Window leftOf = null;
-        Window rightOf = null;
-        for (Window w : windows) {
+        Pane leftOf = null;
+        Pane rightOf = null;
+        for (Pane w : panes) {
             if (w == f || !onView(w, viewLeft, viewRight)) continue;
             if (w.top < f.bottom - EPS && w.bottom > f.top + EPS) {
                 if (w.right <= f.left + EPS) {
@@ -145,8 +145,8 @@ public final class KeyboardRoom {
         float bottom = below ? visibleBottom - strip - gap : visibleBottom;
         float left = leftOf == null ? f.left : Math.max(leftOf.left, viewLeft) + sliver + gap;
         float right = rightOf == null ? f.right : Math.min(rightOf.right, viewRight) - sliver - gap;
-        List<Shown> out = new ArrayList<>(windows.size());
-        for (Window w : windows) {
+        List<Shown> out = new ArrayList<>(panes.size());
+        for (Pane w : panes) {
             if (w == f) {
                 out.add(new Shown(w.id, left, top, right, bottom, 0f, 0f, Float.NaN, Float.NaN, Float.NaN, Float.NaN));
             } else if (!onView(w, viewLeft, viewRight)) {
@@ -200,11 +200,11 @@ public final class KeyboardRoom {
     @Nullable
     public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
                                float viewWidth, float visibleBottom, float gap, float density, boolean barAtBottom) {
-        List<Window> windows = new ArrayList<>(layout.placements.size());
+        List<Pane> panes = new ArrayList<>(layout.placements.size());
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
-            windows.add(new Window(p.windowId, p.left, p.top, p.right, p.bottom));
+            panes.add(new Pane(p.paneId, p.left, p.top, p.right, p.bottom));
         }
-        List<Shown> shown = arrange(windows, focused, scroll, scroll + viewWidth, visibleBottom, gap, density,
+        List<Shown> shown = arrange(panes, focused, scroll, scroll + viewWidth, visibleBottom, gap, density,
             barAtBottom);
         if (shown == null) return null;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
@@ -213,13 +213,13 @@ public final class KeyboardRoom {
             Shown s = shown.get(i);
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             placements.add(s.id == focused
-                ? new ScrollingLayoutPolicy.Placement(p.windowId, p.column, p.row, s.left, s.top, s.right, s.bottom) : p);
+                ? new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, s.left, s.top, s.right, s.bottom) : p);
             if (s.covered()) covers.put(s.id, s);
         }
         return new Covered(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth), covers);
     }
 
-    private static boolean onView(@NonNull Window w, float viewLeft, float viewRight) {
+    private static boolean onView(@NonNull Pane w, float viewLeft, float viewRight) {
         return w.right > viewLeft + EPS && w.left < viewRight - EPS;
     }
 }

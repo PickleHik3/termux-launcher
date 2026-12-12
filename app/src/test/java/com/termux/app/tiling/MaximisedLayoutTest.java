@@ -11,7 +11,7 @@ import java.util.Arrays;
 public class MaximisedLayoutTest {
 
     @Test
-    public void aWindowThatFillsTheRoomGainsNothingFromMaximise() {
+    public void aPaneThatFillsTheRoomGainsNothingFromMaximise() {
         // Window 1 fills a 1080×2000 room scrolled to 1080; window 2 is half of the next column's height.
         ScrollingLayoutPolicy.Layout layout = new ScrollingLayoutPolicy.Layout(Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1, 0, 0, 1080f, 0f, 2160f, 2000f),
@@ -24,7 +24,7 @@ public class MaximisedLayoutTest {
     }
 
     @Test
-    public void onPongAFullWidthWindowFillsAndEveryRealChangeShowsMaximize() {
+    public void onPongAFullWidthPaneFillsAndEveryRealChangeShowsMaximize() {
         // Pong: 1080×2412 at 420dpi (2.625). The room is the screen less the 12dp edge each side,
         // the status bar above and the Workspace's control bar (104dp and its 6dp margins) below;
         // windows keep the 8dp gap between them.
@@ -33,14 +33,14 @@ public class MaximisedLayoutTest {
         float width = 1080f - 2f * edge;
         float height = 2412f - 110f - (104f + 2f * 6f) * d - 2f * edge;
         float gap = 8f * d;
-        Bays.Metrics m = new Bays.Metrics(width, height, gap, d, 0f, 0f);
+        Windows.Metrics m = new Windows.Metrics(width, height, gap, d, 0f, 0f);
         java.util.List<long[]> tiles = new java.util.ArrayList<>();
-        Bays.State state = null;
+        Windows.State state = null;
         for (long id = 1; id <= 4; id++) {
             tiles.add(new long[] {id});
-            state = Bays.sync(tiles, state, id, m);
+            state = Windows.sync(tiles, state, id, m);
         }
-        Bays.Arranged arranged = Bays.arrange(state, m);
+        Windows.Arranged arranged = Windows.arrange(state, m);
         ScrollingLayoutPolicy.Layout layout = arranged.layout();
         float scroll = arranged.scroll;
         // Window 4, alone in the second bay and shown, stands exactly in the room: Maximize stays out.

@@ -28,7 +28,7 @@ public final class NavigationDrop {
     private NavigationDrop() {}
 
     /** No window: a drop into a place with none. */
-    public static final long NO_WINDOW = -1L;
+    public static final long NO_PANE = -1L;
 
     /** The share of a window's half-width and half-height around its middle that is its centre. */
     public static final float CENTRE = 0.4f;
@@ -56,7 +56,7 @@ public final class NavigationDrop {
 
     /** One window where it stands on its page's strip. */
     public static final class Tile {
-        public final long windowId;
+        public final long paneId;
         /** Its bay in the row. */
         public final int column;
         public final float left;
@@ -64,8 +64,8 @@ public final class NavigationDrop {
         public final float right;
         public final float bottom;
 
-        public Tile(long windowId, int column, float left, float top, float right, float bottom) {
-            this.windowId = windowId;
+        public Tile(long paneId, int column, float left, float top, float right, float bottom) {
+            this.paneId = paneId;
             this.column = column;
             this.left = left;
             this.top = top;
@@ -95,7 +95,7 @@ public final class NavigationDrop {
             this.bottom = bottom;
         }
 
-        static final Drop NOTHING = new Drop(Type.NONE, NO_WINDOW, Side.LEFT, 0f, 0f, 0f, 0f);
+        static final Drop NOTHING = new Drop(Type.NONE, NO_PANE, Side.LEFT, 0f, 0f, 0f, 0f);
     }
 
     /**
@@ -143,7 +143,7 @@ public final class NavigationDrop {
             boolean carriedAlone = false;
             for (int c = 0; c < mOrdered.size(); c++) {
                 for (Tile tile : mOrdered.get(c)) {
-                    if (tile.windowId != carried) continue;
+                    if (tile.paneId != carried) continue;
                     carriedColumn = c;
                     carriedAlone = mOrdered.get(c).size() == 1;
                 }
@@ -165,7 +165,7 @@ public final class NavigationDrop {
             float[] span = mSpan;
             long carried = mCarried;
             int n = ordered.size();
-            if (n == 0) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
+            if (n == 0) return new Drop(Type.COLUMN, NO_PANE, Side.LEFT, span[0], span[1], span[2], span[3]);
             // The gaps: before each bay, and after the last.
             for (int slot = 0; slot <= n; slot++) {
                 float from = slot == 0 ? -Float.MAX_VALUE : rightOf(ordered.get(slot - 1)) - catchPx;
@@ -179,15 +179,15 @@ public final class NavigationDrop {
                 // naming it is one that stays there, never the carried one leaving its stack.
                 boolean before = slot == 0;
                 Tile neighbour = staying(before ? ordered.get(0) : ordered.get(slot - 1), carried);
-                return new Drop(Type.COLUMN, neighbour.windowId, before ? Side.LEFT : Side.RIGHT,
+                return new Drop(Type.COLUMN, neighbour.paneId, before ? Side.LEFT : Side.RIGHT,
                     centre - catchPx / 2f, span[1], centre + catchPx / 2f, span[3]);
             }
             // Inside a bay: the window there, else the nearest of its windows. Any side splits its pane.
             int c = 0;
             while (c < n - 1 && x > rightOf(ordered.get(c))) c++;
             Tile target = nearest(ordered.get(c), x, y);
-            if (target.windowId == carried) return Drop.NOTHING;
-            return onWindow(target, x, y);
+            if (target.paneId == carried) return Drop.NOTHING;
+            return onPane(target, x, y);
         }
     }
 
@@ -199,7 +199,7 @@ public final class NavigationDrop {
     @NonNull
     public static Drop pastEnd(@NonNull List<Tile> tiles, long carried, boolean leavesNothing, float catchPx,
                                @NonNull float[] span) {
-        if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_WINDOW, Side.LEFT, span[0], span[1], span[2], span[3]);
+        if (tiles.isEmpty()) return new Drop(Type.COLUMN, NO_PANE, Side.LEFT, span[0], span[1], span[2], span[3]);
         TreeMap<Integer, List<Tile>> columns = new TreeMap<>();
         for (Tile tile : tiles) {
             List<Tile> column = columns.get(tile.column);
@@ -207,22 +207,22 @@ public final class NavigationDrop {
             column.add(tile);
         }
         List<Tile> last = columns.lastEntry().getValue();
-        if (leavesNothing && last.size() == 1 && last.get(0).windowId == carried) return Drop.NOTHING;
+        if (leavesNothing && last.size() == 1 && last.get(0).paneId == carried) return Drop.NOTHING;
         float right = rightOf(last);
-        return new Drop(Type.COLUMN, staying(last, carried).windowId, Side.RIGHT, right - catchPx, span[1], right,
+        return new Drop(Type.COLUMN, staying(last, carried).paneId, Side.RIGHT, right - catchPx, span[1], right,
             span[3]);
     }
 
     /** A bay's left and right edges: its windows' outermost. */
-    private static float leftOf(@NonNull List<Tile> bay) {
+    private static float leftOf(@NonNull List<Tile> window) {
         float left = Float.MAX_VALUE;
-        for (Tile tile : bay) left = Math.min(left, tile.left);
+        for (Tile tile : window) left = Math.min(left, tile.left);
         return left;
     }
 
-    private static float rightOf(@NonNull List<Tile> bay) {
+    private static float rightOf(@NonNull List<Tile> window) {
         float right = -Float.MAX_VALUE;
-        for (Tile tile : bay) right = Math.max(right, tile.right);
+        for (Tile tile : window) right = Math.max(right, tile.right);
         return right;
     }
 
@@ -234,7 +234,7 @@ public final class NavigationDrop {
 
     /** What a drop on {@code target} does: its centre a tab, else the half the finger is in, its edge band lit. */
     @NonNull
-    private static Drop onWindow(@NonNull Tile target, float x, float y) {
+    private static Drop onPane(@NonNull Tile target, float x, float y) {
         float cx = (target.left + target.right) / 2f;
         float cy = (target.top + target.bottom) / 2f;
         float halfW = Math.max(1f, (target.right - target.left) / 2f);
@@ -242,7 +242,7 @@ public final class NavigationDrop {
         float u = (x - cx) / halfW;
         float v = (y - cy) / halfH;
         if (Math.abs(u) < CENTRE && Math.abs(v) < CENTRE) {
-            return new Drop(Type.TAB, target.windowId, Side.LEFT, target.left, target.top, target.right,
+            return new Drop(Type.TAB, target.paneId, Side.LEFT, target.left, target.top, target.right,
                 target.bottom);
         }
         Side side = Math.abs(u) >= Math.abs(v) ? (u < 0f ? Side.LEFT : Side.RIGHT)
@@ -259,13 +259,13 @@ public final class NavigationDrop {
             case TOP: b = t + bandH; break;
             default: t = b - bandH; break;
         }
-        return new Drop(Type.SIDE, target.windowId, side, l, t, r, b);
+        return new Drop(Type.SIDE, target.paneId, side, l, t, r, b);
     }
 
     /** The first of {@code column}'s windows other than {@code carried}; a gap beside a lone carried one is NONE before this. */
     @NonNull
     private static Tile staying(@NonNull List<Tile> column, long carried) {
-        for (Tile tile : column) if (tile.windowId != carried) return tile;
+        for (Tile tile : column) if (tile.paneId != carried) return tile;
         return column.get(0);
     }
 

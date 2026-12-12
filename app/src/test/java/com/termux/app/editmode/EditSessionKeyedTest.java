@@ -61,7 +61,7 @@ public class EditSessionKeyedTest {
     }
 
     @Test
-    public void aChoiceIsOneStepAndRevertPutsEveryWindowSettingBack() {
+    public void aChoiceIsOneStepAndRevertPutsEveryPaneSettingBack() {
         EditSession session = begin();
         session.setKeyedChoice(EditSession.Keyed.RIM_COLOUR, "red");
         session.setKeyedChoice(EditSession.Keyed.EFFECT, "crt");
@@ -123,7 +123,7 @@ public class EditSessionKeyedTest {
     }
 
     @Test
-    public void theWindowsOpacityAndBlurAreTheirOwnWithFollowGlobal() {
+    public void thePanesOpacityAndBlurAreTheirOwnWithFollowGlobal() {
         EditSession session = begin();
         assertFalse(store.holdsOwn(TerlSurface.WINDOWS, TerlProperty.OPACITY));
         session.set(TerlSurface.WINDOWS, TerlProperty.OPACITY, 40);

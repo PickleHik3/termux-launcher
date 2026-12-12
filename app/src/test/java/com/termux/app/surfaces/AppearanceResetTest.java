@@ -281,13 +281,13 @@ public class AppearanceResetTest {
     public void resetsWorkspaceTileLook() {
         TermuxAppSharedPreferences[] prefs = new TermuxAppSharedPreferences[1];
         SharedPreferences store = upgradedAndCustomised(prefs);
-        com.termux.app.tiling.desktop.WindowLookPin.run(store, false);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
         store.edit().putString(TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR, "bottom").commit();
         assertTrue(store.contains(TERMUX_APP.KEY_TERL_WINDOWS_CORNERS));
         assertTrue(store.contains(TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP));
 
         startUp(store, prefs[0], true);
-        com.termux.app.tiling.desktop.WindowLookPin.run(store, false);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
 
         assertEquals(4, prefs[0].getTerlWindowsCornersDp());
         assertEquals(4, prefs[0].getTerlWindowsTileGapDp());

@@ -8,7 +8,7 @@ import org.junit.Test;
 public class TerlShellStartTest {
 
     @Test public void underTerlANewSessionIsAWindowOfTheStack() {
-        assertEquals(TerlShellStart.Start.TERL_WINDOW, TerlShellStart.of(true, true));
+        assertEquals(TerlShellStart.Start.TERL_PANE, TerlShellStart.of(true, true));
     }
 
     @Test public void underTerlAPlainStartStartsNoV1Shell() {

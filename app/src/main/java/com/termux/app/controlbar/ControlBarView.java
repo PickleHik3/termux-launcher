@@ -30,7 +30,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ConcentricCorner;
@@ -45,7 +45,7 @@ import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -223,7 +223,7 @@ public final class ControlBarView extends View {
         }
 
         /** A tap on a folded window's tab (#487): that window swaps in. */
-        default void onFoldTab(long windowId) {
+        default void onFoldTab(long paneId) {
         }
 
         /**
@@ -292,12 +292,12 @@ public final class ControlBarView extends View {
 
         /** What a screen reader offers on mark {@code index}: its window's menu, lists flattened. */
         @NonNull
-        default List<WindowMenu.Row> markActions(int index) {
+        default List<PaneMenu.Row> markActions(int index) {
             return Collections.emptyList();
         }
 
         /** A screen reader ran {@code row} of mark {@code index}'s window menu. */
-        default void onMarkAction(int index, @NonNull WindowMenu.Row row) {
+        default void onMarkAction(int index, @NonNull PaneMenu.Row row) {
         }
 
         /**
@@ -305,12 +305,12 @@ public final class ControlBarView extends View {
          * the tile order as a mark's drag, swaps and sizes as the gap handles; each only where it acts.
          */
         @NonNull
-        default List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+        default List<com.termux.app.tiling.desktop.PaneMove> markMoves(int index) {
             return Collections.emptyList();
         }
 
         /** A screen reader ran {@code move} on mark {@code index}'s window; true when it acted. */
-        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.PaneMove move) {
             return false;
         }
 
@@ -319,7 +319,7 @@ public final class ControlBarView extends View {
          * "Moved to Workspace 2"); null to say nothing, as for a row that asks first or opens something.
          */
         @Nullable
-        default String markActionDone(int index, @NonNull WindowMenu.Row row) {
+        default String markActionDone(int index, @NonNull PaneMenu.Row row) {
             return null;
         }
 
@@ -544,7 +544,7 @@ public final class ControlBarView extends View {
     private boolean mDownOnSearch;
     private float mDownRawX;
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons = new EnumMap<>(ControlBarTool.class);
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons = new EnumMap<>(WindowKind.class);
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons = new EnumMap<>(PaneKind.class);
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
     private boolean mReadingShown = true;
@@ -854,10 +854,10 @@ public final class ControlBarView extends View {
             if (glyph != 0) mToolIcons.put(tool, icon(glyph));
         }
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
-        mKindIcons.put(WindowKind.SHELL, icon(R.drawable.ic_ms_terminal));
-        mKindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
-        mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
-        mKindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
+        mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
+        mKindIcons.put(PaneKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
+        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
@@ -870,9 +870,9 @@ public final class ControlBarView extends View {
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
-            @Override public void onTab(long windowId) {
+            @Override public void onTab(long paneId) {
                 if (mEditTap != null) mEditTap.run();
-                else mListener.onFoldTab(windowId);
+                else mListener.onFoldTab(paneId);
             }
 
             @Override public void onMore() {
@@ -6113,7 +6113,7 @@ public final class ControlBarView extends View {
         text.setTextAlign(align);
         text.setTextSize(size);
         text.setColor(colour);
-        if (WindowMarkLook.draws(mMarksMoreState)) {
+        if (PaneMarkLook.draws(mMarksMoreState)) {
             float side = Math.min(mMarksMore.width(), mMarksMore.height());
             float half = Math.max(0f, side / 2f - dp(PageSegments.TRACK_PAD_DP));
             mMarksMoreDisc.set(mMarksMore.centerX() - half, mMarksMore.centerY() - half,
@@ -6415,7 +6415,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    private static int kindLabel(@NonNull WindowKind kind) {
+    private static int kindLabel(@NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP: return R.string.control_bar_kind_linux_app;
             case DISPLAY: return R.string.control_bar_kind_display;
@@ -6554,13 +6554,13 @@ public final class ControlBarView extends View {
                     node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                         getContext().getString(R.string.control_bar_tool_window_menu)));
-                    List<WindowMenu.Row> actions = mListener.markActions(id);
+                    List<PaneMenu.Row> actions = mListener.markActions(id);
                     for (int i = 0; i < actions.size(); i++) {
                         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                            MARK_ACTION_BASE + i, WindowMenuView.label(getContext(), actions.get(i), true)));
+                            MARK_ACTION_BASE + i, PaneMenuView.label(getContext(), actions.get(i), true)));
                     }
                     // The moves a drag makes, for a screen reader or Switch Access.
-                    List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                    List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
                     for (int i = 0; i < moves.size() && i < MOVE_ACTION_MAX; i++) {
                         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                             MOVE_ACTION_BASE + i, moves.get(i).label(getResources())));
@@ -6618,10 +6618,10 @@ public final class ControlBarView extends View {
                 return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
             }
             if (mark && action >= MARK_ACTION_BASE && action < MARK_ACTION_BASE + MARK_ACTION_MAX) {
-                List<WindowMenu.Row> actions = mListener.markActions(id);
+                List<PaneMenu.Row> actions = mListener.markActions(id);
                 int index = action - MARK_ACTION_BASE;
                 if (index >= actions.size()) return false;
-                WindowMenu.Row row = actions.get(index);
+                PaneMenu.Row row = actions.get(index);
                 // Read before it runs: the row speaks of the window as it stood.
                 String done = mListener.markActionDone(id, row);
                 mListener.onMarkAction(id, row);
@@ -6629,7 +6629,7 @@ public final class ControlBarView extends View {
                 return true;
             }
             if (mark && action >= MOVE_ACTION_BASE && action < MOVE_ACTION_BASE + MOVE_ACTION_MAX) {
-                List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
                 int index = action - MOVE_ACTION_BASE;
                 if (index >= moves.size() || !mListener.onMarkMove(id, moves.get(index))) return false;
                 announce(moves.get(index).done(getResources()));

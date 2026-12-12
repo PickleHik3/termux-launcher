@@ -24,10 +24,10 @@ public final class PushedEdge {
      * {@code bayRight} (any one coordinate space, px): {@link #LEFT} when part of it lies left of
      * the bay, {@link #RIGHT} when part lies right of it, both for a window wider than its bay.
      */
-    public static int sides(float left, float right, float bayLeft, float bayRight) {
+    public static int sides(float left, float right, float windowLeft, float windowRight) {
         int out = NONE;
-        if (bayLeft - left > EPS) out |= LEFT;
-        if (right - bayRight > EPS) out |= RIGHT;
+        if (windowLeft - left > EPS) out |= LEFT;
+        if (right - windowRight > EPS) out |= RIGHT;
         return out;
     }
 

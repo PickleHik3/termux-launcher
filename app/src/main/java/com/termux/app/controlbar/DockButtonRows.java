@@ -15,7 +15,7 @@ import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.StatusItems;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -238,10 +238,10 @@ public final class DockButtonRows {
     @NonNull
     public static DockLayoutKind kindOf(@NonNull ControlBarFront front) {
         if (front.home) return DockLayoutKind.HOME;
-        WindowKind kind = null;
-        for (ControlBarFront.Window window : front.windows) if (window.id == front.focusedId) kind = window.kind;
-        if (kind == null && !front.windows.isEmpty()) kind = front.windows.get(0).kind;
-        return DockLayoutKind.of(false, kind == WindowKind.LINUX_APP || kind == WindowKind.DISPLAY);
+        PaneKind kind = null;
+        for (ControlBarFront.Pane pane : front.panes) if (pane.id == front.focusedId) kind = pane.kind;
+        if (kind == null && !front.panes.isEmpty()) kind = front.panes.get(0).kind;
+        return DockLayoutKind.of(false, kind == PaneKind.LINUX_APP || kind == PaneKind.DISPLAY);
     }
 
     /**
@@ -252,8 +252,8 @@ public final class DockButtonRows {
      */
     public static boolean keysHaveTarget(@NonNull ControlBarFront front, boolean homeFloatFocused) {
         if (front.home) return homeFloatFocused;
-        for (ControlBarFront.Window window : front.windows) {
-            if (window.id == front.focusedId) return !window.minimised;
+        for (ControlBarFront.Pane pane : front.panes) {
+            if (pane.id == front.focusedId) return !pane.minimised;
         }
         return false;
     }

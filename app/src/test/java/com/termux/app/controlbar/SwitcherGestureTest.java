@@ -23,10 +23,10 @@ public class SwitcherGestureTest {
     }
 
     @Test
-    public void opensOnThePlaceItWasOpenedFromWithItsFocusedWindow() {
+    public void opensOnThePlaceItWasOpenedFromWithItsFocusedPane() {
         SwitcherGesture g = opened(1);
         assertEquals(1, g.place());
-        assertEquals(1, g.window());
+        assertEquals(1, g.pane());
         assertFalse(g.moved());
     }
 
@@ -49,7 +49,7 @@ public class SwitcherGestureTest {
     public void sidewaysDoesNothingBeforeAVerticalStep() {
         SwitcherGesture g = opened(1);
         assertFalse(g.move(500f + 100f, 1000f));
-        assertEquals(1, g.window());
+        assertEquals(1, g.pane());
         assertFalse(g.unlocked());
         assertFalse(g.moved());
     }
@@ -59,28 +59,28 @@ public class SwitcherGestureTest {
         SwitcherGesture g = opened(2);
         assertTrue(g.move(510f, 1000f - 40f));
         assertEquals(1, g.place());
-        assertEquals("reset to the place's focused window", 1, g.window());
+        assertEquals("reset to the place's focused window", 1, g.pane());
         assertTrue(g.unlocked());
         assertFalse("under a step sideways from where it unlocked", g.move(510f + 31f, 1000f - 40f));
         assertTrue(g.move(510f + 32f, 1000f - 40f));
-        assertEquals(2, g.window());
+        assertEquals(2, g.pane());
         assertFalse("clamped at the row's end", g.move(510f + 96f, 1000f - 40f));
         assertTrue(g.move(510f - 32f, 1000f - 40f));
-        assertEquals(0, g.window());
+        assertEquals(0, g.pane());
     }
 
     @Test
-    public void aLaterVerticalStepResetsTheWindow() {
+    public void aLaterVerticalStepResetsThePane() {
         SwitcherGesture g = opened(2);
         g.move(500f, 1000f - 40f);
         g.move(500f + 40f, 1000f - 40f);
-        assertEquals(2, g.window());
+        assertEquals(2, g.pane());
         g.move(540f, 1000f - 72f);
         assertEquals(0, g.place());
-        assertEquals("Home has no windows", -1, g.window());
+        assertEquals("Home has no windows", -1, g.pane());
         g.move(540f, 1000f - 40f);
         assertEquals(1, g.place());
-        assertEquals(1, g.window());
+        assertEquals(1, g.pane());
     }
 
     @Test
@@ -90,7 +90,7 @@ public class SwitcherGestureTest {
         SwitcherGesture g = new SwitcherGesture(STEP, new int[] {3}, new int[] {0}, 0);
         g.begin(0f, 0f, true);
         assertTrue(g.move(32f, 0f));
-        assertEquals(1, g.window());
+        assertEquals(1, g.pane());
     }
 
     @Test

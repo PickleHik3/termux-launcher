@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Test;
 
@@ -87,7 +87,7 @@ public class WorkspaceCapsuleTest {
     }
 
     @Test
-    public void hiddenWindowsReadAsPlusNAfterThePips() {
+    public void hiddenPanesReadAsPlusNAfterThePips() {
         float more = 16f;
         WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers(1), 0, 4, CELL, GAP, more, 0f, PAD, MIN, INSET, 1000f);
         assertEquals(plan.pipsStart + plan.pipsRoom, plan.moreStart, EPS);
@@ -182,10 +182,10 @@ public class WorkspaceCapsuleTest {
 
     // ---- the rows the capsule reads
 
-    private static List<ControlBarFront.Window> windows(int count, int markedAt, WindowStateMark mark) {
-        List<ControlBarFront.Window> out = new ArrayList<>();
+    private static List<ControlBarFront.Pane> panes(int count, int markedAt, WindowStateMark mark) {
+        List<ControlBarFront.Pane> out = new ArrayList<>();
         for (int i = 1; i <= count; i++) {
-            out.add(new ControlBarFront.Window(i, WindowKind.SHELL, null, false,
+            out.add(new ControlBarFront.Pane(i, PaneKind.SHELL, null, false,
                 i == markedAt ? mark : WindowStateMark.NONE));
         }
         return out;
@@ -193,8 +193,8 @@ public class WorkspaceCapsuleTest {
 
     @Test
     public void aWorkspaceOfSixShowsFourPipsAndCountsTwo() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(6, -1, WindowStateMark.NONE), 1));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(6, -1, WindowStateMark.NONE), 1));
         assertEquals(0, rows.pipFirst);
         assertEquals(4, rows.pipCount);
         assertEquals(2, rows.hiddenPips);
@@ -204,19 +204,19 @@ public class WorkspaceCapsuleTest {
 
     @Test
     public void focusPastTheFourthSlidesThePips() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(6, -1, WindowStateMark.NONE), 6));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(6, -1, WindowStateMark.NONE), 6));
         assertEquals(2, rows.pipFirst);
         assertEquals(4, rows.pipCount);
     }
 
     @Test
-    public void aHiddenWindowsStateShowsOnPlusN() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(6, 6, WindowStateMark.ATTENTION), 1));
+    public void aHiddenPanesStateShowsOnPlusN() {
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(6, 6, WindowStateMark.ATTENTION), 1));
         assertEquals(WindowStateMark.ATTENTION, rows.hiddenState);
-        ControlBarRows shown = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(6, 2, WindowStateMark.ATTENTION), 1));
+        ControlBarRows shown = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(6, 2, WindowStateMark.ATTENTION), 1));
         assertEquals(WindowStateMark.NONE, shown.hiddenState);
     }
 
@@ -226,12 +226,12 @@ public class WorkspaceCapsuleTest {
             new ControlBarFront.Workspace(1, WindowStateMark.NONE),
             new ControlBarFront.Workspace(2, WindowStateMark.FINISHED),
             new ControlBarFront.Workspace(3, WindowStateMark.NONE));
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
-            windows(1, -1, WindowStateMark.NONE), 1).withWorkspaces(all));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(3, PaneKind.SHELL,
+            panes(1, -1, WindowStateMark.NONE), 1).withWorkspaces(all));
         assertEquals(all, rows.workspaces);
         assertEquals(2, rows.frontWorkspaceIndex());
-        assertFalse(rows.equals(ControlBarRows.of(ControlBarFront.workspace(3, WindowKind.SHELL,
-            windows(1, -1, WindowStateMark.NONE), 1))));
+        assertFalse(rows.equals(ControlBarRows.of(ControlBarFront.workspace(3, PaneKind.SHELL,
+            panes(1, -1, WindowStateMark.NONE), 1))));
     }
 
     @Test
@@ -247,17 +247,17 @@ public class WorkspaceCapsuleTest {
 
     @Test
     public void foldedTabsNeverReplaceTheBarOnARailOrARow() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(3, -1, WindowStateMark.NONE), 1).withFoldTabs(Arrays.asList(
-                new ControlBarFront.FoldTab(2, 2, WindowKind.SHELL, "~", WindowStateMark.NONE),
-                new ControlBarFront.FoldTab(3, 3, WindowKind.SHELL, "~", WindowStateMark.NONE))));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(3, -1, WindowStateMark.NONE), 1).withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, "~", WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(3, 3, PaneKind.SHELL, "~", WindowStateMark.NONE))));
         assertTrue(rows.folded());
     }
 
     @Test
     public void keyboardDownTheBarReturns() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, WindowKind.SHELL,
-            windows(3, -1, WindowStateMark.NONE), 1));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            panes(3, -1, WindowStateMark.NONE), 1));
         assertFalse(rows.folded());
     }
 }

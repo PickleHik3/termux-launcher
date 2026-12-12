@@ -20,7 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -43,7 +43,7 @@ public class ControlBarFullScreenTest {
     private boolean fullScreen;
     private int leaveCalls;
     private boolean surface;
-    private List<TilingWindow> frontWindows = Collections.emptyList();
+    private List<TilingPane> frontPanes = Collections.emptyList();
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
 
@@ -101,7 +101,7 @@ public class ControlBarFullScreenTest {
         assertEquals(FullScreenBar.Mode.HIDDEN_HANDLE, bar.fullScreenMode());
     }
 
-    @Test public void aSlideUpOnTheHandleRaisesTheBarOverTheWindow() {
+    @Test public void aSlideUpOnTheHandleRaisesTheBarOverThePane() {
         enterFullScreen();
         View handle = bar.handleView();
         handle.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
@@ -265,7 +265,7 @@ public class ControlBarFullScreenTest {
 
     @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
         // The menu opens on a Workspace that holds a window.
-        frontWindows = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).windows();
+        frontPanes = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).panes();
         enterFullScreen();
         raiseByHandle();
         bar.onPlaceHeld();
@@ -459,7 +459,7 @@ public class ControlBarFullScreenTest {
     }
 
     /** Pong 12-10: the top bar stays while typing, and the windows' room under it stays put. */
-    @Test public void theTopBarAndTheWindowsRoomUnderItStayWhileTyping() {
+    @Test public void theTopBarAndThePanesRoomUnderItStayWhileTyping() {
         // Status at the top, as it ships.
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
         bar.attachTopBar(new android.widget.FrameLayout(activity));
@@ -511,10 +511,10 @@ public class ControlBarFullScreenTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return Place.workspace(1); }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return frontWindows; }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }

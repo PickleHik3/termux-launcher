@@ -7,7 +7,7 @@ import android.view.animation.PathInterpolator;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 
 import java.util.ArrayList;
@@ -44,19 +44,19 @@ final class LandingSlide {
     private final long mCarried;
     @NonNull private final Host mHost;
 
-    @NonNull private final List<TilingDesktopView.WindowFrame> mFrames = new ArrayList<>();
+    @NonNull private final List<TilingDesktopView.PaneFrame> mFrames = new ArrayList<>();
     /** The placement each frame takes at the end; null for a frame laid out at its place already. */
     @NonNull private final List<ScrollingLayoutPolicy.Placement> mTargets = new ArrayList<>();
     /** Per frame: from and to (left, top, width, height) and where it is laid out (left, top). */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
     /** The bays the page was given while the slide ran; applied when it ends. */
-    @Nullable private List<Bays.Box> mBoxes;
-    @Nullable private Map<Long, Integer> mBayOf;
-    @Nullable private List<Bays.Edge> mEdges;
+    @Nullable private List<Windows.Box> mBoxes;
+    @Nullable private Map<Long, Integer> mWindowOf;
+    @Nullable private List<Windows.Edge> mEdges;
     @Nullable private ValueAnimator mAnimator;
     /** The carried window's frame among {@link #mFrames}, once a render placed it. */
-    @Nullable private TilingDesktopView.WindowFrame mCarriedFrame;
+    @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
     /** The backstop's callback, kept so a normal end can take it off the page. */
     @NonNull private final Runnable mBackstop = this::finish;
     private boolean mStarted;
@@ -78,7 +78,7 @@ final class LandingSlide {
     }
 
     /** Whether {@code frame} slides. */
-    boolean holds(@NonNull TilingDesktopView.WindowFrame frame) {
+    boolean holds(@NonNull TilingDesktopView.PaneFrame frame) {
         return mFrames.contains(frame);
     }
 
@@ -87,7 +87,7 @@ final class LandingSlide {
      * frame is new, which stands at its place at once. A frame that keeps its place, or a new one
      * that is not the carried window, is placed as usual.
      */
-    void take(@NonNull TilingDesktopView.WindowFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
+    void take(@NonNull TilingDesktopView.PaneFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
               boolean created) {
         int at = mFrames.indexOf(frame);
         if (at >= 0) {
@@ -131,19 +131,19 @@ final class LandingSlide {
         mTargets.add(created ? null : target);
         mRects.add(r);
         prepare(frame, r);
-        frame.setBayBox(null);
+        frame.setWindowBox(null);
         step(frame, r, 0f);
     }
 
     /** The most {@code frame}'s box grows past its laid-out bounds on the way: how far its glass records. */
-    private static void prepare(@NonNull TilingDesktopView.WindowFrame frame, @NonNull float[] r) {
+    private static void prepare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r) {
         ViewGroup.LayoutParams lp = frame.getLayoutParams();
         float reach = Math.max(Math.max(r[2], r[6]) - lp.width, Math.max(r[3], r[7]) - lp.height);
         frame.prepareDragBox(Math.round(Math.max(0f, reach)));
     }
 
     /** {@code frame} is taken over by something that moves it itself (a keyboard cover): it stands at its end at once. */
-    void release(@NonNull TilingDesktopView.WindowFrame frame) {
+    void release(@NonNull TilingDesktopView.PaneFrame frame) {
         int at = mFrames.indexOf(frame);
         if (at < 0) return;
         ScrollingLayoutPolicy.Placement target = mTargets.get(at);
@@ -156,9 +156,9 @@ final class LandingSlide {
     }
 
     /** The page's bays as the render set them; held back so a frame on its way is not cut by its new bay. */
-    void holdBays(@NonNull List<Bays.Box> boxes, @NonNull Map<Long, Integer> bayOf, @NonNull List<Bays.Edge> edges) {
+    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf, @NonNull List<Windows.Edge> edges) {
         mBoxes = boxes;
-        mBayOf = bayOf;
+        mWindowOf = windowOf;
         mEdges = edges;
     }
 
@@ -174,7 +174,7 @@ final class LandingSlide {
             finish();
             return;
         }
-        TilingDesktopView.WindowFrame carried = mCarriedFrame;
+        TilingDesktopView.PaneFrame carried = mCarriedFrame;
         int at = carried == null ? -1 : mFrames.indexOf(carried);
         if (pill != null && at >= 0) {
             float[] r = mRects.get(at);
@@ -218,16 +218,16 @@ final class LandingSlide {
             slide.cancel();
         }
         for (int i = 0; i < mFrames.size(); i++) {
-            TilingDesktopView.WindowFrame frame = mFrames.get(i);
+            TilingDesktopView.PaneFrame frame = mFrames.get(i);
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
             if (target != null) frame.place(target);
             else frame.clearDragBox();
         }
         page.setHandlesShown(true);
-        List<Bays.Box> boxes = mBoxes;
-        Map<Long, Integer> bayOf = mBayOf;
-        List<Bays.Edge> edges = mEdges;
-        if (boxes != null && bayOf != null && edges != null) page.setBays(boxes, bayOf, edges);
+        List<Windows.Box> boxes = mBoxes;
+        Map<Long, Integer> windowOf = mWindowOf;
+        List<Windows.Edge> edges = mEdges;
+        if (boxes != null && windowOf != null && edges != null) page.setWindows(boxes, windowOf, edges);
         mHost.slideEnded(this);
     }
 
@@ -250,7 +250,7 @@ final class LandingSlide {
         return mFrames.size();
     }
 
-    private static void step(@NonNull TilingDesktopView.WindowFrame frame, @NonNull float[] r, float t) {
+    private static void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         float left = r[0] + (r[4] - r[0]) * t;
         float top = r[1] + (r[5] - r[1]) * t;
         float width = r[2] + (r[6] - r[2]) * t;

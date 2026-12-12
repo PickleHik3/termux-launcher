@@ -156,10 +156,10 @@ public final class RowSwipePolicy {
      * ({@code bayLefts}, the bays' left edges in strip coordinates, ascending, from the bay boxes
      * settling uses, never a tile's own edge), clamped to {@code 0..maxScroll}; the rest itself when none.
      */
-    public static float lowBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+    public static float lowBound(float restScroll, @NonNull float[] windowLefts, float maxScroll) {
         float best = restScroll;
         boolean found = false;
-        for (float left : bayLefts) {
+        for (float left : windowLefts) {
             if (left < restScroll - 1f && (!found || left > best)) {
                 best = left;
                 found = true;
@@ -169,10 +169,10 @@ public final class RowSwipePolicy {
     }
 
     /** The most scroll the drag shows: the nearest bay right of {@code restScroll}, as {@link #lowBound}. */
-    public static float highBound(float restScroll, @NonNull float[] bayLefts, float maxScroll) {
+    public static float highBound(float restScroll, @NonNull float[] windowLefts, float maxScroll) {
         float best = restScroll;
         boolean found = false;
-        for (float left : bayLefts) {
+        for (float left : windowLefts) {
             if (left > restScroll + 1f && (!found || left < best)) {
                 best = left;
                 found = true;

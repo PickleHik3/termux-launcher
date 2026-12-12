@@ -107,7 +107,7 @@ public class EditSessionBarTest {
     }
 
     @Test
-    public void theHistorySurvivesARebuildOfTheWindow() {
+    public void theHistorySurvivesARebuildOfThePane() {
         EditSession session = begin();
         session.setBarReading(false);
         session.setBarRailSide(EditSession.Bar.RAIL_LEFT);

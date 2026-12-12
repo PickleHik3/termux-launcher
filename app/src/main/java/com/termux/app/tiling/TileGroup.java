@@ -31,20 +31,20 @@ public final class TileGroup {
         }
     }
 
-    final List<TilingWindow> windows = new ArrayList<>();
+    final List<TilingPane> panes = new ArrayList<>();
     @NonNull Mode mode = Mode.STACK;
     int active;
 
-    TileGroup(@NonNull TilingWindow first) {
-        windows.add(first);
+    TileGroup(@NonNull TilingPane first) {
+        panes.add(first);
     }
 
     TileGroup() {
     }
 
     @NonNull
-    public List<TilingWindow> windows() {
-        return Collections.unmodifiableList(windows);
+    public List<TilingPane> panes() {
+        return Collections.unmodifiableList(panes);
     }
 
     @NonNull
@@ -53,7 +53,7 @@ public final class TileGroup {
     }
 
     @NonNull
-    public TilingWindow active() {
-        return windows.get(Math.max(0, Math.min(active, windows.size() - 1)));
+    public TilingPane active() {
+        return panes.get(Math.max(0, Math.min(active, panes.size() - 1)));
     }
 }

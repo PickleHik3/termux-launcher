@@ -200,21 +200,21 @@ public final class OverviewDropPolicy {
         }
 
         @NonNull public final Type type;
-        public final long windowId;
+        public final long paneId;
         /** Where a move goes; null for the other types. */
         @Nullable public final Place place;
         /** The window a tab joins; {@link TilingStack#NO_WINDOW} for the other types. */
         public final long targetId;
 
-        private StackDrop(@NonNull Type type, long windowId, @Nullable Place place, long targetId) {
+        private StackDrop(@NonNull Type type, long paneId, @Nullable Place place, long targetId) {
             this.type = type;
-            this.windowId = windowId;
+            this.paneId = paneId;
             this.place = place;
             this.targetId = targetId;
         }
 
-        static final StackDrop NOTHING = new StackDrop(Type.NONE, TilingStack.NO_WINDOW, null,
-            TilingStack.NO_WINDOW);
+        static final StackDrop NOTHING = new StackDrop(Type.NONE, TilingStack.NO_PANE, null,
+            TilingStack.NO_PANE);
     }
 
     /**
@@ -239,7 +239,7 @@ public final class OverviewDropPolicy {
         if (target == null) return moveTo(model, held, from, row);
         int targetRow = model.rowOf(onCard);
         if (target.floating) return moveTo(model, held, from, targetRow);
-        if (!model.rows().get(targetRow).takesWindows) return StackDrop.NOTHING;
+        if (!model.rows().get(targetRow).takesPanes) return StackDrop.NOTHING;
         StackOverviewModel.Card heldCard = model.card(held);
         boolean sameTabs = targetRow == from && heldCard != null && heldCard.group >= 0
             && heldCard.group == target.group && target.tabs;
@@ -255,7 +255,7 @@ public final class OverviewDropPolicy {
     public static StackDrop windowDrop(@NonNull StackOverviewModel model, long pane, int row) {
         int from = model.rowOf(pane);
         StackOverviewModel.Card card = model.card(pane);
-        if (from < 0 || card == null || card.bay == null) return StackDrop.NOTHING;
+        if (from < 0 || card == null || card.window == null) return StackDrop.NOTHING;
         if (row >= 0 && row < model.rows().size() && model.rows().get(row).place.isHome()) return StackDrop.NOTHING;
         return moveTo(model, pane, from, row);
     }
@@ -265,8 +265,8 @@ public final class OverviewDropPolicy {
     private static StackDrop moveTo(@NonNull StackOverviewModel model, long held, int from, int to) {
         if (to < 0 || to >= model.rows().size() || to == from) return StackDrop.NOTHING;
         StackOverviewModel.Row row = model.rows().get(to);
-        if (!row.takesWindows) return StackDrop.NOTHING;
-        return new StackDrop(StackDrop.Type.MOVE, held, row.place, TilingStack.NO_WINDOW);
+        if (!row.takesPanes) return StackDrop.NOTHING;
+        return new StackDrop(StackDrop.Type.MOVE, held, row.place, TilingStack.NO_PANE);
     }
 
     /**

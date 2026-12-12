@@ -67,7 +67,7 @@ public class NavigationGestureTest {
     }
 
     @Test
-    public void aLongPressOffAnyWindowPicksNothingUp() {
+    public void aLongPressOffAnyPanePicksNothingUp() {
         NavigationGesture g = gesture();
         g.down(100f, 100f, 0L);
         assertFalse(g.longPress(LONG_PRESS, false));
@@ -86,7 +86,7 @@ public class NavigationGestureTest {
     }
 
     @Test
-    public void aCarriedWindowNeverPans() {
+    public void aCarriedPaneNeverPans() {
         NavigationGesture g = gesture();
         g.down(100f, 100f, 0L);
         g.longPress(LONG_PRESS, true);
@@ -96,7 +96,7 @@ public class NavigationGestureTest {
     }
 
     @Test
-    public void aCancelSettlesAPanAndPutsACarriedWindowBack() {
+    public void aCancelSettlesAPanAndPutsACarriedPaneBack() {
         NavigationGesture pan = gesture();
         pan.down(0f, 0f, 0L);
         pan.move(0f, 50f, 10L);

@@ -85,7 +85,7 @@ public class BoardPoseTest {
     }
 
     @Test
-    public void aWideWindowStandsTheBoardBesideTheShelf() {
+    public void aWidePaneStandsTheBoardBesideTheShelf() {
         MiniatureGeometry.Room wide = new MiniatureGeometry.Room(2400, 1080, 63, 0, 0, 63, 2400, 1017,
             dp(56), dp(64), DENSITY);
         MiniatureGeometry.Pose pose = MiniatureGeometry.board(wide, 0, 700, 2400, 1017, HEAD);

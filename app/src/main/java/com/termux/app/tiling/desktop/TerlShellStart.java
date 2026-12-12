@@ -16,7 +16,7 @@ public final class TerlShellStart {
         /** v1's shell: a new session, or the autosaved arrangement rebuilt. */
         V1,
         /** A terminal window of the stack, gone to. */
-        TERL_WINDOW,
+        TERL_PANE,
         /** Nothing: the stack's windows start their own shells. */
         NOTHING
     }
@@ -29,6 +29,6 @@ public final class TerlShellStart {
      */
     public static Start of(boolean terl, boolean asksForSession) {
         if (!terl) return Start.V1;
-        return asksForSession ? Start.TERL_WINDOW : Start.NOTHING;
+        return asksForSession ? Start.TERL_PANE : Start.NOTHING;
     }
 }

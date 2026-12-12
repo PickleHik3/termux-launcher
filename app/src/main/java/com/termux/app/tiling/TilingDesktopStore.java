@@ -134,7 +134,7 @@ public final class TilingDesktopStore {
             JSONObject stackJson = json.optJSONObject("stack");
             if (stackJson == null) return null;
             TilingStack stack = TilingStack.fromJson(stackJson);
-            dropAssistantWindows(stack);
+            dropAssistantPanes(stack);
             Map<Long, String> shells = new HashMap<>();
             JSONObject handles = json.optJSONObject("shells");
             if (handles != null) {
@@ -147,8 +147,8 @@ public final class TilingDesktopStore {
                         continue;
                     }
                     String handle = handles.optString(key, "");
-                    TilingWindow window = stack.window(id);
-                    if (!handle.isEmpty() && window != null && window.kind() == WindowKind.SHELL) {
+                    TilingPane pane = stack.pane(id);
+                    if (!handle.isEmpty() && pane != null && pane.kind() == PaneKind.SHELL) {
                         shells.put(id, handle);
                     }
                 }
@@ -165,16 +165,16 @@ public final class TilingDesktopStore {
                         continue;
                     }
                     long linuxId = linuxIds.optLong(key, LinuxWindowReturn.NO_LINUX_ID);
-                    TilingWindow window = stack.window(id);
-                    if (linuxId != LinuxWindowReturn.NO_LINUX_ID && window != null
-                        && window.kind() == WindowKind.LINUX_APP) {
+                    TilingPane pane = stack.pane(id);
+                    if (linuxId != LinuxWindowReturn.NO_LINUX_ID && pane != null
+                        && pane.kind() == PaneKind.LINUX_APP) {
                         linux.put(id, linuxId);
                     }
                 }
             }
             LinuxRelaunch relaunch = LinuxRelaunch.fromJson(json.optJSONArray("relaunch"), id -> {
-                TilingWindow window = stack.window(id);
-                return window != null && window.kind() == WindowKind.LINUX_APP && !linux.containsKey(id);
+                TilingPane pane = stack.pane(id);
+                return pane != null && pane.kind() == PaneKind.LINUX_APP && !linux.containsKey(id);
             });
             return new Saved(stack, shells, linux, relaunch);
         } catch (JSONException | TilingStack.SavedFormException e) {
@@ -186,9 +186,9 @@ public final class TilingDesktopStore {
      * Closes every Assistant window a saved form from before ADR 0043 holds: the Assistant is the
      * AI page now, no window of a Workspace or a Home page.
      */
-    static void dropAssistantWindows(@NonNull TilingStack stack) {
-        TilingWindow assistant;
-        while ((assistant = stack.firstOfKind(WindowKind.ASSISTANT)) != null) {
+    static void dropAssistantPanes(@NonNull TilingStack stack) {
+        TilingPane assistant;
+        while ((assistant = stack.firstOfKind(PaneKind.ASSISTANT)) != null) {
             if (!stack.close(assistant.id())) return;
         }
     }

@@ -22,7 +22,7 @@ import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWorkspace;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
@@ -68,7 +68,7 @@ public final class Switcher {
         }
 
         /** Focuses window {@code windowId}, going to its place. */
-        boolean focusWindow(long windowId);
+        boolean focusPane(long paneId);
 
         /**
          * Moves the focus one pane {@code dir}, as the keys' pane focus does: to the pane beside it,
@@ -80,7 +80,7 @@ public final class Switcher {
         }
 
         /** Window {@code windowId}'s shell title now; null for none. */
-        @Nullable default String titleOf(long windowId) {
+        @Nullable default String titleOf(long paneId) {
             return null;
         }
 
@@ -164,7 +164,7 @@ public final class Switcher {
     @Nullable private Runnable mOnOpenChanged;
 
     /** A held mark of window {@code windowId} was carried up off {@code bar}: carry mode. */
-    public void raiseToCarry(@NonNull View bar, boolean rail, float rawX, float rawY, long windowId) {
+    public void raiseToCarry(@NonNull View bar, boolean rail, float rawX, float rawY, long paneId) {
         if (!open(bar, rail, rawX, rawY, Mode.CARRY) || mGesture == null) return;
         mGesture.begin(rawX, rawY, false);
         show();
@@ -189,7 +189,7 @@ public final class Switcher {
         if (layer == null || layer.getWidth() <= 0 || layer.getHeight() <= 0) return false;
         TilingStack stack = mHost.stack();
         StackOverviewModel model = StackOverviewModel.of(stack, mHost::titleOf);
-        mRows = byBays(model.rows(), stack);
+        mRows = byWindows(model.rows(), stack);
         if (mRows.isEmpty()) return false;
         bar.getLocationOnScreen(mBarAt);
         mBarW = bar.getWidth();
@@ -227,8 +227,8 @@ public final class Switcher {
         SwitcherView view = new SwitcherView(mActivity, new SwitcherView.Style() {
             @Override public int accent() { return mHost.accent(); }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return mHost.appIcon(appId); }
-            @Nullable @Override public com.termux.app.tiling.Bays.Shape bayOf(long windowId) {
-                return mBayOfCard.get(windowId);
+            @Nullable @Override public com.termux.app.tiling.Windows.Shape windowOf(long paneId) {
+                return mWindowOfCard.get(paneId);
             }
         }, new SwitcherView.Listener() {
             @Override public void onTap(int place, int stop) { tapped(place, stop); }
@@ -305,20 +305,20 @@ public final class Switcher {
 
     /** The index of {@code row}'s focused window among its cards; -1 for none. */
     private static int focusedIndex(@NonNull TilingStack stack, @NonNull StackOverviewModel.Row row) {
-        long id = TilingStack.NO_WINDOW;
+        long id = TilingStack.NO_PANE;
         if (row.isHome()) {
-            id = row.front ? stack.focusedWindowId() : TilingStack.NO_WINDOW;
+            id = row.front ? stack.focusedPaneId() : TilingStack.NO_PANE;
         } else {
             TilingWorkspace workspace = stack.workspace(row.place.workspaceNumber());
-            TilingWindow focused = workspace == null ? null : workspace.focusedWindow();
+            TilingPane focused = workspace == null ? null : workspace.focusedPane();
             if (focused != null) id = focused.id();
         }
-        for (int i = 0; i < row.cards.size(); i++) if (row.cards.get(i).windowId == id) return i;
+        for (int i = 0; i < row.cards.size(); i++) if (row.cards.get(i).paneId == id) return i;
         return -1;
     }
 
     /** The bays of each Workspace row as the map draws them, by the window each one's card stands for. */
-    @NonNull private final java.util.Map<Long, com.termux.app.tiling.Bays.Shape> mBayOfCard = new java.util.HashMap<>();
+    @NonNull private final java.util.Map<Long, com.termux.app.tiling.Windows.Shape> mWindowOfCard = new java.util.HashMap<>();
 
     /**
      * {@code rows} as the map takes them: Overview's model already gives a Workspace one card per
@@ -326,27 +326,27 @@ public final class Switcher {
      * focused there (last); each one's shape is kept by its pane for the map's tile.
      */
     @NonNull
-    private List<StackOverviewModel.Row> byBays(@NonNull List<StackOverviewModel.Row> rows, @NonNull TilingStack stack) {
-        mBayOfCard.clear();
+    private List<StackOverviewModel.Row> byWindows(@NonNull List<StackOverviewModel.Row> rows, @NonNull TilingStack stack) {
+        mWindowOfCard.clear();
         for (StackOverviewModel.Row row : rows) {
-            for (StackOverviewModel.Card card : row.cards) if (card.bay != null) mBayOfCard.put(card.windowId, card.bay);
+            for (StackOverviewModel.Card card : row.cards) if (card.window != null) mWindowOfCard.put(card.paneId, card.window);
         }
         return rows;
     }
 
     /** A phone's room, one bay wide: the map's tiles take only their shapes' fractions from it. */
-    private static final com.termux.app.tiling.Bays.Metrics MAP_ROOM =
-        new com.termux.app.tiling.Bays.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
+    private static final com.termux.app.tiling.Windows.Metrics MAP_ROOM =
+        new com.termux.app.tiling.Windows.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
 
     /** {@code workspace}'s bays as its saved layout keeps them (the stack copy carries the live ones). */
     @NonNull
-    static List<com.termux.app.tiling.Bays.Shape> baysOf(@NonNull TilingWorkspace workspace) {
-        com.termux.app.tiling.Bays.State saved = com.termux.app.tiling.Bays.decode(workspace.layoutState());
+    static List<com.termux.app.tiling.Windows.Shape> windowsOf(@NonNull TilingWorkspace workspace) {
+        com.termux.app.tiling.Windows.State saved = com.termux.app.tiling.Windows.decode(workspace.layoutState());
         if (saved == null) return java.util.Collections.emptyList();
-        com.termux.app.tiling.Bays.State state = com.termux.app.tiling.Bays.sync(
-            com.termux.app.tiling.Bays.tilesOf(workspace), saved, com.termux.app.tiling.Bays.NONE, MAP_ROOM,
+        com.termux.app.tiling.Windows.State state = com.termux.app.tiling.Windows.sync(
+            com.termux.app.tiling.Windows.tilesOf(workspace), saved, com.termux.app.tiling.Windows.NONE, MAP_ROOM,
             workspace.autoTile());
-        return com.termux.app.tiling.Bays.shapes(state, MAP_ROOM);
+        return com.termux.app.tiling.Windows.shapes(state, MAP_ROOM);
     }
 
     /** Lays the pills out for the pick and applies them to the view. */
@@ -357,9 +357,9 @@ public final class Switcher {
         int place = gesture.place();
         float density = mActivity.getResources().getDisplayMetrics().density;
         SwitcherMap.Layout layout = SwitcherMap.place(mRoom[0], mRoom[1], mRoom[2], mRoom[3],
-            mAnchorX, mAnchorY, mMapRows, place, gesture.window(), density);
-        view.bind(layout, place, gesture.window());
-        mHost.expectLanding(landing(place, gesture.window()));
+            mAnchorX, mAnchorY, mMapRows, place, gesture.pane(), density);
+        view.bind(layout, place, gesture.pane());
+        mHost.expectLanding(landing(place, gesture.pane()));
     }
 
     private void tick(@Nullable View view) {
@@ -386,7 +386,7 @@ public final class Switcher {
                       float centerRawX, float centerRawY) {
         if (mView != null) return;
         TilingStack stack = mHost.stack();
-        List<StackOverviewModel.Row> rows = byBays(StackOverviewModel.of(stack, mHost::titleOf).rows(), stack);
+        List<StackOverviewModel.Row> rows = byWindows(StackOverviewModel.of(stack, mHost::titleOf).rows(), stack);
         if (rows.isEmpty()) return;
         int frontRow = 0;
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).front) frontRow = i;
@@ -423,7 +423,7 @@ public final class Switcher {
         // One pane that way, by the shape of the windows, as the keys move the focus: the flick and
         // the keys share one rule. Home's up and down are the places' too.
         Place was = stack.current();
-        long focusedWas = stack.focusedWindowId();
+        long focusedWas = stack.focusedPaneId();
         if (!mHost.stepFocus(dir)) return;
         TilingStack now = mHost.stack();
         boolean placeChanged = !now.current().equals(was);
@@ -436,7 +436,7 @@ public final class Switcher {
                 now = mHost.stack();
             }
         }
-        long focusedNow = now.focusedWindowId();
+        long focusedNow = now.focusedPaneId();
         if (!placeChanged && focusedNow == focusedWas) return;
         tick(bar);
         StackOverviewModel.Row landed = null;
@@ -447,7 +447,7 @@ public final class Switcher {
         String label = null;
         if (!placeChanged) {
             for (StackOverviewModel.Card card : landed.cards) {
-                if (card.windowId == focusedNow) label = SwitcherView.windowLabel(mActivity, card);
+                if (card.paneId == focusedNow) label = SwitcherView.paneLabel(mActivity, card);
             }
         }
         if (label == null) label = SwitcherView.label(mActivity, landed);
@@ -538,20 +538,20 @@ public final class Switcher {
         if (mView == null || gesture == null) return null;
         boolean go = gesture.moved() && !overBar(rawX, rawY);
         int place = gesture.place();
-        int window = gesture.window();
+        int pane = gesture.pane();
         close();
         if (!go || place < 0 || place >= mRows.size()) return null;
         StackOverviewModel.Row picked = mRows.get(place);
         if (picked.isHome()) {
             // Home's stops are pages: the window floats on the picked one; the AI page takes no window.
-            int page = mMapRows[place].pageOf(window);
+            int page = mMapRows[place].pageOf(pane);
             return page == ThumbHome.AI ? null
-                : new Drop(Place.home(page), TilingStack.NO_WINDOW, TilingStack.NO_WINDOW);
+                : new Drop(Place.home(page), TilingStack.NO_PANE, TilingStack.NO_PANE);
         }
         List<StackOverviewModel.Card> cards = picked.cards;
-        long after = window >= 0 && window < cards.size() ? cards.get(window).windowId : TilingStack.NO_WINDOW;
-        long before = window >= 0 && window < cards.size() - 1 ? cards.get(window + 1).windowId
-            : TilingStack.NO_WINDOW;
+        long after = pane >= 0 && pane < cards.size() ? cards.get(pane).paneId : TilingStack.NO_PANE;
+        long before = pane >= 0 && pane < cards.size() - 1 ? cards.get(pane + 1).paneId
+            : TilingStack.NO_PANE;
         return new Drop(picked.place, after, before);
     }
 
@@ -588,7 +588,7 @@ public final class Switcher {
             return;
         }
         if (stop >= 0 && stop < picked.cards.size()
-            && mHost.focusWindow(picked.cards.get(stop).windowId)) return;
+            && mHost.focusPane(picked.cards.get(stop).paneId)) return;
         mHost.goTo(picked.place);
     }
 

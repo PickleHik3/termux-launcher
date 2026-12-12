@@ -24,8 +24,8 @@ import com.termux.app.chrome.surface.PhysicalSurfaceDrawable;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.overview.StackOverviewModel;
 import com.termux.app.overview.WindowCard;
-import com.termux.app.tiling.Bays;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.Windows;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -63,7 +63,7 @@ final class SwitcherView extends FrameLayout {
         @Nullable Drawable appIcon(@NonNull String appId);
 
         /** The bay a window tile stands for (ADR 0048); null for a window alone. */
-        @Nullable default Bays.Shape bayOf(long windowId) {
+        @Nullable default Windows.Shape windowOf(long paneId) {
             return null;
         }
     }
@@ -301,13 +301,13 @@ final class SwitcherView extends FrameLayout {
         }
         if (tile.stop < 0 || tile.stop >= row.cards.size()) return;
         StackOverviewModel.Card card = row.cards.get(tile.stop);
-        TileMiniature tiles = miniatureOf(card.windowId);
-        int own = tiles == null ? -1 : tiles.tileOf(card.windowId);
+        TileMiniature tiles = miniatureOf(card.paneId);
+        int own = tiles == null ? -1 : tiles.tileOf(card.paneId);
         if (tiles == null || own < 0 || tiles.alone()) {
             Drawable g = glyphOf(card);
             // A Linux app's own icon keeps its colours; a kind's glyph wears the ink.
             if (g != null) drawGlyph(canvas, g, box.centerX() - glyph / 2f, box.centerY(), glyph, faceInk,
-                !mOwnIcons.contains(card.windowId));
+                !mOwnIcons.contains(card.paneId));
             return;
         }
         drawMiniature(canvas, tiles, own, box, faceInk);
@@ -343,22 +343,22 @@ final class SwitcherView extends FrameLayout {
 
     /** Window {@code windowId}'s bay miniature, built once; null for a window in no bay. */
     @Nullable
-    private TileMiniature miniatureOf(long windowId) {
-        if (mMiniatures.containsKey(windowId)) return mMiniatures.get(windowId);
-        Bays.Shape bay = mStyle.bayOf(windowId);
-        TileMiniature tiles = bay == null ? null : TileMiniature.of(Collections.singletonList(bay));
-        mMiniatures.put(windowId, tiles);
+    private TileMiniature miniatureOf(long paneId) {
+        if (mMiniatures.containsKey(paneId)) return mMiniatures.get(paneId);
+        Windows.Shape window = mStyle.windowOf(paneId);
+        TileMiniature tiles = window == null ? null : TileMiniature.of(Collections.singletonList(window));
+        mMiniatures.put(paneId, tiles);
         return tiles;
     }
 
     /** A window's glyph: a Linux app's own icon, else its kind's; built once. */
     @Nullable
     private Drawable glyphOf(@NonNull StackOverviewModel.Card card) {
-        if (mGlyphs.containsKey(card.windowId)) return mGlyphs.get(card.windowId);
-        Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
-        if (own != null) mOwnIcons.add(card.windowId);
+        if (mGlyphs.containsKey(card.paneId)) return mGlyphs.get(card.paneId);
+        Drawable own = card.appId != null && card.kind == PaneKind.LINUX_APP ? mStyle.appIcon(card.appId) : null;
+        if (own != null) mOwnIcons.add(card.paneId);
         else own = glyph(getContext(), WindowCard.kindIcon(card.kind));
-        mGlyphs.put(card.windowId, own);
+        mGlyphs.put(card.paneId, own);
         return own;
     }
 
@@ -417,8 +417,8 @@ final class SwitcherView extends FrameLayout {
 
     /** A window's short title, or its kind's name when it has none. */
     @NonNull
-    static String windowLabel(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
-        return WindowMenuView.windowName(context, card.name, card.kind);
+    static String paneLabel(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
+        return PaneMenuView.paneName(context, card.name, card.kind);
     }
 
     /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque (the quick reply's card). */

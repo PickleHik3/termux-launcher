@@ -22,7 +22,7 @@ final class NameStripPolicy {
         for (long id : live) {
             boolean onStrip = false;
             for (ScrollingColumns.TabStrip strip : strips) {
-                for (long w : strip.windows) if (w == id) onStrip = true;
+                for (long w : strip.panes) if (w == id) onStrip = true;
             }
             if (!onStrip) out.add(id);
         }

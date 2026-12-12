@@ -17,7 +17,7 @@ import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -162,14 +162,14 @@ public class DockButtonRowsTest {
     }
 
     @Test
-    public void theWindowInFrontPicksTheLayout() {
+    public void thePaneInFrontPicksTheLayout() {
         assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(ControlBarFront.home(2, 0)));
-        List<ControlBarFront.Window> windows = Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.LINUX_APP));
+        List<ControlBarFront.Pane> panes = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.LINUX_APP));
         assertEquals(DockLayoutKind.TERMINAL,
-            DockButtonRows.kindOf(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 1)));
+            DockButtonRows.kindOf(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1)));
         assertEquals(DockLayoutKind.LINUX_APPS,
-            DockButtonRows.kindOf(ControlBarFront.workspace(1, WindowKind.SHELL, windows, 2)));
+            DockButtonRows.kindOf(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 2)));
     }
 
     /**
@@ -184,21 +184,21 @@ public class DockButtonRowsTest {
         assertTrue(DockButtonRows.keysHaveTarget(home, true));
         assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(home));
 
-        List<ControlBarFront.Window> shown = Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL), new ControlBarFront.Window(2, WindowKind.LINUX_APP));
-        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, shown, 1), false));
-        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, shown, 2), false));
+        List<ControlBarFront.Pane> shown = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.LINUX_APP));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, shown, 1), false));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, shown, 2), false));
 
-        ControlBarFront empty = ControlBarFront.workspace(2, null, Collections.<ControlBarFront.Window>emptyList(), -1);
+        ControlBarFront empty = ControlBarFront.workspace(2, null, Collections.<ControlBarFront.Pane>emptyList(), -1);
         assertFalse(DockButtonRows.keysHaveTarget(empty, false));
         // A Home float's focus does not reach a Workspace.
         assertFalse(DockButtonRows.keysHaveTarget(empty, true));
 
-        List<ControlBarFront.Window> minimised = Arrays.asList(
-            new ControlBarFront.Window(1, WindowKind.SHELL, null, true),
-            new ControlBarFront.Window(2, WindowKind.SHELL, null, true));
-        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, 1), false));
-        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, WindowKind.SHELL, minimised, -1), false));
+        List<ControlBarFront.Pane> minimised = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL, null, true),
+            new ControlBarFront.Pane(2, PaneKind.SHELL, null, true));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, minimised, 1), false));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, minimised, -1), false));
     }
 
     /** Developer 12-10: on a short rail the place chip stays whole and the window marks give way. */

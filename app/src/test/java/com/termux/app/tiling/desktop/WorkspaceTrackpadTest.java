@@ -78,7 +78,7 @@ public class WorkspaceTrackpadTest {
         assertEquals(Arrays.asList("touch down 412,500", "touch move 442,500", "touch cancel 442,500"), calls);
     }
 
-    @Test public void aPressOnAWindowsBodyStillGoesToTheWindow() {
+    @Test public void aPressOnAPanesBodyStillGoesToThePane() {
         trackpad.warpForTest(100f, 500f);
         trackpad.button(TrackpadGesture.LEFT, true, 100L);
         trackpad.button(TrackpadGesture.LEFT, false, 116L);
@@ -135,8 +135,8 @@ public class WorkspaceTrackpadTest {
     private final class FakeDesk implements WorkspaceTrackpad.Desk {
         @Override public void fillScene(@NonNull CursorTarget.Scene scene) {
             scene.clear();
-            scene.addWindow(1L, 0f, 0f, 400f, 1000f);
-            scene.addWindow(2L, 424f, 0f, 824f, 1000f);
+            scene.addPane(1L, 0f, 0f, 400f, 1000f);
+            scene.addPane(2L, 424f, 0f, 824f, 1000f);
             scene.addHeader(1L, 160f, 0f, 240f, 12f, 0f, 0f);
             scene.addGap(400f, 0f, 424f, 1000f, true);
         }
@@ -148,11 +148,11 @@ public class WorkspaceTrackpadTest {
             out[3] = 2000f;
         }
 
-        @Nullable @Override public View contentOf(long windowId) {
+        @Nullable @Override public View contentOf(long paneId) {
             return null;
         }
 
-        @Override public int headerPartAt(long windowId, float localX) {
+        @Override public int headerPartAt(long paneId, float localX) {
             return TabStripLayout.ON_GRIP;
         }
 
@@ -162,7 +162,7 @@ public class WorkspaceTrackpadTest {
             calls.add("touch " + name + " " + Math.round(x) + "," + Math.round(y));
         }
 
-        @Override public boolean windowsTakeTaps() {
+        @Override public boolean panesTakeTaps() {
             return false;
         }
 
@@ -182,8 +182,8 @@ public class WorkspaceTrackpadTest {
             return false;
         }
 
-        @Override public boolean pickUp(long windowId, float localX, float x, float y) {
-            calls.add("pickUp " + windowId + " at " + Math.round(localX));
+        @Override public boolean pickUp(long paneId, float localX, float x, float y) {
+            calls.add("pickUp " + paneId + " at " + Math.round(localX));
             return pickUpTakes;
         }
 
@@ -195,8 +195,8 @@ public class WorkspaceTrackpadTest {
             calls.add((drop ? "drop " : "putBack ") + Math.round(x) + "," + Math.round(y));
         }
 
-        @Override public void pressWindow(long windowId) {
-            calls.add("press " + windowId);
+        @Override public void pressPane(long paneId) {
+            calls.add("press " + paneId);
         }
 
         @Override public void locationInWindow(@NonNull int[] out) {
@@ -204,11 +204,11 @@ public class WorkspaceTrackpadTest {
             out[1] = 0;
         }
 
-        @Override public boolean isTerminal(long windowId) {
+        @Override public boolean isTerminal(long paneId) {
             return false;
         }
 
-        @Override public boolean isLinux(long windowId) {
+        @Override public boolean isLinux(long paneId) {
             return false;
         }
     }

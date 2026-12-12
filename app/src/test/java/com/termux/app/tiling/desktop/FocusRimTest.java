@@ -9,7 +9,7 @@ import org.junit.Test;
 public class FocusRimTest {
     private static final float D = 3f;
 
-    @Test public void twoOrMoreWindowsShowTheCue() {
+    @Test public void twoOrMorePanesShowTheCue() {
         assertFalse(FocusRim.crowded(0));
         assertFalse(FocusRim.crowded(1));
         assertTrue(FocusRim.crowded(2));

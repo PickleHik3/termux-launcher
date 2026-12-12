@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.tiling.Bays;
+import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.TilingStack;
 
 import org.junit.Test;
@@ -13,7 +13,7 @@ import org.junit.Test;
 public class WindowShapeGeometryTest {
 
     /** A tall window: one pane on top, two side by side below. */
-    private static final Bays.Shape T = new Bays.Shape(new long[] {10, 20, 30},
+    private static final Windows.Shape T = new Windows.Shape(new long[] {10, 20, 30},
         new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 0.5f, 1f, 0.5f, 0.5f, 1f, 1f}, 0.5f);
 
     @Test
@@ -35,15 +35,15 @@ public class WindowShapeGeometryTest {
         assertEquals(10, WindowShapeGeometry.paneAt(T, 100f, 100f, 50f, 20f));
         assertEquals(20, WindowShapeGeometry.paneAt(T, 100f, 100f, 30f, 80f));
         assertEquals(30, WindowShapeGeometry.paneAt(T, 100f, 100f, 70f, 80f));
-        assertEquals("beside the window", TilingStack.NO_WINDOW, WindowShapeGeometry.paneAt(T, 100f, 100f, 10f, 50f));
+        assertEquals("beside the window", TilingStack.NO_PANE, WindowShapeGeometry.paneAt(T, 100f, 100f, 10f, 50f));
     }
 
     @Test
     public void aWindowOfMoreThanThreePanesIsCountedNotDrawn() {
-        Bays.Shape four = new Bays.Shape(new long[] {1, 2, 3, 4},
+        Windows.Shape four = new Windows.Shape(new long[] {1, 2, 3, 4},
             new float[] {0f, 0f, 0.5f, 0.5f, 0.5f, 0f, 1f, 0.5f, 0f, 0.5f, 0.5f, 1f, 0.5f, 0.5f, 1f, 1f}, 1f);
         assertTrue(WindowShapeGeometry.drawn(T));
         assertFalse(WindowShapeGeometry.drawn(four));
-        assertEquals("no pane of it is held", TilingStack.NO_WINDOW, WindowShapeGeometry.paneAt(four, 100f, 100f, 25f, 25f));
+        assertEquals("no pane of it is held", TilingStack.NO_PANE, WindowShapeGeometry.paneAt(four, 100f, 100f, 25f, 25f));
     }
 }

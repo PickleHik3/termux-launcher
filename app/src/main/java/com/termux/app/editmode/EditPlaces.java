@@ -40,7 +40,7 @@ public final class EditPlaces {
      * @param holdsTerminal whether Workspace {@code n} holds a terminal window
      */
     public static int target(@NonNull EditModeController.Card card, int front, int last, int count,
-                             @NonNull IntPredicate holdsWindow, @NonNull IntPredicate holdsTerminal) {
+                             @NonNull IntPredicate holdsPane, @NonNull IntPredicate holdsTerminal) {
         // Global's Look is worn everywhere: it is judged on the place in front.
         if (card == EditModeController.Card.GLOBAL) return STAY;
         // The Dock edited is the one of the page in front: its door keeps that page.
@@ -50,7 +50,7 @@ public final class EditPlaces {
             int terminal = pick(front, last, count, holdsTerminal);
             if (terminal != STAY) return terminal == front ? STAY : terminal;
         }
-        int any = pick(front, last, count, holdsWindow);
+        int any = pick(front, last, count, holdsPane);
         return any == front ? STAY : any;
     }
 

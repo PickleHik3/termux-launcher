@@ -438,9 +438,9 @@ public class TerlGlassWearTest {
     public void aWindowIsAnEntryAtTheTilesOrTheFloatsPriority() {
         View tile = attached();
         View floating = attached();
-        wear.wear(tile, TerlGlassWear.windowElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
+        wear.wear(tile, TerlGlassWear.paneElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
             true, new Counting());
-        wear.wear(floating, TerlGlassWear.windowElement(5), WindowLayer.PAGES, GlassEntry.PRIORITY_FLOAT,
+        wear.wear(floating, TerlGlassWear.paneElement(5), WindowLayer.PAGES, GlassEntry.PRIORITY_FLOAT,
             20f, true, new Counting());
         assertEquals(GlassEntry.PRIORITY_TILE, glass.entry("terl-window-4").priority);
         assertEquals(GlassEntry.PRIORITY_FLOAT, glass.entry("terl-window-5").priority);
@@ -454,7 +454,7 @@ public class TerlGlassWearTest {
         glass.setRoutes("terl-windows", route("terl-window-4", com.termux.app.glass.GlassRoute.PARITY));
         View tile = attached();
         Counting builder = new Counting();
-        wear.wear(tile, TerlGlassWear.windowElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
+        wear.wear(tile, TerlGlassWear.paneElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
             true, builder);
         assertEquals(GlassKind.LIVE, glass.granted("terl-window-4"));
         assertFalse("no recorder for a parity tile", log.contains("attach"));
@@ -475,7 +475,7 @@ public class TerlGlassWearTest {
         glass.setRoutes("terl-windows", route("terl-window-4", com.termux.app.glass.GlassRoute.PARITY));
         View tile = attached();
         Counting builder = new Counting();
-        Drawable worn = wear.wear(tile, TerlGlassWear.windowElement(4), WindowLayer.PAGES,
+        Drawable worn = wear.wear(tile, TerlGlassWear.paneElement(4), WindowLayer.PAGES,
             GlassEntry.PRIORITY_TILE, 20f, true, builder);
         // A live scene came under it at rest: the effect route asks the recorder for its layers.
         glass.setRoutes("terl-windows", route("terl-window-4", com.termux.app.glass.GlassRoute.EFFECT));
@@ -492,7 +492,7 @@ public class TerlGlassWearTest {
     @Test
     public void letGoTakesTheWindowsEntryOut() {
         View tile = attached();
-        wear.wear(tile, TerlGlassWear.windowElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
+        wear.wear(tile, TerlGlassWear.paneElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
             true, new Counting());
         wear.letGo(tile);
         assertNull(glass.entry("terl-window-4"));
@@ -512,7 +512,7 @@ public class TerlGlassWearTest {
         View tile = attached();
         Counting builder = new Counting();
         builder.frame = null;
-        Drawable worn = wear.wear(tile, TerlGlassWear.windowElement(4), WindowLayer.PAGES,
+        Drawable worn = wear.wear(tile, TerlGlassWear.paneElement(4), WindowLayer.PAGES,
             GlassEntry.PRIORITY_TILE, 20f, true, builder);
         assertNotNull("the window wears its glass drawable even before the frame", worn);
         int before = builder.builds;

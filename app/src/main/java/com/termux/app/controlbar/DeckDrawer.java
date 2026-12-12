@@ -204,18 +204,18 @@ final class DeckDrawer {
     @RequiresApi(api = Build.VERSION_CODES.Q)
     private void drawRecorded(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
                               @NonNull Source source, float pagePos, int pressed, float pressScale) {
-        RenderNode window = mWindowNode instanceof RenderNode ? (RenderNode) mWindowNode : null;
+        RenderNode pane = mWindowNode instanceof RenderNode ? (RenderNode) mWindowNode : null;
         RenderNode strip = mStripNode instanceof RenderNode ? (RenderNode) mStripNode : null;
-        if (window == null || strip == null) {
-            window = new RenderNode("ControlBarDeck");
+        if (pane == null || strip == null) {
+            pane = new RenderNode("ControlBarDeck");
             strip = new RenderNode("ControlBarDeckStrip");
-            window.setClipToOutline(true);
+            pane.setClipToOutline(true);
             strip.setClipToBounds(false);
-            mWindowNode = window;
+            mWindowNode = pane;
             mStripNode = strip;
             mDirty = true;
         }
-        if (mDirty || !window.hasDisplayList()) record(window, strip, g, source);
+        if (mDirty || !pane.hasDisplayList()) record(pane, strip, g, source);
         strip.setTranslationX(-pagePos * g.pageWidth());
         if (mScaledNode >= 0 && mScaledNode != pressed && mScaledNode < mIconNodes.length) {
             RenderNode was = (RenderNode) mIconNodes[mScaledNode];
@@ -230,7 +230,7 @@ final class DeckDrawer {
             mScaledNode = pressed;
         }
         if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
-        canvas.drawRenderNode(window);
+        canvas.drawRenderNode(pane);
     }
 
     /**
@@ -254,18 +254,18 @@ final class DeckDrawer {
 
     /** Records every icon into its node, the nodes into the strip and the strip into the window. */
     @RequiresApi(api = Build.VERSION_CODES.Q)
-    private void record(@NonNull RenderNode window, @NonNull RenderNode strip,
+    private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
         int top = Math.round(g.deckTop);
-        window.setPosition(left, top, left + deckW, top + deckH);
+        pane.setPosition(left, top, left + deckW, top + deckH);
         Outline outline = new Outline();
         // Past the window's left when leading cells stand there: its bounds square that edge.
         outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
-        window.setOutline(outline);
+        pane.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {
             Object[] grown = new Object[count];
@@ -305,11 +305,11 @@ final class DeckDrawer {
         } finally {
             strip.endRecording();
         }
-        RecordingCanvas windowCanvas = window.beginRecording(deckW, deckH);
+        RecordingCanvas windowCanvas = pane.beginRecording(deckW, deckH);
         try {
             windowCanvas.drawRenderNode(strip);
         } finally {
-            window.endRecording();
+            pane.endRecording();
         }
     }
 

@@ -34,7 +34,7 @@ public class SavedWorkspaceStoreTest {
         assertEquals("Alpha", entries.get(0).name);
         assertEquals("work", entries.get(1).name);
         assertNotNull(entries.get(1).workspace);
-        assertEquals(1, store.load("work").windowCount());
+        assertEquals(1, store.load("work").paneCount());
     }
 
     @Test
@@ -167,11 +167,11 @@ public class SavedWorkspaceStoreTest {
 
     private static SavedWorkspace workspace(String directory) {
         TilingStack stack = TilingStack.empty(0);
-        stack.openIn(Place.workspace(1), WindowSpec.shell(directory), false);
+        stack.openIn(Place.workspace(1), PaneSpec.shell(directory), false);
         return SavedWorkspace.of(stack, 1, Collections.emptyMap());
     }
 
     private static String firstDirectory(SavedWorkspace saved) {
-        return saved.preview().windows().get(0).workingDirectory();
+        return saved.preview().panes().get(0).workingDirectory();
     }
 }

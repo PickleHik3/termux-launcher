@@ -18,7 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 /**
  * One window's card, the only one (Terl spec B): Overview's window tiles and the Switcher's chips
@@ -121,7 +121,7 @@ public final class WindowCard extends FrameLayout {
      * or its kind's glyph, its name, its Workspace's layout with its tile lit ({@code facts}), and
      * whether it is lit now.
      */
-    public void bind(@NonNull WindowKind kind, @Nullable Drawable ownIcon, @Nullable String name,
+    public void bind(@NonNull PaneKind kind, @Nullable Drawable ownIcon, @Nullable String name,
                      @Nullable CardFacts.Workspace facts, boolean lit) {
         if (ownIcon != null) mIcon.setImageDrawable(ownIcon);
         else mIcon.setImageResource(kindIcon(kind));
@@ -177,7 +177,7 @@ public final class WindowCard extends FrameLayout {
      * Shows a window of several panes by its own split ({@code shape}, pane {@code lit} in front) in
      * place of the glyph, with no corner mark; past three panes, its pane count.
      */
-    public void setShape(@NonNull com.termux.app.tiling.Bays.Shape shape, long lit) {
+    public void setShape(@NonNull com.termux.app.tiling.Windows.Shape shape, long lit) {
         if (mBody == null) return;
         if (mShape == null) {
             mShape = new WindowShapeView(getContext(), mInk, mAccent);
@@ -196,7 +196,7 @@ public final class WindowCard extends FrameLayout {
     public long paneAt(float rawX, float rawY) {
         WindowShapeView shape = mShape;
         if (shape == null || shape.getVisibility() != VISIBLE || !shape.isShown()) {
-            return com.termux.app.tiling.TilingStack.NO_WINDOW;
+            return com.termux.app.tiling.TilingStack.NO_PANE;
         }
         int[] at = new int[2];
         shape.getLocationOnScreen(at);
@@ -246,7 +246,7 @@ public final class WindowCard extends FrameLayout {
     }
 
     /** A window kind's glyph. */
-    public static int kindIcon(@NonNull WindowKind kind) {
+    public static int kindIcon(@NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;
             case DISPLAY: return R.drawable.ic_ms_desktop_windows;

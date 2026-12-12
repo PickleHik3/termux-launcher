@@ -15,7 +15,7 @@ import java.util.Arrays;
  */
 final class CursorTarget {
 
-    static final long NO_WINDOW = -1L;
+    static final long NO_PANE = -1L;
 
     enum Part {
         /** Nothing: the air round the windows, the ground between them. */
@@ -36,7 +36,7 @@ final class CursorTarget {
 
     /** What is on screen, reused between look-ups. */
     static final class Scene {
-        int windows;
+        int panes;
         long[] ids = new long[8];
         float[] lefts = new float[8];
         float[] tops = new float[8];
@@ -61,16 +61,16 @@ final class CursorTarget {
         float floatCornerPx;
 
         void clear() {
-            windows = 0;
+            panes = 0;
             floats = 0;
             headers = 0;
             gaps = 0;
         }
 
         /** A tile at {@code l, t, r, b}. */
-        void addWindow(long id, float l, float t, float r, float b) {
-            if (windows == ids.length) growWindows();
-            int i = windows++;
+        void addPane(long id, float l, float t, float r, float b) {
+            if (panes == ids.length) growPanes();
+            int i = panes++;
             ids[i] = id;
             lefts[i] = l;
             tops[i] = t;
@@ -121,7 +121,7 @@ final class CursorTarget {
             rects[i * 4 + 3] = b;
         }
 
-        private void growWindows() {
+        private void growPanes() {
             int n = ids.length * 2;
             ids = Arrays.copyOf(ids, n);
             lefts = Arrays.copyOf(lefts, n);
@@ -133,14 +133,14 @@ final class CursorTarget {
 
     /** The answer, reused. */
     static final class Result {
-        long windowId = NO_WINDOW;
+        long paneId = NO_PANE;
         @NonNull Part part = Part.NONE;
         /** The cursor in the window's own px (from its frame's top-left; a Float's body from its content's). */
         float localX;
         float localY;
 
         void set(long id, @NonNull Part p, float x, float y) {
-            windowId = id;
+            paneId = id;
             part = p;
             localX = x;
             localY = y;
@@ -180,17 +180,17 @@ final class CursorTarget {
         float[] g = scene.gapRects;
         for (int i = 0; i < scene.gaps; i++) {
             if (inside(x, y, g[i * 4], g[i * 4 + 1], g[i * 4 + 2], g[i * 4 + 3])) {
-                out.set(NO_WINDOW, scene.gapSideways[i] ? Part.GAP_EW : Part.GAP_NS, 0f, 0f);
+                out.set(NO_PANE, scene.gapSideways[i] ? Part.GAP_EW : Part.GAP_NS, 0f, 0f);
                 return;
             }
         }
-        for (int i = 0; i < scene.windows; i++) {
+        for (int i = 0; i < scene.panes; i++) {
             if (inside(x, y, scene.lefts[i], scene.tops[i], scene.rights[i], scene.bottoms[i])) {
                 out.set(scene.ids[i], Part.BODY, x - scene.lefts[i], y - scene.tops[i]);
                 return;
             }
         }
-        out.set(NO_WINDOW, Part.NONE, 0f, 0f);
+        out.set(NO_PANE, Part.NONE, 0f, 0f);
     }
 
     /**

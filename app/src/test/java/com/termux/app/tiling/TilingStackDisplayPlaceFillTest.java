@@ -14,7 +14,7 @@ import org.junit.Test;
  */
 public class TilingStackDisplayPlaceFillTest {
 
-    private static final WindowSpec SHELL = WindowSpec.shell("/home");
+    private static final PaneSpec SHELL = PaneSpec.shell("/home");
 
     /** Home (two pages), Workspace 1, the Display place, Workspace 2, the waiting one; Home in front. */
     private static TilingStack withPlace() {
@@ -26,94 +26,94 @@ public class TilingStackDisplayPlaceFillTest {
     }
 
     @Test
-    public void theFirstWindowFillsTheEmptyPlaceAndGoesThere() {
+    public void theFirstPaneFillsTheEmptyPlaceAndGoesThere() {
         TilingStack stack = withPlace();
 
-        long id = stack.openInDisplayPlace(WindowSpec.display());
+        long id = stack.openInDisplayPlace(PaneSpec.display());
 
         assertEquals(Place.workspace(2), stack.placeOf(id));
         assertEquals(Place.workspace(2), stack.current());
-        assertEquals(id, stack.displayPlaceWindow().id());
-        assertEquals(WindowKind.DISPLAY, stack.frontKind());
+        assertEquals(id, stack.displayPlacePane().id());
+        assertEquals(PaneKind.DISPLAY, stack.frontKind());
     }
 
     @Test
-    public void theNextOneIsAnOrdinaryWindow() {
+    public void theNextOneIsAnOrdinaryPane() {
         TilingStack stack = withPlace();
-        stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+        stack.openInDisplayPlace(PaneSpec.linuxApp("org.gimp.GIMP", "GIMP"));
 
-        assertEquals(TilingStack.NO_WINDOW, stack.openInDisplayPlace(WindowSpec.linuxApp("firefox", "Firefox")));
-        assertEquals(1, stack.workspace(2).windows().size());
+        assertEquals(TilingStack.NO_PANE, stack.openInDisplayPlace(PaneSpec.linuxApp("firefox", "Firefox")));
+        assertEquals(1, stack.workspace(2).panes().size());
     }
 
     @Test
     public void withoutAPlaceNothingOpensThere() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
 
-        assertEquals(TilingStack.NO_WINDOW, stack.openInDisplayPlace(WindowSpec.display()));
-        assertNull(stack.displayPlaceWindow());
+        assertEquals(TilingStack.NO_PANE, stack.openInDisplayPlace(PaneSpec.display()));
+        assertNull(stack.displayPlacePane());
     }
 
     @Test
-    public void closingItsWindowLeavesThePlaceEmptyAndInFront() {
+    public void closingItsPaneLeavesThePlaceEmptyAndInFront() {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+        long id = stack.openInDisplayPlace(PaneSpec.linuxApp("org.gimp.GIMP", "GIMP"));
 
         stack.close(id);
 
         assertEquals(2, stack.displayPlaceNumber());
         assertEquals(Place.workspace(2), stack.current());
-        assertNull(stack.displayPlaceWindow());
+        assertNull(stack.displayPlacePane());
         // An emptied place takes the next app opened.
-        long next = stack.openInDisplayPlace(WindowSpec.linuxApp("firefox", "Firefox"));
+        long next = stack.openInDisplayPlace(PaneSpec.linuxApp("firefox", "Firefox"));
         assertEquals(Place.workspace(2), stack.placeOf(next));
     }
 
     @Test
-    public void nothingJoinsItsWindow() {
+    public void nothingJoinsItsPane() {
         TilingStack stack = withPlace();
-        long display = stack.openInDisplayPlace(WindowSpec.display());
-        long shell = stack.workspace(1).windows().get(0).id();
+        long display = stack.openInDisplayPlace(PaneSpec.display());
+        long shell = stack.workspace(1).panes().get(0).id();
 
         assertFalse(stack.joinTab(shell, display));
         assertFalse(stack.stack(shell, display));
-        assertFalse(stack.moveWindow(shell, Place.workspace(2)));
-        assertEquals(1, stack.workspace(2).windows().size());
+        assertFalse(stack.movePane(shell, Place.workspace(2)));
+        assertEquals(1, stack.workspace(2).panes().size());
         assertEquals(Place.workspace(1), stack.placeOf(shell));
     }
 
     @Test
-    public void itsWindowSentAwayLeavesItEmpty() {
+    public void itsPaneSentAwayLeavesItEmpty() {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+        long id = stack.openInDisplayPlace(PaneSpec.linuxApp("org.gimp.GIMP", "GIMP"));
 
-        assertTrue(stack.moveWindow(id, Place.workspace(1)));
+        assertTrue(stack.movePane(id, Place.workspace(1)));
 
         assertEquals(Place.workspace(1), stack.placeOf(id));
         assertEquals(2, stack.displayPlaceNumber());
-        assertNull(stack.displayPlaceWindow());
+        assertNull(stack.displayPlacePane());
     }
 
     @Test
     public void aDisplayOpenElsewhereMovesIntoTheEmptyPlaceAndTheFrontStays() {
         TilingStack stack = withPlace();
         stack.goTo(Place.workspace(1));
-        long display = stack.open(WindowSpec.display());
+        long display = stack.open(PaneSpec.display());
 
         assertTrue(stack.moveIntoDisplayPlace(display));
 
         assertEquals(Place.workspace(2), stack.placeOf(display));
         assertEquals(Place.workspace(1), stack.current());
-        assertEquals(1, stack.workspace(1).windows().size());
-        long shell = stack.workspace(1).windows().get(0).id();
+        assertEquals(1, stack.workspace(1).panes().size());
+        long shell = stack.workspace(1).panes().get(0).id();
         assertFalse(stack.moveIntoDisplayPlace(shell));
     }
 
     @Test
-    public void removingItInFrontTakesItsWindowToTheWorkspaceLastInFront() {
+    public void removingItInFrontTakesItsPaneToTheWorkspaceLastInFront() {
         TilingStack stack = withPlace();
         stack.goTo(Place.workspace(3));
-        long id = stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+        long id = stack.openInDisplayPlace(PaneSpec.linuxApp("org.gimp.GIMP", "GIMP"));
         long uid = stack.workspace(3).uid();
 
         assertTrue(stack.removeDisplayPlace());
@@ -122,13 +122,13 @@ public class TilingStackDisplayPlaceFillTest {
         Place now = stack.placeOf(id);
         assertEquals(uid, stack.workspace(now.workspaceNumber()).uid());
         assertEquals(now, stack.current());
-        assertEquals(2, stack.workspace(now.workspaceNumber()).windows().size());
+        assertEquals(2, stack.workspace(now.workspaceNumber()).panes().size());
     }
 
     @Test
-    public void removingItBehindTakesItsWindowToTheWorkspaceLastInFrontAndStaysPut() {
+    public void removingItBehindTakesItsPaneToTheWorkspaceLastInFrontAndStaysPut() {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.display());
+        long id = stack.openInDisplayPlace(PaneSpec.display());
         stack.goTo(Place.workspace(1));
         long uid = stack.workspace(1).uid();
 
@@ -139,35 +139,35 @@ public class TilingStackDisplayPlaceFillTest {
     }
 
     @Test
-    public void theSavedFormKeepsItsWindow() throws Exception {
+    public void theSavedFormKeepsItsPane() throws Exception {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.display());
+        long id = stack.openInDisplayPlace(PaneSpec.display());
 
         TilingStack read = TilingStack.fromJson(stack.toJson());
 
         assertEquals(2, read.displayPlaceNumber());
-        assertEquals(id, read.displayPlaceWindow().id());
+        assertEquals(id, read.displayPlacePane().id());
         assertEquals(Place.workspace(2), read.current());
     }
 
     @Test
-    public void itsWindowDoesNotFloatOrGoAway() {
+    public void itsPaneDoesNotFloatOrGoAway() {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.display());
+        long id = stack.openInDisplayPlace(PaneSpec.display());
 
         assertFalse(stack.setFloat(id, true));
         assertFalse(stack.setMinimised(id, true));
-        assertEquals(id, stack.displayPlaceWindow().id());
+        assertEquals(id, stack.displayPlacePane().id());
         assertTrue(stack.setFullScreen(id, true));
     }
 
     @Test
-    public void itsWindowIsShownFillingThePlaceByWhatEveryPageReads() {
+    public void itsPaneIsShownFillingThePlaceByWhatEveryPageReads() {
         TilingStack stack = withPlace();
-        long id = stack.openInDisplayPlace(WindowSpec.linuxApp("org.gimp.GIMP", "GIMP"));
+        long id = stack.openInDisplayPlace(PaneSpec.linuxApp("org.gimp.GIMP", "GIMP"));
 
         // One owner for the render and the landing frame's plan alike.
         assertEquals(id, ShownLayout.maximisedOf(stack.workspace(2)));
-        assertEquals(TilingStack.NO_WINDOW, ShownLayout.maximisedOf(stack.workspace(1)));
+        assertEquals(TilingStack.NO_PANE, ShownLayout.maximisedOf(stack.workspace(1)));
     }
 }

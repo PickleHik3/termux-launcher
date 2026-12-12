@@ -129,7 +129,7 @@ public final class TerminalWidgetCoordinator {
         Map<Integer, Bundle> live = host.terminalWidgets();
         for (Integer id : TerminalWidgetPolicy.gone(hosting, live.keySet())) {
             // A tiling desktop window's shell is drawn the same way but no widget's (#418).
-            if (com.termux.app.tiling.TilingHostedIds.isTilingWindow(id)) continue;
+            if (com.termux.app.tiling.TilingHostedIds.isTilingPane(id)) continue;
             mOnScreen.remove(id);
             TerminalPaneController.Window window = panes.hostedFloatFor(id);
             if (window == null) continue;

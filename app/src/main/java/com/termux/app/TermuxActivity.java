@@ -2100,7 +2100,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Home's widgets and floats wear their glass through the Home page. */
     private final com.termux.app.launcher.home.HomeGlass mHomeGlass =
         new com.termux.app.launcher.home.HomeGlass(mGlass, mPages::declareGlass,
-            () -> com.termux.app.terminal.HomeFloatGlass.blurDp(homeFloatWindowsLook(),
+            () -> com.termux.app.terminal.HomeFloatGlass.blurDp(homeFloatPanesLook(),
                 mPreferences != null ? mPreferences.getTerminalGlassBlurRadius() : 0));
     /** The floats inside terminal windows wear their glass through the Terminal page. */
     private final com.termux.app.terminal.TerminalGlass mTerminalGlass =
@@ -2743,7 +2743,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mChrome.ink().setMeasureFreeze(mCrossing::crossing);
         mChrome.ink().setFrontHome(() -> mPages.isCommitted(com.termux.app.page.PageKind.HOME));
         // A new wallpaper moves the windows' contrast floor: dress them again, posted (this may run in a draw).
-        mChrome.ink().setOnFramesCleared(() -> mArrangementAutosaveHandler.post(this::applyWindowLook));
+        mChrome.ink().setOnFramesCleared(() -> mArrangementAutosaveHandler.post(this::applyPaneLook));
         mChrome.ink().setOnWidgetPolarityChanged(() -> {
             com.termux.app.wall.WidgetPaneFrame page = mPaneWallController == null ? null
                 : mPaneWallController.widgetsPage();
@@ -5074,7 +5074,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private com.termux.app.chrome.OnGlass.Resolution homeFloatLegibility(@NonNull Rect rootRect, int tint,
                                                                          int opacityPercent) {
-        int foreground = com.termux.app.tiling.desktop.WindowGroundTint.paletteForeground();
+        int foreground = com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground();
         updateEvenOutPolicy();
         return mChrome.ink().widget(rootRect, com.termux.app.chrome.OnGlass.opaque(tint),
             com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
@@ -5086,7 +5086,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int terminalPaneVeil(@NonNull Rect rootRect, @NonNull Object key, int tint) {
         if (mChrome == null || !shouldUseWallpaperPassthroughMode()) return Color.TRANSPARENT;
         updateEvenOutPolicy();
-        int foreground = com.termux.app.tiling.desktop.WindowGroundTint.paletteForeground();
+        int foreground = com.termux.app.tiling.desktop.PaneGroundTint.paletteForeground();
         return mChrome.ink().terminalPane(rootRect, key, tint,
             com.termux.app.chrome.OnGlass.opaque(resolveTerminalSurfaceColor()),
             com.termux.app.chrome.OnGlass.opaque(foreground),
@@ -5108,14 +5108,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHomeFloatStyle = new com.termux.app.terminal.HomeFloatStyle(base,
             new com.termux.app.terminal.HomeFloatStyle.Source() {
                 @Nullable @Override public com.termux.app.look.TerlGlass.Worn windows() {
-                    return homeFloatWindowsLook();
+                    return homeFloatPanesLook();
                 }
                 @Override public int cornerDp() {
                     return mPreferences == null ? -1 : mPreferences.getTerlWindowsCornersDp();
                 }
                 @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
                 @Nullable @Override public Bitmap frame(int blurDp) {
-                    Bitmap frame = windowGlassFrame(blurDp);
+                    Bitmap frame = paneGlassFrame(blurDp);
                     mHomeFloatFrame = frame;
                     return frame;
                 }
@@ -5128,7 +5128,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         .look(windows.tintAmountPercent).flatTint(homeFloatSurface(windows));
                 }
                 @Override public int flatTint(@NonNull com.termux.app.look.TerlGlass.Worn windows) {
-                    return windowGroundTint().flat(homeFloatSurface(windows));
+                    return paneGroundTint().flat(homeFloatSurface(windows));
                 }
                 @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) {
                     return homeFloatLegibility(rootRect, tint, opacityPercent).veil;
@@ -5162,7 +5162,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * com.termux.app.look.TerlGlass#resolveFloat}); null with Terl off, or before the chrome is up.
      */
     @Nullable
-    private com.termux.app.look.TerlGlass.Worn homeFloatWindowsLook() {
+    private com.termux.app.look.TerlGlass.Worn homeFloatPanesLook() {
         if (!isTerlDesktopOn() || mChrome == null) return null;
         // Its Opacity is its tint over whatever picture it holds, so it takes no no-picture cover
         // here: one that did would wear 94% over a Live picture or a frame too.
@@ -5312,7 +5312,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @NonNull @Override public com.termux.app.terminal.PaneSurfaceStyle forHomeFloat() {
                 // Terl off: a float wears the terminal's own glass, so the style itself answers.
-                return homeFloatWindowsLook() == null ? this : homeFloatStyle(this);
+                return homeFloatPanesLook() == null ? this : homeFloatStyle(this);
             }
 
             @Override public boolean paneOpeningLine() {
@@ -5537,7 +5537,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // answers has moved.
         boolean floatsOnScreen = mPaneController.homeFloatCount() > 0;
         // The stored frame the floats paint from is let go with them, and with the look that wore it.
-        if (!floatsOnScreen || homeFloatWindowsLook() == null || !shouldUseWallpaperPassthroughMode()) {
+        if (!floatsOnScreen || homeFloatPanesLook() == null || !shouldUseWallpaperPassthroughMode()) {
             mHomeFloatFrame = null;
             mHomeFloatClearFrame = null;
         }
@@ -13607,7 +13607,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
                 // Under Terl it is a terminal window of the stack: no v1 shell behind the removed page.
                 if (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null, true)
-                        == com.termux.app.tiling.desktop.TerlShellStart.Start.TERL_WINDOW) {
+                        == com.termux.app.tiling.desktop.TerlShellStart.Start.TERL_PANE) {
                     openTerlTerminal();
                 } else {
                     mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
@@ -13675,7 +13675,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // opens a window of the stack, whose shell starts once the start settles below.
                 switch (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null,
                         asksForSession(intent) && !mIsActivityRecreated)) {
-                    case TERL_WINDOW:
+                    case TERL_PANE:
                         openTerlTerminal();
                         break;
                     case NOTHING:
@@ -16403,7 +16403,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             public com.termux.app.chrome.LivePicture wear(@NonNull View slab,
                     @Nullable Runnable redress) {
                 // Under Terl a float at Blur 0 records nothing: its slab carries the tint alone.
-                com.termux.app.look.TerlGlass.Worn windows = homeFloatWindowsLook();
+                com.termux.app.look.TerlGlass.Worn windows = homeFloatPanesLook();
                 if (windows != null && windows.blurDp <= 0) {
                     mHomeGlass.drop(slab);
                     return null;
@@ -16938,7 +16938,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** The activity's half of edit mode's seam: the editor layer, the look store and the keyboard. */
-    private final class EditModeHost implements com.termux.app.editmode.EditModeController.WindowsHost,
+    private final class EditModeHost implements com.termux.app.editmode.EditModeController.PanesHost,
             com.termux.app.editmode.EditModeController.ConfigHost,
             com.termux.app.editmode.EditModeController.OutlineHost,
             com.termux.app.editmode.EditModeController.KeyboardHost,
@@ -17049,7 +17049,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public int[] fontSizeRangeDp() {
-            if (mPreferences == null) return com.termux.app.editmode.EditModeController.WindowsHost.super.fontSizeRangeDp();
+            if (mPreferences == null) return com.termux.app.editmode.EditModeController.PanesHost.super.fontSizeRangeDp();
             float density = getResources().getDisplayMetrics().density;
             return new int[] {(int) Math.ceil(mPreferences.getMinFontSize() / density),
                 (int) Math.floor(mPreferences.getMaxFontSize() / density)};
@@ -17081,16 +17081,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mPreferences != null && mPreferences.isFancierGlassEnabled());
         }
 
-        @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Window> windowsOnScreen() {
-            List<com.termux.app.editmode.EditOutlines.Window> windows = new ArrayList<>();
+        @NonNull @Override public List<com.termux.app.editmode.EditOutlines.Pane> panesOnScreen() {
+            List<com.termux.app.editmode.EditOutlines.Pane> windows = new ArrayList<>();
             if (mTilingDesktop == null) return windows;
-            mTilingDesktop.forEachWindowOnScreen((name, left, top, right, bottom, radius) ->
-                windows.add(new com.termux.app.editmode.EditOutlines.Window(
+            mTilingDesktop.forEachPaneOnScreen((name, left, top, right, bottom, radius) ->
+                windows.add(new com.termux.app.editmode.EditOutlines.Pane(
                     new com.termux.app.editmode.EditOutlines.Box(left, top, right, bottom), radius, name)));
             return windows;
         }
 
-        @Override public void onWindowsAtRest(@Nullable Runnable atRest) {
+        @Override public void onPanesAtRest(@Nullable Runnable atRest) {
             if (mTilingDesktop != null) mTilingDesktop.setRestListener(atRest);
         }
 
@@ -17109,15 +17109,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.fragments.settings.terl.TerlSettings.copyAsConfig(TermuxActivity.this, id);
         }
 
-        @Nullable @Override public com.termux.app.editmode.EditSession.Keyed windows() {
-            return mPreferences == null ? null : mEditModeWindows;
+        @Nullable @Override public com.termux.app.editmode.EditSession.Keyed panes() {
+            return mPreferences == null ? null : mEditModePanes;
         }
 
-        @Override public void onWindowTap(@Nullable Runnable tap) {
+        @Override public void onPaneTap(@Nullable Runnable tap) {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
             if (desktop != null && desktop.view() instanceof
                     com.termux.app.tiling.desktop.TilingDesktopView) {
-                ((com.termux.app.tiling.desktop.TilingDesktopView) desktop.view()).setWindowTap(tap);
+                ((com.termux.app.tiling.desktop.TilingDesktopView) desktop.view()).setPaneTap(tap);
             }
         }
 
@@ -17513,7 +17513,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * preferences (the windows' listener dresses every window again), the terminals' text look
      * through the paths the Appearance editor takes, so every terminal follows at once.
      */
-    private final com.termux.app.editmode.CursorAndColours mEditModeWindows =
+    private final com.termux.app.editmode.CursorAndColours mEditModePanes =
         new com.termux.app.editmode.CursorAndColours(new com.termux.app.editmode.CursorAndColours.Host() {
             @Nullable @Override public String property(@NonNull String key) {
                 return mProperties == null ? null : mProperties.getPropertyValue(key, null, true);
@@ -17544,7 +17544,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 switch (key) {
                     case MARGIN: return mPreferences.getTerlMarginDp();
                     case TILE_GAP: return mPreferences.getTerlWindowsTileGapDp();
-                    case WINDOW_CORNERS: return mPreferences.getTerlWindowsCornersDp();
+                    case PANE_CORNERS: return mPreferences.getTerlWindowsCornersDp();
                     case TITLE_BAR: return mPreferences.isTerlWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case WORKSPACES_PLACE: return mPreferences.getTerlWorkspacesPlace();
                     case DOCK_CLOCK_FACE: return mPreferences.getTerlDockClockFace();
@@ -17615,7 +17615,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 switch (key) {
                     case MARGIN: mPreferences.setTerlMarginDp((Integer) value); break;
                     case TILE_GAP: mPreferences.setTerlWindowsTileGapDp((Integer) value); break;
-                    case WINDOW_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
+                    case PANE_CORNERS: mPreferences.setTerlWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTerlWindowsTitleBar((String) value); break;
                     case WORKSPACES_PLACE: mPreferences.setTerlWorkspacesPlace((String) value); break;
                     case DOCK_CLOCK_FACE:
@@ -18666,7 +18666,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // move); the rest of the chrome redresses with the apply asked for below, once a frame.
                 if (mChrome != null) syncFancierGlassLook();
                 if (mControlBar != null) mControlBar.restyle();
-                if (mTilingDesktop != null) applyWindowLook();
+                if (mTilingDesktop != null) applyPaneLook();
                 if (!isTerlDesktopOn() || mChrome == null) return;
                 // A new Tint colour rebuilds the keys' palette too, as v1's tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
@@ -33418,7 +33418,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean isDisplayTypingTargetInFront(boolean wallOnDisplay) {
         return com.termux.app.x11.DisplayTypingTarget.inFront(wallOnDisplay,
             mTilingDesktop != null
-                && mTilingDesktop.frontKind() == com.termux.app.tiling.WindowKind.DISPLAY);
+                && mTilingDesktop.frontKind() == com.termux.app.tiling.PaneKind.DISPLAY);
     }
 
     /**
@@ -33572,9 +33572,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean isAppWindowInFront() {
         if (mTilingDesktop == null) return false;
-        com.termux.app.tiling.WindowKind front = mTilingDesktop.frontKind();
-        return front == com.termux.app.tiling.WindowKind.LINUX_APP
-            || front == com.termux.app.tiling.WindowKind.DISPLAY;
+        com.termux.app.tiling.PaneKind front = mTilingDesktop.frontKind();
+        return front == com.termux.app.tiling.PaneKind.LINUX_APP
+            || front == com.termux.app.tiling.PaneKind.DISPLAY;
     }
 
     /**
@@ -38016,7 +38016,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
         @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
-        @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
+        @Override public boolean focusPane(long windowId) { return mDesktop.focusPane(windowId); }
         @Override public boolean settleHomePage(int page) {
             if (mPaneWallController == null) return mDesktop.goTo(com.termux.app.tiling.Place.home(page));
             mPaneWallController.goToHomePageAt(page, false);
@@ -38168,11 +38168,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place, boolean whole) {
-            return whole ? mDesktop.moveBay(windowId, place) : mDesktop.moveWindow(windowId, place);
+        @Override public boolean movePane(long windowId, @NonNull com.termux.app.tiling.Place place, boolean whole) {
+            return whole ? mDesktop.moveWindow(windowId, place) : mDesktop.movePane(windowId, place);
         }
         @Override public boolean joinTab(long windowId, long targetId) { return mDesktop.joinTab(windowId, targetId); }
-        @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
+        @Override public boolean focusPane(long windowId) { return mDesktop.focusPane(windowId); }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
             // A Home page's card: the wall owns Home's page, so it moves first (review: the desktop
             // first read the wall's old page back and the Floats jumped). From a Workspace it
@@ -38189,7 +38189,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Its title, else the program running in it, else its folder: never a bare "Terminal".
         @Nullable @Override public String titleOf(long windowId) {
-            TerminalSession shell = mDesktop.windowShell(windowId);
+            TerminalSession shell = mDesktop.paneShell(windowId);
             if (shell == null) return null;
             com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
                 foregroundOf(shell.getPid());
@@ -38299,7 +38299,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void moveWallPage(int pageId, int refPageId, boolean after) {
                         overviewMovePage(pageId, refPageId, after);
                     }
-                    @Override public void moveWindow(int from, int to) {
+                    @Override public void movePane(int from, int to) {
                         TermuxActivity.this.moveWindow(from, to);
                     }
                     @Override @Nullable public String commandOf(
@@ -40364,7 +40364,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (opened == null) return null;
             // Its subprocess forks only once it has a size: borrowed now from a terminal already
             // shown, as v1's window open does; with nobody looking and nothing to borrow it ends.
-            if (!seedTerlWindowSize(opened) && !isVisible()) {
+            if (!seedTerlPaneSize(opened) && !isVisible()) {
                 if (mTermuxService != null) mTermuxService.killTermuxSession(opened);
                 return null;
             }
@@ -40445,11 +40445,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * {@link #seedWindowSize} for a Terl window's new shell: the size of a terminal of the stack
      * that already has one, else v1's current shell's. True when the shell has a size now.
      */
-    private boolean seedTerlWindowSize(@NonNull TerminalSession shell) {
+    private boolean seedTerlPaneSize(@NonNull TerminalSession shell) {
         if (shell.getEmulator() != null) return true;
         if (mTilingDesktop != null) {
-            for (com.termux.app.tiling.TilingWindow window : mTilingDesktop.windows()) {
-                TerminalSession reference = mTilingDesktop.windowShell(window.id());
+            for (com.termux.app.tiling.TilingPane pane : mTilingDesktop.panes()) {
+                TerminalSession reference = mTilingDesktop.paneShell(pane.id());
                 TerminalEmulator emulator = reference == null || reference == shell ? null : reference.getEmulator();
                 if (emulator == null) continue;
                 shell.updateSize(emulator.mColumns, emulator.mRows, emulator.getCellWidthPixels(),
@@ -41159,43 +41159,43 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final com.termux.app.terminal.keybind.LeaderSetting.Owner mDesktopToken =
         new com.termux.app.terminal.keybind.LeaderSetting.Owner();
 
-    @Nullable private com.termux.app.tiling.desktop.WindowLookSettings mWindowLook;
+    @Nullable private com.termux.app.tiling.desktop.PaneLookSettings mPaneLook;
 
     /** Gives the tiling desktop its window look (#423), made on first use, and again after a change. */
-    private void applyWindowLook() {
+    private void applyPaneLook() {
         if (mTilingDesktop == null || mPreferences == null) return;
-        if (mWindowLook == null) {
-            mWindowLook = com.termux.app.tiling.desktop.WindowLookSettings.live(this, mPreferences, terlLooks(),
+        if (mPaneLook == null) {
+            mPaneLook = com.termux.app.tiling.desktop.PaneLookSettings.live(this, mPreferences, terlLooks(),
                 linuxId -> {
                     com.termux.app.wayland.LinuxWindowsController.Chip chip =
                         mLinuxWindows == null ? null : mLinuxWindows.chip(linuxId);
                     return chip == null ? "" : chip.appId;
-                }, () -> runOnUiThread(this::applyWindowLook));
-            mWindowLook.setGlass(this::windowGlass);
-            mWindowLook.setGroundTint(windowGroundTint());
-            mWindowLook.setInkFloor(this::windowGroundFloor);
-            mWindowLook.setFloorGeneration(() ->
-                (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mWindowFloorEpoch);
+                }, () -> runOnUiThread(this::applyPaneLook));
+            mPaneLook.setGlass(this::paneGlass);
+            mPaneLook.setGroundTint(paneGroundTint());
+            mPaneLook.setInkFloor(this::paneGroundFloor);
+            mPaneLook.setFloorGeneration(() ->
+                (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mPaneFloorEpoch);
         }
-        mTilingDesktop.setWindowLook(mWindowLook);
+        mTilingDesktop.setPaneLook(mPaneLook);
     }
 
     /** Moves when a window is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
-    private int mWindowFloorEpoch;
-    private boolean mWindowFloorRedressPosted;
-    @NonNull private final Rect mWindowFloorRect = new Rect();
-    @NonNull private final android.graphics.RectF mWindowFloorBounds = new android.graphics.RectF();
-    @NonNull private final com.termux.app.chrome.GlassAnchor.Placement mWindowFloorPlace =
+    private int mPaneFloorEpoch;
+    private boolean mPaneFloorRedressPosted;
+    @NonNull private final Rect mPaneFloorRect = new Rect();
+    @NonNull private final android.graphics.RectF mPaneFloorBounds = new android.graphics.RectF();
+    @NonNull private final com.termux.app.chrome.GlassAnchor.Placement mPaneFloorPlace =
         new com.termux.app.chrome.GlassAnchor.Placement();
 
     /**
      * A shell window's ground alpha under the contrast floor: where Terl holds the windows to pale
      * ink (the dark theme), at least what its text needs to read on the wallpaper under the window where
-     * it stands ({@link com.termux.app.tiling.desktop.WindowInkFloor}), as far as the worn Look lets
+     * it stands ({@link com.termux.app.tiling.desktop.PaneInkFloor}), as far as the worn Look lets
      * the floor lift it; {@code lookAlpha} otherwise.
      * The wallpaper is read through the ink engine's per-rect memo; asked when a pane is dressed.
      */
-    private int windowGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
+    private int paneGroundFloor(@NonNull View frame, int lookAlpha, int ground, int foreground) {
         if (mChrome == null || lookAlpha >= 255) return lookAlpha;
         // A Look that owns no floor (Clear, Prism) keeps its Opacity: nothing to measure.
         if (terlLooks().floorShare() <= 0) return lookAlpha;
@@ -41207,86 +41207,86 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A frame dressed before its first layout has no place to measure: it keeps the look's
         // alpha, and is dressed once more, posted, when it has one.
         if (frame.getWidth() <= 0 || frame.getHeight() <= 0) {
-            dressWindowAfterLayout(frame);
+            dressPaneAfterLayout(frame);
             return lookAlpha;
         }
         // Through the glass's own matrix, so a window in a scrolled Workspace column is measured where it stands.
-        com.termux.app.chrome.GlassAnchor.place(frame, mWindowFloorPlace);
-        mWindowFloorBounds.set(0f, 0f, frame.getWidth(), frame.getHeight());
-        mWindowFloorPlace.toScreen.mapRect(mWindowFloorBounds);
-        mWindowFloorRect.set(Math.round(mWindowFloorBounds.left), Math.round(mWindowFloorBounds.top),
-            Math.round(mWindowFloorBounds.right), Math.round(mWindowFloorBounds.bottom));
-        int backdrop = mChrome.ink().windowWallpaper(mWindowFloorRect);
-        return com.termux.app.tiling.desktop.WindowInkFloor.groundAlpha(true, lookAlpha, backdrop,
+        com.termux.app.chrome.GlassAnchor.place(frame, mPaneFloorPlace);
+        mPaneFloorBounds.set(0f, 0f, frame.getWidth(), frame.getHeight());
+        mPaneFloorPlace.toScreen.mapRect(mPaneFloorBounds);
+        mPaneFloorRect.set(Math.round(mPaneFloorBounds.left), Math.round(mPaneFloorBounds.top),
+            Math.round(mPaneFloorBounds.right), Math.round(mPaneFloorBounds.bottom));
+        int backdrop = mChrome.ink().windowWallpaper(mPaneFloorRect);
+        return com.termux.app.tiling.desktop.PaneInkFloor.groundAlpha(true, lookAlpha, backdrop,
             ground, foreground, terlLooks().floorShare());
     }
 
     /** Dresses the windows again once, after {@code frame}'s first layout; posted, so it never loops a layout. */
-    private void dressWindowAfterLayout(@NonNull View frame) {
+    private void dressPaneAfterLayout(@NonNull View frame) {
         frame.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b,
                                                  int ol, int ot, int or, int ob) {
                 if (r - l <= 0 || b - t <= 0) return;
                 v.removeOnLayoutChangeListener(this);
-                if (mWindowFloorRedressPosted) return;
-                mWindowFloorRedressPosted = true;
+                if (mPaneFloorRedressPosted) return;
+                mPaneFloorRedressPosted = true;
                 v.post(() -> {
-                    mWindowFloorRedressPosted = false;
-                    mWindowFloorEpoch++;
-                    applyWindowLook();
+                    mPaneFloorRedressPosted = false;
+                    mPaneFloorEpoch++;
+                    applyPaneLook();
                 });
             }
         });
     }
 
-    @Nullable private com.termux.app.tiling.desktop.WindowGroundTint mWindowGroundTint;
+    @Nullable private com.termux.app.tiling.desktop.PaneGroundTint mPaneGroundTint;
 
     /** The one Tint rule for window grounds, windows and Home floats alike; only the glass factory is ours. */
     @NonNull
-    private com.termux.app.tiling.desktop.WindowGroundTint windowGroundTint() {
-        if (mWindowGroundTint == null) {
-            mWindowGroundTint = new com.termux.app.tiling.desktop.WindowGroundTint(
+    private com.termux.app.tiling.desktop.PaneGroundTint paneGroundTint() {
+        if (mPaneGroundTint == null) {
+            mPaneGroundTint = new com.termux.app.tiling.desktop.PaneGroundTint(
                 () -> mChrome == null ? null : com.termux.app.look.TerlGlass.resolve(
                     com.termux.app.look.TerlSurface.WINDOWS, terlLooks()),
-                this::windowGroundMix);
+                this::paneGroundMix);
         }
-        return mWindowGroundTint;
+        return mPaneGroundTint;
     }
 
     /** The glass factory's Tint mix for a window ground: {@code hue} at {@code amountPercent} over {@code background}. */
-    private int windowGroundMix(@NonNull String hue, int amountPercent, int background) {
+    private int paneGroundMix(@NonNull String hue, int amountPercent, int background) {
         return terlTintedGlass(hue).look(amountPercent).tintBase(background);
     }
 
     /**
      * Window {@code windowId}'s glass at the Windows Blur, Live through the glass service (live
-     * window residency): {@link com.termux.app.chrome.TerlWindowGlass}. A see-through Linux window
+     * window residency): {@link com.termux.app.chrome.TerlPaneGlass}. A see-through Linux window
      * shows it through itself, so Windows Blur applies behind it the same way.
      */
     @Nullable
-    private Drawable windowGlass(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
-                                 long windowId, boolean floating) {
+    private Drawable paneGlass(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
+                                 long paneId, boolean floating) {
         if (mPreferences == null || mChrome == null) {
             if (mTerlGlassWear != null) mTerlGlassWear.letGo(anchor);
             return null;
         }
-        return terlWindowGlass().glass(radiusPx, anchor, blurDp, tintPercent, windowId, floating);
+        return terlPaneGlass().glass(radiusPx, anchor, blurDp, tintPercent, paneId, floating);
     }
 
-    @Nullable private com.termux.app.chrome.TerlWindowGlass mTerlWindowGlass;
+    @Nullable private com.termux.app.chrome.TerlPaneGlass mTerlPaneGlass;
 
     /** The windows' glass over the stored frames and the chrome's material, made on first use. */
     @NonNull
-    private com.termux.app.chrome.TerlWindowGlass terlWindowGlass() {
-        if (mTerlWindowGlass != null) return mTerlWindowGlass;
+    private com.termux.app.chrome.TerlPaneGlass terlPaneGlass() {
+        if (mTerlPaneGlass != null) return mTerlPaneGlass;
         final float density = getResources().getDisplayMetrics().density;
-        mTerlWindowGlass = new com.termux.app.chrome.TerlWindowGlass(terlGlassWear(),
-            new com.termux.app.chrome.TerlWindowGlass.Frames() {
+        mTerlPaneGlass = new com.termux.app.chrome.TerlPaneGlass(terlGlassWear(),
+            new com.termux.app.chrome.TerlPaneGlass.Frames() {
                 @Override public boolean sampleable() { return wallpaperSampleable(); }
                 @Override public boolean stillPossible() { return wallpaperStillPossible(); }
-                @Nullable @Override public Object frame(int blurDp) { return windowGlassFrame(blurDp); }
+                @Nullable @Override public Object frame(int blurDp) { return paneGlassFrame(blurDp); }
             },
-            new com.termux.app.chrome.TerlWindowGlass.Dress() {
+            new com.termux.app.chrome.TerlPaneGlass.Dress() {
                 @NonNull @Override
                 public Drawable stored(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
                                        @Nullable Object frame) {
@@ -41295,40 +41295,40 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,
                             // A window sinks under a border hold by its own scale.
                             com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
-                    return com.termux.app.chrome.GlassStack.build(windowGlassFactory(),
-                        windowGlassSpec(radiusPx, blurDp, tintPercent), density, backdrop);
+                    return com.termux.app.chrome.GlassStack.build(paneGlassFactory(),
+                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, backdrop);
                 }
 
                 @NonNull @Override
                 public Drawable live(float radiusPx, int blurDp, int tintPercent,
                                      @NonNull com.termux.app.chrome.LivePicture live) {
-                    return com.termux.app.chrome.TerlGlassWear.overLive(windowGlassFactory(),
-                        windowGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
+                    return com.termux.app.chrome.TerlGlassWear.overLive(paneGlassFactory(),
+                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
                 }
             }, density);
-        return mTerlWindowGlass;
+        return mTerlPaneGlass;
     }
 
     /** The one spec a window's glass wears on either route: the parity route matches the effect route. */
     @NonNull
-    private com.termux.app.chrome.GlassStack.Spec windowGlassSpec(float radiusPx, int blurDp, int tintPercent) {
+    private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        return com.termux.app.tiling.desktop.WindowLook.terlGroundSpec(global, radiusPx, mFancierGlassLook, blurDp,
+        return com.termux.app.tiling.desktop.PaneLook.terlGroundSpec(global, radiusPx, mFancierGlassLook, blurDp,
             tintPercent, com.termux.app.look.TerlGlass.resolve(
                 com.termux.app.look.TerlSurface.WINDOWS, terlLooks()).tintAmountPercent);
     }
 
     /** The glass factory a window wears on either route: the chrome's in Terl's Tint colour. */
     @NonNull
-    private com.termux.app.chrome.GlassSurfaceFactory windowGlassFactory() {
+    private com.termux.app.chrome.GlassSurfaceFactory paneGlassFactory() {
         return terlTintedGlass(com.termux.app.chrome.TerlGlassSpecs.hueName(
             com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terlLooks())));
     }
 
     /** The stored frame a window's glass at {@code blurDp} samples now; null until the cache bakes it. */
     @Nullable
-    private Bitmap windowGlassFrame(int blurDp) {
+    private Bitmap paneGlassFrame(int blurDp) {
         if (mChrome == null || blurDp <= 0) return null;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null || !wallpaperSampleable()) return null;
@@ -41394,7 +41394,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 current == null ? "" : current, R.string.action_rename_session_confirm, named::accept,
                 -1, null, -1, null, null);
         });
-        applyWindowLook();
+        applyPaneLook();
         // Terl's default bindings (#439) belong to the running desktop.
         com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, true);
         // With no Linux windows host running nothing will replay: saved Linux windows close.
@@ -41496,8 +41496,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop == null) return;
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop.snapshot().workspace(number);
             if (workspace == null) return;
-            for (com.termux.app.tiling.TilingWindow window : new java.util.ArrayList<>(workspace.windows())) {
-                mTilingDesktop.closeWindowAsked(window.id());
+            for (com.termux.app.tiling.TilingPane pane : new java.util.ArrayList<>(workspace.panes())) {
+                mTilingDesktop.closePaneAsked(pane.id());
             }
         }
         @Override public int addWorkspace() {
@@ -41559,24 +41559,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (id < 0 || TermuxActivity.this.homePageContents(id) > 0) return false;
             return mWidgetPaneController != null && mWidgetPaneController.removePage(id);
         }
-        @Override public long newestWindowId() {
-            return mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().newestWindowId();
+        @Override public long newestPaneId() {
+            return mTilingDesktop == null ? 0 : mTilingDesktop.snapshot().newestPaneId();
         }
-        @Override public long freshWindow(int number) {
+        @Override public long freshPane(int number) {
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop == null ? null
                 : mTilingDesktop.snapshot().workspace(number);
-            return workspace == null || workspace.windows().size() != 1 ? 0 : workspace.windows().get(0).id();
+            return workspace == null || workspace.panes().size() != 1 ? 0 : workspace.panes().get(0).id();
         }
         @Override public boolean removeFreshWorkspace(int number, long windowId) {
             if (mTilingDesktop == null) return false;
             com.termux.app.tiling.TilingWorkspace workspace = mTilingDesktop.snapshot().workspace(number);
-            if (workspace == null || workspace.windows().size() != 1) return false;
-            long id = workspace.windows().get(0).id();
+            if (workspace == null || workspace.panes().size() != 1) return false;
+            long id = workspace.panes().get(0).id();
             // The fresh window is gone and another has come in: that one is the user's, not this step's.
             if (id != windowId) return true;
-            mTilingDesktop.closeWindowAsked(id);
+            mTilingDesktop.closePaneAsked(id);
             // A shell running a program asks first: the step stands until the window is really gone.
-            return mTilingDesktop.snapshot().window(id) == null;
+            return mTilingDesktop.snapshot().pane(id) == null;
         }
         @Nullable @Override public Object keepHomePage(int index) {
             int id = homePageId(index);
@@ -41617,11 +41617,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
                 com.termux.app.overview.HomePageFloats.putBack(desktop.snapshot(),
                     new com.termux.app.overview.HomePageFloats.Mover() {
-                        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place) {
-                            return desktop.moveWindow(windowId, place);
+                        @Override public boolean movePane(long windowId, @NonNull com.termux.app.tiling.Place place) {
+                            return desktop.movePane(windowId, place);
                         }
-                        @Override public boolean setWindowMinimised(long windowId, boolean minimised) {
-                            return desktop.setWindowMinimised(windowId, minimised);
+                        @Override public boolean setPaneMinimised(long windowId, boolean minimised) {
+                            return desktop.setPaneMinimised(windowId, minimised);
                         }
                     }, page.floats, page.hiddenFloats, homePageIndex(id));
             }
@@ -41672,8 +41672,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.tiling.desktop.DisplayContent mTilingDisplayContent;
 
     @Nullable
-    private com.termux.app.tiling.desktop.TilingWindowContent tilingContent(
-            @NonNull com.termux.app.tiling.WindowKind kind) {
+    private com.termux.app.tiling.desktop.TilingPaneContent tilingContent(
+            @NonNull com.termux.app.tiling.PaneKind kind) {
         switch (kind) {
             case LINUX_APP:
                 if (mTilingLinuxContent == null) {
@@ -42042,8 +42042,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             // The windows' look (#423): gap, rim, dim, Linux opacity, and an app's own opacity.
-            if (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)) {
-                mArrangementAutosaveHandler.post(this::applyWindowLook);
+            if (com.termux.app.tiling.desktop.PaneLookSettings.readsKey(key)) {
+                mArrangementAutosaveHandler.post(this::applyPaneLook);
                 // Home floats wear the windows' Corners too.
                 if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS.equals(key)) {
                     mArrangementAutosaveHandler.post(() -> {
@@ -42052,7 +42052,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
             }
             // What the Windows card shows (the look and the terminals' text), written from outside.
-            if (key != null && (com.termux.app.tiling.desktop.WindowLookSettings.readsKey(key)
+            if (key != null && (com.termux.app.tiling.desktop.PaneLookSettings.readsKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL_STYLE.equals(key)
@@ -42060,7 +42060,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TEXT_SIZE_PERCENT.equals(key)
                 || editModeCardReads(key))) {
                 if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED.equals(key))
-                    mEditModeWindows.forgetScheme();
+                    mEditModePanes.forgetScheme();
                 mArrangementAutosaveHandler.post(() -> {
                     if (mEditMode != null) mEditMode.refreshFromOutside();
                 });
@@ -42876,10 +42876,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @NonNull @Override public com.termux.app.terminal.CommandPaletteDoor.Front front() {
             if (mTilingDesktop == null) return wallFront();
-            com.termux.app.tiling.WindowKind kind = mTilingDesktop.frontKind();
-            if (kind == com.termux.app.tiling.WindowKind.SHELL)
+            com.termux.app.tiling.PaneKind kind = mTilingDesktop.frontKind();
+            if (kind == com.termux.app.tiling.PaneKind.SHELL)
                 return com.termux.app.terminal.CommandPaletteDoor.Front.TERMINAL;
-            if (kind == com.termux.app.tiling.WindowKind.DISPLAY)
+            if (kind == com.termux.app.tiling.PaneKind.DISPLAY)
                 return com.termux.app.terminal.CommandPaletteDoor.Front.DISPLAY;
             return com.termux.app.terminal.CommandPaletteDoor.Front.OTHER;
         }
@@ -43012,16 +43012,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @NonNull @Override public List<Window> windows() {
             if (mTilingDesktop == null) return v1PaletteWindows();
             com.termux.app.tiling.TilingStack stack = mTilingDesktop.snapshot();
-            long focused = mTilingDesktop.frontFocusedWindowId();
+            long focused = mTilingDesktop.frontFocusedPaneId();
             List<Window> out = new ArrayList<>();
             for (int number = 1; number <= stack.workspaceCount(); number++) {
                 com.termux.app.tiling.TilingWorkspace workspace = stack.workspace(number);
                 if (workspace == null) continue;
                 // Named by the number it is shown with: the Display place takes none (ADR 0055).
                 int shown = stack.shownNumber(number);
-                for (com.termux.app.tiling.TilingWindow window : workspace.windows())
-                    out.add(new Window(window.id(), paletteWindowTitle(window, shown), shown,
-                        window.id() == focused));
+                for (com.termux.app.tiling.TilingPane pane : workspace.panes())
+                    out.add(new Window(pane.id(), paletteWindowTitle(pane, shown), shown,
+                        pane.id() == focused));
             }
             // The window in front leads, so a capped search lists it first.
             for (int i = 1; i < out.size(); i++) {
@@ -43034,7 +43034,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void focusWindow(long id) {
-            if (mTilingDesktop != null) mTilingDesktop.focusWindow(id);
+            if (mTilingDesktop != null) mTilingDesktop.focusPane(id);
         }
 
         @Override public void restoreFloat(long id) {
@@ -43088,14 +43088,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * with its Workspace so that unnamed windows differ.
      */
     @NonNull
-    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingWindow window,
+    private String paletteWindowTitle(@NonNull com.termux.app.tiling.TilingPane pane,
                                       int workspace) {
-        String name = window.name();
+        String name = pane.name();
         if (name != null && !name.isEmpty()) return name;
-        String title = window.kind() == com.termux.app.tiling.WindowKind.SHELL && mTilingDesktop != null
-            ? mTilingDesktop.shellTitle(window.id()) : null;
+        String title = pane.kind() == com.termux.app.tiling.PaneKind.SHELL && mTilingDesktop != null
+            ? mTilingDesktop.shellTitle(pane.id()) : null;
         if (title == null || title.isEmpty()) {
-            switch (window.kind()) {
+            switch (pane.kind()) {
                 case SHELL: title = getString(R.string.palette_window_shell); break;
                 case DISPLAY: title = getString(R.string.palette_window_display); break;
                 case LINUX_APP: title = getString(R.string.palette_window_linux_app); break;
@@ -43963,8 +43963,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return isReducedMotionEnabled();
         }
 
-        @Override @Nullable public com.termux.app.tiling.desktop.TilingWindowContent content(
-                @NonNull com.termux.app.tiling.WindowKind kind) {
+        @Override @Nullable public com.termux.app.tiling.desktop.TilingPaneContent content(
+                @NonNull com.termux.app.tiling.PaneKind kind) {
             return tilingContent(kind);
         }
 
@@ -44011,7 +44011,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                        @NonNull com.termux.app.tiling.desktop.TilingDesktop.RelaunchAnswer answer) {
             List<com.termux.app.x11.LinuxAppRelauncher.Request> requests = new ArrayList<>(apps.size());
             for (com.termux.app.tiling.SavedWorkspace.Relaunch app : apps) {
-                requests.add(new com.termux.app.x11.LinuxAppRelauncher.Request(app.windowId, app.key, app.appId));
+                requests.add(new com.termux.app.x11.LinuxAppRelauncher.Request(app.paneId, app.key, app.appId));
             }
             mRelauncher.relaunch(requests, app -> com.termux.app.launcher.LauncherAppLauncher.launchEntryNewWindow(
                     TermuxActivity.this, new com.termux.app.launcher.model.LauncherAppEntry(
@@ -44943,8 +44943,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.createNewWindow();
         }
 
-        @Nullable @Override public Boolean tilingWindowFloats(@NonNull TerminalSession session) {
-            return mTilingDesktop == null ? null : mTilingDesktop.shellWindowFloats(session);
+        @Nullable @Override public Boolean tilingPaneFloats(@NonNull TerminalSession session) {
+            return mTilingDesktop == null ? null : mTilingDesktop.shellPaneFloats(session);
         }
 
         @Override public boolean tilingDesktopRunsTool(@NonNull String toolName) {
@@ -44967,28 +44967,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         // The window routes read the stack's windows under Terl (window list, focus, open's ids).
-        @Override @Nullable public com.termux.app.terminal.TerlWindows terlWindows() {
+        @Override @Nullable public com.termux.app.terminal.TerlPanes terlPanes() {
             final com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
             if (desktop == null) return null;
-            return new com.termux.app.terminal.TerlWindows() {
-                @NonNull @Override public List<Window> windows() {
-                    List<Window> out = new ArrayList<>();
+            return new com.termux.app.terminal.TerlPanes() {
+                @NonNull @Override public List<Pane> panes() {
+                    List<Pane> out = new ArrayList<>();
                     com.termux.app.tiling.Place front = desktop.front();
-                    long focused = desktop.frontFocusedWindowId();
-                    for (com.termux.app.tiling.TilingWindow window : desktop.windows()) {
-                        com.termux.app.tiling.Place place = desktop.placeOfWindow(window.id());
-                        out.add(new Window(window.id(), place == null ? "" : place.toString(),
-                            desktop.windowName(window.id()),
-                            window.kind().name().toLowerCase(java.util.Locale.ROOT),
-                            front.equals(place) && window.id() == focused, desktop.windowShell(window.id())));
+                    long focused = desktop.frontFocusedPaneId();
+                    for (com.termux.app.tiling.TilingPane pane : desktop.panes()) {
+                        com.termux.app.tiling.Place place = desktop.placeOfPane(pane.id());
+                        out.add(new Pane(pane.id(), place == null ? "" : place.toString(),
+                            desktop.paneName(pane.id()),
+                            pane.kind().name().toLowerCase(java.util.Locale.ROOT),
+                            front.equals(place) && pane.id() == focused, desktop.paneShell(pane.id())));
                     }
                     return out;
                 }
                 @Override public boolean focus(long id) {
-                    return desktop.focusWindow(id);
+                    return desktop.focusPane(id);
                 }
                 @Override public boolean close(long id) {
-                    return desktop.closeShellWindowNow(id);
+                    return desktop.closeShellPaneNow(id);
                 }
             };
         }
@@ -46226,7 +46226,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // source over afterwards without touching the file again.
         LauncherSchemeTheme.invalidate();
         // The Text tab reads the scheme again: colors.properties is no longer the app's.
-        mEditModeWindows.forgetScheme();
+        mEditModePanes.forgetScheme();
         if (mPreferences == null || !mPreferences.isTerminalDynamicColorsEnabled())
             return;
         if (!TermuxConstants.TERMUX_COLOR_PROPERTIES_FILE.isFile())

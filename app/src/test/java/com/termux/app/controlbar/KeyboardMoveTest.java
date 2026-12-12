@@ -113,7 +113,7 @@ public class KeyboardMoveTest {
      * reveal, both ways; it lands on the rest's room at either end.
      */
     @Test
-    public void theWindowsClipEndsOnTheKeyboardTopAtEveryReveal() {
+    public void thePanesClipEndsOnTheKeyboardTopAtEveryReveal() {
         int travel = 640;
         float down = 1900f;
         float up = down - travel;

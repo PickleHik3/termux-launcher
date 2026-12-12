@@ -35,7 +35,7 @@ public class EditCardsSweepTest extends SweepBase {
 
     @Test public void homeCard() { card("Home", ThingIds.HOME); }
 
-    @Test public void windowsCard() { card("Workspace", ThingIds.WORKSPACE); }
+    @Test public void panesCard() { card("Workspace", ThingIds.WORKSPACE); }
 
     @Test public void wallpaperCard() { card("Wallpaper (built-in)", ThingIds.WALLPAPER); }
 
@@ -110,7 +110,7 @@ public class EditCardsSweepTest extends SweepBase {
 
     @Test public void workspaceTaps() {
         // A window's tap selects the Workspace; the Dock's the Dock; empty air with nothing selected the wallpaper.
-        tapCase("tap a window", 1, r -> r.windowTap, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
+        tapCase("tap a window", 1, r -> r.paneTap, ThingIds.WORKSPACE, EditModeController.Card.WINDOWS);
         tapCase("tap the Dock", 1, r -> r.barTap, ThingIds.DOCK, EditModeController.Card.BAR);
         tapCase("tap empty air, nothing selected", 1, r -> r.wallpaperTap, ThingIds.WALLPAPER,
             EditModeController.Card.WALLPAPER);

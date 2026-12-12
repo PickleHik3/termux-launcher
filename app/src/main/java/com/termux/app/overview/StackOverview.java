@@ -73,16 +73,16 @@ public final class StackOverview {
         @NonNull TilingStack stack();
 
         /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
-        @Nullable String titleOf(long windowId);
+        @Nullable String titleOf(long paneId);
         /**
          * Pane {@code windowId} moves to {@code place}, last in it; with {@code whole}, the whole
          * window holding it, its split and name kept. False when nothing moved.
          */
-        boolean moveWindow(long windowId, @NonNull Place place, boolean whole);
+        boolean movePane(long paneId, @NonNull Place place, boolean whole);
         /** Window {@code windowId} joins {@code targetId}'s tile as a tab; false when nothing changed. */
-        boolean joinTab(long windowId, long targetId);
+        boolean joinTab(long paneId, long targetId);
         /** Focuses window {@code windowId}, going to its place. */
-        boolean focusWindow(long windowId);
+        boolean focusPane(long paneId);
         /** Goes to {@code place}. */
         boolean goTo(@NonNull Place place);
         /** The sheet's material and the inks. */
@@ -493,10 +493,10 @@ public final class StackOverview {
             mLanding.over(place);
         }
 
-        @Override public void onCard(long windowId) {
+        @Override public void onCard(long paneId) {
             // Closed first, so the layers are back when the desktop moves to the window.
             close();
-            mHost.focusWindow(windowId);
+            mHost.focusPane(paneId);
         }
 
         @Override public void onPlace(@NonNull Place place) {
@@ -557,18 +557,18 @@ public final class StackOverview {
             carryOutPageAction(page, action);
         }
 
-        @Override public void onDrop(long windowId, int row, long onCard) {
+        @Override public void onDrop(long paneId, int row, long onCard) {
             StackOverviewModel shown = mModel;
             if (shown == null) return;
             // The stack may have changed under Overview (a shell exited, a Workspace above went):
             // the row is found again by what it holds, and the drop judged on the stack as it is.
             StackOverviewModel now = read();
             OverviewDropPolicy.StackDrop drop =
-                OverviewDropPolicy.stackDrop(now, windowId, shown.rowIn(now, row), onCard);
+                OverviewDropPolicy.stackDrop(now, paneId, shown.rowIn(now, row), onCard);
             if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
-                mHost.moveWindow(drop.windowId, drop.place, false);
+                mHost.movePane(drop.paneId, drop.place, false);
             } else if (drop.type == OverviewDropPolicy.StackDrop.Type.TAB) {
-                mHost.joinTab(drop.windowId, drop.targetId);
+                mHost.joinTab(drop.paneId, drop.targetId);
             }
             // Read again either way: what Overview shows may be stale even when nothing moved.
             rebuild();
@@ -580,7 +580,7 @@ public final class StackOverview {
             StackOverviewModel now = read();
             OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.windowDrop(now, pane, shown.rowIn(now, row));
             if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
-                mHost.moveWindow(drop.windowId, drop.place, true);
+                mHost.movePane(drop.paneId, drop.place, true);
             }
             rebuild();
         }
@@ -593,18 +593,18 @@ public final class StackOverview {
         }
 
         @NonNull @Override
-        public OverviewDropPolicy.StackDrop judge(long windowId, int row, long onCard) {
+        public OverviewDropPolicy.StackDrop judge(long paneId, int row, long onCard) {
             StackOverviewModel model = mModel;
             return model == null ? OverviewDropPolicy.StackDrop.NOTHING
-                : OverviewDropPolicy.stackDrop(model, windowId, row, onCard);
+                : OverviewDropPolicy.stackDrop(model, paneId, row, onCard);
         }
 
         @Nullable @Override public Drawable appIcon(@NonNull String appId) {
             return mHost.appIcon(appId);
         }
 
-        @Nullable @Override public android.graphics.Bitmap picture(long windowId) {
-            return mPictures.apply(windowId);
+        @Nullable @Override public android.graphics.Bitmap picture(long paneId) {
+            return mPictures.apply(paneId);
         }
 
         @Override public int cutoutClearPx(int cutoutPx) {

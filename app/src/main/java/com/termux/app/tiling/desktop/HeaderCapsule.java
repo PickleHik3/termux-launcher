@@ -16,7 +16,7 @@ final class HeaderCapsule {
      * A capsule's corner, px: the window's corner less {@code padPx}, at least 4 dp, at most half
      * the capsule's height.
      */
-    static float radiusPx(float windowCornerPx, float padPx, float capsuleHeightPx, float density) {
-        return ConcentricCorner.radiusPx(windowCornerPx, padPx, capsuleHeightPx, density);
+    static float radiusPx(float paneCornerPx, float padPx, float capsuleHeightPx, float density) {
+        return ConcentricCorner.radiusPx(paneCornerPx, padPx, capsuleHeightPx, density);
     }
 }

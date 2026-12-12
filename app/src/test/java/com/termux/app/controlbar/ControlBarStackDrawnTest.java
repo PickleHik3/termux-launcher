@@ -22,7 +22,7 @@ import com.termux.app.place.HomeKeyboardCover;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.StackScene;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -454,13 +454,13 @@ public class ControlBarStackDrawnTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return front; }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @NonNull @Override public ControlBar.WindowActions windowActions() {
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @NonNull @Override public ControlBar.PaneActions paneActions() {
             throw new UnsupportedOperationException();
         }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
