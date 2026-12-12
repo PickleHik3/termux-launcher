@@ -1071,20 +1071,19 @@ public final class PlaceLayoutStore {
     /**
      * The keyboard form every layout wears: the one keyboard's, which lives in Home's layout
      * document ({@link LayoutVariant#HOME}, the same document whichever layout a page wears,
-     * {@code KeyboardCardRules}); {@code own} is kept for the callers' signature.
+     * {@code KeyboardCardRules}).
      * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
      * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
      * rides the editor's draft like any other: Discard and Undo put it back.
      */
     @NonNull
-    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation,
-                                          @NonNull LayoutVariant own) {
+    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation) {
         return forVariant(LayoutVariant.HOME).keyboardForm(orientation);
     }
 
     /** Writes the form where {@link #placeKeyboardForm} reads it. */
     public void setPlaceKeyboardForm(@NonNull PlaceOrientation orientation,
-                                     @NonNull LayoutVariant own, @NonNull KeyboardForm form) {
+                                     @NonNull KeyboardForm form) {
         forVariant(LayoutVariant.HOME).setKeyboardForm(orientation, form);
     }
 
@@ -1112,7 +1111,7 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(slots,
             keyboardMode(orientation),
             // The stored form is worn too, except Split, which is shown as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation, activeVariant())),
+            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation)),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),

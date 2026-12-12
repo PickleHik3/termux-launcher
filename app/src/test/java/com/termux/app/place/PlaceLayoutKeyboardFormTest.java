@@ -65,14 +65,14 @@ public class PlaceLayoutKeyboardFormTest {
     public void aWrittenTypeIsWhatThatOrientationReadsBack() {
         PlaceLayoutStore store = store();
         // The one keyboard's form lives in Home's layout, whichever page it is worn on.
-        store.setPlaceKeyboardForm(PlaceOrientation.LANDSCAPE, LayoutVariant.HOME,
+        store.setPlaceKeyboardForm(PlaceOrientation.LANDSCAPE,
             KeyboardForm.FLOATING);
 
         assertEquals(KeyboardForm.FLOATING,
             store.resolve(PlaceOrientation.LANDSCAPE).keyboardForm);
         // The other orientation is untouched.
         assertEquals(KeyboardForm.DOCKED,
-            store.placeKeyboardForm(PlaceOrientation.PORTRAIT, LayoutVariant.HOME));
+            store.placeKeyboardForm(PlaceOrientation.PORTRAIT));
     }
 
     /** The key the value is under is a contract: a tool and the Layout page must find each other. */
@@ -89,7 +89,7 @@ public class PlaceLayoutKeyboardFormTest {
         PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT);
         int revision = store.revision();
 
-        store.setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, LayoutVariant.HOME, KeyboardForm.FLOATING);
+        store.setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.FLOATING);
 
         assertNotEquals(revision, store.revision());
         assertNotEquals(before, store.resolve(PlaceOrientation.PORTRAIT));
@@ -176,12 +176,12 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void underTerlAStoredSplitReadsAsDockedThroughThePlan() {
         PlaceLayoutStore store = store();
-        store.setPlaceKeyboardForm(P, LayoutVariant.HOME, KeyboardForm.SPLIT);
+        store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
         com.termux.app.layouteditor.LayoutEditorPlan plan = card(store, PageKind.HOME);
         assertEquals(KeyboardForm.DOCKED, plan.keyboardForm());
         assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.NONE,
             plan.setKeyboardForm(KeyboardForm.DOCKED));
-        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P, LayoutVariant.HOME));
+        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P));
     }
 
     /**
