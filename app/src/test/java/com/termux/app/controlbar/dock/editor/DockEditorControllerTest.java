@@ -140,12 +140,11 @@ public class DockEditorControllerTest {
         controller.moveGroup(DockEdit.Spot.of(0, 0, 0), 0, 0, 5 * C);
         assertEquals(Selection.group(DockEdit.Spot.of(0, 0, 5 * C)), controller.selection());
         assertEquals("esc", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 5 * C).button().tap().value());
-        // An item on a plate offers Ungroup too.
-        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 5 * C)));
-        assertEquals(DockEdit.Spot.of(0, 0, 5 * C), controller.groupSpot());
+        // Delete takes the plate away and keeps what stood on it.
         controller.ungroup();
         assertTrue(stored.of(DockLayoutKind.TERMINAL).rows().get(0).trim(0).isEmpty());
-        assertEquals("the item stays selected", Selection.item(DockEdit.Spot.of(0, 0, 5 * C)), controller.selection());
+        assertEquals("esc", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 5 * C).button().tap().value());
+        assertEquals("tab", stored.of(DockLayoutKind.TERMINAL).rows().get(0).itemAt(0, 0, 6 * C).button().tap().value());
     }
 
     /** A refused drag keeps the tool on for another, and says why. */

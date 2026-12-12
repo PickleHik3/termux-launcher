@@ -1958,6 +1958,53 @@ public class DockThingsIntegrationTest {
         assertNull("no aim: the hold was no tap", controller().addAim());
     }
 
+    /**
+     * A grouped item answers for its group: a tap takes the group, whose card offers Edit (the
+     * items one by one) and Delete (the plate goes, the items stay). The developer, 2026-12-12,
+     * after a plate nudged off its items could be neither moved nor removed.
+     */
+    @Test
+    public void aTapOnAGroupedItemTakesTheGroupWhoseEditOpensItsItemsAndDeleteKeepsThem() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayouts plain = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c"));
+        DockEdit.Result grouped = DockEdit.group(plain, DockLayoutKind.TERMINAL,
+            DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C));
+        assertTrue(grouped.isOk());
+        store(grouped.layouts());
+        openAsStored();
+        things.arrange(true, null);
+        String group = DockThings.groupId(DockEdit.Spot.of(0, 0, 0, 0));
+
+        Thing hit = things.hitTest(cellX(1), rowY());
+        assertNotNull(hit);
+        assertEquals("a grouped item answers for its group", group, hit.id);
+        Thing loose = things.hitTest(cellX(3), rowY());
+        assertNotNull(loose);
+        assertEquals("an item outside every group answers for itself", id(0, 0, 3), loose.id);
+
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().editGroup();
+        assertEquals(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0, 0)), controller().selection());
+        Thing inside = things.hitTest(cellX(1), rowY());
+        assertNotNull(inside);
+        assertEquals("opened, its items answer one by one", id(0, 0, 1), inside.id);
+        // Moving one of them keeps the group open: the plate follows it.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, C)));
+        assertTrue(controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+        // Selecting something outside it closes it.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 3 * C)));
+        Thing closed = things.hitTest(cellX(1), rowY());
+        assertNotNull(closed);
+        assertEquals(group, closed.id);
+
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().ungroup();
+        stage.land();
+        DockRow row = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertTrue("the plate is gone", row.trim(0).groups().isEmpty());
+        assertEquals("its items stay", 3, row.itemsOf(0).size());
+    }
+
     private static void tap(@NonNull View view, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);

@@ -53,7 +53,9 @@ final class DockThingCards {
         if (selection.group != null) {
             com.termux.app.controlbar.dock.DockGroup group = controller.groupAt(selection.group);
             if (group == null) return;
-            groupStrip(context, holder, group, controller::ungroup);
+            groupStrip(context, holder, group, glyph(context, R.drawable.ic_ms_edit, R.string.dock_editor_group_edit,
+                controller::editGroup), glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_group_delete,
+                controller::ungroup));
             return;
         }
         DockEdit.Spot single = selection.single();
@@ -64,13 +66,7 @@ final class DockThingCards {
             ImageButton removeGlyph = glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove,
                 controller::removeSelected);
             if (arranging && !open) {
-                // A group packed full has no free cell to take it by: its items offer Ungroup.
-                if (controller.groupAt(single) != null) {
-                    strip(context, holder, item, hasForm(item), toggle, glyph(context, R.drawable.ic_dk_ungroup,
-                        R.string.dock_editor_ungroup, controller::ungroup), replaceGlyph, removeGlyph);
-                } else {
-                    strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
-                }
+                strip(context, holder, item, hasForm(item), toggle, replaceGlyph, removeGlyph);
                 return;
             }
             if (item.isBlock()) blockCard(context, holder, controller, single, item, editMode);
@@ -95,9 +91,9 @@ final class DockThingCards {
         head(holder, glyph(context, R.drawable.ic_rl_delete, R.string.dock_editor_remove, controller::removeSelected));
     }
 
-    /** A selected group's line: its name, its size in cells, and Ungroup. */
+    /** A selected group's line: its name, its size in cells, Edit (its items one by one) and Delete (the plate, not the items). */
     private static void groupStrip(@NonNull Context context, @NonNull ViewGroup holder,
-                                   @NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull Runnable ungroup) {
+                                   @NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull View... glyphs) {
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -116,7 +112,7 @@ final class DockThingCards {
         dimsParams.setMarginStart(DockEditorLook.dp(context, 12));
         dimsParams.setMarginEnd(DockEditorLook.dp(context, 12));
         line.addView(dims, dimsParams);
-        DockEditorLook.chip(context, line, context.getString(R.string.dock_editor_ungroup), false, v -> ungroup.run());
+        for (View glyph : glyphs) line.addView(glyph);
         holder.addView(line, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }

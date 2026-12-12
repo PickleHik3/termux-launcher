@@ -177,6 +177,7 @@ public final class DockEditorController {
         mTyping = shownTyping();
         mPage = 0;
         mSelection = Selection.NONE;
+        mOpenGroup = null;
         mCard = null;
         mSheet = false;
         mPick = null;
@@ -474,10 +475,53 @@ public final class DockEditorController {
         refresh();
     }
 
-    /** Takes apart the group selected, or the one the single selected item stands in. */
+    /** Takes apart the group selected, or the one the single selected item stands in: its plate goes, its items stay. */
     public void ungroup() {
         DockEdit.Spot spot = groupSpot();
-        if (spot != null) step(DockEdit.ungroup(layouts(), mKind, spot), null);
+        if (spot == null) return;
+        if (sameGroup(mOpenGroup, spot)) mOpenGroup = null;
+        step(DockEdit.ungroup(layouts(), mKind, spot), null);
+    }
+
+    /**
+     * The group whose items answer taps and holds one by one (its card's Edit), as the first cell
+     * of its plate; null for none. Otherwise a tap on a grouped item takes the group, and a hold
+     * carries its plate (the developer, 2026-12-12).
+     */
+    @Nullable private DockEdit.Spot mOpenGroup;
+
+    /** Opens the group selected for its items: the first of them is selected, and the rest answer alone too. */
+    public void editGroup() {
+        DockEdit.Spot spot = mSelection.group;
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(spot);
+        if (group == null) return;
+        DockEdit.Spot first = null;
+        DockItem firstItem = null;
+        for (DockItem item : layout().rows().get(spot.row).pages().get(spot.page)) {
+            if (!group.holds(item)) continue;
+            if (firstItem == null || item.line() < firstItem.line()
+                || (item.line() == firstItem.line() && item.first() < firstItem.first())) {
+                firstItem = item;
+                first = DockEdit.Spot.of(spot.row, spot.page, item.first(), item.line());
+            }
+        }
+        if (first == null) return;
+        closeSelectionCard();
+        mOpenGroup = DockEdit.Spot.of(spot.row, spot.page, group.first(), group.line());
+        mSelection = Selection.item(first);
+        refresh();
+    }
+
+    /** Whether a tap or hold on the item at {@code spot} is the item's own: it stands in no group, or in the one being edited. */
+    public boolean answersAlone(@NonNull DockEdit.Spot spot) {
+        return groupAt(spot) == null || sameGroup(mOpenGroup, spot);
+    }
+
+    /** Whether the cells at {@code a} and {@code b} lie on one plate. */
+    private boolean sameGroup(@Nullable DockEdit.Spot a, @Nullable DockEdit.Spot b) {
+        if (a == null || b == null || a.row != b.row || a.page != b.page) return false;
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(a);
+        return group != null && group.equals(groupAt(b));
     }
 
     /** Whether the group at {@code spot} may land with its first cell at {@code toFirst} on line {@code toLine} of row {@code toRow}. */
@@ -640,6 +684,8 @@ public final class DockEditorController {
         // Something selected: a cell the board aimed the shelf at is let go.
         if (!selection.equals(Selection.NONE) && mAdd != null && !mAdd.inForm) mAdd = null;
         mSelection = selection;
+        // Selecting anything outside the group being edited closes it.
+        if (mOpenGroup != null && !sameGroup(mOpenGroup, selection.single())) mOpenGroup = null;
         refresh();
     }
 
@@ -1672,10 +1718,22 @@ public final class DockEditorController {
         }
         if (select != null) mSelection = Selection.item(select);
         else mSelection = stillStanding(followRows(mSelection, rowMap));
+        followOpenGroup();
         clampPage();
         dropStaleAim(rowMap);
         refresh();
         return true;
+    }
+
+    /**
+     * The group being edited after a step: the plate its selected item stands on (it may have moved
+     * with the item), else none once the item left it.
+     */
+    private void followOpenGroup() {
+        if (mOpenGroup == null) return;
+        DockEdit.Spot single = mSelection.single();
+        com.termux.app.controlbar.dock.DockGroup group = groupAt(single);
+        mOpenGroup = group == null ? null : DockEdit.Spot.of(single.row, single.page, group.first(), group.line());
     }
 
     /**

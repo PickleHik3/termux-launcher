@@ -503,6 +503,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             return first == null ? null : groupThing(first);
         }
         if (target.kind != Kind.ITEM || target.item == null) return null;
+        if (mArranging && !controller.answersAlone(target.item.spot)) {
+            // A grouped item is its group's until the group's Edit opens it: a tap selects the group, a hold carries it.
+            DockEdit.Spot first = groupFirst(controller, target.item.spot.row, target.item.spot.line, target.item.spot.first);
+            if (first != null) return groupThing(first);
+        }
         return itemThing(target.item.spot);
     }
 
