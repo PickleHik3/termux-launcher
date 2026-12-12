@@ -32,7 +32,7 @@ and in the source files' own headers. The same texts are in the app's
   (its pixiedust mode) to a CPU particle model; the graphics animation handling in
   `terminal-emulator/.../KittyImageStore.java` also follows kitty's `graphics.c`. These are
   adaptations shipped inside the APK, separate from the external `kitten` tool below. The cursor
-  trail files were ported from, and last checked against, kitty `master` at commit
+  trail files were ported from kitty `master` at commit
   `ce459fb1a44b72a2e40a223b74c7aa078d7df5f1` (`kitty/cursor_trail.c`, `kitty/shaders/trail.slang`
   and `kitty/shaders/custom/cursor-trail-*`), and `KittyCursorTrail.java` was last checked against
   `kitty/cursor_trail.c` at `226b6156ed73479ea1eee03b1416101138062515`; the Java files document local changes.
@@ -179,7 +179,7 @@ The Android application also uses these independently maintained libraries:
 - Apache Commons IO — Apache-2.0
 - Google Guava — Apache-2.0
 - Google Gson — Apache-2.0 — through LiteRT-LM
-- Google LiteRT 1.4.2 and LiteRT-LM 0.19.0 — Apache-2.0
+- Google LiteRT 2.3.2 and LiteRT-LM 0.19.0 — Apache-2.0
 - Kotlin standard library, kotlin-reflect and kotlinx.coroutines — Apache-2.0 — through LiteRT-LM
   and AndroidX
 - HiddenApiBypass — Apache-2.0
