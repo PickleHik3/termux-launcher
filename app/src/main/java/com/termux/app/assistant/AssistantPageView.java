@@ -28,7 +28,8 @@ import com.termux.app.terminal.inappkeyboard.TypingPage;
  * colour roles from the theme. The wall owns this view; it builds it through
  * {@link AssistantPageHost}.
  */
-public class AssistantPageView extends PaneContentFrame implements Page, TypingPage {
+public class AssistantPageView extends PaneContentFrame
+    implements Page, TypingPage, com.termux.app.wall.DressedPage {
 
     private final PaneGlassBackdropView glass;
     /**
@@ -152,6 +153,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
      * again on every style change; it also reads the colour roles again, so a scheme change
      * reaches the chat.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         this.style = style;
         shownDressed = isShown();
@@ -272,6 +274,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
      * the wall: anywhere on the page but over a view that scrolls sideways itself (a code block,
      * the recent chats rail), which keeps it.
      */
+    @Override
     public boolean bodySwipePagesWall(float rawX, float rawY) {
         return !scrollsSideways(this, rawX, rawY);
     }
@@ -294,6 +297,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     }
 
     /** How much of the page's rim the wall's slide leaves showing. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         rim.setTravelAlpha(alpha);
     }
@@ -390,6 +394,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
     public void destroy() {
         controller.releaseFace();
+    }
+
+    @Override
+    public void release() {
+        destroy();
     }
 
     @NonNull @Override public PageKind kind() { return PageKind.ASSISTANT; }
