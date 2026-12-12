@@ -50,7 +50,7 @@ door and fails when one opens anything but the Dock card.
   a thin **top row**, a second one-row board for the top of the screen; it takes status items only
   and does not show outside the editor while empty.
 - **Grid row**: one folded row ("Grid · 10 × 4 · 44 dp · Classic") holding Cells, Rows, Row height
-  and Status look.
+  and Status look (Status look removed 2026-12-12: the status items draw Classic only).
 - **Table**: search on top; sections Items, Multiplexer, Launcher, Terminal, Extra keys, Macro, all
   open; a tap on a heading folds it and the fold is remembered. One fixed column grid; labels wrap
   to two lines. A tap or a drag places a tile; the new item flashes and is not selected.

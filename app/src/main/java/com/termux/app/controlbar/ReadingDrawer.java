@@ -734,7 +734,7 @@ final class ReadingDrawer {
         }
         art.setTime(System.currentTimeMillis(), false);
         float value = mKit.sp(BarType.READING_SP);
-        float caption = value * 0.8f;
+        float caption = value * CAPTION_OF_READING;
         float gap = dp(ReadingGlyphLayout.GAP_DP) * 2f;
         String was = mText.getFontFeatureSettings();
         // Measured as drawn, in tabular figures, so the pair stays centred.
@@ -746,8 +746,10 @@ final class ReadingDrawer {
         String fullDate = art.date();
         float room = cell.width() - 2f * dp(ITEM_PAD_DP);
         float natural = timeWidth + (fullDate.isEmpty() ? 0f : gap + wordsWidth(fullDate, caption, mKit.labelFace));
-        float most = lineMostScale(cell, wordsHeight(value, mKit.readingFace));
-        float least = Math.min(leastScale(), most);
+        // One size per line: no larger than its neighbours' readings stand at this height.
+        float most = heightScale(cell);
+        // The date, the smaller words, stops at the least size a reading stands at.
+        float least = Math.min(leastScale() / CAPTION_OF_READING, most);
         float scale = WordsFit.scale(natural, room, most, least);
         for (int i = 0; i < SETTLE_STEPS && scale > least; i++) {
             float drawn = tabularWidth(clock, value * scale, mKit.readingFace)
@@ -1214,6 +1216,9 @@ final class ReadingDrawer {
         return size;
     }
 
+    /** The words beside a one-line reading (the weather's condition, the clock's date), of the reading's size. */
+    private static final float CAPTION_OF_READING = 0.8f;
+
     /** How many times a fitted size is measured again before it stands: once is nearly always enough. */
     private static final int SETTLE_STEPS = 3;
 
@@ -1229,14 +1234,6 @@ final class ReadingDrawer {
     /** The least size a reading's text stands at on screen, px: below it words are cut, not shrunk. */
     private float leastPx() {
         return mKit.sp(BarType.READING_SP) * leastScale();
-    }
-
-    /**
-     * The most a one-line item's text and glyph grow to in {@code cell}: with its height
-     * ({@link WordsFit#heightScale}), never under the size its neighbours on the line stand at.
-     */
-    private float lineMostScale(@NonNull RectF cell, float tallestPx) {
-        return Math.max(1f, WordsFit.heightScale(cell.height(), tallestPx));
     }
 
     /** The second ink: captions and the facts under a number. */
@@ -1259,12 +1256,13 @@ final class ReadingDrawer {
         float glyph = dp(ReadingGlyphLayout.GLYPH_DP);
         float gap = dp(ITEM_GAP_DP);
         float tempWidth = readingTextWidth(temperature);
-        float caption = mKit.sp(BarType.READING_SP) * 0.8f;
+        float caption = mKit.sp(BarType.READING_SP) * CAPTION_OF_READING;
         float edge = dp(ITEM_PAD_DP) * 3f;
         float room = cell.width() - 2f * edge;
         // The glyph, the temperature and the gaps before the words, at scale 1.
         float lead = glyph + gap + tempWidth + 2f * gap;
-        float most = lineMostScale(cell, Math.max(glyph, textHeight()));
+        // One size per line: no larger than its neighbours' readings stand at this height.
+        float most = heightScale(cell);
         float scale = weatherLineScale(more, lead, caption, room, most);
         if (lead * scale + wordsWidth(more, caption * scale, mKit.labelFace) > room) {
             // Where the high and low do not fit whole even at the least size, the condition stands
@@ -1291,7 +1289,8 @@ final class ReadingDrawer {
      * {@code room}, measured again at the scale picked ({@link #fitSize}).
      */
     private float weatherLineScale(@NonNull String words, float lead, float captionPx, float room, float most) {
-        float least = Math.min(leastScale(), most);
+        // The words, the smaller text, stop at the least size a reading stands at.
+        float least = Math.min(leastScale() / CAPTION_OF_READING, most);
         float scale = WordsFit.scale(lead + wordsWidth(words, captionPx, mKit.labelFace), room, most, least);
         for (int i = 0; i < SETTLE_STEPS && scale > least; i++) {
             float drawn = lead * scale + wordsWidth(words, captionPx * scale, mKit.labelFace);
@@ -1353,7 +1352,7 @@ final class ReadingDrawer {
         if (!condition.isEmpty()) {
             float conditionLeft = textLeft + tempWidth + (temp.isEmpty() ? 0f : gap);
             String shown = fittedWords(condition, cell.right - pad - conditionLeft, big, mKit.labelFace);
-                drawWords(canvas, shown, conditionLeft, textTop, big, mKit.labelFace, mKit.ink, Paint.Align.LEFT);
+            drawWords(canvas, shown, conditionLeft, textTop, big, mKit.labelFace, mKit.ink, Paint.Align.LEFT);
         }
         drawWords(canvas, fittedWords(mDockWeather.highLow, room, caption, mKit.labelFace), textLeft,
             textTop + bigHeight, caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);

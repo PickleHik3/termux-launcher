@@ -222,6 +222,8 @@ public class DockSizedItemsRenderTest {
             view.draw(canvas);
             String drawn = String.join(" | ", canvas.texts);
             assertTrue(size[0] + "x" + size[1] + ": " + drawn, drawn.contains("Partly cloudy"));
+            assertTrue("the high and low with it, " + size[0] + "x" + size[1] + ": " + drawn,
+                drawn.contains("27\u00b0 / 18\u00b0"));
             for (String text : canvas.texts) {
                 org.junit.Assert.assertFalse(size[0] + "x" + size[1] + " cut: " + drawn, text.endsWith("\u2026"));
             }
