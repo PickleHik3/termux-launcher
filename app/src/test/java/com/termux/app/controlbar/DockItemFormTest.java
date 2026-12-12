@@ -80,13 +80,16 @@ public class DockItemFormTest {
         assertEquals(Form.CLOCK_FULL, DockItemForm.of(DockBlock.CLOCK, 190f, 3, true));
     }
 
-    /** The clock card offers every Clock widget face, each under the key the widget stores. */
-    @Test public void theDockClockOffersEveryWidgetFace() {
+    /** The clock card offers the faces that read in the Dock; Numerals and Tape went, and the default is one of them. */
+    @Test public void theDockClockOffersTheFacesThatRead() {
         java.util.List<String> keys = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
             .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
-        com.termux.app.launcher.widget.builtin.ClockFace[] faces = com.termux.app.launcher.widget.builtin.ClockFace.values();
-        assertEquals(faces.length, keys.size());
-        for (int i = 0; i < faces.length; i++) assertEquals(faces[i].key, keys.get(i));
+        assertEquals(java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"), keys);
+        for (String key : keys) {
+            org.junit.Assert.assertNotNull(key, com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key));
+        }
+        assertTrue(keys.contains(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE));
         assertEquals(com.termux.app.launcher.widget.builtin.ClockWidgetSettings.FALLBACK_FACE.key,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
     }

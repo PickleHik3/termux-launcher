@@ -893,6 +893,7 @@ public final class ControlBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
         mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
             context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
         mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),

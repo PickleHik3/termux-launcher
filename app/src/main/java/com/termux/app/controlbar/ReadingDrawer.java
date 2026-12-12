@@ -435,7 +435,7 @@ final class ReadingDrawer {
             case CLOCK_FACE:
             case CLOCK_FACE_DATE:
             case CLOCK_FULL:
-                drawClockFace(canvas, cell, form);
+                drawClockFace(canvas, cell, form, clock);
                 break;
             case MEDIA_LINE:
             case MEDIA_LINE_BUTTONS:
@@ -809,7 +809,8 @@ final class ReadingDrawer {
      * Two lines and taller: the face picked, filling the box; from four cells the date under it,
      * and at five cells and three lines the date with the next alarm.
      */
-    private void drawClockFace(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form) {
+    private void drawClockFace(@NonNull Canvas canvas, @NonNull RectF cell, @NonNull DockItemForm.Form form,
+                               @NonNull String clock) {
         DockClockArt art = mClockArt;
         if (art == null) return;
         boolean full = form == DockItemForm.Form.CLOCK_FULL;
@@ -819,13 +820,28 @@ final class ReadingDrawer {
         String words = form == DockItemForm.Form.CLOCK_FACE ? "" : full ? art.dateAndAlarm() : art.date();
         float wordsLine = words.isEmpty() ? 0f : wordsHeight(caption, mKit.labelFace);
         float gap = words.isEmpty() ? 0f : dp(ReadingGlyphLayout.GAP_DP);
-        mClockBox.set(cell.left + pad, cell.top + pad, cell.right - pad, cell.bottom - pad - wordsLine - gap);
+        float width = cell.width() - 2f * pad;
+        float room = cell.height() - 2f * pad - wordsLine - gap;
+        // The face keeps its proportions and scales as one piece; the date stands right under it
+        // and the pair is centred, so a tall item holds no air between the time and its date.
+        float faceHeight = Math.min(room, width / art.widthOverHeight());
+        float faceWidth = Math.min(width, faceHeight * art.widthOverHeight());
+        if (faceWidth < dp(CLOCK_FACE_LEAST_DP)) {
+            // Too small for a face to read: the plain time stands in.
+            drawValue(canvas, clock, cell.centerX(), cell.centerY() - textHeight() / 2f);
+            return;
+        }
+        float top = cell.centerY() - (faceHeight + gap + wordsLine) / 2f;
+        mClockBox.set(cell.centerX() - faceWidth / 2f, top, cell.centerX() + faceWidth / 2f, top + faceHeight);
         art.drawFace(canvas, mClockBox);
         if (words.isEmpty()) return;
-        String shown = mClockWords.fit(words, cell.width() - 2f * pad, caption);
+        String shown = mClockWords.fit(words, width, caption);
         drawWords(canvas, shown, cell.centerX(), mClockBox.bottom + gap, caption, mKit.labelFace,
             quietInk(), Paint.Align.CENTER);
     }
+
+    /** Narrower than this a face is not drawn, dp: its digits would not read. */
+    private static final float CLOCK_FACE_LEAST_DP = 40f;
 
     /** The clock's words cut to their room once per change of words, room or size: a draw makes none. */
     private final class FittedLabel {
@@ -883,7 +899,8 @@ final class ReadingDrawer {
                 // Nothing plays: the item draws nothing.
                 if (title.isEmpty()) break;
                 float room = cell.width() - 2f * pad - glyph - gap;
-                String shown = title.isEmpty() || room <= 0f ? "" : fitted(title, room);
+                // A title that does not fit whole is left out: the note alone says something plays.
+                String shown = room <= 0f || readingTextWidth(title) > room ? "" : title;
                 float width = glyph + (shown.isEmpty() ? 0f : gap + readingTextWidth(shown));
                 float left = shown.isEmpty() ? cx - glyph / 2f : cell.left + pad;
                 mScratch.set(left, cy - glyph / 2f, left + glyph, cy + glyph / 2f);
@@ -1223,12 +1240,12 @@ final class ReadingDrawer {
         float pad = dp(ITEM_PAD_DP) * 2f;
         float tempWidth = readingTextWidth(temperature) * scale;
         float caption = mKit.sp(BarType.READING_SP) * 0.8f;
-        float room = cell.width() - 2f * pad - glyph - gap - tempWidth - 2f * gap;
+        float room = cell.width() - 2f * dp(ITEM_PAD_DP) * 3f - glyph - gap - tempWidth - 2f * gap;
         // Where the high and low do not fit whole, the condition stands alone: "Clear · 15…" read as a number cut short.
         if (wordsWidth(more, caption, mKit.labelFace) > room) more = mDockWeather.condition;
         String shown = fittedWords(more, room, caption, mKit.labelFace);
-        float moreWidth = shown.isEmpty() ? 0f : 2f * gap + wordsWidth(shown, caption, mKit.labelFace);
-        float left = cell.centerX() - (glyph + gap + tempWidth + moreWidth) / 2f;
+        // From the item's start, as the taller forms: spare width stays after the words.
+        float left = cell.left + dp(ITEM_PAD_DP) * 3f;
         float cy = cell.centerY();
         drawItemGlyph(canvas, com.termux.app.controlbar.dock.DockBlock.WEATHER, left + glyph / 2f, cy, glyph, glyphs);
         float textHeight = textHeight() * scale;
@@ -1259,7 +1276,13 @@ final class ReadingDrawer {
         float textLeft = left + glyph + gap;
         float room = cell.right - pad - textLeft;
         float textTop = cy - block / 2f;
-        String temp = temperature.isEmpty() ? "" : temperature;
+        if (temperature.isEmpty() && mDockWeather.condition.isEmpty()) {
+            // No answer yet: the cloud keeps the item's place and the words say why it is bare.
+            drawWords(canvas, fittedWords(mNoWeather, room, caption, mKit.labelFace), textLeft,
+                cy - wordsHeight(caption, mKit.labelFace) / 2f, caption, mKit.labelFace, quietInk(), Paint.Align.LEFT);
+            return;
+        }
+        String temp = temperature;
         float tempWidth = temp.isEmpty() ? 0f : wordsWidth(temp, big, mKit.readingFace);
         String was = mText.getFontFeatureSettings();
         mText.setFontFeatureSettings(ReadingDetail.TABULAR);
@@ -1311,6 +1334,13 @@ final class ReadingDrawer {
             drawWords(canvas, hour.temperature, cx, skyTop + Math.max(0f, sky) + dp(ITEM_GAP_DP), caption,
                 mKit.labelFace, mKit.ink, Paint.Align.CENTER);
         }
+    }
+
+    /** "No weather yet", what a tall weather item says before the first answer. Set once. */
+    @NonNull private String mNoWeather = "";
+
+    void setNoWeatherWords(@NonNull String words) {
+        mNoWeather = words;
     }
 
     /** The least width of one hour's column in the three-line weather, dp. */
