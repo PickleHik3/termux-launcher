@@ -187,6 +187,30 @@ public class AddSheetControllerTest {
         assertEquals(1, dock.dropped);
     }
 
+    /** The carried entry's picture stays under the finger over the Dock too, over all of edit mode (the developer, 2026-12-12). */
+    @Test public void theCarriedPictureFollowsTheFingerOverTheDockToo() {
+        Fixture f = new Fixture();
+        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
+        dock.reach = 100f;
+        f.providers.add(dock);
+        f.sheet.open(null, null);
+        f.sheet.holdForTest(ESC, 50f, 50f);
+        assertTrue(dock.over);
+        View ghost = f.layer.getChildAt(f.layer.getChildCount() - 1);
+        assertTrue("the picture stands in edit mode's layer, over the sheet", ghost instanceof android.widget.TextView);
+        assertEquals(ESC.label, ((android.widget.TextView) ghost).getText().toString());
+        assertEquals("shown over the Dock", View.VISIBLE, ghost.getVisibility());
+        int[] at = new int[2];
+        f.layer.getLocationOnScreen(at);
+        f.touch(MotionEvent.ACTION_MOVE, 70f, 80f);
+        assertTrue(dock.over);
+        assertEquals(View.VISIBLE, ghost.getVisibility());
+        assertEquals(70f - at[0], ghost.getTranslationX() + ghost.getWidth() / 2f, 0.5f);
+        assertEquals(80f - at[1], ghost.getTranslationY() + ghost.getHeight() / 2f, 0.5f);
+        f.touch(MotionEvent.ACTION_UP, 70f, 80f);
+        assertNull("gone once dropped", ghost.getParent());
+    }
+
     @Test public void holdCarriesAnEntryToTheTargetUnderTheFinger() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);

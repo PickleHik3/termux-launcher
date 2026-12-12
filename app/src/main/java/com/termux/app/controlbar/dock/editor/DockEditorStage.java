@@ -291,13 +291,23 @@ public interface DockEditorStage {
         /** Nothing shown, or not laid out yet: the editor draws nothing on the Dock. */
         public static final Geometry EMPTY = new Geometry(Box.NONE, Collections.<Row>emptyList());
 
-        /** The Dock's card, the rows and whatever the card holds below them. */
+        /** The Dock's card, the rows and whatever the card holds below them, a top row standing apart included. */
         @NonNull public final Box card;
+        /**
+         * The Dock's own card: {@link #card} but for a top row standing apart above it on the board,
+         * whose grip and edges are the Dock's.
+         */
+        @NonNull public final Box dock;
         /** The shown rows, top to bottom. */
         @NonNull public final List<Row> rows;
 
         public Geometry(@NonNull Box card, @NonNull List<Row> rows) {
+            this(card, card, rows);
+        }
+
+        public Geometry(@NonNull Box card, @NonNull Box dock, @NonNull List<Row> rows) {
             this.card = card;
+            this.dock = dock;
             this.rows = Collections.unmodifiableList(new ArrayList<>(rows));
         }
 

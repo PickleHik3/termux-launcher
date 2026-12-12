@@ -939,8 +939,34 @@ public final class ControlBarView extends View {
                 // glass is laid at the bounds and this clip is all that moves on a morph's frame.
                 float height = outlineHeightPx();
                 ControlBarMorph.outline(mOutlineRect, view.getWidth(), view.getHeight(), height);
+                // On the board the top row stands apart: the card starts under the room between.
+                // A top row that holds something needs a clip of two shapes, which Android cuts
+                // from 13 on; before, the card runs up over the top row and the room between.
+                boolean apart = mStaged && !Float.isNaN(mApartDockTop);
+                boolean twoShapes = apart && mApartTopHolds
+                    && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                if (apart && (!mApartTopHolds || twoShapes)) {
+                    mOutlineRect[1] = Math.max(mOutlineRect[1], contentTopPx() + mApartDockTop);
+                }
                 float drawn = mOutlineRect[3] - mOutlineRect[1];
                 float top = ControlBarMorph.topCornerPx(mCornerPx, drawn);
+                if (twoShapes) {
+                    // A top row that holds something wears the top bar's capsule, the card its own
+                    // corners; the room between them is clear.
+                    float[] radii = mApartRadii;
+                    java.util.Arrays.fill(radii, top);
+                    if (mFlush) java.util.Arrays.fill(radii, 4, 8, 0f);
+                    mOutlinePath.reset();
+                    mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
+                        mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
+                    float capsuleTop = contentTopPx() + mApartTop.top;
+                    float capsuleBottom = contentTopPx() + mApartTop.bottom;
+                    float half = (capsuleBottom - capsuleTop) / 2f;
+                    mOutlinePath.addRoundRect(mApartTop.left, capsuleTop, mApartTop.right, capsuleBottom,
+                        half, half, android.graphics.Path.Direction.CW);
+                    outline.setPath(mOutlinePath);
+                    return;
+                }
                 if (mFlush) {
                     // Flush with the screen's bottom: the top corners round, the bottom ones are square.
                     float[] radii = mOutlineRadii;
@@ -1701,8 +1727,9 @@ public final class ControlBarView extends View {
                 stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, items,
                 row.lines()));
         }
-        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(
-            stageBox(0f, 0f, getWidth(), height, dx, dy), rows);
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Box card = stageBox(0f, 0f, getWidth(), height, dx, dy);
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(card,
+            Float.isNaN(mApartDockTop) ? card : stageBox(0f, mApartDockTop, getWidth(), height, dx, dy), rows);
     }
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
@@ -1818,7 +1845,7 @@ public final class ControlBarView extends View {
     static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
                                 @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
         if (a == b) return true;
-        if (!a.card.equals(b.card) || a.rows.size() != b.rows.size()) return false;
+        if (!a.card.equals(b.card) || !a.dock.equals(b.dock) || a.rows.size() != b.rows.size()) return false;
         for (int i = 0; i < a.rows.size(); i++) {
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
@@ -1881,9 +1908,20 @@ public final class ControlBarView extends View {
         return mTopSpot != null && getHeight() > 0 ? Math.min(px, getHeight()) : px;
     }
 
+    /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
+    private final RectF mApartTop = new RectF();
+    /** Whether that top row holds anything: it then wears the top bar's capsule, else the editor's dashed outline. */
+    private boolean mApartTopHolds;
+    /** Where the Dock's card starts under a top row standing apart, content px; NaN when none does. */
+    private float mApartDockTop = Float.NaN;
+
     private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        boolean apart = mButtonRows.splitsTop(typing);
+        float apartDockTop = Float.NaN;
+        mApartTop.setEmpty();
+        mApartTopHolds = false;
         float cardPad = dp(ControlBarPlacement.PAD_DP);
         float left = side;
         float right = width - side;
@@ -1981,6 +2019,18 @@ public final class ControlBarView extends View {
             mStatusItems.padOnPlates(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonLook.PLATE_DP));
             y = bottom;
             if (!row.holdsOnlyAz()) pressEnd = y;
+            if (apart && i == 0) {
+                mApartTop.set(left, y - gridRowPx(typing, i), right, y);
+                mApartTopHolds = DockPlacement.hasItems(row);
+                y += dp(DockButtonRows.TOP_APART_DP);
+                apartDockTop = y - dp(ControlBarPlacement.PAD_DP);
+            }
+        }
+        if (!java.util.Objects.equals(apartDockTop, mApartDockTop)) {
+            mApartDockTop = apartDockTop;
+            invalidateOutline();
+        } else if (apart) {
+            invalidateOutline();
         }
         mPlacingTopRow = false;
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
@@ -3248,6 +3298,8 @@ public final class ControlBarView extends View {
     private int mTargetPx = -1;
     @NonNull private final float[] mOutlineRect = new float[4];
     @NonNull private final float[] mOutlineRadii = new float[8];
+    /** The card's corners under a top row standing apart on the board. */
+    @NonNull private final float[] mApartRadii = new float[8];
     @NonNull private final android.graphics.Path mOutlinePath = new android.graphics.Path();
     /** The leaving state's content, recorded once as a morph starts and faded out over it. */
     @Nullable private Object mSnapNode;

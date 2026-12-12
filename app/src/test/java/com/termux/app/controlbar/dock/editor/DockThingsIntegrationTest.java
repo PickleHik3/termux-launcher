@@ -1917,6 +1917,103 @@ public class DockThingsIntegrationTest {
     }
 
 
+    /** A hold on a free cell lifts its row; the finger carries it to the next row's place (the developer, 2026-12-12). */
+    @Test
+    public void aHoldOnAFreeCellLiftsItsRowToAnotherRowsPlace() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C)));
+        DockRow lower = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("z")), 0, C)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(upper, lower))));
+        openAsStored();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        overlay.update();
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        Thing.Box from = thing(DockThings.rowId(0)).onScreen();
+        Thing.Box to = thing(DockThings.rowId(1)).onScreen();
+        float x = cellX(6) - at[0];
+        float y = (from.top + from.bottom) / 2f - at[1] + 300f;
+        float toY = (to.top + to.bottom) / 2f - at[1] + 300f;
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        overlay.dispatchTouchEvent(down);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 700, android.view.MotionEvent.ACTION_MOVE, x, toY, 0);
+        overlay.dispatchTouchEvent(move);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 720, android.view.MotionEvent.ACTION_UP, x, toY, 0);
+        overlay.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        up.recycle();
+        stage.land();
+        DockLayout after = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL);
+        assertEquals("z", after.rows().get(0).itemsOf(0).get(0).button().tap().value());
+        assertEquals("a", after.rows().get(1).itemsOf(0).get(0).button().tap().value());
+        assertNull("no aim: the hold was no tap", controller().addAim());
+    }
+
+    /**
+     * A grouped item answers for its group: a tap takes the group, whose card offers Edit (the
+     * items one by one) and Delete (the plate goes, the items stay). The developer, 2026-12-12,
+     * after a plate nudged off its items could be neither moved nor removed.
+     */
+    @Test
+    public void aTapOnAGroupedItemTakesTheGroupWhoseEditOpensItsItemsAndDeleteKeepsThem() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockLayouts plain = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), keys("a", "b", null, "c"));
+        DockEdit.Result grouped = DockEdit.group(plain, DockLayoutKind.TERMINAL,
+            DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C));
+        assertTrue(grouped.isOk());
+        store(grouped.layouts());
+        openAsStored();
+        things.arrange(true, null);
+        String group = DockThings.groupId(DockEdit.Spot.of(0, 0, 0, 0));
+
+        Thing hit = things.hitTest(cellX(1), rowY());
+        assertNotNull(hit);
+        assertEquals("a grouped item answers for its group", group, hit.id);
+        Thing loose = things.hitTest(cellX(3), rowY());
+        assertNotNull(loose);
+        assertEquals("an item outside every group answers for itself", id(0, 0, 3), loose.id);
+
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().editGroup();
+        assertEquals(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 0, 0)), controller().selection());
+        Thing inside = things.hitTest(cellX(1), rowY());
+        assertNotNull(inside);
+        assertEquals("opened, its items answer one by one", id(0, 0, 1), inside.id);
+        // Moving one of them keeps the group open: the plate follows it.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, C)));
+        assertTrue(controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+        // Selecting something outside it closes it.
+        controller().select(DockEditorGestures.Selection.item(DockEdit.Spot.of(0, 0, 3 * C)));
+        Thing closed = things.hitTest(cellX(1), rowY());
+        assertNotNull(closed);
+        assertEquals(group, closed.id);
+
+        // An undo while a group is open closes it: its items answer for the group again.
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().editGroup();
+        // a nudged past b takes the plate along, and the group stays open on its new place.
+        assertTrue(controller().move(DockEdit.Spot.of(0, 0, 0), new DockEditorGestures.Drop(0, 0, 2 * C, 0)));
+        assertTrue("open still, the plate moved with a", controller().answersAlone(DockEdit.Spot.of(0, 0, 2 * C)));
+        controller().undo();
+        assertFalse("undone, the group is closed", controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().ungroup();
+        stage.land();
+        DockRow row = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(0);
+        assertTrue("the plate is gone", row.trim(0).groups().isEmpty());
+        assertEquals("its items stay", 3, row.itemsOf(0).size());
+    }
+
     private static void tap(@NonNull View view, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
