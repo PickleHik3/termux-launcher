@@ -260,9 +260,6 @@
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
     <string name="dock_board_top">Top</string>
-    <string name="dock_board_status_look">Status look</string>
-    <string name="dock_board_status_classic">Classic</string>
-    <string name="dock_board_status_minimal">Minimal</string>
     <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->

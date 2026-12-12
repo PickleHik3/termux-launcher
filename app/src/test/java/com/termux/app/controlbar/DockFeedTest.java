@@ -97,7 +97,6 @@ public class DockFeedTest {
         values.put(feed.topButtonRows, DockButtonRows.of(null, ControlBarPlacement.Place.HOME));
         values.put(feed.inks, new DockFeed.Inks(0xFF000000, 0xFF00FF00));
         values.put(feed.tint, 0x22000000);
-        values.put(feed.statusStyle, false);
         values.put(feed.clockFace, "face");
         values.put(feed.rows, ControlBarRows.of(ControlBarFront.home(2, 0)));
         values.put(feed.notes, DockNotes.EMPTY);

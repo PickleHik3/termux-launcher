@@ -677,7 +677,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
         mFeed.add(mView);
         // What the views read before anything is written: the Dock's own defaults.
-        mFeed.statusStyle.keep(true);
         mFeed.displayOpen.keep(true);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
         mFeed.notes.keep(DockNotes.EMPTY);
@@ -1512,8 +1511,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     for (DockItem item : page) {
                         if (!item.isBlock()) continue;
                         dock.add(item.block());
-                        richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, row), item.height(), mCalm);
-                        richHardware |= DockItemForm.readsHardware(item.block(), itemDp(item, row), item.height(), mCalm);
+                        richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, row), item.height());
+                        richHardware |= DockItemForm.readsHardware(item.block(), itemDp(item, row), item.height());
                     }
                 }
             }
@@ -1534,7 +1533,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             placed.add(item.block());
             topReadings |= item.block().isReading();
             // The top row is one line: a wide reading there still draws its bars.
-            richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, null), 1, mCalm);
+            richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item, null), 1);
         }
         syncNotes(front, top);
         boolean dockReadings = false;
@@ -2691,24 +2690,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mTopBar;
     }
 
-    /** Calm or Expressive; Calm until told. */
-    private boolean mCalm = true;
-
     /** The face the clock wears from two lines tall; the date beside it at one line uses the same words. */
     public void setClockFace(@NonNull String face) {
         mFeed.clockFace.set(face);
-    }
-
-    /**
-     * How the status pill looks ({@code bar.status_style}): Calm, thin meters in the bar's ink, or
-     * Expressive, the glyphs with their coloured fills.
-     */
-    public void setStatusStyle(boolean calm) {
-        boolean changed = calm != mCalm;
-        mCalm = calm;
-        mFeed.statusStyle.set(calm);
-        // The look picks the readings' drawings: the sampler follows it.
-        if (changed) syncStatusItems();
     }
 
     @NonNull private final java.util.Set<ReadingKind> mReadingsOff = java.util.EnumSet.noneOf(ReadingKind.class);

@@ -27,8 +27,6 @@ public final class ReadingGlyphs {
     /** The sky the weather's icon shows; null while the weather is not known. */
     @Nullable private com.termux.app.statusbar.WeatherIcons.Icon mSky;
 
-    /** Whether the values beside the glyphs are drawn ({@link ReadingDetail}): a whole percent then counts as drawn. */
-    private boolean mValues;
     /** The values as drawn, written when their number changes (never per frame). */
     @NonNull private String mCpuText = ReadingDetail.text(UNKNOWN);
     @NonNull private String mRamText = ReadingDetail.text(UNKNOWN);
@@ -57,7 +55,7 @@ public final class ReadingGlyphs {
         int batteryStep = stepOf(battery);
         boolean changed = cpuStep != mCpuStep || ramStep != mRamStep || batteryStep != mBatteryStep
             || charging != mCharging || !text.equals(mWeather)
-            || ((mValues || mItems) && (cpu != mCpu || ram != mRam || battery != mBattery))
+            || (mItems && (cpu != mCpu || ram != mRam || battery != mBattery))
             || toneMoved(cpu, ram, battery, charging);
         if (cpu != mCpu) mCpuText = ReadingDetail.text(cpu);
         if (ram != mRam) mRamText = ReadingDetail.text(ram);
@@ -83,16 +81,6 @@ public final class ReadingGlyphs {
             || ReadingGlyphTone.batteryRole(battery, charging) != ReadingGlyphTone.batteryRole(mBattery, mCharging);
     }
 
-    /**
-     * Whether the values beside the glyphs are drawn now: while they are, {@link #update} answers
-     * true for any whole percent that moved, not only a step.
-     */
-    public void setValues(boolean values) {
-        mValues = values;
-    }
-
-    public boolean values() { return mValues; }
-
     /** Whether a reading stands as an item of its own, which shows its number where it has room. */
     private boolean mItems;
 
@@ -109,7 +97,7 @@ public final class ReadingGlyphs {
 
     /**
      * Takes which of the processor, memory and battery are switched on, and whether something is
-     * playing (the Calm pill shows it in the weather's place).
+     * playing.
      *
      * @return whether anything drawn changed
      */

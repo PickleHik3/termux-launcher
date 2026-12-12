@@ -103,7 +103,8 @@ Notifications, Text size, Clock, Now playing) is an item of Home's Dock layout a
 in a cell of the Dock or of the top row. The top row is a row of that layout which holds status
 items only and shows at the top of the screen while it holds anything. The status bar's card, its
 strip entry, its Position, Calm | Expressive, Glyphs | Values and readings switches are gone; one
-choice, Status look (Classic or Minimal), stands in the Layout tab's Grid row. `StatusPlacement`
+choice, Status look (Classic or Minimal), stands in the Layout tab's Grid row (amended
+2026-12-12: the choice is gone, the status items draw Classic only). `StatusPlacement`
 is read once more, to bring a saved layout forward: Top moves the row's items to the top row,
 Hidden leaves them on the table. Workspaces Below or Beside Home is unchanged
 (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Status").

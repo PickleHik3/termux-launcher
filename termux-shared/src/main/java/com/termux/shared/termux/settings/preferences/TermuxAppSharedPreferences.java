@@ -951,22 +951,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, apps)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_STATUS_STYLE}: calm or expressive. */
-    @NonNull
-    public String getTrmxBarStatusStyle() {
-        String style = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE.equals(style)
-            ? style : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM;
-    }
-
-    /** Writes {@link #getTrmxBarStatusStyle}. */
-    public void setTrmxBarStatusStyle(@NonNull String style) {
-        SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE, style, false);
-    }
-
     /**
      * Whether the dock's status shows the reading kept under {@code key}, one of the
      * {@code KEY_TRMX_BAR_SHOW_*} keys; on by default.

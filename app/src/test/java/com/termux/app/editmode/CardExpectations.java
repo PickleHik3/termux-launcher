@@ -97,7 +97,6 @@ final class CardExpectations {
 
         Map<String, String[]> status = card("Status bar");
         status.put("Position", new String[] {"bar.statusPlace"});
-        status.put("Status style", new String[] {"bar.style"});
         status.put("Status items look", new String[] {"bar.detail"});
         status.put("Shows", new String[] {"bar.readings"});
 

@@ -103,14 +103,6 @@ public class GlyphLineFitTest {
         assertEquals("the unit alone is not dropped to nothing", 1, GlyphLineFit.bareEnd("%"));
     }
 
-    /** Minimal's caption shrinks to its cell rather than run into the next ("CPUMEM", pong 12-10 at font 2.0). */
-    @Test public void aMinimalCaptionShrinksToItsCell() {
-        assertEquals(1f, GlyphLineFit.captionScale(40f, CELL, EDGE), 0f);
-        float scale = GlyphLineFit.captionScale(ROOM * 1.25f, CELL, EDGE);
-        assertEquals(0.8f, scale, 1e-4f);
-        assertEquals(0f, GlyphLineFit.captionScale(10f, 1f, EDGE), 0f);
-    }
-
     /** A number over its meter shrinks to the room beside the glyph ("76%" cut at its "%", pong 12-10 at 1.3). */
     @Test public void aWidthShrinksToItsRoom() {
         assertEquals(1f, GlyphLineFit.fitScale(30f, 40f), 0f);

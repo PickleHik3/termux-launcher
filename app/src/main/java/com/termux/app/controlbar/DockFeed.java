@@ -119,7 +119,6 @@ final class DockFeed {
     });
     final Slot<Inks> inks;
     final Slot<Integer> tint;
-    final Slot<Boolean> statusStyle = slot(ControlBarView::setStatusStyle);
     final Slot<String> clockFace = slot(ControlBarView::setClockFace);
     final Slot<ControlBarRows> rows = slot(ControlBarView::setRows);
     final Slot<DockNotes> notes = slot(ControlBarView::setDockNotes);

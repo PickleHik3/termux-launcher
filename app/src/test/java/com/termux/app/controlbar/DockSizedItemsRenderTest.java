@@ -47,7 +47,7 @@ import java.util.List;
 public class DockSizedItemsRenderTest {
 
     private static final int WIDTH = 822;
-    private static final int[][] SIZES = {{1, 1}, {2, 1}, {4, 1}, {1, 2}, {2, 2}, {4, 2}, {5, 2}, {5, 3}};
+    private static final int[][] SIZES = {{1, 1}, {2, 1}, {4, 1}, {5, 1}, {6, 1}, {1, 2}, {2, 2}, {4, 2}, {5, 2}, {5, 3}};
     private static final DockBlock[] BLOCKS = {DockBlock.WEATHER, DockBlock.CPU, DockBlock.MEMORY, DockBlock.BATTERY};
 
     private Activity activity;
@@ -123,7 +123,8 @@ public class DockSizedItemsRenderTest {
         WeatherController.Weather weather = new WeatherController.Weather();
         weather.valid = true;
         weather.currentC = 24;
-        weather.currentCode = 0;
+        // Partly cloudy: a condition long enough to show the words shrinking to their room.
+        weather.currentCode = 2;
         weather.daily.add(new WeatherController.Daily("2026-12-09", 27, 18, 0));
         int[] codes = {0, 1, 2, 3, 61, 0};
         for (int h = 14; h < 20; h++) {
@@ -139,45 +140,42 @@ public class DockSizedItemsRenderTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void picturesOfTheSizes() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
-        for (boolean minimal : new boolean[] {false, true}) {
-            view.setStatusStyle(minimal);
-            feed();
-            int pad = 16;
-            int columnWidth = WIDTH / 2 + pad;
-            int rowHeight = 3 * 2 * 48 + 40;
-            Bitmap sheet = Bitmap.createBitmap(columnWidth * SIZES.length / 2 + pad, rowHeight * BLOCKS.length * 2 + pad,
-                Bitmap.Config.ARGB_8888);
-            Canvas out = new Canvas(sheet);
-            out.drawColor(0xFF101418);
-            Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-            label.setColor(0xFFB0B8C0);
-            label.setTextSize(22);
-            for (int b = 0; b < BLOCKS.length; b++) {
-                for (int s = 0; s < SIZES.length; s++) {
-                    StatusItemCells.Cell cell = show(BLOCKS[b], SIZES[s][0], SIZES[s][1]);
-                    if (cell == null) continue;
-                    Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-                    Canvas canvas = new Canvas(shot);
-                    canvas.drawColor(0xFF20242C);
-                    view.draw(canvas);
-                    RectF r = cell.rect;
-                    int x = pad + (s % (SIZES.length / 2)) * columnWidth;
-                    int y = pad + (b * 2 + s / (SIZES.length / 2)) * rowHeight;
-                    out.drawText(BLOCKS[b].id() + " " + SIZES[s][0] + "×" + SIZES[s][1], x, y + 22, label);
-                    android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
-                        Math.round(r.right), Math.round(r.bottom));
-                    out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
-                    Paint frame = new Paint();
-                    frame.setStyle(Paint.Style.STROKE);
-                    frame.setColor(0x40FFFFFF);
-                    out.drawRect(x, y + 32, x + from.width(), y + 32 + from.height(), frame);
-                }
+        feed();
+        int pad = 16;
+        int columnWidth = WIDTH / 2 + pad;
+        int rowHeight = 3 * 2 * 48 + 40;
+        Bitmap sheet = Bitmap.createBitmap(columnWidth * SIZES.length / 2 + pad, rowHeight * BLOCKS.length * 2 + pad,
+            Bitmap.Config.ARGB_8888);
+        Canvas out = new Canvas(sheet);
+        out.drawColor(0xFF101418);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xFFB0B8C0);
+        label.setTextSize(22);
+        for (int b = 0; b < BLOCKS.length; b++) {
+            for (int s = 0; s < SIZES.length; s++) {
+                StatusItemCells.Cell cell = show(BLOCKS[b], SIZES[s][0], SIZES[s][1]);
+                if (cell == null) continue;
+                Bitmap shot = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(shot);
+                canvas.drawColor(0xFF20242C);
+                view.draw(canvas);
+                RectF r = cell.rect;
+                int x = pad + (s % (SIZES.length / 2)) * columnWidth;
+                int y = pad + (b * 2 + s / (SIZES.length / 2)) * rowHeight;
+                out.drawText(BLOCKS[b].id() + " " + SIZES[s][0] + "×" + SIZES[s][1], x, y + 22, label);
+                android.graphics.Rect from = new android.graphics.Rect(Math.round(r.left), Math.round(r.top),
+                    Math.round(r.right), Math.round(r.bottom));
+                out.drawBitmap(shot, from, new RectF(x, y + 32, x + from.width(), y + 32 + from.height()), null);
+                Paint frame = new Paint();
+                frame.setStyle(Paint.Style.STROKE);
+                frame.setColor(0x40FFFFFF);
+                out.drawRect(x, y + 32, x + from.width(), y + 32 + from.height(), frame);
             }
-            File dir = new File("build/reports/dock-sized-items");
-            assertTrue(dir.isDirectory() || dir.mkdirs());
-            try (FileOutputStream stream = new FileOutputStream(new File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
-                sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
-            }
+        }
+        File dir = new File("build/reports/dock-sized-items");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        try (FileOutputStream stream = new FileOutputStream(new File(dir, "sizes.png"))) {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, stream);
         }
     }
 
@@ -208,6 +206,52 @@ public class DockSizedItemsRenderTest {
     @org.junit.After public void dropTheFeed() {
         com.termux.app.statusbar.TopPaneFeed.setMedia(null);
         com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
+    }
+
+    /**
+     * The weather's words stand whole from four cells: the line and the taller forms shrink them to
+     * their room instead of cutting them ("Partly clou…" at 40% wide, 2026-12-12).
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void theWeathersWordsShrinkToTheirRoomWhole() {
+        int[][] sizes = {{4, 1}, {5, 1}, {6, 1}, {4, 2}, {5, 2}, {5, 3}};
+        for (int[] size : sizes) {
+            feed();
+            show(DockBlock.WEATHER, size[0], size[1]);
+            Words canvas = new Words(Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888));
+            view.draw(canvas);
+            String drawn = String.join(" | ", canvas.texts);
+            assertTrue(size[0] + "x" + size[1] + ": " + drawn, drawn.contains("Partly cloudy"));
+            assertTrue("the high and low with it, " + size[0] + "x" + size[1] + ": " + drawn,
+                drawn.contains("27\u00b0 / 18\u00b0"));
+            for (String text : canvas.texts) {
+                org.junit.Assert.assertFalse(size[0] + "x" + size[1] + " cut: " + drawn, text.endsWith("\u2026"));
+            }
+        }
+    }
+
+    /** A canvas that keeps the words drawn on it. */
+    private static final class Words extends Canvas {
+        final List<String> texts = new ArrayList<>();
+
+        Words(@NonNull Bitmap bitmap) {
+            super(bitmap);
+        }
+
+        @Override public void drawText(@NonNull String text, float x, float y, @NonNull Paint paint) {
+            texts.add(text);
+            super.drawText(text, x, y, paint);
+        }
+
+        @Override public void drawText(@NonNull char[] text, int index, int count, float x, float y, @NonNull Paint paint) {
+            texts.add(new String(text, index, count));
+            super.drawText(text, index, count, x, y, paint);
+        }
+
+        @Override public void drawText(@NonNull String text, int start, int end, float x, float y, @NonNull Paint paint) {
+            texts.add(text.substring(start, end));
+            super.drawText(text, start, end, x, y, paint);
+        }
     }
 
     /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the pane. */

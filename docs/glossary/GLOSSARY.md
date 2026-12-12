@@ -1019,11 +1019,11 @@ not placed. A reading draws in its own cell and opens the **status popover**; Te
 the terminal's text size. Code: `DockBlock`, `StatusItems`, `StatusItemCells`.
 _Avoid_: status block, status piece, reading slot (the older cluster)
 
-**Status look**:
-How the status items draw, one choice in the Layout tab's Grid row: **Classic** (a glyph and its
-number) or **Minimal** (a caption over a meter for CPU, Memory and GPU, the weather's glyph and
-temperature, a battery that fills). Replaces Calm | Expressive and Glyphs | Values.
-_Avoid_: status style, readings look, Calm, Expressive
+**Status look** (retired 2026-12-12):
+The old choice between **Classic** (a glyph and its number) and **Minimal** (a caption over a
+meter). Only Classic's drawing is left: every status item draws its glyph with its number, and
+there is no choice to make.
+_Avoid_: status style, readings look, Calm, Expressive, Minimal (as a look of the status items)
 
 **Status popover**:
 What a tap on a **status item** opens: one popover on the **Physical surface** with a tab per

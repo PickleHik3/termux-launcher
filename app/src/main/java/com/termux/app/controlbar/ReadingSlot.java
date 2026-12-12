@@ -362,7 +362,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         boolean hardware = (stats && mCard) || gpu || (mRichHardware && live);
         boolean battery = wants(ReadingKind.BATTERY);
         boolean weather = wants(ReadingKind.WEATHER);
-        // The cluster also watches what is playing (Calm shows it in the weather's place) without
+        // The cluster also watches what is playing (the Now playing item reads it) without
         // making it a reading of its own: nothing playing must not mark media missing for a tap.
         boolean media = wants(ReadingKind.MEDIA)
             || (glyphsShown() && mOnScreen && !mOff.contains(ReadingKind.MEDIA));

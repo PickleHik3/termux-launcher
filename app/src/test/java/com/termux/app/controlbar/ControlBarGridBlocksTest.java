@@ -420,28 +420,24 @@ public class ControlBarGridBlocksTest {
         assertFalse(heard.toString(), heard.toString().contains("act "));
     }
 
-    /** Pictures of the items for a look: Classic and Minimal (build/reports/status-items). */
+    /** A picture of the status items (build/reports/status-items). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void picturesOfTheStatusItems() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(42, 61, 87, false, "21\u00b0");
         glyphs.updateExtras(33, new com.termux.app.statusbar.TopPaneMediaState("pkg", "A song", "An artist", "Player", null, 0L, 0L, true));
-        for (boolean minimal : new boolean[] {false, true}) {
-            view.setStatusStyle(minimal);
-            view.setReadingGlyphs(glyphs);
-            showStatusItems();
-            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(view.getWidth(), view.getHeight(),
-                android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-            canvas.drawColor(0xFF20242C);
-            view.draw(canvas);
-            java.io.File dir = new java.io.File("build/reports/status-items");
-            dir.mkdirs();
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(
-                new java.io.File(dir, (minimal ? "minimal" : "classic") + ".png"))) {
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-            }
+        view.setReadingGlyphs(glyphs);
+        showStatusItems();
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(view.getWidth(), view.getHeight(),
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        canvas.drawColor(0xFF20242C);
+        view.draw(canvas);
+        java.io.File dir = new java.io.File("build/reports/status-items");
+        dir.mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "status-items.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
         }
     }
 

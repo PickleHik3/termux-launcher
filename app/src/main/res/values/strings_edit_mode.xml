@@ -132,7 +132,6 @@
     <string name="edit_mode_status">Status</string>
     <string name="edit_mode_card_status">Status bar</string>
     <string name="edit_mode_status_top">Top</string>
-    <string name="edit_mode_status_style">Status style</string>
     <string name="edit_mode_readings">Shows</string>
     <string name="edit_mode_indicators">Status items look</string>
     <string name="edit_mode_apps_per_page">Apps per page</string>

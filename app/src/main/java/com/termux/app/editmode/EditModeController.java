@@ -1114,8 +1114,6 @@ public final class EditModeController {
         mToolButtons[0] = null;
         mToolButtons[1] = null;
         mLayoutTabs = null;
-        mStatusLookChips.clear();
-        mGridPanel = null;
         mLayoutFooter = null;
         mArrangeStrip = null;
         mShelfScroll = null;
@@ -3154,9 +3152,6 @@ public final class EditModeController {
     @NonNull private final EditGlyphButton[] mToolButtons = new EditGlyphButton[2];
     /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
     @Nullable private EditCardTabs mLayoutTabs;
-    /** The Status look row (Classic and Minimal) at the top of the Layout tab's sheet. */
-    @NonNull private final List<Chip> mStatusLookChips = new ArrayList<>();
-    @Nullable private View mGridPanel;
     /** Where the Dock puts the rows that end the Layout tab ({@link DockBoard#layoutFooter}). */
     @Nullable private FrameLayout mLayoutFooter;
     @Nullable private FrameLayout mBinView;
@@ -3354,7 +3349,6 @@ public final class EditModeController {
         if (mSubHead != null) mSubHead.setVisibility(sub != null ? View.VISIBLE : View.GONE);
         if (mSubTitle != null && sub != null) mSubTitle.setText(sub);
         refreshStripHint();
-        if (mGridPanel != null) mGridPanel.setVisibility(open || sub != null ? View.GONE : View.VISIBLE);
         if (mShelfScroll != null) mShelfScroll.setVisibility(open && sub == null ? View.GONE : View.VISIBLE);
         if (mLayoutFooter != null) mLayoutFooter.setVisibility(sub != null ? View.GONE : View.VISIBLE);
         if (subChanged) {
@@ -3451,9 +3445,6 @@ public final class EditModeController {
         column.addView(stripScroll);
         mStripScroll = stripScroll;
         EditCardTabs.dressWash(stripScroll, density);
-        // The Grid row: an item's form or a sub-page hides it.
-        mGridPanel = buildGridRow(context);
-        if (mGridPanel != null) column.addView(mGridPanel);
         ScrollView shelfScroll = new ScrollView(context);
         shelfScroll.setVerticalScrollBarEnabled(false);
         shelfScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -3482,7 +3473,7 @@ public final class EditModeController {
     }
 
     /**
-     * The head's switch and link, the Status look row, the strip's hint, and the
+     * The head's switch and link, the strip's hint, and the
      * table's tiles when the Dock they were made for changed. Each is set only when it changed.
      */
     private void refreshBoard(@NonNull Context context) {
@@ -3490,12 +3481,6 @@ public final class EditModeController {
         if (board == null) return;
         int free = board.freeRoom();
         int total = board.totalRoom();
-        EditSession.Bar look = barSettings();
-        boolean minimal = look != null && EditSession.Bar.STYLE_CALM.equals(look.statusStyle());
-        int lookAccent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
-        for (Chip chip : mStatusLookChips) {
-            showChip(chip.view, chip.value.equals(minimal ? EditSession.Bar.STYLE_CALM : EditSession.Bar.STYLE_EXPRESSIVE), lookAccent);
-        }
         int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
         EditCardTabs layouts = mLayoutSwitch;
         int layout = front == EditPlaces.HOME ? 0 : 1;
@@ -3614,29 +3599,6 @@ public final class EditModeController {
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mTypingButton = typing;
         return head;
-    }
-
-    /**
-     * The Status look row at the top of the Layout tab's sheet: how the status items look, Classic
-     * (a glyph and its number) or Minimal (a caption over a meter). Null with no bar settings.
-     */
-    @Nullable
-    private LinearLayout buildGridRow(@NonNull Context context) {
-        if (barSettings() == null) return null;
-        LinearLayout panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout look = segmentRow(context, panel, R.string.dock_board_status_look);
-        String[] looks = {EditSession.Bar.STYLE_EXPRESSIVE, EditSession.Bar.STYLE_CALM};
-        int[] names = {R.string.dock_board_status_classic, R.string.dock_board_status_minimal};
-        for (int i = 0; i < looks.length; i++) {
-            String value = looks[i];
-            mStatusLookChips.add(new Chip(value, addChip(context, look, context.getString(names[i]), view -> {
-                if (mSession != null) mSession.setBarStatusStyle(value);
-                refreshBoard(context);
-            })));
-        }
-        EditCardTabs.dressWash(panel, context.getResources().getDisplayMetrics().density);
-        return panel;
     }
 
     /** A row's words in the ink, set later. */

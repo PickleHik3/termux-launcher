@@ -141,7 +141,6 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_READING_KIND.id, Fate.CARRY);
         // The Dock card's own behaviour (#492, #493, #501) is Trmx's, kept as bar.* always is.
         m.put(SettingDeclarations.BAR_READING_DETAIL.id, Fate.CARRY);
-        m.put(SettingDeclarations.BAR_STATUS_STYLE.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_CPU.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_RAM.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_SHOW_BATTERY.id, Fate.CARRY);
@@ -216,6 +215,8 @@ public final class TrmxUpgradeFates {
         m.put(TERMUX_APP.KEY_TRMX_BAR_MARGIN, Fate.DROP);
         // The Dock's Reflection knob retired: the reflection is always at full strength (2026-12-11).
         m.put("dock_peek_reflection", Fate.DROP);
+        // The status items' Minimal look retired: they draw Classic only (2026-12-12).
+        m.put("terl_bar_status_style", Fate.DROP);
         // Live blur answers through its adapter now (its default follows the phone); a choice the
         // user made in v1 is carried, as its registry id is.
         carry(m, TERMUX_APP.KEY_LIVE_BLUR);

@@ -248,7 +248,6 @@ public class ControlBarTopSpotTest {
             DockItem.block(DockBlock.CPU, units - 3 * C, C),
             DockItem.block(DockBlock.MEMORY, units - 2 * C, C),
             DockItem.block(DockBlock.WEATHER, units - C, C)));
-        bar.setStatusStyle(false);
         float middle = bar.getHeight() / 2f;
         List<String> stacked = new ArrayList<>();
         for (int value : new int[] {5, 63, 88, 100}) {
@@ -283,7 +282,6 @@ public class ControlBarTopSpotTest {
         showTop(bar, Arrays.asList(
             DockItem.block(DockBlock.CPU, units - 2 * C, C),
             DockItem.block(DockBlock.MEMORY, units - C, C)));
-        bar.setStatusStyle(false);
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(100, 63, 100, false, null);
         bar.setReadingGlyphs(glyphs);
@@ -311,7 +309,6 @@ public class ControlBarTopSpotTest {
                 DockItem.block(DockBlock.CPU, units - 3 * C, C),
                 DockItem.block(DockBlock.MEMORY, units - 2 * C, C),
                 DockItem.block(DockBlock.BATTERY, units - 1 * C, C)));
-            bar.setStatusStyle(false);
             ReadingGlyphs glyphs = new ReadingGlyphs();
             glyphs.update(40, 61, 100, false, "16°");
             bar.setReadingGlyphs(glyphs);

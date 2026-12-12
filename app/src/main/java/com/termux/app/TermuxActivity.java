@@ -844,14 +844,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private com.termux.app.statusbar.WeatherController mWeatherController;
     @Nullable private com.termux.app.statusbar.WeatherCardView mWeatherCardView;
 
-    /** The weather card's skies follow the status bar's style: line on Calm, filled on Expressive. */
-    @NonNull private com.termux.app.statusbar.WeatherIcons.Set weatherCardSkySet() {
-        boolean expressive = mPreferences != null
-            && com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                .TRMX_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTrmxBarStatusStyle());
-        return expressive ? com.termux.app.statusbar.WeatherIcons.Set.FILLED
-            : com.termux.app.statusbar.WeatherIcons.Set.LINE;
-    }
     /** Fork-native sessions list dropped beneath the status-row session chip. */
     private final TerminalFrameMetricsMonitor mTerminalFrameMetricsMonitor =
         new TerminalFrameMetricsMonitor();
@@ -17109,16 +17101,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void setReadingDetail(@NonNull String detail) {
                 if (mPreferences == null) return;
                 mPreferences.setTrmxBarReadingDetail(detail);
-                applyBarReadingDetail();
-            }
-
-            @NonNull @Override public String statusStyle() {
-                return mPreferences == null ? STYLE_CALM : mPreferences.getTrmxBarStatusStyle();
-            }
-
-            @Override public void setStatusStyle(@NonNull String style) {
-                if (mPreferences == null) return;
-                mPreferences.setTrmxBarStatusStyle(style);
                 applyBarReadingDetail();
             }
 
@@ -38253,7 +38235,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         if (mWeatherCardView != null && mStatusCardHost.isShowing()) {
-            mWeatherCardView.setSkySet(weatherCardSkySet());
             mWeatherCardView.bind(weather);
         }
         if (mControlBar != null) mControlBar.onWeather(weather);
@@ -38279,7 +38260,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWeatherCardView = new com.termux.app.statusbar.WeatherCardView(this);
         }
         detachFromParent(mWeatherCardView);
-        mWeatherCardView.setSkySet(weatherCardSkySet());
         mWeatherCardView.bind(ensureWeatherController().cache());
         ensureWeatherController().refreshIfStale();
         setWidgetAccent(anchor, true);
@@ -41044,7 +41024,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (key != null && (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE.equals(key)
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
@@ -41067,7 +41046,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE.equals(key)
                 || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE.equals(key)
                 || com.termux.app.controlbar.BarReadingSwitches.isSwitchKey(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarReadingDetail);
@@ -41395,14 +41373,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }
 
-    /**
-     * Hands the bar how its status items look ({@code bar.status_style}): Classic, a glyph and its
-     * number, or Minimal, a caption over a meter.
-     */
+    /** Hands the bar the face its clock item wears. */
     private void applyBarReadingDetail() {
         if (mControlBar == null || mPreferences == null) return;
-        mControlBar.setStatusStyle(!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-            .TRMX_BAR_STATUS_STYLE_EXPRESSIVE.equals(mPreferences.getTrmxBarStatusStyle()));
         mControlBar.setClockFace(mPreferences.getTrmxDockClockFace());
     }
 

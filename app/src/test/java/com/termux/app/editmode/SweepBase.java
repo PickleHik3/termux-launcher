@@ -184,7 +184,6 @@ public abstract class SweepBase {
         String rail = EditSession.Bar.RAIL_RIGHT;
         String barReadings = "cpu,ram,battery,weather,media";
         String detail = EditSession.Bar.DETAIL_GLYPHS;
-        String style = EditSession.Bar.STYLE_CALM;
         int appsPerPage = 0;
         String statusPlace = "dock";
         final Map<String, String> tools = new HashMap<>();
@@ -293,8 +292,6 @@ public abstract class SweepBase {
                 @Override public void setTools(@NonNull String place, @NonNull String value) { tools.put(place, value); }
                 @NonNull @Override public String readingDetail() { return detail; }
                 @Override public void setReadingDetail(@NonNull String value) { detail = value; }
-                @NonNull @Override public String statusStyle() { return style; }
-                @Override public void setStatusStyle(@NonNull String value) { style = value; }
                 @NonNull @Override public String readings() { return barReadings; }
                 @Override public void setReadings(@NonNull String shown) { barReadings = shown; }
                 @Override public int appsPerPage() { return appsPerPage; }
@@ -428,7 +425,6 @@ public abstract class SweepBase {
             m.put("bar.rail", rail);
             m.put("bar.readings", barReadings);
             m.put("bar.detail", detail);
-            m.put("bar.style", style);
             m.put("bar.appsPerPage", String.valueOf(appsPerPage));
             m.put("bar.statusPlace", statusPlace);
             for (Map.Entry<String, String> tool : tools.entrySet()) m.put("bar.tools." + tool.getKey(), tool.getValue());
