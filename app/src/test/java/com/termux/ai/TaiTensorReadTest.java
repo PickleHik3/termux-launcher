@@ -9,9 +9,10 @@ public class TaiTensorReadTest {
 
     @Test
     public void theSliceReadRunsOnlyOnTheVerifiedLitert() {
-        assertTrue(TaiTensorRead.isVerifiedLitert("2.3.2"));
-        assertFalse(TaiTensorRead.isVerifiedLitert("2.3.3"));
-        assertFalse(TaiTensorRead.isVerifiedLitert("2.4.0"));
+        assertTrue(TaiTensorRead.isVerifiedLitert("2.4.2"));
+        assertFalse(TaiTensorRead.isVerifiedLitert("2.3.2"));
+        assertFalse(TaiTensorRead.isVerifiedLitert("2.4.3"));
+        assertFalse(TaiTensorRead.isVerifiedLitert("2.4.1"));
         assertFalse(TaiTensorRead.isVerifiedLitert("unknown"));
         assertFalse(TaiTensorRead.isVerifiedLitert(null));
     }

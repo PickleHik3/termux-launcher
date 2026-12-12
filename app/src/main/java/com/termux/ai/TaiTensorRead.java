@@ -20,7 +20,7 @@ import com.termux.BuildConfig;
 final class TaiTensorRead {
     private static final String TAG = "TaiTensorRead";
     /** The only LiteRT version whose TensorBuffer handle layout {@code tai_tensor_read.c} was checked against. */
-    static final String VERIFIED_LITERT = "2.3.2";
+    static final String VERIFIED_LITERT = "2.4.2";
     private static volatile Boolean available;
 
     private TaiTensorRead() {
