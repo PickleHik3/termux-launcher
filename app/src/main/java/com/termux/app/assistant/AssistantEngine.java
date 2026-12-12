@@ -44,7 +44,7 @@ import java.util.function.Supplier;
  * the end; {@link #liveText} has the text as it is right now. Listeners are called on the main
  * thread.
  */
-public final class AssistantEngine {
+public final class AssistantEngine implements Conversation.Runner {
     private static final String LOG_TAG = "AssistantEngine";
     public static final long PERSIST_INTERVAL_MS = 250L;
     /** Listeners hear of streamed text at most this often. */
@@ -63,6 +63,13 @@ public final class AssistantEngine {
          * {@link #onMessageChanged}.
          */
         default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
+        }
+
+        /**
+         * A question the engine accepted could not be stored (its chat is gone): no answer will
+         * come, and the text is handed back.
+         */
+        default void onSendRejected(long chatId, @NonNull String text) {
         }
     }
 
@@ -221,15 +228,18 @@ public final class AssistantEngine {
         return t;
     }
 
+    @Override
     public void addListener(@NonNull Listener listener) {
         listeners.addIfAbsent(listener);
     }
 
+    @Override
     public void removeListener(@NonNull Listener listener) {
         listeners.remove(listener);
     }
 
     /** True while an answer is running and has not been stopped. */
+    @Override
     public boolean isGenerating() {
         synchronized (lock) {
             return current != null && !current.stopped;
@@ -237,14 +247,24 @@ public final class AssistantEngine {
     }
 
     /** The id of the answer being written, or 0. */
+    @Override
     public long generatingMessageId() {
         synchronized (lock) {
             return current == null || current.stopped ? 0L : current.messageId;
         }
     }
 
+    /** The chat the answer being written belongs to, or -1. */
+    @Override
+    public long generatingChatId() {
+        synchronized (lock) {
+            return current == null || current.stopped ? -1L : current.chatId;
+        }
+    }
+
     /** The phase of the answer being written; NONE when there is none. */
     @NonNull
+    @Override
     public AnswerPhase answerPhase() {
         synchronized (lock) {
             return current == null || current.stopped ? AnswerPhase.NONE : current.phase;
@@ -253,6 +273,7 @@ public final class AssistantEngine {
 
     /** The text of an answer being written, exactly as received so far; null when it is not. */
     @Nullable
+    @Override
     public String liveText(long messageId) {
         synchronized (lock) {
             Generation g = current;
@@ -267,6 +288,7 @@ public final class AssistantEngine {
      * Stores the user's message and starts the answer. Returns false, and does nothing, when an
      * answer is already running or the text is empty.
      */
+    @Override
     public boolean send(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         Generation g = new Generation(chatId, text, 0L);
@@ -281,6 +303,7 @@ public final class AssistantEngine {
      * {@link #setModelReady} says the model can. Returns false when the text is empty or the chat
      * is gone.
      */
+    @Override
     public boolean hold(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         controlExecutor.execute(() -> {
@@ -290,6 +313,7 @@ public final class AssistantEngine {
             long waitId = userId < 0 ? -1L : store.appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "",
                 AssistantMessage.STATE_WAITING, now);
             if (waitId >= 0) notifyMessage(chatId, waitId);
+            else if (userId < 0) notifyRejected(chatId, text);
             notifyChats();
             drainWaiting();
         });
@@ -300,6 +324,7 @@ public final class AssistantEngine {
      * Says whether the default model can answer now. When it can, the oldest waiting answer starts,
      * and each finished answer starts the next. It begins true.
      */
+    @Override
     public void setModelReady(boolean ready) {
         modelReady = ready;
         if (ready) drainWaiting();
@@ -321,6 +346,7 @@ public final class AssistantEngine {
      * Runs the answer again for the user message before it. Only the newest message of a chat can
      * be retried, and only an answer. Returns false when that does not hold or one is running.
      */
+    @Override
     public boolean retry(long messageId) {
         AssistantMessage message = store.message(messageId);
         if (message == null || message.isUser()) return false;
@@ -346,6 +372,7 @@ public final class AssistantEngine {
      * Stops the running answer. It is marked stopped at once, keeping the text it has; its own
      * request is cancelled (a waiting one leaves the queue), no other.
      */
+    @Override
     public void stop() {
         final Generation g;
         synchronized (lock) {
@@ -379,6 +406,8 @@ public final class AssistantEngine {
                 AssistantMessage.STATE_STREAMING, now);
             if (answerId < 0) {
                 clear(g);
+                // First: the chats' reload would otherwise drop the gone chat's page before the text came back.
+                notifyRejected(g.chatId, g.userText);
                 notifyChats();
                 return;
             }
@@ -801,6 +830,12 @@ public final class AssistantEngine {
     private void notifyMessage(long chatId, long messageId) {
         notifier.execute(() -> {
             for (Listener l : listeners) l.onMessageChanged(chatId, messageId);
+        });
+    }
+
+    private void notifyRejected(long chatId, @NonNull String text) {
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onSendRejected(chatId, text);
         });
     }
 

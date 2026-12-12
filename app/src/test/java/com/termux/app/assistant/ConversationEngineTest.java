@@ -1,0 +1,135 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.test.core.app.ApplicationProvider;
+
+import com.termux.ai.FeatureRequest;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The conversation over the real store and engine (a scripted transport): the rules as the app meets them. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class ConversationEngineTest {
+    private File file;
+    private AssistantChatStore store;
+    private AssistantEngine engine;
+    private Conversation c;
+    private final ConversationFakes.Queue stream = new ConversationFakes.Queue();
+    private final List<String> bodies = new ArrayList<>();
+    private final ConversationFakes.Memory memory = new ConversationFakes.Memory();
+
+    @Before
+    public void setUp() {
+        Context context = ApplicationProvider.getApplicationContext();
+        file = new File(context.getCacheDir(), "conversation_test_" + System.nanoTime() + ".db");
+        store = new AssistantChatStore(file);
+        ChatTransport transport = new ChatTransport() {
+            @NonNull @Override public Call start(@NonNull String body, @NonNull FeatureRequest.Sink sink) {
+                bodies.add(body);
+                return new Call() {
+                    @Override public void cancel() { }
+
+                    @Override public void await() throws Exception {
+                        sink.onEvent(FeatureRequest.Event.text("answer " + bodies.size()));
+                        sink.onEvent(FeatureRequest.Event.text("", "stop"));
+                        sink.onEvent(FeatureRequest.Event.done());
+                    }
+                };
+            }
+        };
+        engine = new AssistantEngine(store, transport, () -> 4096, stream, Runnable::run, Runnable::run, () -> 1000L);
+        c = new Conversation(store, engine, memory, () -> 4096, Runnable::run, Runnable::run, () -> 1000L);
+    }
+
+    @After
+    public void tearDown() {
+        store.close();
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+    }
+
+    @Test public void aSendWaitsForAnotherChatsAnswerAndGoesOutWhenItEnds() {
+        long a = store.createChat(1);
+        long b = store.createChat(2);
+        c.setModelReady(true);
+        c.attach();
+        c.open(b);
+        // An answer starts in chat A; its stream has not run yet.
+        assertTrue(engine.send(a, "first"));
+        assertTrue(engine.isGenerating());
+        c.send("second");
+        assertEquals("kept as a waiting question in B", AssistantMessage.STATE_WAITING,
+            store.messages(b).get(1).state);
+        assertEquals(0, bodies.size());
+        stream.runAll();
+        assertFalse(engine.isGenerating());
+        List<AssistantMessage> inB = store.messages(b);
+        assertEquals("second", inB.get(0).text);
+        assertEquals(AssistantMessage.STATE_COMPLETE, inB.get(1).state);
+        assertEquals("answer 2", inB.get(1).text);
+        assertEquals(2, bodies.size());
+    }
+
+    @Test public void aQuestionHeldForTheModelGoesOutOnceReadyEvenWithTheConversationDetached() {
+        long a = store.createChat(1);
+        c.setModelReady(false);
+        c.attach();
+        c.open(a);
+        c.send("held");
+        assertEquals(AssistantMessage.STATE_WAITING, store.messages(a).get(1).state);
+        c.detach();
+        c.setModelReady(true);
+        stream.runAll();
+        assertEquals("answer 1", store.messages(a).get(1).text);
+    }
+
+    @Test public void deletingTheAnsweringChatStopsItsAnswerAndStartsTheNext() {
+        long a = store.createChat(1);
+        c.setModelReady(true);
+        c.attach();
+        c.open(a);
+        c.send("question");
+        assertTrue(engine.isGenerating());
+        c.delete(a);
+        assertFalse("the answer was stopped at once", engine.isGenerating());
+        c.commitDelete();
+        stream.runAll();
+        assertTrue(store.chat(a) == null);
+    }
+
+    @Test public void aQuestionForAGoneChatIsHandedBack() {
+        long a = store.createChat(1);
+        c.setModelReady(true);
+        c.attach();
+        c.open(a);
+        store.deleteChat(a);
+        final List<String> back = new ArrayList<>();
+        c.setObserver(new ConversationFakes.Observer() {
+            @Override public void onSent(@NonNull String text, boolean accepted) {
+                super.onSent(text, accepted);
+                back.add((accepted ? "ok " : "refused ") + text);
+            }
+        });
+        c.send("anyone there");
+        stream.runAll();
+        assertEquals("refused anyone there", back.get(back.size() - 1));
+        assertTrue(c.snapshot().pending.isEmpty());
+    }
+}

@@ -1,0 +1,655 @@
+package com.termux.app.assistant;
+
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+import java.util.concurrent.Executor;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
+
+/**
+ * The Assistant page's conversation: which chat is open, its messages, the questions just sent,
+ * the answer the person stopped or that failed, the delete that can still be undone, and the
+ * chat lists. The page asks it to send, stop, retry, open, start anew, delete and undo, and draws
+ * from {@link #snapshot()}; nothing here touches a view. It reaches storage and the model through
+ * two ports ({@link Store}, {@link Runner}), so its rules run in tests against in-memory fakes.
+ *
+ * <p>Threading: every method and every {@link Observer} call is on the main thread. Reads of the
+ * store run on the {@code io} executor, one at a time, and land on {@code main} in the order they
+ * were asked. The engine keeps its own executors; it reports to this module on main.
+ */
+final class Conversation {
+
+    /** The preference that holds the open chat's id, in the page's preferences. */
+    static final String KEY_CHAT = "chat";
+
+    /** The saved chats. {@link AssistantChatStore} is the production adapter; any thread may call it. */
+    interface Store {
+        /** A new empty chat; its id, or -1 when it could not be made. */
+        long createChat(long nowMs);
+
+        @Nullable AssistantChat chat(long id);
+
+        /** Chats newest first, those whose title or text holds {@code query} when it is not null. */
+        @NonNull List<AssistantChat> listChats(@Nullable String query);
+
+        @NonNull List<AssistantChat> latestChats(int n);
+
+        /** The chat's messages, oldest first. */
+        @NonNull List<AssistantMessage> messages(long chatId);
+
+        @Nullable AssistantMessage message(long messageId);
+
+        void deleteChat(long chatId);
+    }
+
+    /** What answers the questions. {@link AssistantEngine} is the production adapter. */
+    interface Runner {
+        /** Starts the answer to {@code text}; false when one is already running or the text is empty. */
+        boolean send(long chatId, @NonNull String text);
+
+        /** Keeps the question until the model can answer and no other answer runs. */
+        boolean hold(long chatId, @NonNull String text);
+
+        boolean retry(long messageId);
+
+        /** Stops the answer that runs, whichever chat it belongs to. */
+        void stop();
+
+        void setModelReady(boolean ready);
+
+        void addListener(@NonNull AssistantEngine.Listener listener);
+
+        void removeListener(@NonNull AssistantEngine.Listener listener);
+
+        boolean isGenerating();
+
+        /** The message being written, or 0. */
+        long generatingMessageId();
+
+        /** The chat the running answer belongs to, or -1. */
+        long generatingChatId();
+
+        @Nullable String liveText(long messageId);
+
+        @NonNull AssistantEngine.AnswerPhase answerPhase();
+    }
+
+
+    /** Where the open chat is remembered between launches. */
+    interface Memory {
+        long load();
+
+        /** A chat id to remember, or -1 to forget. */
+        void save(long chatId);
+    }
+
+    /** What changed, so the page redraws no more than it must. */
+    enum Change {
+        /** The thread's chat, messages, title or pending questions changed: redraw. */
+        THREAD,
+        /** The answer being written grew: redraw on the next frame. */
+        STREAMED,
+        /** The chats may have changed: reload the Chats list if it is open. */
+        LISTS
+    }
+
+    /** What the page hears. All calls are on the main thread. */
+    interface Observer {
+        void onChanged(@NonNull Change change);
+
+        /** The newest chats, those being deleted left out. */
+        void onRecent(@NonNull List<AssistantChat> latest);
+
+        void onChatList(@NonNull ChatList list);
+
+        /** A question was handed over: {@code accepted} false means it was not taken and goes back to the field. */
+        void onSent(@NonNull String text, boolean accepted);
+    }
+
+    /** The one picture the page draws from; immutable, built by {@link #snapshot()}. */
+    static final class Snapshot {
+        final long chatId;
+        @NonNull final String title;
+        @NonNull final List<AssistantMessage> messages;
+        final int cutIndex;
+        /** Questions just handed to the engine that the store does not hold yet, oldest first. */
+        @NonNull final List<String> pending;
+        /** The message being written (any chat), or 0. */
+        final long generatingId;
+        /** An answer runs, in the open chat. */
+        final boolean generatingHere;
+        /** The running answer's text so far; null when none runs. */
+        @Nullable final String liveText;
+        @NonNull final AssistantEngine.AnswerPhase phase;
+
+        Snapshot(long chatId, @NonNull String title, @NonNull List<AssistantMessage> messages, int cutIndex,
+                 @NonNull List<String> pending, long generatingId, boolean generatingHere,
+                 @Nullable String liveText, @NonNull AssistantEngine.AnswerPhase phase) {
+            this.chatId = chatId;
+            this.title = title;
+            this.messages = messages;
+            this.cutIndex = cutIndex;
+            this.pending = pending;
+            this.generatingId = generatingId;
+            this.generatingHere = generatingHere;
+            this.liveText = liveText;
+            this.phase = phase;
+        }
+
+        /** The open chat holds something to show: the one fact the page's screen reads. */
+        boolean hasThread() {
+            return !messages.isEmpty() || !pending.isEmpty();
+        }
+
+        /** No text of the answer has arrived yet (or none runs): the request is still waiting. */
+        boolean liveEmpty() {
+            return liveText == null || liveText.isEmpty();
+        }
+
+        boolean contains(long messageId) {
+            return find(messageId) != null;
+        }
+
+        @Nullable
+        AssistantMessage find(long messageId) {
+            AssistantMessage found = null;
+            for (AssistantMessage m : messages) if (m.id == messageId) found = m;
+            return found;
+        }
+
+        /** The store calls the newest answer streaming and nobody writes it: read it again. */
+        boolean staleStreaming() {
+            return generatingId == 0L && !messages.isEmpty()
+                && AssistantMessage.STATE_STREAMING.equals(messages.get(messages.size() - 1).state);
+        }
+    }
+
+    /** What a chat's line in the list shows under its title. */
+    static final class Preview {
+        @NonNull final String text;
+        /** {@link #text} is the line around the searched words. */
+        final boolean match;
+
+        Preview(@NonNull String text, boolean match) {
+            this.text = text;
+            this.match = match;
+        }
+    }
+
+    /** The Chats list: grouped chats, a preview each, whether any chat exists at all, and the query. */
+    static final class ChatList {
+        @NonNull final List<AssistantChatGroups.Item> items;
+        @NonNull final Map<Long, Preview> previews;
+        final boolean anyChats;
+        @NonNull final String query;
+
+        ChatList(@NonNull List<AssistantChatGroups.Item> items, @NonNull Map<Long, Preview> previews,
+                 boolean anyChats, @NonNull String query) {
+            this.items = items;
+            this.previews = previews;
+            this.anyChats = anyChats;
+            this.query = query;
+        }
+    }
+
+    /** How a request ended, as the store has it. */
+    interface EndReader {
+        void onEnd(long messageId, @Nullable String state, boolean noMatchCard);
+    }
+
+    private static final int RECENT = 3;
+    private static final int PREVIEW_LIMIT = 200;
+
+    private final Store store;
+    private final Runner runner;
+    private final Memory memory;
+    private final IntSupplier windowTokens;
+    private final Executor io;
+    private final Executor main;
+    private final LongSupplier clock;
+    private final AssistantEngine.Listener runnerListener = new AssistantEngine.Listener() {
+        @Override public void onMessageChanged(long chat, long messageId) { Conversation.this.onMessageChanged(chat, messageId); }
+        @Override public void onChatsChanged() { Conversation.this.onChatsChanged(); }
+        @Override public void onSendRejected(long chat, @NonNull String text) { Conversation.this.onSendRejected(chat, text); }
+    };
+    @Nullable private Observer observer;
+
+    private long chatId = -1L;
+    private List<AssistantMessage> messages = Collections.emptyList();
+    private int cutIndex = -1;
+    private String title = "";
+    private List<String> pending = Collections.emptyList();
+    private int pendingBase;
+    private int loadSeq;
+    private boolean restored;
+    private boolean modelReady;
+    private boolean awaitingModel;
+    private long stoppedId;
+    private long failedId;
+    private long deletedId = -1L;
+    private boolean deletedWasOpen;
+
+    Conversation(@NonNull Store store, @NonNull Runner runner, @NonNull Memory memory,
+                 @NonNull IntSupplier windowTokens, @NonNull Executor io, @NonNull Executor main,
+                 @NonNull LongSupplier clock) {
+        this.store = store;
+        this.runner = runner;
+        this.memory = memory;
+        this.windowTokens = windowTokens;
+        this.io = io;
+        this.main = main;
+        this.clock = clock;
+    }
+
+    /** The chat the page last had open, as saved; -1 for none. Readable without a Conversation. */
+    static long savedOpenChat(@NonNull SharedPreferences prefs) {
+        return prefs.getLong(KEY_CHAT, -1L);
+    }
+
+    /** A {@link Memory} kept in {@code prefs}. */
+    @NonNull
+    static Memory memoryIn(@NonNull SharedPreferences prefs) {
+        return new Memory() {
+            @Override public long load() { return savedOpenChat(prefs); }
+            @Override public void save(long chatId) {
+                if (chatId > 0) prefs.edit().putLong(KEY_CHAT, chatId).apply();
+                else prefs.edit().remove(KEY_CHAT).apply();
+            }
+        };
+    }
+
+    void setObserver(@Nullable Observer observer) {
+        this.observer = observer;
+    }
+
+    // ------------------------------------------------------------------------ lifecycle
+
+    /** The page is on screen: the saved chat opens (once), the engine is listened to, the thread and recent chats are read. */
+    void attach() {
+        if (!restored) {
+            restored = true;
+            chatId = memory.load();
+        }
+        runner.addListener(runnerListener);
+        reload();
+        loadRecent();
+    }
+
+    /** The page left the screen: the engine is no longer listened to, and a delete still waiting is made final. */
+    void detach() {
+        runner.removeListener(runnerListener);
+        commitDelete();
+    }
+
+    // ------------------------------------------------------------------------ the picture
+
+    @NonNull
+    Snapshot snapshot() {
+        long generating = runner.generatingMessageId();
+        String live = generating == 0L ? null : runner.liveText(generating);
+        boolean here = chatId > 0 && runner.isGenerating() && runner.generatingChatId() == chatId;
+        return new Snapshot(chatId, title, messages, cutIndex, pending, generating, here, live,
+            runner.answerPhase());
+    }
+
+    /** The open chat's id, or -1 for none. */
+    long openChatId() {
+        return chatId;
+    }
+
+    /** The open chat's title; empty when it has none yet. */
+    @NonNull
+    String title() {
+        return title;
+    }
+
+    /** Whether any answer runs, in any chat. */
+    boolean isGenerating() {
+        return runner.isGenerating();
+    }
+
+    private boolean contains(long messageId) {
+        for (AssistantMessage m : messages) if (m.id == messageId) return true;
+        return false;
+    }
+
+    private void changed(@NonNull Change change) {
+        Observer o = observer;
+        if (o != null) o.onChanged(change);
+    }
+
+    // ---------------------------------------------------------------------- engine events
+
+    private void onMessageChanged(long changedChat, long messageId) {
+        if (changedChat != chatId) return;
+        if (messageId == runner.generatingMessageId() && contains(messageId)) changed(Change.STREAMED);
+        else reload();
+    }
+
+    /** An accepted question never reached the store (its chat is gone): the bubble goes and the text goes back. */
+    private void onSendRejected(long rejectedChat, @NonNull String text) {
+        if (rejectedChat != chatId) return;
+        int at = pending.indexOf(text);
+        if (at < 0) return;
+        List<String> next = new ArrayList<>(pending);
+        next.remove(at);
+        pending = next;
+        changed(Change.THREAD);
+        sent(text, false);
+    }
+
+    private void onChatsChanged() {
+        loadRecent();
+        changed(Change.LISTS);
+        reload();
+    }
+
+    // -------------------------------------------------------------------------- switching
+
+    /**
+     * The one reset: this chat is open and nothing of the last one stays (messages, cut, title,
+     * questions just sent). A load in flight for the old chat is dropped, and the choice is saved.
+     */
+    private void switchTo(long id) {
+        chatId = id;
+        messages = Collections.emptyList();
+        cutIndex = -1;
+        title = "";
+        pending = Collections.emptyList();
+        pendingBase = 0;
+        loadSeq++;
+        memory.save(id);
+    }
+
+    /** An empty chat: the next question makes it. */
+    void newChat() {
+        startedNew();
+        switchTo(-1L);
+        loadRecent();
+        changed(Change.THREAD);
+    }
+
+    void open(long id) {
+        startedNew();
+        switchTo(id);
+        reload();
+        changed(Change.THREAD);
+    }
+
+    /** Reads the open chat again; what lands replaces the thread unless the chat changed meanwhile. */
+    void reload() {
+        final int seq = ++loadSeq;
+        final long id = chatId;
+        io.execute(() -> {
+            List<AssistantMessage> loaded = id > 0 ? store.messages(id) : Collections.<AssistantMessage>emptyList();
+            AssistantChat chat = id > 0 ? store.chat(id) : null;
+            int cut = -1;
+            if (!loaded.isEmpty()) {
+                try {
+                    cut = AssistantRows.cutIndex(loaded, windowTokens.getAsInt());
+                } catch (RuntimeException e) {
+                    cut = -1;
+                }
+            }
+            final int cutResult = cut;
+            main.execute(() -> {
+                if (seq != loadSeq) return;
+                if (id > 0 && chat == null) {
+                    // The chat is gone (deleted elsewhere): back to an empty one.
+                    switchTo(-1L);
+                } else {
+                    messages = loaded;
+                    cutIndex = cutResult;
+                    title = chat == null ? "" : chat.title;
+                    if (messages.size() > pendingBase) pending = Collections.emptyList();
+                }
+                changed(Change.THREAD);
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------------- sending
+
+    /** Feeds whether the default model can answer now: a held question goes out when it can. */
+    void setModelReady(boolean ready) {
+        modelReady = ready;
+        if (ready) awaitingModel = false;
+        runner.setModelReady(ready);
+    }
+
+    /** Sends the question into the open chat, making one first when none is open. */
+    void send(@NonNull String text) {
+        if (chatId > 0) {
+            dispatch(chatId, text);
+            return;
+        }
+        startedNew();
+        io.execute(() -> {
+            long id = store.createChat(clock.getAsLong());
+            main.execute(() -> {
+                if (id < 0) {
+                    sent(text, false);
+                    return;
+                }
+                switchTo(id);
+                dispatch(id, text);
+            });
+        });
+    }
+
+    private void dispatch(long id, @NonNull String text) {
+        // The engine hears whether the model is ready before it is asked: a hold drains only then.
+        runner.setModelReady(modelReady);
+        boolean accepted;
+        // One answer runs at a time, app-wide: a question that meets another chat's answer waits
+        // as a held one and goes out when that answer ends.
+        if (modelReady && !hasWaiting() && !runner.isGenerating()) {
+            accepted = runner.send(id, text);
+            if (accepted) notePending(id, text);
+        } else {
+            accepted = runner.hold(id, text);
+            if (accepted && !modelReady) awaitingModel = true;
+        }
+        sent(text, accepted);
+    }
+
+    private void sent(@NonNull String text, boolean accepted) {
+        Observer o = observer;
+        if (o != null) o.onSent(text, accepted);
+    }
+
+    private void notePending(long id, @NonNull String text) {
+        if (id != chatId) return;
+        List<String> next = new ArrayList<>(pending);
+        if (pending.isEmpty()) pendingBase = messages.size();
+        next.add(text);
+        pending = next;
+    }
+
+    /** A question was held for a model that is not ready: its readiness is still wanted, page shown or not. */
+    boolean awaitingModel() {
+        return awaitingModel;
+    }
+
+    /** A question of the open chat is stored as waiting for the model. */
+    boolean hasWaiting() {
+        for (AssistantMessage m : messages) {
+            if (AssistantMessage.STATE_WAITING.equals(m.state)) return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- stop, retry, endings
+
+    /** Stops the running answer. Its id is noted first, so a mood tag racing the stop is dropped. */
+    void stop() {
+        noteStopped(runner.generatingMessageId());
+        runner.stop();
+    }
+
+    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
+    void noteStopped(long messageId) {
+        if (messageId != 0L) stoppedId = messageId;
+    }
+
+    void noteFailed(long messageId) {
+        failedId = messageId;
+    }
+
+    boolean wasStopped(long messageId) {
+        return messageId == stoppedId;
+    }
+
+    boolean hasFailed(long messageId) {
+        return messageId == failedId;
+    }
+
+    /** The answer is tried again: it is no longer stopped or failed. */
+    void forgetEnd(long messageId) {
+        if (stoppedId == messageId) stoppedId = 0L;
+        if (failedId == messageId) failedId = 0L;
+    }
+
+    boolean retry(long messageId) {
+        return runner.retry(messageId);
+    }
+
+    /** Reads how a request ended from the store, off the main thread; false when the read could not be queued. */
+    boolean readEnd(long messageId, @NonNull EndReader reader) {
+        try {
+            io.execute(() -> {
+                AssistantMessage m = store.message(messageId);
+                SettingsCard card = m == null || m.card == null ? null : SettingsCard.fromJson(m.card);
+                final String state = m == null ? null : m.state;
+                final boolean noMatch = card != null && card.kind == SettingsCard.Kind.NO_MATCH;
+                main.execute(() -> reader.onEnd(messageId, state, noMatch));
+            });
+            return true;
+        } catch (RuntimeException rejected) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------------ delete, undo
+
+    /** The chat leaves the open page and the lists at once; the store keeps it until {@link #commitDelete()}. */
+    void delete(long id) {
+        commitDelete();
+        deletedId = id;
+        deletedWasOpen = id == chatId;
+        // Its answer goes with it: nothing keeps writing into a chat that is gone.
+        if (runner.isGenerating() && runner.generatingChatId() == id) stop();
+        if (deletedWasOpen) switchTo(-1L);
+        loadRecent();
+        changed(Change.LISTS);
+        if (deletedWasOpen) changed(Change.THREAD);
+    }
+
+    /** Brings the deleted chat back; false when it is not the one waiting to be removed. */
+    boolean undoDelete(long id) {
+        if (deletedId != id) return false;
+        if (deletedWasOpen && (chatId != -1L || !pending.isEmpty())) return false;
+        deletedId = -1L;
+        if (deletedWasOpen) {
+            switchTo(id);
+            reload();
+        }
+        loadRecent();
+        changed(Change.LISTS);
+        return true;
+    }
+
+    /**
+     * Something new began (a new chat, another chat, a first question): a deleted open chat can
+     * no longer come back over it, so it is removed for good and the page withdraws its Undo.
+     */
+    private void startedNew() {
+        if (deletedWasOpen) commitDelete();
+    }
+
+    /** Removes the chat waiting to be deleted from storage, for good. */
+    void commitDelete() {
+        final long id = deletedId;
+        if (id <= 0) return;
+        deletedId = -1L;
+        io.execute(() -> {
+            AssistantCards.shared().forget(store.messages(id));
+            store.deleteChat(id);
+        });
+        loadRecent();
+        changed(Change.LISTS);
+    }
+
+    /** True while {@code id} is the chat waiting to be removed. */
+    boolean isDeleted(long id) {
+        return deletedId == id;
+    }
+
+    // ----------------------------------------------------------------------------- lists
+
+    /** The newest chats, to the observer's {@code onRecent}. */
+    void loadRecent() {
+        final long exclude = deletedId;
+        io.execute(() -> {
+            List<AssistantChat> latest = new ArrayList<>(store.latestChats(RECENT));
+            for (int i = latest.size() - 1; i >= 0; i--) if (latest.get(i).id == exclude) latest.remove(i);
+            main.execute(() -> {
+                Observer o = observer;
+                if (o != null) o.onRecent(latest);
+            });
+        });
+    }
+
+    /** Every chat (or those holding {@code query}), grouped, with a preview each, to the observer's {@code onChatList}. */
+    void loadChats(@NonNull String query) {
+        final long exclude = deletedId;
+        io.execute(() -> {
+            List<AssistantChat> chats = new ArrayList<>(store.listChats(query.isEmpty() ? null : query));
+            for (int i = chats.size() - 1; i >= 0; i--) if (chats.get(i).id == exclude) chats.remove(i);
+            boolean any = query.isEmpty() ? !chats.isEmpty() : !store.latestChats(1).isEmpty();
+            Map<Long, Preview> previews = new HashMap<>();
+            int limit = Math.min(chats.size(), PREVIEW_LIMIT);
+            for (int i = 0; i < limit; i++) previews.put(chats.get(i).id, previewOf(chats.get(i).id, query));
+            List<AssistantChatGroups.Item> items;
+            if (query.isEmpty()) {
+                items = AssistantChatGroups.build(chats, clock.getAsLong(), TimeZone.getDefault());
+            } else {
+                items = new ArrayList<>();
+                for (AssistantChat chat : chats) items.add(new AssistantChatGroups.Item(null, chat));
+            }
+            ChatList list = new ChatList(items, previews, any, query);
+            main.execute(() -> {
+                Observer o = observer;
+                if (o != null) o.onChatList(list);
+            });
+        });
+    }
+
+    @NonNull
+    private Preview previewOf(long id, @NonNull String query) {
+        List<AssistantMessage> all = store.messages(id);
+        if (!query.isEmpty()) {
+            for (AssistantMessage m : all) {
+                if (m.text.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
+                    return new Preview(AssistantChatsView.matchLine(m.text, query), true);
+                }
+            }
+        }
+        for (int i = all.size() - 1; i >= 0; i--) {
+            AssistantMessage m = all.get(i);
+            if (!m.isUser() && !m.text.isEmpty()) return new Preview(AssistantMarkdown.plain(m.text), false);
+        }
+        for (int i = all.size() - 1; i >= 0; i--) if (all.get(i).isUser()) return new Preview(all.get(i).text, false);
+        return new Preview("", false);
+    }
+}

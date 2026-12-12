@@ -25,7 +25,7 @@ import java.util.Set;
  * file is opened, keeping whatever text had been saved. A {@code waiting} answer (a question held
  * for the model) stays waiting.
  */
-public final class AssistantChatStore {
+public final class AssistantChatStore implements Conversation.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
     static final int DB_VERSION = 5;
