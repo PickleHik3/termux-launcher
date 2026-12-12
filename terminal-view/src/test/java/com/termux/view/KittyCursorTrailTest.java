@@ -80,6 +80,54 @@ public class KittyCursorTrailTest {
         assertTrue(otherPane.needsRender());
     }
 
+    /**
+     * Focus moving to another pane after the trail has sat idle: no cursor moved, so the time since
+     * the last frame is long, and the trail must still travel rather than land in one frame.
+     */
+    @Test
+    public void moveIntoAnotherPaneAfterIdleStillTravels() {
+        KittyCursorTrail.Config cfg = config(0, 2, 2);
+        KittyCursorTrail trail = new KittyCursorTrail();
+        trail.update(0L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 7L, CELL_W, CELL_H, cfg);
+        trail.update(16L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 7L, CELL_W, CELL_H, cfg);
+        // Five seconds later the other pane takes focus; its cursor last moved long ago.
+        assertTrue(trail.update(5000L, 20 * CELL_W, 0f, 21 * CELL_W, CELL_H, true, 100L, false, 8L,
+            CELL_W, CELL_H, cfg));
+        assertTrue(trail.moveStartedOnLastUpdate());
+        assertTrue(trail.needsRender());
+        assertTrue(trail.cornerX(0) > CELL_W);
+        assertTrue(trail.cornerX(0) < 21 * CELL_W - 1f);
+    }
+
+    /** Reaching a pane whose cursor is hidden, the trail is gone at once, however short the step. */
+    @Test
+    public void moveIntoAPaneWithAHiddenCursorVanishesAtOnce() {
+        KittyCursorTrail.Config cfg = config(0, 2, 2);
+        KittyCursorTrail trail = new KittyCursorTrail();
+        trail.update(0L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 7L, CELL_W, CELL_H, cfg);
+        trail.update(2000L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 7L, CELL_W, CELL_H, cfg);
+        assertEquals(1f, trail.opacity(), 0f);
+        trail.update(7000L, 20 * CELL_W, 0f, 21 * CELL_W, CELL_H, false, 100L, false, 8L,
+            CELL_W, CELL_H, cfg);
+        assertEquals(0f, trail.opacity(), 0f);
+    }
+
+    /**
+     * Two panes with their cursors on the same spot (tabs in one place): the hand-over moves no
+     * edge, and the next key typed in the new pane is still a small move, not a change of pane.
+     */
+    @Test
+    public void ownerFollowsAHandOverThatMovesNoEdge() {
+        KittyCursorTrail.Config cfg = config(0, 2, 2);
+        KittyCursorTrail trail = new KittyCursorTrail();
+        trail.update(0L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 7L, CELL_W, CELL_H, cfg);
+        trail.update(16L, 0f, 0f, CELL_W, CELL_H, true, 0L, false, 8L, CELL_W, CELL_H, cfg);
+        trail.update(32L, CELL_W, 0f, 2 * CELL_W, CELL_H, true, 32L, false, 8L,
+            CELL_W, CELL_H, cfg);
+        assertFalse(trail.moveStartedOnLastUpdate());
+        assertFalse(trail.needsRender());
+    }
+
     /** Until {@code cursor_trail}'s delay elapses, the target must not move at all. */
     @Test
     public void delayGatesWhenTheTargetIsPickedUp() {

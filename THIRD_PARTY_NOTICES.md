@@ -34,7 +34,8 @@ and in the source files' own headers. The same texts are in the app's
   adaptations shipped inside the APK, separate from the external `kitten` tool below. The cursor
   trail files were ported from, and last checked against, kitty `master` at commit
   `ce459fb1a44b72a2e40a223b74c7aa078d7df5f1` (`kitty/cursor_trail.c`, `kitty/shaders/trail.slang`
-  and `kitty/shaders/custom/cursor-trail-*`); the Java files document local changes.
+  and `kitty/shaders/custom/cursor-trail-*`), and `KittyCursorTrail.java` was last checked against
+  `kitty/cursor_trail.c` at `226b6156ed73479ea1eee03b1416101138062515`; the Java files document local changes.
 - **[herdr](https://github.com/herdrdev/herdr)** — Apache-2.0 — herdr contributors.
   `AgentTitleRules.java` and `AgentScreenRules.java` adapt the agent-detection manifests recorded
   on 2026-09-11 into ordered Java rules. The original work is credited here separately from the
