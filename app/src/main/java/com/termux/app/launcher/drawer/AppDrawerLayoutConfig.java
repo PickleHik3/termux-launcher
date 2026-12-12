@@ -50,8 +50,8 @@ public final class AppDrawerLayoutConfig {
     }
 
     /**
-     * Terl's sheet (ADR 0042, behind the switch): always Default, Apps and Categories as two
-     * sections of one drawer, whatever type v1's setting holds; the sizes stay the user's.
+     * The sheet (ADR 0042): always Default, Apps and Categories as two sections of one drawer,
+     * whatever view type the setting holds; the sizes stay the user's.
      */
     @NonNull public AppDrawerLayoutConfig asSheet() {
         if (viewType == AppDrawerViewType.DEFAULT) return this;
@@ -59,11 +59,9 @@ public final class AppDrawerLayoutConfig {
             horizontalColumns, horizontalRows, categoryColumns);
     }
 
-    /** {@link #from} for the drawer in Terl's sheet when {@code sheet}. */
-    @NonNull public static AppDrawerLayoutConfig from(@NonNull TermuxAppSharedPreferences prefs,
-                                                      boolean sheet) {
-        AppDrawerLayoutConfig config = from(prefs);
-        return sheet ? config.asSheet() : config;
+    /** {@link #from} as the drawer's sheet wears it ({@link #asSheet}). */
+    @NonNull public static AppDrawerLayoutConfig sheetFrom(@NonNull TermuxAppSharedPreferences prefs) {
+        return from(prefs).asSheet();
     }
 
     /** "auto", garbage and null read as 0; a number reads as itself (the constructor validates). */

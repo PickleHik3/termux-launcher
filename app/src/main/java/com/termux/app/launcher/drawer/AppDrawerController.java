@@ -534,7 +534,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the shell. isSearchActive() reads mOpen, so an unbuilt drawer still claims nothing.
         mSearch.setHost(this);
         TermuxAppSharedPreferences preferences = host.preferences();
-        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.sheetFrom(preferences);
     }
 
     // ------------------------------------------------------------------ state
@@ -896,7 +896,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             preferences.setAppLauncherDrawerRows(
                 AppDrawerGridChoices.valueAt(AppDrawerGridChoices.ROW_VALUES, rowIndex));
         }
-        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.sheetFrom(preferences);
         if (config.equals(mLayoutConfig)) return;
         mLayoutConfig = config;
         applyLayoutConfig();
@@ -934,7 +934,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onPreferencesReloaded() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         AppDrawerLayoutConfig config = preferences == null ? AppDrawerLayoutConfig.defaults()
-            : AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+            : AppDrawerLayoutConfig.sheetFrom(preferences);
         if (config.equals(mLayoutConfig)) return;
         if (mEngaged || mOpen) closeImmediate();
         mLayoutConfig = config;
@@ -2079,7 +2079,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             ? -1 : preferences.getAppLauncherDrawerCornerRadius();
         if (configured < 0)
             configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
-        // Under Terl the drawer wears Terl's Corners.
+        // The drawer wears the Look's Corners.
         if (com.termux.app.chrome.SheetLook.terlLook(preferences) == null) return dp(configured);
         return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
     }
@@ -2089,20 +2089,17 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         if (content == null) return;
         content.setOpenOnlyMatch(DrawerSettings.openOnlyMatch(mHost.context()));
-        // Terl's sheet: the rail is always there on the user's side, the search bar and the chips
+        // The sheet: the rail is always there on the user's side, the search bar and the chips
         // stand at the bottom in thumb reach, and the list starts under the Recent row.
-        TermuxAppSharedPreferences sheetPrefs = mHost.preferences();
-        boolean sheet = sheetPrefs != null && sheetPrefs.isTerlDesktopEnabled();
-        AppDrawerAzSide azSide = DrawerSettings.azSide(mHost.context());
-        content.setAzSide(sheet ? azSide.forSheet() : azSide);
-        content.setSwitchAtBottom(sheet);
-        content.setSearchAtBottom(sheet || DrawerSettings.searchBottom(mHost.context()));
+        content.setAzSide(DrawerSettings.azSide(mHost.context()).forSheet());
+        content.setSwitchAtBottom(true);
+        content.setSearchAtBottom(true);
     }
 
     /** Raises the overlay and picks its backdrop material for this open. */
     /**
      * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
-     * section 2), with Terl on or off; under Terl floored with a frost as well
+     * section 2), floored with a frost as well
      * ({@link com.termux.app.chrome.SheetLook#drawer}), so a notice behind never reads through.
      * What {@link #prepareOverlay} paints the plane with.
      */
