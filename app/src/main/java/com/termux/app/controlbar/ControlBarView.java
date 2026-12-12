@@ -4483,8 +4483,8 @@ public final class ControlBarView extends View {
         float slot = mAzStage.width() / count;
         float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
         // The board folds the letters as the item does: the standing ones, a dot for the rest.
-        com.termux.app.launcher.az.AzFold.Plan fold = com.termux.app.launcher.az.AzFold.plan(
-            mAzStage.width(), count, 1, paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
+        com.termux.app.launcher.az.AzFold.Plan fold = azStageFold(mAzStage.width(), count,
+            paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
         for (int i = 0; i < count; i++) {
             if (fold.stands(i)) {
                 float centre = mAzStage.left + (fold.folded() ? fold.along(i) : slot * (i + 0.5f));
@@ -4493,6 +4493,27 @@ public final class ControlBarView extends View {
             float dot = fold.dotAlong(i);
             if (!Float.isNaN(dot)) canvas.drawText("\u00B7", mAzStage.left + dot, base, paint);
         }
+    }
+
+    @Nullable private com.termux.app.launcher.az.AzFold.Plan mAzStageFold;
+    private float mAzStageFoldWidth = -1f;
+    private float mAzStageFoldPitch = -1f;
+    private int mAzStageFoldCount = -1;
+
+    /**
+     * The board's A-Z fold, kept while its width, glyph count and pitch stay the same: the board
+     * redraws through the miniature's glide and every drag, and the fold allocates.
+     */
+    @NonNull
+    private com.termux.app.launcher.az.AzFold.Plan azStageFold(float width, int count, float pitch) {
+        if (mAzStageFold == null || mAzStageFoldWidth != width || mAzStageFoldCount != count
+            || mAzStageFoldPitch != pitch) {
+            mAzStageFold = com.termux.app.launcher.az.AzFold.plan(width, count, 1, pitch);
+            mAzStageFoldWidth = width;
+            mAzStageFoldCount = count;
+            mAzStageFoldPitch = pitch;
+        }
+        return mAzStageFold;
     }
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
