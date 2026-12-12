@@ -55,6 +55,8 @@ final class WorkspaceReelDrawer {
     private float mUnit = 1f;
     /** Px per design px along the reel's axis: where the stations stand and how far a drag turns it. */
     private float mAlong = 1f;
+    /** The corner the Dock gives the reel, px; negative while it keeps its own. */
+    private float mCornerPx = -1f;
 
     WorkspaceReelDrawer(@NonNull BarDrawKit kit) {
         mKit = kit;
@@ -175,9 +177,15 @@ final class WorkspaceReelDrawer {
         return mReel;
     }
 
-    /** The reel's corner as it is drawn: its own, half its smaller side at most. */
+    /** The reel's corner, concentric with the Dock card's ({@code ConcentricCorner}); negative for its own. */
+    void setCornerPx(float cornerPx) {
+        mCornerPx = cornerPx;
+    }
+
+    /** The reel's corner as it is drawn: the one set, else its own, half its smaller side at most. */
     float cornerPx() {
-        return Math.min(WorkspaceReelGeometry.CORNER * mUnit, Math.min(mReel.width(), mReel.height()) / 2f);
+        float corner = mCornerPx < 0f ? WorkspaceReelGeometry.CORNER * mUnit : mCornerPx;
+        return Math.min(corner, Math.min(mReel.width(), mReel.height()) / 2f);
     }
 
     boolean vertical() {

@@ -3886,6 +3886,14 @@ public final class ControlBarView extends View {
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
+        if (mReelOn) {
+            // The reel stands anywhere on the grid: concentric with the card's nearer corner.
+            RectF reel = mReelDrawer.rect();
+            float was = mReelDrawer.cornerPx();
+            mReelDrawer.setCornerPx(ConcentricCorner.insidePx(reel.left, reel.top, reel.right, reel.bottom,
+                getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), density));
+            changed |= mReelDrawer.cornerPx() != was;
+        }
         // The Workspaces capsule stands in the top corner, like the badge.
         changed |= mCapsule.followCorner(topCornerPx(), density);
         if (mDeckShown) {

@@ -18,4 +18,16 @@ public final class ConcentricCorner {
         float r = Math.max(outerCornerPx - gapPx, MIN_RADIUS_DP * density);
         return Math.min(r, Math.max(0f, capsuleHeightPx / 2f));
     }
+
+    /**
+     * The corner of a piece standing inside a card of {@code widthPx} by {@code heightPx}, px:
+     * concentric with the card's nearer corner (its top one or its bottom one) at the piece's
+     * least gap from the two edges that meet there.
+     */
+    public static float insidePx(float left, float top, float right, float bottom, float widthPx, float heightPx,
+                                 float topCornerPx, float bottomCornerPx, float density) {
+        boolean upper = top <= heightPx - bottom;
+        float gap = Math.max(0f, Math.min(Math.min(left, widthPx - right), upper ? top : heightPx - bottom));
+        return radiusPx(upper ? topCornerPx : bottomCornerPx, gap, Math.min(right - left, bottom - top), density);
+    }
 }

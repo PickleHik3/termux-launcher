@@ -472,6 +472,25 @@ public class ControlBarGridBlocksTest {
         assertEquals(Arrays.asList("place 1"), heard);
     }
 
+    @Test public void aReelInTheDocksCornerIsConcentricWithIt() {
+        // The developer's Dock (2026-12-12): Home and Workspaces one cell wide, two lines tall, in
+        // the top right cell. Its corner is the card's less its gap from the card's edge.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        for (float card : new float[] {12f, 20f, 28f}) {
+            view.setCornerRadiusPx(card);
+            RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+            assertFalse(reel.isEmpty());
+            float gap = Math.min(reel.top, WIDTH - reel.right);
+            float expected = com.termux.app.chrome.ConcentricCorner.radiusPx(card, gap,
+                Math.min(reel.width(), reel.height()), 1f);
+            assertEquals("card " + card + ", gap " + gap, expected, view.mReelDrawer.cornerPx(), 0.01f);
+        }
+    }
+
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.
