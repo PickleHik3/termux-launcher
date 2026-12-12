@@ -803,6 +803,65 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         return mPosition;
     }
 
+    /** Values {@link #windowOutlinesOnScreen} writes per window: left, top, right, bottom, radius. */
+    public static final int OUTLINE_STRIDE = 5;
+
+    @NonNull private final int[] mOutlineAt = new int[2];
+    @NonNull private final Outline mOutlineScratch = new Outline();
+    @NonNull private final android.graphics.Rect mOutlineRect = new android.graphics.Rect();
+
+    /**
+     * Writes where each window shown on the Workspaces stands on screen, tiled and floating, as
+     * its rounded outline ({@link #OUTLINE_STRIDE} values each, in px), up to {@code into}'s room;
+     * returns how many. The Wallpaper tint leaves these out (WorkspaceGround): a pane shows the
+     * wallpaper as its own look says. Allocates nothing; asked each frame the tint is in sight.
+     */
+    public int windowOutlinesOnScreen(@NonNull float[] into) {
+        if (getVisibility() != View.VISIBLE || !isShown()) return 0;
+        return outlinesUnder(this, into, 0);
+    }
+
+    private int outlinesUnder(@NonNull ViewGroup group, @NonNull float[] into, int count) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (count * OUTLINE_STRIDE + OUTLINE_STRIDE > into.length) return count;
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0f) continue;
+            if (child instanceof PaneFrame || child instanceof FloatFrame) {
+                if (outlineOnScreen(child, into, count * OUTLINE_STRIDE)) count++;
+            } else if (child instanceof ViewGroup) {
+                count = outlinesUnder((ViewGroup) child, into, count);
+            }
+        }
+        return count;
+    }
+
+    /** {@code frame}'s outline on screen, scaled as its parents scale it; false when it has none. */
+    private boolean outlineOnScreen(@NonNull View frame, @NonNull float[] into, int at) {
+        if (frame.getWidth() <= 0 || frame.getHeight() <= 0) return false;
+        ViewOutlineProvider provider = frame.getOutlineProvider();
+        mOutlineScratch.setEmpty();
+        if (provider != null) provider.getOutline(frame, mOutlineScratch);
+        float radius = 0f;
+        if (mOutlineScratch.getRect(mOutlineRect)) {
+            radius = Math.max(0f, mOutlineScratch.getRadius());
+        } else {
+            mOutlineRect.set(0, 0, frame.getWidth(), frame.getHeight());
+        }
+        float scaleX = 1f;
+        float scaleY = 1f;
+        for (View up = frame; up != null; up = up.getParent() instanceof View ? (View) up.getParent() : null) {
+            scaleX *= up.getScaleX();
+            scaleY *= up.getScaleY();
+        }
+        frame.getLocationOnScreen(mOutlineAt);
+        into[at] = mOutlineAt[0] + mOutlineRect.left * scaleX;
+        into[at + 1] = mOutlineAt[1] + mOutlineRect.top * scaleY;
+        into[at + 2] = mOutlineAt[0] + mOutlineRect.right * scaleX;
+        into[at + 3] = mOutlineAt[1] + mOutlineRect.bottom * scaleY;
+        into[at + 4] = radius * Math.min(scaleX, scaleY);
+        return true;
+    }
+
     /** Sets what the next moves look like: {@link StackMotion#kindFor}. */
     void setMotionKind(@NonNull StackMotion.Kind kind) {
         mMotionKind = kind;

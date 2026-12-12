@@ -19,10 +19,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 /**
- * The Wallpaper tint stands behind a Workspace and never behind Home, follows the Workspace in
- * as the stack slides, and never darkens glass (the developer, 2026-12-12: the panes' glass has
- * its own controls). The strip is 100 x 200 px; the Workspaces' view its top 160 px, as the
- * desktop ends above the Dock.
+ * The Wallpaper tint stands around a Workspace's windows and never behind Home, follows the
+ * Workspace in as the stack slides, leaves every window out (the developer, 2026-12-12: what is
+ * behind a pane is the panes' Opacity's), and reaches the Dock's and bars' glass. The strip is
+ * 100 x 200 px; the Workspaces' view its top 160 px, as the desktop ends above the Dock.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "mdpi")
@@ -88,12 +88,112 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void glassNeverDrawsTheTint() {
+    public void aWindowIsAHoleInTheTint() {
+        // One window at 20..80 x 20..120, corners 10 px.
+        strip.setStackHoles(into -> {
+            into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f;
+            return 1;
+        });
         strip.setStackPosition(1f, false);
-        Bitmap glass = Bitmap.createBitmap(100, 160, Bitmap.Config.ARGB_8888);
-        strip.drawUnder(new Canvas(glass), new View(RuntimeEnvironment.getApplication()), 0f, 0f,
-            100f, 160f, 255);
-        assertEquals("a pane's glass shows its own look, not the tint", 0, alphaAt(glass, 50, 80));
+        Bitmap drawn = draw();
+        assertEquals("the window shows the wallpaper as its own look says", 0, alphaAt(drawn, 50, 70));
+        assertEquals("the gap beside it is tinted", 0xCC, alphaAt(drawn, 10, 70));
+        assertEquals("outside the rounded corner it is tinted", 0xCC, alphaAt(drawn, 21, 21));
+        assertEquals(0, strip.groundUnder(new Rect(45, 65, 55, 75)));
+        assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
+    }
+
+    @Test
+    public void overlappingWindowsAreOneHole() {
+        strip.setStackHoles(into -> {
+            into[0] = 10f; into[1] = 10f; into[2] = 60f; into[3] = 100f; into[4] = 0f;
+            into[5] = 40f; into[6] = 50f; into[7] = 90f; into[8] = 140f; into[9] = 0f;
+            return 2;
+        });
+        strip.setStackPosition(1f, false);
+        assertEquals("a float over a tile is no darker where they meet", 0, alphaAt(draw(), 50, 75));
+    }
+
+    @Test
+    public void theDocksGlassShowsTheTintAPanesDoesNot() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        View pane = screen.add(0, 0, 100, 150);
+        float[] at = screen.at(screen.strip);
+        screen.strip.setStackHoles(into -> {
+            into[0] = at[0]; into[1] = at[1]; into[2] = at[0] + 100f; into[3] = at[1] + 150f; into[4] = 0f;
+            return 1;
+        });
+        screen.strip.setStackPosition(1f, false);
+        Bitmap dockGlass = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(dockGlass), dock, 0f, 0f, 100f, 40f, 255);
+        assertEquals("the Dock shows the tint, as its ink reads it", 0xCC, alphaAt(dockGlass, 50, 20));
+        float[] dockAt = screen.at(dock);
+        assertEquals(TINT, screen.strip.groundUnder(new Rect((int) dockAt[0] + 40, (int) dockAt[1] + 10,
+            (int) dockAt[0] + 60, (int) dockAt[1] + 30)));
+        Bitmap paneGlass = Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(paneGlass), pane, 0f, 0f, 100f, 150f, 255);
+        assertEquals("a pane's glass never shows it", 0, alphaAt(paneGlass, 50, 75));
+    }
+
+    @Test
+    public void aStackViewOffsetOnScreenPutsTheSeamOnItsEdge() {
+        Attached screen = new Attached();
+        // The Workspaces' view starts 40 px down (a bar above it) and is 120 px tall.
+        screen.strip.setStack(screen.add(0, 40, 100, 120));
+        screen.strip.setStackPosition(0.5f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        // Workspace 1's top edge: 40 + 0.5 * 120 = 100 px.
+        assertEquals("Home's part inside the view", 0, alphaAt(drawn, 50, 60));
+        assertEquals("the Workspace's part", 0xCC, alphaAt(drawn, 50, 150));
+        int bar = alphaAt(drawn, 50, 20);
+        assertTrue("above the view it fades in (" + bar + ")", Math.abs(bar - 0x66) <= 2);
+    }
+
+    /**
+     * A strip 100 x 200 px in an attached window, so screen places are real: views added beside it
+     * stand where they are put.
+     */
+    private static final class Attached {
+        final GroundStripView strip;
+        private final android.widget.FrameLayout root;
+
+        Attached() {
+            android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class)
+                .setup().get();
+            root = new android.widget.FrameLayout(activity);
+            activity.setContentView(root);
+            strip = new GroundStripView(activity);
+            root.addView(strip, new android.widget.FrameLayout.LayoutParams(100, 200));
+            strip.setGrounds(new int[] {0}, 1, 0);
+            strip.setPosition(0, 100f, 0f);
+            strip.setStackGround(TINT);
+            View stack = new View(activity);
+            root.addView(stack, new android.widget.FrameLayout.LayoutParams(100, 160));
+            strip.setStack(stack);
+            settle();
+        }
+
+        View add(int left, int top, int width, int height) {
+            View view = new View(root.getContext());
+            android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(width, height);
+            params.leftMargin = left;
+            params.topMargin = top;
+            root.addView(view, params);
+            settle();
+            return view;
+        }
+
+        float[] at(View view) {
+            int[] at = new int[2];
+            view.getLocationOnScreen(at);
+            return new float[] {at[0], at[1]};
+        }
+
+        private static void settle() {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        }
     }
 
     @Test
@@ -102,6 +202,15 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(40, 40, 60, 60)));
         strip.setStackPosition(0f, false);
         assertEquals(0, strip.groundUnder(new Rect(40, 40, 60, 60)));
+    }
+
+    @Test
+    public void aHoleHasRoundCorners() {
+        float[] hole = {0f, 0f, 100f, 100f, 20f};
+        assertTrue(WorkspaceGround.inHole(hole, 0, 50f, 50f));
+        assertTrue(WorkspaceGround.inHole(hole, 0, 20f, 1f));
+        assertTrue("outside the corner's circle", !WorkspaceGround.inHole(hole, 0, 1f, 1f));
+        assertTrue(!WorkspaceGround.inHole(hole, 0, 150f, 50f));
     }
 
     @Test

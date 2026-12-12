@@ -130,9 +130,10 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   `docs/research/stacked-glass-guidance-2026-12-11.md`.
 
 - 2026-12-12 (amended, Trmx): the Wallpaper dim (Wallpaper tint) belongs to the Workspaces and
-  is set on the Workspace's card, not the Wallpaper card. It darkens the wallpaper behind a
-  Workspace, so any wallpaper can sit under a terminal that must stay readable; Home keeps its
-  wallpaper at full brightness. No glass draws it, a pane's included: the panes' Opacity, Blur and
-  tint are the Windows look's alone, and §5 no longer applies to this dim. As the stack moves it
-  travels with the Workspace, a soft seam on the Workspace's leading edge, and fades in where no
-  Workspace stands (behind the Dock and the bars) (`WorkspaceGround`).
+  is set on the Workspace's card, not the Wallpaper card. It darkens the wallpaper around and
+  between a Workspace's windows, and Home keeps its wallpaper at full brightness. A window is a hole
+  in it: what is behind a pane is the panes' Opacity's to decide, so a pane looks the same at any
+  tint. The Dock, the bars and the keyboard show it through their glass as §5 says, Live or stored
+  alike, and their ink reads it. As the stack moves it travels with the Workspace, a soft seam on
+  the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
+  bars) (`WorkspaceGround`).

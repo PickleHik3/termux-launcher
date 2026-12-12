@@ -1,12 +1,16 @@
 package com.termux.app.chrome;
 
+import android.graphics.Path;
+
 import androidx.annotation.NonNull;
 
 /**
- * The Workspaces' ground: the Wallpaper tint, black over the wallpaper behind a Workspace's panes
- * so a terminal reads over any wallpaper, and never over Home's (the developer, 2026-12-12). It
- * darkens the wallpaper only: no glass draws it ({@link GroundStripView#drawUnder} leaves it out),
- * so the panes' own glass and tint stay what the Windows look says.
+ * The Workspaces' ground: the Wallpaper tint, black over the wallpaper around and between a
+ * Workspace's windows, and never over Home's (the developer, 2026-12-12). A window is a hole in
+ * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
+ * behind terminal text is the panes' Opacity's to decide); the Dock, the bars and the keyboard show
+ * it through their glass as they show the ground beneath them ({@link GroundStripView#drawUnder}),
+ * Live or stored alike, and their ink reads it.
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
@@ -16,7 +20,48 @@ import androidx.annotation.NonNull;
  */
 public final class WorkspaceGround {
 
+    /** Values per hole: left, top, right, bottom, corner radius, in screen px. */
+    public static final int HOLE_STRIDE = 5;
+
     private WorkspaceGround() {}
+
+    /** Whether the screen point ({@code x}, {@code y}) stands in hole {@code index} of {@code holes}. */
+    public static boolean inHole(@NonNull float[] holes, int index, float x, float y) {
+        int at = index * HOLE_STRIDE;
+        float left = holes[at];
+        float top = holes[at + 1];
+        float right = holes[at + 2];
+        float bottom = holes[at + 3];
+        if (x < left || x >= right || y < top || y >= bottom) return false;
+        float r = Math.min(holes[at + 4], Math.min(right - left, bottom - top) / 2f);
+        if (r <= 0f) return true;
+        // Only the corners' squares need the circle.
+        float cx = x < left + r ? left + r : x > right - r ? right - r : x;
+        float cy = y < top + r ? top + r : y > bottom - r ? bottom - r : y;
+        float dx = x - cx;
+        float dy = y - cy;
+        return dx * dx + dy * dy <= r * r;
+    }
+
+    /**
+     * Fills {@code into} with the rect {@code left..bottom} less the first {@code count} of
+     * {@code holes}, overlapping windows (a float over a tile) cut out as one. {@code cover} and
+     * {@code cut} are scratch paths; nothing else is allocated on the Java side.
+     */
+    public static void cutOut(@NonNull Path into, @NonNull Path cover, @NonNull Path cut, float left,
+                              float top, float right, float bottom, @NonNull float[] holes, int count) {
+        cover.rewind();
+        cover.addRect(left, top, right, bottom, Path.Direction.CW);
+        cut.rewind();
+        cut.setFillType(Path.FillType.WINDING);
+        for (int i = 0; i < count; i++) {
+            int at = i * HOLE_STRIDE;
+            float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
+            cut.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
+                Path.Direction.CW);
+        }
+        if (!into.op(cover, cut, Path.Op.DIFFERENCE)) into.set(cover);
+    }
 
     /**
      * How far the stack at {@code position} stands from Home toward Workspace 1: 0 on Home (and

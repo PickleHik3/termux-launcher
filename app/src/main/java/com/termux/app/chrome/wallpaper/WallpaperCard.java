@@ -28,9 +28,9 @@ import java.util.function.Function;
 /**
  * The Wallpaper card in edit mode: Photo | Video | Shader with the recent pictures and the photo
  * picker ({@link WallpaperLiveHost} and {@link WallpaperPickerPage}, hosted in the card), the card's
- * looks (Wallpaper tint, Parallax) and the Depth effects row Depth effects hands over, in edit
- * mode's row capsules. The framing ({@link WallpaperFramer}) has no way in from the card since its
- * crop glyph was removed (2026-12-12).
+ * look (Parallax; Wallpaper tint is the Workspace card's) and the Depth effects row Depth effects
+ * hands over, in edit mode's row capsules. The framing ({@link WallpaperFramer}) has no way in
+ * from the card since its crop glyph was removed (2026-12-12).
  * The live screen is the preview: a pick is tried at once and is one Undo step, and Done sets it.
  *
  * <p>Done is the wallpaper's ({@link EditWallpaper#leaving}): the card hands it its part
@@ -116,6 +116,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             }
 
             @Override public void ended() {
+                // Nothing to put back: the card shows no framing state since the crop glyph went.
             }
         }, worker, main, pictures);
         mWallpaper.setMotion(new EditWallpaper.Motion() {
@@ -171,7 +172,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             dp(context, PICKER_HEIGHT_DP)));
 
-        // Wallpaper tint and Parallax, then Depth effects, then the phone-wallpaper switch and its line:
+        // Parallax, then Depth effects, then the phone-wallpaper switch and its line:
         // one group of edit mode's row capsules.
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);

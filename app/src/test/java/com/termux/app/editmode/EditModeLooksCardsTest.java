@@ -290,7 +290,9 @@ public class EditModeLooksCardsTest {
      */
     @Test public void wallpaperTintIsTheWorkspaceCardsSliderRow() {
         View looks = controller.wallpaperLooks(layer.getContext());
-        assertNull("the Wallpaper card has no Wallpaper tint", textOf(looks, label(R.string.edit_mode_dim)));
+        assertFalse("the Wallpaper card has no Wallpaper tint",
+            holdsText(looks, label(R.string.edit_mode_dim)));
+        assertTrue("it keeps Parallax", holdsText(looks, label(R.string.edit_mode_drift)));
         controller.open(Card.GLOBAL);
         idle();
         controller.openCard(Card.WINDOWS);
@@ -303,6 +305,17 @@ public class EditModeLooksCardsTest {
         View under = box.getChildAt(box.indexOfChild(head) + 1);
         assertTrue("the slider's line stands under its label and value",
             under instanceof ViewGroup && ((ViewGroup) under).getChildAt(0) instanceof android.widget.SeekBar);
+    }
+
+    /** Whether {@code view} holds a text view reading {@code words}, shown or not (it may not be attached). */
+    private static boolean holdsText(@NonNull View view, @NonNull String words) {
+        if (view instanceof TextView && words.contentEquals(((TextView) view).getText())) return true;
+        if (!(view instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (holdsText(group.getChildAt(i), words)) return true;
+        }
+        return false;
     }
 
     /** The shown text view reading {@code words}; null for none. */

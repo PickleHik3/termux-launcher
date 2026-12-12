@@ -4376,7 +4376,9 @@ public final class EditModeController {
                 0xFFFFFFFF)
             : AMBER);
         mMeterDimTo = state.dimTo;
-        setVisible(mMeterDim, state.offersDim());
+        // Wallpaper tint darkens a Workspace's wallpaper only: on Home it would change nothing.
+        boolean onWorkspace = mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPlace() != EditPlaces.HOME;
+        setVisible(mMeterDim, state.offersDim() && onWorkspace);
         setVisible(mMeter, true);
         place();
     }
