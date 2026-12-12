@@ -455,6 +455,23 @@ public class ControlBarGridBlocksTest {
         return reel;
     }
 
+    @Test public void aReelOneCellWideAndTwoLinesTallStandsBothLinesTall() {
+        // Home and Workspaces in one cell, two lines tall: the narrow cell no longer caps its height.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        float band = DockButtonRows.of(DockLayout.of(rows), ControlBarPlacement.Place.HOME).gridRowDp(false, 0);
+        RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        assertFalse(reel.isEmpty());
+        assertEquals(band - 2 * DockButtonRows.ITEM_AIR_DP, reel.height(), 0.5f);
+        assertTrue("within its cell", reel.width() <= cellFrom(1) - cellFrom(0) + 0.5f);
+        // The front place's next neighbour stands further down a taller reel, and a tap on it goes there.
+        tap(reel.centerX(), reel.centerY() + 26f * reel.height() / 76f);
+        assertEquals(Arrays.asList("place 1"), heard);
+    }
+
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.
@@ -474,6 +491,25 @@ public class ControlBarGridBlocksTest {
         assertTrue(heard.toString(), heard.isEmpty());
         view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y - 55f * unit, 0));
         // 55 design px is two stations (27 each, rounded).
+        assertEquals(Arrays.asList("place 2"), heard);
+    }
+
+    @Test public void aDragOnATallNarrowReelTurnsOneStationPerItsOwnLength() {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        // The stations spread along the reel's whole height: a drag turns by that length, not the width's.
+        float along = reel.height() / 76f;
+        long t = SystemClock.uptimeMillis();
+        float x = reel.centerX();
+        float y = reel.centerY();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y - 30f * along, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 55f * along, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y - 55f * along, 0));
         assertEquals(Arrays.asList("place 2"), heard);
     }
 
