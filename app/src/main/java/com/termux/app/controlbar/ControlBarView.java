@@ -691,6 +691,8 @@ public final class ControlBarView extends View {
     @NonNull private final java.util.Set<String> mPickedPins = new java.util.HashSet<>();
     @NonNull private boolean[] mPickedMask = new boolean[0];
     /** Each pin's sideways shift around the gap, in px: now, and the slide's ends. Grown, never shrunk. */
+    /** The lines of the item whose blocks are being placed: a tall Pinned apps holds a row of icons a line. */
+    private int mPlacingAppsLines = 1;
     @NonNull private float[] mShift = new float[0];
     @NonNull private float[] mShiftFrom = new float[0];
     @NonNull private float[] mShiftTo = new float[0];
@@ -1950,6 +1952,7 @@ public final class ControlBarView extends View {
                     continue;
                 }
                 float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
+                mPlacingAppsLines = item.height();
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
                 boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
@@ -2175,7 +2178,9 @@ public final class ControlBarView extends View {
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
-                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale);
+                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale,
+                    mPlacingAppsLines);
+                mPlacingAppsLines = 1;
                 followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -3902,7 +3907,7 @@ public final class ControlBarView extends View {
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
         if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
-        // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
+        // The art is rendered at the deck's icon density: the one-line size, a little under it in tight rows.
         mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
     }
@@ -3913,11 +3918,13 @@ public final class ControlBarView extends View {
         if (!mDeckShown) return;
         mPinnedFirst = mDeck.firstOf(mAppPage);
         int shown = mDeck.shownOn(mAppPage);
-        float cy = mDeck.iconCentreY;
-        // A wide spread's cell owns its share of the row across, never more than a target down.
+        // A wide spread's cell owns its share of the row across, never more than a target down, nor
+        // more than its own row of several.
         float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        if (mDeck.rowsShown > 1) half = Math.min(half, mDeck.rowPx / 2f);
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);
+            float cy = mDeck.slotCentreY(slot);
             mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
         }
     }
@@ -4283,6 +4290,20 @@ public final class ControlBarView extends View {
         canvas.restoreToCount(save);
     }
 
+    @Nullable private android.graphics.drawable.Drawable mEmptyDeckGlyph;
+    @NonNull private final RectF mEmptyDeckCell = new RectF();
+
+    /** The Pinned apps' glyph, dim, in the middle of the item: what the Dock editor shows while nothing is pinned. */
+    private void drawEmptyDeckNote(@NonNull Canvas canvas) {
+        if (mEmptyDeckGlyph == null) {
+            mEmptyDeckGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.R.drawable.ic_rl_apps);
+        }
+        mEmptyDeckCell.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+        mTools.drawIcon(canvas, mEmptyDeckGlyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
+    }
+
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
     private void drawContent(@NonNull Canvas canvas) {
         ControlBarRows rows = placedRows();
@@ -4291,7 +4312,11 @@ public final class ControlBarView extends View {
         mButtonDrawer.drawPills(canvas, mButtonPills);
         mButtonDrawer.drawDividers(canvas, mButtonDividers);
         drawTopRow(canvas, rows);
-        if (mDeckShown) {
+        // With nothing pinned the apps draw nothing; a carried app brings the plate back as its target,
+        // and the Dock editor marks the item's place with its glyph.
+        boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
+        if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
+        if (mDeckShown && !deckEmpty) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             int armed = mDrop.armed();
             if (armed >= 0) {
@@ -4308,7 +4333,7 @@ public final class ControlBarView extends View {
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
@@ -5430,7 +5455,8 @@ public final class ControlBarView extends View {
         }
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
-        if (mDrop.hover(x, mDeck.firstSlotLeft, mDeck.targetPx, now)) applyShifts(true);
+        float y = rawY - mDropAt[1] - contentTopPx();
+        if (mDrop.hoverSlot(mDeck.slotAt(x, y), mDeck.slotRatioAt(x), now)) applyShifts(true);
         schedulePart(now);
         watchEdge(x);
         return true;
@@ -5498,7 +5524,7 @@ public final class ControlBarView extends View {
             int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             getLocationOnScreen(mPlaceAt);
             int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
-            int top = Math.round(mPlaceAt[1] + mDeck.iconCentreY - size / 2f);
+            int top = Math.round(mPlaceAt[1] + cell.centerY() - size / 2f);
             out.set(left, top, left + size, top + size);
             return true;
         }
@@ -5732,7 +5758,7 @@ public final class ControlBarView extends View {
         int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
         // The picture leaves from where the icon stands: its corner, from the finger.
         float dx = cell.centerX() - size / 2f - x;
-        float dy = mDeck.iconCentreY - size / 2f - y;
+        float dy = cell.centerY() - size / 2f - y;
         pressOut();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
         if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
@@ -5744,21 +5770,26 @@ public final class ControlBarView extends View {
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
     private void applyShifts(boolean animate) {
         int n = mPinCount;
-        if (mShift.length < n) {
-            mShift = java.util.Arrays.copyOf(mShift, n);
-            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, n);
-            mShiftTo = java.util.Arrays.copyOf(mShiftTo, n);
+        // Two numbers a pin: across, and down to another row of a tall deck.
+        if (mShift.length < 2 * n) {
+            mShift = java.util.Arrays.copyOf(mShift, 2 * n);
+            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, 2 * n);
+            mShiftTo = java.util.Arrays.copyOf(mShiftTo, 2 * n);
         }
         boolean moved = false;
         for (int i = 0; i < n; i++) {
-            float to = mDrop.shift(i) * mDeck.targetPx;
-            if (to != mShiftTo[i]) moved = true;
-            mShiftTo[i] = to;
+            int by = mDrop.shift(i);
+            int slot = mDeck.slotOf(i);
+            float across = by == 0 ? 0f : mDeck.slotLeft(slot + by) - mDeck.slotLeft(slot);
+            float down = by == 0 ? 0f : mDeck.slotCentreY(slot + by) - mDeck.slotCentreY(slot);
+            if (across != mShiftTo[2 * i] || down != mShiftTo[2 * i + 1]) moved = true;
+            mShiftTo[2 * i] = across;
+            mShiftTo[2 * i + 1] = down;
         }
         mDeckDrawer.setCarry(mShift, n, mDrop.active() ? mLiftSource : -1);
         if (moved && animate && !ReducedMotion.isEnabled(getContext())
                 && ValueAnimator.areAnimatorsEnabled()) {
-            System.arraycopy(mShift, 0, mShiftFrom, 0, n);
+            System.arraycopy(mShift, 0, mShiftFrom, 0, 2 * n);
             ValueAnimator animator = mShiftAnimator;
             if (animator == null) {
                 animator = ValueAnimator.ofFloat(0f, 1f);
@@ -5766,7 +5797,7 @@ public final class ControlBarView extends View {
                 animator.setInterpolator(mEase);
                 animator.addUpdateListener(a -> {
                     float f = (float) a.getAnimatedValue();
-                    int count = Math.min(mPinCount, mShift.length);
+                    int count = Math.min(2 * mPinCount, mShift.length);
                     for (int i = 0; i < count; i++) {
                         mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
                     }
@@ -5778,7 +5809,7 @@ public final class ControlBarView extends View {
             animator.start();
         } else if (moved) {
             if (mShiftAnimator != null) mShiftAnimator.cancel();
-            System.arraycopy(mShiftTo, 0, mShift, 0, n);
+            System.arraycopy(mShiftTo, 0, mShift, 0, 2 * n);
         }
         invalidate();
     }
@@ -5825,7 +5856,7 @@ public final class ControlBarView extends View {
 
     /** Pin {@code index}'s shift around the gap now, in px, for tests. */
     float deckShift(int index) {
-        return index >= 0 && index < mShift.length ? mShift[index] : 0f;
+        return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
     }
 
     /** Whether pin {@code index} is hidden in its slot (it is lifted), for tests. */

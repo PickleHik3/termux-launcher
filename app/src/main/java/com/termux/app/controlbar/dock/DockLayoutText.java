@@ -156,6 +156,8 @@ public final class DockLayoutText {
     private static final String SHOW_RIGHT = "right";
     /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
     private static final String TOP = ".top";
+    /** The action of the Switch text size button, which a saved Text size item becomes. */
+    static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
     private static final String EVERY_PAGE = "every page";
     private static final String PART_SEPARATOR = ",";
     private static final String UP_PREFIX = "up:";
@@ -925,6 +927,10 @@ public final class DockLayoutText {
             }
             String lower = name.toLowerCase(Locale.ROOT);
             DockBlock block = DockBlock.ofId(lower);
+            // The Text size item is retired: a saved one is the Switch text size button, which does the same.
+            if (block == DockBlock.TEXT_SIZE) {
+                return DockItem.button(DockButton.of(DockAct.action(TEXT_SIZE_ACTION)), at, width).withHeight(height);
+            }
             if (block != null) return DockItem.block(block, at, width).withHeight(height);
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);

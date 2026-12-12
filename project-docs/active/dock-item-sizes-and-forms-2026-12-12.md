@@ -124,3 +124,32 @@ Least widths, dp (`DockItemForm`, `WindowPips`, `WorkspaceReelGeometry`); height
 - A-Z letters, Pinned apps and Text size were not reviewed (A-Z did not render off-device).
 - The clock's date read "SatDec12" in the off-device render; may be the renderer only. Check on a
   device.
+
+## A-Z, Pinned apps and Text size (second review, 2026-12-12)
+
+The developer reviewed the three items the first round left out (grill board session
+`dock-items-review-2`) and confirmed:
+
+| Part | Rule |
+|---|---|
+| Pinned apps, taller | Icons keep their one-line size; each line of height holds one row of icons. A page holds rows × the apps of a row. |
+| Pinned apps, one page | With one page and no page marks the icons stand in the middle of the item. |
+| Pinned apps, nothing pinned | The item draws nothing in the Dock; the Dock editor shows its glyph, dim. A carried app brings the plate back as its target. |
+| A-Z spacing | Folded, every gap of one kind is equal from end to end, and the row keeps an inset at both ends. The same letters stand. |
+| A-Z sizes | 30%, 50%, 70% and 100%, one per letter set; the item still resizes freely from 30%. These are the widths the fold changes at, not stops the resize snaps to. |
+| Text size | The item is retired: a saved one is read as the Switch text size button, at its saved width. |
+
+As built (`AppDeckLayout`, `AzFold.place`, `DockLayoutText.readItem`):
+
+- Rows share the item's height above the page marks, whose band is 11 dp under rows (17 dp under
+  one row). Two lines are a few dp short for two 34 dp icons above that band, so the icons of rows
+  shrink as far as they must, never under 85%; three lines draw them whole. With the smaller icon
+  a row may hold one app more than the one-line row.
+- An item's apps fill a row before the next; apps that fit one row of a tall item stand in one row
+  in its middle.
+- Rows draw no reflections: one would lie on the icon below.
+- The stored Apps per page counts the apps of one row.
+- A pin parted by a carried app slides to the next row's start from a row's end.
+
+Left open: the rows' icon size and gap, and the A-Z inset, on a device.
+

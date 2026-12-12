@@ -896,4 +896,13 @@ public class DockLayoutTextTest {
         assertTrue(row.trim(0).dividers().isEmpty());
         assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
     }
+
+    /** The Text size item is retired: a Dock saved with one holds the Switch text size button in its place. */
+    @Test public void aSavedTextSizeItemIsTheSwitchTextSizeButton() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "esc text_size tab"));
+        DockItem item = layouts.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(1);
+        assertFalse(item.isBlock());
+        assertEquals(DockAct.action(DockLayoutText.TEXT_SIZE_ACTION), item.button().tap());
+        for (String line : DockLayoutText.format(layouts).values()) assertFalse(line, line.contains("text_size"));
+    }
 }

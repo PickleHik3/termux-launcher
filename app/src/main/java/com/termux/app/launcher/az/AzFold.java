@@ -302,7 +302,7 @@ public final class AzFold {
         for (int group = 2; ; group++) {
             boolean[] stands = standsFor(n, keys, group);
             boolean last = group >= n;
-            Plan plan = place(trackPx, n, group, stands, centres, pitchPx);
+            Plan plan = place(trackPx, n, group, stands, pitchPx);
             if (plan != null || last) {
                 return plan != null ? plan : spread(trackPx, n, group, stands, pitchPx);
             }
@@ -325,9 +325,15 @@ public final class AzFold {
         return stands;
     }
 
-    /** The positions of {@code stands} kept {@code pitchPx} apart, or null when the track has not the room. */
+    /** How much farther in than half a pitch the end glyphs of a fold stand, in pitches, when there is room. */
+    static final float END_INSET_MORE = 0.25f;
+
+    /**
+     * The positions of {@code stands}, at least {@code pitchPx} apart and evenly shared along the
+     * track, or null when the track has not the room.
+     */
     @Nullable
-    private static Plan place(float trackPx, int n, int group, boolean[] stands, float[] centres, float pitchPx) {
+    private static Plan place(float trackPx, int n, int group, boolean[] stands, float pitchPx) {
         int[] at = indexesOf(stands);
         float margin = pitchPx * 0.5f;
         float[] pos = new float[at.length];
@@ -338,11 +344,12 @@ public final class AzFold {
             need += sep[k];
         }
         if (need > trackPx + 0.01f) return null;
-        for (int k = 0; k < at.length; k++) {
-            pos[k] = Math.max(centres[at[k]], k == 0 ? margin : pos[k - 1] + sep[k - 1]);
-        }
-        pos[at.length - 1] = Math.min(pos[at.length - 1], trackPx - margin);
-        for (int k = at.length - 2; k >= 0; k--) pos[k] = Math.min(pos[k], pos[k + 1] - sep[k]);
+        // The room left over goes to the two ends first, up to the inset, then to every gap alike:
+        // the standing glyphs keep one rhythm from end to end at any width.
+        float inset = margin + Math.min((trackPx - need) / 2f, pitchPx * END_INSET_MORE);
+        float gaps = need - 2f * margin;
+        float grow = gaps > 0f ? (trackPx - 2f * inset) / gaps : 1f;
+        for (int k = 0; k < at.length; k++) pos[k] = k == 0 ? inset : pos[k - 1] + sep[k - 1] * grow;
         return build(group, n, stands, at, pos, trackPx);
     }
 

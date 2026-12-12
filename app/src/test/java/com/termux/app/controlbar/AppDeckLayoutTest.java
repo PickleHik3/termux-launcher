@@ -1,6 +1,7 @@
 package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -104,12 +105,99 @@ public class AppDeckLayoutTest {
         assertEquals("never before the first", 0, AppDeckLayout.settlePage(0, 100f, 200f, 100L, 8f, 3));
     }
 
+    /**
+     * The developer's review 2026-12-12: a taller Pinned apps holds more rows of icons at the
+     * one-line size, never bigger icons. A page holds rows times the apps of a row, the slots fill
+     * a row before the next, and each row keeps a whole target.
+     */
+    @Test
+    public void aTallerDeckHoldsMoreRowsOfIcons() {
+        AppDeckLayout.Geometry one = new AppDeckLayout.Geometry();
+        one.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 1);
+        AppDeckLayout.Geometry two = new AppDeckLayout.Geometry();
+        two.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1.6f, 2);
+        assertEquals(1, one.rows);
+        assertEquals(2, two.rows);
+        assertEquals("the icons keep their size", 1f, two.scale, EPS);
+        assertEquals(one.perRow, two.perRow);
+        assertEquals(2 * one.perPage, two.perPage);
+        assertEquals(one.targetPx, two.targetPx, EPS);
+        assertTrue(two.rowPx >= AppDeckLayout.ROW_LEAST_DP);
+        // The second row starts under the first slot, one row down.
+        assertEquals(two.slotLeft(0), two.slotLeft(two.perRow), EPS);
+        assertEquals(two.rowPx, two.slotCentreY(two.perRow) - two.slotCentreY(0), EPS);
+        assertEquals(two.slotCentreY(0), two.slotCentreY(two.perRow - 1), EPS);
+        // A carried app over the second row's second target is over that slot; past a row's end is the next row's start.
+        assertEquals(two.perRow + 1, two.slotAt(two.slotLeft(1) + 1f, two.slotCentreY(two.perRow)));
+        assertEquals(two.perRow, two.slotAt(two.deckRight - 0.5f, two.slotCentreY(0)));
+        assertEquals(0f, two.slotRatioAt(two.deckRight + 50f), EPS);
+    }
+
+    /** Apps that fit one row of a tall deck stand in one row in its middle; the rows in use share the height. */
+    @Test
+    public void aTallDeckWithFewAppsUsesOnlyTheRowsItNeeds() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1f, 2);
+        assertEquals(2, g.rows);
+        assertEquals(1, g.rowsShown);
+        assertEquals((g.deckTop + g.deckBottom) / 2f, g.slotCentreY(0), EPS);
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, g.perRow + 1, 1f, 0, 0, 1f, 2);
+        assertEquals(2, g.rowsShown);
+        assertEquals(1, g.pages);
+    }
+
+    /** Two lines a little short for two full icons above the rail shrink them, never past the least scale. */
+    @Test
+    public void rowsShrinkTheirIconsOnlyAsFarAsTheyMust() {
+        AppDeckLayout.Geometry roomy = new AppDeckLayout.Geometry();
+        roomy.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 2);
+        assertEquals(1f, roomy.scale, EPS);
+        AppDeckLayout.Geometry tight = new AppDeckLayout.Geometry();
+        tight.place(0f, 240f, 0f, 84f, 40f, 6f, 0, 0, 12, 1f, 0, 0, 1f, 2);
+        assertEquals(2, tight.rows);
+        assertTrue(tight.scale < 1f && tight.scale >= AppDeckLayout.ROW_LEAST_SCALE);
+    }
+
+    /** An item too short for two rows keeps one. */
+    @Test
+    public void rowsNeverShrinkATarget() {
+        assertEquals(1, AppDeckLayout.rowsFor(2, 64f));
+        assertEquals("two lines of 44 dp", 2, AppDeckLayout.rowsFor(2, 80f));
+        assertEquals(2, AppDeckLayout.rowsFor(3, 80f));
+        assertEquals(3, AppDeckLayout.rowsFor(3, 128f));
+        assertEquals(1, AppDeckLayout.rowsFor(0, 128f));
+    }
+
+    /** One page has no page marks to stand above: its icons sit in the middle of the item. */
+    @Test
+    public void onePageOfAppsStandsInTheMiddle() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 4, 1f);
+        assertEquals(1, g.pages);
+        assertEquals((g.deckTop + g.deckBottom) / 2f, g.iconCentreY, EPS);
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 40, 1f);
+        assertTrue(g.pages > 1);
+        assertEquals(AppDeckLayout.RAIL_BAND_DP / 2f, (g.deckTop + g.deckBottom) / 2f - g.iconCentreY, EPS);
+    }
+
+    /** Nothing pinned, nothing most used and no cell before the apps: the deck is empty and draws nothing. */
+    @Test
+    public void aDeckWithNothingInItIsEmpty() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 0, 1f);
+        assertTrue(g.isEmpty());
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 1f);
+        assertFalse(g.isEmpty());
+        g.place(0f, 400f, 0f, 68f, 40f, 6f, 0, 1, 0, 1f, 0);
+        assertFalse("the drawer's cell before the apps", g.isEmpty());
+    }
+
     @Test
     public void theToolsPillGlyphsStandOnTheCapsulesCentreNotTheIconLine() {
         for (float density : new float[] {1f, 2.625f, 3.5f}) {
             AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
             float row = 68f * density;
-            g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 4, density);
+            g.place(0f, 400f * density, 0f, row, 40f * density, 6f * density, 2, 40, density);
             float capsuleCentre = (g.deckTop + g.deckBottom) / 2f;
             assertEquals(capsuleCentre, g.pillCentreY(), EPS);
             // The icons' line sits above the rail band; the pill's glyphs must not follow it.
