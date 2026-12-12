@@ -47,7 +47,7 @@ public class EditModeControlsTest {
             EditModeController.Card.GLOBAL, EditModeControls.cardOf("windows.gap"));
         assertEquals(EditModeController.Card.HOME,
             EditModeControls.of(EditSession.Setting.COLUMNS).card);
-        assertEquals(EditModeController.Card.WALLPAPER,
+        assertEquals("Wallpaper tint is the Workspace's (2026-12-12)", EditModeController.Card.WINDOWS,
             EditModeControls.of(EditSession.Setting.DIM).card);
         assertEquals("Theme moved to Global's Colour tab", EditModeController.Card.GLOBAL,
             EditModeControls.of(EditSession.Setting.THEME).card);

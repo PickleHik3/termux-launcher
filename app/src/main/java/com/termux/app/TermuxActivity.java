@@ -5751,6 +5751,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop != null) mTilingDesktop.setStackAxis(axis);
         if (mChrome != null) mChrome.onWallpaperChanged();
         syncWallpaperParallax();
+        syncWorkspaceGround();
     }
 
     /**
@@ -6177,13 +6178,38 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setCover(getManagedWallpaperFrameRect());
         strip.setGrounds(mGroundScratch, count, current);
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
+        // The Wallpaper tint stands behind the Workspaces only (WorkspaceGround), never Home.
+        strip.setStack(mTilingDesktop == null ? null : mTilingDesktop.view());
+        strip.setStackGround(resolveWallpaperBackdropDimColor());
+        strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
-        // What the ink stands on changed with the page in front: the memoised answers go.
-        int key = mGroundScratch[current];
+        syncGroundInk();
+    }
+
+    /**
+     * Drops the ink's memoised answers when what it stands on at rest changed: the page in front's
+     * ground, and the Wallpaper tint once the stack settles on a Workspace or back on Home.
+     */
+    private void syncGroundInk() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        float share = strip.stackShare();
+        if (share > 0f && share < 1f) return;
+        int current = Math.min(mGroundScratch.length - 1, groundStop());
+        int key = com.termux.app.chrome.WorkspaceGround.over(
+            share >= 1f ? resolveWallpaperBackdropDimColor() : 0, mGroundScratch[current]);
         if (key != mGroundInkKey) {
             mGroundInkKey = key;
             if (mChrome != null) mChrome.ink().invalidate();
         }
+    }
+
+    /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
+    private void syncWorkspaceGround() {
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        strip.setStackPosition(mStackPosition, mStackAxis.sideways());
+        syncGroundInk();
     }
 
     /** Per frame of a slide: only the wall's position moves, nothing is allocated. */
@@ -40310,6 +40336,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mStackLastLevel = lastLevel;
             if (mStackAxis.sideways()) syncWallpaperParallax();
             else syncWallpaperStackPan();
+            syncWorkspaceGround();
         });
         applyStackAxis(com.termux.app.tiling.StackAxis.read(
             mPreferences == null ? null : mPreferences.getTrmxWorkspacesPlace()));
@@ -40320,6 +40347,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         params.addRule(android.widget.RelativeLayout.ABOVE, R.id.control_bar);
         params.alignWithParent = true;
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
+        if (mGroundStrip != null) mGroundStrip.setStack(mTilingDesktop.view());
         // A HOME press Android delivered as a new activity in a live process answers as one from
         // another app (Start in = Workspace lands on Workspace 1; Start in = Home does nothing).
         if (mFreshHomeLaunch) mTilingDesktop.homePress(true);

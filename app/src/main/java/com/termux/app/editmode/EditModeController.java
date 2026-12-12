@@ -2135,15 +2135,15 @@ public final class EditModeController {
     }
 
     /**
-     * The Wallpaper card's Wallpaper tint and Parallax rows, for the card a slice registers over this
-     * one; empty while the host has no wallpaper.
+     * The Wallpaper card's Parallax row, for the card a slice registers over this one, which dresses
+     * it with its own rows; empty while the host has no wallpaper. Wallpaper tint is the Workspace's
+     * ({@link #addWorkspaceTint}).
      */
     @NonNull
     public View wallpaperLooks(@NonNull Context context) {
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);
-        if (mHost.wallpaper() != null) addWallpaperDimAndDrift(context, rows);
-        panelFrom(context, rows, 0);
+        if (mHost.wallpaper() != null) addWallpaperDrift(context, rows);
         return rows;
     }
 
@@ -2194,15 +2194,22 @@ public final class EditModeController {
 
     private void addWallpaperLooks(@NonNull Context context, @NonNull LinearLayout card) {
         if (mHost.wallpaper() == null) return;
-        addWallpaperDimAndDrift(context, card);
+        addWallpaperDrift(context, card);
     }
 
-    private void addWallpaperDimAndDrift(@NonNull Context context, @NonNull LinearLayout card) {
+    /**
+     * Wallpaper tint, on the Workspace's card: it darkens the wallpaper behind a Workspace's panes
+     * for a terminal that reads poorly over it, and never Home's (the developer, 2026-12-12).
+     */
+    private void addWorkspaceTint(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return;
-        // Wallpaper tint on one line (label, slider, value), as the Dock card's sliders are.
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
+    }
+
+    private void addWallpaperDrift(@NonNull Context context, @NonNull LinearLayout card) {
+        if (mHost.wallpaper() == null) return;
         mDriftSwitch = addSwitchRow(context, card, R.string.edit_mode_drift, on -> {
             if (mSession == null) return;
             mSession.setDrift(on);
@@ -5538,6 +5545,7 @@ public final class EditModeController {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
+        addWorkspaceTint(context, pane);
         mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,

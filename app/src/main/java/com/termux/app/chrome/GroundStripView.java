@@ -49,6 +49,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private final GroundBands mRidden = new GroundBands();
     @NonNull private final Paint mGlassPaint = new Paint();
     @NonNull private final int[] mGlassAt = new int[2];
+    /** The Workspaces' view, whose bounds the tint travels in ({@link WorkspaceGround}). */
+    @Nullable private View mStack;
+    /** The Wallpaper tint at full strength; transparent for none. */
+    private int mStackColor;
+    /** How far the stack stands from Home toward a Workspace, 0 to 1. */
+    private float mStackShare;
+    private boolean mStackSideways;
+    private final GroundBands mStackBands = new GroundBands();
+    @NonNull private final int[] mStackGrounds = new int[2];
+    @NonNull private final int[] mStackAt = new int[2];
 
     public GroundStripView(@NonNull Context context) {
         this(context, null);
@@ -89,6 +99,37 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         mStride = stridePx;
         mOffsetPx = offsetPx;
         recompute();
+    }
+
+    /** The Workspaces' view: the tint stands where its Workspace stands inside it. */
+    public void setStack(@Nullable View stack) {
+        if (mStack == stack) return;
+        mStack = stack;
+        invalidate();
+    }
+
+    /** The Wallpaper tint at full strength (ARGB), drawn behind a Workspace only; 0 for none. */
+    public void setStackGround(int color) {
+        if (mStackColor == color) return;
+        mStackColor = color;
+        invalidate();
+    }
+
+    /**
+     * Where the stack stands ({@code 0} Home, {@code 1} Workspace 1, on down), and whether its step
+     * from Home runs sideways. Per frame of a slide: redraws only while the tint moves.
+     */
+    public void setStackPosition(float position, boolean sideways) {
+        float share = WorkspaceGround.share(position);
+        if (share == mStackShare && sideways == mStackSideways) return;
+        mStackShare = share;
+        mStackSideways = sideways;
+        if ((mStackColor >>> 24) != 0) invalidate();
+    }
+
+    /** How far the stack stands from Home toward a Workspace, 0 to 1. */
+    public float stackShare() {
+        return mStackShare;
     }
 
     private void recompute() {
@@ -188,9 +229,33 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * documents. Transparent before the strip has a position.
      */
     public int groundUnder(@NonNull Rect screenRect) {
-        if (mBands.count() == 0) return 0;
         float wallLeft = wallLeftOnScreen();
-        return mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft);
+        int band = mBands.count() == 0 ? 0
+            : mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft);
+        return WorkspaceGround.over(stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY()), band);
+    }
+
+    /** The Workspaces' tint at a screen point, as {@link #onDraw} draws it there. */
+    private int stackGroundAt(float screenX, float screenY) {
+        View stack = mStack;
+        if (stack == null || (mStackColor >>> 24) == 0 || mStackShare <= 0f) return 0;
+        stack.getLocationOnScreen(mStackAt);
+        float x = screenX - mStackAt[0];
+        float y = screenY - mStackAt[1];
+        if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
+            return WorkspaceGround.outside(mStackColor, mStackShare);
+        }
+        float extent = stackBands(stack);
+        return extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
+    }
+
+    /** Cuts the tint's bands along the stack's axis; returns the view's length along it. */
+    private float stackBands(@NonNull View stack) {
+        float extent = mStackSideways ? stack.getWidth() : stack.getHeight();
+        if (extent > 0f) {
+            WorkspaceGround.bands(mStackBands, mStackGrounds, mStackColor, mStackShare, extent, mFeatherPx);
+        }
+        return extent;
     }
 
     private float wallLeftOnScreen() {
@@ -203,7 +268,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         int count = mBands.count();
-        if (count == 0) return;
         getLocationOnScreen(mOwn);
         float wallLeft = wallLeftOnScreen() - mOwn[0];
         boolean covered = !mCover.isEmpty();
@@ -220,6 +284,39 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             if (i == count - 1) x1 = Math.max(right, x1);
             mPaint.setColor(color);
             canvas.drawRect(x0, top, x1, bottom, mPaint);
+        }
+        drawStack(canvas, left, top, right, bottom);
+    }
+
+    /**
+     * The Workspaces' tint over the bands ({@link WorkspaceGround}): inside the stack's view where
+     * the Workspace stands, outside it faded by the share. Allocates nothing.
+     */
+    private void drawStack(@NonNull Canvas canvas, float left, float top, float right, float bottom) {
+        View stack = mStack;
+        if (stack == null || (mStackColor >>> 24) == 0 || mStackShare <= 0f) return;
+        float extent = stackBands(stack);
+        if (extent <= 0f) return;
+        stack.getLocationOnScreen(mStackAt);
+        float sx0 = mStackAt[0] - mOwn[0];
+        float sy0 = mStackAt[1] - mOwn[1];
+        float sx1 = sx0 + stack.getWidth();
+        float sy1 = sy0 + stack.getHeight();
+        mPaint.setColor(WorkspaceGround.outside(mStackColor, mStackShare));
+        if ((mPaint.getColor() >>> 24) != 0) {
+            if (sy0 > top) canvas.drawRect(left, top, right, sy0, mPaint);
+            if (sy1 < bottom) canvas.drawRect(left, sy1, right, bottom, mPaint);
+            if (sx0 > left) canvas.drawRect(left, sy0, sx0, sy1, mPaint);
+            if (sx1 < right) canvas.drawRect(sx1, sy0, right, sy1, mPaint);
+        }
+        for (int i = 0; i < mStackBands.count(); i++) {
+            int color = mStackBands.color(i);
+            if ((color >>> 24) == 0) continue;
+            mPaint.setColor(color);
+            float a = mStackBands.start(i);
+            float b = mStackBands.end(i);
+            if (mStackSideways) canvas.drawRect(sx0 + a, sy0, sx0 + b, sy1, mPaint);
+            else canvas.drawRect(sx0, sy0 + a, sx1, sy0 + b, mPaint);
         }
     }
 }
