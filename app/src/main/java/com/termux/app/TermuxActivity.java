@@ -18747,6 +18747,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The hint card answers the held leader or Ctrl+Alt.
             com.termux.app.terminal.keybind.TrmxHintCardPresenter trmxCard = trmxHintCard();
             if (trmxCard != null) {
+                trmxCard.setOnScreenShift(modifiers.isShift());
                 trmxCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
                 return;
             }
@@ -41521,7 +41522,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mTrmxHintCard;
     }
 
-    /** The hint card's place, glass and chords: the sheets layer, above the bar and the keyboard. */
+    /** The hint strip's place, glass and chords: the sheets layer, resting on the bar and the keyboard. */
     private final class TrmxHintCardHost
             implements com.termux.app.terminal.keybind.TrmxHintCardView.Host {
         @Nullable @Override public ViewGroup sheetsHost() {
@@ -41573,6 +41574,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public int ink() {
             return new ControlBarHost().ink();
+        }
+
+        @Override public int accent() {
+            return resolveAzGestureAccentColor();
         }
 
         @Override public boolean isReducedMotionEnabled() {
@@ -43519,6 +43524,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return card != null ? card.isVisible() : mKeybindHintPresenter.isVisible();
         }
 
+        @Override public void onLeaderChordFired(@NonNull String chord) {
+            com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
+            if (card != null) card.onFired(chord);
+        }
+
         @Override public void onKeybindHintConsumed() {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
             if (card != null) card.onConsumed();
@@ -43533,8 +43543,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void setHardwareKeybindHintPrefix(@Nullable String prefix, boolean shift) {
             com.termux.app.terminal.keybind.TrmxHintCardPresenter card = trmxHintCard();
-            if (card != null) card.setHardwareLeaderHeld(prefix != null);
-            else mKeybindHintPresenter.setHardwarePrefix(prefix, shift);
+            if (card != null) {
+                card.setHardwareShift(shift);
+                card.setHardwareLeaderHeld(prefix != null);
+            } else {
+                mKeybindHintPresenter.setHardwarePrefix(prefix, shift);
+            }
         }
 
         @Override public void playKeyChordCancelledSound() {

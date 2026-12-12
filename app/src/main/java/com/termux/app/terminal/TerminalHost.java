@@ -187,6 +187,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     boolean isKeybindHintPopupVisible();
 
+    /** The chord {@code chord} (the stroke as bindings spell it, e.g. {@code "shift+j"}) is about to run. */
+    default void onLeaderChordFired(@NonNull String chord) {}
+
     /** A stroke ended the pending sequence, so the hint legend can retire. */
     void onKeybindHintConsumed();
 

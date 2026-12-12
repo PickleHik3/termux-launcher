@@ -16,11 +16,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What the Trmx key's hint card lists (ADR 0042, spec "Keys"): the bindings under the leader as
+ * What the Trmx key's hint strip lists (ADR 0042, spec "Keys"): the bindings under the leader as
  * the binding table holds them now (Trmx's defaults with the user's rebinds; never a list kept by
- * hand), every binding under the leader, grouped by intent (Open & close, Focus, Move, Resize &
- * split, Workspaces, Layout, Tools; round 3), one row per action in plain words with the keys that
- * fire it. The keys a family spreads over (the four focus arrows, the ten Workspaces, minus and
+ * hand), grouped by intent (Open & close, Focus, Move, Resize & split, Workspaces, Layout, Tools),
+ * one row per action in plain words with the keys that fire it. The strip shows one layer at a
+ * time: {@link #build} with only the plain keys, or only the shifted ones. The keys a family spreads over (the four focus arrows, the ten Workspaces, minus and
  * equals) share one row.
  *
  * <p>Pure: the table comes in as the resolver's hints and the words for a tool the card does not
@@ -109,6 +109,8 @@ public final class TrmxHintCard {
 
     /** The Shift cap a shifted row starts with. */
     public static final String SHIFT_CAP = "⇧";
+    /** The cap standing for the keys left out of an unbroken run. */
+    public static final String ELIDED_CAP = "…";
 
     /**
      * The card for the bindings one key past the leader ({@code plain}, the resolver's hints for
@@ -267,9 +269,11 @@ public final class TrmxHintCard {
         // 0 is Workspace 10: it sorts last (K7).
         Collections.sort(digits, (a, b) -> Integer.compare(workspaceOf(a), workspaceOf(b)));
         if (digits.size() > 4 && contiguous(digits)) {
-            // An unbroken run of Workspaces is three caps and the last: 1 2 3 …9.
-            for (int i = 0; i < 3; i++) caps.add(new Cap(digits.get(i), prefix + digits.get(i)));
-            caps.add(new Cap("…" + digits.get(digits.size() - 1), null));
+            // An unbroken run of Workspaces is its first and its last: 1 … 0.
+            String last = digits.get(digits.size() - 1);
+            caps.add(new Cap(digits.get(0), prefix + digits.get(0)));
+            caps.add(new Cap(ELIDED_CAP, null));
+            caps.add(new Cap(last, prefix + last));
         } else {
             // A run with a gap (a rebind took Workspace 5 elsewhere) shows every key it holds.
             for (String digit : digits) caps.add(new Cap(digit, prefix + digit));

@@ -6,11 +6,14 @@ import androidx.annotation.Nullable;
 import com.termux.app.leader.Leader;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
 
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 /**
- * When the Trmx key's hint card is up (ADR 0042; replaces v1's hint strip and ? table under Trmx).
+ * When the Trmx key's hint strip is up (ADR 0042; replaces v1's hint strip and ? table under Trmx),
+ * and which layer it shows: the plain keys, or the shifted ones while a Shift is down.
  * Holding the leader slides it out: the Trmx key held on the launcher keyboard (at once: the
  * keyboard's hold has already waited), the leader held on a hardware keyboard (Ctrl+Alt with the
  * Trmx key as leader) or a held Super, both after {@link #HOLD_DELAY_MS} so a quick chord never
@@ -30,8 +33,16 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
 
     /** The card on screen. */
     public interface Surface {
-        /** Shows (or redraws) the card under {@code leaderName}. */
-        void show(@NonNull String leaderName, @NonNull List<TrmxHintCard.Section> sections);
+        /**
+         * Shows (or redraws) the strip under {@code leaderName}: {@code sections} is the layer
+         * Shift picks now, {@code shift} says whether it is the shifted one, and {@code more}
+         * whether holding Shift would show another.
+         */
+        void show(@NonNull String leaderName, @NonNull List<TrmxHintCard.Section> sections,
+                  boolean shift, boolean more);
+
+        /** The chord {@code chord} (the stroke after the leader) just ran: its row lights as the strip goes. */
+        default void light(@NonNull String chord) {}
 
         void hide();
 
@@ -48,6 +59,10 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
     /** The card showed during the current Super hold, so its release is no tap. */
     private boolean mShownForSuper;
     @Nullable private Source mPendingSource;
+    /** Who the strip on screen was shown for; a change of Shift redraws it under the same name. */
+    @Nullable private Source mShownSource;
+    private boolean mOnScreenShift;
+    private boolean mHardwareShift;
 
     private final Runnable mShowLater = () -> {
         Source source = mPendingSource;
@@ -135,6 +150,29 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
         return setSuperHeld(false);
     }
 
+    /** The launcher keyboard's Shift is down or latched, or not: the strip shows that layer. */
+    public void setOnScreenShift(boolean held) {
+        if (held == mOnScreenShift) return;
+        mOnScreenShift = held;
+        redrawForShift();
+    }
+
+    /** A hardware keyboard's Shift is held, or not: the strip shows that layer. */
+    public void setHardwareShift(boolean held) {
+        if (held == mHardwareShift) return;
+        mHardwareShift = held;
+        redrawForShift();
+    }
+
+    private void redrawForShift() {
+        if (mShownSource != null && mSurface.isShowing()) show(mShownSource);
+    }
+
+    /** The chord {@code chord} is about to run: its row lights before {@link #onConsumed} takes the strip down. */
+    public void onFired(@NonNull String chord) {
+        if (mSurface.isShowing()) mSurface.light(chord);
+    }
+
     /** A chord ran: the card goes at once and stays down for the rest of this hold. */
     public void onConsumed() {
         mSpent = !mHeld.isEmpty();
@@ -164,6 +202,9 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
         mHeld.clear();
         mSpent = false;
         mShownForSuper = false;
+        // The next report of either Shift sets it again.
+        mOnScreenShift = false;
+        mHardwareShift = false;
         cancelPending();
         if (mSurface.isShowing()) mSurface.hide();
     }
@@ -190,17 +231,22 @@ public final class TrmxHintCardPresenter implements com.termux.app.leader.SuperK
 
     private void show(@NonNull Source source) {
         if (mSpent) return;
-        List<TrmxHintCard.Section> sections = TrmxHintCard.build(
-            mHints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX),
-            mHints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX + "shift+"),
-            mLabels);
+        Map<String, TerminalKeyBindingResolver.Hint> none = Collections.emptyMap();
+        List<TrmxHintCard.Section> plain = TrmxHintCard.build(
+            mHints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX), none, mLabels);
+        List<TrmxHintCard.Section> shifted = TrmxHintCard.build(none,
+            mHints.hintsForPrefix(TerminalKeyBindingResolver.LEADER_HINT_PREFIX + "shift+"), mLabels);
+        // The layer Shift picks; a table with nothing on it shows the other rather than nothing.
+        boolean shift = (mOnScreenShift || mHardwareShift) ? !shifted.isEmpty() : plain.isEmpty();
+        List<TrmxHintCard.Section> sections = shift ? shifted : plain;
         if (sections.isEmpty()) return;
         if (source == Source.SUPER) mShownForSuper = true;
-        mSurface.show(leaderName(source, mHints.leader()), sections);
+        mShownSource = source;
+        mSurface.show(leaderName(source, mHints.leader()), sections, shift, !shift && !shifted.isEmpty());
     }
 
     /**
-     * The card's header: the key being held. The Trmx key is "Trmx"; a hardware keyboard types the
+     * The strip's foot: the key being held. The Trmx key is "Trmx"; a hardware keyboard types the
      * leader as Ctrl+Alt (the Trmx key's stand-in there) or as the Custom chord; Super is "Super".
      */
     @NonNull
