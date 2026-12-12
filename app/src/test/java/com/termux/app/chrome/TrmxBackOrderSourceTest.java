@@ -118,4 +118,22 @@ public class TrmxBackOrderSourceTest {
         assertTrue("a Workspace in front ends it",
             text.substring(front, end).contains("if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();"));
     }
+
+    /**
+     * The page step asks the AI page in front for its own steps (the Chats list, then the
+     * composer's focus) before Back does nothing: with Classic gone it returned at once and the
+     * Chats list stayed open (emulator, 2026-12-13).
+     */
+    @Test
+    public void thePageStepLetsTheAiPageCloseItsChatsList() throws IOException {
+        String text = activity();
+        int page = text.indexOf("// terl-back: PAGE");
+        int end = text.indexOf("return registry;", page);
+        assertTrue(page > 0 && end > page);
+        String step = text.substring(page, end);
+        assertTrue("asked only with the AI page in front", step.contains("aiPagePlace().inFront()"));
+        assertTrue("not when a Workspace covers the AI page", step.contains("!mTilingDesktop.isWorkspaceInFront()"));
+        assertTrue("the page's own Back runs", step.contains(".handleBack();"));
+        assertTrue("then Back is spent", step.indexOf("return true;") > step.indexOf(".handleBack();"));
+    }
 }

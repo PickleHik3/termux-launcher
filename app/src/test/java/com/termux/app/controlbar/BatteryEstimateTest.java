@@ -52,6 +52,8 @@ public class BatteryEstimateTest {
     @Test public void durationsReadToFiveMinutesThenToTheHour() {
         assertEquals("≈ 5 min", BatteryEstimate.duration(1f / 60f));
         assertEquals("≈ 40 min", BatteryEstimate.duration(41f / 60f));
+        assertEquals("58 minutes round up to the hour, not to 60 min",
+            "≈ 1 h", BatteryEstimate.duration(58f / 60f));
         assertEquals("≈ 1 h", BatteryEstimate.duration(1f));
         assertEquals("≈ 5 h 40 min", BatteryEstimate.duration(5f + 41f / 60f));
         assertEquals("≈ 12 h", BatteryEstimate.duration(12.4f));

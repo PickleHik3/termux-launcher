@@ -50,6 +50,17 @@ public class LauncherKeyboardLayoutsTest {
         }
     }
 
+    /**
+     * The palette's layout rows and Settings › Keyboard › Layouts read the catalogue's label; it
+     * read "Launcher layout (layout.xml, else QWERTY)", a file name in user copy.
+     */
+    @Test
+    public void theLaunchersOwnLayoutReadsItsShortName() {
+        String label = LauncherKeyboardLayouts.catalog(resources).get(0).label;
+        assertEquals(resources.getString(com.termux.R.string.settings_keyboard_layout_main_short), label);
+        assertFalse(label.contains("layout.xml"));
+    }
+
     @Test
     public void catalogCarriesTheProgrammingLayouts() {
         assertNotNull(LauncherKeyboardLayouts.find(resources, "latn_qwerty_us"));

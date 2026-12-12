@@ -1097,7 +1097,7 @@
     <!-- Termux Bootstrap Packages Installation -->
     <string name="bootstrap_installer_body">Installing bootstrap packages…</string>
     <string name="bootstrap_error_title">Unable to install bootstrap</string>
-    <string name="bootstrap_error_body">&TERMUX_APP_NAME; was unable to install the bootstrap packages.</string>
+    <string name="bootstrap_error_body">&TERMUX_APP_NAME; could not set up its packages. Check the internet connection and free storage, then try again.</string>
     <string name="bootstrap_error_abort">Abort</string>
     <string name="bootstrap_error_try_again">Try again</string>
     <string name="bootstrap_error_not_primary_user_message">&TERMUX_APP_NAME; can only be run as the primary user.
@@ -1660,7 +1660,6 @@
                 <string name="termux_keyboard_docs_layouts_summary">How to write your own layout.xml</string>
                 <string name="settings_keyboard_layouts_title">Layouts</string>
                 <string name="settings_keyboard_layouts_summary">Choose the layouts the keyboard cycles through</string>
-                <string name="settings_keyboard_layout_main">Launcher layout (layout.xml, else QWERTY)</string>
                 <string name="settings_keyboard_layout_main_short">Launcher layout</string>
                 <string name="settings_keyboard_layouts_instructions">The keyboard cycles through these in order. Bind a key to “Cycle keyboard layout”, put a switch_forward key in your layout.xml, or pick one from the command palette.</string>
                 <string name="settings_keyboard_layouts_in_cycle">In the cycle</string>

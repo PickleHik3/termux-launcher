@@ -24882,12 +24882,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // terl-back: PAGE
         // The page tail of the Back chain (ADR 0030 section 3): everything above is raised over
-        // the page; then the front page's Back, then Home page 1. Reads mPages when asked, never
+        // the page; then the front page's Back, then nothing (#434). Reads mPages when asked, never
         // when registered, because this runs at field initialisation.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
-                // Nothing over the panes left means Back does nothing (#434): no page
-                // fallback, no Home paging.
+                // The AI page in front takes its own steps first (its Chats list closes, then
+                // the composer's focus drops); past those, nothing over the panes left means
+                // Back does nothing (#434): no page fallback, no Home paging.
+                // Only when no Workspace covers it: nothing hidden spends a Workspace's Back.
+                if (mPaneWallController != null && aiPagePlace().inFront()
+                    && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront())) {
+                    View ai = mPaneWallController.assistantView();
+                    if (ai instanceof com.termux.app.assistant.AssistantPageView)
+                        ((com.termux.app.assistant.AssistantPageView) ai).handleBack();
+                }
                 return true;
             }
             // None: the page tail of the Back chain, nothing is drawn.

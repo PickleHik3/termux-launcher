@@ -796,7 +796,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /**
      * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the Chats
      * list closes first, then the composer's focus drops and the keyboard goes down. False with
-     * neither to do, so the chain takes the wall to Home page 1; a focus left over with the
+     * neither to do, and Back then does nothing more (#434); a focus left over with the
      * keyboard already down is dropped on the way, so the page is Idle when it comes back.
      */
     boolean handleBack() {
