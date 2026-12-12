@@ -239,6 +239,18 @@ public class ShellWatchTest {
     }
 
     @Test
+    public void anAgentsUnknownPromptStillAsks() {
+        // Gemini's rules end in "anything else is resting": a prompt they do not know must still ask.
+        foregroundIs("gemini");
+        shell.screen = "Apply this change?\n\u276F 1. Yes\n  2. No\n";
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertEquals(WindowStateMark.ATTENTION, watch.mark(PID));
+    }
+
+    @Test
     public void theSameScreenUnderAnotherProgramStillAsks() {
         foregroundIs("fzf");
         shell.screen = CLAUDE_MODEL_PICKER;

@@ -286,6 +286,19 @@ public final class AgentScreenRules {
         return null;
     }
 
+    /**
+     * Whether {@code screen} is one of {@code agent}'s own viewers or pickers: the first rule it
+     * matches says nothing about the turn. Such a screen is not the agent asking either.
+     */
+    public static boolean holds(@Nullable String agent, @Nullable String screen) {
+        if (agent == null || screen == null || screen.isEmpty()) return false;
+        for (Rule rule : RULES) {
+            if (!rule.agent.equals(agent)) continue;
+            if (rule.pattern.matcher(screen).find()) return rule.state == null;
+        }
+        return false;
+    }
+
     /** Whether {@code agent} has rules in the table, rather than only the CPU fallback. */
     public static boolean hasRules(@Nullable String agent) {
         if (agent == null) return false;
