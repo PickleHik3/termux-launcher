@@ -1917,6 +1917,47 @@ public class DockThingsIntegrationTest {
     }
 
 
+    /** A hold on a free cell lifts its row; the finger carries it to the next row's place (the developer, 2026-12-12). */
+    @Test
+    public void aHoldOnAFreeCellLiftsItsRowToAnotherRowsPlace() {
+        DockLayouts shipped = DockLayoutStore.shared(activity).current();
+        DockRow upper = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C)));
+        DockRow lower = DockRow.of(DockRow.Show.ALWAYS, false,
+            Collections.singletonList(DockItem.button(DockButton.of(DockAct.key("z")), 0, C)));
+        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), DockLayout.of(Arrays.asList(upper, lower))));
+        openAsStored();
+        things.arrange(true, null);
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        things.drawBoard(1f, 0f, 0f, 0f, 300f);
+        overlay.update();
+        int[] at = new int[2];
+        overlay.getLocationOnScreen(at);
+        Thing.Box from = thing(DockThings.rowId(0)).onScreen();
+        Thing.Box to = thing(DockThings.rowId(1)).onScreen();
+        float x = cellX(6) - at[0];
+        float y = (from.top + from.bottom) / 2f - at[1] + 300f;
+        float toY = (to.top + to.bottom) / 2f - at[1] + 300f;
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        overlay.dispatchTouchEvent(down);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50L, java.util.concurrent.TimeUnit.MILLISECONDS);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(t, t + 700, android.view.MotionEvent.ACTION_MOVE, x, toY, 0);
+        overlay.dispatchTouchEvent(move);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(t, t + 720, android.view.MotionEvent.ACTION_UP, x, toY, 0);
+        overlay.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        up.recycle();
+        stage.land();
+        DockLayout after = DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL);
+        assertEquals("z", after.rows().get(0).itemsOf(0).get(0).button().tap().value());
+        assertEquals("a", after.rows().get(1).itemsOf(0).get(0).button().tap().value());
+        assertNull("no aim: the hold was no tap", controller().addAim());
+    }
+
     private static void tap(@NonNull View view, float x, float y) {
         long now = android.os.SystemClock.uptimeMillis();
         android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, x, y, 0);

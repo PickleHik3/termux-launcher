@@ -425,6 +425,16 @@ public final class DockEditorGestures {
         }
     }
 
+    /**
+     * What a hold that fired on {@code target} lifts: an empty cell its row, to move among the
+     * Dock's rows or into the top row's place (the developer, 2026-12-12); anything else nothing
+     * here (an item's hold is its own carry).
+     */
+    @NonNull
+    public static Drag heldDragOf(@NonNull Target target) {
+        return target.kind == Kind.EMPTY_CELL && target.row >= 0 ? Drag.MOVE_ROW : Drag.NONE;
+    }
+
     /** Where a press on an item stands between its first touch and a carry. */
     public enum Hold {
         /** Down, the hold not fired, no travel yet. */

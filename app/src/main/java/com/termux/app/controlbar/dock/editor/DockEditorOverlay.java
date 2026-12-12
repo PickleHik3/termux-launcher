@@ -286,7 +286,16 @@ final class DockEditorOverlay extends View {
         Target target = mLongPressTarget;
         mLongPressTarget = null;
         if (target == null || mDragging) return;
-        // A hold on an empty cell does nothing: a tap aims the table at it.
+        // A hold on an empty cell lifts its row (a tap there aims the table at it): the finger
+        // then carries the row to another row's place, the top row's included.
+        if (DockEditorGestures.heldDragOf(target) == Drag.MOVE_ROW) {
+            mDrag = Drag.MOVE_ROW;
+            mDragging = true;
+            mRowTarget = -1;
+            tick();
+            track(mLastX, mLastY);
+            return;
+        }
         if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) return;
         // An item: the hold fires, the finger ticks; a release now adds it, travel carries it.
         mHold = DockEditorGestures.holdFired(mHold);
@@ -1339,7 +1348,7 @@ final class DockEditorOverlay extends View {
                     }
                 }
                 // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
-                // except on an empty cell: a tap there opens the Add sheet, a hold quick add's menu.
+                // except on an empty cell: a tap there aims the table at it, a hold lifts its row.
                 if (mOwnedElsewhere) {
                     Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
                     if (empty.kind == DockEditorGestures.Kind.DOCK_GRIP) {
@@ -1388,8 +1397,15 @@ final class DockEditorOverlay extends View {
                     stepGrip(event.getY());
                     return true;
                 }
+                if (mDrag == Drag.MOVE_ROW && mDown != null) {
+                    // A row lifted by a hold on one of its empty cells follows the finger.
+                    mLastX = x;
+                    mLastY = y;
+                    track(x, y);
+                    return true;
+                }
                 if (mOwnedElsewhere) {
-                    // A press on an empty cell is only a tap or a hold: once it travels it is a swipe,
+                    // A press on an empty cell is a tap, a hold that lifts its row, or, once it travels first, a swipe,
                     // which turns that row's pages as one that starts on an item does.
                     if (mRowSwiping) {
                         if (mRowSwipe != null) mRowSwipe.move(x, y);
