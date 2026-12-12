@@ -2848,6 +2848,13 @@
     <!-- The Trmx key's hint strip: its foot names the held leader ("Trmx", "Ctrl+Alt + ⇧"). -->
     <string name="trmx_hints_foot_more">%1$s · hold ⇧ for more</string>
     <string name="trmx_hints_foot_shift">%1$s + ⇧</string>
+    <string name="trmx_hints_group_open_close">Open &amp; close</string>
+    <string name="trmx_hints_group_focus">Focus</string>
+    <string name="trmx_hints_group_move">Move</string>
+    <string name="trmx_hints_group_resize_split">Resize &amp; split</string>
+    <string name="trmx_hints_group_workspaces">Workspaces</string>
+    <string name="trmx_hints_group_layout">Layout</string>
+    <string name="trmx_hints_group_tools">Tools</string>
     <string name="trmx_hints_new_pane">New pane</string>
     <string name="trmx_hints_new_window">New window</string>
     <string name="trmx_hints_auto_tile">Tile</string>

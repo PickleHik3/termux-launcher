@@ -484,6 +484,8 @@ public class TrmxHintCardTest {
         assertTrue("under the status bar", topOf(view, 2000) >= 60);
         // One capsule a group; the plain layer has no Move.
         assertEquals(6, view.capsuleCount());
+        assertEquals(java.util.Arrays.asList("OPEN & CLOSE", "FOCUS", "RESIZE & SPLIT", "WORKSPACES", "LAYOUT",
+            "TOOLS"), view.titleTexts());
         assertEquals("Trmx · hold ⇧ for more", view.footText());
         List<String> rows = view.rowTexts();
         assertTrue(rows.toString(), rows.contains("J Split"));

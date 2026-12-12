@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * The Trmx key's hint strip on screen (ADR 0042): a glass panel in the sheets layer resting on the
  * bar and the keyboard, the screen's width less a gap each side. Each group of bindings is a
- * capsule of key-and-word pairs; capsules share a line where they fit and stretch to close it
+ * capsule: its title, small, then its key-and-word pairs; capsules share a line where they fit and stretch to close it
  * ({@link CapsuleFlow}). It shows one layer, the plain keys or the shifted ones, and its foot names
  * the held leader. It fits its room by {@link TrmxHintCardFit}: rows and type stepped down to a
  * floor, and a scroll with a visible cue only when it still does not fit. It takes no focus and no
@@ -277,6 +277,8 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     @NonNull private final java.util.List<ViewGroup> mReading = new java.util.ArrayList<>();
     /** The pair each chord's key stands in, for {@link #light}. */
     @NonNull private final java.util.Map<String, View> mPairs = new java.util.HashMap<>();
+    /** Each capsule's title, in order. */
+    @NonNull private final java.util.List<TextView> mTitles = new java.util.ArrayList<>();
     @Nullable private TextView mFoot;
 
     private void populate(@NonNull String foot, @NonNull List<TrmxHintCard.Section> sections,
@@ -284,6 +286,7 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
         mContent.removeAllViews();
         mReading.clear();
         mPairs.clear();
+        mTitles.clear();
         mLit = false;
         mStep = step;
         int ink = mHost.ink();
@@ -298,6 +301,16 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             fill.setCornerRadius(dp(13f));
             fill.setColor(ColorUtils.setAlphaComponent(ink, 0x12));
             capsule.setBackground(fill);
+            // What the capsule's keys are about, small and quiet ahead of them.
+            TextView title = text(getContext().getString(groupTitle(section.group))
+                .toUpperCase(java.util.Locale.ROOT), ink, TrmxHintCardFit.typeSp(10f, step), true);
+            title.setLetterSpacing(0.07f);
+            title.setTextColor(ColorUtils.setAlphaComponent(ink, 0x73));
+            title.setGravity(Gravity.CENTER_VERTICAL);
+            title.setMinHeight(dp(ROW_DP * step));
+            androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+            capsule.addView(title);
+            mTitles.add(title);
             for (TrmxHintCard.Row row : section.rows) {
                 ViewGroup pair = pair(row, labelOf(row), ink, accent, shift, step);
                 capsule.addView(pair);
@@ -322,6 +335,14 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
     /** How many lines the capsules stand in now, for tests. */
     int capsuleLines() {
         return mContent.getChildCount() == 0 ? 0 : ((CapsuleFlow) mContent.getChildAt(0)).lineCount();
+    }
+
+    /** The capsules' titles as drawn, for tests. */
+    @NonNull
+    java.util.List<String> titleTexts() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (TextView title : mTitles) out.add(title.getText().toString());
+        return out;
     }
 
     /** The strip's foot, for tests. */
@@ -445,6 +466,19 @@ public final class TrmxHintCardView extends FrameLayout implements TrmxHintCardP
             case OVERVIEW: return R.string.trmx_hints_overview;
             case SEARCH: return R.string.trmx_hints_search;
             default: return R.string.trmx_hints_edit_mode;
+        }
+    }
+
+    @StringRes
+    static int groupTitle(@NonNull TrmxHintCard.Group group) {
+        switch (group) {
+            case OPEN_CLOSE: return R.string.trmx_hints_group_open_close;
+            case FOCUS: return R.string.trmx_hints_group_focus;
+            case MOVE: return R.string.trmx_hints_group_move;
+            case RESIZE_SPLIT: return R.string.trmx_hints_group_resize_split;
+            case WORKSPACES: return R.string.trmx_hints_group_workspaces;
+            case LAYOUT: return R.string.trmx_hints_group_layout;
+            default: return R.string.trmx_hints_group_tools;
         }
     }
 
