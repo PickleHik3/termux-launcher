@@ -159,6 +159,23 @@ public class DockGroupsTest {
         assertEquals(Collections.singletonList(new DockGroup(0, C, 1, 2 * C + C / 2)), rows(half).get(0).trim(0).groups());
     }
 
+    /** A nudge takes the plate along only over free cells: it never swallows an item that stood outside it (review P3). */
+    @Test
+    public void aNudgedItemDoesNotDrawALooseItemOntoItsPlate() {
+        // Two lines: a and b grouped on line 0, cells 0 and 1; z loose under a.
+        DockRow keys = DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(key("a", 0), key("b", 1),
+            key("z", 0).withLine(1))).withLines(2);
+        DockLayouts two = DockLayouts.linked(DockLayout.of(Collections.<DockRow>emptyList()),
+            DockLayout.of(Collections.singletonList(keys)));
+        DockLayouts grouped = ok(DockEdit.group(two, T, spot(0, 0, 0), spot(0, 1, 0)));
+        assertEquals(Collections.singletonList(new DockGroup(0, 0, 1, 2 * C)), rows(grouped).get(0).trim(0).groups());
+        // b dropped under itself, against the plate's bottom edge: the plate would have to grow over z.
+        DockLayouts moved = ok(DockEdit.move(grouped, T, spot(0, 1, 0), 0, 0, C, 1));
+        DockItem z = rows(moved).get(0).itemAt(0, 1, 0);
+        assertEquals("z", z.button().tap().value());
+        for (DockGroup group : rows(moved).get(0).trim(0).groups()) assertFalse("z stays loose", group.holds(z));
+    }
+
     /** A plate is made as tight as what it holds: the free cells drawn past them are left out. */
     @Test
     public void aGroupIsMadeAsTightAsItsItems() {

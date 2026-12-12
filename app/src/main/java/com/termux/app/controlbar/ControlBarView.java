@@ -940,11 +940,17 @@ public final class ControlBarView extends View {
                 float height = outlineHeightPx();
                 ControlBarMorph.outline(mOutlineRect, view.getWidth(), view.getHeight(), height);
                 // On the board the top row stands apart: the card starts under the room between.
+                // A top row that holds something needs a clip of two shapes, which Android cuts
+                // from 13 on; before, the card runs up over the top row and the room between.
                 boolean apart = mStaged && !Float.isNaN(mApartDockTop);
-                if (apart) mOutlineRect[1] = Math.max(mOutlineRect[1], contentTopPx() + mApartDockTop);
+                boolean twoShapes = apart && mApartTopHolds
+                    && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                if (apart && (!mApartTopHolds || twoShapes)) {
+                    mOutlineRect[1] = Math.max(mOutlineRect[1], contentTopPx() + mApartDockTop);
+                }
                 float drawn = mOutlineRect[3] - mOutlineRect[1];
                 float top = ControlBarMorph.topCornerPx(mCornerPx, drawn);
-                if (apart && mApartTopHolds && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                if (twoShapes) {
                     // A top row that holds something wears the top bar's capsule, the card its own
                     // corners; the room between them is clear.
                     float[] radii = mApartRadii;

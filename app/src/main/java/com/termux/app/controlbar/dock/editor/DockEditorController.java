@@ -489,6 +489,8 @@ public final class DockEditorController {
      * carries its plate (the developer, 2026-12-12).
      */
     @Nullable private DockEdit.Spot mOpenGroup;
+    /** The layout {@link #mOpenGroup} was read from: an undo, a revert or a switch of layout closes the group. */
+    @Nullable private DockLayout mOpenIn;
 
     /** Opens the group selected for its items: the first of them is selected, and the rest answer alone too. */
     public void editGroup() {
@@ -508,13 +510,14 @@ public final class DockEditorController {
         if (first == null) return;
         closeSelectionCard();
         mOpenGroup = DockEdit.Spot.of(spot.row, spot.page, group.first(), group.line());
+        mOpenIn = layout();
         mSelection = Selection.item(first);
         refresh();
     }
 
     /** Whether a tap or hold on the item at {@code spot} is the item's own: it stands in no group, or in the one being edited. */
     public boolean answersAlone(@NonNull DockEdit.Spot spot) {
-        return groupAt(spot) == null || sameGroup(mOpenGroup, spot);
+        return groupAt(spot) == null || (mOpenIn == layout() && sameGroup(mOpenGroup, spot));
     }
 
     /** Whether the cells at {@code a} and {@code b} lie on one plate. */
@@ -1734,6 +1737,7 @@ public final class DockEditorController {
         DockEdit.Spot single = mSelection.single();
         com.termux.app.controlbar.dock.DockGroup group = groupAt(single);
         mOpenGroup = group == null ? null : DockEdit.Spot.of(single.row, single.page, group.first(), group.line());
+        mOpenIn = layout();
     }
 
     /**

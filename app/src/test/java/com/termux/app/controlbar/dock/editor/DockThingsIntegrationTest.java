@@ -1997,6 +1997,15 @@ public class DockThingsIntegrationTest {
         assertNotNull(closed);
         assertEquals(group, closed.id);
 
+        // An undo while a group is open closes it: its items answer for the group again.
+        controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
+        controller().editGroup();
+        // a nudged past b takes the plate along, and the group stays open on its new place.
+        assertTrue(controller().move(DockEdit.Spot.of(0, 0, 0), new DockEditorGestures.Drop(0, 0, 2 * C, 0)));
+        assertTrue("open still, the plate moved with a", controller().answersAlone(DockEdit.Spot.of(0, 0, 2 * C)));
+        controller().undo();
+        assertFalse("undone, the group is closed", controller().answersAlone(DockEdit.Spot.of(0, 0, C)));
+
         controller().select(DockEditorGestures.Selection.group(DockEdit.Spot.of(0, 0, 0)));
         controller().ungroup();
         stage.land();

@@ -565,7 +565,8 @@ public final class DockEdit {
      * {@code layout} with the plate {@code item} stood on grown over where it moved to,
      * {@code moved}, when that is on the plate or against its edge: a nudge takes the plate along
      * ({@link #healed} then wraps it to its items). Moved away with room between, it leaves the group.
-     * Unchanged where the plate would leave the row or run into another group.
+     * Unchanged where the plate would leave the row, run into another group or take in an item
+     * that stood outside it.
      */
     @NonNull
     private static DockLayout followedBy(@NonNull DockLayout layout, int row, int page, @NonNull DockItem item,
@@ -579,6 +580,9 @@ public final class DockEdit {
             DockGroup grown = group.grownOver(moved);
             if (grown.end() > DockLayout.UNITS || grown.bottom() > at.lines()) return layout;
             for (int o = 0; o < groups.size(); o++) if (o != g && groups.get(o).overlaps(grown)) return layout;
+            for (DockItem other : at.pages().get(page)) {
+                if (other != item && !group.holds(other) && grown.touches(other)) return layout;
+            }
             groups.set(g, grown);
             return setRow(layout, row, at.withTrim(page, trim.withGroups(groups)));
         }

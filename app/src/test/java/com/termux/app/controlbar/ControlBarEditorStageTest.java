@@ -126,7 +126,7 @@ public class ControlBarEditorStageTest {
 
     /** A picture of Home's board for a look: the top row first, then the Dock's rows (build/reports/status-items). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    @Config(sdk = Build.VERSION_CODES.S)
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
     @Test public void pictureOfTheBoardWithItsTopRow() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         DockLayout home = com.termux.app.controlbar.dock.StatusItems.withTop(shipped.of(DockLayoutKind.HOME),
@@ -186,8 +186,23 @@ public class ControlBarEditorStageTest {
      * room between, as the top bar stands apart in use: an empty one the editor's dashed outline
      * (the card starts under the room), one that holds something the top bar's capsule.
      */
-    @Config(sdk = Build.VERSION_CODES.S)
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void theBoardStandsItsTopRowApartFromTheDock() {
+        boardStandsItsTopRowApart(true);
+    }
+
+    /**
+     * Before Android 13 a clip of two shapes does not cut (review P2): a top row holding something
+     * stands under one card that runs over the room between, so nothing of it is cut away.
+     */
+    @Config(sdk = Build.VERSION_CODES.S)
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test public void beforeAndroid13TheBoardsFilledTopRowSharesTheDocksCard() {
+        boardStandsItsTopRowApart(false);
+    }
+
+    private void boardStandsItsTopRowApart(boolean twoShapes) {
         float density = activity.getResources().getDisplayMetrics().density;
         for (boolean empty : new boolean[] {true, false}) {
             DockLayout shown = empty ? com.termux.app.controlbar.dock.StatusItems.withTopRow(shipped.of(DockLayoutKind.HOME))
@@ -208,10 +223,18 @@ public class ControlBarEditorStageTest {
             android.graphics.RectF cut = new android.graphics.RectF();
             outlinePath().computeBounds(cut, true);
             float topInView = top.bounds.top - geometry.card.top + view.contentTopPx();
+            android.graphics.Path clip = outlinePath();
+            android.graphics.Region region = new android.graphics.Region();
+            region.setPath(clip, new android.graphics.Region(-10000, -10000, 10000, 10000));
+            float gapInView = (top.bounds.bottom + geometry.dock.top) / 2f - geometry.card.top + view.contentTopPx();
+            int middle = Math.round(view.getWidth() / 2f);
             if (empty) {
                 assertTrue("the glass starts under the room", cut.top >= topInView + top.bounds.height());
             } else {
-                assertEquals("the top row wears its capsule", topInView, cut.top, 1.5f);
+                if (twoShapes) assertEquals("the top row wears its capsule", topInView, cut.top, 1.5f);
+                else assertTrue("the top row's items stand under the card", cut.top <= topInView);
+                assertEquals(twoShapes ? "the room between is clear" : "one card runs over the room between",
+                    !twoShapes, region.contains(middle, Math.round(gapInView)));
             }
             stage.clear();
             stage.setBoard(false);

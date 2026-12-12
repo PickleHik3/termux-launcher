@@ -826,6 +826,22 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /** The press on the miniature's Dock goes through the touch layer, the route a finger takes (review P1). */
+    @Test public void aPressOnTheMiniaturesDockOpensItsLayoutTab() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.select(ThingIds.DOCK);
+        assertEquals("the card was left on Appearance", 0, controller.dockTab());
+        // The Dock selected already, on Appearance: a press opens Layout all the same.
+        controller.touchTarget().select(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
+        ShadowLooper.idleMainLooper();
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertTrue("the board stands", controller.isArranging());
+        assertEquals(1, controller.dockTab());
+        controller.leave();
+    }
+
     /** Whether a visible view in the layer says {@code words}. */
     private boolean says(@NonNull View view, @NonNull String words) {
         if (!view.isShown()) return false;
