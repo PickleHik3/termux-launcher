@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -76,6 +77,31 @@ public class AssistantModelStatusTest {
         assertEquals(-1, AssistantModelStatus.compute(src).gemmaE2b.state.percent);
         src.downloads.put(E2B, new AssistantModelStatus.Download(true, 5000, 1000));
         assertEquals(100, AssistantModelStatus.compute(src).gemmaE2b.state.percent);
+    }
+
+    @Test
+    public void aPausedDownloadIsStillDownloadingButMarkedPaused() {
+        FakeSource src = new FakeSource();
+        src.downloads.put(E2B, new AssistantModelStatus.Download(true, 250, 1000, true));
+        AssistantModelStatus.State paused = AssistantModelStatus.compute(src).gemmaE2b.state;
+        assertEquals(AssistantModelStatus.Kind.DOWNLOADING, paused.kind);
+        assertTrue(paused.paused);
+        src.downloads.put(E2B, new AssistantModelStatus.Download(true, 250, 1000));
+        AssistantModelStatus.State running = AssistantModelStatus.compute(src).gemmaE2b.state;
+        assertFalse(running.paused);
+        assertNotEquals("a pause or resume is a change the observers hear", paused, running);
+    }
+
+    @Test
+    public void onlyAPauseThatWaitsForTheUserCounts() {
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_USER));
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NO_SPACE));
+        assertFalse("a dropped network resumes by itself",
+            AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NETWORK));
+        assertFalse(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_APP_CLOSED));
+        assertFalse("another download's turn", AssistantModelSource.waitsForUser(true, "swap_out"));
+        assertFalse(AssistantModelSource.waitsForUser(true, null));
+        assertFalse(AssistantModelSource.waitsForUser(false, com.termux.ai.TaiModelStore.PAUSED_USER));
     }
 
     @Test

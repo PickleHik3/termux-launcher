@@ -1,5 +1,6 @@
 package com.termux.app.assistant;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -107,9 +108,25 @@ public class AssistantPageFaceTest {
     }
 
     private static AssistantModelStatus.Snapshot model(Kind kind) {
+        return model(kind, false);
+    }
+
+    private static AssistantModelStatus.Snapshot model(Kind kind, boolean paused) {
         AssistantModelStatus.Entry entry = new AssistantModelStatus.Entry(
-            AssistantModelStatus.MODEL_E2B, new AssistantModelStatus.State(kind, -1));
+            AssistantModelStatus.MODEL_E2B, new AssistantModelStatus.State(kind, -1, paused));
         return new AssistantModelStatus.Snapshot(entry, entry, entry);
+    }
+
+    @Test public void awayAPausedDownloadIsNotWatched() {
+        assertFalse("a paused download waits for the user",
+            AssistantPageController.watchesModelAway(true, model(Kind.DOWNLOADING, true)));
+    }
+
+    @Test public void aRefusedQuestionComesBackAboveWhatWasTypedSince() {
+        assertEquals("ask", AssistantPageController.refusedBack("ask", ""));
+        assertEquals("ask", AssistantPageController.refusedBack("ask", "  "));
+        assertEquals("ask", AssistantPageController.refusedBack("ask", "ask"));
+        assertEquals("ask\nnext one", AssistantPageController.refusedBack("ask", "next one"));
     }
 
     @Test public void awayThePageWatchesTheModelOnlyForAHeldQuestionWhoseModelIsOnItsWay() {

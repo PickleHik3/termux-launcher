@@ -49,25 +49,33 @@ public final class AssistantModelStatus {
         @NonNull public final Kind kind;
         /** Download or load progress, 0 to 100; -1 when it is not known or does not apply. */
         public final int percent;
+        /** A DOWNLOADING model whose download is paused until the user acts; it does not go on by itself. */
+        public final boolean paused;
 
         State(@NonNull Kind kind, int percent) {
+            this(kind, percent, false);
+        }
+
+        State(@NonNull Kind kind, int percent, boolean paused) {
             this.kind = kind;
             this.percent = percent;
+            this.paused = paused;
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof State && ((State) o).kind == kind && ((State) o).percent == percent;
+            return o instanceof State && ((State) o).kind == kind && ((State) o).percent == percent
+                && ((State) o).paused == paused;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(kind, percent);
+            return Objects.hash(kind, percent, paused);
         }
 
         @Override
         public String toString() {
-            return kind + (percent >= 0 ? "(" + percent + ")" : "");
+            return kind + (percent >= 0 ? "(" + percent + ")" : "") + (paused ? " paused" : "");
         }
     }
 
@@ -123,11 +131,18 @@ public final class AssistantModelStatus {
         public final boolean inProgress;
         public final long bytesRead;
         public final long totalBytes;
+        /** Paused until the user acts (by them, or for want of room); a pause that resumes by itself is not this. */
+        public final boolean paused;
 
         public Download(boolean inProgress, long bytesRead, long totalBytes) {
+            this(inProgress, bytesRead, totalBytes, false);
+        }
+
+        public Download(boolean inProgress, long bytesRead, long totalBytes, boolean paused) {
             this.inProgress = inProgress;
             this.bytesRead = bytesRead;
             this.totalBytes = totalBytes;
+            this.paused = paused;
         }
     }
 
@@ -283,7 +298,7 @@ public final class AssistantModelStatus {
                 int percent = download != null && download.totalBytes > 0
                     ? (int) Math.max(0L, Math.min(100L, download.bytesRead * 100L / download.totalBytes))
                     : -1;
-                return new State(Kind.DOWNLOADING, percent);
+                return new State(Kind.DOWNLOADING, percent, download != null && download.paused);
             }
             case ON_PHONE:
                 return new State(Kind.DOWNLOADED, -1);

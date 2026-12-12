@@ -478,6 +478,19 @@ public class ConversationTest {
         assertEquals(Collections.singletonList("refused lost"), observer.sent);
     }
 
+    @Test public void aHeldQuestionTheEngineCouldNotStoreGoesBack() {
+        c.setModelReady(false);
+        long a = chatWith("one", "two");
+        c.attach();
+        c.open(a);
+        settle();
+        c.send("held");
+        observer.sent.clear();
+        runner.emitRejected(a, "held");
+        assertTrue(c.snapshot().pending.isEmpty());
+        assertEquals(Collections.singletonList("refused held"), observer.sent);
+    }
+
     @Test public void aRejectionForAnotherChatIsIgnored() {
         c.setModelReady(true);
         long a = chatWith("one", "two");
