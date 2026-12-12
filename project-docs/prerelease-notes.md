@@ -10,8 +10,8 @@ release-notes voice (one line per item, what you can now do, no mechanism).
 
 Latest stable: v1.3.0.
 
-## New since pre.7
-<!-- Only what this drop adds over pre.7; replace the whole list at every drop. -->
+## New in this drop
+<!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
 
 ### Desktop and windows
 - Trmx is the one desktop: Home on top, numbered Workspaces below it (or beside it), each Workspace a row of windows, each window one or more panes. The old Classic pages and its settings are gone.
@@ -84,8 +84,8 @@ Latest stable: v1.3.0.
 - Edit mode's cards and sheets stay readable in every Look.
 
 ### Terminal
-- Programs that draw pictures with the kitty protocol keep working when the picture is re-sent every frame, when it scrolls into history on the Fast engine, and when the program keeps its files outside the prefix's tmp folder (terminal-browser no longer stays on its first white frame).
-- The Fast engine moves to libghostty 1.1.
+- Pictures that terminal programs draw keep showing when they redraw every frame, scroll into history on the Fast engine, or keep their files elsewhere (terminal-browser no longer stays on its first white frame).
+- The Fast engine is updated to its newest version.
 - Window marks recognise six more agents (Gemini CLI, Cursor, Cline, GitHub Copilot CLI, Droid, Kiro), read more of Claude Code's, Codex's and pi's questions, and see an agent running inside a proot-distro guest.
 - The launcher keyboard has Select all, Cut, Copy and Paste on swipes of A, X, C and V (QWERTY layout), and each does what it says in a terminal, a Linux window or a text field.
 - A text field in a pane's program raises the launcher keyboard, and a program can raise and lower it itself with launcherctl.
@@ -96,7 +96,7 @@ Latest stable: v1.3.0.
 - A dot face on the page reacts to the conversation, blinking and glancing, and the page's pip on Home shows it in small.
 - Ask the Assistant to change a setting and it answers with a card you apply or undo; it also offers to clear old files and "Not now" is remembered.
 - A free online assistant works from Settings › AI: get a free key from a listed service, paste it and test it; the key stays on this phone.
-- The AI runtime leaves memory a few minutes after a job that keeps no model loaded.
+- On-device AI frees its memory a few minutes after a job that keeps no model loaded.
 
 ### Linux apps
 - Settings › Linux apps › Linux apps open in lets you choose Windows or Single screen: with Windows each Linux app opens as its own window in the row, among your terminals; Single screen keeps the one Linux display. Single screen is still the default.
@@ -117,21 +117,10 @@ Latest stable: v1.3.0.
 - Display scaling, on the Workspace card's Display tab in edit mode, now scales the Display itself, from 30% to 300%.
 
 ### Fixes
-- Shizuku started late, the privileged helper, the AI runtime, the notification listener and the terminal service each reconnect instead of staying dead until a restart.
+- Shizuku, on-device AI, notifications and the terminal come back on their own after a hiccup, instead of waiting for a restart.
 - A dropped icon no longer pushes a widget out of place, Back cancels any carry, and an uninstalled app's icon leaves Home.
 - The palette no longer offers to open the launcher itself.
 - Leaving a page puts away the keyboard its search, palette or text field raised.
-
-## Since v1.3.0
-<!-- Candidates for the developer to confirm: headline items from pre.1 to pre.7 that are still in no stable. -->
-- The Fast terminal engine, with kitty graphics, sixel and a fallback if it ever crashes (pre.5).
-- Video and shader wallpapers, and a moving wallpaper made from a photo with any AI chat through Send to AI (pre.5 to pre.7).
-- Live blur: dock, floating windows, widgets, palette, sheets and menus blur what moves behind them (pre.3, pre.7).
-- Shizuku or root as one choice, with force stop, freeze, cache clearing, process control and a lock action (pre.7).
-- Status readings in an order you choose, a GPU load stat, and greyed stats that say what they need (pre.7).
-- Program status in window marks, terminal notifications and clipboard consent on the Fast engine (pre.6).
-- Per-app settings for Linux apps, picture paste, and XFCE on the Termux route (pre.6).
-- The CRT screen effects and deck look, plus the first-run setup cards (pre.3).
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
