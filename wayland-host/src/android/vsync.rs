@@ -9,6 +9,8 @@
 //! Symbols: ALooper_* are API 9 and linked; AChoreographer_getInstance and
 //! AChoreographer_postFrameCallback (API 24) and AChoreographer_postFrameCallback64 (API 29) are
 //! looked up with dlsym, so a system without them only loses vsync, never the library.
+//! AChoreographer_registerRefreshRateCallback (API 30) tells the thread the display's period
+//! whenever its rate switches; without it the host keeps the rate it announced at start.
 //!
 //! The backstop is a timerfd the compositor's loop watches: armed for each request's deadline,
 //! re-armed without allocating, disarmed when nothing is asked.
@@ -48,6 +50,8 @@ type FrameCallback64 = unsafe extern "C" fn(i64, *mut c_void);
 type GetInstance = unsafe extern "C" fn() -> *mut AChoreographer;
 type PostFrame = unsafe extern "C" fn(*mut AChoreographer, FrameCallback, *mut c_void);
 type PostFrame64 = unsafe extern "C" fn(*mut AChoreographer, FrameCallback64, *mut c_void);
+type RefreshCallback = unsafe extern "C" fn(i64, *mut c_void);
+type RefreshRegistration = unsafe extern "C" fn(*mut AChoreographer, RefreshCallback, *mut c_void);
 
 #[derive(Clone, Copy)]
 enum Post {
@@ -77,6 +81,8 @@ struct Shared {
     stop: AtomicBool,
     /// The last frame's time, CLOCK_MONOTONIC nanoseconds.
     frame_ns: AtomicI64,
+    /// The display's vsync period as Android last reported it, nanoseconds; 0 until it has.
+    refresh_ns: AtomicI64,
     ping: Ping,
 }
 
@@ -136,7 +142,7 @@ impl Vsync {
                 return None;
             }
         };
-        let shared = Arc::new(Shared { want: AtomicBool::new(false), stop: AtomicBool::new(false), frame_ns: AtomicI64::new(0), ping });
+        let shared = Arc::new(Shared { want: AtomicBool::new(false), stop: AtomicBool::new(false), frame_ns: AtomicI64::new(0), refresh_ns: AtomicI64::new(0), ping });
         let (tx, rx) = std::sync::mpsc::sync_channel::<usize>(1);
         let thread_shared = shared.clone();
         let spawned = std::thread::Builder::new().name("tl-vsync".into()).spawn(move || run(thread_shared, get, post, nice, tx));
@@ -166,6 +172,13 @@ impl Vsync {
     /// The last frame's time, CLOCK_MONOTONIC nanoseconds.
     pub fn frame_ns(&self) -> i64 {
         self.shared.frame_ns.load(Ordering::Acquire)
+    }
+
+    /// The display's vsync period as Android last reported it on a rate switch; None until it
+    /// has, and on a system that does not say.
+    pub fn refresh_period(&self) -> Option<Duration> {
+        let ns = self.shared.refresh_ns.load(Ordering::Acquire);
+        (ns > 0).then(|| Duration::from_nanos(ns as u64))
     }
 
     /// Arms the backstop timer for `deadline`, or disarms it for None. Only a change reaches the
@@ -242,6 +255,13 @@ fn run(shared: Arc<Shared>, get: GetInstance, post: Post, nice: c_int, ready: st
         }
         let ctx = Ctx { shared, posted: Cell::new(false) };
         let data = &ctx as *const Ctx as *mut c_void;
+        // A rate switch only stores the new period: the next vsync's tick reads it.
+        let register = lookup(b"AChoreographer_registerRefreshRateCallback\0");
+        let unregister = lookup(b"AChoreographer_unregisterRefreshRateCallback\0");
+        let refresh = !register.is_null() && !unregister.is_null();
+        if refresh {
+            std::mem::transmute::<*mut c_void, RefreshRegistration>(register)(choreographer, on_refresh, data);
+        }
         loop {
             // Sleeps until a request's wake or a vsync; frame callbacks run inside.
             ALooper_pollOnce(-1, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut());
@@ -256,6 +276,9 @@ fn run(shared: Arc<Shared>, get: GetInstance, post: Post, nice: c_int, ready: st
                 }
             }
         }
+        if refresh {
+            std::mem::transmute::<*mut c_void, RefreshRegistration>(unregister)(choreographer, on_refresh, data);
+        }
         // A callback still posted never runs: nothing polls this looper again.
     }
 }
@@ -267,6 +290,16 @@ unsafe extern "C" fn on_frame64(frame_ns: i64, data: *mut c_void) {
 unsafe extern "C" fn on_frame_long(frame_ns: c_long, data: *mut c_void) {
     let t = if std::mem::size_of::<c_long>() >= 8 { frame_ns as i64 } else { crate::vsync::widen_frame_time(frame_ns as i64, mono_now_ns()) };
     on_frame(t, data);
+}
+
+/// # Safety
+/// `data` is the vsync thread's `Ctx`, and this runs on that thread.
+unsafe extern "C" fn on_refresh(period_ns: i64, data: *mut c_void) {
+    if data.is_null() || period_ns <= 0 {
+        return;
+    }
+    let ctx = &*(data as *const Ctx);
+    ctx.shared.refresh_ns.store(period_ns, Ordering::Release);
 }
 
 /// # Safety

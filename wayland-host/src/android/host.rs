@@ -1601,11 +1601,13 @@ impl State {
         self.arm_timer(self.deadline_for(waiting));
     }
 
-    /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
     /// The display switched rate (60, 90, 120 Hz): the output's mode says so, for clients that pace
     /// themselves by it (Chromium, Firefox) as well as by frame callbacks.
     fn follow_refresh(&mut self) {
-        let now = crate::presentation::output_refresh_mhz(self.frame_period);
+        // Android's own word on the period, never the measured one: a missed or doubled
+        // vsync would read as 79 or 183 Hz.
+        let Some(period) = self.vsync.as_ref().and_then(|v| v.refresh_period()) else { return };
+        let now = crate::presentation::output_refresh_mhz(period);
         let Some(mode) = self.output.current_mode() else { return };
         if !crate::presentation::refresh_changed(mode.refresh, now) {
             return;
@@ -1616,6 +1618,7 @@ impl State {
         self.output.set_preferred(mode);
     }
 
+    /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
     fn want_vsync(&mut self) {
         let Some(v) = self.vsync.as_mut() else { return };
         let now = Instant::now();
