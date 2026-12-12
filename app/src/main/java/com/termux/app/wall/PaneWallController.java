@@ -38,13 +38,24 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @NonNull private WallPose.Reader[] mPoseReaders = new WallPose.Reader[0];
     @Nullable private WidgetPaneFrame mWidgetsPage;
     @Nullable private com.termux.app.x11.X11PaneFrame mDisplayWindow;
-    /** The Assistant page's one view while the wall holds the page. */
-    @Nullable private View mAssistantView;
-    @Nullable private com.termux.app.page.Page mAssistantPage;
+    /** The Assistant page, its view and its registry id while the wall holds the page. */
+    @NonNull private final WallPageSlot mAssistant = new WallPageSlot();
+    /** Stands the Assistant's view on the wall and takes it off, under its kind. */
+    @NonNull private final WallPageSlot.Stage mAssistantStage = new WallPageSlot.Stage() {
+        @Override public void show(@NonNull View view) {
+            mWall.addView(view);
+            mWall.setPageView(PageKind.ASSISTANT, view);
+        }
+
+        @Override public void hide(@NonNull View view) {
+            mWall.setPageView(PageKind.ASSISTANT, null);
+            mWall.removeView(view);
+        }
+    };
+    /** Scratch for the {@link DressedPages} fan-out: the frames the wall holds, in a fixed order. */
+    @NonNull private final Object[] mDressed = new Object[4];
     /** The page registry the host owns (ADR 0030); null until the host sets it. */
     @Nullable private com.termux.app.page.Pages mPages;
-    /** The id the Assistant page is registered under in {@link #mPages}; -1 when none. */
-    private int mAssistantPageId = PaneWallLayout.NO_PAGE;
     /** Makes the Home page for a Home page id; null until the host has its Home view ready. */
     @Nullable private java.util.function.IntFunction<com.termux.app.page.Page> mHomePageFactory;
     /** The Home pages registered in {@link #mPages}, by page id. */
@@ -175,23 +186,16 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * is registered and the current cell is the recorded front.
      */
     public void setPages(@Nullable com.termux.app.page.Pages pages) {
-        if (mPages != null && mAssistantPageId != PaneWallLayout.NO_PAGE) mPages.remove(mAssistantPageId);
+        mAssistant.unregister(mPages);
         if (mPages != null) for (Integer id : mHomePages.keySet()) mPages.remove(id);
         mHomePages.clear();
         if (mPages != null) for (Integer id : mDisplayPages.keySet()) mPages.remove(id);
         mDisplayPages.clear();
         if (mPages != null && mTerminalStopsId != NO_ID) mPages.remove(mTerminalStopsId);
         mTerminalStopsId = NO_ID;
-        mAssistantPageId = PaneWallLayout.NO_PAGE;
-        mAssistantPage = null;
         // A view built before this registry wears the old host: it goes, and the sync below
         // builds the page again on this registry's host and registers it.
-        View assistantView = mAssistantView;
-        if (assistantView != null) {
-            mAssistantView = null;
-            mWall.setPageView(PageKind.ASSISTANT, null);
-            mWall.removeView(assistantView);
-        }
+        mAssistant.detach(mAssistantStage);
         mPages = pages;
         syncHomePages();
         syncDisplayPages();
@@ -521,56 +525,55 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
+     * The frames the wall dresses and fades, in {@link #mDressed}: the Home pages' shared frame,
+     * the Display window, the Assistant's view and, with {@code withLinux}, the Linux window's
+     * view. {@link DressedPages} skips what is not built and what stands twice.
+     */
+    @NonNull
+    private Object[] dressedFrames(boolean withLinux) {
+        mDressed[0] = mWidgetsPage;
+        mDressed[1] = mDisplayWindow;
+        mDressed[2] = mAssistant.view();
+        mDressed[3] = withLinux ? mLinuxView : null;
+        return mDressed;
+    }
+
+    /**
      * Builds the Assistant page's view while the wall holds an Assistant page and binds it, and
      * drops it once the page is gone.
      */
     private void syncAssistantPage() {
         int id = assistantCellId();
         if (id == PaneWallLayout.NO_PAGE) {
-            View view = mAssistantView;
-            if (view == null) return;
-            mAssistantView = null;
-            mAssistantPage = null;
-            if (view instanceof com.termux.app.assistant.AssistantPageView) {
-                ((com.termux.app.assistant.AssistantPageView) view).destroy();
-            }
-            if (mPages != null && mAssistantPageId != PaneWallLayout.NO_PAGE) mPages.remove(mAssistantPageId);
-            mAssistantPageId = PaneWallLayout.NO_PAGE;
-            mWall.setPageView(PageKind.ASSISTANT, null);
-            mWall.removeView(view);
+            mAssistant.drop(mPages, mAssistantStage);
             return;
         }
-        if (mAssistantView == null) {
-            com.termux.app.page.Page assistant = mFacts.assistantPageHost().createPage(mWall.getContext(),
-                mPages == null ? com.termux.app.page.PageHost.NONE : mPages.host());
-            View view = assistant.view();
-            mAssistantPage = assistant;
-            mWall.addView(view);
-            mAssistantView = view;
-            mWall.setPageView(PageKind.ASSISTANT, view);
-            if (view instanceof com.termux.app.assistant.AssistantPageView) {
-                ((com.termux.app.assistant.AssistantPageView) view).applyStyle(mStyle);
-            }
+        if (!mAssistant.isBuilt()) {
+            mAssistant.build(mFacts.assistantPageHost().createPage(mWall.getContext(),
+                mPages == null ? com.termux.app.page.PageHost.NONE : mPages.host()), mAssistantStage);
+            View view = mAssistant.view();
+            if (view instanceof DressedPage) ((DressedPage) view).applyStyle(mStyle);
             if (view instanceof com.termux.app.terminal.PaneContentFrame)
                 ((com.termux.app.terminal.PaneContentFrame) view).setStatusRowPx(mStatusRowPx);
         }
         mWall.bind(PageKind.ASSISTANT, id);
-        if (mPages != null && mAssistantPage != null && mAssistantPageId != id) {
-            if (mAssistantPageId != PaneWallLayout.NO_PAGE) mPages.remove(mAssistantPageId);
-            mPages.put(id, mAssistantPage);
-            mAssistantPageId = id;
-        }
+        mAssistant.register(mPages, id);
     }
 
     /** The Assistant page's view while the wall holds the page; null otherwise. */
     @Nullable
     public View assistantView() {
-        return mAssistantView;
+        return mAssistant.view();
     }
 
     /** Go to page {@code pageId}'s cell; false when the wall has no such page. */
     public boolean goToPageId(int pageId, boolean animate) {
         return goToPage(pageId, animate);
+    }
+
+    /** Whether the wall lays an Assistant page out now: v1's stored page, or under Terl the AI page while it shows. */
+    public boolean laysOutAssistant() {
+        return assistantCellId() != PaneWallLayout.NO_PAGE;
     }
 
     /** Go to the Assistant page; false when the wall has none. */
@@ -1049,8 +1052,9 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mWall.setStatusRowPx(room);
         // A frame lent to a tiling window holds no status row.
         if (mDisplayWindow != null && mDisplayWindow.getParent() == mWall) mDisplayWindow.setStatusRowPx(room);
-        if (mAssistantView instanceof com.termux.app.terminal.PaneContentFrame)
-            ((com.termux.app.terminal.PaneContentFrame) mAssistantView).setStatusRowPx(room);
+        View assistant = mAssistant.view();
+        if (assistant instanceof com.termux.app.terminal.PaneContentFrame)
+            ((com.termux.app.terminal.PaneContentFrame) assistant).setStatusRowPx(room);
     }
 
     /**
@@ -1060,9 +1064,9 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @Nullable
     public com.termux.app.terminal.PaneContentFrame statusRowFrame(@NonNull PageKind page) {
         if (page == PageKind.DISPLAY) return mDisplayWindow;
-        if (page == PageKind.ASSISTANT
-            && mAssistantView instanceof com.termux.app.terminal.PaneContentFrame)
-            return (com.termux.app.terminal.PaneContentFrame) mAssistantView;
+        View assistant = mAssistant.view();
+        if (page == PageKind.ASSISTANT && assistant instanceof com.termux.app.terminal.PaneContentFrame)
+            return (com.termux.app.terminal.PaneContentFrame) assistant;
         return null;
     }
 
@@ -1126,11 +1130,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mStyle = style;
         // The grabber wears the rims' accent; a re-dress is where a scheme change arrives.
         mWall.refreshGrabberColor();
-        if (mWidgetsPage != null) mWidgetsPage.applyStyle(style);
-        if (mDisplayWindow != null) mDisplayWindow.applyStyle(style);
-        if (mAssistantView instanceof com.termux.app.assistant.AssistantPageView) {
-            ((com.termux.app.assistant.AssistantPageView) mAssistantView).applyStyle(style);
-        }
+        // The Linux window's view is dressed through its seam below, not here.
+        DressedPages.applyStyle(dressedFrames(false), style);
         mLinux.applyStyle(style);
     }
 
@@ -1738,10 +1739,9 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         // Each side asked only for its own page, so a terminal is never asked about a touch
         // on the Assistant page.
         boolean terminal = page == PageKind.TERMINAL && mFacts.bodySwipePagesWall(rawX, rawY);
-        boolean assistant = page == PageKind.ASSISTANT
-            && mAssistantView instanceof com.termux.app.assistant.AssistantPageView
-            && ((com.termux.app.assistant.AssistantPageView) mAssistantView)
-                .bodySwipePagesWall(rawX, rawY);
+        View assistantView = mAssistant.view();
+        boolean assistant = page == PageKind.ASSISTANT && assistantView instanceof DressedPage
+            && ((DressedPage) assistantView).bodySwipePagesWall(rawX, rawY);
         return PaneWallPolicy.bodySwipePages(page, terminal, assistant, isDisplayRunning());
     }
 
@@ -1788,14 +1788,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             ? PaneWallPolicy.outlineAlpha(offsetPx, mWall.getWidth()) : 1f;
         if (alpha != mOutlineAlpha) {
             mOutlineAlpha = alpha;
-            if (mWidgetsPage != null) mWidgetsPage.setOutlineTravelAlpha(alpha);
-            if (mDisplayWindow != null) mDisplayWindow.setOutlineTravelAlpha(alpha);
-            if (mAssistantView instanceof com.termux.app.assistant.AssistantPageView) {
-                ((com.termux.app.assistant.AssistantPageView) mAssistantView).setOutlineTravelAlpha(alpha);
-            }
-            if (mLinuxView instanceof com.termux.app.wayland.LinuxWindowPageView) {
-                ((com.termux.app.wayland.LinuxWindowPageView) mLinuxView).setOutlineTravelAlpha(alpha);
-            }
+            DressedPages.setOutlineTravelAlpha(dressedFrames(true), alpha);
         }
         // The terminal's rims are drawn in its page: while the transition fades that page they
         // go with its fade, not ahead of it (PaneWallPolicy#terminalRimAlpha).

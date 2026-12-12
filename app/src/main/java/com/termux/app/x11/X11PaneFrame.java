@@ -61,7 +61,8 @@ import com.termux.x11.LorieView;
  * plain view holding the display's last frame stands in its place, and the live surface comes
  * back beneath it at rest. The X session runs on underneath; only the view is swapped.
  */
-public final class X11PaneFrame extends PaneContentFrame implements SurfacePage {
+public final class X11PaneFrame extends PaneContentFrame
+    implements SurfacePage, com.termux.app.wall.DressedPage {
 
     /**
      * Where the empty state's guide button sends the user when the message names a missing
@@ -1653,6 +1654,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     }
 
     /** How much of the page's rim the wall's slide leaves showing; see PaneWallPolicy#outlineAlpha. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         mRim.setTravelAlpha(alpha);
     }
@@ -1699,6 +1701,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
      * Dress the page from the surface style — the same values the panes beside it read, so the
      * display window follows the Canvas surface with the rest of the wall.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         float density = getResources().getDisplayMetrics().density;

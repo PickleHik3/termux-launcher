@@ -92,19 +92,10 @@ public final class Switcher {
         /** The picked place, as a predicted landing (live window residency); null when none. */
         default void expectLanding(@Nullable Place place) {}
 
-        /** Whether the AI page is on: a page of Home, left of Home 1. */
-        default boolean aiPageOn() {
-            return false;
-        }
-
-        /** Whether the AI page is the page in front (Home's side). */
-        default boolean aiPageFront() {
-            return false;
-        }
-
-        /** Goes to the AI page. */
-        default boolean goToAiPage() {
-            return false;
+        /** The AI page: a page of Home, left of Home 1, while it shows. */
+        @NonNull
+        default com.termux.app.page.AiPageReach aiPage() {
+            return com.termux.app.page.AiPageReach.NONE;
         }
     }
 
@@ -209,10 +200,10 @@ public final class Switcher {
         room(layer, rail);
         mAnchorX = rawX - mViewAt[0];
         mAnchorY = rawY - mViewAt[1];
-        boolean ai = ThumbHome.offered(mHost.aiPageOn(), mRows.get(0).isHome());
+        boolean ai = ThumbHome.offered(mHost.aiPage().shows(), mRows.get(0).isHome());
         int frontRow = 0;
         for (int i = 0; i < mRows.size(); i++) if (mRows.get(i).front) frontRow = i;
-        boolean aiFront = ai && mRows.get(frontRow).isHome() && mHost.aiPageFront();
+        boolean aiFront = ai && mRows.get(frontRow).isHome() && mHost.aiPage().inFront();
         int places = mRows.size();
         int[] stops = new int[places];
         int[] focused = new int[places];
@@ -400,8 +391,8 @@ public final class Switcher {
         int frontRow = 0;
         for (int i = 0; i < rows.size(); i++) if (rows.get(i).front) frontRow = i;
         StackOverviewModel.Row row = rows.get(frontRow);
-        boolean ai = ThumbHome.offered(mHost.aiPageOn(), rows.get(0).isHome());
-        boolean aiFront = ai && row.isHome() && mHost.aiPageFront();
+        boolean ai = ThumbHome.offered(mHost.aiPage().shows(), rows.get(0).isHome());
+        boolean aiFront = ai && row.isHome() && mHost.aiPage().inFront();
         boolean horizontal = dir == JoystickSteps.Dir.LEFT || dir == JoystickSteps.Dir.RIGHT;
         if (horizontal && row.isHome()) {
             // Home's sideways axis is its pages (the AI page, then Home's), not its Floats.
@@ -420,7 +411,7 @@ public final class Switcher {
             tick(bar);
             String pageLabel;
             if (next == ThumbHome.AI) {
-                mHost.goToAiPage();
+                mHost.aiPage().show();
                 pageLabel = mActivity.getString(R.string.switcher_ai_page);
             } else {
                 mHost.goTo(Place.home(next));
@@ -592,7 +583,7 @@ public final class Switcher {
         if (picked.isHome()) {
             SwitcherMap.Row home = mMapRows[place];
             int page = home.pageOf(stop < 0 ? home.pillStop : stop);
-            if (page == ThumbHome.AI) mHost.goToAiPage();
+            if (page == ThumbHome.AI) mHost.aiPage().show();
             else mHost.goTo(Place.home(page));
             return;
         }

@@ -1,7 +1,6 @@
 package com.termux.app.assistant;
 
 import android.content.Context;
-import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -29,7 +28,8 @@ import com.termux.app.terminal.inappkeyboard.TypingPage;
  * colour roles from the theme. The wall owns this view; it builds it through
  * {@link AssistantPageHost}.
  */
-public class AssistantPageView extends PaneContentFrame implements Page, TypingPage {
+public class AssistantPageView extends PaneContentFrame
+    implements Page, TypingPage, com.termux.app.wall.DressedPage {
 
     private final PaneGlassBackdropView glass;
     /**
@@ -44,9 +44,6 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     private int solidColor = android.graphics.Color.TRANSPARENT;
     private boolean solidEdge;
     private float solidRadiusPx = -1f;
-    private final int[] inkLocation = new int[2];
-    private final int[] inkRootLocation = new int[2];
-    private final Rect inkRect = new Rect();
     private final int[] hitLocation = new int[2];
     private final PaneRim rim = new PaneRim();
     private final AssistantChatView chat;
@@ -57,30 +54,20 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     @Nullable private com.termux.app.assistant.face.BotDirector bot;
     private AssistantUi.Palette palette;
     @Nullable private PaneSurfaceStyle style;
-    /** The Home card look the pane holds a frame of, so it can put it down again. */
-    @Nullable private com.termux.app.chrome.LookGlassStyle heldLook;
     /**
-     * The pane's glass entry, declared through this page as a Home widget card's is through Home
-     * (ADR 0029 §1): with Live blur on the pane draws the picture the service grants. Made on the
-     * first wear; null while the host has no glass service.
+     * The pane's dress, shared with a Home widget card: the held blur frame, the glass entry
+     * (declared through this page as a card's is through Home, ADR 0029 section 1) and the solved
+     * card. Its glass door is made on the first wear; none while the host has no glass service.
      */
     @Nullable private com.termux.app.chrome.DeclaredSlabs liveSlabs;
+    private final com.termux.app.chrome.HomeCardSkin skin =
+        new com.termux.app.chrome.HomeCardSkin(this::syncLiveGlass);
     /** Whether the pane wears its glass slab now (the Look's glass, not drawn solid). */
     private boolean slabWorn;
     /** The Look's blur radius the slab asks its picture at. */
     private int liveBlurDp;
-    /** Watches battery saver, outline text and contrast while attached. */
-    @Nullable private com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemWatch
-        systemWatch;
     /** The visibility the last dress was made for ({@link #onVisibilityAggregated}). */
     private boolean shownDressed;
-    /** Whether the slab holds a glass entry. */
-    private boolean liveAsked;
-    /** The service moved the slab's kind: ask again. */
-    private final Runnable liveRedress = this::syncLiveGlass;
-    /** The card's dress, reused by every pass. */
-    private final com.termux.app.chrome.WidgetBody.Answer body =
-        new com.termux.app.chrome.WidgetBody.Answer();
 
     public AssistantPageView(@NonNull Context context) {
         this(context, PageHost.NONE);
@@ -95,6 +82,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                       @Nullable com.termux.app.assistant.face.FaceClock faceClock) {
         super(context);
         this.host = host;
+        skin.setDoorSource(() -> {
+            liveSlabs = host.glassSlabs();
+            return liveSlabs == null ? null
+                : com.termux.app.chrome.HomeCardSkin.declaredDoor(liveSlabs, "assistant");
+        });
         setClipChildren(true);
         glass = new PaneGlassBackdropView(context);
         glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -133,9 +125,9 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                     chat.bindBot(director);
                 }
                 // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
-                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) {
-                    chat.setComposing(screen == AssistantPageController.Screen.COMPOSING);
-                    chat.composer().setScreen(composerScreen(screen));
+                @Override public void setScreen(@NonNull AssistantScreen.State state) {
+                    chat.setComposing(state.composing);
+                    chat.composer().setScreen(composerScreen(state.screen));
                 }
             }, faceClock != null ? faceClock : host.frames() == null ? null
                 : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
@@ -147,7 +139,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
 
     /** The composer's dress for each of the page's screens: one to one. */
     @NonNull
-    static AssistantComposer.Screen composerScreen(@NonNull AssistantPageController.Screen screen) {
+    static AssistantComposer.Screen composerScreen(@NonNull AssistantScreen.Screen screen) {
         switch (screen) {
             case COMPOSING: return AssistantComposer.Screen.COMPOSING;
             case CONVERSATION: return AssistantComposer.Screen.CONVERSATION;
@@ -161,6 +153,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
      * again on every style change; it also reads the colour roles again, so a scheme change
      * reaches the chat.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         this.style = style;
         shownDressed = isShown();
@@ -168,8 +161,8 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks asks =
             com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.SystemAsks.current(getContext());
         // Held and declared only while the page is shown: the wall keeps off-screen pages attached.
-        holdLook(isAttachedToWindow() && isShown()
-            && com.termux.app.chrome.HomeCardDress.holdsFrame(asks) ? look : null);
+        skin.holdFrame(com.termux.app.chrome.HomeCardSkin.frameWanted(isAttachedToWindow(),
+            isShown(), asks) ? look : null);
         float density = getResources().getDisplayMetrics().density;
         float radiusPx = look == null ? 24f * density : PaneGlass.radiusPx(look, density);
         boolean slab = look != null && com.termux.app.chrome.HomeCardDress.glassWorn(look,
@@ -205,27 +198,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
 
     /** {@code attached} is false from onDetachedFromWindow, where the view still reads attached. */
     private void syncLiveGlass(boolean attached) {
-        boolean want = attached && isShown() && glass.getVisibility() == VISIBLE
-            && com.termux.app.launcher.widget.builtin.WidgetLiveGlass.wants(
-                android.os.Build.VERSION.SDK_INT, slabWorn);
-        if (want && liveSlabs == null) liveSlabs = host.glassSlabs();
-        if (want && liveSlabs != null) {
-            liveAsked = true;
-            glass.setLivePicture(liveSlabs.wear("assistant",
-                com.termux.app.glass.GlassEntry.PRIORITY_WIDGET, glass, liveBlurDp, liveRedress));
-        } else if (liveAsked || glass.livePicture() != null) {
-            liveAsked = false;
-            glass.setLivePicture(null);
-            if (liveSlabs != null) liveSlabs.drop(glass);
-        }
-    }
-
-    /** Holds the Home card look's blur frame while the pane may wear it; null puts it down. */
-    private void holdLook(@Nullable com.termux.app.chrome.LookGlassStyle look) {
-        if (heldLook == look) return;
-        if (heldLook != null) heldLook.setPaneWorn(false);
-        heldLook = look;
-        if (look != null) look.setPaneWorn(true);
+        skin.syncLive(glass, slabWorn, attached && isShown(), liveBlurDp);
     }
 
     /**
@@ -262,25 +235,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         int card = com.termux.app.chrome.HomeCardDress.card(getContext(), dark);
         // On the solid card the bubbles must read apart from it; the dress below rebinds on change.
         AssistantInk.apart(dressed, card);
-        int fill = slab ? com.termux.app.chrome.WidgetBody.lift(card, look.paneGlassTintColor())
-            : android.graphics.Color.TRANSPARENT;
-        boolean edge = false;
-        if (!slab || look == null) glass.setEvenOut(null);
-        if (look != null && getWidth() > 0 && getHeight() > 0) {
-            com.termux.app.chrome.GlassAnchor.layoutOriginOnScreen(this, inkLocation, inkRootLocation);
-            inkRect.set(inkLocation[0], inkLocation[1], inkLocation[0] + getWidth(),
-                inkLocation[1] + getHeight());
-            com.termux.app.chrome.HomeCardDress.solve(getContext(), look, inkRect, slab, dark,
-                slab ? look.paneGlassTintColor() : android.graphics.Color.TRANSPARENT,
-                dressed.onSurfaceVariant, dressed.primary, body);
-            if (slab) {
-                fill = body.fill;
-                glass.setEvenOut(body.evenOut);
-            } else {
-                edge = com.termux.app.chrome.HomeCardDress.edgeRimWanted(card,
-                    look.widgetWallpaper(inkRect));
-            }
-        }
+        skin.solve(this, look, glass, slab, card,
+            look == null ? android.graphics.Color.TRANSPARENT : look.paneGlassTintColor(),
+            dressed.onSurfaceVariant, dressed.primary);
+        int fill = skin.fill();
+        boolean edge = skin.edgeRim();
         // The solid card is the pane's own background; on glass the veil carries the fill.
         int solid = slab ? android.graphics.Color.TRANSPARENT : card;
         if (solid != solidColor || edge != solidEdge || radiusPx != solidRadiusPx) {
@@ -315,6 +274,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
      * the wall: anywhere on the page but over a view that scrolls sideways itself (a code block,
      * the recent chats rail), which keeps it.
      */
+    @Override
     public boolean bodySwipePagesWall(float rawX, float rawY) {
         return !scrollsSideways(this, rawX, rawY);
     }
@@ -337,6 +297,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     }
 
     /** How much of the page's rim the wall's slide leaves showing. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         rim.setTravelAlpha(alpha);
     }
@@ -422,15 +383,6 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
         return fieldKeys;
     }
 
-    /**
-     * The face's director, for the control bar's mark: it keeps running for the bar while the page
-     * is away during a request, and is released with {@link #destroy()}.
-     */
-    @NonNull
-    public com.termux.app.assistant.face.FaceDirector faceDirector() {
-        return controller.faceDirector();
-    }
-
     @NonNull AssistantChatView chatForTest() {
         return chat;
     }
@@ -442,6 +394,11 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     /** The wall is dropping this page for good: the face lets go of its clock and listeners. */
     public void destroy() {
         controller.releaseFace();
+    }
+
+    @Override
+    public void release() {
+        destroy();
     }
 
     @NonNull @Override public PageKind kind() { return PageKind.ASSISTANT; }
@@ -499,11 +456,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         // Battery saver, outline text and high contrast re-dress the pane as they do Home's cards.
-        if (systemWatch == null) {
-            systemWatch = new com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass
-                .SystemWatch(getContext(), () -> applyStyle(style));
-        }
-        systemWatch.start();
+        skin.watchSystem(getContext(), () -> applyStyle(style));
         // A dress may have come before there was a window to read the theme from.
         applyStyle(style);
     }
@@ -512,10 +465,10 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         rim.cancel();
-        if (systemWatch != null) systemWatch.stop();
-        holdLook(null);
-        // Detached: the slab gives its entry back; the next attach dresses it again.
-        syncLiveGlass(false);
+        skin.unwatchSystem();
+        // Detached: the frame is put down and the slab gives its entry back; the next attach
+        // dresses it again.
+        skin.release(glass);
         if (bot != null) bot.setActive(false);
         controller.onHidden();
     }

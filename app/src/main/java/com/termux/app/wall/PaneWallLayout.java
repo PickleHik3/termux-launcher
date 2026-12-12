@@ -4232,17 +4232,15 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * How far the AI page starts below the wall's top so it clears the top status bar, which
-     * stands over it as over Home (ControlBarPlacement.homeTopInsetPx with no inset of its own).
-     * 0 while status is not on top.
+     * Whether the AI page starts where Home 1 does ({@link #mHomeTopInsetPx}): under Terl, where
+     * it is a page of Home under the same top row. Off, it starts at the Terminal's inset.
      */
-    private int mAssistantBarClearPx;
+    private boolean mAiPageFollowsHomeTop;
 
-    /** See {@link #mAssistantBarClearPx}. Compares first: a layout only on a change. */
-    public void setAssistantBarClearPx(int px) {
-        int inset = Math.max(0, px);
-        if (inset == mAssistantBarClearPx) return;
-        mAssistantBarClearPx = inset;
+    /** See {@link #mAiPageFollowsHomeTop}. Compares first: a layout only on a change. */
+    public void setAiPageFollowsHomeTop(boolean follows) {
+        if (follows == mAiPageFollowsHomeTop) return;
+        mAiPageFollowsHomeTop = follows;
         requestLayout();
     }
 
@@ -4329,7 +4327,7 @@ public final class PaneWallLayout extends ViewGroup
     /** Where {@code child} starts below the wall's top, beyond its frame (PageTopInsets). */
     private int pageTopInsetPx(@NonNull View child) {
         return PageTopInset.pageTopInsetPx(pageKindOf(child), mTerminalTopInsetPx,
-            mHomeTopInsetPx, mAssistantBarClearPx);
+            mHomeTopInsetPx, mAiPageFollowsHomeTop);
     }
 
     /** The page {@code child} is registered as, or null for a view that is no page. */

@@ -12,8 +12,8 @@ import com.termux.app.window.FrameStep;
 /**
  * {@link FaceClock} on the window's frame pipeline: frames run as its {@link
  * FrameStep#ASSISTANT_FACE} step (no frame hook of its own), delayed tasks on the main looper.
- * Two frame slots, filled in post order: the bar's {@link FaceDirector} and the page's {@link
- * BotDirector} share the one step, which runs every pending slot. Build it on the UI thread with
+ * Two frame slots, filled in post order, share the one step, which runs every pending slot; the
+ * page's {@link BotDirector} is the one client today. Build it on the UI thread with
  * the activity's pipeline.
  */
 public final class PipelineFaceClock implements FaceClock {

@@ -1,7 +1,7 @@
 package com.termux.app.assistant.face;
 
 /**
- * Time and scheduling for {@link FaceDirector}. The app uses {@link PipelineFaceClock}; tests drive
+ * Time and scheduling for {@link BotDirector}. The app uses {@link PipelineFaceClock}; tests drive
  * a fake one. A runnable is either a frame task (at most one, runs on the next display frame) or
  * a delayed task; {@link #cancel} removes either.
  */

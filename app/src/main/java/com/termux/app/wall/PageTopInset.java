@@ -16,28 +16,19 @@ public final class PageTopInset {
      */
     public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
                                      int homeTopInsetPx) {
-        return pageTopInsetPx(page, terminalTopInsetPx, homeTopInsetPx, 0);
+        return pageTopInsetPx(page, terminalTopInsetPx, homeTopInsetPx, false);
     }
 
     /**
-     * As {@link #pageTopInsetPx(PageKind, int, int)}, with the AI page also clearing the top
-     * status bar ({@code assistantBarClearPx}, the clearance Home's inset holds: the AI page
-     * stands left of Home 1 under the same bar): the Terminal's inset or the bar's, the larger.
+     * As {@link #pageTopInsetPx(PageKind, int, int)}, with the AI page starting where Home 1 does
+     * while it follows Home ({@code aiPageFollowsHome}: under Terl, where it is a page of Home left
+     * of Home 1, under the same top row); with Terl off v1's Assistant page is a Workspace page
+     * (ADR 0025) and starts at the Terminal's inset.
      */
     public static int pageTopInsetPx(@Nullable PageKind page, int terminalTopInsetPx,
-                                     int homeTopInsetPx, int assistantBarClearPx) {
-        if (page == PageKind.HOME) return Math.max(0, homeTopInsetPx);
-        if (page == PageKind.ASSISTANT)
-            return Math.max(Math.max(0, terminalTopInsetPx), Math.max(0, assistantBarClearPx));
+                                     int homeTopInsetPx, boolean aiPageFollowsHome) {
+        if (page == PageKind.HOME || (page == PageKind.ASSISTANT && aiPageFollowsHome))
+            return Math.max(0, homeTopInsetPx);
         return Math.max(0, terminalTopInsetPx);
-    }
-
-    /**
-     * The top status bar's clearance the AI page keeps: {@code barClearPx} only while Terl's
-     * control bar is installed ({@code barInstalled}); a saved Top place with Terl off leaves the
-     * legacy Assistant page at the Terminal's inset.
-     */
-    public static int assistantBarClearPx(boolean barInstalled, int barClearPx) {
-        return barInstalled ? Math.max(0, barClearPx) : 0;
     }
 }

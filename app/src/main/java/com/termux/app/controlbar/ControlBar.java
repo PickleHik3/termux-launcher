@@ -415,21 +415,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return out;
     }
 
-    /**
-     * The AI page left of Home 1 (ADR 0043), as Home's pages pill shows it: the Assistant mark
-     * before 1 while it is on, lit while it is in front (#485).
-     */
-    public interface AiPage {
-        /** Whether the AI page is on. */
-        boolean on();
-
-        /** Whether the AI page is the page in front. */
-        boolean front();
-
-        /** Goes to the AI page. */
-        void show();
-    }
-
     /** What the bar needs from the activity; at most a handful of methods. */
     public interface Host {
         /** How many Home pages there are. */
@@ -571,12 +556,15 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Nullable private NameAsker mNameAsker;
 
-    /** The AI page Home's pages pill reads; null for none. The next front change shows it. */
-    public void setAiPage(@Nullable AiPage aiPage) {
+    /**
+     * The AI page left of Home 1 (ADR 0043) as Home's pages pill shows it: the Assistant mark
+     * before 1 while it shows, lit while it is in front (#485). The next front change shows it.
+     */
+    public void setAiPage(@NonNull com.termux.app.page.AiPageReach aiPage) {
         mAiPage = aiPage;
     }
 
-    @Nullable private AiPage mAiPage;
+    @NonNull private com.termux.app.page.AiPageReach mAiPage = com.termux.app.page.AiPageReach.NONE;
 
     /** How many marks the bar shows now. */
     public int markCount() {
@@ -2342,9 +2330,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Home as it stands, in front or not: its pages and the page in front. */
     @NonNull
     private ControlBarFront homeFront() {
-        AiPage aiPage = mAiPage;
-        boolean ai = aiPage != null && aiPage.on();
-        return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai, ai && aiPage.front());
+        boolean ai = mAiPage.shows();
+        return ControlBarFront.home(mHost.homePageCount(), mHost.homePageInFront(), ai, ai && mAiPage.inFront());
     }
 
     // ---- what a touch on the view asks -----------------------------------------------------------
@@ -2368,7 +2355,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         long target = rows.marks.get(index).target;
         if (rows.home) {
             if (rows.marks.get(index).isAssistant()) {
-                if (mAiPage != null) mAiPage.show();
+                mAiPage.show();
             } else {
                 mHost.showHomePage((int) target);
             }

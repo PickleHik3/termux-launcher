@@ -35,7 +35,8 @@ import com.termux.app.x11.DisplayScaleRailView;
  * corner tab), and Scale brings out the scale rail here ({@link #showRail}). The wall stands it in the Terminal page's place while a Linux window is in front of the row
  * (#392); {@link LinuxWindowsController} fills its window slot.
  */
-public final class LinuxWindowPageView extends PaneContentFrame implements Page, TypingPage {
+public final class LinuxWindowPageView extends PaneContentFrame
+    implements Page, TypingPage, com.termux.app.wall.DressedPage {
 
     /** What the page asks of the controller. */
     public interface Host extends DisplayScaleRail.Host {
@@ -292,6 +293,7 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
     }
 
     /** Dress the page from the surface style; run again on every style change. */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         this.style = style;
         if (bare) {
@@ -351,6 +353,7 @@ public final class LinuxWindowPageView extends PaneContentFrame implements Page,
     }
 
     /** How much of the page's rim the wall's slide leaves showing. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         rim.setTravelAlpha(alpha);
     }

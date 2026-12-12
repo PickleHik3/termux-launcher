@@ -51,7 +51,7 @@ import com.termux.view.HoldTiming;
  * rim is touchable to its last pixel.
  */
 public final class WidgetPaneFrame extends PaneContentFrame
-    implements com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource {
+    implements com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource, DressedPage {
 
     /**
      * The built-in widgets live on this page, fed the Look's glass and Corners
@@ -853,6 +853,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
      * Dress the page. Idempotent and cheap, so it can run on every surface-editor slider tick and
      * on every frost refresh, exactly as the panes' own pass does.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         if (!mWidgetsOnGlassWatched) readWidgetsOnGlass();
@@ -925,6 +926,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     }
 
     /** How much of the page's rim the wall's slide leaves showing; see PaneWallPolicy#outlineAlpha. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         mRim.setTravelAlpha(alpha);
     }

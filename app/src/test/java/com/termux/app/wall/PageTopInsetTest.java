@@ -22,25 +22,23 @@ public class PageTopInsetTest {
         assertEquals(0, PageTopInset.pageTopInsetPx(HOME, 0, -5));
     }
 
+    /** Under Terl the AI page is a page of Home: it starts where Home 1 does, for every inset. */
     @Test
-    public void theAiPageClearsTheTopStatusBarAndKeepsTheTerminalsInset() {
-        PageKind ai = PageKind.ASSISTANT;
-        assertEquals("under the top bar the AI page starts at its band", BAR,
-            PageTopInset.pageTopInsetPx(ai, 0, 0, BAR));
-        assertEquals("never above the Terminal's inset", BAR,
-            PageTopInset.pageTopInsetPx(ai, BAR, 0, 30));
-        assertEquals("with status not on top it is as before", 0,
-            PageTopInset.pageTopInsetPx(ai, 0, 0, 0));
-        assertEquals("a window page ignores the bar's clearance", 0,
-            PageTopInset.pageTopInsetPx(WINDOW, 0, 0, BAR));
-        assertEquals(0, PageTopInset.pageTopInsetPx(ai, 0, 0, -5));
+    public void underTerlTheAiPageStartsWhereHomeDoes() {
+        int[][] insets = { {0, 0}, {BAR, 0}, {0, BAR}, {BAR, 30}, {30, BAR}, {-5, -5} };
+        for (int[] in : insets) {
+            assertEquals("terminal " + in[0] + ", home " + in[1],
+                PageTopInset.pageTopInsetPx(HOME, in[0], in[1], true),
+                PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, in[0], in[1], true));
+        }
     }
 
+    /** With Terl off v1's Assistant page is a Workspace page (ADR 0025): the Terminal's inset. */
     @Test
-    public void aSavedTopPlaceWithTerlOffLeavesTheAiPageAtTheTerminalsInset() {
-        int clear = PageTopInset.assistantBarClearPx(false, BAR);
-        assertEquals(0, clear);
-        assertEquals(0, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, 0, 0, clear));
-        assertEquals(BAR, PageTopInset.assistantBarClearPx(true, BAR));
+    public void withTerlOffTheAssistantPageStartsWhereTheTerminalDoes() {
+        assertEquals(BAR, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, BAR, 0, false));
+        assertEquals(0, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, 0, BAR, false));
+        assertEquals("a window page never follows Home", BAR,
+            PageTopInset.pageTopInsetPx(WINDOW, BAR, 0, true));
     }
 }

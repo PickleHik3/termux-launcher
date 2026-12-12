@@ -121,10 +121,10 @@ public class ControlBarTest {
     /** #485: the Assistant mark before Home 1 goes to the AI page; the numbers to their pages. */
     @Test public void theAssistantMarkGoesToTheAiPage() {
         front = Place.home(0);
-        bar.setAiPage(new ControlBar.AiPage() {
-            @Override public boolean on() { return true; }
-            @Override public boolean front() { return false; }
-            @Override public void show() { calls.add("ai"); }
+        bar.setAiPage(new com.termux.app.page.AiPageReach() {
+            @Override public boolean shows() { return true; }
+            @Override public boolean inFront() { return false; }
+            @Override public boolean show() { calls.add("ai"); return true; }
         });
         bar.onFrontChanged();
         bar.onMark(0);

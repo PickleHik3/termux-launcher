@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.assistant.face.FaceDirectorTest.FakeClock;
 import com.termux.app.assistant.mood.MoodChemicals;
 import com.termux.app.assistant.mood.MoodEngine;
 import com.termux.app.assistant.mood.MoodProjection;

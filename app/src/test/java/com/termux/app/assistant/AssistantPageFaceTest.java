@@ -1,7 +1,6 @@
 package com.termux.app.assistant;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -12,9 +11,6 @@ import android.view.ViewGroup;
 import com.termux.app.assistant.AssistantModelStatus.Kind;
 import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
-import com.termux.app.assistant.face.FaceDirector;
-import com.termux.app.assistant.face.FaceState;
-import com.termux.app.assistant.face.FaceStateMapper.RequestPhase;
 import com.termux.app.page.PageHost;
 
 import org.junit.Test;
@@ -28,8 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The page's bot and the bar's mark: the bot draws nothing while inactive or at rest, the bar's director
- * follows what the assistant does and is never active.
+ * The page's bot: it draws nothing while inactive or at rest, and sleeps without a model that can answer.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -74,7 +69,6 @@ public class AssistantPageFaceTest {
         drain(clock);
         assertTrue("no frame while the page is away", clock.frames.isEmpty());
         assertTrue("no idle timer while the page is away", clock.delayed.isEmpty());
-        assertNotNull(view.faceDirector());
     }
 
     @Test public void theBotDrawsNothingWhileInactiveAndCancelsEverythingOnGoingInactive() {
@@ -100,38 +94,45 @@ public class AssistantPageFaceTest {
         assertTrue("parked at rest: no frame pending", clock.frames.isEmpty());
     }
 
-    @Test public void theBarsDirectorFollowsTheModelAndIsNeverMadeActive() {
-        AssistantPageView view = page();
-        AssistantPageController c = view.controllerForTest();
-        // Hidden, the page's bot posts nothing, so any frame here would be the bar's director's.
-        view.setVisibility(View.GONE);
-        c.applyFace(Kind.READY, false, RequestPhase.NONE);
-        assertEquals(FaceState.READY, view.faceDirector().state());
-        assertTrue("the bar's director was never made active", clock.frames.isEmpty());
+    @Test public void theBotSleepsWithoutAModelThatCanAnswer() {
+        assertFalse("no state yet keeps it as it was", AssistantPageController.botAsleep(null));
+        assertTrue("no model sleeps", AssistantPageController.botAsleep(Kind.NONE));
+        assertTrue(AssistantPageController.botAsleep(Kind.NOT_DOWNLOADED));
+        assertTrue(AssistantPageController.botAsleep(Kind.DOWNLOADING));
+        assertTrue("on the phone but not loaded sleeps", AssistantPageController.botAsleep(Kind.DOWNLOADED));
+        assertFalse("loading wakes", AssistantPageController.botAsleep(Kind.LOADING));
+        assertFalse(AssistantPageController.botAsleep(Kind.READY));
+        assertTrue("an online model sleeps, as the Dot face had it", AssistantPageController.botAsleep(Kind.REMOTE_READY));
+        assertTrue("an online model not set up sleeps", AssistantPageController.botAsleep(Kind.REMOTE_NOT_SET_UP));
     }
 
-    @Test public void theStateFollowsWhatTheAssistantDoes() {
+    private static AssistantModelStatus.Snapshot model(Kind kind) {
+        AssistantModelStatus.Entry entry = new AssistantModelStatus.Entry(
+            AssistantModelStatus.MODEL_E2B, new AssistantModelStatus.State(kind, -1));
+        return new AssistantModelStatus.Snapshot(entry, entry, entry);
+    }
+
+    @Test public void awayThePageWatchesTheModelOnlyForAHeldQuestionWhoseModelIsOnItsWay() {
+        assertTrue(AssistantPageController.watchesModelAway(true, model(Kind.DOWNLOADING)));
+        assertTrue(AssistantPageController.watchesModelAway(true, model(Kind.LOADING)));
+        assertFalse("nothing held", AssistantPageController.watchesModelAway(false, model(Kind.DOWNLOADING)));
+        assertFalse("no state yet", AssistantPageController.watchesModelAway(true, null));
+        for (Kind waitsForTheUser : new Kind[] {Kind.NONE, Kind.NOT_DOWNLOADED, Kind.REMOTE_NOT_SET_UP}) {
+            assertFalse(waitsForTheUser.name(), AssistantPageController.watchesModelAway(true, model(waitsForTheUser)));
+        }
+    }
+
+    @Test public void aPageLetGoStopsWatchingTheModel() {
         AssistantPageView view = page();
-        AssistantPageController c = view.controllerForTest();
-        FaceDirector d = view.faceDirector();
-        c.applyFace(null, false, RequestPhase.NONE);
-        assertEquals("no model sleeps", FaceState.ASLEEP, d.state());
-        c.applyFace(Kind.NONE, false, RequestPhase.NONE);
-        assertEquals(FaceState.ASLEEP, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.NONE);
-        assertEquals(FaceState.READY, d.state());
-        c.applyFace(Kind.READY, true, RequestPhase.NONE);
-        assertEquals("dictating listens", FaceState.LISTENING, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.NONE);
-        assertEquals("done or cancel returns", FaceState.READY, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.WAITING);
-        assertEquals("waiting thinks", FaceState.THINKING, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.STREAMING);
-        assertEquals("streaming is not a page loop", FaceState.READY, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.FINISHED);
-        assertEquals(FaceState.READY, d.state());
-        c.applyFace(Kind.READY, false, RequestPhase.ERROR);
-        assertEquals(FaceState.READY, d.state());
+        AssistantPageController controller = view.controllerForTest();
+        AssistantModelStatus status = AssistantModelStatus.getInstance(view.getContext().getApplicationContext());
+        controller.onShown();
+        assertTrue(status.isObserving(controller));
+        controller.onHidden();
+        assertFalse("nothing held: away, the page stops watching", status.isObserving(controller));
+        controller.onShown();
+        view.destroy();
+        assertFalse("a dropped page stops watching", status.isObserving(controller));
     }
 
     private static boolean hasText(View v, String text) {
