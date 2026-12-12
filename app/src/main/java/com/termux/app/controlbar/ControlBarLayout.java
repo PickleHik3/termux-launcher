@@ -210,6 +210,8 @@ public final class ControlBarLayout {
         mWorkspaces = workspaces;
         mLauncher = launcher;
         mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
+        // A minimised Float's pill came: it stands where the bar is now.
+        mBar.setPillsListener(this::ridePills);
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
@@ -427,6 +429,33 @@ public final class ControlBarLayout {
         if (room == mFoldRowPx) return;
         mFoldRowPx = room;
         syncWorkspaces(mBar.form());
+        ridePills();
+    }
+
+    /**
+     * The minimised panes' pills ({@link MinimisedPills}): a band along the host's bottom, as wide
+     * as the host; the ride lifts it above the bar by its translation ({@link #ridePills}).
+     */
+    @NonNull
+    public RelativeLayout.LayoutParams pillsParams() {
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, px(MinimisedPills.BAND_DP));
+        params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        return params;
+    }
+
+    /**
+     * Stands the pills above the bar's drawn top on this frame, and above the folded tabs' row
+     * when one floats there; beside a rail, above the stack the rail stands on.
+     */
+    private void ridePills() {
+        boolean rail = mBar.form().isRail();
+        float density = mHost.getResources().getDisplayMetrics().density;
+        // Riding the keyboard, the outline as drawn, as a wall page's foot reads it: Home's top row
+        // folds away over the reveal and the pills come down with it, not a row at once. Otherwise
+        // the room the bar is laid out for: its own morphs (the palette closing) report no frames.
+        int top = ridingKeyboard() ? Math.round(drawnOutlineTopAbovePx()) : drawnTopAbovePx();
+        mBar.ridePills(MinimisedPills.bottomAbovePx(top, rail ? 0 : mFoldRowPx, density));
     }
 
     /** The pills' view: a row as wide as the bar's room above it, a column beside a rail ({@link #syncFoldRowAnchor}). */
@@ -589,6 +618,7 @@ public final class ControlBarLayout {
         syncHandle();
         syncKeyboardPeek();
         ridePeek(mStackTranslationPx);
+        ridePills();
         int inset = 0;
         // The rail is as wide as its columns: the same number apply() sized it by.
         if (form.isRail()) inset = Math.max(params.leftMargin, params.rightMargin) + thicknessPx(form);
@@ -625,6 +655,7 @@ public final class ControlBarLayout {
             mBar.fold(foldAt(restTranslationPx()));
             rideSheet(restTranslationPx());
             ridePeek(translationPx);
+            ridePills();
             return;
         }
         int gap = marginPx();
@@ -656,6 +687,7 @@ public final class ControlBarLayout {
         mBar.fold(foldAt(drawn));
         rideSheet(drawn);
         int top = drawnTopAbovePx();
+        ridePills();
         // The outline's top moves with the fold as well as the ride: a page ending on it hears both.
         int outlineTop = Math.round(drawnOutlineTopAbovePx());
         if (top != mToldTopAbovePx || outlineTop != mToldOutlineTopAbovePx) {
@@ -748,6 +780,22 @@ public final class ControlBarLayout {
         int bottom = settledBottomPx(marginPx());
         ControlBarForm form = mBar.form();
         return form.isRail() ? bottom : bottom + roomPx(form);
+    }
+
+    /** Whether the bar stands as a rail on a side. */
+    public boolean isRail() {
+        return mBar.form().isRail();
+    }
+
+    /**
+     * Where the bar's top stands at the stack's rest, in the window, px ({@link #topAbovePx}): the
+     * palette's growth and a morph under way not counted. What stands clear of the bar (Overview's
+     * sheet) reads this, not the bar's bounds, which hold the palette while it is open or closing.
+     */
+    public int restTopInWindowPx() {
+        int[] at = new int[2];
+        mHost.getLocationInWindow(at);
+        return at[1] + hostBottom() - topAbovePx();
     }
 
     /**

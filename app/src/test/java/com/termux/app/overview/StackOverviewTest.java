@@ -169,7 +169,15 @@ public class StackOverviewTest {
         mBar = new View(activity);
         mPages.addView(mBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, BAR_PX,
             android.view.Gravity.BOTTOM));
-        overview.keepBar(mBar);
+        overview.keepBar(mBar, new StackOverview.BarRest() {
+            @Override public boolean rail() { return mBarRail; }
+            @Override public int topInWindowPx() {
+                if (mBarRestTop >= 0) return mBarRestTop;
+                int[] at = new int[2];
+                mBar.getLocationInWindow(at);
+                return at[1];
+            }
+        });
         // The bar stands laid out before anything opens, as it does under the launcher.
         idle();
     }
@@ -210,6 +218,56 @@ public class StackOverviewTest {
             at[1] + sheet.getHeight() <= bar[1]);
     }
 
+    /** The bar's top at rest the launcher reports, in the window; -1 for where the bar view stands. */
+    private int mBarRestTop = -1;
+    /** Whether the launcher reports the bar as a rail. */
+    private boolean mBarRail;
+
+    private int sheetBottom() {
+        View screen = mSheets.getChildAt(0);
+        View sheet = ((ViewGroup) screen).getChildAt(0);
+        int[] at = new int[2];
+        sheet.getLocationInWindow(at);
+        return at[1] + sheet.getHeight();
+    }
+
+    @Test public void fromThePaletteTheSheetStandsOnTheBarsRestNotItsPaletteBounds() {
+        // The palette closing as Overview opens: the bar's bounds still hold the palette, most of
+        // the screen tall, and the sheet stood above them as an empty sliver.
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        ViewGroup.LayoutParams params = mBar.getLayoutParams();
+        params.height = mPages.getHeight() * 3 / 4;
+        mBar.setLayoutParams(params);
+        idle();
+
+        mController.open();
+        idle();
+
+        int bottom = sheetBottom();
+        assertTrue("the sheet reaches down to the bar's rest: " + bottom + " vs " + mBarRestTop,
+            bottom > mPages.getHeight() / 2 && bottom <= mBarRestTop);
+        View sheet = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(0);
+        assertTrue("a row, not a rail: the sheet keeps its width", sheet.getWidth() > mPages.getWidth() / 2);
+    }
+
+    @Test public void theSheetFollowsTheBarsRestWhenTheBarMoves() {
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1] - 200;
+        mController.open();
+        idle();
+        assertTrue(sheetBottom() <= bar[1] - 200);
+
+        mBarRestTop = bar[1];
+        mStackOverview.barMoved();
+        idle();
+
+        assertTrue("the sheet came down with the bar", sheetBottom() > bar[1] - 200);
+        assertTrue(sheetBottom() <= bar[1]);
+    }
+
     @Test public void overviewWritesNoAlphaTheDesktopsFadeOwns() {
         // Review of round 2 (ADR 0028, one writer): opening Overview mid-fade captured the
         // desktop's alpha and closing it put that back over the fade's own.
@@ -227,6 +285,7 @@ public class StackOverviewTest {
         // Review of round 2: in landscape the bar is a rail at a side; the sheet stood over it.
         mBar.setLayoutParams(new FrameLayout.LayoutParams(BAR_PX, ViewGroup.LayoutParams.MATCH_PARENT,
             android.view.Gravity.END));
+        mBarRail = true;
         idle();
         mController.open();
         idle();

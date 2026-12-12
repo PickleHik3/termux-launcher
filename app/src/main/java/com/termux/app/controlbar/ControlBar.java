@@ -69,6 +69,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return java.util.Collections.emptyList();
         }
 
+        /** The minimised panes of the place in front, Home's page shown included: each waits as a pill. */
+        @NonNull default List<TilingPane> frontMinimised() {
+            return java.util.Collections.emptyList();
+        }
+
+        /** The colour pane {@code paneId} wears, its titlebar pill's ({@link com.termux.app.tiling.PaneHues}). */
+        default int hueColour(long paneId) {
+            return 0;
+        }
+
         /**
          * Names the window of the Workspace in front that holds pane {@code pane},
          * blank to clear; false when no window holds it any more.
@@ -325,6 +335,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Nullable @Override public String frontName() { return desktop.frontName(); }
             @Override public int displayLevel() { return desktop.displayPlaceNumber(); }
             @NonNull @Override public List<com.termux.app.tiling.Windows.Shape> frontWindows() { return desktop.frontWindows(); }
+            @NonNull @Override public List<TilingPane> frontMinimised() { return desktop.frontMinimised(); }
+            @Override public int hueColour(long paneId) { return desktop.hueColour(paneId); }
             @Override public boolean renameFrontWindow(long pane, @Nullable String name) { return desktop.renameFrontWindow(pane, name); }
             @Override public boolean closeFrontWindow(long pane) { return desktop.closeFrontWindow(pane); }
             @NonNull @Override public com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
@@ -602,6 +614,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
     private boolean mRaised;
     @NonNull private final FullScreenHandleView mHandle;
+    /** The minimised panes' pills above the bar ({@link MinimisedPills}), added to the pages host. */
+    @NonNull private final MinimisedPillsView mPills;
+    /** Runs when the pills came or went: the row takes its place over the bar. */
+    @Nullable private Runnable mPillsListener;
     /** The keyboard's peek card (spec "The tiling wall"): on a Workspace with the keyboard down. */
     @NonNull private final KeyboardPeekView mKeyboardPeek;
     /** Whether the keyboard's handle stands here: a Workspace under a bar that rides the keyboard. */
@@ -683,6 +699,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.dockWeather.keep(DockWeather.NONE);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
         mHandle = new FullScreenHandleView(context, this::onHandleRaise);
+        // A pill brings its pane back: focusing a minimised pane shows it, on Home's page too.
+        mPills = new MinimisedPillsView(context, mDesktop::focusPane);
         mKeyboardPeek = new KeyboardPeekView(context, new KeyboardHandle.Listener() {
             @Override public void onSwiped(@NonNull KeyboardHandle.Swipe swipe) {
                 mHost.keyboardHandle().onSwiped(swipe);
@@ -738,6 +756,56 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull
     public View handleView() {
         return mHandle;
+    }
+
+    /** The minimised panes' pills, added to the pages host along its bottom; the bar's ride moves them. */
+    @NonNull
+    public View pillsView() {
+        return mPills;
+    }
+
+    /** Whether a minimised pane's pill is waiting above the bar. */
+    public boolean pillsShown() {
+        return mPills.hasPills();
+    }
+
+    /** Runs when {@link #pillsShown} changed. */
+    public void setPillsListener(@Nullable Runnable listener) {
+        mPillsListener = listener;
+    }
+
+    /**
+     * Stands the pills' band with its bottom {@code bottomAbovePx} above the host's bottom
+     * ({@link MinimisedPills#bottomAbovePx}): a translation, written only when it changed.
+     */
+    public void ridePills(float bottomAbovePx) {
+        float ty = -bottomAbovePx;
+        if (mPills.getTranslationY() != ty) mPills.setTranslationY(ty);
+    }
+
+    /** The pills hide with the Dock under the drawer's sheet, and under the palette standing on it. */
+    private void syncPillsHidden() {
+        mPills.setHidden(mUnderSheet || mView.paletteOpen());
+    }
+
+    /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
+    private void syncPills(@NonNull ControlBarFront front) {
+        List<TilingPane> minimised = !mFull.fullScreen() && MinimisedPills.shownFor(front)
+            ? mDesktop.frontMinimised() : java.util.Collections.<TilingPane>emptyList();
+        long[] ids = new long[minimised.size()];
+        int[] colours = new int[ids.length];
+        String[] names = new String[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            TilingPane pane = minimised.get(i);
+            ids[i] = pane.id();
+            colours[i] = mDesktop.hueColour(ids[i]);
+            String name = pane.name();
+            names[i] = name == null || name.trim().isEmpty()
+                ? mView.getContext().getString(R.string.minimised_pill_unnamed) : name;
+        }
+        boolean before = mPills.hasPills();
+        mPills.setPills(ids, colours, names);
+        if (before != mPills.hasPills() && mPillsListener != null) mPillsListener.run();
     }
 
     /** The folded tabs' floating pills (the row-form bar's), added to the pages host above the bar. */
@@ -999,6 +1067,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
+            syncPillsHidden();
             mFeed.litTool.refresh();
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
@@ -2071,6 +2140,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int visibility = mFull.barShown() || mRaised
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
+        syncPillsHidden();
         syncStatusOnScreen();
         syncAzRow();
         // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
@@ -2106,6 +2176,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mTrackpadSeen = mDesktop.isTrackpadOn();
         mFeed.litTool.refresh();
         ControlBarFront front = front();
+        syncPills(front);
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
         // Full screen: the pane's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);

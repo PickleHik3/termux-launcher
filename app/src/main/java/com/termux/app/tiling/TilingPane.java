@@ -21,6 +21,13 @@ public final class TilingPane {
     boolean maximised;
     @Nullable FloatGeometry.Box floatBox;
     boolean fullScreen;
+    /** Its own colour ({@link PaneHues}), chosen once and kept with it; -1 until it is first asked. */
+    int hue = -1;
+
+    /** Its own colour, a {@link PaneHues} hue; -1 until it took one. */
+    public int hue() {
+        return hue;
+    }
 
     TilingPane(long id, @NonNull PaneKind kind, @Nullable String name,
                  @Nullable String workingDirectory, @Nullable String appId) {
