@@ -796,6 +796,61 @@ public final class CommandPaletteView extends View {
     // stacked panels behind the search box rather than one floating rectangle. The rim and the
     // backdrop blur carry the separation on their own.
 
+    /**
+     * A gradient kept until where it stands or its colours change: a redraw for the caret's blink
+     * makes none. Each counts what it made, for a test.
+     */
+    private static final class KeptGradient {
+        @Nullable private Shader mShader;
+        private float mA = Float.NaN;
+        private float mB;
+        private float mC;
+        private int mFrom;
+        private int mTo;
+        int made;
+
+        /** A vertical gradient from {@code from} at {@code top} to {@code to} at {@code bottom}. */
+        @NonNull
+        Shader vertical(float top, float bottom, int from, int to) {
+            if (mShader == null || top != mA || bottom != mB || from != mFrom || to != mTo) {
+                mShader = new LinearGradient(0f, top, 0f, bottom, from, to, Shader.TileMode.CLAMP);
+                mA = top;
+                mB = bottom;
+                mFrom = from;
+                mTo = to;
+                made++;
+            }
+            return mShader;
+        }
+
+        /** The glass's specular glow: {@code centre} at its middle, gone by {@code radius}. */
+        @NonNull
+        Shader specular(float x, float y, float radius, int centre) {
+            if (mShader == null || x != mA || y != mB || radius != mC || centre != mFrom) {
+                mShader = new RadialGradient(x, y, radius,
+                    new int[] {centre, ColorUtils.setAlphaComponent(centre, 0), Color.TRANSPARENT},
+                    new float[] {0f, 0.68f, 1f}, Shader.TileMode.CLAMP);
+                mA = x;
+                mB = y;
+                mC = radius;
+                mFrom = centre;
+                made++;
+            }
+            return mShader;
+        }
+    }
+
+    @NonNull private final KeptGradient mSurfaceLight = new KeptGradient();
+    @NonNull private final KeptGradient mSpecular = new KeptGradient();
+    @NonNull private final KeptGradient mTopFade = new KeptGradient();
+    @NonNull private final KeptGradient mChipLight = new KeptGradient();
+
+    /** How many gradients the palette has made: a redraw that moved and recoloured nothing makes none. */
+    @androidx.annotation.VisibleForTesting
+    int gradientsMadeForTest() {
+        return mSurfaceLight.made + mSpecular.made + mTopFade.made + mChipLight.made;
+    }
+
     private void drawSurface(@NonNull Canvas canvas) {
         drawDropShadow(canvas);
         // Glass base at its source's tint alpha (the dock's own, or Global's at the sheets' floor
@@ -804,9 +859,9 @@ public final class CommandPaletteView extends View {
         mFill.setColor(ColorUtils.setAlphaComponent(mGlassBase, mGlassAlpha));
         canvas.drawRoundRect(mFrame, mRadius, mRadius, mFill);
 
-        mFill.setShader(new LinearGradient(0f, mFrame.top, 0f, mFrame.bottom,
+        mFill.setShader(mSurfaceLight.vertical(mFrame.top, mFrame.bottom,
             ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 20),
-            ColorUtils.setAlphaComponent(GlassTokens.SHADE, 46), Shader.TileMode.CLAMP));
+            ColorUtils.setAlphaComponent(GlassTokens.SHADE, 46)));
         canvas.drawRoundRect(mFrame, mRadius, mRadius, mFill);
         mFill.setShader(null);
 
@@ -816,11 +871,8 @@ public final class CommandPaletteView extends View {
         int specular = ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, Math.round(33f * specularAlpha));
         // The paint's alpha modulates the shader: set here, not inherited from the fills above.
         mFill.setColor(ColorUtils.setAlphaComponent(mGlassBase, mGlassAlpha));
-        mFill.setShader(new RadialGradient(
-            mFrame.left + mFrame.width() * 0.62f, mFrame.top + mFrame.height() * 0.18f,
-            dp(SPECULAR_RADIUS),
-            new int[] {specular, ColorUtils.setAlphaComponent(specular, 0), Color.TRANSPARENT},
-            new float[] {0f, 0.68f, 1f}, Shader.TileMode.CLAMP));
+        mFill.setShader(mSpecular.specular(mFrame.left + mFrame.width() * 0.62f,
+            mFrame.top + mFrame.height() * 0.18f, dp(SPECULAR_RADIUS), specular));
         canvas.drawRect(mFrame, mFill);
         mFill.setShader(null);
         canvas.restoreToCount(save);
@@ -1131,9 +1183,8 @@ public final class CommandPaletteView extends View {
             // A shader is modulated by the paint's alpha: the gradient carries its own, so the
             // paint is opaque here rather than whatever the last fill (the caret, a chip) left.
             mFill.setColor(Color.BLACK);
-            mFill.setShader(new LinearGradient(0f, top, 0f, top + dp(TOP_FADE_H),
-                withBodyAlpha(ColorUtils.setAlphaComponent(mGlassBase, 230), alpha),
-                Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            mFill.setShader(mTopFade.vertical(top, top + dp(TOP_FADE_H),
+                withBodyAlpha(ColorUtils.setAlphaComponent(mGlassBase, 230), alpha), Color.TRANSPARENT));
             canvas.drawRect(mFrame.left, top, mFrame.right, top + dp(TOP_FADE_H), mFill);
             mFill.setShader(null);
         }
@@ -1253,10 +1304,14 @@ public final class CommandPaletteView extends View {
         mFill.setShader(null);
         mFill.setColor(withBodyAlpha(mChipFill, alpha));
         canvas.drawRoundRect(chip, radius, radius, mFill);
-        mFill.setShader(new LinearGradient(0f, chip.top, 0f, chip.bottom,
+        // Every chip shares one gradient, its height's: drawn on the canvas moved to the chip's top.
+        mFill.setShader(mChipLight.vertical(0f, chip.height(),
             ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 26),
-            ColorUtils.setAlphaComponent(GlassTokens.SHADE, 56), Shader.TileMode.CLAMP));
-        canvas.drawRoundRect(chip, radius, radius, mFill);
+            ColorUtils.setAlphaComponent(GlassTokens.SHADE, 56)));
+        int moved = canvas.save();
+        canvas.translate(0f, chip.top);
+        canvas.drawRoundRect(chip.left, 0f, chip.right, chip.height(), radius, radius, mFill);
+        canvas.restoreToCount(moved);
         mFill.setShader(null);
         mStroke.setColor(withBodyAlpha(
             ColorUtils.setAlphaComponent(GlassTokens.HIGHLIGHT, 88), alpha));
