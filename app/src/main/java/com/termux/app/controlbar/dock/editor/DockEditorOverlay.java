@@ -1055,8 +1055,8 @@ final class DockEditorOverlay extends View {
             // The Dock's grip, on its top edge: drag it up for a row more, down to take an empty one away.
             float w = GRIP_W_DP * mDensity / 2f;
             float h = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
-            float cx = mGeometry.card.centerX();
-            float top = mGeometry.card.top;
+            float cx = mGeometry.dock.centerX();
+            float top = mGeometry.dock.top;
             mGripRect.set(cx - w, top - h, cx + w, top + h);
             canvas.drawRoundRect(mGripRect, h, h, mDrag == Drag.GRIP ? mHandlePaint : mRowHandlePaint);
         }

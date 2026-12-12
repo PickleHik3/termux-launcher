@@ -342,9 +342,9 @@ public final class DockEditorGestures {
      */
     public boolean onGrip(@NonNull Geometry geometry, float x, float y) {
         if (!mGrip || geometry.isEmpty()) return false;
-        float top = geometry.card.top;
+        float top = geometry.dock.top;
         return y >= top - mHandleHitPx / 2f && y <= top + mHandleHitPx / 6f
-            && Math.abs(x - geometry.card.centerX()) <= mHandleHitPx;
+            && Math.abs(x - geometry.dock.centerX()) <= mHandleHitPx;
     }
 
     /**
