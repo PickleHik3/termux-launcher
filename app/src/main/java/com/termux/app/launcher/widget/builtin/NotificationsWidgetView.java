@@ -346,18 +346,17 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
             return true;
         });
 
-        // Under Terl the composer is the Look's glass: Live in the launcher's window layer, else
-        // the solid Tint card (PopupGlassPolicy). With Terl off, the card's own plate as always.
-        boolean terl = com.termux.app.launcher.popup.PopupGlass.terlOn(context);
-        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(terl,
+        // The composer is the Look's glass: Live in the launcher's window layer, else the solid
+        // Tint card (PopupGlassPolicy); the card's own plate where the Look has no sheet corners.
+        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(
             com.termux.app.window.WindowLayers.layerOf(this));
-        com.termux.app.launcher.popup.PopupGlass.Look look = terl
-            ? com.termux.app.launcher.popup.PopupGlass.terlLook(context, s.containerHigh) : null;
+        com.termux.app.launcher.popup.PopupGlass.Look look =
+            com.termux.app.launcher.popup.PopupGlass.terlLook(context, s.containerHigh);
         View shown = row;
         if (look != null) {
             com.termux.app.launcher.popup.PopupGlass glass =
                 new com.termux.app.launcher.popup.PopupGlass(context, this, look,
-                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, layered,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(layered,
                         look.blurDp));
             row.setBackground(null);
             row.setElevation(0f);

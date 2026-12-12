@@ -58,15 +58,9 @@ public final class PopupGlass {
         }
     }
 
-    /** Whether the launcher runs Terl now: the one switch popups read. */
-    public static boolean terlOn(@NonNull Context context) {
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-        return preferences != null && preferences.isTerlDesktopEnabled();
-    }
-
     /**
      * How far a popup's own minimum opacity lifts it under Terl: the worn Look's floor share
-     * ({@link com.termux.app.look.TerlLookStore#floorShare}); whole with Terl off.
+     * ({@link com.termux.app.look.TerlLookStore#floorShare}); whole when the preferences are missing.
      */
     public static int terlFloorShare(@NonNull Context context) {
         com.termux.app.look.TerlLookStore terl = SheetLook.terlLook(
@@ -76,12 +70,12 @@ public final class PopupGlass {
 
     /**
      * The sheets' glass of the Terl Look for a popup whose own surface colour is {@code tintBase}
-     * (what Auto keeps); null with Terl off.
+     * (what Auto keeps); null when the preferences are missing or the sheets carry no corners.
      */
     @Nullable
     public static Look terlLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-        if (preferences == null || !preferences.isTerlDesktopEnabled()) return null;
+        if (preferences == null) return null;
         SheetLook.Look sheets = SheetLook.sheets(preferences);
         if (sheets.cornersDp == null) return null;
         float density = context.getResources().getDisplayMetrics().density;
