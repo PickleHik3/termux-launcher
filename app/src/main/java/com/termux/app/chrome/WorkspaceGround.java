@@ -27,6 +27,24 @@ public final class WorkspaceGround {
 
     private WorkspaceGround() {}
 
+    /** Whether the screen point ({@code x}, {@code y}) stands in hole {@code index} of {@code holes}. */
+    public static boolean inHole(@NonNull float[] holes, int index, float x, float y) {
+        int at = index * HOLE_STRIDE;
+        float left = holes[at];
+        float top = holes[at + 1];
+        float right = holes[at + 2];
+        float bottom = holes[at + 3];
+        if (x < left || x >= right || y < top || y >= bottom) return false;
+        float r = Math.min(holes[at + 4], Math.min(right - left, bottom - top) / 2f);
+        if (r <= 0f) return true;
+        // Only the corners' squares need the circle.
+        float cx = x < left + r ? left + r : x > right - r ? right - r : x;
+        float cy = y < top + r ? top + r : y > bottom - r ? bottom - r : y;
+        float dx = x - cx;
+        float dy = y - cy;
+        return dx * dx + dy * dy <= r * r;
+    }
+
     /**
      * Fills {@code into} with the rect {@code left..bottom} less the first {@code count} of
      * {@code holes}, overlapping windows (a float over a tile) cut out as one. {@code cover} and

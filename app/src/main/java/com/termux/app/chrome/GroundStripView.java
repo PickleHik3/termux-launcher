@@ -28,7 +28,8 @@ import androidx.annotation.Nullable;
  * <p>Over the bands it draws the Workspaces' Wallpaper tint ({@link WorkspaceGround}): where the
  * Workspace stands as the stack moves, with each window a hole in it ({@link #setStackHoles}),
  * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Glass that
- * draws the ground ({@link #drawUnder}) and the ink ({@link #groundUnder}) take the tint whole.
+ * draws the ground ({@link #drawUnder}) takes the tint whole, and so does its ink's reading
+ * ({@link #groundUnder}); what stands inside a window reads it as drawn ({@link #groundAsDrawn}).
  */
 public final class GroundStripView extends View implements LiveBackdrop.WallGround {
 
@@ -328,24 +329,41 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * The ground under {@code screenRect}: the colour at its centre, as {@link GroundBands}
-     * documents. Transparent before the strip has a position.
+     * The ground a glass at {@code screenRect} shows ({@link #drawUnder}): the colour at its
+     * centre, as {@link GroundBands} documents, the Wallpaper tint whole. Transparent before the
+     * strip has a position.
      */
     public int groundUnder(@NonNull Rect screenRect) {
-        float wallLeft = wallLeftOnScreen();
-        int band = mBands.count() == 0 ? 0
-            : mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft);
-        return WorkspaceGround.over(stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY()), band);
+        return groundUnder(screenRect, false);
     }
 
     /**
-     * The Workspaces' tint at a screen point, as {@link #drawUnder} draws it into a glass there:
-     * whole, the windows left in, so a glass's ink reads what its glass shows.
+     * The ground as the strip itself draws it under {@code screenRect}, each window a hole in the
+     * tint: what a pane's own floor and veil, or text drawn straight on the wallpaper, stand on.
      */
-    private int stackGroundAt(float screenX, float screenY) {
+    public int groundAsDrawn(@NonNull Rect screenRect) {
+        return groundUnder(screenRect, true);
+    }
+
+    private int groundUnder(@NonNull Rect screenRect, boolean holes) {
+        float wallLeft = wallLeftOnScreen();
+        int band = mBands.count() == 0 ? 0
+            : mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft);
+        return WorkspaceGround.over(
+            stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes), band);
+    }
+
+    /**
+     * The Workspaces' tint at a screen point: as {@link #onDraw} draws it, the windows cut out,
+     * with {@code holes}; as {@link #drawUnder} draws it into a glass, whole, without.
+     */
+    private int stackGroundAt(float screenX, float screenY, boolean holes) {
         View stack = mStack;
         if (stack == null || !tintInSight()) return 0;
         stack.getLocationOnScreen(mStackAt);
+        for (int i = 0; holes && i < mHoleCount; i++) {
+            if (WorkspaceGround.inHole(mHoleNow, i, screenX, screenY)) return 0;
+        }
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {

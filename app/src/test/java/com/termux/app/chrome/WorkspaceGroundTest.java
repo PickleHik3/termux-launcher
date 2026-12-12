@@ -101,6 +101,9 @@ public class WorkspaceGroundTest {
         assertEquals("outside the rounded corner it is tinted", 0xCC, alphaAt(drawn, 21, 21));
         assertEquals("a glass over the window reads the tint whole", TINT,
             strip.groundUnder(new Rect(45, 65, 55, 75)));
+        assertEquals("what stands inside the window reads it as drawn", 0,
+            strip.groundAsDrawn(new Rect(45, 65, 55, 75)));
+        assertEquals(TINT, strip.groundAsDrawn(new Rect(0, 140, 10, 150)));
         assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
     }
 
@@ -204,6 +207,15 @@ public class WorkspaceGroundTest {
         assertEquals(TINT, strip.groundUnder(new Rect(40, 40, 60, 60)));
         strip.setStackPosition(0f, false);
         assertEquals(0, strip.groundUnder(new Rect(40, 40, 60, 60)));
+    }
+
+    @Test
+    public void aHoleHasRoundCorners() {
+        float[] hole = {0f, 0f, 100f, 100f, 20f};
+        assertTrue(WorkspaceGround.inHole(hole, 0, 50f, 50f));
+        assertTrue(WorkspaceGround.inHole(hole, 0, 20f, 1f));
+        assertTrue("outside the corner's circle", !WorkspaceGround.inHole(hole, 0, 1f, 1f));
+        assertTrue(!WorkspaceGround.inHole(hole, 0, 150f, 50f));
     }
 
     @Test

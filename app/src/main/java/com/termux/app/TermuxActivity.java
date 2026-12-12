@@ -2362,7 +2362,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int groundUnder(@NonNull Rect screenRect) {
-            return groundUnderRect(screenRect);
+            return groundUnderRect(screenRect, false);
+        }
+
+        @Override public int windowGroundUnder(@NonNull Rect screenRect) {
+            return groundUnderRect(screenRect, true);
         }
 
         @Override public int homeGround() {
@@ -6252,11 +6256,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setPosition(groundStop(), wall.getWidth(), offsetPx);
     }
 
-    /** The ground under a screen rect, for the ink: the strip's, else the wall-wide dim. */
-    private int groundUnderRect(@NonNull Rect screenRect) {
+    /**
+     * The ground under a screen rect, for the ink: the strip's, else the wall-wide dim; with
+     * {@code asDrawn} as the strip draws it (windows cut out of the tint), else as glass shows it.
+     */
+    private int groundUnderRect(@NonNull Rect screenRect, boolean asDrawn) {
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip != null && strip.getVisibility() == View.VISIBLE)
-            return strip.groundUnder(screenRect);
+            return asDrawn ? strip.groundAsDrawn(screenRect) : strip.groundUnder(screenRect);
         return resolveWallpaperBackdropDimColor();
     }
 
@@ -15975,7 +15982,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The strip draws no glass of its own — its background is transparent, see
         // applyAzScrubRowOverlayLayering — so a veil it asked for would be drawn by nobody.
         return GlassInk.bareBandInk(mChrome.ink(), GlassBackdropCache.Band.AZ_STRIP, mAzGlassRect,
-            groundUnderRect(mAzGlassRect), candidates[0], candidates[1],
+            groundUnderRect(mAzGlassRect, true), candidates[0], candidates[1],
             OnGlass.TARGET_LARGE_TEXT);
     }
 
@@ -42249,7 +42256,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, bar);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
-        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), which windows leave out.
+        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), drawn whole.
         // A floored glass (edit mode's own, the tip card) never depends on what lies beneath.
         if (!floored) spec = spec.withGround(true);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null

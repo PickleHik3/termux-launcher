@@ -1271,7 +1271,7 @@ public final class ChromeInk {
         readMode();
         WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
         if (!answer.sampled) return Color.TRANSPARENT;
-        return OnGlass.backdrop(answer.wallpaper, dimUnder(rootRect), Color.TRANSPARENT);
+        return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
 
     /**
@@ -1287,7 +1287,7 @@ public final class ChromeInk {
         readMode();
         int read = mCache.sampleUncached(rootRect);
         if (Color.alpha(read) == 0) return Color.TRANSPARENT;
-        return OnGlass.backdrop(read, dimUnder(rootRect), Color.TRANSPARENT);
+        return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
 
     /** What {@link #wallpaperSample} stands for while it reads nothing: the fallback, under the dim. */
@@ -3146,7 +3146,7 @@ public final class ChromeInk {
      */
     @ColorInt
     private int paneDim(@NonNull Rect rootRect) {
-        return paneStandsOnDim(mSurfaces.paneGlassSlabs(), dimUnder(rootRect));
+        return paneStandsOnDim(mSurfaces.paneGlassSlabs(), windowDimUnder(rootRect));
     }
 
     /** {@link #paneDim}'s rule: a slab's frame hides the page's ground; without one it shows. */
@@ -3158,6 +3158,16 @@ public final class ChromeInk {
     @ColorInt
     private int dimUnder(@NonNull Rect rootRect) {
         return mSurfaces.groundUnder(rootRect);
+    }
+
+    /**
+     * {@link #dimUnder} as the ground strip draws it, the Workspace windows cut out of the
+     * Wallpaper tint: for a pane's own floor and veil, and text straight on the wallpaper, none of
+     * which stands on a glass that draws the tint whole.
+     */
+    @ColorInt
+    private int windowDimUnder(@NonNull Rect rootRect) {
+        return mSurfaces.windowGroundUnder(rootRect);
     }
 
     private void readMode() {
