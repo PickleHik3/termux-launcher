@@ -54,7 +54,6 @@ public class TerlKeyboardLayoutTest {
             TerlKeyboardLayout.forTerl(TerlKeyboardLayout.LAUNCHER, false));
         assertEquals(juloo.keyboard2.R.xml.latn_colemak,
             TerlKeyboardLayout.forTerl(juloo.keyboard2.R.xml.latn_colemak, true));
-        assertEquals(true, TerlKeyboardLayout.isOn(RuntimeEnvironment.getApplication()));
     }
 
     @Test

@@ -623,7 +623,7 @@ public final class TermuxInAppKeyboard {
             if (mKeyPopup != null)
                 mKeyPopup.setEnabled(mPreferences.isInAppKeyboardKeyPopupEnabled());
             String extraKeys = mPreferences.getInAppKeyboardExtraKeys();
-            // Terl's layout choice (and the switch) re-reads the launcher layout like extra keys do.
+            // Terl's layout choice re-reads the launcher layout like extra keys do.
             String terlLayout = terlLayoutStamp(requireContainer().getContext());
             boolean terlLayoutChanged = !Objects.equals(mTerlLayoutStamp, terlLayout);
             mTerlLayoutStamp = terlLayout;
@@ -1955,10 +1955,9 @@ public final class TermuxInAppKeyboard {
      * layout is stale once the selection changes: rebuild the options, drop the caches, point
      * the loader at the new options, and re-render the current layout.
      */
-    /** The Terl switch and layout choice as stored now, to tell when either moved. */
+    /** The layout choice as stored now, to tell when it moved. */
     private static String terlLayoutStamp(android.content.Context context) {
-        return TerlKeyboardLayout.isOn(context)
-            ? TerlKeyboardLayout.choice(context) + "/" + TerlKeyboardLayout.base(context) : "";
+        return TerlKeyboardLayout.choice(context) + "/" + TerlKeyboardLayout.base(context);
     }
 
     private void onExtraKeysChanged() {

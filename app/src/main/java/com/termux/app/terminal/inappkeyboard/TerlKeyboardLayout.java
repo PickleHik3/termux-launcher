@@ -77,17 +77,10 @@ public final class TerlKeyboardLayout {
         return terl && resId == LAUNCHER ? resFor(choice, base) : resId;
     }
 
-    /** {@link #forTerl} with the switch and choice as stored now; today's when off or unreadable. */
+    /** {@link #forTerl} with the choice as stored now; {@code resId} as is when unreadable. */
     public static int forTerl(int resId, @Nullable Context context) {
-        if (resId != LAUNCHER || !isOn(context)) return resId;
+        if (resId != LAUNCHER || context == null) return resId;
         return forTerl(resId, true, choice(context), base(context));
-    }
-
-    /** Whether the Terl desktop switch is on. */
-    public static boolean isOn(@Nullable Context context) {
-        if (context == null) return false;
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
-        return preferences != null && preferences.isTerlDesktopEnabled();
     }
 
     /** The stored {@code keyboard.layout}; QWERTY when unset or unreadable. */
@@ -103,11 +96,11 @@ public final class TerlKeyboardLayout {
     }
 
     /**
-     * Whether the user's own {@code layout.xml} is ignored: under Terl it is the layout only when
-     * Custom is chosen, so choosing another layout takes effect at once.
+     * Whether the user's own {@code layout.xml} is ignored: it is the layout only when Custom is
+     * chosen, so choosing another layout takes effect at once.
      */
     public static boolean ignoresMainFile(@Nullable Context context) {
-        return isOn(context) && !CUSTOM.equals(choice(context));
+        return context != null && !CUSTOM.equals(choice(context));
     }
 
     /** The base to keep when the choice goes from {@code before} to {@code after}. */

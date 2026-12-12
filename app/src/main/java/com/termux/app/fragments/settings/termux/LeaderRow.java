@@ -16,7 +16,6 @@ import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.app.terminal.inappkeyboard.TerlKeyboardLayout;
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
@@ -35,16 +34,11 @@ public final class LeaderRow {
     private LeaderRow() {}
 
     /**
-     * Wires {@code row}, a null-tolerant no-op when the page has no such row. The row shows only
-     * with the Terl desktop switch on: the leader is Terl's, and until the switch-over today's
-     * Keyboard page stays as it was (the setting itself is still there for terl.conf and
-     * launcherctl, and its default keeps Ctrl+Alt as it always was).
+     * Wires {@code row}, a null-tolerant no-op when the page has no such row.
      */
     public static void bind(@NonNull Context context, Preference row) {
         if (row == null) return;
-        boolean terl = TerlKeyboardLayout.isOn(context);
-        row.setVisible(terl);
-        if (!terl) return;
+        row.setVisible(true);
         refresh(context, row);
         row.setOnPreferenceClickListener(preference -> {
             choose(preference.getContext(), preference);
