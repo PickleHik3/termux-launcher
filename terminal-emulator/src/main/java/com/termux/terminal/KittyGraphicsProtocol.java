@@ -569,14 +569,17 @@ final class KittyGraphicsProtocol {
      * name: {@code e=T,U=1} asks whether pictures can be placed through placeholder cells.
      *
      * <p>Nothing is transmitted or changed, so a chunked upload in flight carries on. An action
-     * this terminal does not know is answered with a bare OK, which is also what a terminal
-     * without feature queries says.
+     * this terminal does not know, or a value that is not one character, is answered with a bare
+     * OK, which is also what a terminal without feature queries says.
      */
     private void handleFeatureQuery(Command command) {
         if (command.quiet >= 1 || command.imageId == 0) return;
         StringBuilder response = new StringBuilder("\033_Gi=")
             .append(Long.toUnsignedString(command.imageId));
-        char action = Command.character(command.values, 'e', (char) 0);
+        // Read here, not through Command.character: that throws on a value that is not one
+        // character, and nothing between this call and the terminal's output loop would catch it.
+        String named = command.values.get('e');
+        char action = named != null && named.length() == 1 ? named.charAt(0) : 0;
         if (action != 0 && QUERYABLE_ACTIONS.indexOf(action) >= 0) {
             response.append(",e=").append(action);
             appendSupportedKeys(response, command, action);

@@ -45,6 +45,13 @@ public class KittyGraphicsProtocolTest extends TerminalTestCase {
         assertEnteringStringGivesResponse("\033_Ga=q,i=9,e=Z,U=1\033\\", "\033_Gi=9;OK\033\\");
     }
 
+    /** A malformed action is an unknown one: answered, never thrown out of the output loop. */
+    public void testFeatureQueryWithMalformedActionIsAnsweredNotThrown() {
+        assertEnteringStringGivesResponse("\033_Ga=q,i=1,e=TT\033\\", "\033_Gi=1;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=2,e=T,z=x\033\\",
+            "\033_G;EINVAL:invalid z value\033\\");
+    }
+
     /**
      * A feature query changes nothing: a chunked upload around it carries on. The upload here is a
      * byte short on purpose, because that verdict is given the moment the last chunk arrives, and
