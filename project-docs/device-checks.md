@@ -536,7 +536,7 @@ Needs a model on the phone (and a remote model for the remote rows).
   - At rest the page draws under 10 frames in 10 s, and nothing draws with the page away.
 
   Seen on the emulator (12-03, no model, f6a1a6a67): the band 638x532 px in Idle and 308x256 with the keyboard; a continuous shrink over about 1 s; 2, 1 and 0 frames in 10 s; Floating, landscape (hidden), font 1.3, dark, Terl off; the bar's 9x7 mark. Owed: everything that needs a model or a remote, and all of it on pong · pong with the developer's go-ahead.
-- 2026-12-03 · AI page redesign (spec project-docs/active/assistant-page-redesign-2026-12-03, merged through 45002ae65) · With `terl.desktop` on and off, a staging build, pong, a model installed (E2B or E4B). Passes when:
+- 2026-12-03 · AI page redesign (merged through 45002ae65; its spec was retired 2026-12-12) · With `terl.desktop` on and off, a staging build, pong, a model installed (E2B or E4B). Passes when:
   - Idle shows the large dot face (asleep with no model loaded, awake when one is ready), "What can I help with?" and up to three Recent chats; the header shows Chats, "Assistant", the model chip ("· on phone" only for an on-device model) and New chat.
   - Tapping "Ask anything" swaps the large face for the header's small one, gives the field an accent border, Dictate and a round Send, and raises the keyboard. Back, or any way of lowering the keyboard, brings Idle back with the typed text kept.
   - Sending shows the face Thinking, capped at 30 s, then answering, in the conversation status row; the control bar's AI button mirrors that face from any page and goes still when the answer ends; an error shows the unsure face only, with no "Thinking" text.
