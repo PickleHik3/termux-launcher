@@ -251,6 +251,8 @@ public class DepthEffectsTest {
             layered.sync(prefs, true, placement(), true);
             layered.dress(backdrop);
         }
+
+        @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     private Context app;

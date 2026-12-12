@@ -16467,6 +16467,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return bottom;
         }
+
+        @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     /** The exact copy changed under edit mode (a preview, its undo, Done): re-read it as a landed file. */
@@ -27679,6 +27681,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (live != null) mFramedForLauncherAlone = live.forLauncherAlone();
             return mFramedForLauncherAlone;
         }
+
+        @Override @NonNull public com.termux.app.chrome.wallpaper.CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
     }
 
     /** The Appearance editor's picker, for the setup wizard's own trip. */

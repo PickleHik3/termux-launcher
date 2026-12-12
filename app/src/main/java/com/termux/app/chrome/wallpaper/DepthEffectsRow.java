@@ -53,12 +53,12 @@ public final class DepthEffectsRow extends LinearLayout {
     /** Set while the switch is turned from {@link #show}, so the listener ignores it. */
     private boolean mSetting;
 
-    public DepthEffectsRow(@NonNull Context context) {
+    public DepthEffectsRow(@NonNull Context context, @NonNull CardRows rows) {
         super(context);
         setOrientation(VERTICAL);
         int ink = EditSurfaceLook.ink(context);
         int accent = EditSurfaceLook.accent(context);
-        int minHeight = dp(context, com.termux.app.editmode.EditRows.rowHeightDp());
+        int minHeight = dp(context, rows.rowHeightDp());
         int glyph = dp(context, 20);
 
         mDoor = new LinearLayout(context);
@@ -72,7 +72,7 @@ public final class DepthEffectsRow extends LinearLayout {
         });
 
         // Edit mode's row label: the same size and ink as every row on the card.
-        mLabel = com.termux.app.editmode.EditRows.label(context, context.getString(R.string.depth_effects));
+        mLabel = rows.label(context, context.getString(R.string.depth_effects));
         mLabel.setMaxLines(1);
         mLabel.setGravity(Gravity.CENTER_VERTICAL);
         mDoor.addView(mLabel, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
@@ -89,7 +89,7 @@ public final class DepthEffectsRow extends LinearLayout {
         mChevron.setVisibility(GONE);
         mDoor.addView(mChevron, new LayoutParams(dp(context, 24), dp(context, 24)));
 
-        android.widget.Switch toggle = com.termux.app.editmode.EditRows.toggle(context, R.string.depth_effects);
+        CompoundButton toggle = rows.toggle(context, R.string.depth_effects);
         toggle.setOnCheckedChangeListener((button, checked) -> {
             if (mSetting || mActions == null) return;
             mActions.onSwitch(checked);
@@ -101,12 +101,12 @@ public final class DepthEffectsRow extends LinearLayout {
         line.setOrientation(HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.addView(mDoor, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-        mSwitchColumn = com.termux.app.editmode.EditRows.endColumn(context, toggle);
+        mSwitchColumn = rows.endColumn(context, toggle);
         mSwitchColumn.setVisibility(GONE);
         line.addView(mSwitchColumn, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         addView(line, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        mText = com.termux.app.editmode.EditRows.note(context);
+        mText = rows.note(context);
         mText.setMaxLines(2);
         mText.setPadding(0, 0, 0, dp(context, 8));
         mText.setText(R.string.depth_effects_needs_photo);

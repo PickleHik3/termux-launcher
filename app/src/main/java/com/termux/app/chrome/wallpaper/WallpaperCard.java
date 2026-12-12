@@ -58,6 +58,9 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
 
         /** Whether a framed picture is for the launcher alone (the picker's launcher card, not set on the phone). */
         boolean framedForLauncherAlone();
+
+        /** Edit mode's rows, which the card's looks and trailing rows stand in. */
+        @NonNull CardRows rows();
     }
 
     /** The picker's height in the card, dp, on Video and Shader (Photo measures its own). */
@@ -185,12 +188,12 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         LinearLayout trail = new LinearLayout(context);
         trail.setOrientation(LinearLayout.VERTICAL);
         // The switch and its line are one row; hidden until the picker hands the switch over.
-        com.termux.app.editmode.RowCapsules.single(trail);
+        mHost.rows().single(trail);
         trail.setVisibility(View.GONE);
         mTrailHolder = trail;
         rows.addView(trail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        com.termux.app.editmode.EditRows.dress(rows);
+        mHost.rows().dress(rows);
         root.addView(rows);
         return root;
     }

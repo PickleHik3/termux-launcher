@@ -24,7 +24,10 @@ import com.termux.R;
  * cards, the Wallpaper card): the same capsules, labels, end column, chips, switches, doors and
  * slider rows edit mode's own cards build, so a registered card reads as one of them.
  */
-public final class EditRows {
+public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows {
+
+    /** The one kit the wallpaper's cards are handed through their hosts. */
+    public static final EditRows KIT = new EditRows();
 
     private EditRows() {}
 
@@ -45,18 +48,23 @@ public final class EditRows {
     static final int CHEVRON_DP = 24;
 
     /** A row's least height, dp. */
-    public static int rowHeightDp() {
+    @Override public int rowHeightDp() {
         return ROW_DP;
     }
 
     /** Dresses {@code group}'s rows as edit mode's tabs have them: each its own capsule, air around. */
-    public static void dress(@NonNull LinearLayout group) {
+    @Override public void dress(@NonNull LinearLayout group) {
         EditCardTabs.dressPanel(group, group.getResources().getDisplayMetrics().density);
+    }
+
+    @Override public void single(@NonNull View group) {
+        RowCapsules.single(group);
     }
 
     /** A row's label: the card's ink at row size, a second line before "…". */
     @NonNull
-    public static TextView label(@NonNull Context context, @NonNull CharSequence words) {
+    @Override
+    public TextView label(@NonNull Context context, @NonNull CharSequence words) {
         TextView label = new TextView(context);
         label.setText(words);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_SP);
@@ -69,7 +77,8 @@ public final class EditRows {
 
     /** A line under a row's label that says more: smaller, in the variant ink. */
     @NonNull
-    public static TextView note(@NonNull Context context) {
+    @Override
+    public TextView note(@NonNull Context context) {
         TextView note = new TextView(context);
         note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         note.setTextColor(MaterialColors.getColor(context,
@@ -81,7 +90,8 @@ public final class EditRows {
 
     /** The end column {@code control} stands in. */
     @NonNull
-    public static FrameLayout endColumn(@NonNull Context context, @NonNull View control) {
+    @Override
+    public FrameLayout endColumn(@NonNull Context context, @NonNull View control) {
         FrameLayout column = new FrameLayout(context);
         column.setMinimumWidth(dp(context, END_COLUMN_DP));
         column.addView(control, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -91,7 +101,8 @@ public final class EditRows {
 
     /** A row that is a label and its switch in the end column; returns the switch. */
     @NonNull
-    public static android.widget.Switch switchRow(@NonNull Context context, @NonNull LinearLayout group,
+    @Override
+    public android.widget.Switch switchRow(@NonNull Context context, @NonNull LinearLayout group,
                                                   @StringRes int labelRes) {
         LinearLayout row = line(context);
         row.addView(label(context, context.getString(labelRes)),
@@ -104,7 +115,8 @@ public final class EditRows {
 
     /** Edit mode's switch, tinted as its cards' are. */
     @NonNull
-    public static android.widget.Switch toggle(@NonNull Context context, @StringRes int nameRes) {
+    @Override
+    public android.widget.Switch toggle(@NonNull Context context, @StringRes int nameRes) {
         android.widget.Switch toggle = new android.widget.Switch(context);
         com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
         toggle.setContentDescription(context.getString(nameRes));
@@ -116,7 +128,8 @@ public final class EditRows {
      * the tap; a switch for the same thing may stand after it ({@link #doorWithSwitch}).
      */
     @NonNull
-    public static LinearLayout door(@NonNull Context context, @NonNull LinearLayout group,
+    @Override
+    public LinearLayout door(@NonNull Context context, @NonNull LinearLayout group,
                                     @StringRes int labelRes) {
         LinearLayout row = doorLine(context, labelRes);
         group.addView(row);
@@ -128,7 +141,8 @@ public final class EditRows {
      * column turns it. Returns the switch; the door is its row's first child.
      */
     @NonNull
-    public static android.widget.Switch doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
+    @Override
+    public android.widget.Switch doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
                                                        @StringRes int labelRes,
                                                        @NonNull View.OnClickListener open) {
         LinearLayout row = line(context);
@@ -143,7 +157,7 @@ public final class EditRows {
 
     /** The door's own line: label, then ›, the whole line one touch. */
     @NonNull
-    private static LinearLayout doorLine(@NonNull Context context, @StringRes int labelRes) {
+    private LinearLayout doorLine(@NonNull Context context, @StringRes int labelRes) {
         LinearLayout row = line(context);
         TextView label = label(context, context.getString(labelRes));
         label.setMaxLines(1);
@@ -159,7 +173,7 @@ public final class EditRows {
 
     /** › in the card's ink. */
     @NonNull
-    public static View chevron(@NonNull Context context) {
+    public View chevron(@NonNull Context context) {
         android.widget.ImageView chevron = new android.widget.ImageView(context);
         Drawable icon = ContextCompat.getDrawable(context, R.drawable.ic_editor_chevron_right);
         if (icon != null) chevron.setImageDrawable(icon.mutate());
@@ -175,7 +189,8 @@ public final class EditRows {
      * {@link #chip}s, or a scroll of them.
      */
     @NonNull
-    public static LabelRow choiceRow(@NonNull Context context, @NonNull LinearLayout group,
+    @Override
+    public LabelRow choiceRow(@NonNull Context context, @NonNull LinearLayout group,
                                      @StringRes int labelRes, @NonNull View controls) {
         LabelRow row = new LabelRow(context, label(context, context.getString(labelRes)), controls,
             dp(context, 12), dp(context, ROW_DP), dp(context, com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP),
@@ -188,7 +203,8 @@ public final class EditRows {
 
     /** A chip: ringed, the accent while chosen ({@link #showChip}). */
     @NonNull
-    public static TextView chip(@NonNull Context context, @NonNull LinearLayout controls,
+    @Override
+    public TextView chip(@NonNull Context context, @NonNull LinearLayout controls,
                                 @NonNull CharSequence words, @NonNull View.OnClickListener click) {
         TextView chip = new TextView(context);
         chip.setText(words);
@@ -213,7 +229,8 @@ public final class EditRows {
     }
 
     /** Shows {@code chip} chosen or not; redrawn only when that changes. */
-    public static void showChip(@NonNull TextView chip, boolean chosen) {
+    @Override
+    public void showChip(@NonNull TextView chip, boolean chosen) {
         if (chip.getBackground() != null && chip.isSelected() == chosen) return;
         chip.setSelected(chosen);
         chip.setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(chip.getContext(), chosen,
@@ -226,7 +243,8 @@ public final class EditRows {
      * Returns the slider; the caller sets its range, listener and the value's words.
      */
     @NonNull
-    public static SeekBar sliderRow(@NonNull Context context, @NonNull LinearLayout group,
+    @Override
+    public SeekBar sliderRow(@NonNull Context context, @NonNull LinearLayout group,
                                     @StringRes int labelRes, @NonNull TextView value) {
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
@@ -257,7 +275,8 @@ public final class EditRows {
 
     /** Edit mode's slider: the accent's track and thumb. */
     @NonNull
-    public static SeekBar slider(@NonNull Context context, @StringRes int nameRes) {
+    @Override
+    public SeekBar slider(@NonNull Context context, @StringRes int nameRes) {
         SeekBar slider = new SeekBar(context);
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
         slider.setProgressTintList(ColorStateList.valueOf(accent));
@@ -268,7 +287,7 @@ public final class EditRows {
 
     /** A text action in the accent, as edit mode's (Change, Cancel). */
     @NonNull
-    public static TextView action(@NonNull Context context, @NonNull View.OnClickListener click) {
+    public TextView action(@NonNull Context context, @NonNull View.OnClickListener click) {
         TextView view = new TextView(context);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         view.setTextColor(MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8));
