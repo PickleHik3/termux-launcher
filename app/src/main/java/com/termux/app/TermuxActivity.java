@@ -4088,11 +4088,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The radius the terminal's own top corners actually draw with, which is what any surface
-     * hanging off them has to match: Corners, whether the pane is a Floating card or the Docked
-     * rounded insert.
+     * hanging off them has to match: the windows' Corners ({@link #windowsCornersDp}), whether
+     * the pane is a Floating card or the Docked rounded insert.
      */
     private float terminalEdgeCornerRadiusPx() {
-        return layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME);
+        return dpToPx(windowsCornersDp());
+    }
+
+    /** The windows' Corners in dp: their own when set, else Global's (PaneLookSettings.cornersDp). */
+    private int windowsCornersDp() {
+        return mPreferences == null ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+            : com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
+                mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
     }
 
     /**
@@ -5171,9 +5178,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
             @Override public int paneCornerRadiusDp() {
                 // A pane wears the windows' Corners (Global's until they hold their own).
-                return mPreferences == null ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
-                    : com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
-                        mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
+                return windowsCornersDp();
             }
 
             @Override public int paneGapDp() {

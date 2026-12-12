@@ -53,13 +53,6 @@ final class DockCard {
         return mRadii[2 * index];
     }
 
-    /** The largest of the corners last worked out ({@link #corners}). */
-    float largest() {
-        float most = 0f;
-        for (int i = 0; i < 8; i += 2) most = Math.max(most, mRadii[i]);
-        return most;
-    }
-
     /**
      * {@code rect} drawn with {@code paint}: its corners as {@link #corners} last worked them out,
      * each {@code insetPx} less (a border inside the plate).

@@ -416,7 +416,6 @@ public final class EditModeController {
         int read();
     }
 
-    /** One slider row of a card. */
     /** A row whose value may be its own or Global's: what its marker reads and does. */
     private interface Follow {
         /** Whether the row holds its own value (a filled marker that a tap clears). */
@@ -426,6 +425,7 @@ public final class EditModeController {
         void followGlobal();
     }
 
+    /** One slider row of a card. */
     private static final class RowViews {
         final EditSession.Setting setting;
         /** The surface and property of an own value; else null. */
