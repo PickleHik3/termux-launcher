@@ -1601,6 +1601,23 @@ impl State {
         self.arm_timer(self.deadline_for(waiting));
     }
 
+    /// The display switched rate (60, 90, 120 Hz): the output's mode says so, for clients that pace
+    /// themselves by it (Chromium, Firefox) as well as by frame callbacks.
+    fn follow_refresh(&mut self) {
+        // Android's own word on the period, never the measured one: a missed or doubled
+        // vsync would read as 79 or 183 Hz.
+        let Some(period) = self.vsync.as_ref().and_then(|v| v.refresh_period()) else { return };
+        let now = crate::presentation::output_refresh_mhz(period);
+        let Some(mode) = self.output.current_mode() else { return };
+        if !crate::presentation::refresh_changed(mode.refresh, now) {
+            return;
+        }
+        let mode = OutputMode { size: mode.size, refresh: now };
+        linfo!("the display runs at {} Hz now", now / 1000);
+        self.output.change_current_state(Some(mode), None, None, None);
+        self.output.set_preferred(mode);
+    }
+
     /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
     fn want_vsync(&mut self) {
         let Some(v) = self.vsync.as_mut() else { return };
@@ -1620,6 +1637,7 @@ impl State {
         let fresh = self.pacer.on_vsync(t);
         self.frame_period = self.pacer.period();
         trace_counter("Wl.vsyncPeriodUs", None, self.frame_period.as_micros() as i64);
+        self.follow_refresh();
         if self.waiting().0 {
             if fresh {
                 let next = self.tick(Some(t));
@@ -2965,14 +2983,7 @@ fn content_hash(t: &Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut 
         let (start, bytes) = content_span(usize::try_from(desc.offset).ok()?, stride, shown, len)?;
         // SAFETY: as in post_buffer: the mapping lives for this closure, the range is checked.
         let src = unsafe { std::slice::from_raw_parts(ptr.add(start), bytes) };
-        let row = shown.2 as usize * 4;
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        for y in 0..shown.3 as usize {
-            for c in src[y * stride..y * stride + row].chunks_exact(8) {
-                h = (h ^ u64::from_ne_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])).wrapping_mul(0x0100_0000_01b3);
-            }
-        }
-        Some(h)
+        Some(crate::pixels::content_hash(src, stride, shown.2 as usize * 4, shown.3 as usize))
     })
     .ok()
     .flatten()
