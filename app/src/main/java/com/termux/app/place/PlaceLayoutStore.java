@@ -1112,8 +1112,7 @@ public final class PlaceLayoutStore {
         return new PlaceLayout(slots,
             keyboardMode(orientation),
             // The stored form is worn too, except Split, which is shown as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation, activeVariant()),
-                true),
+            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation, activeVariant())),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),
