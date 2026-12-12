@@ -275,7 +275,8 @@ public class AppearanceResetTest {
     /**
      * The Workspace's tile look (gap, corners, title bar side) is the Appearance editor's: an
      * upgrade pinned to the old look (PaneLookPin, run before the reset) ends at a new
-     * install's 4, 4 and Top, and the pin's marker survives so it never pins again.
+     * install's gap of 4, Corners following Global's and Top, and the pin's marker survives so it
+     * never pins again. The pin leaves Corners alone: they follow Global's until set.
      */
     @Test
     public void resetsWorkspaceTileLook() {
@@ -283,13 +284,13 @@ public class AppearanceResetTest {
         SharedPreferences store = upgradedAndCustomised(prefs);
         com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
         store.edit().putString(TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR, "bottom").commit();
-        assertTrue(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
+        assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
         assertTrue(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP));
 
         startUp(store, prefs[0], true);
         com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
 
-        assertEquals(4, prefs[0].getTrmxWindowsCornersDp());
+        assertEquals(TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, prefs[0].getTrmxWindowsCornersDp());
         assertEquals(4, prefs[0].getTrmxWindowsTileGapDp());
         assertFalse(prefs[0].isTrmxWindowsTitleBarAtBottom());
         assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
