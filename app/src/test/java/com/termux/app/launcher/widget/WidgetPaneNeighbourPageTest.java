@@ -177,4 +177,35 @@ public class WidgetPaneNeighbourPageTest {
         for (int i = 1; i <= 4; i++) touch(MotionEvent.ACTION_MOVE, 1000L + i * 16L, x0 - i * 40f, y + 1);
         assertNull(pane.neighbourGrid());
     }
+
+    /**
+     * After a turn the page that leaves is held aside in the second layer, shown or hidden, until
+     * the layer lets its cells go: what Home's glass tells the glass service as off screen.
+     */
+    @Test public void aSwipeTurnLeavesTheLeavingPageHeldAside() {
+        setUp();
+        int w = pane.getWidth();
+        float y = pane.getHeight() / 2f;
+        float x0 = w * 7f / 8f;
+        View first = pane.grid().cellForId(20);
+        assertNotNull(first);
+        assertTrue("nothing is aside at rest", !pane.heldAside(first));
+        touch(MotionEvent.ACTION_DOWN, 1000L, x0, y);
+        for (int i = 1; i <= 8; i++) touch(MotionEvent.ACTION_MOVE, 1000L + i * 16L, x0 - w * i / 12f, y + 1);
+        View second = pane.neighbourGrid().cellForId(21);
+        assertTrue("the page coming in is aside until the turn", pane.heldAside(second));
+        touch(MotionEvent.ACTION_UP, 1210L, x0 - w * 8f / 12f, y + 1);
+        assertEquals(1, controller.currentPage());
+        assertTrue("the page that left", pane.heldAside(first));
+        assertTrue("the page in front", !pane.heldAside(second));
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        // The settle landed: the layer is hidden and still holds the page that left.
+        assertNull(pane.neighbourGrid());
+        WidgetGridView kept = pane.keptLayer();
+        assertNotNull(kept);
+        View keptCell = kept.cellForId(20);
+        assertNotNull("the page that left keeps its widget in the hidden layer", keptCell);
+        assertTrue("still aside once hidden", pane.heldAside(keptCell));
+        assertTrue(!pane.heldAside(pane.grid().cellForId(21)));
+    }
 }

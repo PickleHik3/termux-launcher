@@ -332,6 +332,21 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return mGrid;
     }
 
+    /** Runs {@code work} once the Home page's turn under way is at rest; at once without a page view. */
+    public void runAtRest(@NonNull Runnable work) {
+        if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView) {
+            ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).runAtRest(work);
+        } else {
+            work.run();
+        }
+    }
+
+    /** Whether {@code view} is in a cell held aside: on the Home page beside the one in front. */
+    public boolean heldAside(@NonNull View view) {
+        return mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView
+            && ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).heldAside(view);
+    }
+
     /**
      * The widget edit session opened or closed. Editing, the edit bar stands at the foot of the
      * screen and the corner tab goes away; leaving editing takes the bar down.
