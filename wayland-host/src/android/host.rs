@@ -695,6 +695,8 @@ pub struct State {
     /// Frame callbacks answered by `tick`, for the trace counter.
     callbacks: u64,
     frame_period: Duration,
+    /// When a new display rate has held long enough to announce.
+    refresh_follow: crate::presentation::RefreshFollow,
     /// The one frame timer and its deadline, while armed. With vsync it carries only the hidden
     /// windows' keep-alive.
     timer: Option<(RegistrationToken, Instant)>,
@@ -943,6 +945,7 @@ fn setup(
         tick_frames: Vec::new(),
         callbacks: 0,
         frame_period: config.frame_period,
+        refresh_follow: crate::presentation::RefreshFollow::default(),
         timer: None,
         vsync,
         pacer: crate::vsync::Pacer::new(config.frame_period),
@@ -1609,13 +1612,12 @@ impl State {
         let Some(period) = self.vsync.as_ref().and_then(|v| v.refresh_period()) else { return };
         let now = crate::presentation::output_refresh_mhz(period);
         let Some(mode) = self.output.current_mode() else { return };
-        if !crate::presentation::refresh_changed(mode.refresh, now) {
-            return;
-        }
+        let Some(now) = self.refresh_follow.next(mode.refresh, now, Instant::now()) else { return };
         let mode = OutputMode { size: mode.size, refresh: now };
         linfo!("the display runs at {} Hz now", now / 1000);
-        self.output.change_current_state(Some(mode), None, None, None);
+        // Preferred first: the state change sends the mode with that flag.
         self.output.set_preferred(mode);
+        self.output.change_current_state(Some(mode), None, None, None);
     }
 
     /// Asks for a tick at the next vsync, with its backstop, unless one is already asked.
