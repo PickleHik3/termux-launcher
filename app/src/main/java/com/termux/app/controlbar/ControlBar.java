@@ -2723,6 +2723,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setSwipeNavigates(on);
     }
 
+    /** Whether a swipe on the Dock moves the screen with the finger ({@link DockSwipePolicy#step}). */
+    public void setSwipeFollows(boolean follows) {
+        mView.setSwipeFollows(follows);
+    }
+
     /**
      * Whether status stands in the dock (#492). Without it Home's dock is its app row alone and
      * stands lower; the pages read the bar's top again through the layout.

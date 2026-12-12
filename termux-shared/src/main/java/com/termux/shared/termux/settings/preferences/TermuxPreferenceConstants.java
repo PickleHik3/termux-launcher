@@ -1650,6 +1650,18 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
         /**
+         * Which way a swipe on the Dock moves (2026-12-12): {@link #TRMX_DOCK_SWIPE_NATURAL} moves the
+         * screen with the finger, as Home's pages turn (a swipe left brings the window on the right);
+         * {@link #TRMX_DOCK_SWIPE_DIRECTIONAL} goes the way the finger points, as the four-arrow button's
+         * flick does. The four-arrow button keeps pointing either way. Not "follow": terl.conf reads
+         * that word as following Global.
+         */
+        public static final String KEY_TRMX_DOCK_SWIPE_DIRECTION = "terl_dock_swipe_direction";
+        public static final String TRMX_DOCK_SWIPE_NATURAL = "natural";
+        public static final String TRMX_DOCK_SWIPE_DIRECTIONAL = "directional";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_SWIPE_DIRECTION = TRMX_DOCK_SWIPE_NATURAL;
+
+        /**
          * How many apps a page of the dock's app row holds (#501): 0, the default and today's
          * look, is as many as fit; a number is held to what fits the dock on this screen.
          */

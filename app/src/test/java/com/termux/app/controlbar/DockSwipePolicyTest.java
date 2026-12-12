@@ -121,4 +121,19 @@ public class DockSwipePolicyTest {
         // The longer axis names the way, as a flick's does.
         assertEquals(JoystickSteps.dirOf(-61f, 62f), DockSwipePolicy.wayOf(-61f, 62f, fire));
     }
+
+    @Test
+    public void followingTheFingerMovesTheScreenWithIt() {
+        // A swipe left brings the window on the right, as Home's pages turn; a swipe up the Workspace below.
+        assertEquals(Dir.RIGHT, DockSwipePolicy.step(Dir.LEFT, true));
+        assertEquals(Dir.LEFT, DockSwipePolicy.step(Dir.RIGHT, true));
+        assertEquals(Dir.DOWN, DockSwipePolicy.step(Dir.UP, true));
+        assertEquals(Dir.UP, DockSwipePolicy.step(Dir.DOWN, true));
+        assertEquals(Dir.NONE, DockSwipePolicy.step(Dir.NONE, true));
+    }
+
+    @Test
+    public void pointingTheWayStepsWhereTheFingerWent() {
+        for (Dir way : Dir.values()) assertEquals(way, DockSwipePolicy.step(way, false));
+    }
 }

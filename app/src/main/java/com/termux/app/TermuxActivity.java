@@ -41056,7 +41056,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 });
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE.equals(key)
-                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)) {
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES.equals(key)
+                || TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_DIRECTION.equals(key)) {
                 mArrangementAutosaveHandler.post(TermuxActivity.this::applyBarDeck);
             }
             // The Most-used apps page comes or goes at once.
@@ -41386,11 +41387,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** What the control bar's reading slot reads and asks through the activity (#428). */
-    /** Hands the bar its deck's apps per page, and whether a swipe on it moves. */
+    /** Hands the bar its deck's apps per page, whether a swipe on it moves, and which way. */
     private void applyBarDeck() {
         if (mControlBar == null || mPreferences == null) return;
         mControlBar.setAppsPerPage(mPreferences.getTrmxBarAppsPerPage());
         mControlBar.setSwipeNavigates(mPreferences.isTrmxDockSwipeNavigates());
+        mControlBar.setSwipeFollows(mPreferences.isTrmxDockSwipeFollows());
     }
 
     /**

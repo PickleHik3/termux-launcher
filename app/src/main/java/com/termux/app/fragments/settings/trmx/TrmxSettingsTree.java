@@ -272,6 +272,7 @@ public final class TrmxSettingsTree {
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
         row(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id);
+        row(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, R.array.trmx_settings_dock_swipe_direction_labels);
         heading(R.string.trmx_settings_heading_gestures_home);
         link(PAGES + "HomeGesturesPreferencesFragment", R.string.trmx_settings_home_gestures_title,
             R.string.trmx_settings_home_gestures_summary);

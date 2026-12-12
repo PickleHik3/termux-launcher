@@ -149,6 +149,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.BAR_SHOW_MEDIA.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_APPS_PER_PAGE.id, Fate.CARRY);
         m.put(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, Fate.CARRY);
+        m.put(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, Fate.CARRY);
         m.put(SettingDeclarations.BAR_STATUS_PLACE.id, Fate.CARRY);
         // Home's icons and labels: behaviour of Home's grid with a row in Settings › Home, carried.
         m.put(SettingDeclarations.HOME_LABELS.id, Fate.CARRY);

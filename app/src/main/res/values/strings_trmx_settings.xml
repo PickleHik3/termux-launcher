@@ -88,6 +88,10 @@
         <item>Home screen</item>
         <item>Terminal</item>
     </string-array>
+    <string-array name="trmx_settings_dock_swipe_direction_labels">
+        <item>Follow the finger</item>
+        <item>Point the way</item>
+    </string-array>
     <string-array name="trmx_settings_workspaces_place_labels">
         <item>Below Home</item>
         <item>Beside Home</item>

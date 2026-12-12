@@ -92,4 +92,21 @@ final class DockSwipePolicy {
         if (pagedRow && sideways) return Answer.TODAY;
         return Answer.NAVIGATE;
     }
+
+    /**
+     * The step a swipe going {@code way} takes. Following the finger, the screen moves with it as
+     * Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace
+     * below. Otherwise the step goes the way the finger points, as the four-arrow button's flick.
+     */
+    @NonNull
+    static JoystickSteps.Dir step(@NonNull JoystickSteps.Dir way, boolean followsFinger) {
+        if (!followsFinger) return way;
+        switch (way) {
+            case LEFT: return JoystickSteps.Dir.RIGHT;
+            case RIGHT: return JoystickSteps.Dir.LEFT;
+            case UP: return JoystickSteps.Dir.DOWN;
+            case DOWN: return JoystickSteps.Dir.UP;
+            default: return way;
+        }
+    }
 }
