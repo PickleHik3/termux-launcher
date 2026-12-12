@@ -114,27 +114,79 @@ public class WidgetEditModeThingsTest {
         assertEquals(0, journal.size());
     }
 
-    @Test public void openingLongPressDragCanBeUndone() {
+    @Test public void aHoldOnAWidgetEditsItInPlace() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
         fixture.put(2, new WidgetCellRect(3, 4, 4, 5));
         fixture.renderAndLayout();
         Rect home = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
-        // Outside edit mode: the long-press opens it (the host attaches the journal) and the grid
-        // still carries the drag.
+        // Outside edit mode: the hold picks the widget up where it stands; edit mode stays shut.
         long downTime = android.os.SystemClock.uptimeMillis();
         fixture.paneEvent(MotionEvent.ACTION_DOWN, home.centerX(), home.centerY(), downTime, 0L);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(
             android.view.ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
-        assertNotNull("the long-press opened edit mode", fixture.journal);
+        assertEquals("the hold opened no edit mode", 0, fixture.editModeOpens);
+        assertNull("no edit mode journal", fixture.journal);
+        assertTrue("the widget's own session is up", fixture.pane.widgetEditActive());
+        assertTrue("the host put the edit bar up", fixture.sessionShown);
         fixture.paneEvent(MotionEvent.ACTION_MOVE, home.centerX() + home.width(), home.centerY(), downTime, 60L);
         fixture.paneEvent(MotionEvent.ACTION_MOVE, home.centerX() + home.width() + 4, home.centerY(), downTime, 80L);
         fixture.paneEvent(MotionEvent.ACTION_UP, home.centerX() + home.width() + 4, home.centerY(), downTime, 100L);
-        assertTrue("the drop moved it", fixture.repository.get(1).cell.left >= 1);
+        WidgetCellRect dropped = fixture.repository.get(1).cell;
+        assertTrue("the drop moved it", dropped.left >= 1);
+        assertTrue("its handles stay up after the drop", fixture.pane.widgetEditActive());
 
-        assertEquals("one step", 1, fixture.journal.size());
-        assertTrue(fixture.journal.undo());
+        assertEquals("one step", 1, fixture.pane.widgetEditChanges());
+        fixture.pane.undoWidgetEdit();
         assertEquals("Undo puts the cell back", new WidgetCellRect(0, 0, 1, 1), fixture.repository.get(1).cell);
+
+        // A press on empty page ends the session, keeping what it did.
+        fixture.layout();
+        Rect free = fixture.paneBounds(new WidgetCellRect(0, 3, 1, 4));
+        long tap = android.os.SystemClock.uptimeMillis();
+        fixture.paneEvent(MotionEvent.ACTION_DOWN, free.centerX(), free.centerY(), tap, 0L);
+        fixture.paneEvent(MotionEvent.ACTION_UP, free.centerX(), free.centerY(), tap, 40L);
+        assertFalse("a tap away closes it", fixture.pane.widgetEditActive());
+        assertEquals("still no edit mode", 0, fixture.editModeOpens);
+    }
+
+    /**
+     * The activity's Back order sees an in-place session and Back keeps its edit, like Done; a
+     * close from outside (Home on Home, leaving the screen) does the same at once.
+     */
+    @Test public void backAndACloseFromOutsideKeepAnInPlaceEdit() {
+        Fixture fixture = new Fixture();
+        fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
+        fixture.renderAndLayout();
+        assertFalse("nothing open", fixture.controller.inPlaceEditOpen());
+        Rect home = fixture.paneBounds(new WidgetCellRect(0, 0, 1, 1));
+        long downTime = android.os.SystemClock.uptimeMillis();
+        fixture.paneEvent(MotionEvent.ACTION_DOWN, home.centerX(), home.centerY(), downTime, 0L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            android.view.ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
+        fixture.paneEvent(MotionEvent.ACTION_MOVE, home.centerX() + home.width(), home.centerY(), downTime, 60L);
+        fixture.paneEvent(MotionEvent.ACTION_MOVE, home.centerX() + home.width() + 4, home.centerY(), downTime, 80L);
+        fixture.paneEvent(MotionEvent.ACTION_UP, home.centerX() + home.width() + 4, home.centerY(), downTime, 100L);
+        WidgetCellRect moved = fixture.repository.get(1).cell;
+        assertTrue("the Back order sees the session", fixture.controller.inPlaceEditOpen());
+        assertTrue("Back is taken", fixture.controller.onBackPressed());
+        assertFalse("Back closed it", fixture.pane.widgetEditActive());
+        assertFalse(fixture.controller.inPlaceEditOpen());
+        assertFalse("the edit bar went down", fixture.sessionShown);
+        assertEquals("Back kept the move", moved, fixture.repository.get(1).cell);
+
+        fixture.layout();
+        Rect now = fixture.paneBounds(moved);
+        long again = android.os.SystemClock.uptimeMillis();
+        fixture.paneEvent(MotionEvent.ACTION_DOWN, now.centerX(), now.centerY(), again, 0L);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            android.view.ViewConfiguration.getLongPressTimeout() + 100, TimeUnit.MILLISECONDS);
+        fixture.paneEvent(MotionEvent.ACTION_UP, now.centerX(), now.centerY(), again,
+            android.view.ViewConfiguration.getLongPressTimeout() + 150L);
+        assertTrue(fixture.controller.inPlaceEditOpen());
+        fixture.controller.closeInPlaceEditNow();
+        assertFalse("a close from outside ends it", fixture.controller.inPlaceEditOpen());
+        assertEquals("and keeps the layout", moved, fixture.repository.get(1).cell);
     }
 
     @Test public void canceledSharedResizeDoesNotCommit() {
@@ -338,6 +390,9 @@ public class WidgetEditModeThingsTest {
         final WidgetPaneView pane;
         final WidgetPaneController controller;
         @Nullable EditJournal journal;
+        int editModeOpens;
+        /** The last word the host had of the session: true puts the edit bar up and dims the Dock. */
+        boolean sessionShown;
         boolean confirmLater;
         @Nullable Runnable pendingRemoval;
         private final int[] paneLocation = new int[2];
@@ -358,8 +413,9 @@ public class WidgetEditModeThingsTest {
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
-                @Override public void onWidgetEditSessionChanged(boolean editing) { }
+                @Override public void onWidgetEditSessionChanged(boolean editing) { sessionShown = editing; }
                 @Override public boolean openEditModeOn(@Nullable String thingId) {
+                    editModeOpens++;
                     open();
                     return true;
                 }

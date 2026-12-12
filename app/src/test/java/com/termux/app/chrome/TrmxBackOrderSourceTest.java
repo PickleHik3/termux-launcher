@@ -93,4 +93,29 @@ public class TrmxBackOrderSourceTest {
         assertTrue(dock > start && edit > dock);
         assertTrue(TrmxBackPolicy.Surface.DOCK_EDITOR.ordinal() < TrmxBackPolicy.Surface.EDIT_MODE.ordinal());
     }
+
+    /**
+     * Home edited in place (a held widget) is in the sheets' step only with Home in front, after
+     * the bar's sheet and a dock folder, and a Workspace coming in front ends it: nothing hidden
+     * spends that Workspace's Back (review 2026-12-13).
+     */
+    @Test
+    public void homeEditedInPlaceTakesBackOnlyOnHomeAndEndsWhenAWorkspaceComesInFront() throws IOException {
+        String text = activity();
+        int sheet = text.indexOf("// terl-back: SHEET");
+        int next = text.indexOf("registry.register(", text.indexOf("registry.register(", sheet) + 1);
+        String step = text.substring(sheet, next);
+        assertTrue("the sheets' step asks for it", step.contains("homeEditedInPlace()"));
+        assertTrue("after the bar's sheet and a dock folder",
+            step.indexOf("homeEditedInPlace()") > step.indexOf("closeFolderPopup()"));
+        assertTrue("a close from outside ends it", step.contains("closeInPlaceEditNow()"));
+        int guard = text.indexOf("private boolean homeEditedInPlace()");
+        assertTrue(guard >= 0);
+        assertTrue("only with Home in front",
+            text.substring(guard, text.indexOf("}", guard)).contains("isWorkspaceInFront()"));
+        int front = text.indexOf("private void onFrontCommitted(");
+        int end = text.indexOf("\n    }\n", front);
+        assertTrue("a Workspace in front ends it",
+            text.substring(front, end).contains("if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();"));
+    }
 }
