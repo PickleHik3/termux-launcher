@@ -5000,8 +5000,8 @@ public final class ControlBarView extends View {
 
     /**
      * Whether the finger, moving to ({@code x}, {@code y}), has swiped far enough for {@link
-     * DockSwipePolicy} to step between places: it does that once, as the four-arrow button's flick
-     * does, and the rest of the finger's stream is spent. False leaves the move to today's code.
+     * DockSwipePolicy} to step between places: it does that once, following the finger or pointing
+     * the way as {@link #setSwipeFollows} says, and the rest of the finger's stream is spent. False leaves the move to today's code.
      */
     private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
         if (!mSwipeNavigates || mDownHeld) return false;

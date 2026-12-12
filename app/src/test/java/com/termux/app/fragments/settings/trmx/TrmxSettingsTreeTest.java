@@ -80,8 +80,11 @@ public class TrmxSettingsTreeTest {
         List<String> keys = keys(TrmxSettingsTree.Group.GESTURES);
         assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_dock, keys.get(0));
         assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, keys.get(1));
+        assertEquals(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, keys.get(2));
         assertEquals(TrmxSettingsTree.Group.GESTURES, groupLinking(PAGES + "HomeGesturesPreferencesFragment"));
         assertEquals("true", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
+        assertEquals("a swipe on the Dock follows the finger unless asked otherwise", "natural",
+            registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_DIRECTION.id));
     }
 
     /** The group a setting row stands in. */

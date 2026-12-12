@@ -22,7 +22,9 @@ and a tile. "Swipe on the Dock to move" was built but shipped switched off.
 | Hold the front number | The Workspaces capsule | The Workspace menu, with Close added. |
 | Tap the four-arrow button | The button | Navigation mode on or off, as before. |
 
-`gestures.dock_swipe` is on by default. Its exemptions stay (`DockSwipePolicy`): the apps row, a
+`gestures.dock_swipe` is on by default. Since 2026-12-12 a swipe on the Dock follows the finger
+(a swipe left brings the pane on the right) and the four-arrow button's flick still points the way;
+`gestures.dock_swipe_direction` ("Point the way") turns Dock swipes back to the flick's direction. Its exemptions stay (`DockSwipePolicy`): the apps row, a
 key's own swipe-up, Search's A-Z slide, a Dock row that turns pages, edit mode.
 
 ## Where one flick goes
