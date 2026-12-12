@@ -1285,6 +1285,7 @@ public final class LayeredPhotoWallpaper {
             // landed in another app).
             endEntrance();
             mTrigger = LayeredEntranceRule.Trigger.NONE;
+            mUnlockTaken = false;
         }
         if (inFront) mTiltStill = false;
         syncTilt();
@@ -1322,6 +1323,12 @@ public final class LayeredPhotoWallpaper {
     private boolean mPlayed;
     private float mEntranceProgress = 1f;
     private boolean mEntranceFrameLogged;
+    /**
+     * An unlock has been taken while the launcher stays in front. Some phones (pong, Android 16)
+     * send ACTION_USER_PRESENT twice for one unlock, ~440 ms apart; a lock always takes the
+     * launcher out of the front first, so a second unlock in one stay is the same unlock.
+     */
+    private boolean mUnlockTaken;
     @NonNull java.util.function.LongSupplier mUptime = android.os.SystemClock::uptimeMillis;
     @Nullable private android.content.BroadcastReceiver mUnlockReceiver;
 
@@ -1382,17 +1389,21 @@ public final class LayeredPhotoWallpaper {
 
     /**
      * The user unlocked. The entrance is owed only if the launcher is in front now: an unlock
-     * that landed in another app asks for nothing, now or later.
+     * that landed in another app asks for nothing, now or later. A repeat of the unlock already
+     * taken in this stay in front ({@link #mUnlockTaken}) leaves the running entrance alone.
      */
     @VisibleForTesting
     @MainThread
     void onUnlock() {
-        Logger.logInfo(LOG_TAG, "Entrance: unlock, in front " + mInFront);
+        Logger.logInfo(LOG_TAG, "Entrance: unlock, in front " + mInFront
+            + (mUnlockTaken ? ", repeat ignored" : ""));
+        if (mInFront && mUnlockTaken) return;
         endEntrance();
         if (!mInFront) {
             mTrigger = LayeredEntranceRule.Trigger.NONE;
             return;
         }
+        mUnlockTaken = true;
         setTrigger(LayeredEntranceRule.Trigger.UNLOCK);
         tryEntrance();
     }

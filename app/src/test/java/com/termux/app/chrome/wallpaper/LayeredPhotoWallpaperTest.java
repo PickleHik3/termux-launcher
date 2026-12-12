@@ -881,6 +881,35 @@ public class LayeredPhotoWallpaperTest {
     }
 
     @Test
+    public void anUnlockSentTwiceForOneUnlockPlaysTheEntranceOnce() throws IOException {
+        // Pong (Android 16) sends ACTION_USER_PRESENT twice for one unlock, ~440 ms apart: the
+        // second must neither restart the entrance nor cut the running one short.
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.setInFront(true);
+        module.onUnlock();
+        module.onEntranceProgress(0.6f);
+        module.onUnlock();
+        assertEquals(1, entrance.starts);
+        assertTrue("the first entrance runs on", module.entranceRunning());
+        assertTrue(entrance.running);
+    }
+
+    @Test
+    public void theNextUnlockAfterGoingBehindPlaysAgain() throws IOException {
+        FakeEntrance entrance = new FakeEntrance();
+        LayeredPhotoWallpaper module = entranceModule(entrance);
+        module.setInFront(true);
+        module.onUnlock();
+        module.onEntranceProgress(1f);
+        entrance.running = false;
+        module.setInFront(false);
+        module.setInFront(true);
+        module.onUnlock();
+        assertEquals(2, entrance.starts);
+    }
+
+    @Test
     public void anUnlockThatLandedInAnotherAppPlaysNothingNowOrLater() throws IOException {
         FakeEntrance entrance = new FakeEntrance();
         LayeredPhotoWallpaper module = entranceModule(entrance);
