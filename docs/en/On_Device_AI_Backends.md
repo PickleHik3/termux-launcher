@@ -72,8 +72,8 @@ with models whose `/v1/models` `_capabilities` include `text_embeddings`. LiteRT
 sidecar automatically. Older installs missing the sidecar return `409 embedding_tokenizer_missing`.
 
 EmbeddingGemma 2 (the recommended Text+Vision 440M and the Text 270M) is one `.litertlm` bundle
-with its tokenizer inside, so there is no sidecar; it needs LiteRT-LM 0.18.0 or later, which is the
-version the app ships. It runs on
+with its tokenizer inside, so there is no sidecar; it needs LiteRT-LM 0.18.0 or later, and the app
+ships 0.19.1. It runs on
 the CPU through LiteRT-LM's embedding engine (`_runtime: "litertlm-embedding"`), one engine at a
 time, built with a 2048-token input cap that `/v1/models` reports as `_endpoint_context_window`.
 The engine has no tokenizer API, so its items carry no `tokens`, `usage` is zero, and
