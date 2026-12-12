@@ -101,6 +101,9 @@ public class FittedWordsTest {
         float room = measure.width(FittedWords.ELLIPSIS + " klmnop", 16f, FACE) + 0.5f;
         String shown = FittedWords.cut(measure, typed, room, 16f, FACE, FittedWords.Cut.START);
         assertEquals(FittedWords.ELLIPSIS + " klmnop", shown);
+        // No room for one character beside the ellipsis: the ellipsis alone stays.
+        float tight = measure.width(FittedWords.ELLIPSIS, 16f, FACE) + 0.1f;
+        assertEquals(FittedWords.ELLIPSIS, FittedWords.cut(measure, typed, tight, 16f, FACE, FittedWords.Cut.START));
     }
 
     @Test public void theMeasureLeavesThePaintAsItFoundIt() {

@@ -257,7 +257,8 @@ public final class FittedWords {
         float left = room - measure.width(ELLIPSIS, sizePx, face);
         boolean fromStart = cut == Cut.END;
         int kept = measure.fits(text, fromStart, left, sizePx, face);
-        if (kept <= 0) return "";
+        // Nothing fits beside it: cut at the end the words go; cut at the start the ellipsis stays, as the search pill's always did.
+        if (kept <= 0) return fromStart ? "" : ELLIPSIS;
         return fromStart ? text.substring(0, kept).trim() + ELLIPSIS
             : ELLIPSIS + text.substring(text.length() - kept);
     }
