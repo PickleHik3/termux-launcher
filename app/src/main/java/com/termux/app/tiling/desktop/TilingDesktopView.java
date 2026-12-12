@@ -4951,6 +4951,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mLook.groundColour(surfaceColour());
         }
 
+        /** A light or dark switch changes the theme's surface: the next mark takes it anew. */
+        @Override
+        protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
+            super.onConfigurationChanged(newConfig);
+            mSurfaceKnown = false;
+            if (mCutSides != PushedEdge.NONE) invalidate();
+        }
+
         private int surfaceColour() {
             if (!mSurfaceKnown) {
                 mSurfaceColour = com.google.android.material.color.MaterialColors.getColor(this,
