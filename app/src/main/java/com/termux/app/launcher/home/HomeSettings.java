@@ -135,7 +135,7 @@ public final class HomeSettings {
     @NonNull
     public static HomeGestures.Action gestureAction(@NonNull Context context,
                                                     @NonNull HomeGestures.Gesture gesture) {
-        return HomeGestures.parse(gesture, getString(context, gesture.key, null), true);
+        return HomeGestures.parse(gesture, getString(context, gesture.key, null));
     }
 
     /**

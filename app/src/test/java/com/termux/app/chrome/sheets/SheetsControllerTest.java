@@ -468,7 +468,6 @@ public class SheetsControllerTest {
                 @Override public int terminalFillColor() { return 0; }
             };
         }
-        @Nullable @Override public com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack() { return null; }
         @Override public SurfaceEditorController surfaceEditor() { return null; }
         @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }

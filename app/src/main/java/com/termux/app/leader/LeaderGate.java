@@ -30,14 +30,12 @@ public final class LeaderGate {
     private final Set<Integer> mRunKeys = new HashSet<>();
 
     /**
-     * @param terlDesktop whether the Terl desktop switch is on
      * @param fromTerlKey whether the stroke is typed under the keyboard's Terl key
      * @param bound whether the binding table holds the stroke (a binding, a prefix or the next
      *     key of a pending sequence)
      */
-    public static Verdict decide(boolean terlDesktop, boolean fromTerlKey, boolean bound) {
+    public static Verdict decide(boolean fromTerlKey, boolean bound) {
         if (fromTerlKey) return bound ? Verdict.RUN : Verdict.DROP_TERL_MODIFIER;
-        if (!terlDesktop) return Verdict.PASS;
         return bound ? Verdict.RUN : Verdict.PASS;
     }
 

@@ -43,8 +43,6 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The background-process stack below the pill; null until it is made. */
-        @Nullable com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack();
         /** The surface editor, whose being open holds Always on's notice back. */
         SurfaceEditorController surfaceEditor();
         /** Raises a transient notice on the pill (quiet while notices are suppressed). */
@@ -206,15 +204,7 @@ public final class SheetsController {
         host.setTerminalDressSource(mHost.terminalDressSource());
         host.setOccupancyListener(height -> {
             mAppNoticeOccupancyPx = height;
-            applyNoticeColumnOffsets();
         });
-    }
-
-    /** The column under the pill: the background stack sits directly below whatever it is showing. */
-    private void applyNoticeColumnOffsets() {
-        com.termux.app.statusbar.BackgroundProcessStackView stack = mHost.backgroundProcessStack();
-        if (stack != null)
-            stack.setNoticeOccupancyPx(mAppNoticeOccupancyPx);
     }
 
     /**

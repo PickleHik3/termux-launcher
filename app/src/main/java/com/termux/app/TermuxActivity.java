@@ -1548,7 +1548,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * wait this long to be drawn.
      */
     private static final long SHELL_ACTIVITY_REFRESH_MS = 250L;
-    @Nullable private com.termux.app.statusbar.BackgroundProcessStackView mBackgroundProcessStack;
 
     /**
      * If between onResume() and onStop(). Note that only one session is in the foreground of the terminal view at the
@@ -5736,21 +5735,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Terl's stack stands below Home, so the wallpaper's frame holds the reach below it
-     * for the stack's pan: always, even before the desktop is built.
-     */
-    private boolean wallpaperStacks() {
-        return true;
-    }
-
-    /**
      * Whether the stack drifts the wallpaper down, and its frame holds the reach below for it:
-     * {@link #wallpaperStacks} with the Workspaces below Home. Beside they pan it sideways by the
+     * the Workspaces below Home. Beside they pan it sideways by the
      * reach to the right Home's pages already share, and no reach below is kept. A stored framing
-     * is never re-fitted for it ({@link #refitWallCanvasRecord} keeps asking {@link #wallpaperStacks}).
+     * is never re-fitted for it.
      */
     private boolean wallpaperStacksDown() {
-        return wallpaperStacks() && mStackAxis.wallpaperDriftsDown();
+        return mStackAxis.wallpaperDriftsDown();
     }
 
     /**
@@ -10284,8 +10275,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
             record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
-            Math.max(screen.widthPixels, screen.heightPixels), wallpaperStacks(),
-            mWallCanvasScratch);
+            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch);
         if (next == record) return record;
         scheduleWallCanvasRefit(picture, record, next);
         // The crop in use is what is on disk: it changes when the write lands.
@@ -29398,7 +29388,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean hasPreferences() { return mPreferences != null; }
         // -------------------------------------------------------------- notices
         @Override public @NonNull TerminalDress.Source terminalDressSource() { return TermuxActivity.this.terminalDressSource(); }
-        @Override public @Nullable com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack() { return mBackgroundProcessStack; }
         @Override public SurfaceEditorController surfaceEditor() { return mSurfaceEditor; }
         @Override public void showToast(String text, boolean longDuration) { TermuxActivity.this.showToast(text, longDuration); }
         // -------------------------------------------------------------- folder rename
@@ -33215,7 +33204,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mLeaderGate.swallows(down, event.getKeyCode(), event.getRepeatCount())) return true;
         if (!down || event.getRepeatCount() > 0) return false;
         boolean bound = mTermuxTerminalViewClient.consumeLauncherChord(event, isAppWindowInFront());
-        if (com.termux.app.leader.LeaderGate.decide(true, false, bound)
+        if (com.termux.app.leader.LeaderGate.decide(false, bound)
             != com.termux.app.leader.LeaderGate.Verdict.RUN) return false;
         mLeaderGate.ran(event.getKeyCode());
         return true;
@@ -44035,8 +44024,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxActivity.this.noteShellAttention(session);
         }
 
-        @Override public void clearShellAttention(int shellPid) { }
-
         @Override public void onShellFinished(@NonNull TerminalSession session) {
             // A parked tiling window's shell has no pane to close it: its window closes here.
             if (mTilingDesktop != null) mTilingDesktop.onShellFinished(session);
@@ -44048,7 +44035,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSheets.showTerminalNotice(text, hold);
         }
 
-        @Override public void syncBackgroundProcessStack() { }
 
         @Override @NonNull public Sessions sessions() {
             return mDrawerSessionsSurface;

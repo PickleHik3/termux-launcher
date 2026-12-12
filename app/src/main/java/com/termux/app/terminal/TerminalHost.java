@@ -414,8 +414,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Marks a shell as wanting attention, e.g. after a bell. */
     void noteShellAttention(@NonNull TerminalSession session);
 
-    void clearShellAttention(int shellPid);
-
     /**
      * A shell has ended, told before its pane or session is taken down, while its exit status is
      * readable and it is still the current shell if it was on screen. For a feature that started
@@ -430,9 +428,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * itself does not narrate itself as well.
      */
     void showTerminalNotice(@Nullable String text, @NonNull AppNoticeItem.Hold hold);
-
-    /** Re-reads the standing rows for shells running in the background. */
-    void syncBackgroundProcessStack();
 
     // --- Sessions, windows and the drawer ---
 
