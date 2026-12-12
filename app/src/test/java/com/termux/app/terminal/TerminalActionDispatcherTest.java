@@ -628,7 +628,6 @@ public class TerminalActionDispatcherTest {
     @Test
     public void aPaneMoveTheDesktopDoesNotTakeIsRefused() throws Exception {
         FakeTerminalHost host = attach();
-        host.terlOn = true;
         JSONObject result = dispatcher.execute("pane.move_left", new JSONObject());
         assertEquals(409, result.getInt("_statusCode"));
     }

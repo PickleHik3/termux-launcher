@@ -31,11 +31,6 @@ public class NotificationDotsTest {
         assertFalse(NotificationDots.shows(true, null, active("a.b")));
     }
 
-    @Test public void terlIsDotsOnlyWhateverStyleWasChosen() {
-        assertEquals(NotificationBadgeStyle.DOT, NotificationDots.styleFor(true, NotificationBadgeStyle.COUNT));
-        assertEquals(NotificationBadgeStyle.COUNT, NotificationDots.styleFor(false, NotificationBadgeStyle.COUNT));
-    }
-
     @Test public void theDotSitsInsideTheIconsTopRightCorner() {
         float[] out = new float[2];
         NotificationDots.centre(10f, 20f, 60f, 70f, out);

@@ -15,14 +15,6 @@ public final class DockedSheet {
 
     private DockedSheet() {}
 
-    /**
-     * Whether Docked's one sheet is worn at all: the Terl desktop on and the Dock's Form Docked.
-     * With Terl off the bar and the keyboard draw as before (no hairlines, the keyboard's rim).
-     */
-    public static boolean on(boolean terl, boolean dockedForm) {
-        return terl && dockedForm;
-    }
-
     /** Whether the bar is part of the sheet: Docked and in a row (a rail stands on a side). */
     public static boolean barJoins(boolean docked, boolean rail) {
         return docked && !rail;
