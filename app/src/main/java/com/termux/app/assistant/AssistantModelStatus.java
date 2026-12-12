@@ -333,6 +333,11 @@ public final class AssistantModelStatus {
         if (observers.isEmpty()) stopPolling();
     }
 
+    /** Whether {@code observer} is told of changes (tests: a page let go stops watching). */
+    boolean isObserving(@NonNull Observer observer) {
+        return observers.contains(observer);
+    }
+
     public boolean isPolling() {
         synchronized (pollLock) {
             return poller != null;

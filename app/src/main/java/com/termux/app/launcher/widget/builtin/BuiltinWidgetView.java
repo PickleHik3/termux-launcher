@@ -823,9 +823,12 @@ public abstract class BuiltinWidgetView extends FrameLayout
     /** @return whether the style moved; see {@link #dressSlab(com.termux.app.terminal.PaneSurfaceStyle)} */
     private boolean syncGlassRegistration() {
         GlassSource source = isAttachedToWindow() && !preview ? findGlassSource() : null;
-        if (glassSource != null && glassSource != source) glassSource.removeGlassWidget(this);
-        glassSource = source;
-        skin.setDoor(source == null ? null : com.termux.app.chrome.HomeCardSkin.sourceDoor(source));
+        if (source != glassSource) {
+            // A new page: its door is made once, not on every dress pass.
+            if (glassSource != null) glassSource.removeGlassWidget(this);
+            glassSource = source;
+            skin.setDoor(source == null ? null : com.termux.app.chrome.HomeCardSkin.sourceDoor(source));
+        }
         // Again on a switch flip, so the page knows before the slab asks for a frame.
         if (source != null) source.addGlassWidget(this);
         return dressSlab();

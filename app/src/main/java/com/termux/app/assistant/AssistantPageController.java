@@ -200,6 +200,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         shown = true;
         stopFaceTail();
         engine.addListener(engineListener);
+        // Watched while away for a held question: taken again, so the state is told afresh and
+        // a download that ended meanwhile is noted against the last state the page drew.
+        status.removeObserver(this);
         status.addObserver(this);
         updateFace();
         conversation.attach();
@@ -227,8 +230,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         if (conversation.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
         AssistantCards.shared().clear();
-        // A question held for a model still loading is sent when it is ready, shown or not.
-        if (!conversation.awaitingModel()) status.removeObserver(this);
+        // A question held for a model on its way (downloading, loading) is sent when it is ready,
+        // shown or not; otherwise the page stops watching the model.
+        if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
         if (dictation.isActive()) dictation.cancel();
         if (sheet != null) sheet.dismiss();
         conversation.detach();
@@ -236,6 +240,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
     void releaseFace() {
+        status.removeObserver(this);
         stopFaceTail();
         bot.release();
     }
@@ -370,13 +375,23 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     // ------------------------------------------------------------------------------ bot
 
     /**
-     * Whether the bot sleeps for the default model's state: awake while a model answers or is
-     * loading (on the phone or online), asleep with none, or one not yet on the phone or loaded.
+     * Whether the bot sleeps for the default model's state: awake while the phone's model answers
+     * or is loading, asleep otherwise (an online model included, as the Dot face had it).
      * No state known yet keeps it as it was.
      */
     static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
-        return kind != null && kind != AssistantModelStatus.Kind.READY
-            && kind != AssistantModelStatus.Kind.REMOTE_READY && kind != AssistantModelStatus.Kind.LOADING;
+        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING;
+    }
+
+    /**
+     * Whether the page keeps watching the model while away: only for a held question whose model
+     * is on its way by itself (downloading or loading). Any other model waits for the user, who
+     * comes back to the page; watching it would keep the status poll running for nothing.
+     */
+    static boolean watchesModelAway(boolean awaitingModel, @Nullable AssistantModelStatus.Snapshot snapshot) {
+        if (!awaitingModel || snapshot == null) return false;
+        AssistantModelStatus.Kind kind = snapshot.defaultModel.state.kind;
+        return kind == AssistantModelStatus.Kind.DOWNLOADING || kind == AssistantModelStatus.Kind.LOADING;
     }
 
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
@@ -821,14 +836,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onModelStatus(@NonNull AssistantModelStatus.Snapshot next) {
-        AssistantModelStatus.Snapshot previous = snapshot;
-        snapshot = next;
         if (!shown) {
-            // Only the held questions are listening for the model now: no drawing.
+            // Only a held question listens for the model now: no drawing, and the last state the
+            // page drew stays its previous, so its return notes a download that ended meanwhile.
             conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
-            if (!conversation.awaitingModel()) status.removeObserver(this);
+            if (!watchesModelAway(conversation.awaitingModel(), next)) status.removeObserver(this);
             return;
         }
+        AssistantModelStatus.Snapshot previous = snapshot;
+        snapshot = next;
         if (previous != null) {
             noteDownloadEnd(previous.gemmaE2b, next.gemmaE2b);
             noteDownloadEnd(previous.gemmaE4b, next.gemmaE4b);

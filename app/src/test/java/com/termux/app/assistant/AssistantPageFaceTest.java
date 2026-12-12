@@ -102,8 +102,37 @@ public class AssistantPageFaceTest {
         assertTrue("on the phone but not loaded sleeps", AssistantPageController.botAsleep(Kind.DOWNLOADED));
         assertFalse("loading wakes", AssistantPageController.botAsleep(Kind.LOADING));
         assertFalse(AssistantPageController.botAsleep(Kind.READY));
-        assertFalse("an online model answers", AssistantPageController.botAsleep(Kind.REMOTE_READY));
+        assertTrue("an online model sleeps, as the Dot face had it", AssistantPageController.botAsleep(Kind.REMOTE_READY));
         assertTrue("an online model not set up sleeps", AssistantPageController.botAsleep(Kind.REMOTE_NOT_SET_UP));
+    }
+
+    private static AssistantModelStatus.Snapshot model(Kind kind) {
+        AssistantModelStatus.Entry entry = new AssistantModelStatus.Entry(
+            AssistantModelStatus.MODEL_E2B, new AssistantModelStatus.State(kind, -1));
+        return new AssistantModelStatus.Snapshot(entry, entry, entry);
+    }
+
+    @Test public void awayThePageWatchesTheModelOnlyForAHeldQuestionWhoseModelIsOnItsWay() {
+        assertTrue(AssistantPageController.watchesModelAway(true, model(Kind.DOWNLOADING)));
+        assertTrue(AssistantPageController.watchesModelAway(true, model(Kind.LOADING)));
+        assertFalse("nothing held", AssistantPageController.watchesModelAway(false, model(Kind.DOWNLOADING)));
+        assertFalse("no state yet", AssistantPageController.watchesModelAway(true, null));
+        for (Kind waitsForTheUser : new Kind[] {Kind.NONE, Kind.NOT_DOWNLOADED, Kind.REMOTE_NOT_SET_UP}) {
+            assertFalse(waitsForTheUser.name(), AssistantPageController.watchesModelAway(true, model(waitsForTheUser)));
+        }
+    }
+
+    @Test public void aPageLetGoStopsWatchingTheModel() {
+        AssistantPageView view = page();
+        AssistantPageController controller = view.controllerForTest();
+        AssistantModelStatus status = AssistantModelStatus.getInstance(view.getContext().getApplicationContext());
+        controller.onShown();
+        assertTrue(status.isObserving(controller));
+        controller.onHidden();
+        assertFalse("nothing held: away, the page stops watching", status.isObserving(controller));
+        controller.onShown();
+        view.destroy();
+        assertFalse("a dropped page stops watching", status.isObserving(controller));
     }
 
     private static boolean hasText(View v, String text) {
