@@ -68,12 +68,17 @@ public class TouchDispatchTest {
         touch.down(50, 50);
         touch.up();
         assertEquals(1, taps);
-        touch.down(50, 50);
-        touch.move(80, 50);
-        touch.up();
+        // Pressed, then travelled, on a thing not selected: selected and moved, no tap.
         touch.down(250, 50);
+        touch.move(280, 50);
+        touch.up();
+        assertEquals("[select widget:1, select widget:2]", said.toString());
+        // A still hold with nothing selected selects, no tap.
+        selection.clear();
+        touch.down(50, 50);
         touch.hold();
         touch.up();
+        assertEquals("[select widget:1, select widget:2, select widget:1]", said.toString());
         assertEquals("travel and a hold are no taps", 1, taps);
     }
 

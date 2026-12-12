@@ -831,11 +831,11 @@ public class MiniatureShellTest {
         FakeBoard board = new FakeBoard();
         controller.registerProvider(board);
         openAndLayOut();
-        controller.select(ThingIds.DOCK);
-        assertEquals("the card was left on Appearance", 0, controller.dockTab());
-        // A drag or a hold on it only selects it: the card stays on Appearance.
+        assertFalse("the Dock is not selected yet", ThingIds.DOCK.equals(controller.selectedThing()));
+        // A drag or a hold on the Dock, not yet selected, only selects it: its card stands on Appearance.
         controller.touchTarget().select(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
         ShadowLooper.idleMainLooper();
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
         assertEquals("a drag or a hold leaves the card on Appearance", 0, controller.dockTab());
         assertFalse(controller.isArranging());
         // The Dock selected already, on Appearance: a tap opens Layout all the same.
