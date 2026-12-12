@@ -35,11 +35,11 @@ public final class ExtraKeysMovedCard {
 
     private ExtraKeysMovedCard() {}
 
-    /** Whether the notice waits to be shown: Terl on, the old strip was on, not settled yet. */
+    /** Whether the notice waits to be shown: the old strip was on, not settled yet. */
     public static boolean isDue(@Nullable TermuxAppSharedPreferences prefs) {
         if (prefs == null) return false;
         SharedPreferences store = prefs.getSharedPreferences();
-        return store != null && ExtraKeysMoved.noticeDue(prefs.isTerlDesktopEnabled(),
+        return store != null && ExtraKeysMoved.noticeDue(
             prefs.isTerlExtraKeysRowShown(), store.getInt(KEY_SETTLED, 0) != 0);
     }
 

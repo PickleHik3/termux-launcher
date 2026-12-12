@@ -180,29 +180,6 @@ final class SetupState {
         mDetectedListener = listener;
     }
 
-    /**
-     * The Start in Finish will leave: the Terminal for Terminal (Terl off), the stored one
-     * otherwise.
-     */
-    @NonNull
-    String startIn() {
-        return startInChanges() ? TERMUX_APP.LAUNCHER_START_IN_TERMINAL : mSnapshot.startIn;
-    }
-
-    /**
-     * Whether Finish moves Start in: only Terminal does, and only with Terl off. Under Terl
-     * Terminal only already makes Workspace 1 home ({@code HomePlacePolicy}), so the stored Start
-     * in stays the user's own and going back to Home screen finds it again.
-     */
-    boolean startInChanges() {
-        return mUseAs == UseAs.TERMINAL && !terlOn();
-    }
-
-    private boolean terlOn() {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mContext);
-        return prefs != null && prefs.isTerlDesktopEnabled();
-    }
-
     @NonNull
     Snapshot snapshot() {
         return mSnapshot;
@@ -213,11 +190,6 @@ final class SetupState {
         // Only a changed Use as is written: the same value would still refresh the wall.
         if (mUseAs != mSnapshot.useAs)
             UseAsSetting.write(mContext, mUseAs);
-        if (startInChanges()) {
-            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mContext);
-            if (prefs != null)
-                prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);
-        }
         writeValues(mContext, mValues, true);
     }
 
