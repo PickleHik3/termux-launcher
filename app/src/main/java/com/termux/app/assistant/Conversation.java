@@ -336,15 +336,19 @@ final class Conversation {
         else reload();
     }
 
-    /** An accepted question never reached the store (its chat is gone): the bubble goes and the text goes back. */
+    /**
+     * An accepted question never reached the store (its chat is gone): its bubble goes, if it had
+     * one (a held question has none until stored), and the text goes back to the composer.
+     */
     private void onSendRejected(long rejectedChat, @NonNull String text) {
         if (rejectedChat != chatId) return;
         int at = pending.indexOf(text);
-        if (at < 0) return;
-        List<String> next = new ArrayList<>(pending);
-        next.remove(at);
-        pending = next;
-        changed(Change.THREAD);
+        if (at >= 0) {
+            List<String> next = new ArrayList<>(pending);
+            next.remove(at);
+            pending = next;
+            changed(Change.THREAD);
+        }
         sent(text, false);
     }
 

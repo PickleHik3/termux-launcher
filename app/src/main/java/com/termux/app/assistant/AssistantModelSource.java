@@ -50,7 +50,7 @@ final class AssistantModelSource implements AssistantModelStatus.Source {
         TaiDownloadHub.Snapshot record = availability.download(modelId);
         if (record == null) return null;
         return new AssistantModelStatus.Download(record.isLive() || record.isPaused(), record.bytesRead,
-            record.totalBytes);
+            record.totalBytes, record.isPaused());
     }
 
     @NonNull

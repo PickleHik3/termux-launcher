@@ -385,13 +385,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     /**
      * Whether the page keeps watching the model while away: only for a held question whose model
-     * is on its way by itself (downloading or loading). Any other model waits for the user, who
-     * comes back to the page; watching it would keep the status poll running for nothing.
+     * is on its way by itself (downloading, not paused, or loading). Any other model waits for the
+     * user, who comes back to the page; watching it would keep the status poll running for nothing.
      */
     static boolean watchesModelAway(boolean awaitingModel, @Nullable AssistantModelStatus.Snapshot snapshot) {
         if (!awaitingModel || snapshot == null) return false;
-        AssistantModelStatus.Kind kind = snapshot.defaultModel.state.kind;
-        return kind == AssistantModelStatus.Kind.DOWNLOADING || kind == AssistantModelStatus.Kind.LOADING;
+        AssistantModelStatus.State state = snapshot.defaultModel.state;
+        return state.kind == AssistantModelStatus.Kind.DOWNLOADING && !state.paused
+            || state.kind == AssistantModelStatus.Kind.LOADING;
     }
 
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
@@ -562,9 +563,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             moodEvent(AppMoodEvents.SEND);
             bot.onSend();
         } else {
-            chatView.composer().setText(text);
+            AssistantComposer composer = chatView.composer();
+            composer.setText(refusedBack(text, composer.text()));
         }
         render();
+    }
+
+    /**
+     * The composer's text when a question comes back refused: the question, and below it anything
+     * typed since it was sent (a refusal can arrive after the user started the next one).
+     */
+    @NonNull
+    static String refusedBack(@NonNull String refused, @NonNull String typed) {
+        if (typed.trim().isEmpty() || typed.equals(refused)) return refused;
+        return refused + "\n" + typed;
     }
 
     // ------------------------------------------------------------------------- sending
