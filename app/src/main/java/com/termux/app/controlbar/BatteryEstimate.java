@@ -109,9 +109,9 @@ public final class BatteryEstimate {
     @NonNull
     public static String duration(float hours) {
         int minutes = Math.max(1, Math.round(hours * 60f));
-        if (minutes < 60) return String.format(Locale.ROOT, "≈ %d min", Math.max(5, round(minutes, 5)));
         if (minutes >= 600) return String.format(Locale.ROOT, "≈ %d h", Math.round(minutes / 60f));
         int rounded = round(minutes, 5);
+        if (rounded < 60) return String.format(Locale.ROOT, "≈ %d min", Math.max(5, rounded));
         int h = rounded / 60;
         int m = rounded % 60;
         return m == 0 ? String.format(Locale.ROOT, "≈ %d h", h)
