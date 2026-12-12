@@ -53,6 +53,7 @@ public final class MinimisedPillsView extends View {
     private int mPressed = -1;
     private float mDownX;
     private float mDownY;
+    private boolean mHidden;
 
     public MinimisedPillsView(@NonNull Context context, @NonNull Listener listener) {
         super(context);
@@ -76,9 +77,23 @@ public final class MinimisedPillsView extends View {
         mNames = names.clone();
         mAccessibility.invalidateRoot();
         mPressed = -1;
-        int visibility = mIds.length > 0 ? VISIBLE : GONE;
-        if (getVisibility() != visibility) setVisibility(visibility);
+        syncVisibility();
         invalidate();
+    }
+
+    /**
+     * The pills draw nothing ({@code hidden}) while what hides the Dock stands over their place
+     * (the drawer's sheet, the palette), or show again; they keep their layout.
+     */
+    public void setHidden(boolean hidden) {
+        if (mHidden == hidden) return;
+        mHidden = hidden;
+        syncVisibility();
+    }
+
+    private void syncVisibility() {
+        int visibility = mIds.length == 0 ? GONE : mHidden ? INVISIBLE : VISIBLE;
+        if (getVisibility() != visibility) setVisibility(visibility);
     }
 
     /** Whether a pill is waiting. */

@@ -830,16 +830,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Pane {@code paneId}'s own colour among the panes of its place ({@link PaneHues}), as a hue;
-     * -1 for no such pane.
+     * Pane {@code paneId}'s own colour ({@link TilingStack#hueOf}), as a hue; -1 for no such pane.
+     * A pane taking its colour for the first time is saved with it.
      */
     public int hueOf(long paneId) {
-        Place place = mStack.placeOf(paneId);
-        if (place == null) return -1;
-        List<TilingPane> panes = panesAt(place);
-        long[] ids = new long[panes.size()];
-        for (int i = 0; i < ids.length; i++) ids[i] = panes.get(i).id();
-        return PaneHues.of(paneId, ids);
+        TilingPane pane = mStack.pane(paneId);
+        boolean had = pane != null && pane.hue() >= 0;
+        int hue = mStack.hueOf(paneId);
+        if (!had && hue >= 0) scheduleSave();
+        return hue;
     }
 
     /**

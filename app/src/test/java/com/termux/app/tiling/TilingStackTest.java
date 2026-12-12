@@ -191,6 +191,35 @@ public class TilingStackTest {
     }
 
     @Test
+    public void aFloatKeepsItsHueWhenTheOlderFloatItGaveWayToCloses() {
+        // Review: hues worked out again from the page's ids moved a younger Float onto the hue an
+        // older one left. Two Floats whose ids want the same hue.
+        TilingStack stack = TilingStack.empty(1);
+        long older = stack.openIn(Place.home(0), SHELL, false);
+        for (int i = 1; i < PaneHues.COUNT; i++) stack.close(stack.openIn(Place.workspace(1), SHELL, false));
+        long younger = stack.openIn(Place.home(0), SHELL, false);
+        assertEquals(PaneHues.wanted(older), PaneHues.wanted(younger));
+        int olderHue = stack.hueOf(older);
+        int youngerHue = stack.hueOf(younger);
+        assertTrue(olderHue != youngerHue);
+
+        stack.close(older);
+
+        assertEquals(youngerHue, stack.hueOf(younger));
+    }
+
+    @Test
+    public void aPanesHueIsSavedWithIt() throws Exception {
+        TilingStack stack = TilingStack.empty(1);
+        long id = stack.openIn(Place.home(0), SHELL, false);
+        int hue = stack.hueOf(id);
+
+        TilingStack back = TilingStack.fromJson(new JSONObject(stack.toJson().toString()));
+
+        assertEquals(hue, back.pane(back.homeFloats(0).get(0).id()).hue());
+    }
+
+    @Test
     public void aHomePageOnlyHoldsFloats() {
         TilingStack stack = TilingStack.empty(1);
         long id = stack.openIn(Place.home(0), SHELL, false);

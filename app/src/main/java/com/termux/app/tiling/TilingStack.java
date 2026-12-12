@@ -309,6 +309,24 @@ public final class TilingStack {
         return Collections.unmodifiableList(homeFloats.get(page));
     }
 
+    /**
+     * Pane {@code id}'s own colour ({@link PaneHues}): the one it took, or, the first time, one no
+     * other pane of its place holds, which it keeps from then on. -1 for no such pane.
+     */
+    public int hueOf(long id) {
+        TilingPane pane = pane(id);
+        Place place = placeOf(id);
+        if (pane == null || place == null) return -1;
+        if (pane.hue >= 0) return pane.hue;
+        List<TilingPane> others = place.isHome() ? homeFloats(place.homePage())
+            : workspace(place.workspaceNumber()) == null ? Collections.<TilingPane>emptyList()
+            : workspace(place.workspaceNumber()).panes();
+        boolean[] taken = new boolean[PaneHues.COUNT];
+        for (TilingPane other : others) if (other != pane && other.hue >= 0) taken[other.hue] = true;
+        pane.hue = PaneHues.pick(id, taken);
+        return pane.hue;
+    }
+
     /** Every pinned Float: Home page by Home page, then Workspace by Workspace. */
     @NonNull
     public List<TilingPane> pinnedFloats() {
@@ -1559,6 +1577,7 @@ public final class TilingStack {
             if (pane.maximised) json.put("maximised", true);
             if (pane.floatBox != null) json.put("box", pane.floatBox.toJson());
             if (pane.fullScreen) json.put("fullScreen", true);
+            if (pane.hue >= 0) json.put("hue", pane.hue);
             array.put(json);
         }
         return array;
@@ -1639,6 +1658,8 @@ public final class TilingStack {
             pane.maximised = !floating && !pane.minimised && json.optBoolean("maximised", false);
             pane.floatBox = FloatGeometry.Box.fromJson(json.optJSONArray("box"));
             pane.fullScreen = json.optBoolean("fullScreen", false);
+            int hue = json.optInt("hue", -1);
+            pane.hue = hue >= 0 && hue < PaneHues.COUNT ? hue : -1;
             panes.add(pane);
             bySavedId.put(savedId, pane);
         }

@@ -24,9 +24,12 @@ public final class MinimisedPills {
 
     private MinimisedPills() {}
 
-    /** Whether the place in front shows its minimised panes as pills: Home only. */
+    /**
+     * Whether the place in front shows its minimised panes as pills: a Home page, not the AI page
+     * (its input stands on the Dock where the pills would, and Home's Floats are out of sight).
+     */
     public static boolean shownFor(@NonNull ControlBarFront front) {
-        return front.home;
+        return front.home && !front.aiFront;
     }
 
     /** How many of {@code count} pills fit a row {@code widthPx} wide; the rest wait in Overview. */

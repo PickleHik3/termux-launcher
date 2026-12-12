@@ -23,6 +23,14 @@ public class MinimisedPillsTest {
     }
 
     @Test
+    public void theAiPageShowsNoPills() {
+        // Review: the AI page's input stands on the Dock where the pills would, over Floats out of sight.
+        assertFalse(MinimisedPills.shownFor(ControlBarFront.home(2, 0, true, true)));
+        assertTrue("a Home page beside the AI page still shows them",
+            MinimisedPills.shownFor(ControlBarFront.home(2, 0, true, false)));
+    }
+
+    @Test
     public void aWorkspaceShowsNoPillsWithOrWithoutWindows() {
         ControlBarFront marks = ControlBarFront.workspace(1, PaneKind.SHELL,
             Collections.singletonList(new ControlBarFront.Pane(1, PaneKind.SHELL, null, true)), 1);

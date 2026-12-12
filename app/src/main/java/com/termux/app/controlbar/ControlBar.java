@@ -784,6 +784,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** The pills of Home's page shown: its minimised Floats, each in its colour ({@link MinimisedPills}). */
+    /** The pills hide with the Dock under the drawer's sheet, and under the palette standing on it. */
+    private void syncPillsHidden() {
+        mPills.setHidden(mUnderSheet || mView.paletteOpen());
+    }
+
     private void syncPills(@NonNull ControlBarFront front) {
         List<TilingPane> minimised = !mFull.fullScreen() && MinimisedPills.shownFor(front)
             ? mDesktop.frontMinimised() : java.util.Collections.<TilingPane>emptyList();
@@ -1062,6 +1067,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean wasOpen = mView.paletteOpen();
         mView.setPaletteHeightPx(holdsPalette() ? heightPx : 0f);
         if (wasOpen != mView.paletteOpen()) {
+            syncPillsHidden();
             mFeed.litTool.refresh();
             // The form follows: one row while the palette is open.
             if (mAzRowListener != null) mAzRowListener.run();
@@ -2134,6 +2140,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         int visibility = mFull.barShown() || mRaised
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
         if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
+        syncPillsHidden();
         syncStatusOnScreen();
         syncAzRow();
         // The keyboard's handle stands on a Workspace under a bottom bar that rides the keyboard.
