@@ -130,6 +130,33 @@ pub fn convert(
     }
 }
 
+/// Rows apart that `content_hash` reads: a dmabuf read costs about 1 ms per megabyte (the mapping
+/// is uncached), so a full 1038 x 1798 frame took 6 to 8 ms of every 11 ms tick. A change at least
+/// this many rows tall is always seen; a thinner one is missed only in rows between two read, and
+/// waits at most the settle window to be posted.
+pub const HASH_ROW_STEP: usize = 8;
+
+/// A content hash of `rows` rows of `row_bytes` bytes, `stride` apart in `src`: every
+/// `HASH_ROW_STEP`th row and the last, so the same picture always gives the same hash and a
+/// changed one almost always a different one.
+pub fn content_hash(src: &[u8], stride: usize, row_bytes: usize, rows: usize) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut hash_row = |y: usize| {
+        for c in src[y * stride..y * stride + row_bytes].chunks_exact(8) {
+            h = (h ^ u64::from_ne_bytes([c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]])).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    let mut y = 0;
+    while y < rows {
+        hash_row(y);
+        y += HASH_ROW_STEP;
+    }
+    if rows > 0 && (rows - 1) % HASH_ROW_STEP != 0 {
+        hash_row(rows - 1);
+    }
+    h
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,5 +275,29 @@ mod tests {
             assert_eq!(&dst[16..20], &[3, 0, 0, 255]);
             assert_eq!(&dst[20..24], &[4, 0, 0, 255]);
         }
+    }
+
+    #[test]
+    fn the_content_hash_sees_a_change_as_tall_as_its_step_anywhere() {
+        let (w, rows) = (16usize, 40usize);
+        let stride = w * 4 + 8;
+        let base = vec![7u8; stride * rows];
+        let h0 = content_hash(&base, stride, w * 4, rows);
+        assert_eq!(h0, content_hash(&base.clone(), stride, w * 4, rows));
+        for top in 0..=rows - HASH_ROW_STEP {
+            let mut changed = base.clone();
+            for y in top..top + HASH_ROW_STEP {
+                changed[y * stride + 4] = 9;
+            }
+            assert_ne!(h0, content_hash(&changed, stride, w * 4, rows), "rows {top}..");
+        }
+        // The last row is always read.
+        let mut last = base.clone();
+        last[(rows - 1) * stride] = 1;
+        assert_ne!(h0, content_hash(&last, stride, w * 4, rows));
+        // Padding past each row is not the picture.
+        let mut pad = base.clone();
+        pad[w * 4 + 2] = 1;
+        assert_eq!(h0, content_hash(&pad, stride, w * 4, rows));
     }
 }

@@ -48,6 +48,11 @@ pub struct Paced<B, F> {
     /// The held buffer's first read matched what it last posted (the client's GPU has not written
     /// it yet) and nothing has been posted for this commit.
     held_back: bool,
+    /// When the first commit held back since the last post was made. A newer commit keeps it: a
+    /// client that commits faster than its writes land (or commits the same picture again and
+    /// again) would otherwise supersede every held-back buffer before its window ends, and the
+    /// window would show nothing at all.
+    held_since: Option<Instant>,
     /// The window of a held-back buffer ended unchanged: post it now.
     overdue: bool,
     /// The next first read posts whatever the buffer holds (a repaint of a blank Surface).
@@ -76,6 +81,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             committed: None,
             posted: Vec::new(),
             held_back: false,
+            held_since: None,
             overdue: false,
             forced: false,
         }
@@ -92,12 +98,21 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         let Some(hash) = hash else {
             self.settle = Settle { active: false, hash: 0 };
             self.held_back = false;
+            self.held_since = None;
             return true;
         };
-        let stale = !forced && self.posted_hash().is_some_and(|p| p == hash);
+        let mut stale = !forced && self.posted_hash().is_some_and(|p| p == hash);
+        if stale {
+            let since = *self.held_since.get_or_insert(self.committed.unwrap_or_else(Instant::now));
+            // Held back for a whole window across newer commits: post this one now.
+            if self.committed.is_some_and(|c| c.saturating_duration_since(since) >= SETTLE_WINDOW) {
+                stale = false;
+            }
+        }
         self.held_back = stale;
         self.settle = Settle { active: true, hash };
         if !stale {
+            self.held_since = None;
             self.record(hash);
         }
         !stale
@@ -154,6 +169,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         };
         if post {
             self.held_back = false;
+            self.held_since = None;
         }
         post
     }
@@ -607,6 +623,42 @@ mod tests {
         assert!(!p.settled(Some(21)));
         assert_eq!(p.settle_due(true, ms(t0, 20) + SETTLE_WINDOW), Some(2));
         assert!(!p.settled(Some(21)));
+    }
+
+    #[test]
+    fn a_stream_of_commits_held_back_still_posts_once_a_window() {
+        let t0 = Instant::now();
+        let mut p: Paced<u32, u32> = Paced::new();
+        for b in 1..=4u32 {
+            assert!(commit_and_first(&mut p, b, ms(t0, b as u64), b as u64));
+        }
+        // Every buffer comes back holding what it last posted, a newer commit every 22 ms, so no
+        // held-back buffer lives to the end of its own window.
+        let mut posted = Vec::new();
+        for k in 0..12u64 {
+            let b = (k % 4) as u32 + 1;
+            let at = ms(t0, 10 + k * 22);
+            if commit_and_first(&mut p, b, at, b as u64) {
+                posted.push(k);
+            }
+            assert_eq!(dmabuf_tick(&mut p, at + Duration::from_millis(11), |b| b as u64), None);
+        }
+        // Posted at the first commit a window after the first held back, and so on from the
+        // next held-back commit: at least one picture every 60 to 90 ms, never a frozen window.
+        assert_eq!(posted, vec![3, 7, 11]);
+    }
+
+    #[test]
+    fn a_post_ends_the_hold_back_streak() {
+        let t0 = Instant::now();
+        let mut p: Paced<u32, u32> = Paced::new();
+        assert!(commit_and_first(&mut p, 1, t0, 10));
+        assert!(commit_and_first(&mut p, 2, ms(t0, 1), 20));
+        assert!(!commit_and_first(&mut p, 1, ms(t0, 10), 10));
+        // The write lands: posted on the change, and a new streak starts from scratch.
+        assert_eq!(dmabuf_tick(&mut p, ms(t0, 21), |_| 11), Some((1, 11)));
+        assert!(!commit_and_first(&mut p, 2, ms(t0, 50), 20));
+        assert!(!commit_and_first(&mut p, 1, ms(t0, 72), 11));
     }
 
     #[test]
