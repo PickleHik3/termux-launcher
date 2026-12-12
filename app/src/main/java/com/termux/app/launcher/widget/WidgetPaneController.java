@@ -2974,12 +2974,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /**
      * Selects a widget with the finger already down on it: a long-press on a widget outside edit
      * mode, or a press on one of the outlined widgets while a session is open.
+     *
+     * <p>A hold on a widget edits it in place, as a phone's home screen does: the same finger
+     * carries it, its handles size it and the widget bar adds, removes and finishes. Edit mode and
+     * its cards stay closed (developer, 2026-12-12); inside an edit mode visit the selection is
+     * edit mode's, as before.
      */
     private void enterEditMode(int appWidgetId, float rawX, float rawY) {
         dismissFolderPopup();
-        // Under one edit mode a long-press on a widget opens edit mode with it selected; this same
-        // finger still carries it, through the grid's drag, as before.
-        if (!editModeVisit) host.openEditModeOn(com.termux.app.things.ThingIds.widget(appWidgetId));
         // Anything the outgoing selection was previewing belongs to a plan that is now over.
         clearDisplacementPreview(false);
         if (!beginEditSession(appWidgetId)) return;
@@ -3941,7 +3943,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     /**
      * A long press on anything on the page ({@link HomeIconLift#onLongPress}): an app icon opens
      * its App menu and waits to see whether the finger lifts it; a folder, or an app that is gone,
-     * lifts at once; a widget opens edit mode as it always has.
+     * lifts at once; a widget is edited where it stands ({@link #enterEditMode}).
      */
     private void onItemLongPressed(int appWidgetId, float rawX, float rawY) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);

@@ -38,6 +38,7 @@ one Add sheet, one Undo and one Done.
 | Which Dock layout is edited | The one of the page in front (Home, Terminal, Linux apps). The layout pills go. The Terminal↔Linux apps link and the keyboard switch are glyphs on the Dock's card. |
 | Adding and reordering pages | Pinch in inside edit mode. Overview keeps going to a page or session. |
 | Holding empty Home | Edit, Add widget, Wallpaper \| Float terminal, Settings (2026-12-11: Add widget opens the widget picker over Home; Float terminal opens a Float on the Home page). |
+| Holding a widget on Home | Not a door (2026-12-12): the widget is edited in place, as a phone's home screen does: the same finger carries it, its handles size it, and the widget bar (Add widget, grid, gear, bin, Undo, Revert, Done) stays up until Done or a tap away. Edit mode's cards stay closed. |
 | Where Workspaces sit | A setting: Below Home (default) or Beside Home. |
 | The status bar at the top | The status row is one row that stands in the Dock or at the top, never both; its items are offered only to the bar that holds it. |
 | Taps on the picture while Depth effects is selected | Choose the subject until the user steps out with the bar or Done. |
@@ -113,8 +114,8 @@ The build must:
   sheet (`DockEditorSheet`, `DockPickerCatalogue`), Overview's add (`OverviewAddPolicy`: a Home page
   needs a hold today; in the sheet it is a tap like the rest). Opens on what fits the selection.
 - **Doors** open edit mode on a thing (a thing id replaces the `Card` enum): Home hold menu
-  (`HomeHoldMenu`: Edit, Add widget, Wallpaper | Float terminal, Settings), widget long-press
-  (`WidgetPaneController.editWidgets` ~848), Settings › Arrange the Dock
+  (`HomeHoldMenu`: Edit, Add widget, Wallpaper | Float terminal, Settings), the Widgets page's
+  pencil (`WidgetPaneController.editWidgets`), Settings › Arrange the Dock
   (`TermuxActivity.openDockEditor` ~16956), Overview's Edit (`StackOverview` ~438), search
   (`CommandPaletteTerlSet` ~255), `EditModeDoor`.
 
