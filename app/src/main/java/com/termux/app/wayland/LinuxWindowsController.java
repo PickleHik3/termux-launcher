@@ -2895,14 +2895,20 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return w.view == null ? 0 : w.view.getHeight();
     }
 
+    private boolean onTouch(@NonNull View v, @NonNull Win w, @NonNull MotionEvent e) {
+        unbufferGesture(v::requestUnbufferedDispatch, e);
+        return onTouch(w, e);
+    }
+
     /**
      * A gesture on a window reaches it as the fingers move, not batched to the launcher's next
      * frame: the app draws on its own clock, and a Linux compositor hands it every event as it
-     * comes.
+     * comes. Asked once, as the gesture starts.
      */
-    private boolean onTouch(@NonNull View v, @NonNull Win w, @NonNull MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) v.requestUnbufferedDispatch(e);
-        return onTouch(w, e);
+    @androidx.annotation.VisibleForTesting
+    static void unbufferGesture(@NonNull java.util.function.Consumer<MotionEvent> unbuffer,
+                                @NonNull MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) unbuffer.accept(e);
     }
 
     /** The whole MotionEvent in one call: a second finger going down is one wl_touch frame. */
