@@ -332,6 +332,12 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return mGrid;
     }
 
+    /** Whether {@code view} is in a cell held aside: on the Home page beside the one in front. */
+    public boolean heldAside(@NonNull View view) {
+        return mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView
+            && ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).heldAside(view);
+    }
+
     /**
      * The widget edit session opened or closed. Editing, the edit bar stands at the foot of the
      * screen and the corner tab goes away; leaving editing takes the bar down.

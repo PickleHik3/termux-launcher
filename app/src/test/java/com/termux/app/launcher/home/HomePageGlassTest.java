@@ -157,4 +157,42 @@ public class HomePageGlassTest {
         Shadows.shadowOf(RuntimeEnvironment.getApplication().getMainLooper()).idle();
         assertEquals(1, told.size());
     }
+
+    /**
+     * The developer, 2026-12-12: a Tasks widget drew the old stored blur with Live blur on. A turn
+     * of Home page keeps the page left behind in the second layer with its glass entries, and
+     * those, being older, held every Live slot: the page turned to got the stored frame. Slabs
+     * held aside are told to the service as off screen, so the page in front is granted first.
+     */
+    @Test
+    public void thePageInFrontTakesTheLiveSlotsBeforeTheOneHeldAside() {
+        put(1);
+        glass.setLiveOn(true);
+        java.util.Set<View> aside = new java.util.HashSet<>();
+        java.util.List<View> left = new java.util.ArrayList<>();
+        for (int i = 0; i < com.termux.app.glass.GlassRegistry.LIVE_SLOTS; i++) {
+            View slab = slab();
+            left.add(slab);
+            home.wearWidget(slab, 12, null);
+        }
+        View front = slab();
+        home.wearWidget(front, 12, null);
+        assertEquals("with nothing told aside the older slabs keep every slot",
+            com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+
+        home.setAside(aside::contains);
+        aside.addAll(left);
+        // The turn traded the cells: the page left is held aside now.
+        home.reparented(left, front);
+        assertEquals(com.termux.app.glass.GlassKind.LIVE, glass.granted(element(front)));
+        int live = 0;
+        for (View slab : left) if (glass.granted(element(slab)) == com.termux.app.glass.GlassKind.LIVE) live++;
+        assertEquals("the page held aside takes what the front leaves",
+            com.termux.app.glass.GlassRegistry.LIVE_SLOTS - 1, live);
+
+        // Turned back: nothing is aside, and the older slabs are granted first again.
+        aside.clear();
+        home.reparented(left, front);
+        assertEquals(com.termux.app.glass.GlassKind.WALLPAPER, glass.granted(element(front)));
+    }
 }

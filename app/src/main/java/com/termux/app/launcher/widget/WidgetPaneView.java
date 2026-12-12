@@ -2021,6 +2021,19 @@ public final class WidgetPaneView extends FrameLayout
         neighbourPage = leaving;
     }
 
+    /**
+     * Whether {@code view} stands in the second page layer: a cell of the Home page beside the
+     * one in front, kept for the next turn, shown or not.
+     */
+    public boolean heldAside(@NonNull View view) {
+        WidgetGridView layer = neighbour;
+        if (layer == null) return false;
+        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == layer) return true;
+        }
+        return false;
+    }
+
     /** The second page layer's grid while a motion has one; for tests. */
     @androidx.annotation.VisibleForTesting
     @Nullable WidgetGridView neighbourGrid() {

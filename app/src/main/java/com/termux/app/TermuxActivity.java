@@ -32512,6 +32512,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneWallController.setHomePageFactory(
             id -> new com.termux.app.launcher.home.HomePage(id, mHomePageHost, mHomeGlass));
         page.setGlass(mHomeGlass);
+        mHomeGlass.setAside(page::heldAside);
         mPaneWallController.setDisplayPageFactory(mDisplayPages::page);
         mPaneWallController.setTerminalStops(mTerminalPages);
         page.setHost(new com.termux.app.wall.WidgetPaneFrame.Host() {
