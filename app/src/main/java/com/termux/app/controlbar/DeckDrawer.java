@@ -96,12 +96,12 @@ final class DeckDrawer {
 
 
     /**
-     * An app is carried over the deck: icon i draws {@code shifts[i]} px aside and {@code hidden}
+     * An app is carried over the deck: icon i draws {@code shifts[2i]} px aside and {@code shifts[2i+1]} px down (to another row) and {@code hidden}
      * not at all; null puts every icon back. Changes only nodes' properties, never a recording.
      */
     void setCarry(@Nullable float[] shifts, int count, int hidden) {
         mShifts = shifts;
-        mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length);
+        mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length / 2);
         mHidden = shifts == null ? -1 : hidden;
     }
 
@@ -192,9 +192,11 @@ final class DeckDrawer {
             if (Math.abs(page - pagePos) >= 1f) continue;
             if (i == mHidden || picked(i)) continue;
             int iconSaved = canvas.save();
-            float shift = mShifts != null && i < mShiftCount ? mShifts[i] : 0f;
-            canvas.translate(page * g.pageWidth() + g.slotLeft(g.slotOf(i)) - g.deckLeft + shift, 0f);
-            if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.iconCentreY - g.deckTop);
+            boolean shifted = mShifts != null && i < mShiftCount;
+            int slot = g.slotOf(i);
+            canvas.translate(page * g.pageWidth() + g.slotLeft(slot) - g.deckLeft + (shifted ? mShifts[2 * i] : 0f),
+                shifted ? mShifts[2 * i + 1] : 0f);
+            if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.slotCentreY(slot) - g.deckTop);
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
         }
@@ -246,7 +248,9 @@ final class DeckDrawer {
             if (!(mIconNodes[i] instanceof RenderNode)) continue;
             RenderNode node = (RenderNode) mIconNodes[i];
             boolean shown = i < count;
-            node.setTranslationX(shown && shifts != null && i < mShiftCount ? shifts[i] : 0f);
+            boolean shifted = shown && shifts != null && i < mShiftCount;
+            node.setTranslationX(shifted ? shifts[2 * i] : 0f);
+            node.setTranslationY(shifted ? shifts[2 * i + 1] : 0f);
             node.setAlpha(shown && (i == mHidden || picked(i)) ? 0f : 1f);
         }
         mNodesShifted = shifts != null || mPicked != null;
@@ -275,8 +279,8 @@ final class DeckDrawer {
         int stripW = Math.max(deckW, Math.round(g.pages * g.pageWidth()));
         strip.setPosition(0, 0, stripW, deckH);
         int target = Math.max(1, (int) Math.ceil(g.targetPx) + 1);
-        float pivotY = g.iconCentreY - g.deckTop;
         for (int i = 0; i < count; i++) {
+            float pivotY = g.slotCentreY(g.slotOf(i)) - g.deckTop;
             RenderNode node = mIconNodes[i] instanceof RenderNode ? (RenderNode) mIconNodes[i] : null;
             if (node == null) {
                 node = new RenderNode("ControlBarDeckIcon");
@@ -323,9 +327,10 @@ final class DeckDrawer {
         float density = g.iconDensity(mKit.density);
         int d = AppDeckGeometry.diameterPx(density);
         float ox = x + (g.targetPx - d) / 2f;
-        float oy = g.iconCentreY - g.deckTop - d / 2f;
+        float oy = g.slotCentreY(g.slotOf(index)) - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
-        boolean reflections = source.reflections();
+        // A reflection stands under its icon: in rows it would lie on the icon below.
+        boolean reflections = source.reflections() && g.rowsShown <= 1;
         if (art != null) {
             Bitmap shadow = source.shadow();
             if (shadow != null) {

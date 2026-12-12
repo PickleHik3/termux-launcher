@@ -78,7 +78,8 @@ public final class DockBands {
     /**
      * How much the Pinned apps grow in a span {@code spanDp} tall: 1 in a one-line apps row (the
      * Home app row's height), in proportion past it, never smaller. The deck's targets, padding
-     * and icons all scale by it, so a two-line apps block draws bigger icons and holds fewer a page.
+     * and icons all scale by it. Only a tall block too short for rows of icons draws that way: a
+     * block that holds a row a line keeps the one-line size ({@link AppDeckLayout#rowsFor}).
      */
     public static float appsScale(float spanDp) {
         if (!(spanDp > 0f)) return 1f;

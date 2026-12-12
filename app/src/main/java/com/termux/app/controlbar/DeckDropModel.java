@@ -117,6 +117,17 @@ public final class DeckDropModel {
         return reorder.hover(slot, ratio, nowMs);
     }
 
+    /**
+     * The finger is over {@code slot} of the page (0 to the page's count, from
+     * {@link AppDeckLayout.Geometry#slotAt}), {@code ratio} of the way across it.
+     *
+     * @return whether the icons' places changed
+     */
+    public boolean hoverSlot(int slot, float ratio, long nowMs) {
+        if (!active) return false;
+        return reorder.hover(Math.max(0, Math.min(perPage, slot)), Math.max(0f, Math.min(1f, ratio)), nowMs);
+    }
+
     /** Commits a parting that is due; returns whether the icons' places changed. */
     public boolean tick(long nowMs) {
         return active && reorder.tick(nowMs);
