@@ -2288,7 +2288,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setCornerRadiusPx(radius);
         mFeed.inks.refresh();
         mFeed.tint.refresh();
-        if (mTopBar != null && mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
+        if (mTopBar != null) {
+            // The top bar wears Global's Corners as the Dock does.
+            mTopBar.setCornerRadiusPx(radius);
+            if (mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
+        }
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
@@ -2662,6 +2666,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.leftMargin = side + mTopBarLeftClearPx;
         params.rightMargin = side + mTopBarRightClearPx;
         bar.setVisibility(View.GONE);
+        bar.setCornerRadiusPx(mHost.cornerRadiusPx());
         chromeLayer.addView(bar, params);
         mTopBar = bar;
         bar.setPinnedApps(pinnedCopies());
