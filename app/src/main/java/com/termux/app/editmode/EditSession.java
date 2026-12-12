@@ -344,6 +344,11 @@ public final class EditSession {
         String TOUCH_MODE = "touch_mode";
         /** The Display tab: whether Linux apps type with the phone's own keyboard, 1 or 0 (number, a switch). */
         String DISPLAY_ANDROID_KEYBOARD = "display_android_keyboard";
+        /**
+         * The Display tab: the Display's scale in percent (number), 100 being the screen's own
+         * pixels; absent while the Display is set to a fixed or custom size, where scale does nothing.
+         */
+        String DISPLAY_SCALE = "display_scale";
         /** The Display tab: whether the keyboard opens on a tap in a text field, 1 or 0 (number, a switch); absent until Linux apps are set up. */
         String DISPLAY_AUTO_KEYBOARD = "display_auto_keyboard";
         /**

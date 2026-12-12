@@ -110,8 +110,8 @@ final class CardExpectations {
         ws.put("Workspaces", keyed("workspaces_place"));
         ws.put("Dim other windows", keyed("unfocused_dim"));
         ws.put("Terminal font size", keyed("font_size"));
-        // The Display tab (2026-12-12): Display scaling moved here from Global's Reading tab.
-        ws.put("Display scaling", new String[] {"launcher.textSize"});
+        // The Display tab (2026-12-12): the Display's own scale.
+        ws.put("Display scaling", keyed("display_scale"));
         // Font is one row to the Fonts page of Settings: it opens that, and changes nothing here.
         ws.put("Font", NONE);
         ws.put("Cursor", new String[] {"keyedView.cursor_style"});

@@ -13,15 +13,18 @@ import com.termux.app.place.PlaceLayout.KeyboardMode;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * The Display's input settings as edit mode's Display tab reads and writes them ({@link
- * EditSession.Keyed#TOUCH_MODE} and the three after it): through the same store Settings ›
- * Linux apps › Display › Input writes, so a running Display hears each change, and the keyboard's
- * mode through the layout store, which holds it per orientation.
+ * The Display's settings as edit mode's Display tab reads and writes them (its scale, {@link
+ * EditSession.Keyed#TOUCH_MODE} and the keyboard rows): through the same store Settings › Linux
+ * apps › Display writes, so a running Display hears each change, and the keyboard's mode through
+ * the layout store, which holds it per orientation.
  */
 public final class DisplayInputSettings {
 
     /** The Display's own key for its touch mode. */
     static final String KEY_TOUCH_MODE = "touchMode";
+    /** The Display's own keys for its size: the resolution mode and the scaled mode's percent. */
+    static final String KEY_RESOLUTION_MODE = "displayResolutionMode";
+    static final String KEY_SCALE = "displayScale";
 
     /** {@link EditSession.Keyed#DISPLAY_KEYBOARD_MODE}'s two choices. */
     public static final String MODE_OVERLAY = KeyboardMode.OVERLAY.storageValue();
@@ -44,6 +47,7 @@ public final class DisplayInputSettings {
     /** Whether {@code key} is one of the Display tab's. */
     public static boolean owns(@NonNull String key) {
         switch (key) {
+            case EditSession.Keyed.DISPLAY_SCALE:
             case EditSession.Keyed.TOUCH_MODE:
             case EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD:
             case EditSession.Keyed.DISPLAY_AUTO_KEYBOARD:
@@ -56,11 +60,17 @@ public final class DisplayInputSettings {
 
     /**
      * The value of {@code key}, or null where there is none to show: the Display's store did not
-     * open, Auto keyboard before Linux apps are set up (it needs their input method), or no layout.
+     * open, scale under a fixed or custom size, Auto keyboard before Linux apps are set up (it needs
+     * their input method), or no layout.
      */
     @Nullable
     public Object get(@NonNull String key) {
         switch (key) {
+            case EditSession.Keyed.DISPLAY_SCALE: {
+                String mode = store().getString(KEY_RESOLUTION_MODE, null);
+                return mode == null ? null
+                    : DisplayScaleSteps.shownScale(mode, store().getInt(KEY_SCALE, DisplayScaleSteps.STEPS[0]));
+            }
             case EditSession.Keyed.TOUCH_MODE: {
                 String mode = store().getString(KEY_TOUCH_MODE, null);
                 return X11AppSettings.isTouchMode(mode) ? mode : null;
@@ -84,6 +94,14 @@ public final class DisplayInputSettings {
     /** Writes {@code value} for {@code key}; false for a key that is not the Display tab's. */
     public boolean set(@NonNull String key, @NonNull Object value) {
         switch (key) {
+            case EditSession.Keyed.DISPLAY_SCALE: {
+                // As the window's scale rail writes it: the percent, then the mode the display re-lays on.
+                int percent = Math.max(DisplayScaleSteps.SCALE_MIN, Math.min(DisplayScaleSteps.SCALE_MAX, (Integer) value));
+                String mode = DisplayScaleSteps.modeForScale(percent);
+                if (DisplayScaleSteps.MODE_SCALED.equals(mode)) store().putInt(KEY_SCALE, percent);
+                store().putString(KEY_RESOLUTION_MODE, mode);
+                return true;
+            }
             case EditSession.Keyed.TOUCH_MODE:
                 if (X11AppSettings.isTouchMode((String) value)) store().putString(KEY_TOUCH_MODE, (String) value);
                 return true;

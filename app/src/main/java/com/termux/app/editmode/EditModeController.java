@@ -5626,21 +5626,20 @@ public final class EditModeController {
     }
 
     /**
-     * The Workspace card's Display tab (developer, 2026-12-12): Display scaling, then the Display's
-     * touch and keyboard, written where Settings › Linux apps › Display › Input writes them. A row
+     * The Workspace card's Display tab (developer, 2026-12-12): the Display's scale, touch and
+     * keyboard, written where Settings › Linux apps › Display writes them. A row
      * whose setting has nothing to show (Auto keyboard before Linux apps are set up) is left out.
      */
     @NonNull
     private LinearLayout displayTab(@NonNull Context context, @NonNull EditSession.Keyed keyed) {
         LinearLayout tab = tabGroup(context);
-        EditSession.Launcher launcher = mHost.launcher();
-        if (launcher != null) {
-            mRows.add(addSliderRow(context, tab, EditSession.Setting.TEXT_SIZE, null, null,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.min,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.max,
-                com.termux.shared.termux.settings.registry.SettingDeclarations.TEXT_SIZE.step,
-                R.string.edit_mode_percent, R.string.edit_mode_text_size,
-                launcher::textSizePercent));
+        if (keyed.get(EditSession.Keyed.DISPLAY_SCALE) != null) {
+            mRows.add(addSliderRow(context, tab,
+                EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), null, null,
+                com.termux.app.x11.DisplayScaleSteps.SCALE_MIN, com.termux.app.x11.DisplayScaleSteps.SCALE_MAX,
+                com.termux.app.x11.DisplayScaleSteps.SCALE_STEP, R.string.edit_mode_percent,
+                R.string.edit_mode_display_scale,
+                () -> keyedNumber(keyed, EditSession.Keyed.DISPLAY_SCALE)));
         }
         if (keyed.get(EditSession.Keyed.TOUCH_MODE) != null) {
             labelled(context, tab, R.string.settings_x11_touch_mode_title,

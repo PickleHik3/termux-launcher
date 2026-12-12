@@ -68,4 +68,20 @@ public class DisplayScaleStepsTest {
         assertEquals(0, DisplayScaleSteps.stepOf("1.0"));
         assertEquals(0, DisplayScaleSteps.stepOf(null));
     }
+
+    /** Edit mode's slider shows what the Display wears, and hides under a size that ignores scale. */
+    @Test
+    public void editModesScaleFollowsTheResolutionMode() {
+        assertEquals(Integer.valueOf(100), DisplayScaleSteps.shownScale("native", 150));
+        assertEquals(Integer.valueOf(150), DisplayScaleSteps.shownScale("scaled", 150));
+        org.junit.Assert.assertNull(DisplayScaleSteps.shownScale("exact", 150));
+        org.junit.Assert.assertNull(DisplayScaleSteps.shownScale("custom", 150));
+        assertEquals("native", DisplayScaleSteps.modeForScale(100));
+        assertEquals("scaled", DisplayScaleSteps.modeForScale(125));
+        assertEquals("scaled", DisplayScaleSteps.modeForScale(60));
+        for (int step : DisplayScaleSteps.STEPS) {
+            assertEquals("the rail's stop " + step + " sits on the slider",
+                0, (step - DisplayScaleSteps.SCALE_MIN) % DisplayScaleSteps.SCALE_STEP);
+        }
+    }
 }

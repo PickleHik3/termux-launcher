@@ -164,8 +164,9 @@ public final class EditModeControls {
             "motion.idle_animations", R.string.edit_mode_idle_animations));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.IDLE_TEAR_RATE), win,
             "motion.idle_tear_rate", R.string.edit_mode_glitch_rate));
-        // The Display tab: Display scaling (the one text size, Trmx's own), then the Display's input.
-        list.add(new Control(EditSession.Setting.TEXT_SIZE, win, "text.size", R.string.edit_mode_text_size));
+        // The Display tab: the Display's scale, then its touch and keyboard.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_SCALE), win, null,
+            R.string.edit_mode_display_scale));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TOUCH_MODE), win, null,
             R.string.settings_x11_touch_mode_title));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD), win,

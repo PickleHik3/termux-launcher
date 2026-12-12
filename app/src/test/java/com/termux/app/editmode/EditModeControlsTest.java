@@ -126,10 +126,9 @@ public class EditModeControlsTest {
      * touch and keyboard rows; Thicker glass behind text joined Global's Reading tab.
      */
     @Test
-    public void displayScalingIsOnTheWorkspacesDisplayTab() {
+    public void theDisplaysSettingsAreOnTheWorkspacesDisplayTab() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;
-        assertEquals(win, EditModeControls.cardOf("text.size"));
-        for (String key : new String[] {EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
+        for (String key : new String[] {EditSession.Keyed.DISPLAY_SCALE, EditSession.Keyed.DISPLAY_ANDROID_KEYBOARD,
                 EditSession.Keyed.DISPLAY_AUTO_KEYBOARD}) {
             assertEquals(key, win, EditModeControls.of(EditSession.Setting.keyedNumber(key)).card);
         }
@@ -195,7 +194,7 @@ public class EditModeControlsTest {
             "mFontChips", "mNumeralsChips", "showWindowsTab", "mTextTabShown"}) {
             assertTrue(gone + " is gone from the card builders", !source.contains(gone));
         }
-        assertTrue("Text size has one row, the Workspace's Display tab", countOf(source, "EditSession.Setting.TEXT_SIZE, null") == 1);
+        assertTrue("the launcher's own text size is gone (2026-12-12)", !source.contains("TEXT_SIZE"));
     }
 
     private static int countOf(String text, String part) {

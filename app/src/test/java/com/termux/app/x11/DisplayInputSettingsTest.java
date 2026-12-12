@@ -33,6 +33,7 @@ public class DisplayInputSettingsTest {
 
     @Test
     public void itOwnsOnlyTheDisplayTabsKeys() {
+        assertTrue(DisplayInputSettings.owns(EditSession.Keyed.DISPLAY_SCALE));
         assertTrue(DisplayInputSettings.owns(EditSession.Keyed.TOUCH_MODE));
         assertTrue(DisplayInputSettings.owns(EditSession.Keyed.DISPLAY_KEYBOARD_MODE));
         assertFalse(DisplayInputSettings.owns(EditSession.Keyed.MARGIN));
