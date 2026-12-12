@@ -132,6 +132,12 @@ public final class X11LinuxAppRunner {
         + " SDL_VIDEODRIVER MOZ_ENABLE_WAYLAND XDG_RUNTIME_DIR 2> /dev/null\n"
         + "fi\n";
 
+    /** The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK}. */
+    @VisibleForTesting
+    static final String SESSION_END_WAIT =
+        "tail --pid=$$ -f /dev/null 2>/dev/null\n"
+        + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n";
+
     /**
      * Ends everything a desktop leaves behind once the desktop itself is gone, in the desktop's own
      * world (the prefix, or inside a container's login, where {@code $$} is the shell the desktop
@@ -147,12 +153,6 @@ public final class X11LinuxAppRunner {
      * fails at once and the loop behind it waits instead, starting a {@code sleep} every second,
      * which was the busiest process of an idle desktop on pong (about 20 ms of CPU a second).
      */
-    /** The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK}. */
-    @VisibleForTesting
-    static final String SESSION_END_WAIT =
-        "tail --pid=$$ -f /dev/null 2>/dev/null\n"
-        + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n";
-
     @VisibleForTesting
     static final String SESSION_END_BLOCK =
         "export " + SESSION_MARKER_VAR + "=$$\n"
