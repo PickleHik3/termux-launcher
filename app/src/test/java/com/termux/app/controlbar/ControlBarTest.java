@@ -323,4 +323,58 @@ public class ControlBarTest {
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { calls.add("overview"); }
     }
+
+    /** A Dock of one row holding the processor's reading {@code tenths} of the line wide, {@code lines} tall, beside the pins. */
+    private static com.termux.app.controlbar.dock.DockLayouts readingDock(int tenths, int lines) {
+        int unit = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
+        List<com.termux.app.controlbar.dock.DockItem> items = new ArrayList<>();
+        items.add(com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.CPU, 0,
+            tenths * unit).withHeight(lines));
+        List<com.termux.app.controlbar.dock.DockRow> rows = new ArrayList<>();
+        rows.add(new com.termux.app.controlbar.dock.DockRow(Collections.singletonList(items),
+            com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN, true, lines));
+        return com.termux.app.controlbar.dock.DockLayouts.linked(com.termux.app.controlbar.dock.DockLayout.of(rows),
+            com.termux.app.controlbar.dock.DockLayoutDefaults.terminal());
+    }
+
+    /**
+     * An item's form follows its width in dp, so the same item reads more on a wider screen: a
+     * rotation or a fold that leaves the bar a row re-reads which sources the forms need.
+     */
+    @Test public void aWiderScreenReReadsTheSourcesItsFormsNeed() {
+        ControlBarView view = (ControlBarView) bar.view();
+        android.content.res.Configuration config = new android.content.res.Configuration(
+            view.getResources().getConfiguration());
+        config.screenWidthDp = 360;
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+        bar.setDockLayouts(readingDock(3, 1));
+        org.junit.Assert.assertFalse("108 dp: the Meter size reads no history", bar.wantsHistoryForTest());
+        config.screenWidthDp = 800;
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+        view.dispatchConfigurationChanged(config);
+        org.junit.Assert.assertTrue("240 dp: the History size does", bar.wantsHistoryForTest());
+    }
+
+    /**
+     * Down the rail an item is as wide as its column is thick, whatever its share of the line: the
+     * bar starts the sources of the form the rail draws, and reads them again when the rail turns.
+     */
+    @Test public void railFormsAgreeWithTheSourcesStarted() {
+        ControlBarView view = (ControlBarView) bar.view();
+        android.content.res.Configuration config = new android.content.res.Configuration(
+            view.getResources().getConfiguration());
+        config.screenWidthDp = 800;
+        view.getResources().updateConfiguration(config, view.getResources().getDisplayMetrics());
+        bar.setDockLayouts(readingDock(5, 1));
+        org.junit.Assert.assertTrue("a row: 400 dp wide, the History size", bar.wantsHistoryForTest());
+        bar.setForm(ControlBarForm.RAIL);
+        float column = DockBands.bandDp(readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME).rows().get(0),
+            readingDock(5, 1).of(com.termux.app.controlbar.dock.DockLayoutKind.HOME), ControlBarPlacement.Place.of(true));
+        org.junit.Assert.assertEquals("the rail draws the form of its column's thickness, and the bar starts that form's sources",
+            DockItemForm.readsHistory(com.termux.app.controlbar.dock.DockBlock.CPU, column, 1, false),
+            bar.wantsHistoryForTest());
+        org.junit.Assert.assertFalse("a one-line column is no History", bar.wantsHistoryForTest());
+        bar.setForm(ControlBarForm.TWO_ROWS);
+        org.junit.Assert.assertTrue("back on a row", bar.wantsHistoryForTest());
+    }
 }
