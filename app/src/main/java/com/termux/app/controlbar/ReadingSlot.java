@@ -40,9 +40,10 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
 
         /**
          * The system sampler is wanted (or not) at the bar's cadence, with the hardware nodes
-         * (temperatures, clock speeds) read when {@code hardware}; {@code card} when the open card wants the faster cadence.
+         * (temperatures, clock speeds) read when {@code hardware}; {@code card} when the open card
+         * wants the faster cadence; {@code processes} when the popover's process list is open.
          */
-        void samplerWanted(boolean wanted, boolean hardware, boolean card);
+        void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes);
 
         /** The weather is wanted now: it is fetched when its cache is stale, and answers {@link #onWeather}. */
         void weatherWanted();
@@ -103,6 +104,9 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     /** A placed item shows the processor's heat. */
     private boolean mRichHardware;
     private boolean mCardWanted;
+    /** Whether the popover's process list is open, and whether the sampler was last asked for it. */
+    private boolean mProcesses;
+    private boolean mProcessesWanted;
 
     /** For the battery's time until full and its words. */
     @NonNull private final Context mContext;
@@ -161,9 +165,18 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         changed();
     }
 
+    /** The popover's process list opened or closed: the sampler lists processes only while it is open. */
+    public void setProcessesOpen(boolean open) {
+        if (mProcesses == open) return;
+        mProcesses = open;
+        sync();
+    }
+
     /** One system sample. Whatever the slot does not show is not even looked at. */
     public void onStats(@NonNull SystemStatsController.Stats stats, long nowMs) {
         if (!mOn) return;
+        // The battery's current is read only for the open popover's estimate, a sample at a time.
+        if (mCard) readBatteryFlow();
         // Only the readings whose source runs for the slot: a sample the status bar asked for must not
         // leave a number here that nothing will keep current.
         if (mRunning.contains(ReadingKind.CPU)) {
@@ -281,21 +294,46 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
     private void details(@NonNull BatteryChipState state) {
         mDetails.onBattery(state.percent(), state.temperatureTenths(), state.charging(),
             state.kind() == BatteryChipState.Kind.FULL);
-        mDetails.batteryUntilFull = untilFull(state);
+        mDetails.batteryPlugged = state.plugged();
+        mDetails.batteryFullInMs = fullInMs(state);
+        mDetails.batteryUntilFull = untilFull(mDetails.batteryFullInMs);
+        if (mCard) readBatteryFlow();
+    }
+
+    /** How long until the battery is full, in ms, while it charges and the phone says; -1 otherwise. */
+    private long fullInMs(@NonNull BatteryChipState state) {
+        if (!state.charging() || state.kind() == BatteryChipState.Kind.FULL
+                || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return -1L;
+        try {
+            android.os.BatteryManager manager = mContext.getSystemService(android.os.BatteryManager.class);
+            long ms = manager == null ? -1L : manager.computeChargeTimeRemaining();
+            return ms > 0L ? ms : -1L;
+        } catch (RuntimeException e) {
+            return -1L;
+        }
+    }
+
+    /** The battery's current and remaining charge, onto the popover's estimate. */
+    private void readBatteryFlow() {
+        android.os.BatteryManager manager;
+        try {
+            manager = mContext.getSystemService(android.os.BatteryManager.class);
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (manager == null) return;
+        try {
+            mDetails.batteryFlow.offer(
+                manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
+                manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
+        } catch (RuntimeException ignored) {
+            // A battery service that will not answer gives no estimate.
+        }
     }
 
     /** "Full in 1 h 20 min" while the battery charges and the phone says how long; empty otherwise. */
     @NonNull
-    private String untilFull(@NonNull BatteryChipState state) {
-        if (!state.charging() || state.kind() == BatteryChipState.Kind.FULL
-                || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return "";
-        long ms;
-        try {
-            android.os.BatteryManager manager = mContext.getSystemService(android.os.BatteryManager.class);
-            ms = manager == null ? -1L : manager.computeChargeTimeRemaining();
-        } catch (RuntimeException e) {
-            ms = -1L;
-        }
+    private String untilFull(long ms) {
         if (ms <= 0L) return "";
         long minutes = Math.max(1L, Math.round(ms / 60000.0));
         return minutes >= 60L
@@ -369,7 +407,9 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         // The glyphs are a live gauge: they take the card's faster cadence (every 1.5 s), smoothed by
         // the same steps and holds as the numbers, so they follow the load without flicker.
         boolean fast = mCard || glyphsShown();
-        if (stats != mSamplerWanted || hardware != mHardwareWanted || fast != mCardWanted) {
+        boolean processes = stats && mCard && mProcesses;
+        if (stats != mSamplerWanted || hardware != mHardwareWanted || fast != mCardWanted
+                || processes != mProcessesWanted) {
             if (stats && !mSamplerWanted) {
                 // A sampler turned on shows the real value at once, not a glide out of an old one.
                 mCpu.reset();
@@ -380,7 +420,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
             mSamplerWanted = stats;
             mHardwareWanted = hardware;
             mCardWanted = fast;
-            mHost.samplerWanted(stats, hardware, fast);
+            mProcessesWanted = processes;
+            mHost.samplerWanted(stats, hardware, fast, processes);
         }
         mBattery.setListening(battery);
         if (battery && mBattery.latest() != BatteryChipState.UNKNOWN) {

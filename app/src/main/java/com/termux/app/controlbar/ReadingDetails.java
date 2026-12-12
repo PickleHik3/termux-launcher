@@ -28,6 +28,12 @@ public final class ReadingDetails {
     public boolean batteryFull;
     /** Whether the battery's broadcast has answered at all. */
     public boolean batteryRead;
+    /** What the battery is plugged into ({@code BatteryManager.EXTRA_PLUGGED}): 0 on battery. */
+    public int batteryPlugged;
+    /** How long until the battery is full in ms, as the phone says; -1 while it does not charge or says nothing. */
+    public long batteryFullInMs = -1L;
+    /** The battery's current and remaining charge, read while the popover is open. */
+    @NonNull public final BatteryEstimate.Flow batteryFlow = new BatteryEstimate.Flow();
 
     @NonNull public final ReadingHistory cpu = new ReadingHistory();
     @NonNull public final ReadingHistory ram = new ReadingHistory();
@@ -47,6 +53,8 @@ public final class ReadingDetails {
 
     /** The battery's broadcast answered. */
     public void onBattery(int percent, int tenths, boolean charging, boolean full) {
+        // The current while charging says nothing about the current on battery, and back.
+        if (batteryRead && charging != batteryCharging) batteryFlow.reset();
         batteryRead = true;
         batteryPercent = percent;
         batteryTenths = tenths;

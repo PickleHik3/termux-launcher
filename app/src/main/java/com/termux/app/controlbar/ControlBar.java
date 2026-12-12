@@ -2906,7 +2906,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void openStatusCard(@NonNull View bar, @NonNull android.graphics.Rect cell,
                                 @Nullable ReadingKind glyph) {
         if (mReadings == null || isReadingCardOpen()) return;
-        if (mReadingCard == null) mReadingCard = new ReadingCardView(mView.getContext(), this::closeReadingCard);
+        if (mReadingCard == null) {
+            mReadingCard = new ReadingCardView(mView.getContext(), new ReadingCardView.Listener() {
+                @Override public void onDismiss() {
+                    closeReadingCard();
+                }
+
+                @Override public void onProcesses(boolean open) {
+                    if (mReadings != null) mReadings.setProcessesOpen(open);
+                }
+            });
+        }
         // One popover at a time: it opens fresh on the tab of what was touched.
         mReadingCard.bind(mReadings.details(), mReadings.fahrenheit());
         ReadingKind tab = StatusPopoverPage.openingTab(glyph, mReadings.shownKind(),

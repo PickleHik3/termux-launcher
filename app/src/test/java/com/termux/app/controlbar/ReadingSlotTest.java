@@ -31,6 +31,7 @@ public class ReadingSlotTest {
     private boolean samplerWanted;
     private boolean hardware;
     private boolean faster;
+    private boolean processes;
     @Nullable private ReadingGlyphs glyphs;
     private int glyphsTold;
     private int detailsTold;
@@ -45,10 +46,11 @@ public class ReadingSlotTest {
             @NonNull @Override public ReadingKind remembered() { return remembered; }
             @Override public void remember(@NonNull ReadingKind kind) { remembered = kind; }
             @Override public boolean fahrenheit() { return false; }
-            @Override public void samplerWanted(boolean wanted, boolean hw, boolean card) {
+            @Override public void samplerWanted(boolean wanted, boolean hw, boolean card, boolean listed) {
                 samplerWanted = wanted;
                 hardware = hw;
                 faster = card;
+                processes = listed;
             }
             @Override public void weatherWanted() { weatherAsks++; }
         }, new ReadingSlot.Sink() {
@@ -213,6 +215,20 @@ public class ReadingSlotTest {
         assertFalse(samplerWanted);
         slot.setOnScreen(true);
         assertTrue(samplerWanted);
+    }
+
+    @Test public void processesAreListedOnlyWhileThePopoversMorePageIsOpen() {
+        slot.refresh();
+        assertFalse(processes);
+        slot.setProcessesOpen(true);
+        assertFalse("no popover, no list", processes);
+        slot.setCardOpen(true);
+        assertTrue(processes);
+        slot.setProcessesOpen(false);
+        assertFalse("back on the overview the list stops", processes);
+        slot.setProcessesOpen(true);
+        slot.setCardOpen(false);
+        assertFalse("the popover closed: the list stops", processes);
     }
 
     @Test public void thePopoversLinesFillFromTheSharedSamplesAndClearWhenSamplingStops() {
