@@ -118,7 +118,7 @@ public final class LauncherKeyboardLayouts {
         if (cached != null) return cached;
         List<Layout> layouts = new ArrayList<>();
         layouts.add(new Layout(LAYOUT_MAIN,
-            resources.getString(R.string.settings_keyboard_layout_main), 0));
+            resources.getString(R.string.settings_keyboard_layout_main_short), 0));
         String[] ids = resources.getStringArray(juloo.keyboard2.R.array.inapp_layout_values);
         String[] labels = resources.getStringArray(juloo.keyboard2.R.array.inapp_layout_entries);
         TypedArray resIds =
