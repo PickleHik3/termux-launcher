@@ -42,6 +42,8 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
     private final long[] mFrameState = new long[GhosttyNative.FRAME_SLOTS];
     private boolean mHavePlacements;
     private long mPlacementsGeneration;
+    /** The store's generation when the placements were last read. */
+    private long mPlacementsStorageGeneration;
     private int[] mPlacementInts = new int[GhosttyNative.KP_INTS * 8];
     private final ArrayList<KittyPlacement> mPlacements = new ArrayList<>();
     private final ArrayList<KittyPlacement> mPool = new ArrayList<>();
@@ -103,18 +105,19 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
         if (!mCore.kittyFrame(now, mVisible, mFrameState)) return;
         long placements = mFrameState[GhosttyNative.FRAME_PLACEMENTS_GENERATION];
         long storage = mFrameState[GhosttyNative.FRAME_STORAGE_GENERATION];
-        // A picture placed and pushed wholly into history within one sync never shows in the
-        // render state, so its generation does not move; the store's does.
-        boolean storageMoved = !mHaveVirtuals || storage != mStorageGeneration;
-        if (storageMoved) {
+        if (!mHaveVirtuals || storage != mStorageGeneration) {
             mStorageGeneration = storage;
             mVirtualsStale = true;
         }
+        boolean storageMoved = storage != mPlacementsStorageGeneration;
+        // A picture placed and pushed wholly into history within one sync never shows in the
+        // render state, so its generation does not move; the store's does (storageMoved).
         // Scrolled back, the pictures in history are the ones on show, and their rows move with
         // every line of output without either generation moving: read them each frame.
         boolean historyOnShow = topRow < 0 && !mPlacements.isEmpty();
         if (!mHavePlacements || placements != mPlacementsGeneration || storageMoved || historyOnShow) {
             mPlacementsGeneration = placements;
+            mPlacementsStorageGeneration = storage;
             mHavePlacements = true;
             readPlacements(cellWidth, cellHeight);
         }

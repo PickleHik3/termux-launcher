@@ -306,7 +306,11 @@ public final class ShellWatch {
 
     private boolean onAgentsOwnPicker(@NonNull Shell shell) {
         AgentStatus status = mAgents.get(shell.pid());
-        return status != null && AgentScreenRules.holds(status.agent, shell.screenTail());
+        // The lines the cues read, not the bottom rows the agent rules read: a picker drawn in
+        // a pane that is not yet full has blank rows under it.
+        String screen = shell.screen();
+        return status != null && screen != null && AgentScreenRules.holds(status.agent,
+            ShellAttentionCues.tail(screen, ShellAttentionCues.TAIL_LINES));
     }
 
     /** The agent reading for one shell, from its foreground and (when due) its screen. */

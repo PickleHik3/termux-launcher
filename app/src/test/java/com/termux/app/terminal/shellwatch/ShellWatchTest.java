@@ -29,6 +29,8 @@ public class ShellWatchTest {
     private static final class FakeShell implements ShellWatch.Shell {
         final int pid;
         String screen = "$ make\n";
+        /** The bottom rows when they differ from the screen's text; null to use the screen. */
+        String screenTail;
         boolean progressError;
 
         FakeShell(int pid) {
@@ -41,7 +43,7 @@ public class ShellWatchTest {
         @Override public boolean fullScreen() { return false; }
         @Override public boolean progressError() { return progressError; }
         @Nullable @Override public String screen() { return screen; }
-        @Nullable @Override public String screenTail() { return screen; }
+        @Nullable @Override public String screenTail() { return screenTail == null ? screen : screenTail; }
     }
 
     private static final class FakeSource implements ShellWatch.Source {
@@ -231,6 +233,22 @@ public class ShellWatchTest {
     public void anAgentsPickerIsNotAQuestion() {
         foregroundIs("claude");
         shell.screen = CLAUDE_MODEL_PICKER;
+        workFor(3_000L);
+
+        ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
+
+        assertFalse(watch.mark(PID) == WindowStateMark.ATTENTION);
+    }
+
+    @Test
+    public void anAgentsPickerAboveBlankRowsIsNotAQuestion() {
+        // A fresh session: the picker is drawn under the banner and the pane is not full, so
+        // the bottom rows the agent rules read are mostly blank and miss the picker's header.
+        foregroundIs("claude");
+        shell.screen = "~/project $ claude\n Claude Code\n\n" + CLAUDE_MODEL_PICKER
+            + "\n\n\n\n\n\n\n\n\n\n\n";
+        shell.screenTail = "  s to use this session only \u00B7 Enter to save \u00B7 Esc to cancel\n"
+            + "\n\n\n\n\n\n\n\n\n\n\n";
         workFor(3_000L);
 
         ticker.advance(ShellPhaseTracker.QUIET_MS + ShellActivityTracker.DECAY_MS + 500L);
