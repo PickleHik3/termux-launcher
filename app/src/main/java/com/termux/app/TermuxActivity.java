@@ -16557,6 +16557,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * Whether Home's widget picker is up, where Back's page tail does not reach Home's
      * own Back (#434): it is one of the bar's sheets in the Back order (SHEET).
      */
+    /**
+     * Home edited in place (a held widget) with Home in front: the Back order's sheets step. A
+     * Workspace in front closes the session ({@link #onFrontCommitted}), so none hides behind it.
+     */
+    private boolean homeEditedInPlace() {
+        return mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen()
+            && (mTilingDesktop == null || !mTilingDesktop.isWorkspaceInFront());
+    }
+
     private boolean trmxWidgetPickerOpen() {
         return mWidgetPaneController != null
             && com.termux.app.launcher.widget.WidgetPaneController.trmxPickerHoldsBack(
@@ -24410,15 +24419,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 return closeHomeHoldMenu() || closeTrmxWidgetPicker()
-                    || (mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen()
-                        && mWidgetPaneController.onBackPressed())
                     || (mControlBar != null && mControlBar.closeSheet())
-                    || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
+                    || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup())
+                    || (homeEditedInPlace() && mWidgetPaneController.onBackPressed());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
                     || trmxWidgetPickerOpen()
-                    || (mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen())
+                    || homeEditedInPlace()
                     || (mControlBar != null && mControlBar.isSheetOpen())
                     || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
@@ -42835,6 +42843,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .closesOnFrontCommitted(home, mWidgetPaneController.isPickerOpen())) {
             mWidgetPaneController.closePickerNow();
         }
+        // So does a widget edited in place: the edit is kept, as Done keeps it.
+        if (!home && mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
         if (mInAppKeyboard == null) return;
         // Up, or already parked for a hardware keyboard: Home's arrival makes either away for Home,
         // so unplugging on Home brings nothing back until the Workspace returns.
