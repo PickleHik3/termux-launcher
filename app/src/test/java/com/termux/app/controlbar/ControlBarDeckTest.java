@@ -134,7 +134,8 @@ public class ControlBarDeckTest {
         touch(MotionEvent.ACTION_DOWN, room, y, 0);
         touch(MotionEvent.ACTION_MOVE, room, y - 160f, 16L);
         touch(MotionEvent.ACTION_UP, room, y - 160f, 32L);
-        assertEquals(Arrays.asList("flick UP"), heard);
+        // A swipe up follows the finger: the place below comes.
+        assertEquals(Arrays.asList("flick DOWN"), heard);
     }
 
     @Test public void aSwipeOffTheDeckLeavesTheAppPage() {

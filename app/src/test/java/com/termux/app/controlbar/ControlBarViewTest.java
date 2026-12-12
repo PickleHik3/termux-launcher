@@ -280,17 +280,22 @@ public class ControlBarViewTest {
 
     /**
      * Developer, 12-11: with "Swipe on the Dock to move" on, the marks' empty room is the Dock's,
-     * as every item's empty room is: a swipe there moves, as the four-arrow button's flick does,
-     * and steps no pane.
+     * as every item's empty room is: a swipe there moves, following the finger by default
+     * (2026-12-12: a swipe right brings the place on the left), and steps no pane.
      */
     @Test public void withDockSwipingTheMarksEmptyRoomMoves() {
         view.setSwipeNavigates(true);
         float free = markX(2) + 60f;
         swipe(free, 26f, free + 60f, 28f);
-        assertEquals(Arrays.asList("flick RIGHT"), heard);
+        assertEquals(Arrays.asList("flick LEFT"), heard);
         heard.clear();
         swipe(free, 26f, free, -60f);
-        assertEquals(Arrays.asList("flick UP"), heard);
+        assertEquals(Arrays.asList("flick DOWN"), heard);
+        heard.clear();
+        // Point the way: the swipe goes as the four-arrow button's flick.
+        view.setSwipeFollows(false);
+        swipe(free, 26f, free + 60f, 28f);
+        assertEquals(Arrays.asList("flick RIGHT"), heard);
     }
 
     /** A swipe from the last mark outward reaches no mark, and still goes one pane along. */
