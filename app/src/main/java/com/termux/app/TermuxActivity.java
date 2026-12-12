@@ -24405,23 +24405,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // terl-back: SHEET
         // The control bar's sheets: the card of every reading (#428) and a held mark's window menu
-        // (#425), the Home hold menu, and a dock folder's popup. Back puts the open one away,
-        // before edit mode's own.
+        // (#425), the Home hold menu, Home edited in place (a held widget), and a dock folder's
+        // popup. Back puts the open one away, before edit mode's own.
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
             @Override public boolean onBack() {
                 return closeHomeHoldMenu() || closeTrmxWidgetPicker()
+                    || (mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen()
+                        && mWidgetPaneController.onBackPressed())
                     || (mControlBar != null && mControlBar.closeSheet())
                     || (mSuggestionBarView != null && mSuggestionBarView.closeFolderPopup());
             }
             @Override public boolean isOpen() {
                 return (mHomeHoldMenu != null && mHomeHoldMenu.isOpen())
                     || trmxWidgetPickerOpen()
+                    || (mWidgetPaneController != null && mWidgetPaneController.inPlaceEditOpen())
                     || (mControlBar != null && mControlBar.isSheetOpen())
                     || (mSuggestionBarView != null && mSuggestionBarView.isFolderPopupShowing(null));
             }
             @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
                 closeHomeHoldMenu();
                 if (trmxWidgetPickerOpen()) mWidgetPaneController.closePickerNow();
+                if (mWidgetPaneController != null) mWidgetPaneController.closeInPlaceEditNow();
                 if (mControlBar != null) mControlBar.closeSheet();
                 if (mSuggestionBarView != null) mSuggestionBarView.closeFolderPopup();
             }

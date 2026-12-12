@@ -42,7 +42,10 @@ public final class TrmxBackPolicy {
         LIST,
         /** The bar's quick reply card. */
         QUICK_REPLY,
-        /** A reading's card, a held mark's window menu, the Home hold menu or Home's widget picker. */
+        /**
+         * A reading's card, a held mark's window menu, the Home hold menu, Home's widget picker, or
+         * Home edited in place (a held widget: Back keeps the edit, or drops a carry back).
+         */
         SHEET,
         /** Overview. */
         OVERVIEW,

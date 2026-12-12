@@ -832,6 +832,29 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (pane.widgetEditActive()) { commitEditSession(); return true; }
         return pane.onBackPressed();
     }
+    /**
+     * Whether Home is being edited in place (a widget held, an app carried in): the activity's Back
+     * order asks, under its sheets, and Back then reaches {@link #onBackPressed}. Edit mode's visit
+     * is left out: edit mode takes Back itself.
+     */
+    public boolean inPlaceEditOpen() {
+        return !destroyed && !editModeVisit && (appDrop != null || pane.widgetEditActive());
+    }
+
+    /**
+     * Ends an in-place edit at once, keeping what it did, as Done would: a carry goes back where
+     * it came from first. For the activity leaving the screen, Home pressed on Home, a turn.
+     */
+    public void closeInPlaceEditNow() {
+        if (!inPlaceEditOpen()) return;
+        if (appDrop != null) abortAppDrop(true);
+        if (edit != null && edit.dragStartBounds != null) {
+            endMoveDrag(true);
+            settleGesture();
+        }
+        if (pane.widgetEditActive()) commitEditSession();
+    }
+
     public void destroy() {
         destroyed = true;
         hold = null;
