@@ -53,8 +53,6 @@ final class DockEditorOverlay extends View {
     /** The Dock grip's length along the card's top edge, dp. */
     private static final float GRIP_W_DP = 28f;
     private static final float CELL_RADIUS_DP = 10f;
-    /** The ghost under the finger while a sheet chip is held, dp square. */
-    private static final float HELD_GHOST_DP = 44f;
     private static final float PAGE_DOT_DP = 6f;
     private static final float PAGE_DOT_GAP_DP = 10f;
     /** The room between a carried item's bottom edge and the finger, dp: the drop outline shows in it. */
@@ -191,15 +189,9 @@ final class DockEditorOverlay extends View {
     /** The page count the last update was worked out for (the dots exist only with a page line). */
     private int mPageCount = -1;
 
-    /** A button held from the sheet: its words, where the finger is, and the cells it would take. */
-    @Nullable private String mHeldLabel;
-    @Nullable private CharSequence mHeldSource;
+    /** A button held from the sheet or the table: the cells it would take (its picture under the finger is the sheet's). */
     @Nullable private DockEditorController.Placement mHeldPlace;
     private boolean mHeldPlaceSet;
-    private float mHeldX;
-    private float mHeldY;
-    private final RectF mHeldBox = new RectF();
-    private float mHeldBoxHalf;
 
     /** A carry under way: the item, where the finger holds it, the lifted ghost, the label and the bin. */
     private boolean mCarrying;
@@ -650,37 +642,23 @@ final class DockEditorOverlay extends View {
     }
 
     /**
-     * A button held from the sheet follows the finger: a small ghost under it, and the cells it would
-     * take highlighted (outlined plainly when the model would refuse them). Only this view is
-     * invalidated, and only while the finger moves.
+     * A button held from the sheet or the table is over the Dock: the cells it would take are
+     * highlighted (outlined plainly where the model would refuse them); its picture under the finger
+     * is the sheet's own. Only this view is invalidated, and only when the cells change.
      */
-    void setHold(@NonNull CharSequence label, float x, float y, @Nullable DockEditorController.Placement place) {
-        mHeldX = x;
-        mHeldY = y;
-        if (mHeldLabel == null || mHeldSource != label) {
-            mHeldSource = label;
-            // Worked out once per hold: the words fitted to the ghost.
-            mHeldBoxHalf = HELD_GHOST_DP * mDensity / 2f;
-            mHeldLabel = android.text.TextUtils.ellipsize(label, new android.text.TextPaint(mTextPaint),
-                mHeldBoxHalf * 2f - 4 * mDensity, android.text.TextUtils.TruncateAt.END).toString();
-            mHeldPlace = null;
-            mHeldPlaceSet = false;
-        }
+    void setHold(@Nullable DockEditorController.Placement place) {
         // The controller hands back the same answer while the finger stays on one cell.
-        if (!mHeldPlaceSet || place != mHeldPlace) {
-            mHeldPlace = place;
-            mHeldPlaceSet = true;
-            Row row = place == null ? null : mGeometry.row(place.drop.row);
-            mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
-            mGhostValid = place != null && place.valid;
-        }
+        if (mHeldPlaceSet && place == mHeldPlace) return;
+        mHeldPlace = place;
+        mHeldPlaceSet = true;
+        Row row = place == null ? null : mGeometry.row(place.drop.row);
+        mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
+        mGhostValid = place != null && place.valid;
         invalidate();
     }
 
     void clearHold() {
-        if (mHeldLabel == null && mGhost == null) return;
-        mHeldLabel = null;
-        mHeldSource = null;
+        if (!mHeldPlaceSet && mGhost == null) return;
         mHeldPlace = null;
         mHeldPlaceSet = false;
         mGhost = null;
@@ -1037,7 +1015,6 @@ final class DockEditorOverlay extends View {
 
     private void drawLayers(@NonNull Canvas canvas) {
         float radius = CELL_RADIUS_DP * mDensity;
-        if (mHeldLabel != null) drawHeld(canvas, radius);
         if (!mBoard) {
             for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
             for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
@@ -1147,17 +1124,6 @@ final class DockEditorOverlay extends View {
         canvas.clipRect(mSaidBox);
         canvas.drawText(mSaid, cx, baseline, mSaidText);
         canvas.restore();
-    }
-
-    /** Drawn first, so the rows' outlines and the drop's cells stay over it. */
-    private void drawHeld(@NonNull Canvas canvas, float radius) {
-        mHeldBox.set(mHeldX - mHeldBoxHalf, mHeldY - mHeldBoxHalf, mHeldX + mHeldBoxHalf, mHeldY + mHeldBoxHalf);
-        canvas.drawRoundRect(mHeldBox, radius, radius, mGhostFill);
-        canvas.drawRoundRect(mHeldBox, radius, radius, mGhostStroke);
-        float baseline = mHeldY - (mTextPaint.descent() + mTextPaint.ascent()) / 2f;
-        mTextPaint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(mHeldLabel, mHeldX, baseline, mTextPaint);
-        mTextPaint.setTextAlign(Paint.Align.LEFT);
     }
 
     /**

@@ -1618,7 +1618,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             overlay.clearHold();
             return false;
         }
-        overlay.setHold(item.label, x, y, place);
+        overlay.setHold(place);
         return true;
     }
 
