@@ -114,6 +114,11 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     /** The wash and edge of the More button, the back button and the battery's box, of 255. */
     private static final int WASH_ALPHA = 0x0B;
     private static final int EDGE_ALPHA = 0x1A;
+    /**
+     * New samples with no process list before More says the phone keeps it from the launcher: the
+     * first after opening may be a read that started without the list.
+     */
+    private static final int SAMPLES_BEFORE_NO_LIST = 3;
     /** A history this long or longer is "the last minute". */
     private static final long MINUTE_MS = 55_000L;
     /** What a reading with no value shows. */
@@ -485,6 +490,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         @NonNull final Hero hero;
         @NonNull final Usage usage;
         @NonNull final Facts facts;
+        @NonNull final View more;
 
         CpuPage(@NonNull Context context) {
             root = page(context);
@@ -495,7 +501,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             root.addView(rule(context), sized(Math.max(1, px(1f)), GAP_DP));
             facts = new Facts(context, false);
             root.addView(facts.root, matchWrap(0f));
-            root.addView(moreButton(context), sized(px(BUTTON_HEIGHT_DP), GAP_DP));
+            more = moreButton(context);
+            root.addView(more, sized(px(BUTTON_HEIGHT_DP), GAP_DP));
         }
 
         void bind(@NonNull StatusPopoverPage page) {
@@ -514,6 +521,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         @NonNull final TextView used;
         @NonNull final TextView free;
         @NonNull final Usage usage;
+        @NonNull final View more;
 
         RamPage(@NonNull Context context) {
             root = page(context);
@@ -539,7 +547,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             root.addView(legend, matchWrap(6f));
             usage = new Usage(context, root, RAM_LINE_DP, false, GAP_DP);
             root.addView(spacer(context), spacerParams());
-            root.addView(moreButton(context), sized(px(BUTTON_HEIGHT_DP), GAP_DP));
+            more = moreButton(context);
+            root.addView(more, sized(px(BUTTON_HEIGHT_DP), GAP_DP));
         }
 
         void bind(@NonNull StatusPopoverPage page) {
@@ -800,10 +809,11 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
                 hourCells[i].setVisibility(shown ? VISIBLE : INVISIBLE);
                 if (!shown) continue;
                 StatusPopoverPage.Hour hour = page.hours[i];
-                setText(hourTimes[i], hour.time);
+                String time = clock(hour.time);
+                setText(hourTimes[i], time);
                 hourArt[i].set(WeatherIcons.forCode(hour.code, hour.day), WeatherIcons.Set.FILLED, palette);
                 setText(hourTemps[i], hour.temperature);
-                hourCells[i].setContentDescription(hour.time + ", "
+                hourCells[i].setContentDescription(time + ", "
                     + com.termux.app.statusbar.WeatherController.describe(hour.code) + ", " + hour.temperature);
             }
             StatusPopoverPage.Stat placeStat = page.extra;
@@ -904,6 +914,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
             FrameLayout body = new FrameLayout(context);
             scroll = new ScrollView(context);
+            // Inside the card's own scroll: a card cut short (keyboard up) still lets the list scroll.
+            scroll.setNestedScrollingEnabled(true);
             scroll.setVerticalScrollBarEnabled(true);
             scroll.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
             list = new LinearLayout(context);
@@ -924,7 +936,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         }
 
         void opened() {
-            lastSample = null;
+            // The sample held when the page opens was read without the list: it does not count.
+            lastSample = mDetails == null ? null : mDetails.stats;
             samples = 0;
             scroll.scrollTo(0, 0);
         }
@@ -949,7 +962,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             }
             List<StatusPopoverProcesses.Row> ranked = StatusPopoverProcesses.rank(stats, tab);
             boolean none = ranked.isEmpty();
-            setText(empty, !none ? "" : context.getString(samples >= 2
+            setText(empty, !none ? "" : context.getString(samples >= SAMPLES_BEFORE_NO_LIST
                 ? R.string.status_popover_more_needs_access : R.string.status_popover_more_waiting));
             empty.setVisibility(none ? VISIBLE : GONE);
             while (rows.size() < ranked.size()) {
@@ -1225,6 +1238,21 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         if (!TextUtils.equals(view.getText(), text)) view.setText(text);
     }
 
+    /** An hour ("15:00") as the phone's clock writes it: "15:00", or "3 PM" on a 12-hour clock. */
+    @NonNull
+    private String clock(@NonNull String hhmm) {
+        if (android.text.format.DateFormat.is24HourFormat(getContext()) || hhmm.length() < 2) return hhmm;
+        try {
+            int hour = Integer.parseInt(hhmm.substring(0, 2));
+            java.util.Calendar at = java.util.Calendar.getInstance();
+            at.set(java.util.Calendar.HOUR_OF_DAY, hour);
+            at.set(java.util.Calendar.MINUTE, 0);
+            return android.text.format.DateFormat.format("h a", at).toString();
+        } catch (NumberFormatException e) {
+            return hhmm;
+        }
+    }
+
     /** A hero value with its unit drawn smaller ("10" large, "%" small). */
     @NonNull
     private static CharSequence heroText(@NonNull String shown) {
@@ -1365,6 +1393,12 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         return mMedia.holdsPlayback() || mMedia.holdsArt();
     }
 
+    /** Turns the chosen tab's page to More, as its button does. */
+    @androidx.annotation.VisibleForTesting
+    void openMore() {
+        setMoreOpen(true);
+    }
+
     /** Whether the More page is in front. */
     @androidx.annotation.VisibleForTesting
     boolean isMoreOpen() {
@@ -1375,7 +1409,8 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
     public void close() {
         if (!isOpen()) return;
         mClosing = true;
-        setMoreOpen(false);
+        // The list stops now; the page stays as it is while the card shrinks, and opens on the overview.
+        if (mMoreOpen) mListener.onProcesses(false);
         updateLive();
         mCard.animate().alpha(0f)
             .scaleX(StatusPopoverPlacement.START_SCALE).scaleY(StatusPopoverPlacement.START_SCALE)
@@ -1450,8 +1485,10 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         showPage();
         mListener.onProcesses(allowed);
         refreshReadings();
-        View focus = allowed ? mMore.back : null;
-        if (focus != null && isAttachedToWindow()) focus.requestFocus();
+        // Focus follows the turn: onto the way back, or back onto the More that was pressed.
+        View focus = allowed ? mMore.back : mTab == ReadingKind.CPU ? mCpu.more
+            : mTab == ReadingKind.RAM ? mRam.more : null;
+        if (focus != null && isAttachedToWindow() && !mClosing) focus.requestFocus();
     }
 
     /** Shows the chosen tab's page; the rest keep their room (so every tab is one height) unseen. */

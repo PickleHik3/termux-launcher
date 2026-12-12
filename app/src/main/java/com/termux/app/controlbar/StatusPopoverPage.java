@@ -279,18 +279,20 @@ public final class StatusPopoverPage {
             : Stat.word(Label.STATUS, d.batteryFull ? Word.FULL
                 : d.batteryCharging ? Word.CHARGING : Word.ON_BATTERY);
         boolean charging = d.batteryCharging && !d.batteryFull;
+        // On a charger that holds the battery (a charge limit): neither draining nor filling.
+        boolean held = d.batteryPlugged != 0 && !charging;
         BatteryEstimate.Flow flow = d.batteryFlow;
         // The phone's own time to full wins while it charges; otherwise the current says.
         float hours = charging && d.batteryFullInMs > 0L ? d.batteryFullInMs / 3_600_000f
             : BatteryEstimate.hours(d.batteryPercent, flow.microAmpHours(), flow.microAmps(), charging);
         Missing unread = flow.microAmps() > 0f ? Missing.NOT_EXPOSED : Missing.NOT_YET;
         Label estimateLabel = charging ? Label.UNTIL_FULL : Label.REMAINING;
-        Stat estimate = d.batteryFull || !d.batteryRead ? Stat.missing(estimateLabel, absent)
+        Stat estimate = d.batteryFull || held || !d.batteryRead ? Stat.missing(estimateLabel, absent)
             : !Float.isNaN(hours) ? Stat.of(estimateLabel, BatteryEstimate.duration(hours))
             : Stat.missing(estimateLabel, unread);
         float rate = BatteryEstimate.percentPerHour(d.batteryPercent, flow.microAmpHours(), flow.microAmps());
         Label rateLabel = charging ? Label.CHARGE_RATE : Label.DRAIN_RATE;
-        Stat rateStat = d.batteryFull ? Stat.missing(rateLabel, Missing.NOT_EXPOSED)
+        Stat rateStat = d.batteryFull || held ? Stat.missing(rateLabel, Missing.NOT_EXPOSED)
             : !Float.isNaN(rate) ? Stat.of(rateLabel, BatteryEstimate.rate(rate))
             : Stat.missing(rateLabel, unread);
         Builder b = new Builder(ReadingKind.BATTERY, charge, status);

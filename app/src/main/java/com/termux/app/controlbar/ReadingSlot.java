@@ -297,7 +297,6 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         mDetails.batteryPlugged = state.plugged();
         mDetails.batteryFullInMs = fullInMs(state);
         mDetails.batteryUntilFull = untilFull(mDetails.batteryFullInMs);
-        if (mCard) readBatteryFlow();
     }
 
     /** How long until the battery is full, in ms, while it charges and the phone says; -1 otherwise. */
@@ -325,7 +324,8 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         try {
             mDetails.batteryFlow.offer(
                 manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
-                manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
+                manager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER),
+                mDetails.batteryPercent);
         } catch (RuntimeException ignored) {
             // A battery service that will not answer gives no estimate.
         }

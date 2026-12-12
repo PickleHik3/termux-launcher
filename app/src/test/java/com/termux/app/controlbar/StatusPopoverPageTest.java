@@ -144,7 +144,7 @@ public class StatusPopoverPageTest {
         d.onBattery(50, 300, false, false);
         assertEquals("no current read yet", Missing.NOT_YET, page(ReadingKind.BATTERY, d).extra.missing);
         // 2,000 mAh left at half: a 4,000 mAh battery, drained at 500 mA.
-        d.batteryFlow.offer(-500_000, 2_000_000);
+        d.batteryFlow.offer(-500_000, 2_000_000, 50);
         StatusPopoverPage p = page(ReadingKind.BATTERY, d);
         assertEquals(Label.REMAINING, p.extra.label);
         assertEquals("≈ 4 h", p.extra.value);
@@ -156,9 +156,20 @@ public class StatusPopoverPageTest {
     @Test public void whileChargingThePhonesOwnTimeToFullWins() {
         ReadingDetails d = new ReadingDetails();
         d.onBattery(80, 300, true, false);
-        d.batteryFlow.offer(1_000_000, 3_200_000);
+        d.batteryFlow.offer(1_000_000, 3_200_000, 80);
         d.batteryFullInMs = 50L * 60_000L;
         assertEquals("≈ 50 min", page(ReadingKind.BATTERY, d).extra.value);
+    }
+
+    @Test public void onAChargerThatHoldsTheBatteryThereIsNoEstimateOrRate() {
+        ReadingDetails d = new ReadingDetails();
+        d.onBattery(80, 300, false, false);
+        d.batteryPlugged = 1;
+        d.batteryFlow.offer(5_000, 3_200_000, 80);
+        StatusPopoverPage p = page(ReadingKind.BATTERY, d);
+        assertNull(p.extra.value);
+        assertNull(p.foot[0].value);
+        assertEquals(Word.CHARGER, p.source.word);
     }
 
     @Test public void aFullBatteryHasNoEstimate() {

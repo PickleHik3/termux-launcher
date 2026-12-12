@@ -11,18 +11,25 @@ public class BatteryEstimateTest {
     @Test public void milliUnitsAreReadAsMicroUnits() {
         assertEquals(500_000L, BatteryEstimate.microAmps(-500));
         assertEquals(500_000L, BatteryEstimate.microAmps(500_000));
-        assertEquals(2_000_000L, BatteryEstimate.microAmpHours(2000));
+        assertEquals(2_000_000L, BatteryEstimate.microAmpHours(2000, 50));
+        assertEquals(2_000_000L, BatteryEstimate.microAmpHours(2_000_000, 50));
         assertEquals(0L, BatteryEstimate.microAmps(Integer.MIN_VALUE));
-        assertEquals(0L, BatteryEstimate.microAmpHours(Integer.MIN_VALUE));
+        assertEquals(0L, BatteryEstimate.microAmpHours(Integer.MIN_VALUE, 50));
+    }
+
+    @Test public void aNearlyEmptyBatteryInMicroUnitsIsNotReadAsMilliUnits() {
+        // 1% of a 5,000 mAh battery: 50,000 uAh left, which the full battery shows is micro.
+        assertEquals(50_000L, BatteryEstimate.microAmpHours(50_000, 1));
+        assertEquals(50_000L, BatteryEstimate.microAmpHours(50, 1));
     }
 
     @Test public void theCurrentIsSmoothedAndResetWhenTheChargerChanges() {
         BatteryEstimate.Flow flow = new BatteryEstimate.Flow();
-        flow.offer(-400_000, 2_000_000);
+        flow.offer(-400_000, 2_000_000, 50);
         assertEquals(400_000f, flow.microAmps(), 1f);
-        flow.offer(-800_000, 2_000_000);
+        flow.offer(-800_000, 2_000_000, 50);
         assertEquals(400_000f + BatteryEstimate.SMOOTHING * 400_000f, flow.microAmps(), 1f);
-        flow.offer(Integer.MIN_VALUE, Integer.MIN_VALUE);
+        flow.offer(Integer.MIN_VALUE, Integer.MIN_VALUE, 50);
         assertTrue("a missing reading keeps the last", flow.microAmps() > 0f);
         flow.reset();
         assertEquals(0f, flow.microAmps(), 0f);

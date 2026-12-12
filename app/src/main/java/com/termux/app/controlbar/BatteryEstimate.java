@@ -23,8 +23,12 @@ public final class BatteryEstimate {
      * ten milliamps, so ten thousand microamps is not a reading anyone sees.
      */
     static final long MILLI_CURRENT_BELOW = 10_000L;
-    /** Below this a charge is taken to be in milliamp-hours: no phone holds under 100 mAh at 1%. */
-    static final long MILLI_CHARGE_BELOW = 100_000L;
+    /**
+     * A charge whose full battery would hold less than this, read as microamp-hours, is in
+     * milliamp-hours: no phone's battery holds under 500 mAh. Judged on the full battery, not the
+     * charge left, so a nearly empty battery is not misread.
+     */
+    static final long MILLI_FULL_BELOW = 500_000L;
     /** Estimates outside these hours are noise, not a forecast. */
     static final float MIN_HOURS = 1f / 60f;
     static final float MAX_HOURS = 200f;
@@ -38,11 +42,12 @@ public final class BatteryEstimate {
 
         /**
          * One reading of {@code BATTERY_PROPERTY_CURRENT_NOW} and {@code
-         * BATTERY_PROPERTY_CHARGE_COUNTER}; {@code Integer.MIN_VALUE} or 0 where the phone gives none.
+         * BATTERY_PROPERTY_CHARGE_COUNTER}, at {@code percent}; {@code Integer.MIN_VALUE} or 0 where
+         * the phone gives none.
          */
-        public void offer(long currentRaw, long chargeRaw) {
+        public void offer(long currentRaw, long chargeRaw, int percent) {
             long current = BatteryEstimate.microAmps(currentRaw);
-            long charge = BatteryEstimate.microAmpHours(chargeRaw);
+            long charge = BatteryEstimate.microAmpHours(chargeRaw, percent);
             if (current > 0) {
                 mMicroAmps = mMicroAmps <= 0f ? current : mMicroAmps + SMOOTHING * (current - mMicroAmps);
             }
@@ -72,10 +77,11 @@ public final class BatteryEstimate {
         return magnitude < MILLI_CURRENT_BELOW ? magnitude * 1000L : magnitude;
     }
 
-    /** {@code raw} as microamp-hours; 0 for none. */
-    static long microAmpHours(long raw) {
+    /** {@code raw} as microamp-hours, the charge left at {@code percent}; 0 for none or no percent. */
+    static long microAmpHours(long raw, int percent) {
         if (raw == Integer.MIN_VALUE || raw == Long.MIN_VALUE || raw <= 0L) return 0L;
-        return raw < MILLI_CHARGE_BELOW ? raw * 1000L : raw;
+        if (percent <= 0 || percent > 100) return 0L;
+        return raw * 100L / percent < MILLI_FULL_BELOW ? raw * 1000L : raw;
     }
 
     /**
