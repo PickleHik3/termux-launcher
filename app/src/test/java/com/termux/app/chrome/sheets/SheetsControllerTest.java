@@ -380,10 +380,11 @@ public class SheetsControllerTest {
                 .resolveAutoCornerRadiusDp(com.termux.shared.termux.settings.preferences
                     .TermuxAppSharedPreferences.SurfaceSlot.SHEETS, true));
 
-        // Read from the live store when there is one: the same answer for an untouched store.
+        // With a store, Global's Corners as the look holds them: the Dock's and the panes' number.
         mHost.preferences = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
             .build(mHost.activity, false);
-        assertEquals(shipped, mSheets.commandPaletteCornersDp());
+        mHost.preferences.getSharedPreferences().edit().putInt("terl.look.corners", 10).commit();
+        assertEquals(10, mSheets.commandPaletteCornersDp());
     }
 
     // ------------------------------------------------------------------ the fake

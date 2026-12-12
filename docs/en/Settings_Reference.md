@@ -33,7 +33,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Swipe direction | `gestures.dock_swipe_direction` | natural, directional | natural | Whether a swipe on the Dock moves the screen with your finger, as Home's pages do, or goes the way you swipe. |
 | Margin | `windows.gap` | 0 to 24 | 8 | The air around the dock at the screen's edges, in dp. 0 stands the dock flush. |
 | Gap | `windows.tile_gap` | 0 to 24 | 4 | The air between windows, in dp. |
-| Corners | `windows.corners` | 0 to 48 | 4 | How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners. |
+| Corners | `windows.corners` | -1 to 24 | -1 | How round the windows' corners are, in dp; -1 follows Global's Corners. |
 | Title bar | `windows.title_bar` | top, bottom | top | Whether each window's title bar sits at its top or its bottom edge. |
 | Rim | `windows.rim` | false, true | true | A line round the window that has the keys. |
 | Border colour | `windows.rim_colour` | primary, secondary, tertiary | primary | The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. |

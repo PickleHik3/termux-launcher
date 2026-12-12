@@ -73,7 +73,7 @@ public class TrmxKeyboardLookTest {
             look.keyCornerRadiusDp(), 0.01f);
         store.setCornerRadiusDp(0);
         assertEquals("square looks, square keys", 0f, look.keyCornerRadiusDp(), 0f);
-        store.setCornerRadiusDp(13);
+        store.setCornerRadiusDp(StoredTrmxLookStore.DEFAULT_CORNER_DP / 2);
         assertEquals("half the corners, half the keys' radius", com.termux.shared.termux.settings
             .preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP / 2f,
             look.keyCornerRadiusDp(), 0.01f);

@@ -44,7 +44,7 @@ public class PaneLookSettingsTest {
 
     @Test public void theDefaultsAreTheTicketsOwn() {
         assertEquals(4, look.gapDp());
-        assertEquals("tiles are nearly square", 4, look.cornerDp());
+        assertEquals("the panes follow Global's Corners", StoredTrmxLookStore.DEFAULT_CORNER_DP, look.cornerDp());
         assertFalse(look.titleBarAtBottom());
         assertTrue(look.rimOn());
         assertEquals("the primary role", "primary", look.rimColour());
@@ -141,14 +141,17 @@ public class PaneLookSettingsTest {
             com.termux.app.controlbar.ControlBarPlacement.marginDp(null));
     }
 
-    @Test public void thePanesOwnCornersIgnoreGlobalsAndTheTitleBarSideIsStored() {
-        look = new PaneLookSettings(prefs, new StoredTrmxLookStore(new MemoryLookStore()), apps, id -> "app");
+    @Test public void thePanesFollowGlobalsCornersUntilTheyHoldTheirOwnAndTheTitleBarSideIsStored() {
+        looks.setCornerRadiusDp(10);
+        assertEquals("following Global", 10, look.cornerDp());
         prefs.setTrmxWindowsCornersDp(9);
-        assertEquals(9, look.cornerDp());
+        looks.setCornerRadiusDp(16);
+        assertEquals("their own, whatever Global's", 9, look.cornerDp());
         prefs.setTrmxWindowsCornersDp(-3);
-        assertEquals("no negative radius", 0, look.cornerDp());
+        assertEquals("a negative value follows Global again", 16, look.cornerDp());
+        assertEquals(-1, prefs.getTrmxWindowsCornersDp());
         prefs.setTrmxWindowsCornersDp(99);
-        assertEquals(48, look.cornerDp());
+        assertEquals("Global's most", StoredTrmxLookStore.MAX_CORNER_DP, look.cornerDp());
         prefs.setTrmxWindowsTitleBar("bottom");
         assertTrue(look.titleBarAtBottom());
         prefs.setTrmxWindowsTitleBar("junk");
@@ -160,18 +163,19 @@ public class PaneLookSettingsTest {
         android.content.SharedPreferences raw = prefs.getSharedPreferences();
         PaneLookPin.run(raw, true);
         assertEquals(4, look.gapDp());
-        assertEquals(4, look.cornerDp());
+        assertEquals("following Global", StoredTrmxLookStore.DEFAULT_CORNER_DP, look.cornerDp());
         assertFalse(look.titleBarAtBottom());
         assertEquals("the dock does not move", 8, prefs.getTrmxMarginDp());
 
         raw.edit().clear().putInt("terl.look.corners", 20).putBoolean("used", true).commit();
         PaneLookPin.run(raw, false);
-        assertEquals("the stored Global corners", 20, look.cornerDp());
+        assertEquals("an upgrade pins no corners: the panes follow Global as before", -1,
+            prefs.getTrmxWindowsCornersDp());
         assertEquals("the old Gap", 8, look.gapDp());
         assertEquals(8, prefs.getTrmxMarginDp());
-        prefs.setTrmxWindowsCornersDp(6);
+        prefs.setTrmxWindowsTileGapDp(6);
         PaneLookPin.run(raw, false);
-        assertEquals("the pin runs once", 6, look.cornerDp());
+        assertEquals("the pin runs once", 6, look.gapDp());
     }
 
     @Test public void anUpgradeKeepsAStoredGapAndTheGlobalDefaultCorners() {

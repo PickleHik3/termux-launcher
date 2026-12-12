@@ -45,12 +45,22 @@ public final class WallShape {
         return read(prefs, false);
     }
 
-    /** {@link #read} for Home pages ({@code home}) or the Terminal's: Margin is per kind. */
+    /**
+     * {@link #read} for Home pages ({@code home}) or the Terminal's: Margin is per kind. Corners are
+     * Global's ({@link com.termux.app.look.StoredTrmxLookStore#cornerRadiusDp(android.content.SharedPreferences)}), the
+     * number the Dock's card and the panes wear, so the cards beside the Dock match them.
+     */
     @NonNull
     public static WallShape read(@Nullable TermuxAppSharedPreferences prefs, boolean home) {
         if (prefs == null) return DEFAULT;
-        return new WallShape(prefs.getLayoutStyle(), prefs.getLayoutCornersDp(false),
-            prefs.getLayoutMarginDp(home));
+        return new WallShape(prefs.getLayoutStyle(), cornersDp(prefs), prefs.getLayoutMarginDp(home));
+    }
+
+    /** Global's Corners in {@code prefs}' store. */
+    private static int cornersDp(@NonNull TermuxAppSharedPreferences prefs) {
+        android.content.SharedPreferences sp = prefs.getSharedPreferences();
+        return sp == null ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+            : com.termux.app.look.StoredTrmxLookStore.cornerRadiusDp(sp);
     }
 
     public boolean isFloating() {

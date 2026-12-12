@@ -4095,11 +4095,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The radius the terminal's own top corners actually draw with, which is what any surface
-     * hanging off them has to match: Corners, whether the pane is a Floating card or the Docked
-     * rounded insert.
+     * hanging off them has to match: the windows' Corners ({@link #windowsCornersDp}), whether
+     * the pane is a Floating card or the Docked rounded insert.
      */
     private float terminalEdgeCornerRadiusPx() {
         return layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME);
+    }
+
+    /** The windows' Corners in dp: their own when set, else Global's (PaneLookSettings.cornersDp). */
+    private int windowsCornersDp() {
+        return mPreferences == null ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+            : com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
+                mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
     }
 
     /**
@@ -4939,7 +4946,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return homeFloatPanesLook();
                 }
                 @Override public int cornerDp() {
-                    return mPreferences == null ? -1 : mPreferences.getTrmxWindowsCornersDp();
+                    return mPreferences == null ? -1 : com.termux.app.tiling.desktop.PaneLookSettings
+                        .cornersDp(mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
                 }
                 @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
                 @Nullable @Override public Bitmap frame(int blurDp) {
@@ -5176,8 +5184,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
 
             @Override public int paneCornerRadiusDp() {
-                // The pane wears Corners under both Styles, a stored 0 being square corners.
-                return Math.round(layoutCornersPx(com.termux.app.place.SeamDress.Surface.FRAME) / getResources().getDisplayMetrics().density);
+                // A pane wears the windows' Corners (Global's until they hold their own).
+                return windowsCornersDp();
             }
 
             @Override public int paneGapDp() {
@@ -7816,9 +7824,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private int chromeCornersDp(@NonNull com.termux.app.place.SeamDress.Surface surface) {
+        // Global's Corners as the Appearance editor sets them; the v1 store no longer moves.
         return mPreferences == null
-            ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS
-            : mPreferences.getLayoutCornersDp(chromeWearsHomeShape(surface));
+            ? com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP
+            : trmxLooks().cornerRadiusDp();
     }
 
     /** Margin in dp as stored for the chrome on screen. */
@@ -7940,6 +7949,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private float layoutCornersPx(@NonNull com.termux.app.place.SeamDress.Surface surface) {
+        // The terminal's frame is cut round the pane: it wears the windows' Corners, so a window
+        // holding its own never sits in a frame cut at Global's.
+        if (surface == com.termux.app.place.SeamDress.Surface.FRAME) return dpToPx(windowsCornersDp());
         int dp = chromeCornersDp(surface);
         if (dp < 0) dp = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         return dpToPx(dp);
@@ -18414,6 +18426,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (corners != mTrmxCornersWorn) {
                     mTrmxCornersWorn = corners;
                     if (mInAppKeyboard != null) mInAppKeyboard.onKeyCornersChanged();
+                    // Home floats following Global's Corners take the new ones too.
+                    if (mPaneController != null && mPreferences != null
+                        && mPreferences.getTrmxWindowsCornersDp() < 0) {
+                        mPaneController.onWindowCornersChanged();
+                    }
                 }
                 // As the Appearance editor's glass preview: the keyboard's crop at its new blur,
                 // then its material, before the next frame.

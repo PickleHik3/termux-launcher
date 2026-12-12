@@ -25,6 +25,8 @@ final class BarDrawKit {
     @NonNull final RectF scratch = new RectF();
     /** The capsule glass every capsule is drawn with. */
     @NonNull final CapsuleGlass capsule;
+    /** The card the plates stand in: a plate in its corner runs with its arc. */
+    @NonNull final DockCard card;
     /** The faces of the bar's type ({@link BarType}), made once. */
     @NonNull final Typeface labelFace = face(BarType.LABEL_WEIGHT);
     @NonNull final Typeface readingFace = face(BarType.READING_WEIGHT);
@@ -41,6 +43,7 @@ final class BarDrawKit {
     BarDrawKit(float density) {
         this.density = density;
         capsule = new CapsuleGlass(density);
+        card = new DockCard(density);
     }
 
     float dp(float value) {

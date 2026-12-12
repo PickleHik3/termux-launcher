@@ -472,6 +472,42 @@ public class ControlBarGridBlocksTest {
         assertEquals(Arrays.asList("place 1"), heard);
     }
 
+    @Test public void aReelInTheDocksCornerIsConcentricWithIt() {
+        // The developer's Dock (2026-12-12): Home and Workspaces one cell wide, two lines tall, in
+        // the top right cell. Its corner is the card's less its gap from the card's edge.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        for (float card : new float[] {12f, 20f, 28f}) {
+            view.setCornerRadiusPx(card);
+            RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+            assertFalse(reel.isEmpty());
+            float gap = Math.min(reel.top, WIDTH - reel.right);
+            float expected = com.termux.app.chrome.ConcentricCorner.radiusPx(card, gap,
+                Math.min(reel.width(), reel.height()), 1f);
+            assertEquals("card " + card + ", gap " + gap, expected, view.mReelDrawer.cornerPx(), 0.01f);
+        }
+    }
+
+    @Test public void aReelInTheDocksCornerRunsWithTheCardsArcThere() {
+        // At Global's most (24 dp) the reel's corner facing the card's takes the card's corner less
+        // the larger of its two gaps there; its other corners keep the reel's own.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        view.setCornerRadiusPx(24f);
+        RectF reel = new RectF(view.mReelDrawer.rect());
+        float own = view.mReelDrawer.cornerPx();
+        assertTrue("its top right differs from its own", view.dockCard().corners(reel, own));
+        assertEquals("top right", 24f - Math.max(reel.top, WIDTH - reel.right), view.dockCard().corner(1), 0.01f);
+        assertEquals("top left", own, view.dockCard().corner(0), 0.01f);
+        assertEquals("bottom left", own, view.dockCard().corner(3), 0.01f);
+    }
+
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.

@@ -848,7 +848,7 @@ public final class ControlBarView extends View {
     private ControlBarView(@NonNull Context context, @NonNull Listener listener, boolean topSpot) {
         super(context);
         mListener = listener;
-        mTopSpot = topSpot ? new TopSpot(this) : null;
+        mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx) : null;
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
@@ -931,8 +931,8 @@ public final class ControlBarView extends View {
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
                 if (mTopSpot != null) {
-                    // The top spot is a capsule, round at half its height.
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
+                    // The top spot wears Global's Corners, half its height at most.
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     return;
                 }
                 // The morph's outline (ControlBarMorph), bottom-anchored inside the bounds: the
@@ -3756,11 +3756,8 @@ public final class ControlBarView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        if (mTopSpot != null) {
-            // The capsule's corner is half its height: the pills nest in it, the glass is that round.
-            setCornerRadiusPx(h / 2f);
-            mTopSpot.dressGlass();
-        }
+        // A new height may round the top spot's corner differently: its glass is dressed again.
+        if (mTopSpot != null) mTopSpot.dressGlass();
         place();
     }
 
@@ -3895,6 +3892,16 @@ public final class ControlBarView extends View {
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
+        // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
+        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx());
+        if (mReelOn) {
+            // The reel stands anywhere on the grid: concentric with the card's nearer corner.
+            RectF reel = mReelDrawer.rect();
+            float was = mReelDrawer.cornerPx();
+            mReelDrawer.setCornerPx(ConcentricCorner.insidePx(reel.left, reel.top, reel.right, reel.bottom,
+                getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), density));
+            changed |= mReelDrawer.cornerPx() != was;
+        }
         // The Workspaces capsule stands in the top corner, like the badge.
         changed |= mCapsule.followCorner(topCornerPx(), density);
         if (mDeckShown) {
@@ -3913,6 +3920,12 @@ public final class ControlBarView extends View {
             }
         }
         if (changed) invalidate();
+    }
+
+    /** The card the plates stand in, as last placed (tests). */
+    @NonNull
+    DockCard dockCard() {
+        return mKit.card;
     }
 
     /** The Workspaces capsule's and its plate's corners, px (tests). */

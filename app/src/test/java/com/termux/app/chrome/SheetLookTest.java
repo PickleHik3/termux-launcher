@@ -45,11 +45,11 @@ public class SheetLookTest {
         trmx.setCustomValue(TrmxProperty.OPACITY, 20);
         trmx.setCustomValue(TrmxProperty.BLUR, 20);
         trmx.pick(TrmxLookStore.CUSTOM, true);
-        trmx.setCornerRadiusDp(33);
+        trmx.setCornerRadiusDp(18);
         SheetLook.Look sheets = SheetLook.sheets(trmx, v1);
         assertEquals("floored", SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent);
         assertEquals(trmx.global(TrmxProperty.BLUR), sheets.blurDp);
-        assertEquals(33, sheets.cornersDp(20));
+        assertEquals(18, sheets.cornersDp(20));
         assertEquals(trmx.tintAmountPercent(), sheets.tintPercent);
 
         trmx.setCustomValue(TrmxProperty.OPACITY, 85);
@@ -109,11 +109,11 @@ public class SheetLookTest {
         trmx.setCustomValue(TrmxProperty.OPACITY, 20);
         trmx.setCustomValue(TrmxProperty.BLUR, 12);
         trmx.pick(TrmxLookStore.CUSTOM, true);
-        trmx.setCornerRadiusDp(40);
+        trmx.setCornerRadiusDp(20);
         LookGlassSpec spec = SheetLook.widgets(trmx, v1Widgets);
         assertEquals("no floor", 20, spec.opacityPercent);
         assertEquals(trmx.global(TrmxProperty.BLUR), spec.blurDp);
-        assertEquals(40, spec.cornerRadiusDp);
+        assertEquals(20, spec.cornerRadiusDp);
         assertEquals(trmx.tintAmountPercent(), spec.tintPercent);
         assertEquals("the wallpaper fact is v1's", v1Widgets.wallpaper, spec.wallpaper);
     }

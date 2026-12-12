@@ -1017,16 +1017,26 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP, v)), false);
     }
 
-    /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_CORNERS}). */
+    /**
+     * The windows' own corner radius in dp, clamped, or {@link
+     * TermuxPreferenceConstants.TERMUX_APP#TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL} while they follow
+     * Global's Corners ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_CORNERS}).
+     */
     public int getTrmxWindowsCornersDp() {
         int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, v));
+        return windowsCornersOf(v);
     }
 
+    /** Stores the windows' own corners; a negative value follows Global's Corners again. */
     public void setTrmxWindowsCornersDp(int v) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, v)), false);
+            windowsCornersOf(v), false);
+    }
+
+    private static int windowsCornersOf(int v) {
+        if (v < 0) return TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL;
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, v));
     }
 
     /** Whether the titlebar sits at the windows' bottom edge ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_TITLE_BAR}). */

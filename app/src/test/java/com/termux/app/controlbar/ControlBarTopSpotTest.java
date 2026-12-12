@@ -145,10 +145,14 @@ public class ControlBarTopSpotTest {
         spot.show(false);
         assertFalse(spot.wearsGlass());
         assertNull(bar.getBackground());
+        bar.setCornerRadiusPx(6f);
         spot.show(true);
         assertTrue(spot.wearsGlass());
         assertSame(glass, bar.getBackground());
-        assertEquals("a capsule: round at half its height", bar.getHeight() / 2f, radius[0], 0f);
+        assertEquals("Global's Corners (2026-12-12, no longer a capsule)", 6f, radius[0], 0f);
+        bar.setCornerRadiusPx(500f);
+        spot.dressGlass();
+        assertEquals("half its height at most", bar.getHeight() / 2f, radius[0], 0f);
         grant[0] = null;
         spot.dressGlass();
         assertFalse(spot.wearsGlass());

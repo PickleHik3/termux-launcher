@@ -3,7 +3,8 @@ package com.termux.app.controlbar;
 import androidx.annotation.Nullable;
 
 /**
- * The top status bar (#492, board "Home · status on top"), pure: one capsule as tall as its
+ * The top status bar (#492, board "Home · status on top"), pure: one card wearing Global's Corners
+ * (half its height at most; 2026-12-12, no longer always a capsule) as tall as its
  * items ({@link StatusPlacement#topBarDp}) under Android's status bar, {@link #SIDE_MARGIN_DP} in from
  * each side, the place and its marks at its start and the indicators at its end. It stands while
  * the layout in front has status on top, keyboard up or down. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.

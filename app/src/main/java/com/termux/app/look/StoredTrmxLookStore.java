@@ -36,8 +36,12 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     static final int OLD_CLEAR_BEND_DP = GlassMaterial.REALISTIC_BEND_DP;
     static final int OLD_CLEAR_SHINE = GlassMaterial.SHINE_DEFAULT;
 
-    public static final int DEFAULT_CORNER_DP = 26;
-    public static final int MAX_CORNER_DP = 48;
+    /**
+     * Global's Corners, dp. The most is what a Dock item one cell wide can still follow: past it the
+     * card's arc outgrows the items standing in its corners (ConcentricCorner).
+     */
+    public static final int DEFAULT_CORNER_DP = 24;
+    public static final int MAX_CORNER_DP = 24;
 
     private final LookStore store;
     private final List<TrmxLookSource> sources;
@@ -370,7 +374,24 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     @Override
     public int cornerRadiusDp() {
-        return Math.max(0, Math.min(MAX_CORNER_DP, store.getInt(KEY_CORNERS, DEFAULT_CORNER_DP)));
+        return cornersOf(store.getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
+    }
+
+    /**
+     * Global's Corners as {@code preferences} hold them ({@link PrefsLookStore}'s store), for a
+     * reader with no look store of its own (the page's {@link com.termux.app.place.WallShape}):
+     * reads, builds nothing.
+     */
+    public static int cornerRadiusDp(@NonNull android.content.SharedPreferences preferences) {
+        try {
+            return cornersOf(PrefsLookStore.reads(preferences).getInt(KEY_CORNERS, DEFAULT_CORNER_DP));
+        } catch (ClassCastException e) {
+            return DEFAULT_CORNER_DP;
+        }
+    }
+
+    private static int cornersOf(int dp) {
+        return Math.max(0, Math.min(MAX_CORNER_DP, dp));
     }
 
     @Override

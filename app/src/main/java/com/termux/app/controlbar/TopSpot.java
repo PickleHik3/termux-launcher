@@ -29,6 +29,8 @@ final class TopSpot {
     }
 
     @NonNull private final View mView;
+    /** The bar's corner as drawn, px: Global's Corners, half its height at most. */
+    @NonNull private final java.util.function.DoubleSupplier mCornerPx;
     private final float mDensity;
     @Nullable private GlassSource mGlassSource;
     private boolean mGlassWorn;
@@ -40,8 +42,9 @@ final class TopSpot {
      */
     @NonNull private final ViewTreeObserver.OnGlobalLayoutListener mFollowLayout = this::follow;
 
-    TopSpot(@NonNull View view) {
+    TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx) {
         mView = view;
+        mCornerPx = cornerPx;
         mDensity = view.getResources().getDisplayMetrics().density;
     }
 
@@ -57,14 +60,14 @@ final class TopSpot {
         return mGlassWorn;
     }
 
-    /** Wears the Dock's glass while shown and sized, a capsule round at half its height. */
+    /** Wears the Dock's glass while shown and sized, at the bar's corner. */
     void dressGlass() {
         GlassSource source = mGlassSource;
         if (source == null || mView.getVisibility() != View.VISIBLE || mView.getWidth() <= 0
             || mView.getHeight() <= 0) {
             return;
         }
-        Drawable glass = source.glass(mView.getHeight() / 2f, mView);
+        Drawable glass = source.glass((float) mCornerPx.getAsDouble(), mView);
         mGlassWorn = glass != null;
         mView.setBackground(glass);
     }

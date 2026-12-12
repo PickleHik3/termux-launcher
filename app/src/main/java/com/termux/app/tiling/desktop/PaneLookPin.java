@@ -4,14 +4,13 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * One-time: an existing install keeps the panes' look it saw before desktop tiles shipped. Its
- * pane Corners start at the Global Corners it wore (the panes used to follow them) and its
- * Gap at the Margin it had (8 when never stored), for each key it never stored. A new install stores nothing and
- * reads the tiles' defaults (4 dp corners, 4 dp gap). Carries its own marker; start-up calls it
+ * One-time: an existing install keeps the panes' look it saw before desktop tiles shipped: its
+ * Gap at the Margin it had (8 when never stored), when it never stored one. A new install stores
+ * nothing and reads the tiles' default (4 dp gap). The panes' Corners need no pin: unset, they
+ * follow Global's Corners, as they did before. Carries its own marker; start-up calls it
  * with the freshness decided before any migration writes a bookkeeping key.
  */
 public final class PaneLookPin {
@@ -22,17 +21,6 @@ public final class PaneLookPin {
         if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false)) return;
         SharedPreferences.Editor editor = prefs.edit();
         if (!freshInstall) {
-            if (!prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS)) {
-                int global;
-                try {
-                    global = prefs.getInt(StoredTrmxLookStore.PREFIX + "corners",
-                        StoredTrmxLookStore.DEFAULT_CORNER_DP);
-                } catch (ClassCastException e) {
-                    global = StoredTrmxLookStore.DEFAULT_CORNER_DP;
-                }
-                editor.putInt(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS, Math.max(TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS,
-                    Math.min(TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, global)));
-            }
             if (!prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP)) {
                 int margin;
                 try {
