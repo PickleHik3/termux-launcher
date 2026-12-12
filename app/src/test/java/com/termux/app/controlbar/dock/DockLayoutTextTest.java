@@ -896,4 +896,33 @@ public class DockLayoutTextTest {
         assertTrue(row.trim(0).dividers().isEmpty());
         assertEquals(layouts, parsed(DockLayoutText.format(layouts)));
     }
+
+    /** The Text size item is retired: a Dock saved with one holds the Switch text size button in its place. */
+    @Test public void aSavedTextSizeItemIsTheSwitchTextSizeButton() {
+        DockLayouts layouts = parsed(lines("bar.home.row.1", "esc text_size tab"));
+        DockItem item = layouts.of(DockLayoutKind.HOME).rows().get(0).itemsOf(0).get(1);
+        assertFalse(item.isBlock());
+        assertEquals(DockAct.action(DockLayoutText.TEXT_SIZE_ACTION), item.button().tap());
+        for (String line : DockLayoutText.format(layouts).values()) assertFalse(line, line.contains("text_size"));
+    }
+
+    /**
+     * The Dock has one of each button: a saved Text size item beside the Switch text size button,
+     * or a second Text size item, only leaves its room, so the layout still passes the limits
+     * (review 2026-12-12).
+     */
+    @Test public void aSavedTextSizeItemNeverDoublesTheButton() {
+        DockLayouts beside = parsed(lines("bar.home.top", "text_size", "bar.home.row.1",
+            "esc action:" + DockLayoutText.TEXT_SIZE_ACTION + " tab"));
+        assertFalse(DockLimits.all(beside).toString(), DockLimits.check(beside).isProblem());
+        int buttons = 0;
+        for (DockRow row : beside.of(DockLayoutKind.HOME).rows()) {
+            for (DockItem item : row.itemsOf(0)) {
+                if (!item.isBlock() && DockAct.action(DockLayoutText.TEXT_SIZE_ACTION).equals(item.button().tap())) buttons++;
+            }
+        }
+        assertEquals(1, buttons);
+        DockLayouts twice = parsed(lines("bar.home.top", "text_size", "bar.home.row.1", "esc text_size tab"));
+        assertFalse(DockLimits.all(twice).toString(), DockLimits.check(twice).isProblem());
+    }
 }

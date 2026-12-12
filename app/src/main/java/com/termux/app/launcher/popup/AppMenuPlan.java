@@ -18,7 +18,7 @@ import java.util.List;
  * Move to dock and Remove from folder, the two things only a folder member can do. An icon on Home
  * has no Add to home (it is there already) and offers Remove from Home before Uninstall: the same
  * thing its drag onto the Remove target does. An icon on the dock adds Edit dock, alone in the last
- * group: the dock's card, two taps away (editor-redesign §3). An icon on the Terl bar is the dock's
+ * group: the dock's card, two taps away (editor-redesign §3). An icon on the Trmx bar is the dock's
  * card with Remove from dock for Unpin and no Add to Home. Hide ends the drawer's card for any app.
  */
 public final class AppMenuPlan {
@@ -37,7 +37,7 @@ public final class AppMenuPlan {
         ADD_TO_FOLDER,
         PIN,
         UNPIN,
-        /** The Terl bar's own word for Unpin; it offers an Undo. */
+        /** The Trmx bar's own word for Unpin; it offers an Undo. */
         REMOVE_FROM_DOCK,
         MOVE_TO_DOCK,
         REMOVE_FROM_FOLDER,
@@ -64,7 +64,7 @@ public final class AppMenuPlan {
         /** An app icon on a Home page; {@link Inputs#pinnedToDock} picks Pin or Unpin. */
         HOME,
         /**
-         * An app held on the Terl bar: the card is the bar's own, with Remove from dock and Edit
+         * An app held on the Trmx bar: the card is the bar's own, with Remove from dock and Edit
          * dock where the drawer's has Pin, Add to Home, Move to category, Add to folder and Hide.
          */
         BAR

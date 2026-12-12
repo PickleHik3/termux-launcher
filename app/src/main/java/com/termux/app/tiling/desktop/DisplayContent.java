@@ -7,12 +7,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The X11 Display's window content (#419): the display's one frame, lent to its window while the
- * window is live. It takes the keys while its window is focused. Parked or closed, the frame
- * leaves the window and its surface goes; the display keeps running, and its frame comes back
- * when the window is live again or opened again.
+ * The X11 Display's window content (#419): the display's one frame, lent to its pane while the
+ * pane is live. It takes the keys while its pane is focused. Parked or closed, the frame
+ * leaves the pane and its surface goes; the display keeps running, and its frame comes back
+ * when the pane is live again or opened again.
  */
-public final class DisplayContent implements TilingWindowContent {
+public final class DisplayContent implements TilingPaneContent {
 
     /** What it asks of the activity's display. */
     public interface Host {
@@ -22,7 +22,7 @@ public final class DisplayContent implements TilingWindowContent {
         /** The display's frame takes the keys ({@code focused}) or gives them up. */
         void focus(boolean focused);
 
-        /** The display's frame left its window: the view lets go of the display. */
+        /** The display's frame left its pane: the view lets go of the display. */
         void parked();
 
         /** The display's touchpad or direct touch; true when it switched. */
@@ -33,8 +33,8 @@ public final class DisplayContent implements TilingWindowContent {
     }
 
     @NonNull private final Host mHost;
-    /** The window the frame is lent to, or none. */
-    private long mWindowId = -1L;
+    /** The pane the frame is lent to, or none. */
+    private long mPaneId = -1L;
     /** The frame as lent, for the park to take back without building one. */
     @Nullable private View mView;
 
@@ -43,44 +43,44 @@ public final class DisplayContent implements TilingWindowContent {
     }
 
     @Override
-    public boolean attach(long windowId, long contentId, @NonNull ViewGroup frame) {
+    public boolean attach(long paneId, long contentId, @NonNull ViewGroup frame) {
         View view = mHost.frame();
         if (view == null) return false;
-        TilingWindowContent.place(view, frame);
-        mWindowId = windowId;
+        TilingPaneContent.place(view, frame);
+        mPaneId = paneId;
         mView = view;
         return true;
     }
 
     @Override
-    public void park(long windowId, long contentId) {
-        // The frame is one: only the window holding it lets it go.
-        if (mWindowId != windowId) return;
-        mWindowId = -1L;
-        TilingWindowContent.unplace(mView);
+    public void park(long paneId, long contentId) {
+        // The frame is one: only the pane holding it lets it go.
+        if (mPaneId != paneId) return;
+        mPaneId = -1L;
+        TilingPaneContent.unplace(mView);
         mView = null;
         mHost.parked();
     }
 
     @Override
-    public void focus(long windowId, long contentId, boolean focused) {
-        if (mWindowId == windowId) mHost.focus(focused);
+    public void focus(long paneId, long contentId, boolean focused) {
+        if (mPaneId == paneId) mHost.focus(focused);
     }
 
-    /** Only the window holding the frame has the display's mouse mode and keyboard. */
+    /** Only the pane holding the frame has the display's mouse mode and keyboard. */
     @Override
-    public boolean toggleMouseMode(long windowId, long contentId) {
-        return mWindowId == windowId && mHost.toggleMouseMode();
+    public boolean toggleMouseMode(long paneId, long contentId) {
+        return mPaneId == paneId && mHost.toggleMouseMode();
     }
 
     @Override
-    public boolean toggleKeyboard(long windowId, long contentId) {
-        return mWindowId == windowId && mHost.toggleKeyboard();
+    public boolean toggleKeyboard(long paneId, long contentId) {
+        return mPaneId == paneId && mHost.toggleKeyboard();
     }
 
-    /** The window closes at once; the display keeps running until it is stopped. */
+    /** The pane closes at once; the display keeps running until it is stopped. */
     @Override
-    public boolean close(long windowId, long contentId) {
+    public boolean close(long paneId, long contentId) {
         return true;
     }
 }

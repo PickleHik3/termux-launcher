@@ -105,11 +105,6 @@ public final class LauncherToolRegistry {
         default boolean isInAppKeyboardEnabled() {
             return false;
         }
-
-        /** Whether the Terl desktop is on: its tools only mean something then. */
-        default boolean isTerlDesktopEnabled() {
-            return false;
-        }
     }
 
     /** Whether an action can run right now, and why not when it cannot. */
@@ -412,7 +407,7 @@ public final class LauncherToolRegistry {
 
     // ---- The action ids (project-docs/active/action-set-2026-12-08.md) ----------------------------
     //
-    // The multiplexer has three words: a Workspace holds Windows, a Window holds Panes (under Terl a
+    // The multiplexer has three words: a Workspace holds Windows, a Window holds Panes (under Trmx a
     // Window is one phone-sized screen and a Pane one shell or Linux app). An id, its constant and its
     // title use the same words. A retired id resolves through ToolAliases and nowhere else.
     // Executed by com.termux.app.terminal.TerminalActionDispatcher, which needs a foreground
@@ -439,14 +434,14 @@ public final class LauncherToolRegistry {
     public static final String TOOL_OVERVIEW_TOGGLE = "overview.toggle";
 
     // Window.
-    /** A new Window: under Terl a full-screen one right of the one in front (leader+Shift+Enter). */
+    /** A new Window: under Trmx a full-screen one right of the one in front (leader+Shift+Enter). */
     public static final String TOOL_WINDOW_NEW = "window.new";
-    /** The next or previous Window: under Terl the one right or left (leader+] and [). */
+    /** The next or previous Window: under Trmx the one right or left (leader+] and [). */
     public static final String TOOL_WINDOW_NEXT = "window.next";
     public static final String TOOL_WINDOW_PREVIOUS = "window.previous";
 
     // Pane.
-    /** A new Pane where you are: under Terl it splits the focused one or opens a Window (ADR 0050, leader+Enter). */
+    /** A new Pane where you are: under Trmx it splits the focused one or opens a Window (ADR 0050, leader+Enter). */
     public static final String TOOL_PANE_NEW = "pane.new";
     /** Split the focused Pane along its longer side (leader+J), or the other way (leader+Shift+J). */
     public static final String TOOL_PANE_SPLIT = "pane.split";
@@ -508,7 +503,7 @@ public final class LauncherToolRegistry {
     public static final String TOOL_SESSION_RENAME_AT_INDEX = "session.rename_at_index";
     public static final String TOOL_SESSION_ACTIVATE_BY_INDEX = "session.activate_by_index";
 
-    // The Terl desktop's chrome.
+    // The Trmx desktop's chrome.
     /** The control bar's search opens, or closes (leader+Space). */
     public static final String TOOL_BAR_SEARCH = "bar.search";
     /** Edit mode opens (leader+comma). */
@@ -650,12 +645,12 @@ public final class LauncherToolRegistry {
             addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
                 "Go to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_WORKSPACE, WORKSPACE_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_WORKSPACE, WORKSPACE_GO_TITLES[n - 1], 0, null);
         }
         addUi(map, TOOL_WORKSPACE_AUTO_TILE,
             "Turn Auto tile on or off for the Workspace in front: on, a new pane splits the focused one.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WORKSPACE, R.string.tool_workspace_auto_tile, 0, null, REQUIRES_TERL);
+            CATEGORY_WORKSPACE, R.string.tool_workspace_auto_tile, 0, null);
         addUi(map, TOOL_OVERVIEW_TOGGLE,
             "Open Overview, every Workspace and its windows, or close it.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
@@ -664,7 +659,7 @@ public final class LauncherToolRegistry {
 
         // ---- Window ----
         addUi(map, TOOL_WINDOW_NEW,
-            "Open a new window with a fresh shell: under the Terl desktop a full-screen one right of the one in front.",
+            "Open a new window with a fresh shell: under the Trmx desktop a full-screen one right of the one in front.",
             schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_WINDOW, R.string.tool_window_new, R.string.tool_desc_window_new,
             Collections.singletonList(Binding.of("ctrl+alt+c", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
@@ -701,7 +696,7 @@ public final class LauncherToolRegistry {
             CATEGORY_PANE, R.string.tool_pane_split, R.string.tool_desc_pane_split,
             Collections.singletonList(Binding.of("ctrl+alt+enter", BindingCondition.SPLITS_ON)),
             REQUIRES_SPLITS);
-        terlTool(map, TOOL_PANE_SPLIT_OTHER, "Split the focused pane along its shorter side with a new shell.",
+        trmxTool(map, TOOL_PANE_SPLIT_OTHER, "Split the focused pane along its shorter side with a new shell.",
             R.string.tool_pane_split_other, ToolRisk.MEDIUM);
         addUi(map, TOOL_PANE_CLOSE_FOCUSED,
             "Close the focused pane and end the shell running in it.",
@@ -726,57 +721,57 @@ public final class LauncherToolRegistry {
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_focus_down, 0,
             Collections.singletonList(Binding.of("alt+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        terlTool(map, TOOL_PANE_FOCUS_FIRST, "Focus the first pane of the Workspace.",
+        trmxTool(map, TOOL_PANE_FOCUS_FIRST, "Focus the first pane of the Workspace.",
             R.string.tool_pane_focus_first, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_FOCUS_LAST, "Focus the last pane of the Workspace.",
+        trmxTool(map, TOOL_PANE_FOCUS_LAST, "Focus the last pane of the Workspace.",
             R.string.tool_pane_focus_last, ToolRisk.LOW);
         // Pane N has no default chord: leader+Alt+N cannot be told from leader+N.
         for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_PANE_GO_PREFIX + n,
                 "Focus pane " + n + " of the Workspace in front.",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_PANE, PANE_GO_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_PANE, PANE_GO_TITLES[n - 1], 0, null);
         }
-        terlTool(map, TOOL_PANE_MOVE_LEFT, "Move the focused pane one place left: it trades places with its neighbour.",
+        trmxTool(map, TOOL_PANE_MOVE_LEFT, "Move the focused pane one place left: it trades places with its neighbour.",
             R.string.tool_pane_move_left, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_MOVE_RIGHT, "Move the focused pane one place right: it trades places with its neighbour.",
+        trmxTool(map, TOOL_PANE_MOVE_RIGHT, "Move the focused pane one place right: it trades places with its neighbour.",
             R.string.tool_pane_move_right, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_MOVE_UP, "Move the focused pane to the Workspace above.",
+        trmxTool(map, TOOL_PANE_MOVE_UP, "Move the focused pane to the Workspace above.",
             R.string.tool_pane_move_up, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_MOVE_DOWN, "Move the focused pane to the Workspace below.",
+        trmxTool(map, TOOL_PANE_MOVE_DOWN, "Move the focused pane to the Workspace below.",
             R.string.tool_pane_move_down, ToolRisk.LOW);
         for (int n = 1; n <= MAX_NUMBERED; n++) {
             addUi(map, TOOL_PANE_SEND_PREFIX + n,
                 "Send the focused pane to Workspace " + n + ".",
                 schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-                CATEGORY_PANE, PANE_SEND_TITLES[n - 1], 0, null, REQUIRES_TERL);
+                CATEGORY_PANE, PANE_SEND_TITLES[n - 1], 0, null);
         }
-        terlTool(map, TOOL_PANE_WIDTH_INCREASE, "Make the focused pane a tenth wider.",
+        trmxTool(map, TOOL_PANE_WIDTH_INCREASE, "Make the focused pane a tenth wider.",
             R.string.tool_pane_width_increase, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_WIDTH_DECREASE, "Make the focused pane a tenth narrower.",
+        trmxTool(map, TOOL_PANE_WIDTH_DECREASE, "Make the focused pane a tenth narrower.",
             R.string.tool_pane_width_decrease, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_HEIGHT_INCREASE, "Make the focused pane a tenth taller.",
+        trmxTool(map, TOOL_PANE_HEIGHT_INCREASE, "Make the focused pane a tenth taller.",
             R.string.tool_pane_height_increase, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_HEIGHT_DECREASE, "Make the focused pane a tenth shorter.",
+        trmxTool(map, TOOL_PANE_HEIGHT_DECREASE, "Make the focused pane a tenth shorter.",
             R.string.tool_pane_height_decrease, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_SIZE_NEXT, "Step the focused pane to its next size: a third, a half, two thirds of its window.",
+        trmxTool(map, TOOL_PANE_SIZE_NEXT, "Step the focused pane to its next size: a third, a half, two thirds of its window.",
             R.string.tool_pane_size_next, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
+        trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
             R.string.tool_pane_size_previous, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
+        trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
             R.string.tool_pane_maximise, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_FULLSCREEN,
+        trmxTool(map, TOOL_PANE_FULLSCREEN,
             "Make the focused pane full screen, hiding the control bar down to a handle, or end it.",
             R.string.tool_pane_fullscreen, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_FLOAT, "Float the focused pane over its Workspace, or tile it again.",
+        trmxTool(map, TOOL_PANE_FLOAT, "Float the focused pane over its Workspace, or tile it again.",
             R.string.tool_pane_float, ToolRisk.LOW);
         // No title: the window card's pin is its door; a binding can still name it.
         add(map, TOOL_PANE_PIN,
             "Show the focused floating pane on every Workspace, or only on its own again.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL);
-        terlTool(map, TOOL_PANE_POP_OUT, "Float the focused pane and show it on every Workspace.",
+        trmxTool(map, TOOL_PANE_POP_OUT, "Float the focused pane and show it on every Workspace.",
             R.string.tool_pane_pop_out, ToolRisk.LOW);
-        terlTool(map, TOOL_PANE_TAB, "Put the focused pane in its neighbour's tab group.",
+        trmxTool(map, TOOL_PANE_TAB, "Put the focused pane in its neighbour's tab group.",
             R.string.tool_pane_tab, ToolRisk.LOW);
         // The pane API for agents and scripts (`launcherctl pane …`, /v1/panes). Not in the palette:
         // every one of them takes an argument the palette cannot ask for, and they exist so a
@@ -819,15 +814,15 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
 
-        // ---- The Terl desktop's chrome ----
+        // ---- The Trmx desktop's chrome ----
         addUi(map, TOOL_BAR_SEARCH,
             "Open the control bar's search, or put it away.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_bar_search, 0, null, REQUIRES_TERL);
+            CATEGORY_APP, R.string.tool_bar_search, 0, null);
         addUi(map, TOOL_EDIT_MODE_OPEN,
             "Open edit mode.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_edit_mode_open, 0, null, REQUIRES_TERL);
+            CATEGORY_APP, R.string.tool_edit_mode_open, 0, null);
 
         // The row editor's in-terminal entry: bindable, palette-visible, and usable as a
         // "tool:extrakeys.edit" key in the row itself. There is no long-press entry on the row
@@ -1311,13 +1306,13 @@ public final class LauncherToolRegistry {
     }
 
     /**
-     * Whether only the Terl desktop runs {@code name}: the pane actions classic panes have no
+     * Whether only the Trmx desktop runs {@code name}: the pane actions classic panes have no
      * counterpart for, Auto tile, the bar's search, edit mode, and the numbered Workspace and pane
-     * actions. They are listed (palette, extra keys, Settings) only while the Terl switch is on.
+     * actions. They are listed (palette, extra keys, Settings) only while the Trmx switch is on.
      * New window, Next and Previous window, New pane, Split pane, Close pane, the pane focus
      * moves, Next and Previous Workspace and Overview run in either mode.
      */
-    public static boolean isTerlOnlyTool(@Nullable String name) {
+    public static boolean isTrmxOnlyTool(@Nullable String name) {
         name = ToolAliases.canonical(name);
         if (name == null) return false;
         switch (name) {
@@ -1350,34 +1345,34 @@ public final class LauncherToolRegistry {
         }
     }
 
-    /** Whether {@code name} is listed with Terl's table in force or not. */
-    private static boolean listedUnder(@NonNull String name, boolean terlTable) {
-        return terlTable || !isTerlOnlyTool(name);
+    /** Whether {@code name} is listed with Trmx's table in force or not. */
+    private static boolean listedUnder(@NonNull String name, boolean trmxTable) {
+        return trmxTable || !isTrmxOnlyTool(name);
     }
 
-    /** Whether Terl's table is in force, which decides which tools are listed. */
-    private static volatile boolean sTerlTools;
+    /** Whether Trmx's table is in force, which decides which tools are listed. */
+    private static volatile boolean sTrmxTools;
 
     /**
      * Set by the key resolver with the table it builds (the running desktop's): the lists below
      * follow it, so they and the resolver never disagree.
      */
-    public static void setTerlDesktop(boolean on) {
-        sTerlTools = on;
+    public static void setTrmxDesktop(boolean on) {
+        sTrmxTools = on;
     }
 
-    /** Tools carrying UI metadata, in registration order; the Terl-only ones while the switch is on. */
+    /** Tools carrying UI metadata, in registration order; the Trmx-only ones while the switch is on. */
     @NonNull
     public List<ToolMetadata> getUiTools() {
-        return getUiTools(sTerlTools);
+        return getUiTools(sTrmxTools);
     }
 
-    /** As {@link #getUiTools()} with the Terl switch given. */
+    /** As {@link #getUiTools()} with the Trmx switch given. */
     @NonNull
-    public List<ToolMetadata> getUiTools(boolean terlDesktop) {
+    public List<ToolMetadata> getUiTools(boolean trmxDesktop) {
         List<ToolMetadata> out = new ArrayList<>();
         for (ToolMetadata tool : tools.values()) {
-            if (tool.hasUiMetadata() && listedUnder(tool.name, terlDesktop)) {
+            if (tool.hasUiMetadata() && listedUnder(tool.name, trmxDesktop)) {
                 out.add(tool);
             }
         }
@@ -1393,7 +1388,7 @@ public final class LauncherToolRegistry {
         Map<String, List<ToolMetadata>> grouped = new LinkedHashMap<>();
         for (ToolMetadata tool : tools.values()) {
             if (tool.category == null) continue;
-            if (!listedUnder(tool.name, sTerlTools)) continue;
+            if (!listedUnder(tool.name, sTrmxTools)) continue;
             List<ToolMetadata> group = grouped.get(tool.category);
             if (group == null) {
                 group = new ArrayList<>();
@@ -1422,11 +1417,11 @@ public final class LauncherToolRegistry {
      * <p>Only add a tool here once {@code TerminalActionDispatcher} can execute
      * it, otherwise the palette advertises an action that answers 501.
      */
-    /** A Terl desktop tool with no arguments, listed by Settings and the palette only with the switch on. */
-    private static void terlTool(@NonNull Map<String, ToolMetadata> map, @NonNull String name,
+    /** A Trmx desktop tool with no arguments. */
+    private static void trmxTool(@NonNull Map<String, ToolMetadata> map, @NonNull String name,
                                  @NonNull String description, int title, @NonNull ToolRisk risk) {
         addUi(map, name, description, schemaEmpty(), risk, risk != ToolRisk.LOW, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, title, 0, null, REQUIRES_TERL);
+            CATEGORY_PANE, title, 0, null);
     }
 
     private static void addUi(
@@ -1488,12 +1483,6 @@ public final class LauncherToolRegistry {
         R.string.tool_pane_send_7, R.string.tool_pane_send_8, R.string.tool_pane_send_9,
         R.string.tool_pane_send_10, R.string.tool_pane_send_11, R.string.tool_pane_send_12,
         R.string.tool_pane_send_13, R.string.tool_pane_send_14, R.string.tool_pane_send_15};
-
-    /** Actions only the Terl desktop runs. */
-    private static final AvailabilityPredicate REQUIRES_TERL = context ->
-        context.isTerlDesktopEnabled()
-            ? Availability.available()
-            : Availability.unavailable(R.string.palette_unavailable_terl_off);
 
     /** Actions that run a command as root. */
     private static final AvailabilityPredicate REQUIRES_ROOT = context ->

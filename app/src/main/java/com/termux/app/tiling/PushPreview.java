@@ -6,22 +6,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A push drag's look, worked out as it begins (ADR 0019's preview, for bays): the drag's state is
- * sampled at its ends, at home and where it began, and each move reads every window of the bay
- * between two samples. Between them each edge of each window moves in a straight line, so the
+ * A push drag's look, worked out as it begins (ADR 0019's preview, for windows): the drag's state is
+ * sampled at its ends, at home and where it began, and each move reads every pane of the window
+ * between two samples. Between them each edge of each pane moves in a straight line, so the
  * frames are moved and cut (or grown) by translation and outline alone: nothing is allocated or
- * laid out per move, and the release lays out once ({@link Bays.Drag#to}).
+ * laid out per move, and the release lays out once ({@link Windows.Drag#to}).
  *
  * <p>Rectangles are in strip coordinates, as the layout places the frames.
  */
 public final class PushPreview {
 
-    /** The bay's windows, in the order of the samples' rows. */
+    /** The window's panes, in the order of the samples' rows. */
     @NonNull public final long[] ids;
-    /** Whether the edge moves sideways (between side-by-side windows) or up and down. */
+    /** Whether the edge moves sideways (between side-by-side panes) or up and down. */
     public final boolean sideways;
     @NonNull private final float[] travels;
-    /** [sample][window * 4 + (left, top, width, height)]. */
+    /** [sample][pane * 4 + (left, top, width, height)]. */
     @NonNull private final float[][] rects;
     @NonNull private final float[] centres;
     private final float minTravel;
@@ -44,8 +44,8 @@ public final class PushPreview {
 
     /** The plan of {@code drag}, which began on {@code state} laid out in {@code metrics}. */
     @NonNull
-    public static PushPreview of(@NonNull Bays.Drag drag, @NonNull Bays.State state, @NonNull Bays.Metrics metrics) {
-        Bays.Edge edge = drag.edge();
+    public static PushPreview of(@NonNull Windows.Drag drag, @NonNull Windows.State state, @NonNull Windows.Metrics metrics) {
+        Windows.Edge edge = drag.edge();
         float min = drag.minTravel();
         float max = drag.maxTravel();
         float home = Math.max(min, Math.min(max, drag.homeTravel()));
@@ -56,7 +56,7 @@ public final class PushPreview {
             if (!seen) samples.add(d);
         }
         java.util.Collections.sort(samples);
-        long[] ids = state.bays.get(edge.bay).windows();
+        long[] ids = state.windows.get(edge.window).panes();
         float[] travels = new float[samples.size()];
         float[][] rects = new float[samples.size()][ids.length * 4];
         float[] centres = new float[samples.size()];
@@ -65,8 +65,8 @@ public final class PushPreview {
             float d = samples.get(k);
             travels[k] = d;
             if (Math.abs(d) < 0.01f) origin = k;
-            Bays.Arranged arranged = Bays.arrange(d == 0f ? state : drag.to(d), metrics);
-            for (Bays.Placed p : arranged.placed) {
+            Windows.Arranged arranged = Windows.arrange(d == 0f ? state : drag.to(d), metrics);
+            for (Windows.Placed p : arranged.placed) {
                 for (int i = 0; i < ids.length; i++) {
                     if (ids[i] != p.id) continue;
                     rects[k][i * 4] = p.left;
@@ -75,8 +75,8 @@ public final class PushPreview {
                     rects[k][i * 4 + 3] = p.bottom - p.top;
                 }
             }
-            for (Bays.Edge e : arranged.edges) {
-                if (e.bay == edge.bay && java.util.Arrays.equals(e.path, edge.path)) {
+            for (Windows.Edge e : arranged.edges) {
+                if (e.window == edge.window && java.util.Arrays.equals(e.path, edge.path)) {
                     centres[k] = edge.horizontal ? (e.top + e.bottom) / 2f : (e.left + e.right) / 2f;
                 }
             }
@@ -110,7 +110,7 @@ public final class PushPreview {
         return at(i * 4 + 3, d);
     }
 
-    /** The most window {@code i} grows past its size as the drag began, px: how far past its bounds it may be drawn. */
+    /** The most pane {@code i} grows past its size as the drag began, px: how far past its bounds it may be drawn. */
     public float maxGrowth(int i) {
         float most = 0f;
         for (float[] r : rects) {
@@ -128,7 +128,7 @@ public final class PushPreview {
         return centres[k] + (centres[k + 1] - centres[k]) * t;
     }
 
-    /** Whether a travel of {@code d} leaves the anchored window at its home. */
+    /** Whether a travel of {@code d} leaves the anchored pane at its home. */
     public boolean atHome(float d) {
         return Math.abs(d - homeTravel) < 1f;
     }

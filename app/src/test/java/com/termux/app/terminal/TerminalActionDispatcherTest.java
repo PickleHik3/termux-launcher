@@ -68,7 +68,7 @@ public class TerminalActionDispatcherTest {
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
             "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
             "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read",
-            // The Terl desktop's.
+            // The Trmx desktop's.
             "pane.float", "pane.pin", "pane.move_left", "pane.width_increase", "workspace.auto_tile",
             // Retired ids are handled as their successors; a directional one asks for its direction.
             "pane.split_vertical", "session.new", "window.close", "app.open_drawer", "window.float",
@@ -461,7 +461,7 @@ public class TerminalActionDispatcherTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
-    /** Round 3: under Terl every window is a hosted float; a tile is reported as no Float. */
+    /** Round 3: under Trmx every pane is a hosted float; a tile is reported as no Float. */
     @Test
     public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
         FakeTerminalHost host = attach();
@@ -596,14 +596,14 @@ public class TerminalActionDispatcherTest {
     }
 
     /**
-     * Every tool of the Terl table reaches the desktop through execute(), the one door of a
+     * Every tool of the Trmx table reaches the desktop through execute(), the one door of a
      * binding, the palette and launcherctl (#439): handles() must let each one in.
      */
     @Test
-    public void everyTerlToolReachesTheDesktop() throws Exception {
+    public void everyTrmxToolReachesTheDesktop() throws Exception {
         FakeTerminalHost host = attach();
         java.util.List<String> tools = new java.util.ArrayList<>(
-            com.termux.launcherctl.TerlDefaultBindings.tools());
+            com.termux.launcherctl.TrmxDefaultBindings.tools());
         tools.add("pane.pin");
         for (String tool : tools) {
             host.tilingAlsoTakes.clear();
@@ -615,7 +615,7 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void aTerlToolTheDesktopDeclinesIsRefusedNotUnhandled() throws Exception {
+    public void aTrmxToolTheDesktopDeclinesIsRefusedNotUnhandled() throws Exception {
         attach();
         for (String tool : new String[] {"workspace.go.9", "pane.send.3", "pane.move_up",
                 "pane.move_down", "pane.tab", "bar.search", "edit_mode.open", "pane.fullscreen"}) {
@@ -628,7 +628,6 @@ public class TerminalActionDispatcherTest {
     @Test
     public void aPaneMoveTheDesktopDoesNotTakeIsRefused() throws Exception {
         FakeTerminalHost host = attach();
-        host.terlOn = true;
         JSONObject result = dispatcher.execute("pane.move_left", new JSONObject());
         assertEquals(409, result.getInt("_statusCode"));
     }

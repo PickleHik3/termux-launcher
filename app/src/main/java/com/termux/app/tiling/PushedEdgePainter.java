@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 /**
- * Draws a pushed window's cut sides ({@link PushedEdge}): a short fade of {@code ground} into the
+ * Draws a pushed pane's cut sides ({@link PushedEdge}): a short fade of {@code ground} into the
  * cut and a chevron in {@code ink} on it, pointing the way the hidden part lies. One painter per
  * frame; its shader and path are rebuilt only when the colour or the density changes, so a draw
  * allocates nothing. Main thread only.

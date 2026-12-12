@@ -21,7 +21,7 @@ import androidx.annotation.NonNull;
  * the home view up to that standard, so it shortens as the photo runs out.</p>
  *
  * <p>Below, every framing has {@link WallCanvas#STANDARD_REACH_BELOW}, the room the
- * picture drifts through as Terl's stack moves. A photo framing holds it: the least zoom and the
+ * picture drifts through as Trmx's stack moves. A photo framing holds it: the least zoom and the
  * drag leave that much of the photo below the home view, so a framing never stores less
  * than a load would re-fit it to ({@link WallCanvas#refitVerticalReachInto}). A video's centre
  * cover does not hold it (it opens on the fit it always had) and gives what a move leaves.</p>
@@ -40,7 +40,7 @@ public final class WallFraming {
     /** Whether the drag and the least zoom keep the standard vertical reach in the photo. */
     private boolean mHoldsVertical = true;
     /**
-     * Whether any reach below the home view is given at all: not while Terl's Workspaces stand
+     * Whether any reach below the home view is given at all: not while Trmx's Workspaces stand
      * beside Home, when the picture drifts sideways and keeps its reach to the right instead.
      */
     private boolean mReachBelow = true;

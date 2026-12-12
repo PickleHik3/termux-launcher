@@ -4,7 +4,6 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -26,9 +25,6 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 
 import com.termux.R;
-import com.google.android.material.shape.MaterialShapeDrawable;
-import com.termux.app.chrome.ChromeShade;
-import com.termux.app.material.M3;
 
 import java.util.Collections;
 import java.util.List;
@@ -145,7 +141,7 @@ public final class AnchoredMenu {
 
         PopupWindow popup = newWindow(content, placement.windowWidth, placement.windowHeight,
             layered);
-        // No plate (under Terl the card's own glass slab, ahead): the window only holds the rows.
+        // No plate (the card's own glass slab, ahead): the window only holds the rows.
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setElevation(0f);
         popup.setAnimationStyle(0);
@@ -305,16 +301,11 @@ public final class AnchoredMenu {
         return path;
     }
 
-    // ------------------------------------------------------------------ Terl glass
-
-    /** Whether the launcher runs Terl now. */
-    private boolean terl() {
-        return PopupGlass.terlOn(host.getContext());
-    }
+    // ------------------------------------------------------------------ Trmx glass
 
     /** Whether a popup opened now stands in the launcher's window layer ({@link PopupGlassPolicy}). */
-    private boolean hostedInLayer(boolean terl) {
-        return PopupGlassPolicy.hostedInLayer(terl, com.termux.app.window.WindowLayers.layerOf(host));
+    private boolean hostedInLayer() {
+        return PopupGlassPolicy.hostedInLayer(com.termux.app.window.WindowLayers.layerOf(host));
     }
 
     /** The popup's window: a view in the layer when {@code layered}, else a window of its own. */
@@ -325,37 +316,35 @@ public final class AnchoredMenu {
     }
 
     /**
-     * Under Terl the App menu stands on the Look's glass ({@link AppMenuCardView#wearGlass}), Live
-     * where it is in the layer, the solid Tint card elsewhere. Whether it stands in the layer; false
-     * with Terl off, where the card is as it always was.
+     * The App menu stands on the Look's glass ({@link AppMenuCardView#wearGlass}), Live where it is
+     * in the layer, the solid Tint card elsewhere. Returns whether it stands in the layer.
      */
     private boolean dressAppMenu(@NonNull AppMenuCard card) {
-        boolean terl = terl();
-        boolean layered = hostedInLayer(terl);
-        if (!terl || card.view.wearsGlass()) return layered;
+        boolean layered = hostedInLayer();
+        if (card.view.wearsGlass()) return layered;
         int tintBase = card.groupShades.length == 0 ? 0 : card.groupShades[0];
         PopupGlass.Look look = popupLook(tintBase, 0);
         PopupGlass glass = new PopupGlass(host.getContext(), host, look,
-            PopupGlassPolicy.kind(true, layered, look.blurDp));
+            PopupGlassPolicy.kind(layered, look.blurDp));
         card.view.wearGlass(glass.root());
         return layered;
     }
 
     /**
-     * The sheets' glass of the Terl Look a popup wears: the theme's numbers when it carries Terl's
+     * The sheets' glass of the Trmx Look a popup wears: the theme's numbers when it carries Trmx's
      * (its corners set), else the Look read afresh; {@code minimumOpacityPercent} floors it.
      */
     @NonNull
     private PopupGlass.Look popupLook(int tintBase, int minimumOpacityPercent) {
         float corner = theme.cornerRadiusPx();
         if (corner < 0f) {
-            PopupGlass.Look terl = PopupGlass.terlLook(host.getContext(), tintBase);
-            if (terl != null) {
+            PopupGlass.Look trmx = PopupGlass.trmxLook(host.getContext(), tintBase);
+            if (trmx != null) {
                 // The menu's own minimum lifts it as far as the worn Look lets its floors.
                 return new PopupGlass.Look(AnchoredMenuGeometry.clamp(
-                    com.termux.app.look.TerlGlass.lift(terl.opacityPercent, minimumOpacityPercent,
-                        PopupGlass.terlFloorShare(host.getContext())), 0, 100),
-                    terl.blurDp, terl.grainPercent, terl.cornerRadiusPx, terl.tintRgb);
+                    com.termux.app.look.TrmxGlass.lift(trmx.opacityPercent, minimumOpacityPercent,
+                        PopupGlass.trmxFloorShare(host.getContext())), 0, 100),
+                    trmx.blurDp, trmx.grainPercent, trmx.cornerRadiusPx, trmx.tintRgb);
             }
             corner = 0f;
         }
@@ -709,109 +698,25 @@ public final class AnchoredMenu {
         scrollView.addView(content, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        boolean terl = terl();
-        boolean layered = hostedInLayer(terl);
+        boolean layered = hostedInLayer();
         PopupWindow popup = layered
             ? new LayerPopupWindow(host, null, desiredWidth, desiredHeight)
             : new PopupWindow(host.getContext());
         popup.setWidth(desiredWidth);
         popup.setHeight(desiredHeight);
-        if (terl) {
-            // Under Terl: the Look's glass, Live in the window's layer, else the solid Tint card.
-            PopupGlass.Look look = popupLook(spec.tintBase, spec.minimumOpacityPercent);
-            PopupGlass glass = new PopupGlass(host.getContext(), host, look,
-                PopupGlassPolicy.kind(true, layered, look.blurDp));
-            FrameLayout popupRoot = glass.root();
-            popupRoot.addView(scrollView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
-            float elevation = host.getResources().getDimension(
-                com.google.android.material.R.dimen.m3_comp_menu_container_elevation);
-            // In the layer the slab casts its own shadow; a window casts it for its content.
-            if (layered) popupRoot.setElevation(elevation);
-            popup.setContentView(popupRoot);
-            popup.setBackgroundDrawable(null);
-            popup.setElevation(elevation);
-        } else if (theme.blurEnabled() && theme.blurRadiusDp() > 0) {
-            // The optional glass plate: a blur under a tinted medium-corner surface. The plain
-            // path below is the stock menu surface.
-            FrameLayout popupRoot = new FrameLayout(host.getContext());
-            int alpha = AnchoredMenuGeometry.clamp(
-                Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);
-            int overlayColor = (((int) (255f * (alpha / 100f))) << 24)
-                | (theme.plateTint(spec.tintBase) & 0x00FFFFFF);
-            MaterialShapeDrawable plate = M3.surface(host.getContext(),
-                com.google.android.material.R.attr.shapeAppearanceCornerMedium, overlayColor);
-            float corner = theme.cornerRadiusPx();
-            // Under Terl the plate wears Terl's Corners.
-            if (corner >= 0f) {
-                plate.setShapeAppearanceModel(plate.getShapeAppearanceModel().withCornerSize(corner));
-            }
-            plate.setStroke(host.getResources().getDimension(
-                    com.google.android.material.R.dimen.m3_comp_outlined_card_outline_width),
-                ColorStateList.valueOf(ChromeShade.rim(M3.stateLayer(M3.onSurface(host.getContext()),
-                    M3.STATE_DRAGGED))));
-            popupRoot.setBackground(plate);
-            popupRoot.setClipToOutline(true);
-            // What the launcher's window draws beneath the menu, blurred once it is laid out
-            // (a Snapshot: the menu is a window of its own, which the layered Live glass cannot serve). Where
-            // nothing can be recorded the plate's tint stands alone.
-            android.widget.ImageView blurView = new android.widget.ImageView(host.getContext());
-            blurView.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            blurView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            popupRoot.addView(blurView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
-            com.termux.app.chrome.PanelBackdrop backdrop =
-                new com.termux.app.chrome.PanelBackdrop(blurView, host,
-                    "menu@" + Integer.toHexString(System.identityHashCode(blurView)));
-            float blurRadiusPx = Math.max(0f, (float) dp(theme.blurRadiusDp()));
-            // Taken each time the menu's window shows, and gone with it however it is dismissed,
-            // its buffers with it.
-            blurView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(@NonNull View v) {
-                    if (!backdrop.open(blurRadiusPx)) backdrop.close();
-                }
-
-                @Override public void onViewDetachedFromWindow(@NonNull View v) {
-                    backdrop.close();
-                }
-            });
-            // The tint over the blur, as the old blur view laid it.
-            View overlay = new View(host.getContext());
-            overlay.setBackground(new android.graphics.drawable.ColorDrawable(overlayColor));
-            popupRoot.addView(overlay, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
-            // The dock's grain over the blur and under the rows, the same static tile every glass
-            // surface lays (the plate's outline clips it).
-            int grain = theme.grainPercent();
-            if (grain > 0) {
-                View grainView = new View(host.getContext());
-                grainView.setBackground(com.termux.app.DockGlassRendering.createGrainLayer(
-                    host.getResources(), grain));
-                popupRoot.addView(grainView,
-                    new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
-            }
-            popupRoot.addView(scrollView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
-            popup.setContentView(popupRoot);
-            popup.setBackgroundDrawable(null);
-            popup.setElevation(host.getResources().getDimension(
-                com.google.android.material.R.dimen.m3_comp_menu_container_elevation));
-        } else {
-            popup.setContentView(scrollView);
-            M3.styleMenuPopup(host.getContext(), popup);
-            // The plain surface honours the user's menu opacity preference too.
-            android.graphics.drawable.Drawable surface = popup.getBackground();
-            float plainCorner = theme.cornerRadiusPx();
-            // Under Terl the plain plate wears Terl's Corners and Tint as the blur plate does.
-            if (plainCorner >= 0f && surface instanceof MaterialShapeDrawable) {
-                MaterialShapeDrawable plain = (MaterialShapeDrawable) surface;
-                plain.setShapeAppearanceModel(
-                    plain.getShapeAppearanceModel().withCornerSize(plainCorner));
-                plain.setFillColor(ColorStateList.valueOf(
-                    0xFF000000 | (theme.plateTint(spec.tintBase) & 0x00FFFFFF)));
-            }
-            if (surface != null) {
-                int plainAlpha = AnchoredMenuGeometry.clamp(
-                    Math.max(theme.opacityPercent(), spec.minimumOpacityPercent), 0, 100);
-                surface.setAlpha(Math.round(255f * (plainAlpha / 100f)));
-            }
-        }
+        // The Look's glass, Live in the window's layer, else the solid Tint card.
+        PopupGlass.Look look = popupLook(spec.tintBase, spec.minimumOpacityPercent);
+        PopupGlass glass = new PopupGlass(host.getContext(), host, look,
+            PopupGlassPolicy.kind(layered, look.blurDp));
+        FrameLayout popupRoot = glass.root();
+        popupRoot.addView(scrollView, new FrameLayout.LayoutParams(desiredWidth, desiredHeight));
+        float elevation = host.getResources().getDimension(
+            com.google.android.material.R.dimen.m3_comp_menu_container_elevation);
+        // In the layer the slab casts its own shadow; a window casts it for its content.
+        if (layered) popupRoot.setElevation(elevation);
+        popup.setContentView(popupRoot);
+        popup.setBackgroundDrawable(null);
+        popup.setElevation(elevation);
         popup.setFocusable(false);
         popup.setTouchable(true);
         popup.setOutsideTouchable(true);

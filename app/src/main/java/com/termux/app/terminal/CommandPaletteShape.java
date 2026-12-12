@@ -43,6 +43,6 @@ final class CommandPaletteShape {
      */
     static boolean dismissesInPlace(@androidx.annotation.Nullable String toolName) {
         return LauncherToolRegistry.TOOL_APP_OPEN_APP_DRAWER.equals(toolName)
-            || CommandPaletteTerlSet.TOOL_ALL_APPS.equals(toolName);
+            || CommandPaletteTrmxSet.TOOL_ALL_APPS.equals(toolName);
     }
 }

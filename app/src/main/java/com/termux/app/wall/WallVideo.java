@@ -40,7 +40,7 @@ public final class WallVideo {
 
     /**
      * The window the video shows when the pages have panned {@code panScreens} (negative to the
-     * left of Home page 1) and Terl's stack {@code panDownScreens} (in screen heights): the home
+     * left of Home page 1) and Trmx's stack {@code panDownScreens} (in screen heights): the home
      * view moved sideways by that many of its own widths and down by that many of its own heights,
      * held inside the frame. Zero pan is the home view exactly.
      */

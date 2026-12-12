@@ -1533,251 +1533,251 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_LAZY_MODE = false;
 
         /**
-         * Terl's tiling desktop in place of v1's dock, status bar and sessions, and edit mode's
-         * doors. Off by default until the switch-over (#444); read once as the launcher starts.
+         * The pre-releases' switch for Trmx's tiling desktop, from before Trmx became the only
+         * desktop. Nothing follows it now; the upgrade from v1 reads it once, to tell an install
+         * that already ran Trmx ({@code TrmxUpgradePlan}).
          */
-        public static final String KEY_TERL_DESKTOP = "terl_desktop";
-        public static final boolean DEFAULT_VALUE_TERL_DESKTOP = false;
+        public static final String KEY_TRMX_DESKTOP = "terl_desktop";
 
         /**
-         * Under the Terl desktop, whether the extra-keys row shows above the keyboard. Off by
+         * Under the Trmx desktop, whether the extra-keys row shows above the keyboard. Off by
          * default: the launcher keyboard has Ctrl, Alt, Esc, Tab and arrows (#424). v1's own
          * extra-keys placement is untouched by it.
          */
-        public static final String KEY_TERL_EXTRA_KEYS = "terl_extra_keys";
-        public static final boolean DEFAULT_VALUE_TERL_EXTRA_KEYS = false;
+        public static final String KEY_TRMX_EXTRA_KEYS = "terl_extra_keys";
+        public static final boolean DEFAULT_VALUE_TRMX_EXTRA_KEYS = false;
 
         /**
-         * Under the Terl desktop, the control bar's Drawer item in Home's row (#436); off by
+         * Under the Trmx desktop, the control bar's Drawer item in Home's row (#436); off by
          * default (the new default Docks, 2026-12-10: swipe up opens all apps). The item opens
          * the drawer sheet.
          */
-        public static final String KEY_TERL_DRAWER_TOOL = "terl_drawer_tool";
-        public static final boolean DEFAULT_VALUE_TERL_DRAWER_TOOL = false;
+        public static final String KEY_TRMX_DRAWER_TOOL = "terl_drawer_tool";
+        public static final boolean DEFAULT_VALUE_TRMX_DRAWER_TOOL = false;
 
         /**
          * The new default Docks this install adopted once (DockShippedLayouts.NEW_SETS): every
          * saved Dock was replaced by its set, status moved to the top, the Drawer item went.
          */
-        public static final String KEY_TERL_DOCK_SETS = "terl_dock_sets";
+        public static final String KEY_TRMX_DOCK_SETS = "terl_dock_sets";
 
         /**
          * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
          * row (spec az-engine-2026-12-10); the setting is not read for the layout after that.
          */
-        public static final String KEY_TERL_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
+        public static final String KEY_TRMX_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
 
         /**
-         * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
+         * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
          * 0043). Off by default; a one-time tip on Home invites the user to turn it on.
          */
-        public static final String KEY_TERL_AI_PAGE = "terl_ai_page";
-        public static final boolean DEFAULT_VALUE_TERL_AI_PAGE = false;
+        public static final String KEY_TRMX_AI_PAGE = "terl_ai_page";
+        public static final boolean DEFAULT_VALUE_TRMX_AI_PAGE = false;
 
         /** Whether the one-time tip inviting the user to turn the AI page on was shown. */
-        public static final String KEY_TERL_AI_PAGE_NUDGED = "terl_ai_page_nudged";
+        public static final String KEY_TRMX_AI_PAGE_NUDGED = "terl_ai_page_nudged";
 
         /**
-         * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427):
+         * Under the Trmx desktop, the side the control bar's rail stands down in landscape (#427):
          * {@code right} (the default) or {@code left}.
          */
-        public static final String KEY_TERL_BAR_RAIL_SIDE = "terl_bar_rail_side";
+        public static final String KEY_TRMX_BAR_RAIL_SIDE = "terl_bar_rail_side";
 
         /**
          * The edge Home's A–Z letters once stood along ({@code home.az_edge}, retired: the A-Z item
          * of Home's Dock layout says where the letters stand). Read once by {@code AzEdgeMigration}
          * so an existing install keeps what it saw; after that nothing reads or writes it.
          */
-        public static final String KEY_TERL_HOME_AZ_EDGE = "terl_home_az_edge";
-        public static final String DEFAULT_VALUE_TERL_HOME_AZ_EDGE = "off";
+        public static final String KEY_TRMX_HOME_AZ_EDGE = "terl_home_az_edge";
+        public static final String DEFAULT_VALUE_TRMX_HOME_AZ_EDGE = "off";
 
-        public static final String TERL_BAR_RAIL_SIDE_RIGHT = "right";
-        public static final String TERL_BAR_RAIL_SIDE_LEFT = "left";
-        public static final String DEFAULT_VALUE_TERL_BAR_RAIL_SIDE = TERL_BAR_RAIL_SIDE_RIGHT;
+        public static final String TRMX_BAR_RAIL_SIDE_RIGHT = "right";
+        public static final String TRMX_BAR_RAIL_SIDE_LEFT = "left";
+        public static final String DEFAULT_VALUE_TRMX_BAR_RAIL_SIDE = TRMX_BAR_RAIL_SIDE_RIGHT;
 
         /**
-         * Under the Terl desktop, whether the control bar's reading slot stands (#428); on by
+         * Under the Trmx desktop, whether the control bar's reading slot stands (#428); on by
          * default. Off takes the slot out of every shape of the bar and stops the sampling it
          * asked for.
          */
-        public static final String KEY_TERL_BAR_READING = "terl_bar_reading";
-        public static final boolean DEFAULT_VALUE_TERL_BAR_READING = true;
+        public static final String KEY_TRMX_BAR_READING = "terl_bar_reading";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
 
         /**
          * The reading the slot shows (#428), as a tap on it chose last: cpu, ram, battery
          * (the default), weather or media.
          */
-        public static final String KEY_TERL_BAR_READING_KIND = "terl_bar_reading_kind";
-        public static final String DEFAULT_VALUE_TERL_BAR_READING_KIND = "battery";
+        public static final String KEY_TRMX_BAR_READING_KIND = "terl_bar_reading_kind";
+        public static final String DEFAULT_VALUE_TRMX_BAR_READING_KIND = "battery";
 
         /**
          * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
          * today's look), or "values", each glyph with its percentage beside it where the dock has
          * the room; where it has not, the glyphs stand alone.
          */
-        public static final String KEY_TERL_BAR_READING_DETAIL = "terl_bar_reading_detail";
-        public static final String TERL_BAR_READING_DETAIL_GLYPHS = "glyphs";
-        public static final String TERL_BAR_READING_DETAIL_VALUES = "values";
-        public static final String DEFAULT_VALUE_TERL_BAR_READING_DETAIL = TERL_BAR_READING_DETAIL_GLYPHS;
+        public static final String KEY_TRMX_BAR_READING_DETAIL = "terl_bar_reading_detail";
+        public static final String TRMX_BAR_READING_DETAIL_GLYPHS = "glyphs";
+        public static final String TRMX_BAR_READING_DETAIL_VALUES = "values";
+        public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
 
         /**
          * How the dock's status pill looks: "calm" (the default), thin one-colour meters for the
          * processor and memory beside the battery and weather in the bar's ink, or "expressive",
          * the glyph cluster with its coloured fills.
          */
-        public static final String KEY_TERL_BAR_STATUS_STYLE = "terl_bar_status_style";
-        public static final String TERL_BAR_STATUS_STYLE_CALM = "calm";
-        public static final String TERL_BAR_STATUS_STYLE_EXPRESSIVE = "expressive";
-        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_STYLE = TERL_BAR_STATUS_STYLE_CALM;
+        public static final String KEY_TRMX_BAR_STATUS_STYLE = "terl_bar_status_style";
+        public static final String TRMX_BAR_STATUS_STYLE_CALM = "calm";
+        public static final String TRMX_BAR_STATUS_STYLE_EXPRESSIVE = "expressive";
+        public static final String DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE = TRMX_BAR_STATUS_STYLE_CALM;
 
         /**
          * Which readings the dock's status shows, each on by default: the processor, memory,
-         * battery, weather and what is playing. Their own keys under Terl: the classic status
+         * battery, weather and what is playing. Their own keys under Trmx: the classic status
          * row's switches start off for the processor, memory and battery.
          */
-        public static final String KEY_TERL_BAR_SHOW_CPU = "terl_bar_show_cpu";
-        public static final String KEY_TERL_BAR_SHOW_RAM = "terl_bar_show_ram";
-        public static final String KEY_TERL_BAR_SHOW_BATTERY = "terl_bar_show_battery";
-        public static final String KEY_TERL_BAR_SHOW_WEATHER = "terl_bar_show_weather";
-        public static final String KEY_TERL_BAR_SHOW_MEDIA = "terl_bar_show_media";
-        public static final boolean DEFAULT_VALUE_TERL_BAR_SHOW_READING = true;
+        public static final String KEY_TRMX_BAR_SHOW_CPU = "terl_bar_show_cpu";
+        public static final String KEY_TRMX_BAR_SHOW_RAM = "terl_bar_show_ram";
+        public static final String KEY_TRMX_BAR_SHOW_BATTERY = "terl_bar_show_battery";
+        public static final String KEY_TRMX_BAR_SHOW_WEATHER = "terl_bar_show_weather";
+        public static final String KEY_TRMX_BAR_SHOW_MEDIA = "terl_bar_show_media";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_SHOW_READING = true;
 
         /**
          * Swiping on the Dock itself, not only on the four-arrow button, moves the focus one pane
          * that way. On by default (2026-12-09); off, the Dock's swipes are its keys' alone.
          */
-        public static final String KEY_TERL_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
-        public static final boolean DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES = true;
+        public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
 
         /**
          * How many apps a page of the dock's app row holds (#501): 0, the default and today's
          * look, is as many as fit; a number is held to what fits the dock on this screen.
          */
-        public static final String KEY_TERL_BAR_APPS_PER_PAGE = "terl_bar_apps_per_page";
-        public static final int MIN_TERL_BAR_APPS_PER_PAGE = 0;
-        public static final int MAX_TERL_BAR_APPS_PER_PAGE = 12;
-        public static final int DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE = 0;
+        public static final String KEY_TRMX_BAR_APPS_PER_PAGE = "terl_bar_apps_per_page";
+        public static final int MIN_TRMX_BAR_APPS_PER_PAGE = 0;
+        public static final int MAX_TRMX_BAR_APPS_PER_PAGE = 12;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE = 0;
 
         /**
          * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
-         * (one bar under Android's status bar) or "hidden". {@link #KEY_TERL_BAR_STATUS_LAST}
+         * (one bar under Android's status bar) or "hidden". {@link #KEY_TRMX_BAR_STATUS_LAST}
          * keeps the last place shown, for when Hidden is left.
          */
-        public static final String KEY_TERL_BAR_STATUS_PLACE = "terl_bar_status_place";
-        public static final String KEY_TERL_BAR_STATUS_LAST = "terl_bar_status_last";
-        public static final String TERL_BAR_STATUS_DOCK = "dock";
-        public static final String TERL_BAR_STATUS_TOP = "top";
-        public static final String TERL_BAR_STATUS_HIDDEN = "hidden";
-        public static final String DEFAULT_VALUE_TERL_BAR_STATUS_PLACE = TERL_BAR_STATUS_TOP;
+        public static final String KEY_TRMX_BAR_STATUS_PLACE = "terl_bar_status_place";
+        public static final String KEY_TRMX_BAR_STATUS_LAST = "terl_bar_status_last";
+        public static final String TRMX_BAR_STATUS_DOCK = "dock";
+        public static final String TRMX_BAR_STATUS_TOP = "top";
+        public static final String TRMX_BAR_STATUS_HIDDEN = "hidden";
+        public static final String DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE = TRMX_BAR_STATUS_TOP;
 
         /**
-         * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TERL_WINDOWS_GAP},
-         * is the bar's air now; this key is no longer read, and the upgrade to Terl drops it.
+         * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TRMX_WINDOWS_GAP},
+         * is the bar's air now; this key is no longer read, and the upgrade to Trmx drops it.
          */
-        public static final String KEY_TERL_BAR_MARGIN = "terl_bar_margin";
+        public static final String KEY_TRMX_BAR_MARGIN = "terl_bar_margin";
 
         /**
-         * Under the Terl desktop, the windows' look (#423), every kind alike: the one Margin in dp
+         * Under the Trmx desktop, the windows' look (#423), every kind alike: the one Margin in dp
          * (#499: the gap between windows and the control bar's air at the screen's edges; 0 stands
          * the bar flush with square bottom corners), the focused window's rim (on, in the accent unless a colour is chosen),
          * how much an unfocused window is dimmed in percent, and a Linux window's opacity in
          * percent (per app on the app's page; this is the one every app without its own follows).
          */
-        public static final String KEY_TERL_WINDOWS_GAP = "terl_windows_gap";
-        public static final int MIN_TERL_WINDOWS_GAP = 0;
-        public static final int MAX_TERL_WINDOWS_GAP = 24;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_GAP = 8;
+        public static final String KEY_TRMX_WINDOWS_GAP = "terl_windows_gap";
+        public static final int MIN_TRMX_WINDOWS_GAP = 0;
+        public static final int MAX_TRMX_WINDOWS_GAP = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_GAP = 8;
         /**
          * The gap between windows in dp (desktop tiles), apart from the Margin above, which keeps
          * the dock's air at the screen's edges. A new install opens at 4; an existing one is pinned
          * to the Margin it had ({@code WindowLookPin}).
          */
-        public static final String KEY_TERL_WINDOWS_TILE_GAP = "terl_windows_tile_gap";
-        public static final int MIN_TERL_WINDOWS_TILE_GAP = 0;
-        public static final int MAX_TERL_WINDOWS_TILE_GAP = 24;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP = 4;
+        public static final String KEY_TRMX_WINDOWS_TILE_GAP = "terl_windows_tile_gap";
+        public static final int MIN_TRMX_WINDOWS_TILE_GAP = 0;
+        public static final int MAX_TRMX_WINDOWS_TILE_GAP = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP = 4;
         /**
          * The windows' own corner radius in dp (desktop tiles): windows and Home floats only;
          * Home, the dock, the keyboard and the cards keep Global's Corners. A new install opens
          * at 4; an existing one is pinned to the Global Corners it wore ({@code WindowLookPin}).
          */
-        public static final String KEY_TERL_WINDOWS_CORNERS = "terl_windows_corners";
-        public static final int MIN_TERL_WINDOWS_CORNERS = 0;
-        public static final int MAX_TERL_WINDOWS_CORNERS = 48;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_CORNERS = 4;
+        public static final String KEY_TRMX_WINDOWS_CORNERS = "terl_windows_corners";
+        public static final int MIN_TRMX_WINDOWS_CORNERS = 0;
+        public static final int MAX_TRMX_WINDOWS_CORNERS = 48;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_CORNERS = 4;
         /** Which edge of its window the titlebar sits on: {@code top} (the default) or {@code bottom}. */
-        public static final String KEY_TERL_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
-        public static final String TERL_WINDOWS_TITLE_BAR_TOP = "top";
-        public static final String TERL_WINDOWS_TITLE_BAR_BOTTOM = "bottom";
-        public static final String DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR = TERL_WINDOWS_TITLE_BAR_TOP;
+        public static final String KEY_TRMX_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
+        public static final String TRMX_WINDOWS_TITLE_BAR_TOP = "top";
+        public static final String TRMX_WINDOWS_TITLE_BAR_BOTTOM = "bottom";
+        public static final String DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR = TRMX_WINDOWS_TITLE_BAR_TOP;
         /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
-        public static final String KEY_TERL_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
-        public static final String KEY_TERL_WINDOWS_RIM = "terl_windows_rim";
-        public static final boolean DEFAULT_VALUE_TERL_WINDOWS_RIM = true;
-        public static final String KEY_TERL_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
+        public static final String KEY_TRMX_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
+        public static final String KEY_TRMX_WINDOWS_RIM = "terl_windows_rim";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_RIM = true;
+        public static final String KEY_TRMX_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
         /** A Material role ({@code primary}, {@code secondary}, {@code tertiary}) or a custom {@code #RRGGBBAA}. */
-        public static final String DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR = "primary";
+        public static final String DEFAULT_VALUE_TRMX_WINDOWS_RIM_COLOUR = "primary";
         /** Set once the rim's switch and colour have been folded into the one colour value (the rim is always drawn). */
-        public static final String KEY_TERL_WINDOWS_RIM_FOLDED = "terl_windows_rim_folded";
-        public static final String KEY_TERL_WINDOWS_UNFOCUSED_DIM = "terl_windows_unfocused_dim";
-        public static final int MIN_TERL_WINDOWS_UNFOCUSED_DIM = 0;
-        public static final int MAX_TERL_WINDOWS_UNFOCUSED_DIM = 60;
-        public static final int DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM = 0;
-        public static final String KEY_TERL_LINUX_OPACITY = "terl_linux_opacity";
-        public static final int MIN_TERL_LINUX_OPACITY = 20;
-        public static final int MAX_TERL_LINUX_OPACITY = 100;
-        public static final int DEFAULT_VALUE_TERL_LINUX_OPACITY = 100;
+        public static final String KEY_TRMX_WINDOWS_RIM_FOLDED = "terl_windows_rim_folded";
+        public static final String KEY_TRMX_WINDOWS_UNFOCUSED_DIM = "terl_windows_unfocused_dim";
+        public static final int MIN_TRMX_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final int MAX_TRMX_WINDOWS_UNFOCUSED_DIM = 60;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final String KEY_TRMX_LINUX_OPACITY = "terl_linux_opacity";
+        public static final int MIN_TRMX_LINUX_OPACITY = 20;
+        public static final int MAX_TRMX_LINUX_OPACITY = 100;
+        public static final int DEFAULT_VALUE_TRMX_LINUX_OPACITY = 100;
 
         /**
-         * Where Terl's Workspaces stand against Home ({@code workspaces.place}): {@code below} (the
+         * Where Trmx's Workspaces stand against Home ({@code workspaces.place}): {@code below} (the
          * default) stacks them under Home's pages, {@code beside} lays Home's pages and every
          * Workspace's windows on one sideways strip.
          */
-        public static final String KEY_TERL_WORKSPACES_PLACE = "terl_workspaces_place";
+        public static final String KEY_TRMX_WORKSPACES_PLACE = "terl_workspaces_place";
 
         /**
          * The face the Dock's clock wears from two lines tall ({@code dock.clock_face}): a Clock
          * widget face's key ({@code analog}, {@code numerals} or a bar style). Slab by default, as
          * the Home widget's.
          */
-        public static final String KEY_TERL_DOCK_CLOCK_FACE = "terl_dock_clock_face";
-        public static final String DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE = "slab";
+        public static final String KEY_TRMX_DOCK_CLOCK_FACE = "terl_dock_clock_face";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE = "slab";
         /**
          * Every face the Dock's clock can wear, in the clock card's order: the Clock widget's dial,
          * then the bar styles' values ({@code TOP_PANE_CLOCK_STYLE_*}, declared further down) that
          * read at the Dock's sizes. Numerals and Tape do not, and a stored one wears the default.
          */
-        public static final java.util.List<String> TERL_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
+        public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
             java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
-        public static final String TERL_WORKSPACES_PLACE_BELOW = "below";
-        public static final String TERL_WORKSPACES_PLACE_BESIDE = "beside";
-        public static final String DEFAULT_VALUE_TERL_WORKSPACES_PLACE = TERL_WORKSPACES_PLACE_BELOW;
+        public static final String TRMX_WORKSPACES_PLACE_BELOW = "below";
+        public static final String TRMX_WORKSPACES_PLACE_BESIDE = "beside";
+        public static final String DEFAULT_VALUE_TRMX_WORKSPACES_PLACE = TRMX_WORKSPACES_PLACE_BELOW;
 
         /**
-         * Under the Terl desktop, whether the other windows of a tiled Workspace fold into tabs while
+         * Under the Trmx desktop, whether the other windows of a tiled Workspace fold into tabs while
          * the keyboard is up (#487, {@code windows.keyboard}); off shortens every window instead.
          */
-        public static final String KEY_TERL_WINDOWS_FOLD_TABS = "terl_windows_fold_tabs";
-        public static final boolean DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS = true;
+        public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_tabs";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = true;
         /** The key before the switch held {@code stay} or {@code fold}; read once, for {@code stay}. */
-        public static final String KEY_TERL_WINDOWS_KEYBOARD_LEGACY = "terl_windows_keyboard";
-        public static final String TERL_WINDOWS_KEYBOARD_LEGACY_STAY = "stay";
+        public static final String KEY_TRMX_WINDOWS_KEYBOARD_LEGACY = "terl_windows_keyboard";
+        public static final String TRMX_WINDOWS_KEYBOARD_LEGACY_STAY = "stay";
 
         /**
-         * Under the Terl desktop, the tools the control bar's bottom row holds for Home, a
+         * Under the Trmx desktop, the tools the control bar's bottom row holds for Home, a
          * terminal and a Linux app (#452), as tool names in order, separated by commas. Unset: the
          * bar's own list for that place.
          */
-        public static final String KEY_TERL_BAR_TOOLS_HOME = "terl_bar_tools_home";
-        public static final String KEY_TERL_BAR_TOOLS_TERMINAL = "terl_bar_tools_terminal";
-        public static final String KEY_TERL_BAR_TOOLS_LINUX = "terl_bar_tools_linux";
+        public static final String KEY_TRMX_BAR_TOOLS_HOME = "terl_bar_tools_home";
+        public static final String KEY_TRMX_BAR_TOOLS_TERMINAL = "terl_bar_tools_terminal";
+        public static final String KEY_TRMX_BAR_TOOLS_LINUX = "terl_bar_tools_linux";
 
         /**
-         * Under the Terl desktop, the first-run hints whose gesture is done or that were dismissed
-         * (#443), as hint names separated by commas. Unset: none is, so a fresh Terl shows all
+         * Under the Trmx desktop, the first-run hints whose gesture is done or that were dismissed
+         * (#443), as hint names separated by commas. Unset: none is, so a fresh Trmx shows all
          * three once. Tips in Settings clears it.
          */
-        public static final String KEY_TERL_TIPS_DONE = "terl_tips_done";
+        public static final String KEY_TRMX_TIPS_DONE = "terl_tips_done";
 
         /**
          * The Low-memory preset switch of Settings → App behavior. On means the preset is applied

@@ -53,8 +53,8 @@ import juloo.keyboard2.KeyValue;
 /**
  * The command palette: one in-activity overlay, opened by every door, that finds apps, windows,
  * contacts and registry actions and runs them ({@link TerminalActionDispatcher}, or the place's
- * own host, {@link CommandPaletteTerlHost}). Under Terl it stands in the control bar's glass above
- * its row; with no bar to stand in (Terl off, or a rail) it wears its own glass above the keys.
+ * own host, {@link CommandPaletteTrmxHost}). Under Trmx it stands in the control bar's glass above
+ * its row; with no bar to stand in (Trmx off, or a rail) it wears its own glass above the keys.
  *
  * <p>It is deliberately not a {@code Dialog}. A dialog window takes focus, which summons the
  * system IME — the very thing the fork suppresses while the in-app keyboard is up. Instead the
@@ -141,7 +141,7 @@ public final class TerminalCommandPaletteController
 
         /**
          * The stored wallpaper frame for the palette's glass at {@code blurDp}, for a panel the
-         * glass service has not granted Live; true when it was laid. Terl's: Global's blur.
+         * glass service has not granted Live; true when it was laid. Trmx's: Global's blur.
          */
         default boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost, int blurDp) {
             return applyCommandPaletteWallpaperFrost(frost);
@@ -177,7 +177,7 @@ public final class TerminalCommandPaletteController
 
     // Geometry, in dp, from the handoff's reference frame.
     private static final float SIDE_INSET = 14f;
-    /** The tallest and widest the glass grows (the Terl sheets' measure). */
+    /** The tallest and widest the glass grows (the Trmx sheets' measure). */
     private static final float BAR_MAX_HEIGHT = 440f;
     /** Tiles the empty query offers: the most-used rows, All apps among them. */
     private static final int BAR_TILE_COUNT = 8;
@@ -366,14 +366,14 @@ public final class TerminalCommandPaletteController
     @Nullable private CommandPaletteFilter.Entry mPendingEntry;
     private String mCrumb = "";
     /** What the palette asks of the place it opens over; does nothing until the activity installs one. */
-    @NonNull private CommandPaletteTerlHost mTerlHost = CommandPaletteTerlHost.NONE;
+    @NonNull private CommandPaletteTrmxHost mTrmxHost = CommandPaletteTrmxHost.NONE;
     /** The palette raised its keyboard, which goes down again with the palette. */
     private boolean mRaisedKeyboard;
     /** What a door typed already, put in once the palette opens. */
     @Nullable private String mInitialQuery;
-    /** Global's look for this show under Terl, else null (v1's: the keyboard's glass). */
-    @Nullable private CommandPaletteTerlHost.Material mTerlMaterial;
-    /** The keyboard's glass, the palette's own without Terl's material. */
+    /** Global's look for this show under Trmx, else null (v1's: the keyboard's glass). */
+    @Nullable private CommandPaletteTrmxHost.Material mTrmxMaterial;
+    /** The keyboard's glass, the palette's own without Trmx's material. */
     @Nullable private CommandPaletteView.GlassBaseSource mKeyboardGlass;
     /** The open glass's sides in host coordinates; NaN for the full width less the side insets. */
     private float mOpenLeft = Float.NaN;
@@ -425,8 +425,8 @@ public final class TerminalCommandPaletteController
     }
 
     /** Installs what the palette asks of the place it opens over; null puts back the no-op. */
-    public void setTerlHost(@Nullable CommandPaletteTerlHost host) {
-        mTerlHost = host == null ? CommandPaletteTerlHost.NONE : host;
+    public void setTrmxHost(@Nullable CommandPaletteTrmxHost host) {
+        mTrmxHost = host == null ? CommandPaletteTrmxHost.NONE : host;
     }
 
     /**
@@ -455,7 +455,7 @@ public final class TerminalCommandPaletteController
         // Open, or waiting a frame for the keyboard it raised: a second door changes nothing.
         if (mOpen || mRaisedKeyboard) return;
         mInitialQuery = initialQuery == null || initialQuery.isEmpty() ? null : initialQuery;
-        if (!mTerlHost.raiseKeyboard()) {
+        if (!mTrmxHost.raiseKeyboard()) {
             showWithKeyboard(false);
             return;
         }
@@ -467,14 +467,14 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Under Terl, the one Margin ({@code windows.gap}) in px, read once per open: the glass's side
-     * gap ({@link CommandPaletteBarRoom#sideInsetPx}). NaN off Terl.
+     * Under Trmx, the one Margin ({@code windows.gap}) in px, read once per open: the glass's side
+     * gap ({@link CommandPaletteBarRoom#sideInsetPx}). NaN off Trmx.
      */
-    private float mTerlMarginPx = Float.NaN;
+    private float mTrmxMarginPx = Float.NaN;
 
-    private float readTerlMarginPx() {
+    private float readTrmxMarginPx() {
         View host = mHost;
-        if (host == null || !mTerlHost.desktopOn()) return Float.NaN;
+        if (host == null || !mTrmxHost.desktopOn()) return Float.NaN;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 host.getContext());
@@ -483,7 +483,7 @@ public final class TerminalCommandPaletteController
     }
 
     private void showWithKeyboard(boolean raised) {
-        mTerlMarginPx = readTerlMarginPx();
+        mTrmxMarginPx = readTrmxMarginPx();
         mRaisedKeyboard = raised;
         String query = mInitialQuery;
         mInitialQuery = null;
@@ -500,7 +500,7 @@ public final class TerminalCommandPaletteController
     private void endKeyboardPairing() {
         if (!mRaisedKeyboard) return;
         mRaisedKeyboard = false;
-        mTerlHost.lowerKeyboard();
+        mTrmxHost.lowerKeyboard();
     }
 
     /**
@@ -527,20 +527,20 @@ public final class TerminalCommandPaletteController
         // Same rule for the sheet plane, which owns the same interceptor slot: the palette is the
         // one surface summonable over anything, so the modal sheets are the ones that yield.
         mPaletteHost.dismissTerminalSheets();
-        mBarGlass = mTerlHost.barHoldsPalette();
+        mBarGlass = mTrmxHost.barHoldsPalette();
         mBarPlaced = false;
         mBarInsetPx = 0f;
         mBarLiftPx = 0f;
         mBarFullPx = 0f;
-        // Read once per show: Global's look, worn whole (tint, blur, Corners), under Terl.
-        mTerlMaterial = mTerlHost.material();
+        // Read once per show: Global's look, worn whole (tint, blur, Corners), under Trmx.
+        mTrmxMaterial = mTrmxHost.material();
         mEntries.clear();
-        // The apps lead (CommandPaletteTerlSet, built per query); then the place's own rows (Home's,
+        // The apps lead (CommandPaletteTrmxSet, built per query); then the place's own rows (Home's,
         // the open windows), the actions (the terminal's own only while a terminal is in front)
         // and the sessions.
-        mEntries.addAll(CommandPalettePlaceRows.rows(mUiContext, mTerlHost));
+        mEntries.addAll(CommandPalettePlaceRows.rows(mUiContext, mTrmxHost));
         mEntries.addAll(TerminalCommandPalette.buildToolEntries(mUiContext,
-            !CommandPaletteDoor.offersTerminalRows(mTerlHost.front())));
+            !CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())));
         mEntries.addAll(TerminalCommandPalette.buildSessionEntries(mPaletteHost));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardLayoutEntries(mPaletteHost));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardFormEntries(mPaletteHost));
@@ -579,7 +579,7 @@ public final class TerminalCommandPaletteController
 
         applyGlassSource();
         mView.refreshPalette();
-        mOpenRadiusPx = mTerlMaterial != null ? mTerlMaterial.cornerRadiusPx
+        mOpenRadiusPx = mTrmxMaterial != null ? mTrmxMaterial.cornerRadiusPx
             : dp(CommandPaletteShape.openRadiusDp(mPaletteHost.commandPaletteCornersDp(),
                 mPaletteHost.isFloatingStyle()));
         mView.setArgumentMode(false, "", "");
@@ -672,7 +672,7 @@ public final class TerminalCommandPaletteController
         mPaletteHost.setCommandPaletteInterceptorActive(false);
         if (mView != null) mView.setCaretBlinking(false);
         mProgress.reset(0f);
-        if (mBarGlass) mTerlHost.setBarPalette(0f);
+        if (mBarGlass) mTrmxHost.setBarPalette(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
         mPaletteHost.onPaletteSettledShut();
@@ -809,11 +809,11 @@ public final class TerminalCommandPaletteController
      */
     private void doBarFrame() {
         applyFrame();
-        boolean morphing = mTerlHost.barMorphing();
-        if (!mOpen && (mTerlHost.barPaletteDrawnPx() < 0.5f
+        boolean morphing = mTrmxHost.barMorphing();
+        if (!mOpen && (mTrmxHost.barPaletteDrawnPx() < 0.5f
             || android.os.SystemClock.uptimeMillis() > mBarCloseDeadlineMs)) {
             mProgress.reset(0f);
-            mTerlHost.setBarPalette(0f);
+            mTrmxHost.setBarPalette(0f);
             onCollapsed();
             return;
         }
@@ -837,7 +837,7 @@ public final class TerminalCommandPaletteController
         float px = CommandPaletteBarRoom.morphHeightFor(mOpen, mView.chromeHeight() + mBarInsetPx,
             mView.wantedResultsHeight(), mMaxHeightPx, barRoomHeight(), mBarLiftPx);
         if (px > 0f) mBarFullPx = px;
-        mTerlHost.setBarPalette(px);
+        mTrmxHost.setBarPalette(px);
     }
 
     /**
@@ -866,7 +866,7 @@ public final class TerminalCommandPaletteController
     private void applyBackdropMaterial() {
         ImageView frost = mPaletteHost.findView(R.id.command_palette_wallpaper_backdrop);
         View blur = mPaletteHost.findView(R.id.command_palette_blur);
-        CommandPaletteTerlHost.Material terl = terlMaterial();
+        CommandPaletteTrmxHost.Material trmx = trmxMaterial();
         if (mBarGlass) {
             // The bar's glass is the only glass: no blur, no frost, no picture of its own.
             if (mBackdrop != null) mBackdrop.close();
@@ -877,8 +877,8 @@ public final class TerminalCommandPaletteController
             }
             return;
         }
-        if (terl != null) {
-            applyTerlBackdrop(terl, frost, blur);
+        if (trmx != null) {
+            applyTrmxBackdrop(trmx, frost, blur);
             return;
         }
         boolean frosted = frost != null && mPaletteHost.applyCommandPaletteWallpaperFrost(frost);
@@ -895,11 +895,11 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The glass this show wears: under Terl, from the control bar, Global's material at the
+     * The glass this show wears: under Trmx, from the control bar, Global's material at the
      * sheets' floor (ADR 0031 section 2); otherwise the keyboard's, as the palette always has.
      */
     private void applyGlassSource() {
-        CommandPaletteTerlHost.Material material = terlMaterial();
+        CommandPaletteTrmxHost.Material material = trmxMaterial();
         mView.setGlassBaseSource(material == null ? mKeyboardGlass
             : new CommandPaletteView.GlassBaseSource() {
                 @Override public int glassBaseColor() { return material.tintColor; }
@@ -908,30 +908,30 @@ public final class TerminalCommandPaletteController
             });
     }
 
-    /** Global's material for this show under Terl, else null. */
+    /** Global's material for this show under Trmx, else null. */
     @Nullable
-    private CommandPaletteTerlHost.Material terlMaterial() {
-        return mTerlMaterial;
+    private CommandPaletteTrmxHost.Material trmxMaterial() {
+        return mTrmxMaterial;
     }
 
-    /** The blur of what is beneath the glass: Global's under Terl, the stored frame's otherwise. */
+    /** The blur of what is beneath the glass: Global's under Trmx, the stored frame's otherwise. */
     private int glassBlurDp() {
-        CommandPaletteTerlHost.Material material = terlMaterial();
+        CommandPaletteTrmxHost.Material material = trmxMaterial();
         return material != null ? material.blurDp : mPaletteHost.glassBlurDp();
     }
 
     /**
-     * Under Terl the glass is the glass service's panel, always: it opens at Global's blur and
+     * Under Trmx the glass is the glass service's panel, always: it opens at Global's blur and
      * keeps its entry whatever it is granted (a policy event that grants Live puts its layers up).
      * Not granted Live, the stored wallpaper frame stands beneath it at that same blur; v1's frost
      * never closes the panel or brings its own radius.
      */
-    private void applyTerlBackdrop(@NonNull CommandPaletteTerlHost.Material terl,
+    private void applyTrmxBackdrop(@NonNull CommandPaletteTrmxHost.Material trmx,
                                    @Nullable ImageView frost, @Nullable View blur) {
         if (blur != null) blur.setVisibility(View.VISIBLE);
-        boolean live = mBackdrop != null && mBackdrop.open(dp(Math.max(0, terl.blurDp)));
+        boolean live = mBackdrop != null && mBackdrop.open(dp(Math.max(0, trmx.blurDp)));
         if (frost == null) return;
-        if (live || !mPaletteHost.applyCommandPaletteWallpaperFrost(frost, Math.max(0, terl.blurDp))) {
+        if (live || !mPaletteHost.applyCommandPaletteWallpaperFrost(frost, Math.max(0, trmx.blurDp))) {
             frost.setImageDrawable(null);
             frost.setVisibility(View.GONE);
         }
@@ -979,7 +979,7 @@ public final class TerminalCommandPaletteController
         // Opened from a Workspace, the bar settles from its two rows into the one row after the
         // palette placed itself; a kept row top stood a row too high (pong, 2026-11-29).
         followBarRow();
-        float drawn = mTerlHost.barPaletteDrawnPx();
+        float drawn = mTrmxHost.barPaletteDrawnPx();
         float p = mBarFullPx > 0f ? clamp01(drawn / mBarFullPx) : 0f;
         // The content ends above what stands on the bar (CommandPaletteBarRoom#liftAbove).
         float bottom = mBarRowTop - mBarLiftPx;
@@ -987,13 +987,13 @@ public final class TerminalCommandPaletteController
             mBarRowRight - mBarInsetPx, bottom);
         mCurrentRadius = 0f;
         // The bar's glass is the card: the tiles are concentric with its corner.
-        mView.setCard(mTerlHost.barCornerPx(), mBarInsetPx);
+        mView.setCard(mTrmxHost.barCornerPx(), mBarInsetPx);
         mView.setFrame(mFrame, 0f, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
     }
 
     /** The bar's row as it stands now, in the host's coordinates; kept as it was when unread. */
     private void followBarRow() {
-        if (!mTerlHost.barOnScreen(mScratchRect)) return;
+        if (!mTrmxHost.barOnScreen(mScratchRect)) return;
         mHost.getLocationOnScreen(mLocation);
         mBarRowLeft = mScratchRect.left - mLocation[0];
         mBarRowTop = mScratchRect.top - mLocation[1];
@@ -1016,7 +1016,7 @@ public final class TerminalCommandPaletteController
         float centerX = mHost.getWidth() / 2f;
         float bottom = terminalBottom() - dp(4f);
         // From the control bar: it sprouts from the bar's middle.
-        if (mTerlHost.barOnScreen(mScratchRect)) {
+        if (mTrmxHost.barOnScreen(mScratchRect)) {
             centerX = mScratchRect.exactCenterX() - mLocation[0];
             bottom = mScratchRect.exactCenterY() - mLocation[1] + height / 2f;
         }
@@ -1049,7 +1049,7 @@ public final class TerminalCommandPaletteController
         readBarRoom(read, top, bottom);
         CommandPaletteBarRoom room = CommandPaletteBarRoom.of(mHost.getWidth(), read[0], read[1],
             read[2], read[3], read[4], read[5],
-            CommandPaletteBarRoom.sideInsetPx(mTerlMarginPx, mHost.getWidth(), read[2],
+            CommandPaletteBarRoom.sideInsetPx(mTrmxMarginPx, mHost.getWidth(), read[2],
                 read[4], dp(SIDE_INSET)),
             dp(SIDE_INSET), 0f, dp(BAR_MAX_WIDTH));
         mOpenLeft = room.left;
@@ -1062,7 +1062,7 @@ public final class TerminalCommandPaletteController
         // In the bar's glass the content is the bar's row wide, as its outline is, and ends on it.
         if (mBarGlass && !Float.isNaN(read[3])) {
             mBarInsetPx = CommandPaletteBarRoom.contentInsetPx(
-                dp(com.termux.app.controlbar.ControlBarPlacement.PAD_DP), mTerlHost.barCornerPx(),
+                dp(com.termux.app.controlbar.ControlBarPlacement.PAD_DP), mTrmxHost.barCornerPx(),
                 dp(CommandPaletteBarRoom.QUERY_PILL_DP));
             mOpenLeft = read[2] + mBarInsetPx;
             mOpenRight = read[4] - mBarInsetPx;
@@ -1113,7 +1113,7 @@ public final class TerminalCommandPaletteController
         int hostX = mLocation[0];
         int hostY = mLocation[1];
         float barLeft = Float.NaN, barTop = Float.NaN, barRight = Float.NaN;
-        if (mTerlHost.barOnScreen(mScratchRect)) {
+        if (mTrmxHost.barOnScreen(mScratchRect)) {
             barLeft = mScratchRect.left - hostX;
             barTop = mScratchRect.top - hostY;
             barRight = mScratchRect.right - hostX;
@@ -1152,7 +1152,7 @@ public final class TerminalCommandPaletteController
      * The top of the room the glass from the bar stands in, in the palette host's own
      * coordinates: below the status bar and the camera's cutout as the window has them, never a
      * view's place in the pages. Round 6 (pong, build 25dc7048d): read off v1's terminal host,
-     * which Terl's stacked places carry up with Home while a Workspace is in front, the room began
+     * which Trmx's stacked places carry up with Home while a Workspace is in front, the room began
      * far above the screen and the palette opened from a Workspace stood above the status bar.
      */
     private float barRoomTopPx() {
@@ -1393,7 +1393,7 @@ public final class TerminalCommandPaletteController
 
     /**
      * The rows for a typed query that is not actions-only: one list, no headers, apps, actions,
-     * sessions and contacts ranked together ({@link CommandPaletteTerlSet#rankSearch}), the best
+     * sessions and contacts ranked together ({@link CommandPaletteTrmxSet#rankSearch}), the best
      * match first so the focused first row is what Enter runs. Nothing typed shows the most-used
      * tiles.
      */
@@ -1404,10 +1404,10 @@ public final class TerminalCommandPaletteController
             return;
         }
         Map<String, com.termux.app.launcher.model.LauncherAppEntry> appsByKey = new java.util.HashMap<>();
-        List<CommandPaletteFilter.Entry> found = CommandPaletteTerlSet.rankSearch(mUiContext,
-            mAppProvider.getAllApps(), query.text, mTerlHost.desktopOn(), restCandidates(query),
+        List<CommandPaletteFilter.Entry> found = CommandPaletteTrmxSet.rankSearch(mUiContext,
+            mAppProvider.getAllApps(), query.text, mTrmxHost.desktopOn(), restCandidates(query),
             mAppUsage, mRowUsage, mQueryMemory.picksFor(mQuery, System.currentTimeMillis()),
-            mTerlHost::windowOpen, mAppShortcuts, TerminalCommandPalette.SEARCH_ROWS, appsByKey);
+            mTrmxHost::windowOpen, mAppShortcuts, TerminalCommandPalette.SEARCH_ROWS, appsByKey);
         for (CommandPaletteFilter.Entry entry : found) {
             com.termux.app.launcher.model.LauncherAppEntry app = appsByKey.get(entry.iconKey);
             if (app != null) {
@@ -1433,7 +1433,7 @@ public final class TerminalCommandPaletteController
     private void buildMostUsedTiles(@NonNull List<CommandPaletteView.Row> rows) {
         TileResolver resolver = new TileResolver();
         List<String> keys = CommandPaletteStrip.pickTileKeys(mRowUsage, resolver::canResolve,
-            DEFAULT_TILE_TOOLS, BAR_TILE_COUNT, CommandPaletteTerlSet.TOOL_ALL_APPS);
+            DEFAULT_TILE_TOOLS, BAR_TILE_COUNT, CommandPaletteTrmxSet.TOOL_ALL_APPS);
         for (String key : keys) {
             CommandPaletteFilter.Entry entry = resolver.resolved.get(key);
             if (entry != null) addEntryRow(rows, entry);
@@ -1585,7 +1585,7 @@ public final class TerminalCommandPaletteController
             String tool = CommandPaletteStrip.toolOf(key);
             if (LauncherToolRegistry.TOOL_APP_LAUNCH.equals(tool)) return resolveApp(key);
             if (LauncherToolRegistry.TOOL_CONTACT_OPEN.equals(tool)) return resolveContact(key);
-            if (CommandPaletteTerlSet.TOOL_ALL_APPS.equals(tool)) return resolveAllApps();
+            if (CommandPaletteTrmxSet.TOOL_ALL_APPS.equals(tool)) return resolveAllApps();
             if (mActions == null) {
                 mActions = new HashMap<>();
                 for (CommandPaletteFilter.Entry entry : mEntries) {
@@ -1601,11 +1601,11 @@ public final class TerminalCommandPaletteController
         /** The All apps row, a tile among the most used. */
         @NonNull
         private CommandPaletteFilter.Entry resolveAllApps() {
-            CommandPaletteTerlSet.Row row =
-                new CommandPaletteTerlSet.Row(CommandPaletteTerlSet.Section.ALL_APPS, null);
-            return CommandPaletteTerlSet.entryFor(mUiContext, row,
-                CommandPaletteTerlSet.hintText(mUiContext,
-                    CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen)),
+            CommandPaletteTrmxSet.Row row =
+                new CommandPaletteTrmxSet.Row(CommandPaletteTrmxSet.Section.ALL_APPS, null);
+            return CommandPaletteTrmxSet.entryFor(mUiContext, row,
+                CommandPaletteTrmxSet.hintText(mUiContext,
+                    CommandPaletteTrmxSet.hintOf(row, mTrmxHost::windowOpen)),
                 java.util.Collections.<String, String>emptyMap());
         }
 
@@ -1622,14 +1622,14 @@ public final class TerminalCommandPaletteController
                     mApps.put(app.appRef.stableId(), app);
             }
             com.termux.app.launcher.model.LauncherAppEntry app = mApps.get(stableId);
-            if (app == null || CommandPaletteTerlSet.isLauncherItself(mUiContext, app)) return null;
+            if (app == null || CommandPaletteTrmxSet.isLauncherItself(mUiContext, app)) return null;
             Drawable artwork = LauncherAppDataProvider.artworkFor(mUiContext, app);
             // A tile opens an app as the app rows do, ending in the same hint.
-            CommandPaletteTerlSet.Row row =
-                new CommandPaletteTerlSet.Row(CommandPaletteTerlSet.sectionOf(app), app);
-            CommandPaletteFilter.Entry entry = CommandPaletteTerlSet.entryFor(mUiContext, row,
-                CommandPaletteTerlSet.hintText(mUiContext,
-                    CommandPaletteTerlSet.hintOf(row, mTerlHost::windowOpen)), mAppShortcuts);
+            CommandPaletteTrmxSet.Row row =
+                new CommandPaletteTrmxSet.Row(CommandPaletteTrmxSet.sectionOf(app), app);
+            CommandPaletteFilter.Entry entry = CommandPaletteTrmxSet.entryFor(mUiContext, row,
+                CommandPaletteTrmxSet.hintText(mUiContext,
+                    CommandPaletteTrmxSet.hintOf(row, mTrmxHost::windowOpen)), mAppShortcuts);
             if (artwork != null && entry.iconKey != null) mRowIcons.put(entry.iconKey, artwork);
             return entry;
         }
@@ -2213,10 +2213,10 @@ public final class TerminalCommandPaletteController
         if (CommandPaletteShape.dismissesInPlace(entry.toolName)) dismissImmediately();
         // The place's own rows (Home's, the windows') need the place, which the dispatcher does not
         // reach.
-        if (CommandPalettePlaceRows.runHostRow(entry, mTerlHost)) return;
+        if (CommandPalettePlaceRows.runHostRow(entry, mTrmxHost)) return;
         // An app opens as the place opens it (on the desktop, its open window, if any), and Edit
         // look and All apps are the place's own.
-        if (CommandPaletteTerlSet.runHostRow(entry, mTerlHost, this::appByStableId)) return;
+        if (CommandPaletteTrmxSet.runHostRow(entry, mTrmxHost, this::appByStableId)) return;
         JSONObject result = TerminalActionDispatcher.getInstance().execute(entry.toolName,
             entry.arguments == null ? new JSONObject() : entry.arguments);
         if (!result.optBoolean("ok", false)) {
@@ -2306,7 +2306,7 @@ public final class TerminalCommandPaletteController
         String command = mQuery.trim();
         collapse();
         // With no terminal in front there is no shell to hand the query to.
-        if (!CommandPaletteDoor.offersTerminalRows(mTerlHost.front())) return;
+        if (!CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())) return;
         if (command.isEmpty()) return;
         com.termux.terminal.TerminalSession session = mPaletteHost.currentSession();
         if (session == null) {

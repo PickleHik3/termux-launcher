@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- A window header's tab actions for a screen reader (WindowHeaderAccess). -->
+    <!-- A pane header's tab actions for a screen reader (PaneHeaderAccess). -->
     <item name="tiling_header_action_move_left" type="id" />
     <item name="tiling_header_action_move_right" type="id" />
     <item name="tiling_header_action_detach" type="id" />

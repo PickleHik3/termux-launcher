@@ -197,7 +197,7 @@ public final class CardGeometry {
     }
 
     /**
-     * The part of a window picture {@code pictureW} x {@code pictureH} a card {@code cardW} x
+     * The part of a pane picture {@code pictureW} x {@code pictureH} a card {@code cardW} x
      * {@code cardH} shows: the centre, cropped to the card's proportions so the picture fills the
      * card unstretched. Written as {left, top, right, bottom} into {@code out}, in picture px; all
      * zero when either has no size.

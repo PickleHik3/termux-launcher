@@ -329,7 +329,7 @@ public final class DockButtonLook {
     }
 
     /**
-     * Whether {@code button} is dimmed: it acts on a window and no window would take it
+     * Whether {@code button} is dimmed: it acts on a pane and no pane would take it
      * ({@link DockButtonRows#keysHaveTarget}).
      */
     static boolean dimmed(@NonNull DockButton button, boolean keyTarget) {

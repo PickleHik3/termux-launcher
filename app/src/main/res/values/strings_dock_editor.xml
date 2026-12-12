@@ -147,9 +147,9 @@
     <string name="dock_editor_not_a_key">\"%s\" is not a key.</string>
 
     <!-- The doors to the Dock editor. -->
-    <string name="terl_settings_heading_dock">Dock</string>
-    <string name="terl_settings_arrange_dock_title">Dock layout</string>
-    <string name="terl_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
+    <string name="trmx_settings_heading_dock">Dock</string>
+    <string name="trmx_settings_arrange_dock_title">Dock layout</string>
+    <string name="trmx_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
 
     <!-- The one-time notice that the extra-keys strip moved into the Dock. -->
     <string name="extra_keys_moved_title">Your extra keys moved to the Dock</string>

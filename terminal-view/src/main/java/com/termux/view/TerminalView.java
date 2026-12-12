@@ -97,7 +97,7 @@ public final class TerminalView extends View {
 
     /**
      * How long a pane has to stay hidden before its program is told (DECSET 2033). Becoming visible
-     * is reported at once; the wait keeps a scrub across several Terl columns from flipping a
+     * is reported at once; the wait keeps a scrub across several Trmx columns from flipping a
      * program between its hidden and full frame rate.
      */
     static final long HIDDEN_REPORT_DWELL_MS = 200;
@@ -106,8 +106,8 @@ public final class TerminalView extends View {
     public static final int HIDDEN_BY_OVERVIEW = 1;
     /** The pane is hidden by a Linux window standing over the Terminal page. */
     public static final int HIDDEN_BY_LINUX_WINDOW = 1 << 1;
-    /** The pane is hidden by its Terl column being wholly off screen. */
-    public static final int HIDDEN_BY_TERL_COLUMN = 1 << 2;
+    /** The pane is hidden by its Trmx column being wholly off screen. */
+    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 2;
 
     /** The {@code HIDDEN_BY_*} inputs that say the pane cannot be seen right now. */
     private int mHiddenBy;
@@ -275,7 +275,7 @@ public final class TerminalView extends View {
 
     /**
      * A second reader of the edge colours, for a chrome strip that joins the top or bottom row (a
-     * Terl window's titlebar): while one is set the colours are sampled even with padding fill off,
+     * Trmx window's titlebar): while one is set the colours are sampled even with padding fill off,
      * and no margin is painted for it. Told only when they changed, like the padding fill's.
      */
     @Nullable

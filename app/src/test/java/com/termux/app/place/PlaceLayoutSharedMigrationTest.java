@@ -112,7 +112,8 @@ public class PlaceLayoutSharedMigrationTest {
 
         PlaceLayout landscape = store.resolve(PlaceOrientation.LANDSCAPE);
         assertEquals(RowPlacement.HIDDEN, rowOf(landscape, Element.EXTRA_KEYS));
-        assertEquals(KeyboardForm.SPLIT, landscape.keyboardForm);
+        // The stored form; the keyboard itself wears the one form Home's layout holds.
+        assertEquals(KeyboardForm.SPLIT, store.keyboardForm(PlaceOrientation.LANDSCAPE));
         assertEquals(0.9f, store.dockHeightScale(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.25f, store.floatingKeyboardX(PlaceOrientation.LANDSCAPE), 0.0001f);
         assertEquals(0.75f, store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 0.0001f);

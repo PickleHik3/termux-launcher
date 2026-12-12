@@ -171,7 +171,7 @@ public class KeyboardOverlayPolicyTest {
         PlaceLayoutStore store = store();
         for (PageKind place : PageKind.values()) {
             for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                store.setKeyboardForm(orientation, KeyboardForm.FLOATING);
+                store.setPlaceKeyboardForm(orientation, KeyboardForm.FLOATING);
                 assertTrue(place + " " + orientation, overlays(store, place, orientation));
             }
         }

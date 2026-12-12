@@ -39,7 +39,7 @@ public final class MediaBars {
         return Math.max(MIN_RATE_MILLIHZ, Math.min(wanted, deviceMax));
     }
 
-    /** Whether the capture should run: live, attached, in a visible window, and the bars shown. */
+    /** Whether the capture should run: live, attached, in a visible pane, and the bars shown. */
     public static boolean captures(boolean live, boolean attached, boolean windowVisible, boolean shown) {
         return live && attached && windowVisible && shown;
     }

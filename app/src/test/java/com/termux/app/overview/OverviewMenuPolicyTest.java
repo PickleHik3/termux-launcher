@@ -30,7 +30,7 @@ public class OverviewMenuPolicyTest {
         assertEquals(Removal.REFUSED, OverviewMenuPolicy.removal(PageKind.HOME, 1, 3));
     }
 
-    @Test public void aWorkspaceWindowOffersNewSessionRenameAndClose() {
+    @Test public void aWorkspacePaneOffersNewSessionRenameAndClose() {
         assertEquals(Arrays.asList(Row.NEW_SESSION, Row.SAVE, Row.RENAME, Row.CLOSE),
             OverviewMenuPolicy.rows(PageKind.TERMINAL, false, 2, true));
     }
@@ -57,7 +57,7 @@ public class OverviewMenuPolicyTest {
         assertEquals(Removal.AT_ONCE, OverviewMenuPolicy.removal(PageKind.HOME, 2, 0));
     }
 
-    @Test public void aWindowAsksForUndoWhileItHoldsShells() {
+    @Test public void aPaneAsksForUndoWhileItHoldsShells() {
         assertEquals(Removal.WITH_UNDO, OverviewMenuPolicy.removal(PageKind.TERMINAL, 2, 1));
         assertEquals(Removal.AT_ONCE, OverviewMenuPolicy.removal(PageKind.TERMINAL, 2, 0));
     }

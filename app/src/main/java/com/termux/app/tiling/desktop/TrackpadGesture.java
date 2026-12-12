@@ -8,8 +8,8 @@ import androidx.annotation.NonNull;
  * faster the faster it moves; a tap clicks; a touch within {@link #DOUBLE_TAP_MS} of a tap holds the
  * left button, so tap-then-drag drags; two fingers scroll, and tapped together right-click; a
  * resting finger with a second finger's tap middle-clicks. A still finger held {@link #HOLD_MS}
- * offers a hold ({@link Sink#hold}): when the view takes it (the cursor is on a window's top bar),
- * moving carries the window and lifting drops it.
+ * offers a hold ({@link Sink#hold}): when the view takes it (the cursor is on a pane's top bar),
+ * moving carries the pane and lifting drops it.
  *
  * <p>The cursor stays inside the area {@link #setArea} gives (the Workspace above the bar and the
  * keyboard). Pure and allocation-free per event; the view feeds it each MotionEvent's first two
@@ -28,7 +28,7 @@ final class TrackpadGesture {
         /** Two fingers scrolled by ({@code dx}, {@code dy}) px of content; a (0, 0) ends the scroll. */
         void scroll(float dx, float dy, long time);
 
-        /** The finger held still with the cursor at ({@code x}, {@code y}); true when the view lifts a window. */
+        /** The finger held still with the cursor at ({@code x}, {@code y}); true when the view lifts a pane. */
         boolean hold(float x, float y, long time);
 
         /** A taken hold ended: {@code drop} on a lift, false when it was cancelled. */
@@ -43,7 +43,7 @@ final class TrackpadGesture {
     static final long TAP_MS = 250L;
     /** A touch this soon after a tap holds the left button. */
     static final long DOUBLE_TAP_MS = 300L;
-    /** A still finger held this long offers a hold (the top bar picks a window up). */
+    /** A still finger held this long offers a hold (the top bar picks a pane up). */
     static final long HOLD_MS = 400L;
     /** The most a fast finger multiplies its movement by, over 1. */
     static final float MAX_EXTRA_GAIN = 1.5f;
@@ -141,7 +141,7 @@ final class TrackpadGesture {
         return mState == PRESSED;
     }
 
-    /** Whether a taken hold is carrying a window. */
+    /** Whether a taken hold is carrying a pane. */
     boolean holding() {
         return mState == HELD;
     }

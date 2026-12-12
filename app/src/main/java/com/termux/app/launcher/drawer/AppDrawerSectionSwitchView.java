@@ -58,7 +58,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     private static final int BODY_STROKE_ALPHA = 33;
     /** The selected capsule: a stronger wash of the same ink. */
     private static final int SELECTED_FILL_ALPHA = 56;
-    /** In Terl's capsule: the body a faint wash (no hairline), the lit segment the accent's tint. */
+    /** In Trmx's capsule: the body a faint wash (no hairline), the lit segment the accent's tint. */
     private static final int CAPSULE_BODY_ALPHA = 20;
     private static final int CAPSULE_SELECTED_ALPHA = 66;
     /** The label that is not selected: the ink at 65%. */
@@ -80,7 +80,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     @Nullable private Callbacks mCallbacks;
     @Nullable private InkSource mInkSource;
     @Nullable private InkSource mAccentSource;
-    /** Inside Terl's one capsule: its sizes and the accent-lit segment. */
+    /** Inside Trmx's one capsule: its sizes and the accent-lit segment. */
     private boolean mCapsule;
     private float mSheetCornerPx = -1f;
     private final AppDrawerSectionSwitchGeometry.Layout mProbe =
@@ -150,7 +150,7 @@ public final class AppDrawerSectionSwitchView extends View implements AppDrawerS
     }
 
     /**
-     * Stands inside Terl's one capsule: 44dp tall, the lit segment the accent's tint, the body a
+     * Stands inside Trmx's one capsule: 44dp tall, the lit segment the accent's tint, the body a
      * faint wash with no hairline of its own (the capsule has the rim). Off is the stacked switch.
      */
     public void setCapsuleStyle(boolean capsule) {

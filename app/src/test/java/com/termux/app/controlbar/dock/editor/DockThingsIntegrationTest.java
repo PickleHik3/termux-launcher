@@ -36,7 +36,7 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
@@ -438,7 +438,7 @@ public class DockThingsIntegrationTest {
         int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
         assertTrue(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
         assertEquals(2, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
-        // A Workspace holds its own top row, last, over its windows.
+        // A Workspace holds its own top row, last, over its panes.
         controller().chooseKind(DockLayoutKind.TERMINAL);
         DockLayout terminal = controller().layout();
         assertEquals(terminal.rows().size() - 1, com.termux.app.controlbar.dock.StatusItems.topIndex(terminal));
@@ -1398,10 +1398,10 @@ public class DockThingsIntegrationTest {
 
     /** Edit mode's host as the activity's is, over the test's editor layer. */
     private final class EditHost implements com.termux.app.editmode.EditModeController.Host {
-        private final com.termux.app.look.TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        private final com.termux.app.look.TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         @NonNull @Override public android.content.Context context() { return activity; }
         @Nullable @Override public ViewGroup editorLayer() { return editorLayer; }
-        @NonNull @Override public com.termux.app.look.TerlLookStore looks() { return looks; }
+        @NonNull @Override public com.termux.app.look.TrmxLookStore looks() { return looks; }
         @Nullable @Override public View keyboardView() { return null; }
         @Override public boolean isKeyboardShown() { return false; }
         @Override public boolean showKeyboard() { return false; }
@@ -1454,7 +1454,7 @@ public class DockThingsIntegrationTest {
         final Bar bar = new Bar();
         final Keyed keyed = new Keyed();
         /** Edit mode's own session: a reading or the form is one step of it. */
-        final EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
+        final EditSession session = EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()),
             null, null, null, bar, keyed);
 
         @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }

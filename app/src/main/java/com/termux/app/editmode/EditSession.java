@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.journal.EditJournal;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -90,7 +90,7 @@ public final class EditSession {
         String NUMERALS_SANS = "sans";
         String NUMERALS_MONO = "mono";
 
-        /** Whether the launcher has a Home (it has none under Use Terl as Terminal). */
+        /** Whether the launcher has a Home (it has none under Use Trmx as Terminal). */
         boolean available();
 
         /** The portrait grid's columns, {@link #MIN_COLUMNS} to {@link #MAX_COLUMNS}. */
@@ -167,7 +167,7 @@ public final class EditSession {
         /** Calls {@code tap} when a finger taps empty Home (not a drag, not an icon or widget); null stops. */
         void onEmptyTap(@Nullable Runnable tap);
 
-        /** Switches Use Terl as back to Home screen; Home comes back at once. */
+        /** Switches Use Trmx as back to Home screen; Home comes back at once. */
         void change();
     }
 
@@ -298,7 +298,7 @@ public final class EditSession {
     }
 
     /**
-     * The cards' settings outside the look store, read and written by name (#451): the Windows
+     * The cards' settings outside the look store, read and written by name (#451): the Panes
      * card's Rim and Unfocused dim, the Global card's Margin, its Text tab's text, colours, cursor and effects, the
      * keyboard's extra-keys row, height and key spacing, and the Home card's icon size, monochrome
      * icons and labels. A number is an Integer (a switch is 1 or 0), a choice a String. Each write
@@ -307,15 +307,15 @@ public final class EditSession {
      */
     public interface Keyed {
         /**
-         * The one Margin, in dp (number, #499): the gap between windows and the control bar's air
-         * at the screen's edges. Stored where the windows' Gap was, so an install keeps its Gap.
+         * The one Margin, in dp (number, #499): the gap between panes and the control bar's air
+         * at the screen's edges. Stored where the panes' Gap was, so an install keeps its Gap.
          */
         String MARGIN = "margin";
-        /** The gap between windows, in dp (number); the Margin is the dock's. */
+        /** The gap between panes, in dp (number); the Margin is the dock's. */
         String TILE_GAP = "tile_gap";
-        /** The windows' own corner radius, in dp (number); Global's Corners rule everything else. */
-        String WINDOW_CORNERS = "window_corners";
-        /** The side of its window the titlebar sits on: "top" or "bottom" (choice). */
+        /** The panes' own corner radius, in dp (number); Global's Corners rule everything else. */
+        String PANE_CORNERS = "window_corners";
+        /** The side of its pane the titlebar sits on: "top" or "bottom" (choice). */
         String TITLE_BAR = "title_bar";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
@@ -323,7 +323,7 @@ public final class EditSession {
         String DOCK_CLOCK_FACE = "dock_clock_face";
         /** The rim's colour name (choice). */
         String RIM_COLOUR = "rim_colour";
-        /** How much an unfocused window is dimmed, in percent (number). */
+        /** How much an unfocused pane is dimmed, in percent (number). */
         String UNFOCUSED_DIM = "unfocused_dim";
         /** The terminal palette's contrast level (choice). */
         String CONTRAST = "contrast";
@@ -333,7 +333,7 @@ public final class EditSession {
         String EFFECT = "effect";
         /** The terminal font family's catalog id; empty is the font the user's own config names (choice). */
         String FONT = "font";
-        /** Whether the focused window wears its rim, 1 or 0 (number, a switch). */
+        /** Whether the focused pane wears its rim, 1 or 0 (number, a switch). */
         String RIM = "rim";
         /** The colour scheme: Wallpaper colours, the user's own or a built-in scheme ({@code TerminalColours}, choice). */
         String SCHEME = "scheme";
@@ -470,18 +470,18 @@ public final class EditSession {
         static final Setting BAR_READINGS = new Setting(Kind.BAR_READINGS, null, null);
 
         @NonNull private final Kind kind;
-        @Nullable private final TerlSurface surface;
-        @Nullable private final TerlProperty property;
+        @Nullable private final TrmxSurface surface;
+        @Nullable private final TrmxProperty property;
         /** A {@link Keyed} setting's name; else null. */
         @Nullable private final String key;
 
-        private Setting(@NonNull Kind kind, @Nullable TerlSurface surface,
-                        @Nullable TerlProperty property) {
+        private Setting(@NonNull Kind kind, @Nullable TrmxSurface surface,
+                        @Nullable TrmxProperty property) {
             this(kind, surface, property, null);
         }
 
-        private Setting(@NonNull Kind kind, @Nullable TerlSurface surface,
-                        @Nullable TerlProperty property, @Nullable String key) {
+        private Setting(@NonNull Kind kind, @Nullable TrmxSurface surface,
+                        @Nullable TrmxProperty property, @Nullable String key) {
             this.kind = kind;
             this.surface = surface;
             this.property = property;
@@ -502,26 +502,26 @@ public final class EditSession {
 
         /** A surface's own value; following Global when it holds none. */
         @NonNull
-        public static Setting own(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
+        public static Setting own(@NonNull TrmxSurface surface, @NonNull TrmxProperty property) {
             return new Setting(Kind.OWN, surface, property);
         }
 
         /** Custom's Opacity or Blur, for all glass. */
         @NonNull
-        public static Setting custom(@NonNull TerlProperty property) {
+        public static Setting custom(@NonNull TrmxProperty property) {
             return new Setting(Kind.CUSTOM, null, property);
         }
 
         /** Whether it is an Opacity or Blur slider, which the legibility meter follows. */
         public boolean changesGlassLegibility() {
             // The meter measures the keyboard's band: the bar's own sliders do not drive it.
-            return ((kind == Kind.OWN && surface == TerlSurface.KEYBOARD) || kind == Kind.CUSTOM)
-                && (property == TerlProperty.OPACITY || property == TerlProperty.BLUR);
+            return ((kind == Kind.OWN && surface == TrmxSurface.KEYBOARD) || kind == Kind.CUSTOM)
+                && (property == TrmxProperty.OPACITY || property == TrmxProperty.BLUR);
         }
 
         /** Whether it is a Blur slider, which moves in Blur's eight stops (#498). */
         public boolean movesInBlurStops() {
-            return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TerlProperty.BLUR;
+            return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TrmxProperty.BLUR;
         }
 
         /** Whether it is kept in the look store, whose listeners hear each write. */
@@ -559,11 +559,11 @@ public final class EditSession {
                         return parts.length == 2 ? new Setting(kind, null, null, parts[1]) : null;
                     case OWN:
                         return parts.length == 3
-                            ? new Setting(kind, TerlSurface.valueOf(parts[1]),
-                                TerlProperty.valueOf(parts[2])) : null;
+                            ? new Setting(kind, TrmxSurface.valueOf(parts[1]),
+                                TrmxProperty.valueOf(parts[2])) : null;
                     case CUSTOM:
                         return parts.length == 2
-                            ? new Setting(kind, null, TerlProperty.valueOf(parts[1])) : null;
+                            ? new Setting(kind, null, TrmxProperty.valueOf(parts[1])) : null;
                     case CUSTOM_TINT: return CUSTOM_TINT;
                     case CORNERS: return CORNERS;
                     case TINT: return TINT;
@@ -623,7 +623,7 @@ public final class EditSession {
         long token;
     }
 
-    @NonNull private final TerlLookStore mStore;
+    @NonNull private final TrmxLookStore mStore;
     @Nullable private final Launcher mLauncher;
     @Nullable private final Wallpaper mWallpaper;
     @Nullable private final Home mHome;
@@ -649,7 +649,7 @@ public final class EditSession {
     /** A write of the session's own is landing in a store. */
     private boolean mWriting;
 
-    private EditSession(@NonNull TerlLookStore store, @Nullable Launcher launcher,
+    private EditSession(@NonNull TrmxLookStore store, @Nullable Launcher launcher,
                         @Nullable Wallpaper wallpaper, @Nullable Home home, @Nullable Bar bar,
                         @Nullable Keyed keyed) {
         mStore = store;
@@ -662,33 +662,33 @@ public final class EditSession {
 
     /** Opens a session over the look store alone: text size and icon pack are left alone. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store) {
+    public static EditSession begin(@NonNull TrmxLookStore store) {
         return new EditSession(store, null, null, null, null, null);
     }
 
     /** Opens a session over {@code store} and the launcher's settings: nothing changed yet. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher) {
+    public static EditSession begin(@NonNull TrmxLookStore store, @Nullable Launcher launcher) {
         return new EditSession(store, launcher, null, null, null, null);
     }
 
     /** Opens a session that also changes the wallpaper's dim and drift, the theme and the colours. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
+    public static EditSession begin(@NonNull TrmxLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper) {
         return new EditSession(store, launcher, wallpaper, null, null, null);
     }
 
     /** Opens a session that also changes Home's grid, page dots and A&#8211;Z edge. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
+    public static EditSession begin(@NonNull TrmxLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home) {
         return new EditSession(store, launcher, wallpaper, home, null, null);
     }
 
     /** Opens a session that also changes the control bar's reading slot, rail side and tools. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
+    public static EditSession begin(@NonNull TrmxLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home,
                                     @Nullable Bar bar) {
         return new EditSession(store, launcher, wallpaper, home, bar, null);
@@ -696,7 +696,7 @@ public final class EditSession {
 
     /** As above, and the Workspace card's {@link Keyed} settings too. */
     @NonNull
-    public static EditSession begin(@NonNull TerlLookStore store, @Nullable Launcher launcher,
+    public static EditSession begin(@NonNull TrmxLookStore store, @Nullable Launcher launcher,
                                     @Nullable Wallpaper wallpaper, @Nullable Home home,
                                     @Nullable Bar bar, @Nullable Keyed keyed) {
         return new EditSession(store, launcher, wallpaper, home, bar, keyed);
@@ -734,7 +734,7 @@ public final class EditSession {
     /** Whether {@code setting} is one of Custom's (Opacity, Blur, Tint) while a shipped Look is worn. */
     private boolean makesCustom(@NonNull Setting setting) {
         return (setting.kind == Setting.Kind.CUSTOM || setting.kind == Setting.Kind.CUSTOM_TINT)
-            && !TerlLookStore.CUSTOM.equals(mStore.look());
+            && !TrmxLookStore.CUSTOM.equals(mStore.look());
     }
 
     /** What every glass wears now for one of Custom's settings: the worn Look's number. */
@@ -752,14 +752,14 @@ public final class EditSession {
         reconcile();
         Map<Setting, Object[]> moves = new LinkedHashMap<>();
         List<Setting> customs = new ArrayList<>();
-        for (TerlProperty property : TerlProperty.values()) customs.add(Setting.custom(property));
+        for (TrmxProperty property : TrmxProperty.values()) customs.add(Setting.custom(property));
         customs.add(Setting.CUSTOM_TINT);
         for (Setting custom : customs) {
             Object now = read(custom);
             Object to = worn(custom);
             if (!to.equals(now)) moves.put(custom, new Object[] {now, to});
         }
-        moves.put(Setting.LOOK, new Object[] {read(Setting.LOOK), TerlLookStore.CUSTOM});
+        moves.put(Setting.LOOK, new Object[] {read(Setting.LOOK), TrmxLookStore.CUSTOM});
         for (Map.Entry<Setting, Object[]> move : moves.entrySet()) claim(move.getKey(), move.getValue()[1]);
         mWriting = true;
         try {
@@ -788,23 +788,23 @@ public final class EditSession {
         push(setting, from, to);
     }
 
-    public void dragStarted(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
+    public void dragStarted(@NonNull TrmxSurface surface, @NonNull TrmxProperty property) {
         dragStarted(Setting.own(surface, property));
     }
 
     /** Gives the surface an own value: {@link #set(Setting, int)} on {@link Setting#own}. */
-    public void set(@NonNull TerlSurface surface, @NonNull TerlProperty property, int value) {
+    public void set(@NonNull TrmxSurface surface, @NonNull TrmxProperty property, int value) {
         set(Setting.own(surface, property), value);
     }
 
-    public void dragEnded(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
+    public void dragEnded(@NonNull TrmxSurface surface, @NonNull TrmxProperty property) {
         dragEnded(Setting.own(surface, property));
     }
 
     // ---------------------------------------------------------------- one-step changes
 
     /** Clears the surface's own value, as one step. One already following Global is left alone. */
-    public void followGlobal(@NonNull TerlSurface surface, @NonNull TerlProperty property) {
+    public void followGlobal(@NonNull TrmxSurface surface, @NonNull TrmxProperty property) {
         Setting setting = Setting.own(surface, property);
         if (!editable(setting)) return;
         reconcile();
@@ -947,16 +947,16 @@ public final class EditSession {
     }
 
     /**
-     * Picks a Look ({@link TerlLookStore#pick}): unconfirmed while a surface holds an own value it
+     * Picks a Look ({@link TrmxLookStore#pick}): unconfirmed while a surface holds an own value it
      * changes nothing and names what it would clear, so the card can ask. Applied, it is one step:
      * the Look and every own value it cleared, which Undo puts back together.
      */
     @NonNull
-    public TerlLookStore.Pick pick(@NonNull String lookId, boolean confirmed) {
+    public TrmxLookStore.Pick pick(@NonNull String lookId, boolean confirmed) {
         if (mEnded) return mStore.pick(lookId, confirmed);
         reconcile();
         Object fromLook = read(Setting.LOOK);
-        List<TerlLookStore.OwnValue> own = mStore.ownValues();
+        List<TrmxLookStore.OwnValue> own = mStore.ownValues();
         boolean applies = mStore.lookIds().contains(lookId) && (confirmed || own.isEmpty());
         if (!applies) return mStore.pick(lookId, confirmed);
 
@@ -964,11 +964,11 @@ public final class EditSession {
         // and tells its listeners.
         Map<Setting, Object[]> moves = new LinkedHashMap<>();
         if (!lookId.equals(fromLook)) moves.put(Setting.LOOK, new Object[] {fromLook, lookId});
-        for (TerlLookStore.OwnValue value : own) {
+        for (TrmxLookStore.OwnValue value : own) {
             moves.put(Setting.own(value.surface, value.property), new Object[] {value.value, null});
         }
         // A shipped Look sets its preset's Depth and Shine too (ADR 0033), in the same step.
-        com.termux.app.look.TerlLookSource.Look preset = mStore.preset(lookId);
+        com.termux.app.look.TrmxLookSource.Look preset = mStore.preset(lookId);
         if (preset != null) {
             Object depth = com.termux.shared.termux.settings.preferences.GlassMaterial.depthForBend(preset.bendDp);
             Object depthNow = read(Setting.DEPTH);
@@ -985,7 +985,7 @@ public final class EditSession {
         for (Map.Entry<Setting, Object[]> move : moves.entrySet()) {
             claim(move.getKey(), move.getValue()[1]);
         }
-        TerlLookStore.Pick pick;
+        TrmxLookStore.Pick pick;
         mWriting = true;
         try {
             pick = mStore.pick(lookId, true);
@@ -1207,22 +1207,22 @@ public final class EditSession {
      * between is the outside's. Null when {@code saved} cannot be read.
      */
     @Nullable
-    public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
+    public static EditSession restore(@NonNull String saved, @NonNull TrmxLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper) {
         return restore(saved, store, launcher, wallpaper, null);
     }
 
-    /** As {@link #restore(String, TerlLookStore, Launcher, Wallpaper)}, with Home's settings too. */
+    /** As {@link #restore(String, TrmxLookStore, Launcher, Wallpaper)}, with Home's settings too. */
     @Nullable
-    public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
+    public static EditSession restore(@NonNull String saved, @NonNull TrmxLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper,
                                       @Nullable Home home) {
         return restore(saved, store, launcher, wallpaper, home, null);
     }
 
-    /** As {@link #restore(String, TerlLookStore, Launcher, Wallpaper, Home)}, with the control bar's settings too. */
+    /** As {@link #restore(String, TrmxLookStore, Launcher, Wallpaper, Home)}, with the control bar's settings too. */
     @Nullable
-    public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
+    public static EditSession restore(@NonNull String saved, @NonNull TrmxLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper,
                                       @Nullable Home home, @Nullable Bar bar) {
         return restore(saved, store, launcher, wallpaper, home, bar, null);
@@ -1230,7 +1230,7 @@ public final class EditSession {
 
     /** As above, with the Workspace card's {@link Keyed} settings too. */
     @Nullable
-    public static EditSession restore(@NonNull String saved, @NonNull TerlLookStore store,
+    public static EditSession restore(@NonNull String saved, @NonNull TrmxLookStore store,
                                       @Nullable Launcher launcher, @Nullable Wallpaper wallpaper,
                                       @Nullable Home home, @Nullable Bar bar, @Nullable Keyed keyed) {
         EditSession session = new EditSession(store, launcher, wallpaper, home, bar, keyed);
@@ -1457,10 +1457,10 @@ public final class EditSession {
             return com.termux.shared.termux.settings.preferences.GlassMaterial.clampEdgeWidth((Integer) value);
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.GRAIN) {
-            return Math.max(0, Math.min(com.termux.app.look.TerlBlurStops.COUNT - 1, (Integer) value));
+            return Math.max(0, Math.min(com.termux.app.look.TrmxBlurStops.COUNT - 1, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.CUSTOM_TINT) {
-            return Math.max(0, Math.min(TerlLookStore.MAX_CUSTOM_TINT, (Integer) value));
+            return Math.max(0, Math.min(TrmxLookStore.MAX_CUSTOM_TINT, (Integer) value));
         }
         if (value instanceof Integer && setting.kind == Setting.Kind.DIM) {
             return Math.max(0, Math.min(100, (Integer) value));

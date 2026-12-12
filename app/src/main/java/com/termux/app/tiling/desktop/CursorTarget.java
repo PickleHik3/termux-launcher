@@ -5,9 +5,9 @@ import androidx.annotation.NonNull;
 import java.util.Arrays;
 
 /**
- * Which window and which part of it lie under the Workspace cursor (Workspace Trackpad mode), in
+ * Which pane and which part of it lie under the Workspace cursor (Workspace Trackpad mode), in
  * the order a finger's press finds them: Floats first (the last added is drawn on top) with their
- * strip, edges and corner, then the tiles' pills and tab bars, then the gaps between windows, then
+ * strip, edges and corner, then the tiles' pills and tab bars, then the gaps between panes, then
  * the tiles. The view fills a {@link Scene} with what is on screen, in its own px, from the same
  * rules its touch uses (a Float's {@link #floatPartAt}, a tab strip's touch rectangles, the edges'
  * strips); the press and the cursor's shape both read the answer from here. Nothing is allocated
@@ -15,18 +15,18 @@ import java.util.Arrays;
  */
 final class CursorTarget {
 
-    static final long NO_WINDOW = -1L;
+    static final long NO_PANE = -1L;
 
     enum Part {
-        /** Nothing: the air round the windows, the ground between them. */
+        /** Nothing: the air round the panes, the ground between them. */
         NONE,
-        /** A window's content. */
+        /** A pane's content. */
         BODY,
-        /** A window's pill or tab bar, where its tab strip takes the press. */
+        /** A pane's pill or tab bar, where its tab strip takes the press. */
         HEADER,
-        /** A gap between side-by-side windows: dragging it resizes sideways. */
+        /** A gap between side-by-side panes: dragging it resizes sideways. */
         GAP_EW,
-        /** A gap between stacked windows: dragging it resizes up and down. */
+        /** A gap between stacked panes: dragging it resizes up and down. */
         GAP_NS,
         /** A Float's name strip or edge band: dragging it moves the Float. */
         FLOAT_EDGE,
@@ -36,7 +36,7 @@ final class CursorTarget {
 
     /** What is on screen, reused between look-ups. */
     static final class Scene {
-        int windows;
+        int panes;
         long[] ids = new long[8];
         float[] lefts = new float[8];
         float[] tops = new float[8];
@@ -48,7 +48,7 @@ final class CursorTarget {
         int headers;
         long[] headerIds = new long[8];
         float[] headerRects = new float[32];
-        /** Each header rectangle's window's top-left corner, for the window-local answer. */
+        /** Each header rectangle's pane's top-left corner, for the pane-local answer. */
         float[] headerOrigins = new float[16];
         int gaps;
         float[] gapRects = new float[16];
@@ -61,16 +61,16 @@ final class CursorTarget {
         float floatCornerPx;
 
         void clear() {
-            windows = 0;
+            panes = 0;
             floats = 0;
             headers = 0;
             gaps = 0;
         }
 
         /** A tile at {@code l, t, r, b}. */
-        void addWindow(long id, float l, float t, float r, float b) {
-            if (windows == ids.length) growWindows();
-            int i = windows++;
+        void addPane(long id, float l, float t, float r, float b) {
+            if (panes == ids.length) growPanes();
+            int i = panes++;
             ids[i] = id;
             lefts[i] = l;
             tops[i] = t;
@@ -89,7 +89,7 @@ final class CursorTarget {
             put(floatRects, i, l, t, r, b);
         }
 
-        /** Where window {@code id}'s tab strip takes a press, its frame's top-left at ({@code ox}, {@code oy}). */
+        /** Where pane {@code id}'s tab strip takes a press, its frame's top-left at ({@code ox}, {@code oy}). */
         void addHeader(long id, float l, float t, float r, float b, float ox, float oy) {
             if (headers == headerIds.length) {
                 headerIds = Arrays.copyOf(headerIds, headers * 2);
@@ -103,7 +103,7 @@ final class CursorTarget {
             headerOrigins[i * 2 + 1] = oy;
         }
 
-        /** A gap's strip; {@code sideways} for a gap between side-by-side windows. */
+        /** A gap's strip; {@code sideways} for a gap between side-by-side panes. */
         void addGap(float l, float t, float r, float b, boolean sideways) {
             if (gaps == gapSideways.length) {
                 gapRects = Arrays.copyOf(gapRects, gapRects.length * 2);
@@ -121,7 +121,7 @@ final class CursorTarget {
             rects[i * 4 + 3] = b;
         }
 
-        private void growWindows() {
+        private void growPanes() {
             int n = ids.length * 2;
             ids = Arrays.copyOf(ids, n);
             lefts = Arrays.copyOf(lefts, n);
@@ -133,14 +133,14 @@ final class CursorTarget {
 
     /** The answer, reused. */
     static final class Result {
-        long windowId = NO_WINDOW;
+        long paneId = NO_PANE;
         @NonNull Part part = Part.NONE;
-        /** The cursor in the window's own px (from its frame's top-left; a Float's body from its content's). */
+        /** The cursor in the pane's own px (from its frame's top-left; a Float's body from its content's). */
         float localX;
         float localY;
 
         void set(long id, @NonNull Part p, float x, float y) {
-            windowId = id;
+            paneId = id;
             part = p;
             localX = x;
             localY = y;
@@ -149,7 +149,7 @@ final class CursorTarget {
 
     private CursorTarget() {}
 
-    /** Whether a press on {@code part} lands on the Workspace's chrome rather than a window's content. */
+    /** Whether a press on {@code part} lands on the Workspace's chrome rather than a pane's content. */
     static boolean isChrome(@NonNull Part part) {
         return part != Part.BODY;
     }
@@ -180,17 +180,17 @@ final class CursorTarget {
         float[] g = scene.gapRects;
         for (int i = 0; i < scene.gaps; i++) {
             if (inside(x, y, g[i * 4], g[i * 4 + 1], g[i * 4 + 2], g[i * 4 + 3])) {
-                out.set(NO_WINDOW, scene.gapSideways[i] ? Part.GAP_EW : Part.GAP_NS, 0f, 0f);
+                out.set(NO_PANE, scene.gapSideways[i] ? Part.GAP_EW : Part.GAP_NS, 0f, 0f);
                 return;
             }
         }
-        for (int i = 0; i < scene.windows; i++) {
+        for (int i = 0; i < scene.panes; i++) {
             if (inside(x, y, scene.lefts[i], scene.tops[i], scene.rights[i], scene.bottoms[i])) {
                 out.set(scene.ids[i], Part.BODY, x - scene.lefts[i], y - scene.tops[i]);
                 return;
             }
         }
-        out.set(NO_WINDOW, Part.NONE, 0f, 0f);
+        out.set(NO_PANE, Part.NONE, 0f, 0f);
     }
 
     /**

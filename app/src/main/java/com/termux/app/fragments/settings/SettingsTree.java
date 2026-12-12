@@ -127,9 +127,9 @@ public final class SettingsTree {
         // Home › Gestures links the lock's page: it holds the method picker.
         page(home, PAGES + "LauncherLockPreferencesFragment", R.string.settings_apps_sub_lock_title,
             R.xml.launcher_lock_preferences);
-        // Terl's Gestures group opens Home's gesture rows as a page of their own (no XML of its
-        // own: it shows those rows of Home's; Terl's search finds them there, see TerlSettingsIndex).
-        page(home, PAGES + "HomeGesturesPreferencesFragment", R.string.terl_settings_home_gestures_title, 0);
+        // Trmx's Gestures group opens Home's gesture rows as a page of their own (no XML of its
+        // own: it shows those rows of Home's; Trmx's search finds them there, see TrmxSettingsIndex).
+        page(home, PAGES + "HomeGesturesPreferencesFragment", R.string.trmx_settings_home_gestures_title, 0);
 
         String dock = PAGES + "LauncherPreferencesFragment";
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);

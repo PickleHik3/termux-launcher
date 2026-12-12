@@ -27,15 +27,15 @@ public final class LinuxWindowReturn {
 
     /** A saved Linux window waiting for its app. */
     public static final class Saved {
-        /** The tiling window's id. */
-        public final long windowId;
+        /** The pane's id. */
+        public final long paneId;
         /** The app id it was saved with. */
         @NonNull public final String appId;
         /** The host's window id it showed, or {@link #NO_LINUX_ID}. */
         public final long linuxId;
 
-        public Saved(long windowId, @Nullable String appId, long linuxId) {
-            this.windowId = windowId;
+        public Saved(long paneId, @Nullable String appId, long linuxId) {
+            this.paneId = paneId;
             this.appId = appId == null ? "" : appId;
             this.linuxId = linuxId;
         }
@@ -78,7 +78,7 @@ public final class LinuxWindowReturn {
     @NonNull
     public static Result match(@NonNull List<Saved> saved, @NonNull List<Running> running) {
         List<Saved> waiting = new ArrayList<>(saved);
-        waiting.sort((a, b) -> Long.compare(a.windowId, b.windowId));
+        waiting.sort((a, b) -> Long.compare(a.paneId, b.paneId));
         Map<Long, Long> returned = new LinkedHashMap<>();
         Map<Long, Running> left = new LinkedHashMap<>();
         for (Running window : running) if (!left.containsKey(window.linuxId)) left.put(window.linuxId, window);
@@ -89,7 +89,7 @@ public final class LinuxWindowReturn {
             if (candidate.linuxId == NO_LINUX_ID) continue;
             Running window = byId.get(candidate.linuxId);
             if (window == null || !sameApp(candidate, window)) continue;
-            returned.put(window.linuxId, candidate.windowId);
+            returned.put(window.linuxId, candidate.paneId);
             left.remove(window.linuxId);
             byId.remove(window.linuxId);
             waiting.remove(i--);
@@ -111,10 +111,10 @@ public final class LinuxWindowReturn {
                 continue;
             }
             waiting.remove(taken);
-            returned.put(window.linuxId, taken.windowId);
+            returned.put(window.linuxId, taken.paneId);
         }
         List<Long> gone = new ArrayList<>();
-        for (Saved candidate : waiting) gone.add(candidate.windowId);
+        for (Saved candidate : waiting) gone.add(candidate.paneId);
         // Keep the replay order for what returned, whichever pass matched it.
         Map<Long, Long> ordered = new LinkedHashMap<>();
         for (Running window : running) {

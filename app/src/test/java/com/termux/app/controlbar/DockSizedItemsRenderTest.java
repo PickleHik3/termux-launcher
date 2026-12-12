@@ -210,7 +210,7 @@ public class DockSizedItemsRenderTest {
         com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
     }
 
-    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the window. */
+    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the pane. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void theCoverIsLetGo() {
         feedMedia(true);
@@ -462,7 +462,7 @@ public class DockSizedItemsRenderTest {
     @Test public void picturesOfTheClock() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         java.util.List<String> faces = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
-            .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
+            .TERMUX_APP.TRMX_DOCK_CLOCK_FACES;
         int pad = 16;
         int columnWidth = WIDTH * 5 / 8 + pad;
         int rowHeight = 3 * 48 * 2 + 40;

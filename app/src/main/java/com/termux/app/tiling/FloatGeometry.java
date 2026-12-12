@@ -11,12 +11,12 @@ import java.util.Locale;
 
 /**
  * Where a Float stands and how big it is (#421; spec "Layouts"): a {@link Box} in dp, measured
- * from the top-left of its place's {@link Room}, the area the place gives its windows less the
+ * from the top-left of its place's {@link Room}, the area the place gives its panes less the
  * bands a Float keeps clear of (Android's bars, the cutout, the air the border hold uses; the
  * control bar's room is never part of the area). A Float stands wholly in its room, at least
  * {@link #MIN_WIDTH_DP} by {@link #MIN_HEIGHT_DP} unless the room itself is smaller.
  *
- * <p>The box is the window's saved state ({@link TilingStack#setFloatBox}); the room is the
+ * <p>The box is the pane's saved state ({@link TilingStack#setFloatBox}); the room is the
  * screen's now, so a box is clamped into it each time it is shown and a turned phone never
  * loses a Float off the side.
  *

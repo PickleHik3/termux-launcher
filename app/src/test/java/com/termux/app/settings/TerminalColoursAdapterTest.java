@@ -67,7 +67,7 @@ public class TerminalColoursAdapterTest {
     }
 
     @Test
-    public void aTerlConfLineChoosesTheScheme() {
+    public void aTrmxConfLineChoosesTheScheme() {
         SettingsFile.Applied applied = SettingsFile.apply("terminal.colours = nord\n", mRegistry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("nord", mRegistry.get(TerminalColoursAdapter.ID));

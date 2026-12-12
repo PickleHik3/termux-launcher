@@ -49,3 +49,14 @@ unknown id always has. The root lane's other actions (restart, app stop and free
 
 The numbered actions (`workspace.go.N`, `pane.go.N`, `pane.send.N`) run from 1 to 15, up from 10:
 the Dock's number buttons carry any of them. The default chords still reach 1 to 10.
+
+## Amended 2026-12-12: the code says the three words
+
+The developer asked that the code stop saying bay, so agents meet the words users meet. A bay is
+a window in the code too (`Bays` became `Windows`, `BayPlacement` `WindowPlacement`), and what the
+code called a window is a pane (`TilingWindow` became `TilingPane`, `WindowKind` `PaneKind`,
+`WindowSpec` `PaneSpec`, and the pane's other types, members and locals with them). Linux, Display,
+Android and Classic windows keep their names. Nothing the app stores changed: saved JSON and
+preference keys, action ids and enum names that are stored. One string did: the Workspace card's
+first tab, which styles the panes, says Pane, not Window. Point 3's
+"bay stays a code word" no longer holds.

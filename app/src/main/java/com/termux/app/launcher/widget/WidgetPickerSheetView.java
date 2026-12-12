@@ -87,7 +87,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
 
     /**
      * The sheets' glass the picker wears (EditSurfaceLook), asked again each time it opens so a
-     * glass the host only has later (Terl starting after the pane) is worn; null keeps the solid fill.
+     * glass the host only has later (Trmx starting after the pane) is worn; null keeps the solid fill.
      */
     public void setSheetGlass(@Nullable com.termux.app.surfaces.EditSurfaceLook.Glass glass) {
         if (glass == sheetGlass) return;

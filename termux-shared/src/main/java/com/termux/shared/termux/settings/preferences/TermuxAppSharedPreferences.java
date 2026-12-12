@@ -847,250 +847,243 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.KEY_STATUS_BAR_HORIZONTAL_INSET, clampSurfaceHorizontalInset(value));
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_DESKTOP}. */
-    public boolean isTerlDesktopEnabled() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DESKTOP);
-    }
-
     /**
-     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WORKSPACES_PLACE}: the stored word,
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WORKSPACES_PLACE}: the stored word,
      * {@code below} for anything unknown.
      */
     @NonNull
-    public String getTerlWorkspacesPlace() {
+    public String getTrmxWorkspacesPlace() {
         String stored = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE, null, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE.equals(stored)
-            ? TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE
-            : TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WORKSPACES_PLACE, null, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE.equals(stored)
+            ? TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE
+            : TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW;
     }
 
-    /** The Dock clock's face key, one of {@code TERL_DOCK_CLOCK_FACES}; the default for anything else. */
+    /** The Dock clock's face key, one of {@code TRMX_DOCK_CLOCK_FACES}; the default for anything else. */
     @NonNull
-    public String getTerlDockClockFace() {
+    public String getTrmxDockClockFace() {
         String stored = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_CLOCK_FACE, null, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_DOCK_CLOCK_FACES.contains(stored) ? stored
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, null, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_CLOCK_FACES.contains(stored) ? stored
+            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE;
     }
 
-    public void setTerlDockClockFace(@NonNull String face) {
+    public void setTrmxDockClockFace(@NonNull String face) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_CLOCK_FACE,
-            TermuxPreferenceConstants.TERMUX_APP.TERL_DOCK_CLOCK_FACES.contains(face) ? face
-                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE,
+            TermuxPreferenceConstants.TERMUX_APP.TRMX_DOCK_CLOCK_FACES.contains(face) ? face
+                : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE, false);
     }
 
     /** Writes where the Workspaces stand: {@code beside}, else {@code below}. */
-    public void setTerlWorkspacesPlace(@NonNull String place) {
+    public void setTrmxWorkspacesPlace(@NonNull String place) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WORKSPACES_PLACE,
-            TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE.equals(place)
-                ? TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE
-                : TermuxPreferenceConstants.TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WORKSPACES_PLACE,
+            TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE.equals(place)
+                ? TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE
+                : TermuxPreferenceConstants.TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW, false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_EXTRA_KEYS}. */
-    public boolean isTerlExtraKeysRowShown() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_EXTRA_KEYS}. */
+    public boolean isTrmxExtraKeysRowShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_EXTRA_KEYS);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_EXTRA_KEYS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_EXTRA_KEYS);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_DRAWER_TOOL}. */
-    public boolean isTerlDrawerToolShown() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DRAWER_TOOL}. */
+    public boolean isTrmxDrawerToolShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DRAWER_TOOL);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DRAWER_TOOL);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_RAIL_SIDE}. */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_RAIL_SIDE}. */
     @NonNull
-    public String getTerlBarRailSide() {
+    public String getTrmxBarRailSide() {
         String side = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_RAIL_SIDE, true);
-        return side == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_RAIL_SIDE : side;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIDE, true);
+        return side == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_RAIL_SIDE : side;
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_READING}. */
-    public boolean isTerlBarReadingShown() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING}. */
+    public boolean isTrmxBarReadingShown() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_READING_KIND}. */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_KIND}. */
     @NonNull
-    public String getTerlBarReadingKind() {
+    public String getTrmxBarReadingKind() {
         String kind = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_KIND,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_KIND, true);
-        return kind == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_KIND : kind;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_KIND,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_KIND, true);
+        return kind == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_KIND : kind;
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_READING_DETAIL}: glyphs or values. */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_READING_DETAIL}: glyphs or values. */
     @NonNull
-    public String getTerlBarReadingDetail() {
+    public String getTrmxBarReadingDetail() {
         String detail = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES.equals(detail)
-            ? detail : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES.equals(detail)
+            ? detail : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS;
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
-    public int getTerlBarAppsPerPage() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_APPS_PER_PAGE}: 0 is as many as fit. */
+    public int getTrmxBarAppsPerPage() {
         int apps = SharedPreferenceUtils.getInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
-            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps));
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APPS_PER_PAGE,
+            Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, apps));
     }
 
-    /** Writes {@link #getTerlBarAppsPerPage}. */
-    public void setTerlBarAppsPerPage(int apps) {
+    /** Writes {@link #getTrmxBarAppsPerPage}. */
+    public void setTrmxBarAppsPerPage(int apps) {
         SharedPreferenceUtils.setInt(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE,
-                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, apps)), false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_BAR_APPS_PER_PAGE,
+                Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, apps)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_STATUS_STYLE}: calm or expressive. */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_STATUS_STYLE}: calm or expressive. */
     @NonNull
-    public String getTerlBarStatusStyle() {
+    public String getTrmxBarStatusStyle() {
         String style = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_STYLE, true);
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE.equals(style)
-            ? style : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE, true);
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE.equals(style)
+            ? style : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM;
     }
 
-    /** Writes {@link #getTerlBarStatusStyle}. */
-    public void setTerlBarStatusStyle(@NonNull String style) {
+    /** Writes {@link #getTrmxBarStatusStyle}. */
+    public void setTrmxBarStatusStyle(@NonNull String style) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE, style, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE, style, false);
     }
 
     /**
      * Whether the dock's status shows the reading kept under {@code key}, one of the
-     * {@code KEY_TERL_BAR_SHOW_*} keys; on by default.
+     * {@code KEY_TRMX_BAR_SHOW_*} keys; on by default.
      */
-    public boolean isTerlBarReadingOn(@NonNull String key) {
+    public boolean isTrmxBarReadingOn(@NonNull String key) {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, key,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_SHOW_READING);
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_SHOW_READING);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_DOCK_SWIPE_NAVIGATES}. */
-    public boolean isTerlDockSwipeNavigates() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_DOCK_SWIPE_NAVIGATES}. */
+    public boolean isTrmxDockSwipeNavigates() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES);
     }
 
-    /** Writes {@link #isTerlBarReadingOn}. */
-    public void setTerlBarReadingOn(@NonNull String key, boolean on) {
+    /** Writes {@link #isTrmxBarReadingOn}. */
+    public void setTrmxBarReadingOn(@NonNull String key, boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, key, on, false);
     }
 
-    /** Writes {@link #getTerlBarReadingDetail}. */
-    public void setTerlBarReadingDetail(@NonNull String detail) {
+    /** Writes {@link #getTrmxBarReadingDetail}. */
+    public void setTrmxBarReadingDetail(@NonNull String detail) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_DETAIL, detail, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL, detail, false);
     }
 
     /**
      * The one Margin in dp (#499): the gap between windows and the control bar's air at the
      * screen's edges. Kept under the windows' Gap key, so an install keeps its Gap. See
-     * {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_GAP}.
+     * {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_GAP}.
      */
-    public int getTerlMarginDp() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v));
+    public int getTrmxMarginDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP, v));
     }
 
-    /** Writes the one Margin, clamped ({@link #getTerlMarginDp}). */
-    public void setTerlMarginDp(int v) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP, v)), false);
+    /** Writes the one Margin, clamped ({@link #getTrmxMarginDp}). */
+    public void setTrmxMarginDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP, v)), false);
     }
 
-    /** The gap between windows in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TILE_GAP}). */
-    public int getTerlWindowsTileGapDp() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v));
+    /** The gap between windows in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_TILE_GAP}). */
+    public int getTrmxWindowsTileGapDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP, v));
     }
 
-    public void setTerlWindowsTileGapDp(int v) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, v)), false);
+    public void setTrmxWindowsTileGapDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP, v)), false);
     }
 
-    /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_CORNERS}). */
-    public int getTerlWindowsCornersDp() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v));
+    /** The windows' own corner radius in dp, clamped ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_CORNERS}). */
+    public int getTrmxWindowsCornersDp() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, v));
     }
 
-    public void setTerlWindowsCornersDp(int v) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, v)), false);
+    public void setTrmxWindowsCornersDp(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, v)), false);
     }
 
-    /** Whether the titlebar sits at the windows' bottom edge ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_TITLE_BAR}). */
-    public boolean isTerlWindowsTitleBarAtBottom() {
-        return TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(
-            SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
-                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, true));
+    /** Whether the titlebar sits at the windows' bottom edge ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_TITLE_BAR}). */
+    public boolean isTrmxWindowsTitleBarAtBottom() {
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM.equals(
+            SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
+                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, true));
     }
 
     /** Writes the titlebar's side: {@code bottom}, else {@code top}. */
-    public void setTerlWindowsTitleBar(@NonNull String side) {
+    public void setTrmxWindowsTitleBar(@NonNull String side) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
-            TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
-                ? TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM
-                : TermuxPreferenceConstants.TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
+            TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
+                ? TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM
+                : TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_UNFOCUSED_DIM}. */
-    public int getTerlWindowsUnfocusedDim() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, v));
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_UNFOCUSED_DIM}. */
+    public int getTrmxWindowsUnfocusedDim() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, v));
     }
 
-    public void setTerlWindowsUnfocusedDim(int v) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, v)), false);
+    public void setTrmxWindowsUnfocusedDim(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, v)), false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_LINUX_OPACITY}. */
-    public int getTerlLinuxOpacity() {
-        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_LINUX_OPACITY,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_LINUX_OPACITY);
-        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v));
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_LINUX_OPACITY}. */
+    public int getTrmxLinuxOpacity() {
+        int v = SharedPreferenceUtils.getInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_LINUX_OPACITY,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_LINUX_OPACITY);
+        return Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_LINUX_OPACITY, v));
     }
 
-    public void setTerlLinuxOpacity(int v) {
-        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_LINUX_OPACITY,
-            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_LINUX_OPACITY, v)), false);
+    public void setTrmxLinuxOpacity(int v) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_LINUX_OPACITY,
+            Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_LINUX_OPACITY, v)), false);
     }
 
     /**
-     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_FOLD_TABS}. An install whose
+     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FOLD_TABS}. An install whose
      * old {@code terl_windows_keyboard} held {@code stay} reads as off, and the answer is written
      * once; anything else reads as on.
      */
-    public boolean isTerlWindowsFoldTabs() {
+    public boolean isTrmxWindowsFoldTabs() {
         migrateLegacyFoldTabs(mSharedPreferences);
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
-            TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS);
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
+            TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS);
     }
 
     /**
@@ -1099,184 +1092,184 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     // TODO(2.1): remove once users have migrated from pre.6
     public static void migrateLegacyFoldTabs(@Nullable SharedPreferences prefs) {
-        if (prefs == null || prefs.contains(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS)) return;
+        if (prefs == null || prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS)) return;
         String legacy;
         try {
-            legacy = prefs.getString(TERMUX_APP.KEY_TERL_WINDOWS_KEYBOARD_LEGACY, null);
+            legacy = prefs.getString(TERMUX_APP.KEY_TRMX_WINDOWS_KEYBOARD_LEGACY, null);
         } catch (ClassCastException e) {
             return;
         }
-        if (TERMUX_APP.TERL_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
-            prefs.edit().putBoolean(TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS, false).apply();
+        if (TERMUX_APP.TRMX_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
+            prefs.edit().putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, false).apply();
         }
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM}. */
-    public boolean isTerlWindowsRimShown() {
-        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM);
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_RIM}. */
+    public boolean isTrmxWindowsRimShown() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_RIM,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_WINDOWS_RIM_COLOUR}. */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_RIM_COLOUR}. */
     @NonNull
-    public String getTerlWindowsRimColour() {
-        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR, true);
-        return v == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM_COLOUR : v;
+    public String getTrmxWindowsRimColour() {
+        String v = SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM_COLOUR, true);
+        return v == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM_COLOUR : v;
     }
 
-    /** Writes the focused window's rim colour name ({@link #getTerlWindowsRimColour}). */
-    public void setTerlWindowsRimColour(@NonNull String name) {
+    /** Writes the focused window's rim colour name ({@link #getTrmxWindowsRimColour}). */
+    public void setTrmxWindowsRimColour(@NonNull String name) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR, name, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR, name, false);
     }
 
-    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_AI_PAGE}. */
-    public boolean isTerlAiPageEnabled() {
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_AI_PAGE}. */
+    public boolean isTrmxAiPageEnabled() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_AI_PAGE);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_AI_PAGE);
     }
 
-    /** Writes the AI page switch ({@link #isTerlAiPageEnabled}). */
-    public void setTerlAiPageEnabled(boolean on) {
+    /** Writes the AI page switch ({@link #isTrmxAiPageEnabled}). */
+    public void setTrmxAiPageEnabled(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE, on, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE, on, false);
     }
 
-    /** Whether the AI page's one-time tip was shown ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_AI_PAGE_NUDGED}). */
-    public boolean isTerlAiPageNudged() {
+    /** Whether the AI page's one-time tip was shown ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_AI_PAGE_NUDGED}). */
+    public boolean isTrmxAiPageNudged() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE_NUDGED, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED, false);
     }
 
-    public void setTerlAiPageNudged() {
+    public void setTrmxAiPageNudged() {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_AI_PAGE_NUDGED, true, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_AI_PAGE_NUDGED, true, false);
     }
 
-    /** Writes the control bar's Drawer item ({@link #isTerlDrawerToolShown}). */
-    public void setTerlDrawerToolShown(boolean on) {
+    /** Writes the control bar's Drawer item ({@link #isTrmxDrawerToolShown}). */
+    public void setTrmxDrawerToolShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DRAWER_TOOL, on, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DRAWER_TOOL, on, false);
     }
 
-    /** Writes the extra-keys row's switch under Terl ({@link #isTerlExtraKeysRowShown}). */
-    public void setTerlExtraKeysRowShown(boolean on) {
+    /** Writes the extra-keys row's switch under Trmx ({@link #isTrmxExtraKeysRowShown}). */
+    public void setTrmxExtraKeysRowShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_EXTRA_KEYS, on, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_EXTRA_KEYS, on, false);
     }
 
-    /** Writes the focused window's rim switch ({@link #isTerlWindowsRimShown}). */
-    public void setTerlWindowsRimShown(boolean on) {
+    /** Writes the focused window's rim switch ({@link #isTrmxWindowsRimShown}). */
+    public void setTrmxWindowsRimShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_RIM, on, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_RIM, on, false);
     }
 
     /**
-     * The stored status place ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_BAR_STATUS_PLACE}),
-     * or null when this install never chose one (it then follows {@link #isTerlBarReadingShown}).
+     * The stored status place ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_BAR_STATUS_PLACE}),
+     * or null when this install never chose one (it then follows {@link #isTrmxBarReadingShown}).
      */
     @Nullable
-    public String getTerlBarStatusPlaceStored() {
+    public String getTrmxBarStatusPlaceStored() {
         if (mSharedPreferences == null
-            || !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE))
+            || !mSharedPreferences.contains(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE))
             return null;
         return SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE, false);
     }
 
     /**
      * Where status stands: the stored place, anything unknown read as the dock. An install that
-     * never chose one keeps what its Reading switch said ({@link #isTerlBarReadingShown}: off is
+     * never chose one keeps what its Reading switch said ({@link #isTrmxBarReadingShown}: off is
      * hidden, on the top), and that place is written down on this first read, so the settings
      * registry ({@code launcherctl config get bar.status_place}) reads the place the screen shows.
      */
     @NonNull
-    public String getTerlBarStatusPlace() {
-        String stored = getTerlBarStatusPlaceStored();
+    public String getTrmxBarStatusPlace() {
+        String stored = getTrmxBarStatusPlaceStored();
         if (stored != null) {
             String place = stored.trim().toLowerCase(java.util.Locale.ROOT);
-            return TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_TOP.equals(place)
-                || TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)
-                ? place : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_DOCK;
+            return TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_TOP.equals(place)
+                || TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_HIDDEN.equals(place)
+                ? place : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_DOCK;
         }
-        String place = isTerlBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_TOP
-            : TermuxPreferenceConstants.TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
+        String place = isTrmxBarReadingShown() ? TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_TOP
+            : TermuxPreferenceConstants.TERMUX_APP.TRMX_BAR_STATUS_HIDDEN;
         if (mSharedPreferences != null) {
             mSharedPreferences.edit()
-                .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, place).apply();
+                .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, place).apply();
         }
         return place;
     }
 
     /** The last place status was shown before Hidden, or null when none was kept. */
     @Nullable
-    public String getTerlBarStatusLast() {
+    public String getTrmxBarStatusLast() {
         return SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, null, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST, null, false);
     }
 
     /** Writes the status place and the last place shown, together. */
-    public void setTerlBarStatusPlace(@NonNull String place, @NonNull String lastShown) {
+    public void setTrmxBarStatusPlace(@NonNull String place, @NonNull String lastShown) {
         if (mSharedPreferences == null) return;
         mSharedPreferences.edit()
-            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, place)
-            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, lastShown)
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, place)
+            .putString(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST, lastShown)
             .apply();
     }
 
-    /** Writes the reading slot's switch ({@link #isTerlBarReadingShown}). */
-    public void setTerlBarReadingShown(boolean on) {
+    /** Writes the reading slot's switch ({@link #isTrmxBarReadingShown}). */
+    public void setTrmxBarReadingShown(boolean on) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING, on, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING, on, false);
     }
 
-    /** The retired A–Z edge, for the one-time migration only ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TERL_HOME_AZ_EDGE}). */
+    /** The retired A–Z edge, for the one-time migration only ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_HOME_AZ_EDGE}). */
     @NonNull
-    public String getTerlHomeAzEdge() {
+    public String getTrmxHomeAzEdge() {
         String edge = SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_HOME_AZ_EDGE,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_HOME_AZ_EDGE, true);
-        return edge == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_HOME_AZ_EDGE : edge;
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_HOME_AZ_EDGE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_HOME_AZ_EDGE, true);
+        return edge == null ? TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_HOME_AZ_EDGE : edge;
     }
 
-    /** Writes the rail's side ({@link #getTerlBarRailSide}). */
-    public void setTerlBarRailSide(@NonNull String side) {
+    /** Writes the rail's side ({@link #getTrmxBarRailSide}). */
+    public void setTrmxBarRailSide(@NonNull String side) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE, side, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, side, false);
     }
 
     /** The control bar's tools stored under {@code key}, or null when none is stored. */
     @Nullable
-    public String getTerlBarTools(@NonNull String key) {
+    public String getTrmxBarTools(@NonNull String key) {
         return SharedPreferenceUtils.getString(mSharedPreferences, key, null, true);
     }
 
     /** Stores the control bar's tools under {@code key}; null clears them to the bar's own list. */
-    public void setTerlBarTools(@NonNull String key, @Nullable String tools) {
+    public void setTrmxBarTools(@NonNull String key, @Nullable String tools) {
         SharedPreferenceUtils.setString(mSharedPreferences, key, tools, false);
     }
 
-    /** The first-run hints done or dismissed, as stored; null when none ({@code KEY_TERL_TIPS_DONE}). */
+    /** The first-run hints done or dismissed, as stored; null when none ({@code KEY_TRMX_TIPS_DONE}). */
     @Nullable
-    public String getTerlTipsDone() {
+    public String getTrmxTipsDone() {
         return SharedPreferenceUtils.getString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_TIPS_DONE, null, true);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_TIPS_DONE, null, true);
     }
 
     /** Stores the first-run hints done; null or empty brings them all back. */
-    public void setTerlTipsDone(@Nullable String done) {
+    public void setTrmxTipsDone(@Nullable String done) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_TIPS_DONE,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_TIPS_DONE,
             done == null || done.isEmpty() ? null : done, false);
     }
 
-    /** Remembers the reading the slot shows ({@link #getTerlBarReadingKind}). */
-    public void setTerlBarReadingKind(@NonNull String kind) {
+    /** Remembers the reading the slot shows ({@link #getTrmxBarReadingKind}). */
+    public void setTrmxBarReadingKind(@NonNull String kind) {
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_READING_KIND, kind, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_READING_KIND, kind, false);
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_LAZY_MODE}. */
@@ -1344,7 +1337,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /**
      * The Live blur switch as the user set it; null while they never did, so the app's default
-     * stands (under Terl, on with more than 6 GiB of RAM: {@code LiveBlurPolicy.switchOn}).
+     * stands (under Trmx, on with more than 6 GiB of RAM: {@code LiveBlurPolicy.switchOn}).
      */
     @Nullable
     public Boolean getLiveBlurStored() {

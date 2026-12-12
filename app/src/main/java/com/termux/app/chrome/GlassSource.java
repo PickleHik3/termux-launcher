@@ -84,7 +84,7 @@ public final class GlassSource {
      * @param storedShader     the shader over it
      * @param storedRect       the screen rect it was captured for; held by reference, not copied
      * @param storedParallaxPx  the wallpaper's live offset under it
-     * @param storedParallaxYPx the offset's y, Terl's stack pan ({@link WallpaperParallax#offsetYPx})
+     * @param storedParallaxYPx the offset's y, Trmx's stack pan ({@link WallpaperParallax#offsetYPx})
      */
     public int select(boolean liveShown, @Nullable LiveSceneFrame.Frame scene,
                       @Nullable Bitmap stored, @Nullable BitmapShader storedShader,

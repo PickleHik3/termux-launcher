@@ -120,10 +120,10 @@ public class TermuxApplication extends Application {
             surfacePreferences.pinDrawerViewType(freshInstall);
             // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // The rim's switch and colour become one colour (the rim is always drawn), once.
             if (surfacePreferences.getSharedPreferences() != null)
-                com.termux.app.tiling.desktop.WindowRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
+                com.termux.app.tiling.desktop.PaneRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
             // An install from before the wall rework takes Start in from its usage mode, once.
             android.content.SharedPreferences nudgeStore = surfacePreferences.getSharedPreferences();
             wallMigrationStoredBefore = nudgeStore != null && nudgeStore.contains(
@@ -160,8 +160,11 @@ public class TermuxApplication extends Application {
             // A build with a higher appearance reset number puts everything the Appearance editor
             // owns back to a new install's, once; the look steps below then run as on a new
             // install. After the wall and page steps, which it keeps; never throws.
+            // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
+            // steps below then run as on a new install. After the wall's pages, which it reads.
+            final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
-                context, surfacePreferences, freshInstall) || freshInstall;
+                context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass
             // controls' start-up work reads and writes looks through it.
             com.termux.app.wall.WallPagesStore wallStore =
@@ -170,12 +173,11 @@ public class TermuxApplication extends Application {
             for (com.termux.app.wall.WallPages.Page page : wallStore.current().allPages())
                 lookPageIds.add(page.id);
             surfacePreferences.migrateLookGrid(lookPageIds, lookFresh);
-            // Terl's Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
-            // grid hold the glass's numbers; an install that never ran Terl is left as it is.
-            com.termux.app.look.StoredTerlLookStore.adoptLooks(
+            // The Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
+            // grid hold the glass's numbers.
+            com.termux.app.look.StoredTrmxLookStore.adoptLooks(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
-                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh,
-                surfacePreferences.isTerlDesktopEnabled());
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(surfacePreferences), lookFresh);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
@@ -223,8 +225,8 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
-        // terl.conf: one watch, and a check for a file changed while Terl was off.
-        com.termux.app.settings.TerlConfWatcher.start(context,
+        // terl.conf: one watch, and a check for a file changed while Trmx was off.
+        com.termux.app.settings.TrmxConfWatcher.start(context,
             () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);
@@ -299,7 +301,6 @@ public class TermuxApplication extends Application {
         TerminalContrastLevel level =
             com.termux.app.chrome.LegibilityLevel.terminalContrast(preferences);
         Configuration effectiveConfig = withPinnedNightMode(newConfig);
-        boolean terl = preferences.isTerlDesktopEnabled();
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
             // In the app-only picture's colours while the launcher wears them (ADR 0011).
@@ -308,9 +309,8 @@ public class TermuxApplication extends Application {
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
-            // Terl's windows wear pale ink in the dark theme, as the activity's own build has them.
-            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
-                terl);
+            // The panes wear pale ink in the dark theme, as the activity's own build has them.
+            return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
                 palettes.active())));

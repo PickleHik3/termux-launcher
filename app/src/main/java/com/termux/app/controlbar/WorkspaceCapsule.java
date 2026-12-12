@@ -19,25 +19,25 @@ public final class WorkspaceCapsule {
     /** The most window pips the Workspace in front shows; the rest are counted as "+n". */
     public static final int MOST_PIPS = 4;
 
-    /** How many pips show for {@code windows} windows. */
-    public static int shownPips(int windows) {
-        return Math.max(0, Math.min(MOST_PIPS, windows));
+    /** How many pips show for {@code panes} windows. */
+    public static int shownPips(int panes) {
+        return Math.max(0, Math.min(MOST_PIPS, panes));
     }
 
     /** How many windows the "+n" counts: those past the pips shown; 0 for none. */
-    public static int hiddenPips(int windows) {
-        return Math.max(0, windows - MOST_PIPS);
+    public static int hiddenPips(int panes) {
+        return Math.max(0, panes - MOST_PIPS);
     }
 
     /**
-     * The first window whose pip shows, of {@code windows} with window {@code lit} focused (-1
+     * The first window whose pip shows, of {@code panes} with window {@code lit} focused (-1
      * for none): the pips run from the first window and slide only as far as needed to keep the
      * focused one's pip in view.
      */
-    public static int firstPip(int windows, int lit) {
-        int shown = shownPips(windows);
+    public static int firstPip(int panes, int lit) {
+        int shown = shownPips(panes);
         if (shown <= 0 || lit < shown) return 0;
-        return Math.min(windows - shown, lit - shown + 1);
+        return Math.min(panes - shown, lit - shown + 1);
     }
 
     /** Where the capsule's parts stand, from its start along its line. */

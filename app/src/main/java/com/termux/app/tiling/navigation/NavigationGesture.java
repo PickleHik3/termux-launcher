@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 /**
  * Navigation mode's one finger (#433; spec "Moving around"): what a touch on the stack is while
  * the mode is on. A finger that moves past the slop pans the stack and settles when it lifts; one
- * that lifts where it landed is a tap; one held still on a window for the long-press time picks
- * that window up, and its lift drops it.
+ * that lifts where it landed is a tap; one held still on a pane for the long-press time picks
+ * that pane up, and its lift drops it.
  *
  * <p>Pure: the view feeds it the finger and a timer, and applies what it answers.
  */
@@ -20,7 +20,7 @@ public final class NavigationGesture {
         PENDING,
         /** Sliding the stack. */
         PANNING,
-        /** Carrying a picked-up window. */
+        /** Carrying a picked-up pane. */
         CARRYING
     }
 
@@ -30,11 +30,11 @@ public final class NavigationGesture {
         NONE,
         /** A tap where the finger landed. */
         TAP,
-        /** A pan ended: the view settles on the nearest window. */
+        /** A pan ended: the view settles on the nearest pane. */
         SETTLE,
-        /** A carried window is let go where the finger is. */
+        /** A carried pane is let go where the finger is. */
         DROP,
-        /** A carried window goes back where it was. */
+        /** A carried pane goes back where it was. */
         CANCEL
     }
 
@@ -110,16 +110,16 @@ public final class NavigationGesture {
     }
 
     /**
-     * The long-press timer ran at {@code nowMs}: a pending finger over a window
-     * ({@code onWindow}) picks it up. True when it did.
+     * The long-press timer ran at {@code nowMs}: a pending finger over a pane
+     * ({@code onPane}) picks it up. True when it did.
      */
-    public boolean longPress(long nowMs, boolean onWindow) {
-        if (mPhase != Phase.PENDING || !onWindow || nowMs < longPressAt()) return false;
+    public boolean longPress(long nowMs, boolean onPane) {
+        if (mPhase != Phase.PENDING || !onPane || nowMs < longPressAt()) return false;
         mPhase = Phase.CARRYING;
         return true;
     }
 
-    /** A finger already down at ({@code x}, {@code y}) is carrying a window: a hold on a tab picks one up this way. */
+    /** A finger already down at ({@code x}, {@code y}) is carrying a pane: a hold on a tab picks one up this way. */
     public void pickUp(float x, float y, long nowMs) {
         down(x, y, nowMs);
         mPhase = Phase.CARRYING;
@@ -138,7 +138,7 @@ public final class NavigationGesture {
         }
     }
 
-    /** The touch was taken away: a pan still settles, a carried window goes back. */
+    /** The touch was taken away: a pan still settles, a carried pane goes back. */
     @NonNull
     public Outcome cancel() {
         Phase was = mPhase;

@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 
 /**
  * The launcher keyboard opening and closing as one move (#490, board "Motion", Keyboard opens and
- * closes), pure: the keyboard rises, the dock rides on its top edge the whole way and the windows
+ * closes), pure: the keyboard rises, the dock rides on its top edge the whole way and the panes
  * above give way in the same beat. Opening takes {@link #OPEN_MS}, closing {@link #CLOSE_MS}, both
  * on the dock's own height curve ({@link PlaceMorph#CURVE}, emphasized), so the two read as one
  * family.
@@ -14,7 +14,7 @@ import androidx.annotation.NonNull;
  * reveal (0 down, 1 up) at any time comes from {@link Run}, and every reader takes its own figure
  * from that reveal here: the stack's translation, which the dock rides
  * ({@link #keyboardOffsetPx}, the same arithmetic as {@code StackScene#keyboardTranslationPx}),
- * and the room's bottom the windows read ({@link #roomBottomPx}). At reveal 1 the room is the
+ * and the room's bottom the panes read ({@link #roomBottomPx}). At reveal 1 the room is the
  * keyboard-up rest's, at 0 the keyboard-down rest's, so the move lands where the rest stands.</p>
  *
  * <p>A drag on the keyboard pill sets the reveal under the finger (the wall's keyboard swipe's
@@ -58,7 +58,7 @@ public final class KeyboardMove {
     }
 
     /**
-     * The bottom of the room the windows have at {@code reveal}: {@code downBottomPx} with the
+     * The bottom of the room the panes have at {@code reveal}: {@code downBottomPx} with the
      * keyboard down, {@code upBottomPx} with it up, and between them as the keyboard's top goes.
      */
     public static float roomBottomPx(float reveal, float downBottomPx, float upBottomPx) {
@@ -68,7 +68,7 @@ public final class KeyboardMove {
     /**
      * The keyboard's top, px, in the coordinates of a room whose bottom with the keyboard down is
      * {@code downBottomPx}, while the keyboard {@code travelPx} tall stands {@code offsetPx} below
-     * its up rest ({@link #keyboardOffsetPx}): where every window's visible bottom ends during the
+     * its up rest ({@link #keyboardOffsetPx}): where every pane's visible bottom ends during the
      * move. Equal to {@link #roomBottomPx} for the same reveal.
      */
     public static float keyboardTopPx(float downBottomPx, int travelPx, float offsetPx) {

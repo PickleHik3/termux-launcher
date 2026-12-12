@@ -2121,7 +2121,7 @@ public class TerminalPaneController {
         return s == null ? null : mPaneViews.get(s);
     }
 
-    /** Every pane view that exists, shown or not (a Terl tile that is not in focus has one too). */
+    /** Every pane view that exists, shown or not (a Trmx tile that is not in focus has one too). */
     public List<TerminalView> allPaneViews() {
         return new ArrayList<>(mPaneViews.values());
     }
@@ -4132,13 +4132,13 @@ public class TerminalPaneController {
         mWindowFloatGlass = glass;
     }
 
-    /** The style a Home float is dressed with: Terl's Windows look under Terl, else the terminal's. */
+    /** The style a Home float is dressed with: Trmx's Windows look under Trmx, else the terminal's. */
     @Nullable
     private PaneSurfaceStyle homeFloatStyle() {
         return mSurfaceStyle == null ? null : mSurfaceStyle.forHomeFloat();
     }
 
-    /** Whether Home floats wear a glass slab: under Terl even with the terminal's own glass off. */
+    /** Whether Home floats wear a glass slab: under Trmx even with the terminal's own glass off. */
     private boolean homeFloatGlassActive() {
         return PaneGlass.isActive(homeFloatStyle());
     }
@@ -6501,7 +6501,7 @@ public class TerminalPaneController {
             style.paneGlassCornerRadiusPx(), density);
     }
 
-    /** A Home float's radius: under Terl the windows' Corners ({@link HomeFloatStyle}), else the terminal's. */
+    /** A Home float's radius: under Trmx the windows' Corners ({@link HomeFloatStyle}), else the terminal's. */
     private float homeFloatRadiusPx() {
         PaneSurfaceStyle style = homeFloatStyle();
         return paneRadiusPx(style == null ? mSurfaceStyle : style);
@@ -6616,7 +6616,7 @@ public class TerminalPaneController {
             container.reshapeContent();
             syncFloatLiveGlass(container);
         }
-        // Asked only with floats to dress: it reads the settings when Terl is off.
+        // Asked only with floats to dress: it reads the settings when Trmx is off.
         boolean homeGlass = !mHomeFloatContainers.isEmpty() && homeFloatGlassActive();
         for (FloatingPaneContainer container : mHomeFloatContainers.values()) {
             container.titlebar().dress(homeFloatStyle(), homeFloatRadiusPx());
@@ -6890,7 +6890,7 @@ public class TerminalPaneController {
     }
 
     /**
-     * The pane a pinch sizes: the focused Home float's (a Terl window's shell, a widget's) while
+     * The pane a pinch sizes: the focused Home float's (a Trmx window's shell, a widget's) while
      * one has the keys, else the Terminal window's focused pane; null when there is none.
      */
     @Nullable
@@ -6910,7 +6910,7 @@ public class TerminalPaneController {
     /**
      * Pin the focused pane's font size and apply it to its view. From then on the pane keeps this
      * size across window switches and re-renders, independent of the app-wide default. A focused
-     * Home float's pane is the one sized, so a pinch in a Terl window sizes that window alone.
+     * Home float's pane is the one sized, so a pinch in a Trmx window sizes that window alone.
      */
     public boolean setActivePaneFontSize(int size) {
         Leaf leaf = fontSizeLeaf();
@@ -6939,7 +6939,7 @@ public class TerminalPaneController {
      * The font toggle on the focused pane: its own size and Compact, back and forth, through the
      * same per-pane size the zoom pins, so the shell restarts nothing and a TUI gets the normal
      * resize. The scratchpad keeps its own size and is left alone. A focused Home float's pane (a
-     * Terl window's shell) is the one toggled, as a pinch sizes it ({@link #fontSizeLeaf}).
+     * Trmx window's shell) is the one toggled, as a pinch sizes it ({@link #fontSizeLeaf}).
      */
     public boolean toggleActivePaneCompact(int compactSize) {
         Leaf leaf = fontSizeLeaf();
@@ -7351,7 +7351,7 @@ public class TerminalPaneController {
 
     /**
      * Overview is fully open over the pages (they are alpha 0 under it), or starts closing or is
-     * part way in. Every pane the launcher holds is told, a Terl window's too.
+     * part way in. Every pane the launcher holds is told, a Trmx window's too.
      */
     public void setOverviewCoversPages(boolean covers) {
         for (TerminalView view : mPaneViews.values()) {

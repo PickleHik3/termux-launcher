@@ -74,7 +74,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     /**
      * What a sheet over the bar needs of it: its glass, its ink and its corner. The popover itself
-     * wears the physical surface; the window menu still dresses by this.
+     * wears the physical surface; the pane menu still dresses by this.
      */
     public interface Style {
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
@@ -383,7 +383,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         return true;
     }
 
-    /** The safe area in the host's coordinates: the window less its system bars and cutout. */
+    /** The safe area in the host's coordinates: the pane less its system bars and cutout. */
     @NonNull
     private static StatusPopoverPlacement.Box safeArea(@NonNull ViewGroup host, @NonNull int[] hl) {
         androidx.core.graphics.Insets bars = androidx.core.graphics.Insets.NONE;
@@ -569,7 +569,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             select(settled);
             refreshReadings();
         }
-        // The art is bound only while the Media page is in a window: not under another tab, and
+        // The art is bound only while the Media page is in a pane: not under another tab, and
         // not for a popover that never opened.
         if (media != null && mTab == StatusPopoverPage.MEDIA_TAB && getParent() != null) {
             mMedia.bind(media, ownerIcon(media.packageName));

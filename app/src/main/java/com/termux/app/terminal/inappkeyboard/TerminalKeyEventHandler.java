@@ -95,7 +95,7 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
     @Override
     public void leader_held(boolean held) {
-        mHostActions.onTerlKeyHeld(held);
+        mHostActions.onTrmxKeyHeld(held);
     }
 
     @Override
@@ -248,11 +248,11 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     /**
-     * A key under the Terl key goes to the leader's bindings first: the key a cap types becomes
+     * A key under the Trmx key goes to the leader's bindings first: the key a cap types becomes
      * the key event the resolver reads, with Shift kept and the leader's own modifiers left out.
      * True when a binding took it. A key nothing is bound to, and values that are not keys (the
      * keyboard's own events, launcher tools), return false and act as they always do, without the
-     * Terl key.
+     * Trmx key.
      */
     private boolean offerToLeader(KeyValue value, TerminalModifiers modifiers) {
         int keyCode;
@@ -302,10 +302,10 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
     private void dispatch(KeyValue value, TerminalModifiers modifiers) {
         KeyValueInterceptor interceptor = mInterceptor;
-        if (modifiers.isTerl()) {
+        if (modifiers.isTrmx()) {
             if (offerToLeader(value, modifiers))
                 return;
-            modifiers = modifiers.withoutTerl();
+            modifiers = modifiers.withoutTrmx();
         }
         if (offerToBindings(value, modifiers, interceptor))
             return;

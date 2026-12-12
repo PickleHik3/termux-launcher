@@ -8,15 +8,15 @@ import org.junit.Test;
 
 public class PushedEdgeTest {
 
-    @Test public void cutLeftWhenPartLiesLeftOfTheBay() {
+    @Test public void cutLeftWhenPartLiesLeftOfTheWindow() {
         assertEquals(PushedEdge.LEFT, PushedEdge.sides(-300f, 500f, 0f, 1000f));
     }
 
-    @Test public void cutRightWhenPartLiesRightOfTheBay() {
+    @Test public void cutRightWhenPartLiesRightOfTheWindow() {
         assertEquals(PushedEdge.RIGHT, PushedEdge.sides(600f, 1400f, 0f, 1000f));
     }
 
-    @Test public void notCutInsideTheBay() {
+    @Test public void notCutInsideTheWindow() {
         assertEquals(PushedEdge.NONE, PushedEdge.sides(100f, 900f, 0f, 1000f));
     }
 
@@ -25,11 +25,11 @@ public class PushedEdgeTest {
         assertEquals(PushedEdge.NONE, PushedEdge.sides(-0.5f, 1000.5f, 0f, 1000f));
     }
 
-    @Test public void widerThanTheBayIsCutBothSides() {
+    @Test public void widerThanTheWindowIsCutBothSides() {
         assertEquals(PushedEdge.LEFT | PushedEdge.RIGHT, PushedEdge.sides(-100f, 1100f, 0f, 1000f));
     }
 
-    @Test public void worksInAnyBayOfTheStrip() {
+    @Test public void worksInAnyWindowOfTheStrip() {
         assertEquals(PushedEdge.RIGHT, PushedEdge.sides(1500f, 2400f, 1000f, 2000f));
     }
 

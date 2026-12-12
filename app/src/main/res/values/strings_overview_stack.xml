@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Overview under the Terl switch (#430): a row per place, a card per window. -->
+    <!-- Overview under the Trmx switch (#430): a row per place, a card per window. -->
     <string name="overview_stack_home">Home</string>
     <string name="overview_stack_home_page">Page %1$d</string>
     <string name="overview_stack_remove_page">Remove %1$s?</string>

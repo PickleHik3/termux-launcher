@@ -180,7 +180,7 @@ public class PaneStyleKeyTest {
         style.tint = 0x11223344;
         PaneStyleKey after = PaneStyleKey.of(style);
         assertFalse(after.sameButWallGround(before));
-        // Off Terl a float is dressed with the style itself, so the float fields add nothing.
+        // Off Trmx a float is dressed with the style itself, so the float fields add nothing.
         assertEquals("tint,wallBehindColor", after.movedFields(before));
     }
 
@@ -225,7 +225,7 @@ public class PaneStyleKeyTest {
         assertEquals(PaneStyleKey.of(style, false), PaneStyleKey.of(style, true));
     }
 
-    /** A float's clearer edge frame moving re-dresses the floats (it is the Windows Blur's under Terl). */
+    /** A float's clearer edge frame moving re-dresses the floats (it is the Windows Blur's under Trmx). */
     @Test
     public void theFloatsClearFrameMovesTheKey() {
         Style base = new Style();

@@ -15,10 +15,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Terl's Gestures group › Swipes and taps: Home's Gestures section on a page of its own, with the
+ * Trmx's Gestures group › Swipes and taps: Home's Gestures section on a page of its own, with the
  * same rows, keys and listeners ({@link HomePreferencesFragment}, {@link HomeGesturesRows}); the
  * rest of Home's page is hidden here, and so is anything added to it later. Quick reply and the
- * A-Z lock are left out: neither acts under Terl.
+ * A-Z lock are left out: neither acts under Trmx.
  */
 @Keep
 public class HomeGesturesPreferencesFragment extends HomePreferencesFragment {
@@ -31,7 +31,7 @@ public class HomeGesturesPreferencesFragment extends HomePreferencesFragment {
         "app_launcher_home_gesture_double_tap", "app_launcher_home_gesture_two_finger_up",
         "app_launcher_home_gesture_two_finger_down", HomeGesturesRows.KEY_HELPER, "terminal_body_swipe"));
 
-    /** Whether {@code key} on Home's page is one this page shows (search lands it here under Terl). */
+    /** Whether {@code key} on Home's page is one this page shows (search lands it here under Trmx). */
     public static boolean holds(@NonNull String screenClass, @Nullable String key) {
         return key != null && ROWS.contains(key)
             && screenClass.equals(HomePreferencesFragment.class.getName());
@@ -39,7 +39,7 @@ public class HomeGesturesPreferencesFragment extends HomePreferencesFragment {
 
     @Override
     protected int titleRes() {
-        return R.string.terl_settings_home_gestures_title;
+        return R.string.trmx_settings_home_gestures_title;
     }
 
     @Override

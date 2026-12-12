@@ -414,8 +414,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Marks a shell as wanting attention, e.g. after a bell. */
     void noteShellAttention(@NonNull TerminalSession session);
 
-    void clearShellAttention(int shellPid);
-
     /**
      * A shell has ended, told before its pane or session is taken down, while its exit status is
      * readable and it is still the current shell if it was on screen. For a feature that started
@@ -430,9 +428,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * itself does not narrate itself as well.
      */
     void showTerminalNotice(@Nullable String text, @NonNull AppNoticeItem.Hold hold);
-
-    /** Re-reads the standing rows for shells running in the background. */
-    void syncBackgroundProcessStack();
 
     // --- Sessions, windows and the drawer ---
 
@@ -504,25 +499,21 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     void createNewWindow();
 
     /**
-     * The tiling desktop (#418, behind the Terl switch) runs window and session tools itself while
-     * it is on: true when it took {@code toolName}, which then goes no further. Always false while
-     * the switch is off.
+     * The tiling desktop (#418) runs window and session tools itself: true when it took
+     * {@code toolName}, which then goes no further. False where there is no desktop (a test host).
      */
     default boolean tilingDesktopRunsTool(@NonNull String toolName) { return false; }
 
     /**
      * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
-     * not); null when no tiling window shows it. Every Terl window is a hosted float to the pane
-     * controller, so its own float mark says nothing of the window's.
+     * not); null when no tiling window shows it. Every Trmx window is a hosted float to the pane
+     * controller, so its own float mark says nothing of the pane's.
      */
     @Nullable
-    default Boolean tilingWindowFloats(@NonNull TerminalSession session) { return null; }
+    default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
-    /** Whether the Terl desktop switch is on: the tools only it runs are unavailable otherwise. */
-    default boolean isTerlDesktopOn() { return false; }
-
-    /** Terl's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
-    @Nullable default TerlWindows terlWindows() { return null; }
+    /** Trmx's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
+    @Nullable default TrmxPanes trmxPanes() { return null; }
 
     /**
      * A new terminal asked for while Home is in front opens as a Home float on the page in view,

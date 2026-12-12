@@ -204,7 +204,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         }
 
         /**
-         * Under Terl, the sheet's side gap ({@link SheetSideGap}: Margin, never less than the
+         * Under Trmx, the sheet's side gap ({@link SheetSideGap}: Margin, never less than the
          * Dock's air), px; negative means none, and the sides keep {@link #searchKeyboardMarginPx}
          * (Docked) or the dock's inset (the rounded style).
          */
@@ -281,7 +281,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          * The built-in keyboard was scrolled (or dragged) away from under the open drawer: the
          * drawer only slid it out of sight. Under the control bar the keyboard goes down for real
          * here, so the bar and the drawer's own band take the room back and a close does not bring
-         * it up again (pong, 11-28). v1 keeps it as it was. Told once the slide has carried it all
+         * it up again (pong, 11-28). Told once the slide has carried it all
          * the way out (or the drawer closes first), never while it is still on screen.
          */
         default void keyboardScrolledAway() {}
@@ -297,7 +297,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         /**
          * Whether a scroll down the list puts the built-in keyboard down even when it was up before
          * the drawer opened (which the drawer otherwise leaves where it is): under the control bar
-         * the scroll puts it down, Docked and Floating alike (pong, 11-28). v1 keeps it.
+         * the scroll puts it down, Docked and Floating alike (pong, 11-28).
          */
         default boolean scrollPutsKeyboardDown() { return false; }
 
@@ -534,7 +534,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the shell. isSearchActive() reads mOpen, so an unbuilt drawer still claims nothing.
         mSearch.setHost(this);
         TermuxAppSharedPreferences preferences = host.preferences();
-        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.sheetFrom(preferences);
     }
 
     // ------------------------------------------------------------------ state
@@ -896,7 +896,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             preferences.setAppLauncherDrawerRows(
                 AppDrawerGridChoices.valueAt(AppDrawerGridChoices.ROW_VALUES, rowIndex));
         }
-        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.sheetFrom(preferences);
         if (config.equals(mLayoutConfig)) return;
         mLayoutConfig = config;
         applyLayoutConfig();
@@ -934,7 +934,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onPreferencesReloaded() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         AppDrawerLayoutConfig config = preferences == null ? AppDrawerLayoutConfig.defaults()
-            : AppDrawerLayoutConfig.from(preferences, preferences.isTerlDesktopEnabled());
+            : AppDrawerLayoutConfig.sheetFrom(preferences);
         if (config.equals(mLayoutConfig)) return;
         if (mEngaged || mOpen) closeImmediate();
         mLayoutConfig = config;
@@ -1432,7 +1432,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /**
      * The keyboard's top in the content's coordinates (the content is laid out from
      * {@code rect}'s top), or {@link AppDrawerCapsuleLayout#NO_KEYBOARD} while none is up or on
-     * its way: Terl's capsule stands on it and wears its focus outline while it is up.
+     * its way: Trmx's capsule stands on it and wears its focus outline while it is up.
      */
     private int keyboardTopInContentPx(@NonNull Frame rect) {
         if (mReveal.target <= 0f || !hasRevealableKeyboard()) {
@@ -1908,13 +1908,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) return view;
         View dock = mHost.findView(R.id.accessory_surface_host);
         if (dock != null && dock.getWidth() > 0 && dock.getHeight() > 0) return dock;
-        // Under Terl v1's dock stands down: the sheet grows from the control bar, which it leaves
-        // where it is ({@link #isControlBarSeed}).
+        // The sheet grows from the control bar, which it leaves where it is
+        // ({@link #isControlBarSeed}).
         View bar = mHost.findView(R.id.control_bar);
         return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : dock;
     }
 
-    /** Whether the seed is Terl's control bar: its rect only, never faded or lifted as v1's dock is. */
+    /** Whether the seed is Trmx's control bar: its rect only, never faded or lifted as v1's dock is. */
     private static boolean isControlBarSeed(@Nullable View seed) {
         return seed != null && seed.getId() == R.id.control_bar;
     }
@@ -2079,8 +2079,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             ? -1 : preferences.getAppLauncherDrawerCornerRadius();
         if (configured < 0)
             configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
-        // Under Terl the drawer wears Terl's Corners.
-        if (com.termux.app.chrome.SheetLook.terlLook(preferences) == null) return dp(configured);
+        // The drawer wears the Look's Corners.
+        if (com.termux.app.chrome.SheetLook.trmxLook(preferences) == null) return dp(configured);
         return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
     }
 
@@ -2089,20 +2089,17 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         if (content == null) return;
         content.setOpenOnlyMatch(DrawerSettings.openOnlyMatch(mHost.context()));
-        // Terl's sheet: the rail is always there on the user's side, the search bar and the chips
+        // The sheet: the rail is always there on the user's side, the search bar and the chips
         // stand at the bottom in thumb reach, and the list starts under the Recent row.
-        TermuxAppSharedPreferences sheetPrefs = mHost.preferences();
-        boolean sheet = sheetPrefs != null && sheetPrefs.isTerlDesktopEnabled();
-        AppDrawerAzSide azSide = DrawerSettings.azSide(mHost.context());
-        content.setAzSide(sheet ? azSide.forSheet() : azSide);
-        content.setSwitchAtBottom(sheet);
-        content.setSearchAtBottom(sheet || DrawerSettings.searchBottom(mHost.context()));
+        content.setAzSide(DrawerSettings.azSide(mHost.context()).forSheet());
+        content.setSwitchAtBottom(true);
+        content.setSearchAtBottom(true);
     }
 
     /** Raises the overlay and picks its backdrop material for this open. */
     /**
      * The drawer's tint opacity, 0..1: the sheets' glass (Global's at the sheets' floor, ADR 0031
-     * section 2), with Terl on or off; under Terl floored with a frost as well
+     * section 2), floored with a frost as well
      * ({@link com.termux.app.chrome.SheetLook#drawer}), so a notice behind never reads through.
      * What {@link #prepareOverlay} paints the plane with.
      */
@@ -2117,7 +2114,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerPlaneView plane = mPlane;
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        // Global's glass at the sheets' opacity floor (ADR 0031), Terl's drawer too.
+        // Global's glass at the sheets' opacity floor (ADR 0031), Trmx's drawer too.
         com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
@@ -2125,7 +2122,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             : sheets.grainPercent;
         int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(mHost.context(), R.color.termux_primary));
-        // Under Terl the drawer's base also carries Terl's Tint colour at its amount.
+        // Under Trmx the drawer's base also carries Trmx's Tint colour at its amount.
         int base = sheets.tinted(mHost.context(), com.termux.app.chrome.GlassLook.of(preferences),
             InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()), accent);
         plane.applyGlassMaterial(base, accent, opacity, grain);
@@ -2423,7 +2420,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void applyBackdropMaterial() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
-        // An opaque plane (Terl's sheets) shows nothing under it: no frost or picture is taken or
+        // An opaque plane (Trmx's sheets) shows nothing under it: no frost or picture is taken or
         // held for it (round 5 review P3-1).
         boolean opaque = overlayOpacity(mHost.preferences()) >= 1f;
         if (opaque && frost != null) {
@@ -2810,7 +2807,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         return AppDrawerKeyboardSeparation.revealGapPx(mHost.searchKeyboardGapPx(), mCapturedGapPx);
     }
 
-    /** The sheet's side gap: Terl's {@link SheetSideGap} when the host gives one, else {@code otherPx}. */
+    /** The sheet's side gap: Trmx's {@link SheetSideGap} when the host gives one, else {@code otherPx}. */
     private float sideGapPx(float otherPx) {
         float gap = mHost.sheetSideGapPx();
         return gap >= 0f ? gap : otherPx;

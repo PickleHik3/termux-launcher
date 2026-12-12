@@ -24,10 +24,10 @@ import androidx.annotation.Nullable;
 import com.termux.app.colours.ColourSchemeFile;
 import com.termux.app.colours.TerminalColours;
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 import com.termux.app.things.ThingIds;
 
 import org.junit.AfterClass;
@@ -149,14 +149,14 @@ public abstract class SweepBase {
     // ---------------------------------------------------------------------------------- the rig
 
     /** One fresh edit mode over inspectable stores. */
-    public class Rig implements EditModeController.WindowsHost, EditModeController.LooksHost,
+    public class Rig implements EditModeController.PanesHost, EditModeController.LooksHost,
             EditModeController.KeyboardHost, EditModeController.ConfigHost, EditModeController.PlaceHost {
         public final Activity activity;
         public final FrameLayout layer;
-        public final TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        public final TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         /** The place in front: 0 is Home, a Workspace's number from 1. */
         public int front;
-        @Nullable Runnable windowTap;
+        @Nullable Runnable paneTap;
         @Nullable Runnable barTap;
         @Nullable Runnable wallpaperTap;
         Bitmap frame = Bitmap.createBitmap(90, 180, Bitmap.Config.ARGB_8888);
@@ -199,7 +199,7 @@ public abstract class SweepBase {
             activity.setContentView(layer);
             keyedOthers.put(EditSession.Keyed.MARGIN, 8);
             keyedOthers.put(EditSession.Keyed.TILE_GAP, 6);
-            keyedOthers.put(EditSession.Keyed.WINDOW_CORNERS, 12);
+            keyedOthers.put(EditSession.Keyed.PANE_CORNERS, 12);
             keyedOthers.put(EditSession.Keyed.TITLE_BAR, "top");
             keyedOthers.put(EditSession.Keyed.WORKSPACES_PLACE, "below");
             keyedOthers.put(EditSession.Keyed.RIM_COLOUR, "accent");
@@ -311,7 +311,7 @@ public abstract class SweepBase {
         // Host
         @NonNull @Override public Context context() { return activity; }
         @Nullable @Override public ViewGroup editorLayer() { return layer; }
-        @NonNull @Override public TerlLookStore looks() { return looks; }
+        @NonNull @Override public TrmxLookStore looks() { return looks; }
         @Nullable @Override public View keyboardView() { return null; }
         @Override public boolean isKeyboardShown() { return false; }
         @Override public boolean showKeyboard() { return false; }
@@ -332,9 +332,9 @@ public abstract class SweepBase {
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
         @Override public void onBarTap(@Nullable Runnable tap) { barTap = tap; }
-        // WindowsHost
-        @Nullable @Override public EditSession.Keyed windows() { return keyed; }
-        @Override public void onWindowTap(@Nullable Runnable tap) { windowTap = tap; }
+        // PanesHost
+        @Nullable @Override public EditSession.Keyed panes() { return keyed; }
+        @Override public void onPaneTap(@Nullable Runnable tap) { paneTap = tap; }
         @NonNull @Override public List<String[]> installedFonts() {
             List<String[]> fonts = new ArrayList<>();
             fonts.add(new String[] {"jetbrains", "JetBrains Mono"});
@@ -358,7 +358,7 @@ public abstract class SweepBase {
 
         /**
          * The window is rebuilt under the visit (a theme change recreates it), as the activity does
-         * it: the old window's edit mode is carried and leaves, and the new window's, over the same
+         * it: the old pane's edit mode is carried and leaves, and the new window's, over the same
          * stores, registers its providers and opens again from the carry.
          */
         public void rebuild() {
@@ -405,10 +405,10 @@ public abstract class SweepBase {
             m.put("look.shine", String.valueOf(looks.shine()));
             m.put("look.edgeWidth", String.valueOf(looks.edgeWidth()));
             m.put("look.grain", looks.grainSet() ? String.valueOf(looks.grainStop()) : "follows");
-            for (TerlProperty property : TerlProperty.values()) {
+            for (TrmxProperty property : TrmxProperty.values()) {
                 m.put("look.custom." + property, String.valueOf(looks.customValue(property)));
                 m.put("look.global." + property, String.valueOf(looks.global(property)));
-                for (TerlSurface surface : TerlSurface.values()) {
+                for (TrmxSurface surface : TrmxSurface.values()) {
                     m.put("look.own." + surface + "." + property, looks.holdsOwn(surface, property)
                         ? String.valueOf(looks.value(surface, property)) : "follows");
                 }

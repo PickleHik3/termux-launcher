@@ -31,16 +31,16 @@ public class SheetGlassTest {
         return grid;
     }
 
-    /** #498: Terl's glass wears its Blur stop's grain, whatever grain Global's v1 slot keeps. */
+    /** #498: Trmx's glass wears its Blur stop's grain, whatever grain Global's v1 slot keeps. */
     @Test
-    public void terlGlassCarriesItsBlurStopsGrain() {
+    public void trmxGlassCarriesItsBlurStopsGrain() {
         ElementGlass global = SheetGlass.global(global(70));
         for (int blur : new int[] {0, 5, 12, 25, 36}) {
-            GlassStack.Spec spec = SheetGlass.terlSpec(global, 24f, null, blur, 60, true);
+            GlassStack.Spec spec = SheetGlass.trmxSpec(global, 24f, null, blur, 60, true);
             assertEquals(blur, spec.blurRadiusDp);
-            assertEquals(com.termux.app.look.TerlBlurStops.grainPercent(blur), spec.grainPercent);
+            assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(blur), spec.grainPercent);
         }
-        assertEquals(0, SheetGlass.terlSpec(global, 24f, null, 0, 60, true).grainPercent);
+        assertEquals(0, SheetGlass.trmxSpec(global, 24f, null, 0, 60, true).grainPercent);
     }
 
     @Test
@@ -118,16 +118,16 @@ public class SheetGlassTest {
     }
 
     /**
-     * ADR 0031 section 2: a Terl sheet wears the sheets' floor, as v1's do. It records what is
-     * beneath it and blurs it (TerlGlassWear), so the opaque floor of rounds 3 to 5 is gone.
+     * ADR 0031 section 2: a Trmx sheet wears the sheets' floor, as v1's do. It records what is
+     * beneath it and blurs it (TrmxGlassWear), so the opaque floor of rounds 3 to 5 is gone.
      */
     @Test
-    public void aTerlSheetWearsTheSheetsFloorNotAnOpaqueOne() {
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.terlSheetOpacityPercent(15));
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.terlSheetOpacityPercent(0));
-        assertEquals("the Look's own above the floor", 90, SheetGlass.terlSheetOpacityPercent(90));
+    public void aTrmxSheetWearsTheSheetsFloorNotAnOpaqueOne() {
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(15));
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(0));
+        assertEquals("the Look's own above the floor", 90, SheetGlass.trmxSheetOpacityPercent(90));
         assertTrue("a floor set in code, not opaque", SheetGlass.OPACITY_FLOOR_PERCENT < 100);
-        assertTrue("so a Terl sheet samples what is beneath it",
-            SheetGlass.samplesBackdrop(12, SheetGlass.terlSheetOpacityPercent(15)));
+        assertTrue("so a Trmx sheet samples what is beneath it",
+            SheetGlass.samplesBackdrop(12, SheetGlass.trmxSheetOpacityPercent(15)));
     }
 }

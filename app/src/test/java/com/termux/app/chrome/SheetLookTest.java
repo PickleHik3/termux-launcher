@@ -5,24 +5,24 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 import com.termux.shared.termux.settings.preferences.LookGrid;
 
 import org.junit.Test;
 
-/** Terl on or off for the sheets and the widgets: the Terl look, or the v1 answer as it was. */
+/** Trmx on or off for the sheets and the widgets: the Trmx look, or the v1 answer as it was. */
 public class SheetLookTest {
 
-    private final TerlLookStore terl = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore trmx = new StoredTrmxLookStore(new MemoryLookStore());
     private final ElementGlass v1 = SheetGlass.of(new LookGrid(new LookGrid.MemoryStore()));
     private final LookGlassSpec v1Widgets = LookGlassSpec.of(true, 7, 31, 9, 22, 18);
 
     @Test
-    public void terlOffKeepsTheV1Answers() {
+    public void trmxOffKeepsTheV1Answers() {
         SheetLook.Look sheets = SheetLook.sheets(null, v1);
         assertEquals(v1.opacityPercent, sheets.opacityPercent);
         assertEquals(v1.blurDp, sheets.blurDp);
@@ -41,32 +41,32 @@ public class SheetLookTest {
     }
 
     @Test
-    public void sheetsUnderTerlWearTheLooksNumbersAtTheFloor() {
-        terl.setCustomValue(TerlProperty.OPACITY, 20);
-        terl.setCustomValue(TerlProperty.BLUR, 20);
-        terl.pick(TerlLookStore.CUSTOM, true);
-        terl.setCornerRadiusDp(33);
-        SheetLook.Look sheets = SheetLook.sheets(terl, v1);
+    public void sheetsUnderTrmxWearTheLooksNumbersAtTheFloor() {
+        trmx.setCustomValue(TrmxProperty.OPACITY, 20);
+        trmx.setCustomValue(TrmxProperty.BLUR, 20);
+        trmx.pick(TrmxLookStore.CUSTOM, true);
+        trmx.setCornerRadiusDp(33);
+        SheetLook.Look sheets = SheetLook.sheets(trmx, v1);
         assertEquals("floored", SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent);
-        assertEquals(terl.global(TerlProperty.BLUR), sheets.blurDp);
+        assertEquals(trmx.global(TrmxProperty.BLUR), sheets.blurDp);
         assertEquals(33, sheets.cornersDp(20));
-        assertEquals(terl.tintAmountPercent(), sheets.tintPercent);
+        assertEquals(trmx.tintAmountPercent(), sheets.tintPercent);
 
-        terl.setCustomValue(TerlProperty.OPACITY, 85);
-        assertEquals(85, SheetLook.sheets(terl, v1).opacityPercent);
+        trmx.setCustomValue(TrmxProperty.OPACITY, 85);
+        assertEquals(85, SheetLook.sheets(trmx, v1).opacityPercent);
     }
 
     @Test
-    public void theDrawerUnderTerlWearsTheFloorAndTheFrostInEveryLookThatWearsItsFloors() {
-        for (String id : new String[] {TerlLooks.FROSTED, TerlLooks.TINTED, TerlLooks.SOLID}) {
-            terl.pick(id, true);
-            SheetLook.Look sheets = SheetLook.sheets(terl, v1);
-            SheetLook.Look drawer = SheetLook.drawer(terl, v1);
+    public void theDrawerUnderTrmxWearsTheFloorAndTheFrostInEveryLookThatWearsItsFloors() {
+        for (String id : new String[] {TrmxLooks.FROSTED, TrmxLooks.TINTED, TrmxLooks.SOLID}) {
+            trmx.pick(id, true);
+            SheetLook.Look sheets = SheetLook.sheets(trmx, v1);
+            SheetLook.Look drawer = SheetLook.drawer(trmx, v1);
             assertEquals(id, Math.max(SheetGlass.OPACITY_FLOOR_PERCENT, sheets.opacityPercent),
                 drawer.opacityPercent);
             // An opaque drawer (Solid) takes no frost: nothing would show it.
             assertEquals(id, drawer.opacityPercent >= 100 ? sheets.blurDp
-                : Math.max(sheets.blurDp, com.termux.app.look.TerlGlass.FLOOR_BLUR_DP), drawer.blurDp);
+                : Math.max(sheets.blurDp, com.termux.app.look.TrmxGlass.FLOOR_BLUR_DP), drawer.blurDp);
             assertEquals(id, sheets.cornersDp, drawer.cornersDp);
             assertEquals(id, sheets.tintPercent, drawer.tintPercent);
         }
@@ -74,19 +74,19 @@ public class SheetLookTest {
 
     @Test
     public void theDrawerUnderClearAndPrismWearsTheirTransparency() {
-        for (String id : new String[] {TerlLooks.CLEAR, TerlLooks.PRISM}) {
-            terl.pick(id, true);
-            SheetLook.Look drawer = SheetLook.drawer(terl, v1);
-            assertEquals(id, terl.global(TerlProperty.OPACITY), drawer.opacityPercent);
+        for (String id : new String[] {TrmxLooks.CLEAR, TrmxLooks.PRISM}) {
+            trmx.pick(id, true);
+            SheetLook.Look drawer = SheetLook.drawer(trmx, v1);
+            assertEquals(id, trmx.global(TrmxProperty.OPACITY), drawer.opacityPercent);
             // Their tint, at a raised surface's Blur: Home's widgets never read through its labels.
-            assertEquals(id, com.termux.app.look.TerlGlass.RAISED_BLUR_DP, drawer.blurDp);
-            assertEquals(id, com.termux.app.look.TerlGlass.RAISED_BLUR_DP, SheetLook.sheets(terl, v1).blurDp);
-            assertEquals(id, terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
+            assertEquals(id, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, drawer.blurDp);
+            assertEquals(id, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, SheetLook.sheets(trmx, v1).blurDp);
+            assertEquals(id, trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx, v1).opacityPercent);
         }
     }
 
     @Test
-    public void theDrawerWithTerlOffKeepsTheSheetsAnswers() {
+    public void theDrawerWithTrmxOffKeepsTheSheetsAnswers() {
         SheetLook.Look drawer = SheetLook.drawer(null, v1);
         assertEquals(v1.opacityPercent, drawer.opacityPercent);
         assertEquals(v1.blurDp, drawer.blurDp);
@@ -95,40 +95,40 @@ public class SheetLookTest {
 
     @Test
     public void shippedLooksMoveTheSheets() {
-        terl.pick(TerlLooks.SOLID, true);
-        assertEquals(terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
-        terl.pick(TerlLooks.TINTED, true);
-        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetLook.sheets(terl, v1).opacityPercent);
+        trmx.pick(TrmxLooks.SOLID, true);
+        assertEquals(trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx, v1).opacityPercent);
+        trmx.pick(TrmxLooks.TINTED, true);
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetLook.sheets(trmx, v1).opacityPercent);
         // Clear owns its floor: the sheets wear its own Opacity.
-        terl.pick(TerlLooks.CLEAR, true);
-        assertEquals(terl.global(TerlProperty.OPACITY), SheetLook.sheets(terl, v1).opacityPercent);
+        trmx.pick(TrmxLooks.CLEAR, true);
+        assertEquals(trmx.global(TrmxProperty.OPACITY), SheetLook.sheets(trmx, v1).opacityPercent);
     }
 
     @Test
-    public void widgetsUnderTerlWearHomeWidgetsWithNoFloor() {
-        terl.setCustomValue(TerlProperty.OPACITY, 20);
-        terl.setCustomValue(TerlProperty.BLUR, 12);
-        terl.pick(TerlLookStore.CUSTOM, true);
-        terl.setCornerRadiusDp(40);
-        LookGlassSpec spec = SheetLook.widgets(terl, v1Widgets);
+    public void widgetsUnderTrmxWearHomeWidgetsWithNoFloor() {
+        trmx.setCustomValue(TrmxProperty.OPACITY, 20);
+        trmx.setCustomValue(TrmxProperty.BLUR, 12);
+        trmx.pick(TrmxLookStore.CUSTOM, true);
+        trmx.setCornerRadiusDp(40);
+        LookGlassSpec spec = SheetLook.widgets(trmx, v1Widgets);
         assertEquals("no floor", 20, spec.opacityPercent);
-        assertEquals(terl.global(TerlProperty.BLUR), spec.blurDp);
+        assertEquals(trmx.global(TrmxProperty.BLUR), spec.blurDp);
         assertEquals(40, spec.cornerRadiusDp);
-        assertEquals(terl.tintAmountPercent(), spec.tintPercent);
+        assertEquals(trmx.tintAmountPercent(), spec.tintPercent);
         assertEquals("the wallpaper fact is v1's", v1Widgets.wallpaper, spec.wallpaper);
     }
 
     @Test
     public void autoTintLeavesTheBaseHueAndCustomTintSetsTheAmount() {
         GlassLook base = GlassLook.SCHEME;
-        assertNull("Auto names no hue", SheetLook.sheets(terl, v1).tintHue);
-        assertSame("Terl off keeps the base look", base,
+        assertNull("Auto names no hue", SheetLook.sheets(trmx, v1).tintHue);
+        assertSame("Trmx off keeps the base look", base,
             SheetLook.sheets(null, v1).glassLook(base));
 
-        terl.setCustomValue(TerlProperty.OPACITY, 50);
-        terl.pick(TerlLookStore.CUSTOM, true);
-        terl.setCustomTint(40);
-        SheetLook.Look custom = SheetLook.sheets(terl, v1);
+        trmx.setCustomValue(TrmxProperty.OPACITY, 50);
+        trmx.pick(TrmxLookStore.CUSTOM, true);
+        trmx.setCustomTint(40);
+        SheetLook.Look custom = SheetLook.sheets(trmx, v1);
         assertNull(custom.tintHue);
         assertEquals(0.4f, custom.glassLook(base).amount(), 0.001f);
         assertSame(GlassLook.Hue.PRIMARY, custom.glassLook(base).hue);
@@ -136,13 +136,13 @@ public class SheetLookTest {
 
     @Test
     public void aTintColourReachesTheSheetsAndTheWidgets() {
-        terl.setTint(TerlLookStore.TINT_TERTIARY);
-        SheetLook.Look sheets = SheetLook.sheets(terl, v1);
-        assertEquals(TerlLookStore.TINT_TERTIARY, sheets.tintHue);
+        trmx.setTint(TrmxLookStore.TINT_TERTIARY);
+        SheetLook.Look sheets = SheetLook.sheets(trmx, v1);
+        assertEquals(TrmxLookStore.TINT_TERTIARY, sheets.tintHue);
         assertSame(GlassLook.Hue.TERTIARY, sheets.glassLook(GlassLook.SCHEME).hue);
-        assertSame(GlassLook.Hue.TERTIARY, SheetLook.widgetLook(terl, GlassLook.SCHEME).hue);
+        assertSame(GlassLook.Hue.TERTIARY, SheetLook.widgetLook(trmx, GlassLook.SCHEME).hue);
         assertSame(GlassLook.SCHEME, SheetLook.widgetLook(null, GlassLook.SCHEME));
-        terl.setTint(TerlLookStore.TINT_AUTO);
-        assertSame(GlassLook.SCHEME, SheetLook.widgetLook(terl, GlassLook.SCHEME));
+        trmx.setTint(TrmxLookStore.TINT_AUTO);
+        assertSame(GlassLook.SCHEME, SheetLook.widgetLook(trmx, GlassLook.SCHEME));
     }
 }

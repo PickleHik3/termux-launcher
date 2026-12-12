@@ -103,7 +103,7 @@ public class CardGeometryTest {
         assertEquals(150f, boxes.get(1).bottom, 0.001f);
     }
 
-    @Test public void aWindowWithNoPanesHasNoBoxes() {
+    @Test public void aPaneWithNoPanesHasNoBoxes() {
         assertTrue(tiles(null).isEmpty());
     }
 

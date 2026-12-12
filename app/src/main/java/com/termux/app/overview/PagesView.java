@@ -29,7 +29,7 @@ import java.util.List;
  * row and the Workspaces in a row below it (one row beside it when the Workspaces stand Beside
  * Home). Drag a card along its row to reorder, tap + to add, tap a card to go in, hold it for its
  * kind, name and removal. A row longer than the sheet wraps onto the next line, and the sheet scrolls
- * up and down when it is taller than the window, so the last card and the + stay in reach. It only
+ * up and down when it is taller than the pane, so the last card and the + stay in reach. It only
  * draws and reads touches; {@link PagesSheet} carries the answers out. The sheet wears the edit surfaces' glass through the shared {@link EditSurfaceLook.Dresser}.
  */
 @SuppressLint("ViewConstructor")

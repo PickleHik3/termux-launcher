@@ -6,16 +6,16 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * Where Terl's Workspaces stand against Home, the one owner of the axis the stack moves along.
- * One rule either way (the developer, 2026-12-12, spec windows-and-workspaces; {@link PlaceMap}):
- * a Workspace's windows go across and Workspaces go down, one under another. {@link #BELOW} (the
+ * Where Trmx's Workspaces stand against Home, the one owner of the axis the stack moves along.
+ * One rule either way (the developer, 2026-12-12, spec panes-and-workspaces; {@link PlaceMap}):
+ * a Workspace's panes go across and Workspaces go down, one under another. {@link #BELOW} (the
  * default) puts Workspace 1 under Home, so the whole stack moves up and down. {@link #BESIDE} puts
  * Workspace 1 at the end of Home's line, right of its last page: the one step between Home and
  * Workspace 1 runs sideways, and every step between Workspaces runs down as Below.
  *
  * <p>Everything that depends on the axis asks here: where a place stands ({@link #offsetXPx},
  * {@link #offsetYPx}), how a throw moves the stack ({@link #placeVelocity}), what a focus direction does at a Workspace's edge ({@link #stepOf}, read by
- * {@link Bays#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
+ * {@link Windows#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
  * drifts down ({@link #wallpaperDriftsDown}). Pure: no Android views.
  */
 public enum StackAxis {
@@ -25,7 +25,7 @@ public enum StackAxis {
     /** The axis a stored {@code workspaces.place} word names; anything else is {@link #BELOW}. */
     @NonNull
     public static StackAxis read(@Nullable String stored) {
-        return TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE.equals(stored) ? BESIDE : BELOW;
+        return TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE.equals(stored) ? BESIDE : BELOW;
     }
 
     /** Whether the stack moves sideways. */
@@ -36,7 +36,7 @@ public enum StackAxis {
     /** The stored word for this axis. */
     @NonNull
     public String word() {
-        return sideways() ? TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE : TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
+        return sideways() ? TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE : TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW;
     }
 
     /** How near a whole level the stack counts as resting on it. */
@@ -86,14 +86,14 @@ public enum StackAxis {
 
     /**
      * The step through the stack (-1 previous, 1 next, 0 none) a focus {@code direction}
-     * ({@link Bays#LEFT} to {@link Bays#DOWN}) takes past the edge of the place at {@code level}:
+     * ({@link Windows#LEFT} to {@link Windows#DOWN}) takes past the edge of the place at {@code level}:
      * up and down between Workspaces (and Below, Home); Beside, left from Workspace 1 to Home and
      * right from Home to Workspace 1.
      */
     public int stepOf(int direction, int level) {
-        if (sideways() && level <= 0) return direction == Bays.RIGHT ? 1 : 0;
-        if (sideways() && level == 1) return direction == Bays.LEFT ? -1 : direction == Bays.DOWN ? 1 : 0;
-        return direction == Bays.UP ? -1 : direction == Bays.DOWN ? 1 : 0;
+        if (sideways() && level <= 0) return direction == Windows.RIGHT ? 1 : 0;
+        if (sideways() && level == 1) return direction == Windows.LEFT ? -1 : direction == Windows.DOWN ? 1 : 0;
+        return direction == Windows.UP ? -1 : direction == Windows.DOWN ? 1 : 0;
     }
 
     /**

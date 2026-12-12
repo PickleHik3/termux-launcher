@@ -40,7 +40,7 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void terminalsActionsAreNewWindowThenTheToolPill() {
+    public void terminalsActionsAreNewPaneThenTheToolPill() {
         DockRow row = DockLayoutDefaults.terminal().rows().get(0);
         assertEquals(Arrays.asList(
             ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL),
@@ -50,7 +50,7 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void terminalIsNewWindowThenThePinnedAppsThenAPillOfNavigationSearchAndKeyboard() {
+    public void terminalIsNewPaneThenThePinnedAppsThenAPillOfNavigationSearchAndKeyboard() {
         List<DockItem> items = DockLayoutDefaults.terminal().rows().get(0).itemsOf(0);
         assertEquals(5, items.size());
         assertEquals(0, items.get(0).first());
@@ -68,7 +68,7 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void linuxAppsAddsMouseModeAfterNewWindowAndShipsAsItsOwnLayout() {
+    public void linuxAppsAddsMouseModeAfterNewPaneAndShipsAsItsOwnLayout() {
         DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
         assertFalse(shipped.isLinked());
         assertEquals(DockLayoutDefaults.linuxApps().rows().get(0), dockRowOf(shipped.of(DockLayoutKind.LINUX_APPS)));
@@ -83,7 +83,7 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void theTerminalOnlyRowsHoldThePlaceAndMarksBesideNewWindowAndTheToolPill() {
+    public void theTerminalOnlyRowsHoldThePlaceAndMarksBesideNewPaneAndTheToolPill() {
         List<DockItem> terminal = DockLayoutDefaults.terminalOnlyRow().rows().get(0).itemsOf(0);
         assertEquals(DockBlock.PLACE, terminal.get(0).block());
         assertEquals(DockBlock.MARKS, terminal.get(1).block());

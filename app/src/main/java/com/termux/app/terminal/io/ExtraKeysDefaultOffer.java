@@ -22,16 +22,6 @@ public final class ExtraKeysDefaultOffer {
     private ExtraKeysDefaultOffer() {}
 
     /**
-     * Whether the offer is in play at all. Under the Terl desktop the extra keys fold into the Dock
-     * and the Dock editor imports them from the properties file, so the card neither shows nor is
-     * consumed: accepting it would overwrite the keys the import reads, and leaving it unanswered
-     * lets Classic offer it later.
-     */
-    public static boolean isInPlay(boolean terlDesktopOn) {
-        return !terlDesktopOn;
-    }
-
-    /**
      * Whether the card should go up now.
      *
      * @param extraKeysValue the {@code extra-keys} value in the user's properties file, or null

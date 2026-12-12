@@ -68,7 +68,7 @@ public class PagesViewTest {
         view.apply(model, true, axis);
         // The first pass sizes the view (which builds the cards), the second lays the cards out.
         for (int pass = 0; pass < 2; pass++) {
-            // The cards built inside the first layout are measured by the next pass, as a window's next traversal does.
+            // The cards built inside the first layout are measured by the next pass, as a pane's next traversal does.
             forceLayout(view);
             view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
@@ -166,7 +166,7 @@ public class PagesViewTest {
     }
 
     @Test public void dragToOffscreenWrappedRow() {
-        // More Home pages than the window shows: the rows wrap and the sheet scrolls.
+        // More Home pages than the pane shows: the rows wrap and the sheet scrolls.
         PagesView view = new PagesView(mActivity, new EditSurfaceLook.Dresser(null), mListener);
         view.apply(model(60, 0), true, StackAxis.BELOW);
         mActivity.addContentView(view, new FrameLayout.LayoutParams(WIDTH, HEIGHT));

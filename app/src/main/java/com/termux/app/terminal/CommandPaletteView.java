@@ -799,7 +799,7 @@ public final class CommandPaletteView extends View {
     private void drawSurface(@NonNull Canvas canvas) {
         drawDropShadow(canvas);
         // Glass base at its source's tint alpha (the dock's own, or Global's at the sheets' floor
-        // under Terl), then the vertical light model over it.
+        // under Trmx), then the vertical light model over it.
         mFill.setShader(null);
         mFill.setColor(ColorUtils.setAlphaComponent(mGlassBase, mGlassAlpha));
         canvas.drawRoundRect(mFrame, mRadius, mRadius, mFill);

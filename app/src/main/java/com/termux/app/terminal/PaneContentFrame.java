@@ -417,7 +417,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     }
 
     /**
-     * Squares the corners on the edge a window's titlebar meets ({@code top} or {@code bottom}):
+     * Squares the corners on the edge a pane's titlebar meets ({@code top} or {@code bottom}):
      * the window's outline owns its corners there, so a full-screen program's ground filled into
      * this pane's margin runs straight into the bar instead of rounding under it.
      */

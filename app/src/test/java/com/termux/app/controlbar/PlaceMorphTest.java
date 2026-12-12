@@ -137,21 +137,21 @@ public class PlaceMorphTest {
         float[] along = new float[2];
         assertTrue(PlaceMorph.pagesPill(strip, 100f, bandFrom, bandTo, 1f, DENSITY, pagesTrack, pagesThumb,
             along));
-        float[] windowTrack = new float[4];
-        float[] windowThumb = new float[4];
-        assertTrue(PlaceMorph.windowPill(strip, 3, 100f, bandFrom, bandTo, 1, DENSITY, windowTrack,
-            windowThumb));
+        float[] paneTrack = new float[4];
+        float[] paneThumb = new float[4];
+        assertTrue(PlaceMorph.windowPill(strip, 3, 100f, bandFrom, bandTo, 1, DENSITY, paneTrack,
+            paneThumb));
         // The same strip makes the same track: the pill stays put.
-        for (int i = 0; i < 4; i++) assertEquals(pagesTrack[i], windowTrack[i], EPS);
+        for (int i = 0; i < 4; i++) assertEquals(pagesTrack[i], paneTrack[i], EPS);
         // The thumb sits on pip 1 in both, centred on it.
         float centre = 100f + strip.cellStart(1) + cell / 2f;
         assertEquals(centre, (pagesThumb[0] + pagesThumb[2]) / 2f, EPS);
-        assertEquals(centre, (windowThumb[0] + windowThumb[2]) / 2f, EPS);
+        assertEquals(centre, (paneThumb[0] + paneThumb[2]) / 2f, EPS);
         // None lit, or no pips: no pill to morph.
-        assertFalse(PlaceMorph.windowPill(strip, 3, 100f, bandFrom, bandTo, -1, DENSITY, windowTrack,
-            windowThumb));
-        assertFalse(PlaceMorph.windowPill(strip, 0, 100f, bandFrom, bandTo, 0, DENSITY, windowTrack,
-            windowThumb));
+        assertFalse(PlaceMorph.windowPill(strip, 3, 100f, bandFrom, bandTo, -1, DENSITY, paneTrack,
+            paneThumb));
+        assertFalse(PlaceMorph.windowPill(strip, 0, 100f, bandFrom, bandTo, 0, DENSITY, paneTrack,
+            paneThumb));
         assertFalse(PlaceMorph.pagesPill(new MarkStrip(0, 0f, 0f, 0f), 0f, bandFrom, bandTo, 0f, DENSITY,
             pagesTrack, pagesThumb, along));
     }

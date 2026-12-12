@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /**
  * The navigator's map of the launcher (#495): places run up and down (Home, each Workspace, New),
- * each place's pages or windows left and right of its pill. The Assistant is a page of Home, left
+ * each place's pages or panes left and right of its pill. The Assistant is a page of Home, left
  * of Home 1. At density 1 on a 412 x 919 dp phone, so every number is a dp.
  */
 public class SwitcherMapTest {
@@ -29,8 +29,8 @@ public class SwitcherMapTest {
         return SwitcherMap.Row.home(40f, ai, pages);
     }
 
-    private static SwitcherMap.Row workspace(int windows) {
-        return SwitcherMap.Row.workspace(20f, windows);
+    private static SwitcherMap.Row workspace(int panes) {
+        return SwitcherMap.Row.workspace(20f, panes);
     }
 
     private static SwitcherMap.Layout map(SwitcherMap.Row[] rows, int picked, int pickedStop) {
@@ -78,7 +78,7 @@ public class SwitcherMapTest {
     }
 
     @Test
-    public void thePickedWorkspacesWindowsStandEitherSideOfItsPillInOrder() {
+    public void thePickedWorkspacesPanesStandEitherSideOfItsPillInOrder() {
         SwitcherMap.Layout layout = map(board(), 1, 1);
         SwitcherMap.Box pill = layout.pill(1);
         SwitcherMap.Tile first = layout.tile(1, 0);
@@ -139,7 +139,7 @@ public class SwitcherMapTest {
     }
 
     @Test
-    public void manyWindowsShowTheOnesAroundThePickedOne() {
+    public void manyPanesShowTheOnesAroundThePickedOne() {
         SwitcherMap.Row[] rows = {home(false, 1), workspace(7)};
         SwitcherMap.Layout layout = map(rows, 1, 6);
         assertNotNull(layout.tile(1, 6));

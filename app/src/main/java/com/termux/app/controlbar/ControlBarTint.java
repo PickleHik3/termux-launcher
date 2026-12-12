@@ -55,11 +55,11 @@ public final class ControlBarTint {
 
     /**
      * The most the layer may reach for a Look that owns {@code floorShare} percent of its floors
-     * ({@code TerlLookStore#floorShare}): {@link #DEEPEN} whole, none at 0 (Clear and Prism keep
+     * ({@code TrmxLookStore#floorShare}): {@link #DEEPEN} whole, none at 0 (Clear and Prism keep
      * their own clearness and the ink alone reads on the bare face).
      */
     public static int deepenFor(int floorShare) {
-        return com.termux.app.look.TerlGlass.lift(0, DEEPEN, floorShare);
+        return com.termux.app.look.TrmxGlass.lift(0, DEEPEN, floorShare);
     }
 
     /** {@link #decide(int, int, int, double)} with the layer capped at {@code deepen} (of 255). */

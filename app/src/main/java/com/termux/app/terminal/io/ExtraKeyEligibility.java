@@ -215,7 +215,7 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_SESSION_RENAME, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_SESSION_RENAME_AT_INDEX, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_SESSION_ACTIVATE_BY_INDEX, Band.MULTIPLEX);
-        // The Terl bar's search and edit mode.
+        // The Trmx bar's search and edit mode.
         tools.put(LauncherToolRegistry.TOOL_BAR_SEARCH, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_EDIT_MODE_OPEN, Band.MULTIPLEX);
 

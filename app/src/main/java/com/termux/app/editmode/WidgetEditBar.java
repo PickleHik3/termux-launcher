@@ -322,7 +322,7 @@ public final class WidgetEditBar extends android.widget.FrameLayout {
         mStrip.addView(mGridChip);
 
         // The selected widget's own actions, the bin in the warning tint. They flow with the chips,
-        // not with Undo/Revert/Done, so a narrow window wraps them onto a line rather than clipping.
+        // not with Undo/Revert/Done, so a narrow pane wraps them onto a line rather than clipping.
         mSettings = new EditGlyphButton(context, R.drawable.ic_rl_settings, ink, accent, onAccent);
         mSettings.dim(true);
         mSettings.say(context.getString(R.string.widget_edit_settings_label));

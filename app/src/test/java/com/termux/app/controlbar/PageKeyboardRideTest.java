@@ -10,7 +10,7 @@ import org.junit.Test;
  */
 public class PageKeyboardRideTest {
 
-    // Emulator, 12-03 (420 dpi, Terl, Home's bar): the bar's top at the keyboard-down rest, at the
+    // Emulator, 12-03 (420 dpi, Trmx, Home's bar): the bar's top at the keyboard-down rest, at the
     // keyboard-up rest, and the lowest it goes while riding (its one row on the navigation band).
     private static final int DOWN_TOP = 63 + 21 + 315;
     private static final int UP_TOP = 652 + 21 + 200;
@@ -68,7 +68,7 @@ public class PageKeyboardRideTest {
 
     @Test
     public void withoutTheBarTheRestIsTheLayout() {
-        // Terl off: no bar to ride, the page stands at its own rest (the keyboard's room).
+        // Trmx off: no bar to ride, the page stands at its own rest (the keyboard's room).
         assertEquals(1234, PageKeyboardRide.laidOutInsetPx(1234, false, 0));
     }
 }

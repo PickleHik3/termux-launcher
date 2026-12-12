@@ -21,8 +21,8 @@ import com.termux.app.tiling.StackAxis;
 import com.termux.app.things.AddItem;
 import com.termux.app.things.ThingIds;
 import com.termux.app.tiling.TilingStack;
-import com.termux.app.tiling.TilingWindow;
-import com.termux.app.tiling.WindowSpec;
+import com.termux.app.tiling.TilingPane;
+import com.termux.app.tiling.PaneSpec;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -90,7 +90,7 @@ public class PagesSheetTest {
         }
         @Override public int workspaceNumber(long key) { return stack.numberOfUid(key); }
         @Override public void closeWorkspace(int number) {
-            for (TilingWindow window : stack.workspace(number).windows()) stack.close(window.id());
+            for (TilingPane pane : stack.workspace(number).panes()) stack.close(pane.id());
         }
         @Override public boolean removeHomePage(int page) {
             boolean removed = super.removeHomePage(page);
@@ -111,11 +111,11 @@ public class PagesSheetTest {
             int id = super.putBackHomePage(page[0], at);
             syncPages();
             HomePageFloats.putBack(stack, new HomePageFloats.Mover() {
-                @Override public boolean moveWindow(long windowId, @NonNull Place place) {
-                    return stack.moveWindow(windowId, place);
+                @Override public boolean movePane(long paneId, @NonNull Place place) {
+                    return stack.movePane(paneId, place);
                 }
-                @Override public boolean setWindowMinimised(long windowId, boolean minimised) {
-                    return stack.setMinimised(windowId, minimised);
+                @Override public boolean setPaneMinimised(long paneId, boolean minimised) {
+                    return stack.setMinimised(paneId, minimised);
                 }
             }, (long[]) page[1], (long[]) page[2], ids.indexOf(id));
             return id;
@@ -173,19 +173,19 @@ public class PagesSheetTest {
                 @Override public boolean add(@NonNull View view) { return true; }
                 @Override public void remove(@NonNull View view) { }
             });
-        long first = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long second = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long other = host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        long first = host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long second = host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long other = host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
         PagesSheet.Removal removal = sheet.removalOf(workspace(1));
         assertNotNull(removal);
-        // While the question stands, the window that first stood for Workspace 1 goes to Workspace 2.
-        assertTrue(host.stack.moveWindow(first, Place.workspace(2)));
+        // While the question stands, the pane that first stood for Workspace 1 goes to Workspace 2.
+        assertTrue(host.stack.movePane(first, Place.workspace(2)));
 
         removal.confirm();
 
-        assertNull("Workspace 1's other window closed", host.stack.window(second));
-        assertNotNull("the window that moved is Workspace 2's now: it stays", host.stack.window(first));
-        assertNotNull("so does the Workspace it joined", host.stack.window(other));
+        assertNull("Workspace 1's other window closed", host.stack.pane(second));
+        assertNotNull("the window that moved is Workspace 2's now: it stays", host.stack.pane(first));
+        assertNotNull("so does the Workspace it joined", host.stack.pane(other));
     }
 
     @Test public void confirmUndoableRemovalAfterWidgetArrives() {
@@ -216,7 +216,7 @@ public class PagesSheetTest {
             });
         EditJournal journal = new EditJournal();
         sheet.provider().attach(journal);
-        long floating = host.stack.openIn(Place.home(0), WindowSpec.assistant(), true);
+        long floating = host.stack.openIn(Place.home(0), PaneSpec.assistant(), true);
         assertEquals(Place.home(0), host.stack.placeOf(floating));
 
         sheet.removalOf(home(0)).confirm();
@@ -290,36 +290,36 @@ public class PagesSheetTest {
     @Test public void removeAfterWorkspaceRenumbersWhileMenuIsOpen() {
         StackHost host = new StackHost();
         PagesSheet sheet = sheetOver(host);
-        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long b = host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
-        long c = host.stack.openIn(Place.workspace(3), WindowSpec.shell("/c"), false);
+        long a = host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long b = host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
+        long c = host.stack.openIn(Place.workspace(3), PaneSpec.shell("/c"), false);
         PagesSheet.Named named = sheet.named(workspace(2), "B");
         // Workspace 1 goes while the menu is open: B is number 1 now, C stands where B stood.
         host.stack.close(a);
 
         sheet.removalOf(named).confirm();
 
-        assertNull("B, the page the menu named, closed", host.stack.window(b));
-        assertNotNull("C, which slid into its number, did not", host.stack.window(c));
+        assertNull("B, the page the menu named, closed", host.stack.pane(b));
+        assertNotNull("C, which slid into its number, did not", host.stack.pane(c));
     }
 
     @Test public void removeOfAWorkspaceGoneMeanwhileDoesNothing() {
         StackHost host = new StackHost();
         PagesSheet sheet = sheetOver(host);
-        host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        long b = host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long b = host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
         PagesSheet.Named named = sheet.named(workspace(1), "A");
-        host.stack.close(host.stack.workspace(1).windows().get(0).id());
+        host.stack.close(host.stack.workspace(1).panes().get(0).id());
 
         assertNull(sheet.removalOf(named));
-        assertNotNull(host.stack.window(b));
+        assertNotNull(host.stack.pane(b));
     }
 
     @Test public void renameAfterWorkspaceRenumbersWhileDialogIsOpen() {
         StackHost host = new StackHost();
         PagesSheet sheet = sheetOver(host);
-        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        long a = host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
         PagesSheet.Named named = sheet.named(workspace(2), "B");
         long uid = host.stack.workspace(2).uid();
         host.stack.close(a);
@@ -333,8 +333,8 @@ public class PagesSheetTest {
     @Test public void setAsHomeOnWorkspaceOneMakesItHomeOnlyWhileItIsNumberOne() {
         StackHost host = new StackHost();
         PagesSheet sheet = sheetOver(host);
-        long a = host.stack.openIn(Place.workspace(1), WindowSpec.shell("/a"), false);
-        host.stack.openIn(Place.workspace(2), WindowSpec.shell("/b"), false);
+        long a = host.stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
         sheet.carryOut(sheet.named(workspace(1), "A"), com.termux.app.wall.PageCardMenuPolicy.Action.SET_HOME);
         assertEquals(java.util.Collections.singletonList(Place.workspace(1)), host.homes);
         // The menu named Workspace 1, which closed while it was open; B slid into number 1.
@@ -351,13 +351,13 @@ public class PagesSheetTest {
         PagesSheet sheet = sheetOver(host);
         EditJournal journal = new EditJournal();
         sheet.provider().attach(journal);
-        long floating = host.stack.openIn(Place.home(0), WindowSpec.assistant(), true);
+        long floating = host.stack.openIn(Place.home(0), PaneSpec.assistant(), true);
         assertTrue(host.stack.setMinimised(floating, true));
 
         sheet.removalOf(home(0)).confirm();
         assertTrue(journal.undo());
 
         assertEquals(Place.home(0), host.stack.placeOf(floating));
-        assertTrue("it stays hidden as it was", host.stack.window(floating).isMinimised());
+        assertTrue("it stays hidden as it was", host.stack.pane(floating).isMinimised());
     }
 }

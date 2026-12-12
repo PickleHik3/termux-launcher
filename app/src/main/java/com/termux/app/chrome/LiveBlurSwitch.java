@@ -10,7 +10,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The Live blur switch as it stands: the user's own choice, else the default
- * ({@link LiveBlurPolicy#switchOn}: under Terl, on with more than 6 GiB of RAM). The RAM is read
+ * ({@link LiveBlurPolicy#switchOn}: on with more than 6 GiB of RAM). The RAM is read
  * once per process.
  */
 public final class LiveBlurSwitch {
@@ -29,13 +29,13 @@ public final class LiveBlurSwitch {
 
     /**
      * The one resolution every reader shares (the glass, the registry's adapter): the stored
-     * choice, else {@link LiveBlurPolicy#switchOn} for the desktop {@code preferences} hold and a
-     * phone of {@code totalMemBytes} ({@code lowRamDevice}).
+     * choice, else {@link LiveBlurPolicy#switchOn} for a phone of {@code totalMemBytes}
+     * ({@code lowRamDevice}).
      */
     public static boolean resolve(@NonNull TermuxAppSharedPreferences preferences, long totalMemBytes,
                                   boolean lowRamDevice) {
-        return LiveBlurPolicy.switchOn(preferences.getLiveBlurStored(), preferences.isTerlDesktopEnabled(),
-            totalMemBytes, lowRamDevice);
+        return LiveBlurPolicy.switchOn(preferences.getLiveBlurStored(), totalMemBytes,
+            lowRamDevice);
     }
 
     /** This phone's RAM in bytes ({@code MemoryInfo.totalMem}), read once per process. */

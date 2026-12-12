@@ -15,7 +15,7 @@ public final class AssistantRideAdapter {
 
     /** What the bar and the window say. */
     public interface Bar {
-        /** The AI page is in front on a row-form bar (false: Terl off, a rail, another page). */
+        /** The AI page is in front on a row-form bar (false: Trmx off, a rail, another page). */
         boolean standsOnRowBar();
         boolean crossing();
         boolean ridingKeyboard();

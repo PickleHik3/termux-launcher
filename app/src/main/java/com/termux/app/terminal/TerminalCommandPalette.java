@@ -559,8 +559,8 @@ public final class TerminalCommandPalette {
             case CommandPalettePlaceRows.CATEGORY_HOME: return context.getString(R.string.palette_category_home);
             case CATEGORY_LINUX_APPS: return context.getString(R.string.palette_category_linux_apps);
             case CommandPalettePlaceRows.CATEGORY_WINDOWS: return context.getString(R.string.palette_category_windows);
-            case CommandPaletteTerlSet.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_terl_terminal);
-            case CommandPaletteTerlSet.CATEGORY_ANDROID_APPS: return context.getString(R.string.palette_category_android_apps);
+            case CommandPaletteTrmxSet.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_trmx_terminal);
+            case CommandPaletteTrmxSet.CATEGORY_ANDROID_APPS: return context.getString(R.string.palette_category_android_apps);
             default: return category;
         }
     }

@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
  */
 final class CursorShapePolicy {
 
-    /** What a window shows, as far as the cursor cares. */
+    /** What a pane shows, as far as the cursor cares. */
     enum Content { TERMINAL, LINUX, OTHER }
 
     private CursorShapePolicy() {}
@@ -19,10 +19,10 @@ final class CursorShapePolicy {
     /**
      * @param part      the part under the cursor ({@link CursorTarget.Part})
      * @param grabbable over a header, whether a press there picks up (a tab or the grip: the pill, the bar's free space)
-     * @param content   the window's content, over a window
+     * @param content   the pane's content, over a pane
      * @param overLink  over a terminal's body, whether a link lies under the cursor
      * @param client    over a Linux window, the shape its client asked for, or null
-     * @param carrying  a window is being carried
+     * @param carrying  a pane is being carried
      * @param pressed   the left button is held
      */
     @NonNull

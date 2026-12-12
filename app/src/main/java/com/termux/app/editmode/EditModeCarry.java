@@ -7,7 +7,7 @@ import com.termux.app.chrome.OverlayRegistry;
 
 /**
  * What edit mode carries over a rebuilt window. A rebuild (a colour scheme or theme pick) stops the
- * old window before it saves its state, and the stop closes edit mode, which drops the carry; so a
+ * old pane before it saves its state, and the stop closes edit mode, which drops the carry; so a
  * stop inside a rebuild keeps the visit as it stood.
  */
 public final class EditModeCarry {
@@ -25,7 +25,7 @@ public final class EditModeCarry {
     }
 
     /**
-     * Whether a close for {@code reason} leaves edit mode open: the window stops because edit mode
+     * Whether a close for {@code reason} leaves edit mode open: the pane stops because edit mode
      * itself opened a Settings page ({@code settingsTrip}), and Back from it returns to the card.
      */
     public static boolean staysThroughStop(@NonNull OverlayRegistry.CloseReason reason, boolean settingsTrip) {

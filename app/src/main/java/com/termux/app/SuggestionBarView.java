@@ -371,7 +371,7 @@ public final class SuggestionBarView extends GridLayout
     private List<SuggestionBarButton> injectedSuggestionButtons;
 
     private PopupWindow folderPopupWindow;
-    /** The drag of the folder popup opened from Terl's App deck; null for any other popup. */
+    /** The drag of the folder popup opened from Trmx's App deck; null for any other popup. */
     @Nullable private DockFolderPopupDrag folderPopupDrag;
     /** Where the finger was when a folder popup's app was picked up. */
     private float folderPickupRawX;
@@ -415,12 +415,12 @@ public final class SuggestionBarView extends GridLayout
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
         }
-        // Under Terl the plate's corners are Terl's.
+        // Under Trmx the plate's corners are Trmx's.
         @Override public float cornerRadiusPx() {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null || sheets.cornersDp == null ? -1f : dp(sheets.cornersDp);
         }
-        // Under Terl the menu's plate also carries Terl's Tint colour at its amount.
+        // Under Trmx the menu's plate also carries Trmx's Tint colour at its amount.
         @Override public int plateTint(int tintBase) {
             com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             if (sheets == null || sheets.cornersDp == null) return tintBase;
@@ -545,8 +545,8 @@ public final class SuggestionBarView extends GridLayout
             }
         });
     /**
-     * The list inside the held-icon card (Terl): the same cards, with the time. A Reply types in the
-     * card itself (#458, Terl decisions 2026-11-28): the card's window takes the keyboard and stands
+     * The list inside the held-icon card (Trmx): the same cards, with the time. A Reply types in the
+     * card itself (#458, Trmx decisions 2026-11-28): the card's window takes the keyboard and stands
      * above it; the card goes away on a tap, and once the reply is sent.
      */
     private final NotificationCardSurface inlineNotificationCards = new NotificationCardSurface(
@@ -2200,7 +2200,7 @@ public final class SuggestionBarView extends GridLayout
         if (observer != null) observer.run();
     }
 
-    /** Terl: icons outside the dock (drawer, search, the control bar) carry dots too. */
+    /** Trmx: icons outside the dock (drawer, search, the control bar) carry dots too. */
     public void setNotificationDotsEverywhere(boolean everywhere) {
         if (notificationDotsEverywhere == everywhere) return;
         notificationDotsEverywhere = everywhere;
@@ -2212,13 +2212,13 @@ public final class SuggestionBarView extends GridLayout
         notificationDotsObserver = observer;
     }
 
-    /** Whether the Terl dot shows for {@code packageName}: dots on, and the app has a notification. */
+    /** Whether the Trmx dot shows for {@code packageName}: dots on, and the app has a notification. */
     public boolean showsNotificationDot(@Nullable String packageName) {
         return notificationDotsEverywhere
             && NotificationDots.shows(notificationBadgesEnabled, packageName, notificationBadgePackages);
     }
 
-    /** Whether any of {@code packages} (a folder's apps) carries the Terl dot. */
+    /** Whether any of {@code packages} (a folder's apps) carries the Trmx dot. */
     public boolean showsAnyNotificationDot(@NonNull Set<String> packages) {
         for (String packageName : packages) if (showsNotificationDot(packageName)) return true;
         return false;
@@ -2246,9 +2246,9 @@ public final class SuggestionBarView extends GridLayout
         return shortcutsMenu.isShowing();
     }
 
-    /** The App menu for an app held on the Terl bar: the bar's own rows, not the drawer's. */
+    /** The App menu for an app held on the Trmx bar: the bar's own rows, not the drawer's. */
     /**
-     * Terl's App deck: dock folder {@code folderId}'s apps in the dock's folder popup over
+     * Trmx's App deck: dock folder {@code folderId}'s apps in the dock's folder popup over
      * {@code anchor} (tap to open, hold for the App menu, the title renames). An app held and
      * moved is dragged within it, and out of it onto {@code deck} ({@link DockFolderPopupDrag}).
      * False when the store no longer holds it.
@@ -2263,7 +2263,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /**
-     * Terl's App deck: dock folder {@code folderId}'s menu (Rename, Choose apps, Delete) over
+     * Trmx's App deck: dock folder {@code folderId}'s menu (Rename, Choose apps, Delete) over
      * {@code anchor}; Delete goes through {@code deck}, which offers it back.
      */
     public void showDockFolderMenuFor(@NonNull View anchor, @NonNull String folderId,
@@ -5904,7 +5904,7 @@ public final class SuggestionBarView extends GridLayout
         showFolderPopup(folder, anchor, beginRename, null);
     }
 
-    /** The folder popup; one opened from Terl's App deck ({@code deck}) drags its apps. */
+    /** The folder popup; one opened from Trmx's App deck ({@code deck}) drags its apps. */
     private void showFolderPopup(PinnedFolderItem folder, @Nullable View anchor,
                                  boolean beginRename, @Nullable DockFolderDeck deck) {
         dismissFolderPopup();
@@ -5927,7 +5927,7 @@ public final class SuggestionBarView extends GridLayout
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
-        // Terl's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
+        // Trmx's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
         // folder's own grid, sized from the row's icons, which the deck does not have.
         float density = getResources().getDisplayMetrics().density;
         com.termux.app.launcher.folder.DockFolderPopupGrid deckGrid = deck == null ? null
@@ -6111,7 +6111,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     /**
-     * The open folder popup's tile moved to {@code anchor} (Terl's bar riding the keyboard): the
+     * The open folder popup's tile moved to {@code anchor} (Trmx's bar riding the keyboard): the
      * popup is placed over it again. Left alone while an app is dragged out of it.
      */
     public void moveFolderPopup(@NonNull View anchor) {
@@ -6154,7 +6154,7 @@ public final class SuggestionBarView extends GridLayout
         // carries the member out of the folder instead of reordering a pinned index.
         Runnable folderEntryPickup = sourceFolder != null && folderEntryRef != null
             ? () -> {
-                // Terl's popup drags the app within it and out onto the deck; v1's starts the
+                // Trmx's popup drags the app within it and out onto the deck; v1's starts the
                 // system drag its dock row takes.
                 DockFolderPopupDrag drag = folderPopupDrag;
                 if (drag != null) drag.begin(pressTarget, entry, folderPickupRawX, folderPickupRawY);
@@ -6615,7 +6615,7 @@ public final class SuggestionBarView extends GridLayout
                             if (!shortcutsMenu.isShowing()) openShortcutsForFocusedRow();
                         }, true));
                 } else if (row == AppMenuPlan.Row.NOTIFICATIONS && notificationDotsEverywhere) {
-                    // Terl: the notifications themselves, in the card. A slab with no action of
+                    // Trmx: the notifications themselves, in the card. A slab with no action of
                     // its own, so it is not one of the card's rows.
                     items.add(inlineNotificationsItem(entry, context.anchor));
                     continue;
@@ -7034,7 +7034,7 @@ public final class SuggestionBarView extends GridLayout
         showFolderContextPopup(folder, pinnedIndex, anchor, null);
     }
 
-    /** The folder menu; one held from Terl's App deck ({@code deck}) deletes with an Undo. */
+    /** The folder menu; one held from Trmx's App deck ({@code deck}) deletes with an Undo. */
     private void showFolderContextPopup(@NonNull PinnedFolderItem folder, int pinnedIndex,
                                         @NonNull View anchor, @Nullable DockFolderDeck deck) {
         dismissAppContextPopup();
@@ -7086,7 +7086,7 @@ public final class SuggestionBarView extends GridLayout
         Runnable delete = () -> {
             dismissAppContextPopup();
             if (deck != null) {
-                // Terl's deck takes it off with an Undo, as Unpin does.
+                // Trmx's deck takes it off with an Undo, as Unpin does.
                 deck.delete(folder.id);
                 return;
             }
@@ -7768,7 +7768,7 @@ public final class SuggestionBarView extends GridLayout
 
     private void applyNotificationPopupDim(@NonNull PopupWindow popup) {
         if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
-            // Under Terl the popup stands in the launcher's own window: its root is the
+            // Under Trmx the popup stands in the launcher's own window: its root is the
             // launcher's, so the dim is drawn in the layer rather than asked of a window.
             ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setDimBehind(NOTIFICATION_POPUP_DIM);
             return;
@@ -7802,7 +7802,7 @@ public final class SuggestionBarView extends GridLayout
     private void enableNotificationReplyInput(@NonNull EditText reply) {
         PopupWindow popup = notificationPopupWindow;
         if (popup == null || !popup.isShowing()) return;
-        // Under Terl the launcher takes the system keyboard's hold (AGENTS.md: the system IME).
+        // Under Trmx the launcher takes the system keyboard's hold (AGENTS.md: the system IME).
         if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow
             && notificationPopupInteractionListener != null)
             notificationPopupInteractionListener.onSystemImeRequested();
@@ -7964,7 +7964,7 @@ public final class SuggestionBarView extends GridLayout
         boolean onDock;
         /** The icon was pressed in the drawer (grid, search result or category tile). */
         boolean fromDrawer;
-        /** The icon was held on the Terl bar: the card is the bar's (Remove from dock, Edit dock). */
+        /** The icon was held on the Trmx bar: the card is the bar's (Remove from dock, Edit dock). */
         boolean fromBar;
 
         AppMenuContext(

@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import android.view.KeyEvent;
 
 /**
- * Enter on a Workspace that holds no windows opens the first terminal there. The press decides;
+ * Enter on a Workspace that holds no panes opens the first terminal there. The press decides;
  * its repeats and its release are swallowed after it, so nothing else sees half a key. Pure:
  * the caller gathers the values and opens the terminal when {@link #onKey} answers
  * {@link Step#OPEN}.
@@ -25,12 +25,12 @@ public final class EmptyWorkspaceEnter {
     }
 
     /**
-     * @param terl         the Terl desktop is on
-     * @param emptyWorkspaceInFront the place in front is a Workspace with no windows
+     * @param trmx         the Trmx desktop is on
+     * @param emptyWorkspaceInFront the place in front is a Workspace with no panes
      * @param layerOpen    an overlay, sheet, drawer or palette is open
      * @param textFocus    focus is in a text field
      */
-    public Step onKey(int deviceId, int action, int keyCode, int repeatCount, int metaState, boolean terl,
+    public Step onKey(int deviceId, int action, int keyCode, int repeatCount, int metaState, boolean trmx,
                       boolean emptyWorkspaceInFront, boolean layerOpen, boolean textFocus) {
         if (keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER)
             return Step.PASS;
@@ -44,7 +44,7 @@ public final class EmptyWorkspaceEnter {
         if (mTaken == keyCode && mTakenDevice == deviceId) mTaken = 0;
         int blocking = KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_META_ON
             | KeyEvent.META_SHIFT_ON;
-        if (!terl || !emptyWorkspaceInFront || layerOpen || textFocus
+        if (!trmx || !emptyWorkspaceInFront || layerOpen || textFocus
             || (metaState & blocking) != 0) return Step.PASS;
         mTaken = keyCode;
         mTakenDevice = deviceId;

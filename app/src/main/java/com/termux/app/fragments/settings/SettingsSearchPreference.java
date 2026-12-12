@@ -17,7 +17,7 @@ import com.termux.R;
 
 /**
  * The search field: on the Settings root, and on the search screen any other screen opens. What a
- * query shows stays with the owner ({@link SettingsSearchResults}); this row only reports the query
+ * query shows stays with the owner (trmx/TrmxSearchResults); this row only reports the query
  * as it changes and when the keyboard's search key submits it.
  */
 @Keep
@@ -66,7 +66,7 @@ public final class SettingsSearchPreference extends Preference {
     @Nullable private Runnable mChipTap;
 
     /**
-     * A chip beside the field ({@code text}), {@code onTap} its tap: Terl's Changed filter, as the
+     * A chip beside the field ({@code text}), {@code onTap} its tap: Trmx's Changed filter, as the
      * prototype's root shows it. Null takes it away; a screen that sets none shows none.
      */
     public void setChip(@Nullable CharSequence text, @Nullable Runnable onTap) {

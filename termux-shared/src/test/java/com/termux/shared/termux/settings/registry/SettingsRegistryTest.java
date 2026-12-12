@@ -190,10 +190,10 @@ public class SettingsRegistryTest {
     }
 
     @Test
-    public void theDocksTerlOnlySettingsAreNotOfferedUntilTheSwitchOver() {
+    public void theDocksTrmxOnlySettingsAreNotOfferedUntilTheSwitchOver() {
         for (SettingDeclaration each : SettingDeclarations.ALL) {
             if (each.id.startsWith("bar.") || each.id.startsWith("windows."))
-                assertTrue(each.id + " is Terl-only", !each.mayOffer);
+                assertTrue(each.id + " is Trmx-only", !each.mayOffer);
         }
     }
 }

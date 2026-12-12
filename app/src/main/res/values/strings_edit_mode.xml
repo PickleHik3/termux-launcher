@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Edit mode (Terl): looks are changed on the live desktop. -->
+    <!-- Edit mode (Trmx): looks are changed on the live desktop. -->
     <string name="edit_mode_title">Edit mode</string>
     <!-- The menu a hold on empty Home opens. -->
     <string name="home_hold_menu_description">Home menu</string>
@@ -162,7 +162,7 @@
     <string name="edit_mode_custom_tint">Custom tint</string>
     <string name="edit_mode_windows_opacity">Workspace opacity</string>
     <string name="edit_mode_windows_blur">Workspace blur</string>
-    <string name="edit_mode_tab_window">Window</string>
+    <string name="edit_mode_tab_pane">Pane</string>
     <string name="edit_mode_tab_look">Look</string>
     <string name="edit_mode_tab_shape">Shape</string>
     <string name="edit_mode_tab_colour">Colour</string>

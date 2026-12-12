@@ -206,7 +206,7 @@ public final class GlassRegistry {
     }
 
     /**
-     * {@code owner}'s routes at rest (the tiling desktop's windows, Terl's bar and sheets):
+     * {@code owner}'s routes at rest (the tiling desktop's panes, Trmx's bar and sheets):
      * {@code routes} replaces every routing that owner gave before, and an element no owner routes
      * takes the effect route, on screen, with no area. A policy event when a grant or a granted
      * route moved. Elements not registered yet keep theirs for when they come.
@@ -293,6 +293,11 @@ public final class GlassRegistry {
     @NonNull
     public GlassKind grantedAt(int index) {
         return mSlots.get(index).granted;
+    }
+
+    /** Whether the grant at {@code index} moved and has not been taken. */
+    public boolean changedAt(int index) {
+        return mSlots.get(index).changed;
     }
 
     /**

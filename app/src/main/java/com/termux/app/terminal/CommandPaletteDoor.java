@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
  * What the command palette offers over the window in front. There is one palette: every door (the
  * space-bar swipe, the Super key, the context menu, the chords, the dock's tile, the Prompt line,
  * the Home gesture, typed text on Home, the control bar's search) opens it, with or without the
- * Terl desktop. Pure.
+ * Trmx desktop. Pure.
  */
 public final class CommandPaletteDoor {
 

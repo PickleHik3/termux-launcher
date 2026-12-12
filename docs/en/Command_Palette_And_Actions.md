@@ -84,7 +84,7 @@ need only a running session.
 
 ### Workspace
 
-| Id | Title | Shortcut | Terl shortcut |
+| Id | Title | Shortcut | Trmx shortcut |
 |---|---|---|---|
 | `workspace.next` | Next Workspace | `Ctrl+Alt+N`, `Ctrl+Alt+Down` | Leader+PageDown |
 | `workspace.previous` | Previous Workspace | `Ctrl+Alt+P`, `Ctrl+Alt+Up` | Leader+PageUp |
@@ -94,9 +94,9 @@ need only a running session.
 
 ### Window
 
-A window is one phone-sized screen of panes; a Workspace is a row of them under Terl.
+A window is one phone-sized screen of panes; a Workspace is a row of them under Trmx.
 
-| Id | Title | Shortcut | Terl shortcut |
+| Id | Title | Shortcut | Trmx shortcut |
 |---|---|---|---|
 | `window.new` | New window | `Ctrl+Alt+C` (on) | Leader+Shift+Enter |
 | `window.next` | Next window | `Ctrl+Alt+]` (on), `Ctrl+Alt+Right` (on) | Leader+] |
@@ -107,7 +107,7 @@ A window is one phone-sized screen of panes; a Workspace is a row of them under 
 A pane is one shell or Linux app. `pane.rename` takes `name` (required; empty restores the
 default); the rest take no arguments.
 
-| Id | Title | Shortcut | Terl shortcut |
+| Id | Title | Shortcut | Trmx shortcut |
 |---|---|---|---|
 | `pane.new` | New pane | `Ctrl+Alt+Shift+C`, `Ctrl+Alt+C` (off) | Leader+Enter |
 | `pane.split` | Split pane | `Ctrl+Alt+Enter` (on) | Leader+J |
@@ -139,9 +139,7 @@ default); the rest take no arguments.
 | `pane.rename` | Rename pane |  |  |
 | `pane.rename_prompt` | Rename pane… | `Ctrl+Alt+R` |  |
 
-¹ Terl desktop only: listed, and run, only with **Terl desktop** on.
-"On" and "off" mean **Multiplexer** on or off; the Terl shortcut column is the leader's table,
-which replaces the Ctrl+Alt one while **Terl desktop** is on.
+¹ Run by a leader chord only. The Trmx shortcut column is the leader's table.
 
 Older ids keep working wherever an id is stored (a binding line, an extra key, a Dock button, a
 keyboard swipe, `launcherctl`) and run the action that replaced them: `session.new` runs
@@ -149,8 +147,8 @@ keyboard swipe, `launcherctl`) and run the action that replaced them: `session.n
 `workspace.save_prompt` run `overview.toggle`, `pane.kill_focused` and `window.close` run
 `pane.close_focused`, `pane.split_vertical` and `pane.split_horizontal` run `pane.split`,
 `session.next` and `session.previous` run `workspace.next` and `workspace.previous`,
-`pane.toggle_float` runs `pane.float`, Terl's `window.wider`, `window.narrower`, `window.taller`
-and `window.shorter` run the `pane.width_*` and `pane.height_*` actions, and the rest of Terl's
+`pane.toggle_float` runs `pane.float`, Trmx's `window.wider`, `window.narrower`, `window.taller`
+and `window.shorter` run the `pane.width_*` and `pane.height_*` actions, and the rest of Trmx's
 `window.*` pane actions run their `pane.*` names. `pane.focus_direction`, `pane.move_to_edge`
 and `pane.resize` run the action for their direction (`pane.focus_direction left` is
 `pane.focus_left`). The classic layout actions (`pane.layout`, `pane.next_layout`,

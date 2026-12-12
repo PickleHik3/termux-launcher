@@ -19,17 +19,10 @@ import org.robolectric.RobolectricTestRunner;
 @RunWith(RobolectricTestRunner.class)
 public class ExtraKeysMovedTest {
 
-    @Test public void everyDoorIntoTheOldEditorOpensTheDockEditorOnlyUnderTerl() {
-        assertTrue(ExtraKeysMoved.opensDockEditor(true));
-        assertFalse(ExtraKeysMoved.opensDockEditor(false));
-    }
-
-    @Test public void theNoticeIsDueOnlyWithTerlOnTheStripOnAndNotSettled() {
-        assertTrue(ExtraKeysMoved.noticeDue(true, true, false));
-        assertFalse("terl off", ExtraKeysMoved.noticeDue(false, true, false));
-        assertFalse("the strip was off", ExtraKeysMoved.noticeDue(true, false, false));
-        assertFalse("settled by dismiss or the action", ExtraKeysMoved.noticeDue(true, true, true));
-        assertFalse("a new install", ExtraKeysMoved.noticeDue(true, false, false));
+    @Test public void theNoticeIsDueOnlyWithTheStripOnAndNotSettled() {
+        assertTrue(ExtraKeysMoved.noticeDue(true, false));
+        assertFalse("the strip was off", ExtraKeysMoved.noticeDue(false, false));
+        assertFalse("settled by dismiss or the action", ExtraKeysMoved.noticeDue(true, true));
     }
 
     @Test public void settingsArrangeTheDockThroughTheKeysEditorDoor() {

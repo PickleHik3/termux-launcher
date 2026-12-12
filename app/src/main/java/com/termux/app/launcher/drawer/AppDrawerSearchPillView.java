@@ -77,7 +77,7 @@ public final class AppDrawerSearchPillView extends View {
     private static final int CLEAR_ALPHA = 0x8C;
     private static final int GLYPH_ALPHA = 0x80;
     /**
-     * The hint is fully faded by this fold fraction, well before the capsule is too narrow; Terl's
+     * The hint is fully faded by this fold fraction, well before the capsule is too narrow; Trmx's
      * capsule's switch is gone by then too, and its folded pill's short hint fades in over the
      * same span at the fold's end.
      */
@@ -93,7 +93,7 @@ public final class AppDrawerSearchPillView extends View {
     @Nullable private Callbacks mCallbacks;
     @NonNull private String mQuery = "";
     @NonNull private String mHint = "";
-    /** Terl's folded pill's hint, shorter than the bar's. */
+    /** Trmx's folded pill's hint, shorter than the bar's. */
     @NonNull private final String mFoldedHint;
     private int mCaret;
     /** The fold fraction and drawn edges {@link #applyMorph} last set; 0 is the full bar. */
@@ -109,7 +109,7 @@ public final class AppDrawerSearchPillView extends View {
     /** True while a DOWN that landed on the clear affordance is still live. */
     private boolean mClearPressed;
     /**
-     * Terl's one capsule: the switch or the round clear button (views of their own) stand at the
+     * Trmx's one capsule: the switch or the round clear button (views of their own) stand at the
      * right end, so the text keeps {@link #mTrailingReservePx} clear and the pill draws no clear
      * glyph and takes no clear tap of its own.
      */
@@ -117,7 +117,7 @@ public final class AppDrawerSearchPillView extends View {
     private float mSheetCornerPx = -1f;
     private float mTrailingReservePx;
     /**
-     * Terl's capsule folds with its switch kept at the right end: the reserve stays through the
+     * Trmx's capsule folds with its switch kept at the right end: the reserve stays through the
      * fold and no short hint comes in (the folded pill is the magnifier and the switch).
      */
     private boolean mFoldKeepsSwitch;
@@ -167,7 +167,7 @@ public final class AppDrawerSearchPillView extends View {
     }
 
     /**
-     * Stands as Terl's one capsule: the text ends {@code trailingReservePx} before the right edge,
+     * Stands as Trmx's one capsule: the text ends {@code trailingReservePx} before the right edge,
      * where the switch or the clear button stands, and the pill keeps no clear of its own.
      */
     public void setCapsule(boolean capsule, float trailingReservePx) {
@@ -191,7 +191,7 @@ public final class AppDrawerSearchPillView extends View {
     }
 
     /**
-     * Terl's folded pill's magnifier and the padding before it, at the current font scale: where
+     * Trmx's folded pill's magnifier and the padding before it, at the current font scale: where
      * the switch starts (after the capsule's gap) when the folded pill keeps it. Read where the
      * chrome is solved, never per frame.
      */
@@ -202,7 +202,7 @@ public final class AppDrawerSearchPillView extends View {
     }
 
     /**
-     * Terl's folded pill's content width: the padding at both ends, the magnifier and the short
+     * Trmx's folded pill's content width: the padding at both ends, the magnifier and the short
      * hint, at the current font scale. Read where the chrome is solved, never per frame.
      */
     public int foldedWidthPx() {
@@ -361,7 +361,7 @@ public final class AppDrawerSearchPillView extends View {
         mText.setColor(mFieldFocused ? accent : ColorUtils.setAlphaComponent(onSurface, GLYPH_ALPHA));
         float glyphWidth = mText.measureText(SEARCH_GLYPH);
         // The glyph rides from the leading edge to the middle of the capsule as it folds; in
-        // Terl's capsule it keeps the narrowing leading edge, the short hint beside it.
+        // Trmx's capsule it keeps the narrowing leading edge, the short hint beside it.
         float glyphX = mCapsule ? left + padH
             : left + padH + fold * (((right - left) - glyphWidth) * 0.5f - padH);
         canvas.drawText(SEARCH_GLYPH, glyphX, baseline, mText);

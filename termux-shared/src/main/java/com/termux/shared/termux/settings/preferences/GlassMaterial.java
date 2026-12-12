@@ -30,7 +30,7 @@ public final class GlassMaterial {
 
     /**
      * How much of its accent the Tinted Look mixes in, percent: the Material blend. One number for
-     * v1's Tinted preset ({@code GlassLook.TINT_LOOK_PERCENT}) and Terl's Tint colours.
+     * v1's Tinted preset ({@code GlassLook.TINT_LOOK_PERCENT}) and Trmx's Tint colours.
      */
     public static final int TINT_LOOK_PERCENT = 35;
 

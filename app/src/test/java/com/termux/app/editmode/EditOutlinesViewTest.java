@@ -29,7 +29,7 @@ public class EditOutlinesViewTest {
     }
 
     @Test
-    public void longWindowNameFitsInsideNarrowPane() {
+    public void longPaneNameFitsInsideNarrowPane() {
         // A pane's one-word name is cut to the pane's room even where the view has more; at a
         // larger font scale the room is smaller still and the cut is shorter.
         assertEquals(60f, EditOutlinesView.labelRoom(60f, "supercalifragilistic", 900f, true), 0f);

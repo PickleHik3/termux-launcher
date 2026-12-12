@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
  * <p>A pip's position is its index along the strip; {@link #slotAt} is where the thumb stands now,
  * a fraction between two pips while it travels, and {@link #edges} turns that into px on a
  * {@link MarkStrip}. {@link #coverAt} is how much of the thumb stands over a pip, which takes the
- * pip's label from its idle ink to {@link #inkOnAccent}. Built for the Home pages; a window pill
+ * pip's label from its idle ink to {@link #inkOnAccent}. Built for the Home pages; a pane pill
  * can drive one the same way.
  */
 public final class PillThumb {

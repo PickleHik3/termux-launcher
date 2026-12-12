@@ -50,7 +50,7 @@ public class NoticeSequenceTest {
         assertFalse(sequence.extraKeysBlocked(false));
     }
 
-    /** Terl's edit mode is an editor too: leaving it asks for the notice with no other resume. */
+    /** Trmx's edit mode is an editor too: leaving it asks for the notice with no other resume. */
     @Test
     public void resetOpenThenLeaveEditMode() {
         NoticeSequence sequence = new NoticeSequence();

@@ -6,14 +6,14 @@ import java.util.function.IntPredicate;
 
 /**
  * Which place edit mode stands on for a card (#503): the Workspace and Keyboard cards edit what is
- * on a Workspace, so their chips move edit mode to one with real windows (the Keyboard's to one
+ * on a Workspace, so their chips move edit mode to one with real panes (the Keyboard's to one
  * with a terminal where there is one); the Wallpaper and Home chips bring Home back. The Global
  * card stays where it was opened, so a Look is judged against the Workspace in front, and the Dock
  * card stays too: the Dock edited is the one of the page in front (Home, Terminal, Linux apps).
  * Leaving goes back to the place edit mode was opened on, when it is still where edit mode put it.
  *
  * <p>A place is a number: {@link #HOME} for Home, a Workspace's number (from 1) for a Workspace.
- * With no Workspace holding a window, a Workspace card stays where it is (the fallback: nothing is
+ * With no Workspace holding a pane, a Workspace card stays where it is (the fallback: nothing is
  * opened for it, so nothing is left behind). Pure.
  */
 public final class EditPlaces {
@@ -36,11 +36,11 @@ public final class EditPlaces {
      * @param front the place in front
      * @param last the Workspace last in front, {@link #HOME} for none
      * @param count how many Workspaces there are
-     * @param holdsWindow whether Workspace {@code n} holds a window
-     * @param holdsTerminal whether Workspace {@code n} holds a terminal window
+     * @param holdsPane whether Workspace {@code n} holds a pane
+     * @param holdsTerminal whether Workspace {@code n} holds a terminal pane
      */
     public static int target(@NonNull EditModeController.Card card, int front, int last, int count,
-                             @NonNull IntPredicate holdsWindow, @NonNull IntPredicate holdsTerminal) {
+                             @NonNull IntPredicate holdsPane, @NonNull IntPredicate holdsTerminal) {
         // Global's Look is worn everywhere: it is judged on the place in front.
         if (card == EditModeController.Card.GLOBAL) return STAY;
         // The Dock edited is the one of the page in front: its door keeps that page.
@@ -50,7 +50,7 @@ public final class EditPlaces {
             int terminal = pick(front, last, count, holdsTerminal);
             if (terminal != STAY) return terminal == front ? STAY : terminal;
         }
-        int any = pick(front, last, count, holdsWindow);
+        int any = pick(front, last, count, holdsPane);
         return any == front ? STAY : any;
     }
 

@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 import com.termux.app.chrome.ChromeEdgeRule;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxSurface;
 
 /**
  * Docked's one sheet (project-docs/active/docked-one-sheet-2026-12-06.md), pure: with the Docked
@@ -14,14 +14,6 @@ import com.termux.app.look.TerlSurface;
 public final class DockedSheet {
 
     private DockedSheet() {}
-
-    /**
-     * Whether Docked's one sheet is worn at all: the Terl desktop on and the Dock's Form Docked.
-     * With Terl off the bar and the keyboard draw as before (no hairlines, the keyboard's rim).
-     */
-    public static boolean on(boolean terl, boolean dockedForm) {
-        return terl && dockedForm;
-    }
 
     /** Whether the bar is part of the sheet: Docked and in a row (a rail stands on a side). */
     public static boolean barJoins(boolean docked, boolean rail) {
@@ -65,8 +57,8 @@ public final class DockedSheet {
      * so both halves are one material; its own Keyboard look otherwise.
      */
     @NonNull
-    public static TerlSurface keyboardLook(boolean docked, boolean keyboardFloating) {
-        return keyboardJoins(docked, keyboardFloating) ? TerlSurface.CONTROL_BAR : TerlSurface.KEYBOARD;
+    public static TrmxSurface keyboardLook(boolean docked, boolean keyboardFloating) {
+        return keyboardJoins(docked, keyboardFloating) ? TrmxSurface.CONTROL_BAR : TrmxSurface.KEYBOARD;
     }
 
     /**

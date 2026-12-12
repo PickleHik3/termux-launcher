@@ -288,7 +288,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
-        /** {@link WallpaperParallax#offsetYPx()} now: Terl's stack pan. */
+        /** {@link WallpaperParallax#offsetYPx()} now: Trmx's stack pan. */
         default float parallaxOffsetYPx() {
             return 0f;
         }
@@ -453,7 +453,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     /**
      * The rank of a glass entry's {@code GlassEntry.PRIORITY_*}: the dock's is the chrome's; a
-     * Terl tile on the effect route is a window, ranked with the Floats (the registry orders the
+     * Trmx tile on the effect route is a pane, ranked with the Floats (the registry orders the
      * two).
      */
     public static int rankOf(int glassPriority) {
@@ -1085,7 +1085,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         BackdropRecording.begin();
         try {
             if (below instanceof ViewGroup && BackdropRecording.holdsSurface(below)) {
-                // A container that is not a Container (a Workspace window's frame, the Terminal
+                // A container that is not a Container (a Workspace pane's frame, the Terminal
                 // page) holding a SurfaceView: its display list would hold the surface's node, so
                 // it is drawn by the same descent the pages layer uses.
                 if (below.getVisibility() == View.VISIBLE) {
@@ -1807,7 +1807,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     // matrix, drawn when the layer is ({@link LivePicture#redrawPages}).
                     canvas.scale(1f / scale, 1f / scale);
                     canvas.translate(gutter, gutter);
-                    // Never a SurfaceView inside the page, however deep (a Workspace window's
+                    // Never a SurfaceView inside the page, however deep (a Workspace pane's
                     // Display): its node would be drawn by the capture's own renderer.
                     BackdropRecording.drawWhole(canvas, page);
                 } finally {

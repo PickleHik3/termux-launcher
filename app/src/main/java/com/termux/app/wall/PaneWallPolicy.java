@@ -309,7 +309,7 @@ public final class PaneWallPolicy {
      * Whether a drag released at the row's last page, toward a page that is not there, would have
      * paged on had one been ({@code +1} for the right end, {@code -1} for the left; 0 to spring
      * back): the same release rule as {@link #settle}, asked with the missing side pretended. The
-     * host may then take the swipe (Terl's Workspaces beside Home).
+     * host may then take the swipe (Trmx's Workspaces beside Home).
      */
     public static int pastEnd(float offsetPx, float velocityPxPerSec, int widthPx, float density,
                               boolean previousExists, boolean nextExists, float leadPx) {

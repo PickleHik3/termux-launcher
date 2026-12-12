@@ -60,7 +60,7 @@ public class LinuxWindowPageViewTouchTest {
     }
 
     /**
-     * Under the Terl desktop a tile's frame rounds the tile and carries the title bar: the bare
+     * Under the Trmx desktop a tile's frame rounds the tile and carries the title bar: the bare
      * page inside meets the bar with a straight edge, whatever shape a pane dresser hands it.
      */
     @Test

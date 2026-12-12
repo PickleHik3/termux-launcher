@@ -950,8 +950,8 @@ public class TermuxInAppKeyboardTest {
     }
 
     /**
-     * Review P3-5: under Terl the keys wear the look's corners; confirming the height grip keeps
-     * v1's stored radius, so switching Terl off shows v1's corners, not the look's.
+     * Review P3-5: under Trmx the keys wear the look's corners; confirming the height grip keeps
+     * v1's stored radius, so switching Trmx off shows v1's corners, not the look's.
      */
     @Test
     public void confirmingTheGripKeepsTheStoredCornersWhileTheLooksAreWorn() {
@@ -1089,6 +1089,9 @@ public class TermuxInAppKeyboardTest {
 
     @Test
     public void asyncCustomLayoutInvalidatesFallbackLayoutMeasurement() throws Exception {
+        // Under Trmx a layout file is the keyboard only when Custom is chosen.
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mActivity, false)
+            .getSharedPreferences().edit().putString(TrmxKeyboardLayout.KEY, TrmxKeyboardLayout.CUSTOM).commit();
         mPreferences.setInAppKeyboardEnabled(true);
         mController.onCreate(null);
         mController.onStart();

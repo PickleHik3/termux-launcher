@@ -163,7 +163,7 @@ public final class ToolAliases {
     /**
      * Whether {@code name} is one of the classic wall's orientation splits ({@code pane.split_vertical},
      * {@code pane.split_horizontal}). A bindings file written for the classic wall bound them to
-     * Ctrl+Alt+V and H; under Terl's table those lines give way to its own keys (Float on V)
+     * Ctrl+Alt+V and H; under Trmx's table those lines give way to its own keys (Float on V)
      * rather than splitting there, while everywhere else they run as {@code pane.split}.
      */
     public static boolean isClassicSplit(@Nullable String name) {

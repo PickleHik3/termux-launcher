@@ -444,7 +444,7 @@ public final class ReadingSlot implements TopPaneFeed.Observer {
         }
     }
 
-    /** The window is going away: no source stays running for a bar that is gone. */
+    /** The pane is going away: no source stays running for a bar that is gone. */
     public void release() {
         mOn = false;
         sync();

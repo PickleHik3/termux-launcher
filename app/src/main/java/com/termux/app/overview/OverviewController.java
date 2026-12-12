@@ -85,17 +85,17 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         void setHome(@NonNull OverviewModel.Card card);
         /** Asks for a new name for {@code card}; {@code renamed} runs once it is written. */
         void rename(@NonNull OverviewModel.Card card, @NonNull Runnable renamed);
-        /** Removes a Home page, closes a window or removes the Assistant page, for good. */
+        /** Removes a Home page, closes a pane or removes the Assistant page, for good. */
         void remove(@NonNull OverviewModel.Card card);
         /**
          * Wall page {@code pageId} moves to stand just before wall page {@code refPageId}, or just
          * after it when {@code after}; the order is saved.
          */
         void moveWallPage(int pageId, int refPageId, boolean after);
-        /** The Workspace's window at row place {@code from} moves to place {@code to}. */
-        void moveWindow(int from, int to);
+        /** The Workspace's pane at row place {@code from} moves to place {@code to}. */
+        void movePane(int from, int to);
         /**
-         * What runs in front in {@code card}'s window where the terminal already knows it (a
+         * What runs in front in {@code card}'s pane where the terminal already knows it (a
          * cached reading, never a new one); null for none.
          */
         @Nullable String commandOf(@NonNull OverviewModel.Card card);
@@ -183,10 +183,10 @@ public final class OverviewController implements OverlayRegistry.Overlay {
     @Nullable private SessionRows mSessionRows;
 
     /**
-     * The stack's Overview (#430), set under the Terl switch: {@link #open} and {@link #toggle}
-     * (the control bar's hold, the old sessions tools) then open that instead, and the wall's pull
-     * past its first page brings in nothing. The Home-page editing doors keep v1's wall screen
-     * through {@link #openWall}. Null keeps v1's everywhere.
+     * The stack's Overview (#430): {@link #open} and {@link #toggle} (the control bar's hold, the
+     * old sessions tools) open that, and the wall's pull past its first page brings in nothing.
+     * The Home-page editing doors keep the wall screen through {@link #openWall}. Null keeps the
+     * wall's screen everywhere.
      */
     @Nullable private StackOverview mStack;
 
@@ -204,7 +204,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         }
     }
 
-    /** Whether the stack's Overview (the Terl one) is up. */
+    /** Whether the stack's Overview (the Trmx one) is up. */
     public boolean isStackOpen() {
         return mStack != null && mStack.isOpen();
     }
@@ -375,7 +375,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         else open();
     }
 
-    /** Opens Overview in place, with no slide: the stack's under the Terl switch, else the wall's. */
+    /** Opens Overview in place, with no slide: the stack's, else the wall's. */
     public void open() {
         if (mStack != null) {
             if (mView == null) mStack.open();
@@ -385,7 +385,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
     }
 
     /**
-     * Opens v1's wall Overview, with its add, reorder and remove controls, also under the Terl
+     * Opens v1's wall Overview, with its add, reorder and remove controls, also under the Trmx
      * switch: the Home-page editing doors (a pinch on Home, Home's sheet, Settings › Home) edit the
      * Home pages here. The stack's Overview, if up, goes first.
      */
@@ -845,7 +845,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         Pending pending = mPending;
         if (pending != null && mModel != null) {
             // A removal still waiting goes first, and the tapped card is found again where the
-            // wall now holds it: its window or page place moved up if the removed one stood before.
+            // wall now holds it: its pane or page place moved up if the removed one stood before.
             int at = OverviewMenuPolicy.indexAfterRemoval(mModel.cards().indexOf(card),
                 pending.index);
             commitPending(false);
@@ -863,7 +863,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         OverviewModel model = mModel;
         if (view == null || model == null || index < 0 || index >= model.cards().size()) return;
         OverviewModel.Card card = model.cards().get(index);
-        // A minimised window's card only brings it back: no menu, no drag.
+        // A minimised pane's card only brings it back: no menu, no drag.
         if (card.target.action == com.termux.app.wall.pageswitch.PageBarModel.Action.RESTORE) return;
         List<OverviewMenuPolicy.Row> rows = OverviewMenuPolicy.rows(card.kind, card.home,
             mHost.homePageCount(), card.target.index >= 0);
@@ -930,7 +930,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         OverviewDropPolicy.Drop drop = OverviewDropPolicy.drop(mStops, from, gap);
         switch (drop.type) {
             case WINDOW:
-                mHost.moveWindow(drop.from, drop.to);
+                mHost.movePane(drop.from, drop.to);
                 break;
             case PAGE:
                 mHost.moveWallPage(drop.pageId, drop.refPageId, drop.after);

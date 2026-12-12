@@ -25,7 +25,7 @@ import java.util.Collections;
 
 /**
  * Review P2-4 (ADR 0041): Live blur's one resolved value is what every door of the registry reads
- * (Terl's Settings row, terl.conf, the assistant), the default on under Terl above 6 GiB and the
+ * (Trmx's Settings row, terl.conf, the assistant), the default on under Trmx above 6 GiB and the
  * user's own value winning.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -40,7 +40,7 @@ public class LiveBlurSettingAdapterTest {
         Context context = ApplicationProvider.getApplicationContext();
         preferences = TermuxAppSharedPreferences.build(context, false);
         preferences.getSharedPreferences().edit().clear()
-            .putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+            .putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, true).commit();
     }
 
     private SettingsRegistry registry(long totalMem) {
@@ -49,16 +49,9 @@ public class LiveBlurSettingAdapterTest {
     }
 
     @Test
-    public void underTerlAboveSixGibWithNothingStoredTheRegistryReadsOn() {
+    public void underTrmxAboveSixGibWithNothingStoredTheRegistryReadsOn() {
         assertEquals("true", registry(12L * GIB).get(LiveBlurSettingAdapter.ID));
         assertEquals("false", registry(4L * GIB).get(LiveBlurSettingAdapter.ID));
-    }
-
-    @Test
-    public void v1ReadsOff() {
-        preferences.getSharedPreferences().edit()
-            .putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, false).commit();
-        assertEquals("false", registry(12L * GIB).get(LiveBlurSettingAdapter.ID));
     }
 
     @Test

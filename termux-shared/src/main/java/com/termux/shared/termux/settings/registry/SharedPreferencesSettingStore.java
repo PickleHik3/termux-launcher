@@ -31,7 +31,7 @@ public final class SharedPreferencesSettingStore implements SettingStore {
 
     @Override public boolean getBoolean(@NonNull String key, boolean defaultValue) {
         if (mPrefs == null) return defaultValue;
-        if (TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS.equals(key)) {
+        if (TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS.equals(key)) {
             TermuxAppSharedPreferences.migrateLegacyFoldTabs(mPrefs);
         }
         try { return mPrefs.getBoolean(key, defaultValue); } catch (ClassCastException e) { return defaultValue; }

@@ -84,7 +84,7 @@ public class HomeMoveActionsTest {
             page -> new ArrayList<>()));
     }
 
-    /** An app goes to any dock; a folder only to one that holds folders (Terl's App deck). */
+    /** An app goes to any dock; a folder only to one that holds folders (Trmx's App deck). */
     @Test public void aFolderIsDockableOnlyWhereTheDockHoldsFolders() {
         assertTrue(HomeMoveActions.dockable(true, false, true, false));
         assertTrue(HomeMoveActions.dockable(false, true, true, true));

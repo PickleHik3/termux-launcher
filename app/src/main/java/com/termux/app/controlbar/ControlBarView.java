@@ -30,7 +30,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
 import com.termux.app.chrome.ConcentricCorner;
@@ -45,7 +45,7 @@ import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.launcher.model.AppRef;
 import com.termux.app.launcher.model.PinnedFolderItem;
 import com.termux.app.launcher.model.LauncherAppEntry;
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -95,7 +95,7 @@ public final class ControlBarView extends View {
 
         /**
          * Whether a held mark is carried when the finger moves: a pane's mark is (reorder, or up
-         * to the Switcher); a window's mark (the code's bay) is not, its hold only opens its card.
+         * to the Switcher); a window's mark is not, its hold only opens its card.
          */
         default boolean markCarries(int index) {
             return true;
@@ -222,8 +222,8 @@ public final class ControlBarView extends View {
         default void onWorkspace(int number) {
         }
 
-        /** A tap on a folded window's tab (#487): that window swaps in. */
-        default void onFoldTab(long windowId) {
+        /** A tap on a folded pane's tab (#487): that pane swaps in. */
+        default void onFoldTab(long paneId) {
         }
 
         /**
@@ -286,18 +286,18 @@ public final class ControlBarView extends View {
         default void onListHeldOpen() {
         }
 
-        /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its window's menu (#425). */
+        /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its pane's menu (#425). */
         default void onMarkHeld(int index, @NonNull Rect cell) {
         }
 
-        /** What a screen reader offers on mark {@code index}: its window's menu, lists flattened. */
+        /** What a screen reader offers on mark {@code index}: its pane's menu, lists flattened. */
         @NonNull
-        default List<WindowMenu.Row> markActions(int index) {
+        default List<PaneMenu.Row> markActions(int index) {
             return Collections.emptyList();
         }
 
-        /** A screen reader ran {@code row} of mark {@code index}'s window menu. */
-        default void onMarkAction(int index, @NonNull WindowMenu.Row row) {
+        /** A screen reader ran {@code row} of mark {@code index}'s pane menu. */
+        default void onMarkAction(int index, @NonNull PaneMenu.Row row) {
         }
 
         /**
@@ -305,12 +305,12 @@ public final class ControlBarView extends View {
          * the tile order as a mark's drag, swaps and sizes as the gap handles; each only where it acts.
          */
         @NonNull
-        default List<com.termux.app.tiling.desktop.WindowMove> markMoves(int index) {
+        default List<com.termux.app.tiling.desktop.PaneMove> markMoves(int index) {
             return Collections.emptyList();
         }
 
-        /** A screen reader ran {@code move} on mark {@code index}'s window; true when it acted. */
-        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.WindowMove move) {
+        /** A screen reader ran {@code move} on mark {@code index}'s pane; true when it acted. */
+        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.PaneMove move) {
             return false;
         }
 
@@ -319,7 +319,7 @@ public final class ControlBarView extends View {
          * "Moved to Workspace 2"); null to say nothing, as for a row that asks first or opens something.
          */
         @Nullable
-        default String markActionDone(int index, @NonNull WindowMenu.Row row) {
+        default String markActionDone(int index, @NonNull PaneMenu.Row row) {
             return null;
         }
 
@@ -368,7 +368,7 @@ public final class ControlBarView extends View {
         default void onMarkDragStart(int index) {
         }
 
-        /** The carried mark, now mark {@code index}, reached mark {@code onto}: its window takes that slot. */
+        /** The carried mark, now mark {@code index}, reached mark {@code onto}: its pane takes that slot. */
         default void onMarkReorder(int index, int onto) {
         }
 
@@ -544,7 +544,7 @@ public final class ControlBarView extends View {
     private boolean mDownOnSearch;
     private float mDownRawX;
     @NonNull private final Map<ControlBarTool, Drawable> mToolIcons = new EnumMap<>(ControlBarTool.class);
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons = new EnumMap<>(WindowKind.class);
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons = new EnumMap<>(PaneKind.class);
     @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
     /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
     private boolean mReadingShown = true;
@@ -583,7 +583,7 @@ public final class ControlBarView extends View {
     @NonNull private final StatusClock mClock = new StatusClock(this);
     /** The status item the finger or a screen reader last touched; null before any. */
     @Nullable private StatusItemCells.Cell mItemTouched;
-    /** A Workspace's bottom row's two capsules ({@link WorkspaceRow}); empty where it has none. */
+    /** A Workspace's bottom row's two capsules; empty where it has none. */
     @NonNull private final RectF mWorkspaceLeft = new RectF();
     /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
     @NonNull private final WorkspaceCapsuleDrawer mCapsule;
@@ -592,14 +592,14 @@ public final class ControlBarView extends View {
     @Nullable private Runnable mFoldRowListener;
     @Nullable private Runnable mFoldPillsMoved;
     private int mFoldRowPx;
-    /** The first window whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
+    /** The first pane whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
     private int mPipFirst;
     /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
     @NonNull private final RectF mMarksMore = new RectF();
     private int mMarksHidden;
     /** The "+n" as written for {@link #mMarksHidden}, kept so a draw builds no string. */
     @NonNull private String mMarksMoreLabel = "";
-    /** The folded windows' state, shown on the "+n". */
+    /** The folded panes' state, shown on the "+n". */
     @NonNull private WindowStateMark mMarksMoreState = WindowStateMark.NONE;
     @NonNull private final RectF mMarksMoreDisc = new RectF();
     @NonNull private final RectF mWorkspaceRight = new RectF();
@@ -669,7 +669,7 @@ public final class ControlBarView extends View {
     private boolean mPaging;
     private float mPageStartX;
     private long mDownTime;
-    // An app carried over the deck (Terl's dock): one from Home or the drawer, or a lifted pin.
+    // An app carried over the deck (Trmx's dock): one from Home or the drawer, or a lifted pin.
     @NonNull private final DeckDropModel mDrop = new DeckDropModel();
     /**
      * A pin's press, hold, lift and carry, with the carrying finger, a second one swiping the
@@ -690,7 +690,10 @@ public final class ControlBarView extends View {
     /** Pins picked into Home's carry, by key, and the deck's mask of them by index (grown, never shrunk). */
     @NonNull private final java.util.Set<String> mPickedPins = new java.util.HashSet<>();
     @NonNull private boolean[] mPickedMask = new boolean[0];
-    /** Each pin's sideways shift around the gap, in px: now, and the slide's ends. Grown, never shrunk. */
+    /**
+     * Each pin's shift around the gap, in px, two numbers a pin (across at 2i, down to another row
+     * at 2i+1): now, and the slide's ends. Grown, never shrunk.
+     */
     @NonNull private float[] mShift = new float[0];
     @NonNull private float[] mShiftFrom = new float[0];
     @NonNull private float[] mShiftTo = new float[0];
@@ -763,7 +766,7 @@ public final class ControlBarView extends View {
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
-    private static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
+    private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
     /** The readings card page of the status item touched; null for an item with none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
@@ -793,7 +796,7 @@ public final class ControlBarView extends View {
     /** The bar's free room: a tap does nothing, a hold opens Overview. */
     private static final int TOUCH_BAR = 6;
     /**
-     * The marks' row beside the marks: a sideways swipe goes to the window before or after the
+     * The marks' row beside the marks: a sideways swipe goes to the pane before or after the
      * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
      */
     private static final int TOUCH_MARK_ROW = 7;
@@ -809,7 +812,7 @@ public final class ControlBarView extends View {
     private int mTouchIndex = -1;
     /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
     private boolean mMarkHeld;
-    /** The carried mark's window, and the mark it stands at now; -1 while nothing is carried. */
+    /** The carried mark's pane, and the mark it stands at now; -1 while nothing is carried. */
     private long mCarried = -1L;
     private int mCarriedIndex = -1;
     /** The last mark a reorder was asked onto, so a refused one is not asked again on every move. */
@@ -854,10 +857,10 @@ public final class ControlBarView extends View {
             if (glyph != 0) mToolIcons.put(tool, icon(glyph));
         }
         mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
-        mKindIcons.put(WindowKind.SHELL, icon(R.drawable.ic_ms_terminal));
-        mKindIcons.put(WindowKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
-        mKindIcons.put(WindowKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
-        mKindIcons.put(WindowKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
+        mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
+        mKindIcons.put(PaneKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
+        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
         mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
         mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
         mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
@@ -870,9 +873,9 @@ public final class ControlBarView extends View {
         mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
         mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
         mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
-            @Override public void onTab(long windowId) {
+            @Override public void onTab(long paneId) {
                 if (mEditTap != null) mEditTap.run();
-                else mListener.onFoldTab(windowId);
+                else mListener.onFoldTab(paneId);
             }
 
             @Override public void onMore() {
@@ -1913,7 +1916,7 @@ public final class ControlBarView extends View {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
                 // keeps its height, so nothing above it moves.
                 placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
-                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density));
+                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density), 1);
                 y = bottom;
                 if (!row.holdsOnlyAz()) pressEnd = y;
                 continue;
@@ -1967,12 +1970,12 @@ public final class ControlBarView extends View {
                     float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
                     float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
-                        cardPad, tool, capsule, scale);
+                        cardPad, tool, capsule, scale, item.height());
                     // Group plates stand the line's full height (their air is at their sides only).
                     matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
-                        capsule, scale);
+                        capsule, scale, item.height());
                     if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
                 if (item.block().isStatus()) {
@@ -2054,7 +2057,7 @@ public final class ControlBarView extends View {
                         mAzItem.set(x, span.from, right, span.to);
                         break;
                     default:
-                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
+                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f, 1);
                         if (StatusItemCells.holds(item.block())) {
                             mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                         }
@@ -2099,7 +2102,7 @@ public final class ControlBarView extends View {
      */
     private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
-                            boolean capsule, float appsScale) {
+                            boolean capsule, float appsScale, int appsLines) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
         // At most its line's room: the line stands its air in from each neighbour.
@@ -2146,7 +2149,7 @@ public final class ControlBarView extends View {
                         mMarksMoreLabel = fold.hidden > 0 ? WorkspaceCapsuleDrawer.moreLabel(fold.hidden) : "";
                     }
                     mMarksHidden = fold.hidden;
-                    // The folded windows' state shows on the "+n", as on the capsule's.
+                    // The folded panes' state shows on the "+n", as on the capsule's.
                     WindowStateMark hiddenState = WindowStateMark.NONE;
                     for (int i = 0; i < rows.marks.size(); i++) {
                         if (i >= fold.first && i < fold.first + fold.shown) continue;
@@ -2173,9 +2176,12 @@ public final class ControlBarView extends View {
                 // On the top row the deck is one line of icons, as many as fit, on one page: in the
                 // top spot, and on the editor's board, which stands the top row in this view.
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
+                // A carry hides the Most-used page: its page mark's band stays, so the icons hold their line.
+                mDeck.railHeld = carryHoldsDeck() && !mDeck.oneLine && mPinned.size() > mPinCount;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
-                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale);
+                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale,
+                    appsLines);
                 followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -3691,7 +3697,7 @@ public final class ControlBarView extends View {
     @NonNull
     @Override
     public android.view.WindowInsets onApplyWindowInsets(@NonNull android.view.WindowInsets insets) {
-        // The root consumes the system insets before they reach the layers; the top spot reads the window's own.
+        // The root consumes the system insets before they reach the layers; the top spot reads the pane's own.
         if (mTopSpot != null) mTopSpot.follow();
         return super.onApplyWindowInsets(insets);
     }
@@ -3902,7 +3908,7 @@ public final class ControlBarView extends View {
         mPagePos = Math.max(0f, Math.min(last, mPagePos));
         mDeckDrawer.setGeometry(mDeck);
         if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
-        // A tall apps block draws bigger icons: their art is rendered at the deck's icon density.
+        // The art is rendered at the deck's icon density: the one-line size, a little under it in tight rows.
         mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
         placeVisiblePinned();
     }
@@ -3913,11 +3919,13 @@ public final class ControlBarView extends View {
         if (!mDeckShown) return;
         mPinnedFirst = mDeck.firstOf(mAppPage);
         int shown = mDeck.shownOn(mAppPage);
-        float cy = mDeck.iconCentreY;
-        // A wide spread's cell owns its share of the row across, never more than a target down.
+        // A wide spread's cell owns its share of the row across, never more than a target down, nor
+        // more than its own row of several.
         float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        if (mDeck.rowsShown > 1) half = Math.min(half, mDeck.rowPx / 2f);
         for (int slot = 0; slot < shown; slot++) {
             float left = mDeck.slotLeft(slot);
+            float cy = mDeck.slotCentreY(slot);
             mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
         }
     }
@@ -4163,7 +4171,7 @@ public final class ControlBarView extends View {
                 }
                 continue;
             }
-            // The window's menu keeps its room (pong round 4: the one row on the keyboard had none):
+            // The pane's menu keeps its room (pong round 4: the one row on the keyboard had none):
             // a tool before it that would take its place gives way, as full screen keeps it first.
             boolean menuLater = each != ControlBarTool.WINDOW_MENU
                 && rows.tools.indexOf(ControlBarTool.WINDOW_MENU) > index;
@@ -4283,6 +4291,20 @@ public final class ControlBarView extends View {
         canvas.restoreToCount(save);
     }
 
+    @Nullable private android.graphics.drawable.Drawable mEmptyDeckGlyph;
+    @NonNull private final RectF mEmptyDeckCell = new RectF();
+
+    /** The Pinned apps' glyph, dim, in the middle of the item: what the Dock editor shows while nothing is pinned. */
+    private void drawEmptyDeckNote(@NonNull Canvas canvas) {
+        if (mEmptyDeckGlyph == null) {
+            mEmptyDeckGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.R.drawable.ic_rl_apps);
+        }
+        mEmptyDeckCell.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+        mTools.drawIcon(canvas, mEmptyDeckGlyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
+    }
+
     /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
     private void drawContent(@NonNull Canvas canvas) {
         ControlBarRows rows = placedRows();
@@ -4291,7 +4313,11 @@ public final class ControlBarView extends View {
         mButtonDrawer.drawPills(canvas, mButtonPills);
         mButtonDrawer.drawDividers(canvas, mButtonDividers);
         drawTopRow(canvas, rows);
-        if (mDeckShown) {
+        // With nothing pinned the apps draw nothing; a carried app brings the plate back as its target,
+        // and the Dock editor marks the item's place with its glyph.
+        boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
+        if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
+        if (mDeckShown && !deckEmpty) {
             mDeckDrawer.drawPlanes(canvas, mDeck);
             int armed = mDrop.armed();
             if (armed >= 0) {
@@ -4308,7 +4334,7 @@ public final class ControlBarView extends View {
             mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
                 androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
         }
-        if (mDeckShown) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
         drawSearchFocus(canvas);
         mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
             mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
@@ -4662,13 +4688,13 @@ public final class ControlBarView extends View {
                         && mSlide.down(mStrip, alongStrip(x, y))) {
                     mTouch = TOUCH_MARKS;
                     mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
-                    // A Workspace's mark holds for its window's menu; Home's dots have no hold.
+                    // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
                     if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
                     // The "+n" after a Dock item's window marks: the Switcher lists them all.
                     mTouch = TOUCH_MARKS_MORE;
                 } else if (!mSwipeNavigates && onMarkRow(x, y)) {
-                    // The marks' empty room steps windows sideways only while a swipe on the Dock
+                    // The marks' empty room steps panes sideways only while a swipe on the Dock
                     // does not move: with it on, empty room is the Dock's like any other.
                     mTouch = TOUCH_MARK_ROW;
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
@@ -4776,7 +4802,7 @@ public final class ControlBarView extends View {
                 BarGesture.Kind kind = mGesture.move(x, y);
                 // A slide up that started on Search raises the A–Z rail, and only it: when the rail
                 // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
-                // raises nothing: the Switcher lives on the four-arrow button (Terl spec B).
+                // raises nothing: the Switcher lives on the four-arrow button (Trmx spec B).
                 if (mAzEnabled && kind == BarGesture.Kind.SLIDE_UP && mTouch != TOUCH_NONE
                         && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
                         && mListener.onAzRaise(mDownRawX)) {
@@ -4825,7 +4851,7 @@ public final class ControlBarView extends View {
                 if (mTouch == TOUCH_MARK_ROW && (kind == BarGesture.Kind.OTHER
                         || railStrip && kind == BarGesture.Kind.SLIDE_UP)) {
                     // Along the strip past the slop (sideways on a row, up or down the rail): one
-                    // window along, once; the finger is spent.
+                    // pane along, once; the finger is spent.
                     removeCallbacks(mHold);
                     mTouch = TOUCH_NONE;
                     float along = mStripRail ? y - mDownY : x - mDownX;
@@ -4905,7 +4931,7 @@ public final class ControlBarView extends View {
                     endCarry();
                 } else if (touch == TOUCH_MARKS) {
                     // A swipe that reached no other mark (from the row's last one outward, say)
-                    // still goes one window along its way.
+                    // still goes one pane along its way.
                     int swipe = mSlide.swipe(alongStrip(x, y));
                     int tap = markOfStrip(mSlide.up());
                     if (tap >= 0) mListener.onMark(tap);
@@ -5103,7 +5129,7 @@ public final class ControlBarView extends View {
     }
 
     /**
-     * The finger moved with a held mark: past the slop it carries the mark. Sideways the window
+     * The finger moved with a held mark: past the slop it carries the mark. Sideways the pane
      * takes the slot of each mark it reaches; up off the bar it goes toward the Workspace list.
      */
     private void carry(@NonNull MotionEvent event, float x, float y) {
@@ -5117,7 +5143,7 @@ public final class ControlBarView extends View {
             mListener.onMarkDragStart(mCarriedIndex);
             invalidate();
         }
-        // Off the bar toward the windows: up from a row, out either side of the rail.
+        // Off the bar toward the panes: up from a row, out either side of the rail.
         boolean off = mStripRail ? x < -mTouchSlop || x > getWidth() + mTouchSlop : y < -mTouchSlop;
         if (mLifted || off) {
             mLifted = true;
@@ -5128,7 +5154,7 @@ public final class ControlBarView extends View {
         if (onto < 0 || onto == mCarriedIndex || onto == mReorderAsked) return;
         mReorderAsked = onto;
         mListener.onMarkReorder(mCarriedIndex, onto);
-        // The rows came back with the window in its new slot (or unmoved, when refused).
+        // The rows came back with the pane in its new slot (or unmoved, when refused).
         int now = carriedIndex();
         if (now >= 0 && now != mCarriedIndex) {
             mCarriedIndex = now;
@@ -5136,7 +5162,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    /** Whether mark {@code index} is a minimised window's, drawn dimmed. */
+    /** Whether mark {@code index} is a minimised pane's, drawn dimmed. */
     private boolean markDim(int index) {
         ControlBarRows rows = mRows;
         return rows != null && index >= 0 && index < rows.marks.size() && rows.marks.get(index).dim;
@@ -5320,7 +5346,7 @@ public final class ControlBarView extends View {
         return mDeckShown && mReflections;
     }
 
-    // ---- an app carried over the deck (Terl's dock) ------------------------------------------------
+    // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------
 
     /**
      * The deck as a place to put down an app carried in from Home or the drawer, and the place a
@@ -5430,7 +5456,8 @@ public final class ControlBarView extends View {
         }
         mDropOver = true;
         long now = android.os.SystemClock.uptimeMillis();
-        if (mDrop.hover(x, mDeck.firstSlotLeft, mDeck.targetPx, now)) applyShifts(true);
+        float y = rawY - mDropAt[1] - contentTopPx();
+        if (mDrop.hoverSlot(mDeck.slotAt(x, y), mDeck.slotRatioAt(x), now)) applyShifts(true);
         schedulePart(now);
         watchEdge(x);
         return true;
@@ -5498,7 +5525,7 @@ public final class ControlBarView extends View {
             int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
             getLocationOnScreen(mPlaceAt);
             int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
-            int top = Math.round(mPlaceAt[1] + mDeck.iconCentreY - size / 2f);
+            int top = Math.round(mPlaceAt[1] + cell.centerY() - size / 2f);
             out.set(left, top, left + size, top + size);
             return true;
         }
@@ -5732,7 +5759,7 @@ public final class ControlBarView extends View {
         int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
         // The picture leaves from where the icon stands: its corner, from the finger.
         float dx = cell.centerX() - size / 2f - x;
-        float dy = mDeck.iconCentreY - size / 2f - y;
+        float dy = cell.centerY() - size / 2f - y;
         pressOut();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
         if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
@@ -5744,21 +5771,26 @@ public final class ControlBarView extends View {
     /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
     private void applyShifts(boolean animate) {
         int n = mPinCount;
-        if (mShift.length < n) {
-            mShift = java.util.Arrays.copyOf(mShift, n);
-            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, n);
-            mShiftTo = java.util.Arrays.copyOf(mShiftTo, n);
+        // Two numbers a pin: across, and down to another row of a tall deck.
+        if (mShift.length < 2 * n) {
+            mShift = java.util.Arrays.copyOf(mShift, 2 * n);
+            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, 2 * n);
+            mShiftTo = java.util.Arrays.copyOf(mShiftTo, 2 * n);
         }
         boolean moved = false;
         for (int i = 0; i < n; i++) {
-            float to = mDrop.shift(i) * mDeck.targetPx;
-            if (to != mShiftTo[i]) moved = true;
-            mShiftTo[i] = to;
+            int by = mDrop.shift(i);
+            int slot = mDeck.slotOf(i);
+            float across = mDeck.shiftAcross(slot, by);
+            float down = mDeck.shiftDown(slot, by);
+            if (across != mShiftTo[2 * i] || down != mShiftTo[2 * i + 1]) moved = true;
+            mShiftTo[2 * i] = across;
+            mShiftTo[2 * i + 1] = down;
         }
         mDeckDrawer.setCarry(mShift, n, mDrop.active() ? mLiftSource : -1);
         if (moved && animate && !ReducedMotion.isEnabled(getContext())
                 && ValueAnimator.areAnimatorsEnabled()) {
-            System.arraycopy(mShift, 0, mShiftFrom, 0, n);
+            System.arraycopy(mShift, 0, mShiftFrom, 0, 2 * n);
             ValueAnimator animator = mShiftAnimator;
             if (animator == null) {
                 animator = ValueAnimator.ofFloat(0f, 1f);
@@ -5766,7 +5798,7 @@ public final class ControlBarView extends View {
                 animator.setInterpolator(mEase);
                 animator.addUpdateListener(a -> {
                     float f = (float) a.getAnimatedValue();
-                    int count = Math.min(mPinCount, mShift.length);
+                    int count = Math.min(2 * mPinCount, mShift.length);
                     for (int i = 0; i < count; i++) {
                         mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
                     }
@@ -5778,7 +5810,7 @@ public final class ControlBarView extends View {
             animator.start();
         } else if (moved) {
             if (mShiftAnimator != null) mShiftAnimator.cancel();
-            System.arraycopy(mShiftTo, 0, mShift, 0, n);
+            System.arraycopy(mShiftTo, 0, mShift, 0, 2 * n);
         }
         invalidate();
     }
@@ -5823,9 +5855,14 @@ public final class ControlBarView extends View {
         postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
     }
 
+    /** Pin {@code index}'s shift down to another row now, in px, for tests. */
+    float deckShiftDown(int index) {
+        return index >= 0 && 2 * index + 1 < mShift.length ? mShift[2 * index + 1] : 0f;
+    }
+
     /** Pin {@code index}'s shift around the gap now, in px, for tests. */
     float deckShift(int index) {
-        return index >= 0 && index < mShift.length ? mShift[index] : 0f;
+        return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
     }
 
     /** Whether pin {@code index} is hidden in its slot (it is lifted), for tests. */
@@ -6046,7 +6083,7 @@ public final class ControlBarView extends View {
     /** Home's App deck with more than one app page: "App page 1 of 3", scrolled forward and back. */
     static final int DECK_NODE = 5000;
     /**
-     * A mark's window menu rows as a screen reader's custom actions (#425): action ids from here,
+     * A mark's pane menu rows as a screen reader's custom actions (#425): action ids from here,
      * one per row, clear of the framework's own action ids.
      */
     static final int MARK_ACTION_BASE = 0x01000000;
@@ -6113,7 +6150,7 @@ public final class ControlBarView extends View {
         text.setTextAlign(align);
         text.setTextSize(size);
         text.setColor(colour);
-        if (WindowMarkLook.draws(mMarksMoreState)) {
+        if (PaneMarkLook.draws(mMarksMoreState)) {
             float side = Math.min(mMarksMore.width(), mMarksMore.height());
             float half = Math.max(0f, side / 2f - dp(PageSegments.TRACK_PAD_DP));
             mMarksMoreDisc.set(mMarksMore.centerX() - half, mMarksMore.centerY() - half,
@@ -6415,7 +6452,7 @@ public final class ControlBarView extends View {
         }
     }
 
-    private static int kindLabel(@NonNull WindowKind kind) {
+    private static int kindLabel(@NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP: return R.string.control_bar_kind_linux_app;
             case DISPLAY: return R.string.control_bar_kind_display;
@@ -6549,18 +6586,18 @@ public final class ControlBarView extends View {
             if (id < TOOL_BASE && rows != null && id < rows.marks.size()) {
                 node.setSelected(rows.marks.get(id).lit);
                 if (!rows.home) {
-                    // The hold opens the window's menu; each of its rows is an action of its own.
+                    // The hold opens the pane's menu; each of its rows is an action of its own.
                     node.setLongClickable(true);
                     node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                         getContext().getString(R.string.control_bar_tool_window_menu)));
-                    List<WindowMenu.Row> actions = mListener.markActions(id);
+                    List<PaneMenu.Row> actions = mListener.markActions(id);
                     for (int i = 0; i < actions.size(); i++) {
                         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
-                            MARK_ACTION_BASE + i, WindowMenuView.label(getContext(), actions.get(i), true)));
+                            MARK_ACTION_BASE + i, PaneMenuView.label(getContext(), actions.get(i), true)));
                     }
                     // The moves a drag makes, for a screen reader or Switch Access.
-                    List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                    List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
                     for (int i = 0; i < moves.size() && i < MOVE_ACTION_MAX; i++) {
                         node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                             MOVE_ACTION_BASE + i, moves.get(i).label(getResources())));
@@ -6618,18 +6655,18 @@ public final class ControlBarView extends View {
                 return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
             }
             if (mark && action >= MARK_ACTION_BASE && action < MARK_ACTION_BASE + MARK_ACTION_MAX) {
-                List<WindowMenu.Row> actions = mListener.markActions(id);
+                List<PaneMenu.Row> actions = mListener.markActions(id);
                 int index = action - MARK_ACTION_BASE;
                 if (index >= actions.size()) return false;
-                WindowMenu.Row row = actions.get(index);
-                // Read before it runs: the row speaks of the window as it stood.
+                PaneMenu.Row row = actions.get(index);
+                // Read before it runs: the row speaks of the pane as it stood.
                 String done = mListener.markActionDone(id, row);
                 mListener.onMarkAction(id, row);
                 if (done != null) announce(done);
                 return true;
             }
             if (mark && action >= MOVE_ACTION_BASE && action < MOVE_ACTION_BASE + MOVE_ACTION_MAX) {
-                List<com.termux.app.tiling.desktop.WindowMove> moves = mListener.markMoves(id);
+                List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
                 int index = action - MOVE_ACTION_BASE;
                 if (index >= moves.size() || !mListener.onMarkMove(id, moves.get(index))) return false;
                 announce(moves.get(index).done(getResources()));
@@ -6703,7 +6740,7 @@ public final class ControlBarView extends View {
         return along >= 0f && along <= mStripRoom;
     }
 
-    /** Goes to the window one along from the focused one, {@code direction} 1 right or -1 left. */
+    /** Goes to the pane one along from the focused one, {@code direction} 1 right or -1 left. */
     private void stepMark(int direction) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home) return;

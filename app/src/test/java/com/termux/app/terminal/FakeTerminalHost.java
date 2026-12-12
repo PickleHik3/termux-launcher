@@ -42,11 +42,11 @@ import java.util.Map;
  * exercised on its refusal path instead.
  */
 class FakeTerminalHost implements TerminalHost {
-    /** What the tiling desktop says of a shell's window ({@link #tilingWindowFloats}); null for none. */
+    /** What the tiling desktop says of a shell's pane ({@link #tilingPaneFloats}); null for none. */
     @androidx.annotation.Nullable Boolean tilingFloats;
 
     @androidx.annotation.Nullable @Override
-    public Boolean tilingWindowFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
+    public Boolean tilingPaneFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
         return tilingFloats;
     }
 
@@ -171,7 +171,6 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable TermuxService service;
     final List<TerminalSession> shellActivity = new ArrayList<>();
     final List<TerminalSession> shellAttention = new ArrayList<>();
-    final List<Integer> clearedShellAttentionPids = new ArrayList<>();
 
     // Sibling clients
     @Nullable TermuxTerminalSessionActivityClient sessionClient;
@@ -612,19 +611,10 @@ class FakeTerminalHost implements TerminalHost {
         shellAttention.add(session);
     }
 
-    @Override public void clearShellAttention(int shellPid) {
-        record("clearShellAttention");
-        clearedShellAttentionPids.add(shellPid);
-    }
-
     @Override public void showTerminalNotice(@Nullable String text,
             @NonNull com.termux.app.notice.AppNoticeItem.Hold hold) {
         record("showTerminalNotice");
         terminalNotices.add(text);
-    }
-
-    @Override public void syncBackgroundProcessStack() {
-        record("syncBackgroundProcessStack");
     }
 
     // --- Sessions, windows and the drawer ---
@@ -703,18 +693,11 @@ class FakeTerminalHost implements TerminalHost {
     /** The one tool the tiling desktop takes, or null while it is off. */
     @Nullable String tilingTakes;
 
-    /** Whether the fake stands for a running Terl desktop. */
-    boolean terlOn;
+    /** The stack's windows the window routes read under Trmx; null for v1's row. */
+    @Nullable TrmxPanes trmxPanes;
 
-    @Override public boolean isTerlDesktopOn() {
-        return terlOn;
-    }
-
-    /** The stack's windows the window routes read under Terl; null for v1's row. */
-    @Nullable TerlWindows terlWindows;
-
-    @Override @Nullable public TerlWindows terlWindows() {
-        return terlWindows;
+    @Override @Nullable public TrmxPanes trmxPanes() {
+        return trmxPanes;
     }
 
     /** Tools the tiling desktop takes besides {@link #tilingTakes}. */

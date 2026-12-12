@@ -27,13 +27,13 @@ public final class KeyValue implements Comparable<KeyValue>
   }
 
   // Must be evaluated in the reverse order of their values.
-  /** What the Terl key's cap draws when no host icon replaces it: U+F0633, a command-key mark. */
-  public static final String TERL_KEY_SYMBOL = new String(Character.toChars(0xF0633));
+  /** What the Trmx key's cap draws when no host icon replaces it: U+F0633, a command-key mark. */
+  public static final String TRMX_KEY_SYMBOL = new String(Character.toChars(0xF0633));
 
-  /** Whether [kv] is the Terl key. Local addition, see UPSTREAM.md. */
-  public static boolean isTerlKey(KeyValue kv)
+  /** Whether [kv] is the Trmx key. Local addition, see UPSTREAM.md. */
+  public static boolean isTrmxKey(KeyValue kv)
   {
-    return kv != null && kv.getKind() == Kind.Modifier && kv.getModifier() == Modifier.TERL;
+    return kv != null && kv.getKind() == Kind.Modifier && kv.getModifier() == Modifier.TRMX;
   }
 
   public static enum Modifier
@@ -70,8 +70,8 @@ public final class KeyValue implements Comparable<KeyValue>
     BREVE,
     BAR,
     FN,
-    /** The Terl key (local addition, see UPSTREAM.md): the launcher's leader. Changes no key. */
-    TERL,
+    /** The Trmx key (local addition, see UPSTREAM.md): the launcher's leader. Changes no key. */
+    TRMX,
   } // Last is be applied first
 
   public static enum Editing
@@ -644,8 +644,8 @@ public final class KeyValue implements Comparable<KeyValue>
       case "fn": return modifierKey("Fn", Modifier.FN, 0);
       case "meta": return modifierKey("Meta", Modifier.META, 0);
       /* The launcher's leader (local addition, see UPSTREAM.md). Its symbol is a Nerd Font
-         glyph the host replaces with Terl's own through SymbolIcons. */
-      case "terl": return new KeyValue(TERL_KEY_SYMBOL, Kind.Modifier, Modifier.TERL.ordinal(),
+         glyph the host replaces with Trmx's own through SymbolIcons. */
+      case "terl": return new KeyValue(TRMX_KEY_SYMBOL, Kind.Modifier, Modifier.TRMX.ordinal(),
           FLAG_LATCH | FLAG_SPECIAL | FLAG_SECONDARY);
 
       /* Combining diacritics */

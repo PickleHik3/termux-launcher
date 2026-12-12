@@ -8,7 +8,7 @@ import com.termux.app.dock.DockReorderPolicy;
 
 import org.junit.Test;
 
-/** An icon carried over Terl's App deck: the gap, the page spill and where a release lands. */
+/** An icon carried over Trmx's App deck: the gap, the page spill and where a release lands. */
 public class DeckDropModelTest {
 
     private static final float SLOT = 10f;
@@ -160,5 +160,28 @@ public class DeckDropModelTest {
         assertEquals(-1, model.armed());
         assertTrue(model.release() >= 0);
         assertEquals(-1, model.mergeTarget());
+    }
+
+    /** A deck of two rows of four: a carried app over the second row's second slot lands there, parting that row. */
+    @Test
+    public void hoverSlotOnTheSecondRowInsertsThere() {
+        model.begin(8, 8, 0, -1);
+        model.hoverSlot(5, 0.2f, 0L);
+        assertTrue(model.tick(PART));
+        assertEquals("the first row keeps its places", 0, model.shift(3));
+        assertEquals(0, model.shift(4));
+        assertEquals(1, model.shift(5));
+        assertEquals(5, model.release());
+    }
+
+    /** Past the first row's last target is the second row's first slot. */
+    @Test
+    public void hoverSlotPastARowsEndInsertsAtTheNextRowsStart() {
+        model.begin(8, 8, 0, -1);
+        model.hoverSlot(4, 0f, 0L);
+        model.tick(PART);
+        assertEquals(0, model.shift(3));
+        assertEquals(1, model.shift(4));
+        assertEquals(4, model.release());
     }
 }

@@ -9,9 +9,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The landing frame drawn while a window is carried (spec
- * {@code project-docs/active/landing-frame-2026-12-07.md}): one frame where the window lands, a
- * thin outline round a tab join's target, and the new edges of the windows that give way. A change
+ * The landing frame drawn while a pane is carried (spec
+ * {@code project-docs/active/landing-frame-2026-12-07.md}): one frame where the pane lands, a
+ * thin outline round a tab join's target, and the new edges of the panes that give way. A change
  * of landing place glides every edge in a straight line from where it is drawn to the new place,
  * once ({@link StackMotion#MOVE_MS}, {@link StackMotion#EASE}); with reduced motion the new place
  * fades in instead ({@link StackMotion#FADE_MS}). Nothing runs while the place stays the same.
@@ -27,7 +27,7 @@ final class LandingOverlay {
         /** Where page {@code level}'s strip origin stands in the view, into {@code out}; false when it has no page. */
         boolean stripOrigin(int level, @NonNull float[] out);
 
-        /** Window {@code id}'s laid-out frame on page {@code level}, strip coordinates, into {@code out}; false for none. */
+        /** Pane {@code id}'s laid-out frame on page {@code level}, strip coordinates, into {@code out}; false for none. */
         boolean laidFrame(int level, long id, @NonNull float[] out);
 
         void invalidate();
@@ -51,7 +51,7 @@ final class LandingOverlay {
     /** A tab join's target outline (its whole tile), or none. */
     private boolean mOutline;
     @NonNull private final float[] mOutlineRect = new float[4];
-    /** The windows giving way: their ids, and four numbers each from and to. */
+    /** The panes giving way: their ids, and four numbers each from and to. */
     @NonNull private long[] mIds = new long[0];
     @NonNull private float[] mGiveFrom = new float[0];
     @NonNull private float[] mGiveTo = new float[0];
@@ -73,7 +73,7 @@ final class LandingOverlay {
 
     /**
      * The landing place changed: the frame goes to {@code frame} on page {@code level}, with the
-     * target's outline {@code outline} (a tab join) or none, and the windows {@code givingIds} at
+     * target's outline {@code outline} (a tab join) or none, and the panes {@code givingIds} at
      * {@code givingRects} (four numbers each), all strip coordinates. Glides from what is drawn now.
      * Called once per change of place, so its arrays are made here and never in a draw.
      */
@@ -104,7 +104,7 @@ final class LandingOverlay {
         System.arraycopy(frame, 0, mTo, 0, 4);
         mOutline = outline != null;
         if (outline != null) System.arraycopy(outline, 0, mOutlineRect, 0, 4);
-        // Every window that gives way now or gave way before: the ones no longer giving glide back to their own frames.
+        // Every pane that gives way now or gave way before: the ones no longer giving glide back to their own frames.
         long[] ids = new long[mIds.length + givingIds.length];
         float[] from = new float[ids.length * 4];
         float[] to = new float[ids.length * 4];
@@ -154,7 +154,7 @@ final class LandingOverlay {
         mHost.invalidate();
     }
 
-    /** The pill flies from {@code from} to the window's own slot {@code to} (view coordinates) and fades as it lands. */
+    /** The pill flies from {@code from} to the pane's own slot {@code to} (view coordinates) and fades as it lands. */
     void flyHome(@NonNull float[] from, @NonNull float[] to, boolean reduced) {
         clear();
         System.arraycopy(from, 0, mFlyFrom, 0, 4);
@@ -200,7 +200,7 @@ final class LandingOverlay {
         glide.start();
     }
 
-    /** The windows that glided back to their own frames are drawn no more. */
+    /** The panes that glided back to their own frames are drawn no more. */
     private void dropGlidedBack() {
         if (mGiving >= mIds.length) return;
         mIds = java.util.Arrays.copyOf(mIds, mGiving);
@@ -217,7 +217,7 @@ final class LandingOverlay {
 
     /**
      * Draws the frame, the giving edges and a tab join's outline in {@code accent}, corners from
-     * the windows' look ({@code cornerDp}), edges {@code stroke} px wide.
+     * the panes' look ({@code cornerDp}), edges {@code stroke} px wide.
      */
     void draw(@NonNull Canvas canvas, int accent, int cornerDp, float density, float stroke) {
         mPaint.setStrokeWidth(stroke);
@@ -256,7 +256,7 @@ final class LandingOverlay {
 
     private void drawFlight(@NonNull Canvas canvas, int accent, int cornerDp, float density) {
         float t = mFading ? 1f : mT;
-        // It lands as the window comes back: the pill fades out on the way.
+        // It lands as the pane comes back: the pill fades out on the way.
         float alpha = 1f - mT;
         float l = lerp(mFlyFrom[0], mFlyTo[0], t);
         float tp = lerp(mFlyFrom[1], mFlyTo[1], t);
@@ -271,7 +271,7 @@ final class LandingOverlay {
     }
 
     private void rect(@NonNull Canvas canvas, float l, float t, float r, float b, int cornerDp, float density) {
-        float radius = WindowLook.cornerPx(cornerDp, density, Math.round(r - l), Math.round(b - t));
+        float radius = PaneLook.cornerPx(cornerDp, density, Math.round(r - l), Math.round(b - t));
         canvas.drawRoundRect(l, t, r, b, radius, radius, mPaint);
     }
 

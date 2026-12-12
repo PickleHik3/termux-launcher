@@ -31,14 +31,14 @@ public final class WindowPips {
         }
     }
 
-    /** The marks of {@code windows} windows, {@code lit} in front (-1 for none), in {@code roomPx} at {@code cellPx} each, {@code gapPx} apart. */
-    public static Fold fold(int windows, int lit, float roomPx, float cellPx, float gapPx) {
-        if (windows <= 0) return new Fold(0, 0, 0);
-        int fit = cellPx <= 0f ? windows : Math.max(1, (int) Math.floor((roomPx + gapPx) / (cellPx + gapPx)));
-        if (windows <= fit) return new Fold(0, windows, 0);
+    /** The marks of {@code panes} windows, {@code lit} in front (-1 for none), in {@code roomPx} at {@code cellPx} each, {@code gapPx} apart. */
+    public static Fold fold(int panes, int lit, float roomPx, float cellPx, float gapPx) {
+        if (panes <= 0) return new Fold(0, 0, 0);
+        int fit = cellPx <= 0f ? panes : Math.max(1, (int) Math.floor((roomPx + gapPx) / (cellPx + gapPx)));
+        if (panes <= fit) return new Fold(0, panes, 0);
         int shown = Math.max(1, fit - 1);
-        int first = lit < shown ? 0 : Math.min(windows - shown, lit - shown + 1);
-        return new Fold(first, shown, windows - shown);
+        int first = lit < shown ? 0 : Math.min(panes - shown, lit - shown + 1);
+        return new Fold(first, shown, panes - shown);
     }
 
     private WindowPips() {}

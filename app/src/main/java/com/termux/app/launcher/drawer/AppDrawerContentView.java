@@ -165,7 +165,7 @@ public final class AppDrawerContentView extends FrameLayout
     /** Distance from the content's bottom edge to its last element; see {@link #setBottomInsetPx}. */
     private int mBottomInsetPx;
     /**
-     * Terl's sheet: the search and the Apps / Categories switch in one capsule at the sheet's
+     * Trmx's sheet: the search and the Apps / Categories switch in one capsule at the sheet's
      * bottom ({@link AppDrawerCapsuleLayout}).
      */
     public void setSwitchAtBottom(boolean enabled) {
@@ -184,7 +184,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * The keyboard's top in this view's coordinates, or {@link AppDrawerCapsuleLayout#NO_KEYBOARD}
-     * when it is down: the floor Terl's capsule stands on, and what lights its focus outline. Set
+     * when it is down: the floor Trmx's capsule stands on, and what lights its focus outline. Set
      * at the keyboard decision, never per frame; compared first.
      */
     public void setKeyboardTopPx(int keyboardTopPx) {
@@ -198,19 +198,19 @@ public final class AppDrawerContentView extends FrameLayout
         applySectionSwitchLayout();
     }
 
-    /** Terl's capsule has a keyboard standing under it: it does not fold. */
+    /** Trmx's capsule has a keyboard standing under it: it does not fold. */
     private boolean capsuleKeyboardUp() {
         return mSwitchAtBottom && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD;
     }
 
     /** The keyboard's top, see {@link #setKeyboardTopPx}. */
     private int mKeyboardTopPx = AppDrawerCapsuleLayout.NO_KEYBOARD;
-    /** Terl's capsule's round clear button; shown while a query shows, where the switch stood. */
+    /** Trmx's capsule's round clear button; shown while a query shows, where the switch stood. */
     private final AppDrawerCapsuleClearView mClearButton;
 
     /** Settings › Search bar at the bottom; read once per open. */
     private boolean mSearchAtBottom;
-    /** Terl's sheet: the category chips stand above the search bar at the bottom. */
+    /** Trmx's sheet: the category chips stand above the search bar at the bottom. */
     private boolean mSwitchAtBottom;
     private final AppDrawerSearchPillView mPill;
     private final AppDrawerSearchInputView mInput;
@@ -575,7 +575,7 @@ public final class AppDrawerContentView extends FrameLayout
         switchParams.topMargin = chrome.searchTopPx;
         addView(mSectionSwitch, switchParams);
 
-        // Terl's capsule only: where the switch stands while a query shows.
+        // Trmx's capsule only: where the switch stands while a query shows.
         mClearButton = new AppDrawerCapsuleClearView(context);
         mClearButton.setInkSource(mPill::inkColor);
         mClearButton.setOnClickListener(v -> onSearchPillClear());
@@ -816,7 +816,7 @@ public final class AppDrawerContentView extends FrameLayout
         addView(mDragOverlay, new LayoutParams(LayoutParams.MATCH_PARENT,
             LayoutParams.MATCH_PARENT));
         // The lists span the card and the chrome floats over them: the capsule, then its controls,
-        // stand last in Z so rows scroll under them. In Terl's capsule the switch and the clear
+        // stand last in Z so rows scroll under them. In Trmx's capsule the switch and the clear
         // button sit inside the pill's rect, so they stand above the pill (and the glass laid
         // under it), or the pill covers them.
         com.termux.app.window.WindowLayers.raiseWithin(mPill);
@@ -930,7 +930,7 @@ public final class AppDrawerContentView extends FrameLayout
     /** "No apps matched" over the quieter suggestion line, per the mock's no-results state. */
     private void bindNoResultsText() {
         if (mSwitchAtBottom) {
-            // Terl's capsule: one quiet line above the capsule, as the board has it.
+            // Trmx's capsule: one quiet line above the capsule, as the board has it.
             mNoResults.setText(com.termux.R.string.app_drawer_capsule_no_results);
             mNoResults.setTextColor(resultsChromeColor(0xCC));
             return;
@@ -1232,7 +1232,7 @@ public final class AppDrawerContentView extends FrameLayout
      * compares first; runs on an inset, placement or type change, never per frame.
      */
     private void applyBottomChrome(@NonNull AppDrawerChromeLayout.Result r) {
-        // Terl's sheet: the list ends above its chips and search, which never cover a row, so it
+        // Trmx's sheet: the list ends above its chips and search, which never cover a row, so it
         // keeps no band of its own inside.
         int inset = r.listClearsBand ? 0 : r.foldBandPx > 0 ? r.foldBandPx : r.innerBottomInsetPx;
         float rowTrailing = AppDrawerGridMetrics.rowBottomPx(mDensity);
@@ -1291,7 +1291,7 @@ public final class AppDrawerContentView extends FrameLayout
     /**
      * Lays a search's results out from the bottom edge, best match on the search row, when the
      * row is at the bottom ({@link AppDrawerSearchOrderPolicy}); otherwise from the top as ever.
-     * Terl's capsule is the same case. Compared before it is set; runs when the query, the row's
+     * Trmx's capsule is the same case. Compared before it is set; runs when the query, the row's
      * place or the view type changes, never from measure, layout or draw.
      */
     private void applySearchOrder() {
@@ -1327,7 +1327,7 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * Terl's capsule's switch in the fold. The folded pill keeps it
+     * Trmx's capsule's switch in the fold. The folded pill keeps it
      * ({@link AppDrawerCapsuleLayout.Result#foldKeepsSwitch}): it rides in with the capsule's right
      * edge, a translation only, and keeps its taps. Otherwise it fades as the capsule narrows, gone
      * by the fold the hint is gone by; folded it is not drawn and takes no tap over the pill. Alpha,
@@ -1615,7 +1615,7 @@ public final class AppDrawerContentView extends FrameLayout
         if (notify && mCallbacks != null) mCallbacks.onSectionChanged(section);
     }
 
-    /** Terl's capsule comes back whole on Apps / Categories; the bar elsewhere keeps its fold. */
+    /** Trmx's capsule comes back whole on Apps / Categories; the bar elsewhere keeps its fold. */
     private void unfoldCapsuleForSection() {
         if (mSwitchAtBottom) unfoldSearch(AppDrawerSearchCollapsePolicy.Event.SECTION_CHANGED, true);
     }
@@ -1749,7 +1749,7 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     /**
-     * The no-results state: under the content's top, or in Terl's sheet one line just above the
+     * The no-results state: under the content's top, or in Trmx's sheet one line just above the
      * capsule. Compared before it is set.
      */
     private void placeNoResults(@NonNull AppDrawerChromeLayout.Result r) {
@@ -1768,7 +1768,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /**
      * Whether the no-results state shows: the categories search's rows found nothing, or, in
-     * Terl's capsule, any search found nothing.
+     * Trmx's capsule, any search found nothing.
      */
     private void applyNoResultsVisibility() {
         boolean empty = hasQuery() && mVisibleResults.isEmpty();
@@ -1839,7 +1839,7 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The ink the A-Z rope reads: the settled glass ink, else the launcher's text colour. */
     private int sectionSwitchInk() {
-        // In Terl's capsule the switch stands on the capsule's glass: the capsule's solved ink.
+        // In Trmx's capsule the switch stands on the capsule's glass: the capsule's solved ink.
         if (mSwitchAtBottom) return mPill.inkColor();
         // The search bar's own ink, so the two stacked controls read alike in every theme. The
         // dock's glass ink (the A–Z strip's) is an accent tint that all but vanished on the
@@ -1931,7 +1931,7 @@ public final class AppDrawerContentView extends FrameLayout
                 gridParams.rightMargin = 0;
                 mGrid.setLayoutParams(gridParams);
                 boolean search = hasQuery();
-                // Terl's capsule shows a search as the grid, whichever section is under it.
+                // Trmx's capsule shows a search as the grid, whichever section is under it.
                 applyCategorySearchPresentation(search && !mSwitchAtBottom);
                 mGrid.setVisibility(search ? VISIBLE : GONE);
                 mHorizontalPager.setVisibility(GONE);
@@ -2390,7 +2390,7 @@ public final class AppDrawerContentView extends FrameLayout
             case VERTICAL:
                 return mCategorySearchPresentation ? 1 : mVerticalColumns;
             case CATEGORIES:
-                // Terl's capsule shows a categories search as the grid.
+                // Trmx's capsule shows a categories search as the grid.
                 return hasQuery() && !mCategorySearchPresentation ? mVerticalColumns : 1;
             default:
                 return 1;
@@ -2453,7 +2453,7 @@ public final class AppDrawerContentView extends FrameLayout
             syncDefaultPages();
         }
         scheduleOnlyMatchOpen(results.size());
-        // Terl's capsule: a query swaps the switch for the clear button and back.
+        // Trmx's capsule: a query swaps the switch for the clear button and back.
         if (mSwitchAtBottom) applySectionSwitchLayout();
         applyNoResultsVisibility();
         applyListTop();
@@ -3754,7 +3754,7 @@ public final class AppDrawerContentView extends FrameLayout
         // new width is applied right after this one.
         // A folded bar's button stands a fixed distance above the card's bottom, so a new height
         // moves it too.
-        // Terl's capsule: its rest rect and the results' resting place follow the height.
+        // Trmx's capsule: its rest rect and the results' resting place follow the height.
         if (w != oldw || (h != oldh && (mSearchCollapsed || mSearchFold > 0f || mSwitchAtBottom))) {
             post(this::applyChromeForWidth);
         }
@@ -4202,7 +4202,7 @@ public final class AppDrawerContentView extends FrameLayout
     private void applySwitchGlass() {
         SwitchGlassSource source = mSwitchGlassSource;
         boolean open = source != null && mDrawerOpenForGlass;
-        // In Terl's capsule the switch stands on the capsule's own glass and wears none of its own.
+        // In Trmx's capsule the switch stands on the capsule's own glass and wears none of its own.
         boolean switchWanted = open && AppDrawerSectionSwitchGlass.wanted(mViewType, true)
             && !mSwitchAtBottom;
         if (!open) {
@@ -4496,7 +4496,7 @@ public final class AppDrawerContentView extends FrameLayout
         return mNoResults;
     }
 
-    /** @return the Apps / Categories switch (in Terl's capsule, its switch) */
+    /** @return the Apps / Categories switch (in Trmx's capsule, its switch) */
     @androidx.annotation.VisibleForTesting
     @NonNull
     AppDrawerSectionSwitchView getSectionSwitch() {
@@ -4509,7 +4509,7 @@ public final class AppDrawerContentView extends FrameLayout
         foldSearchForBrowse(true);
     }
 
-    /** @return Terl's capsule's round clear button */
+    /** @return Trmx's capsule's round clear button */
     @androidx.annotation.VisibleForTesting
     @NonNull
     AppDrawerCapsuleClearView getCapsuleClearButton() {

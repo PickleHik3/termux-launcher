@@ -43,7 +43,7 @@ public class LiveBackdropBudgetTest {
 
     /**
      * Review P2 (terl-integration-5): the control bar's refraction pass runs at
-     * {@link TerlGlassWear#REFRACTION_SCALE} and counts in the bar picture's own share: its
+     * {@link TrmxGlassWear#REFRACTION_SCALE} and counts in the bar picture's own share: its
      * quarter-scale blur layer and the pass's layer together under {@link LiveBackdrop#MAX_LAYER_BYTES}
      * at the worst bar on the budget's screen (1440 px wide, about 3.5 px a dp: two rows, the
      * largest corners' flush reach under it), so the eight pictures stay inside
@@ -56,7 +56,7 @@ public class LiveBackdropBudgetTest {
         int height = Math.round((com.termux.app.controlbar.ControlBarPlacement.HOME_HEIGHT_DP + 48f + 1f)
             * density);
         long blur = LiveBackdrop.layerBytes(width, height);
-        long pass = TerlGlassWear.refractionBytes(width, height);
+        long pass = TrmxGlassWear.refractionBytes(width, height);
         assertEquals((width / 2L) * ((height + 1L) / 2L) * 4L, pass);
         assertTrue("blur " + blur + " B and pass " + pass + " B inside the share",
             blur + pass <= LiveBackdrop.MAX_LAYER_BYTES);
@@ -117,7 +117,7 @@ public class LiveBackdropBudgetTest {
         long barArea = LiveBackdrop.effectAreaPx(1080, 315, 53);
         long halfTile = LiveBackdrop.effectAreaPx(508, 1900, 53);
         assertTrue(floatArea + barArea <= budget);
-        // Every window on the effect route in a crossing: 12 Dwindle sixths, 5 Floats and the bar.
+        // Every pane on the effect route in a crossing: 12 Dwindle sixths, 5 Floats and the bar.
         long worst = 12L * LiveBackdrop.effectAreaPx(508, 620, 53)
             + 5L * LiveBackdrop.effectAreaPx(700, 900, 53) + barArea;
         assertTrue(worst > budget);

@@ -42,12 +42,12 @@ public final class ControlBarPlacement {
      * stands on. The bar's margin is the one Margin (#499), so its default is the Gap's.
      */
     public static final int DEFAULT_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP;
     /** The margin's range, in dp ({@code windows.gap}, the one Margin). */
     public static final int MIN_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_GAP;
     public static final int MAX_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP;
 
     /** One row and its padding, in dp: the one-row bar's height and the rail's width. */
     public static final float ONE_ROW_DP = ROW_DP + 2 * PAD_DP;
@@ -105,18 +105,18 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The bar's margin in dp: the one Margin (#499), the same number the windows keep between
+     * The bar's margin in dp: the one Margin (#499), the same number the panes keep between
      * them, inside its range; {@link #DEFAULT_MARGIN_DP} without preferences.
      */
     public static int marginDp(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
-        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTerlMarginDp());
+        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTrmxMarginDp());
     }
 
     /**
      * The margin the bar itself keeps, in dp: Docked (the Dock card's Form) runs it flush to the
      * screen's sides and bottom, square at rest, whatever Margin says; Floating keeps Margin's air.
-     * Margin alone still sets the gap round the windows.
+     * Margin alone still sets the gap round the panes.
      */
     public static int barMarginDp(boolean docked, int marginDp) {
         return docked ? 0 : clampMarginDp(marginDp);
@@ -140,8 +140,8 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Terl joins
-     * the bar's glass as a row under its tools (Terl decisions 2026-11-28), inside its padding.
+     * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Trmx joins
+     * the bar's glass as a row under its tools (Trmx decisions 2026-11-28), inside its padding.
      */
     public static final float AZ_ROW_DP = 24f;
 
@@ -272,7 +272,7 @@ public final class ControlBarPlacement {
     /**
      * The Workspaces' bottom margin in the pages host. Above a row they end on the bar's top, and
      * as far again as edit mode lifts the bar ({@code editLiftPx}, a translation of the bar that
-     * the layout rule alone does not see): the windows shrink above the lifted bar and edit mode's
+     * the layout rule alone does not see): the panes shrink above the lifted bar and edit mode's
      * strip (decided 2026-11-28, reversing the clip), laid out once on entering and once on
      * leaving. Standing on the stack (a rail, or full screen) they end at the bar's settled bottom
      * ({@code settledBottomPx}); edit mode lifts only a row.

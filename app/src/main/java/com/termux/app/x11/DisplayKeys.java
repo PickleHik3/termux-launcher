@@ -19,7 +19,7 @@ public final class DisplayKeys {
         @Nullable X11PaneFrame displayFrame();
         /** The setting that gives the Display place the phone's keyboard. */
         boolean androidKeyboardEnabled();
-        /** A Display is the typing target in front: the wall's page or Terl's window. */
+        /** A Display is the typing target in front: the wall's page or Trmx's window. */
         boolean isDisplayTypingTargetInFront();
         /** The launcher's own keyboard; null before it is built. */
         @Nullable TermuxInAppKeyboard inAppKeyboard();
@@ -91,7 +91,7 @@ public final class DisplayKeys {
 
     /**
      * Whether the Display takes the phone's keyboard when it is the window in front, wherever it
-     * stands: {@code displayInFront} is the caller's (the wall's Display place, or Terl's Display
+     * stands: {@code displayInFront} is the caller's (the wall's Display place, or Trmx's Display
      * window, which the wall does not lay out).
      */
     public boolean takesSystemKeyboardInFront(boolean displayInFront) {

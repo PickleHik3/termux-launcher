@@ -23,8 +23,8 @@ import java.util.List;
  * Home's cells as blocks, or an Assistant conversation as bubbles. It is drawn from plain lists
  * {@link CardGeometry} filled when the card got its size and facts, with its paints made once, so
  * {@code onDraw} allocates nothing; and it draws only when it is told to, so a card at rest costs
- * nothing. It holds no view; its one bitmap route is a window's picture from the store
- * ({@link #setPicture}, Terl spec B), drawn centre-cropped with a reused paint, rects and clip, and
+ * nothing. It holds no view; its one bitmap route is a pane's picture from the store
+ * ({@link #setPicture}, Trmx spec B), drawn centre-cropped with a reused paint, rects and clip, and
  * held only by reference: the store owns it.
  */
 final class CardView extends android.view.View {
@@ -102,7 +102,7 @@ final class CardView extends android.view.View {
     }
 
     /**
-     * Gives the card a window's picture (null for none): drawn over the whole card in place of the
+     * Gives the card a pane's picture (null for none): drawn over the whole card in place of the
      * facts, cropped to the card's proportions ({@link CardGeometry#pictureSource}).
      */
     void setPicture(@Nullable Bitmap picture) {

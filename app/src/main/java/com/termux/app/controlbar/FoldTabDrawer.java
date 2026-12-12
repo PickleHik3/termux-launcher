@@ -10,9 +10,9 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.AttentionGlass;
 import com.termux.app.tiling.AttentionGlassPainter;
-import com.termux.app.tiling.WindowKind;
-import com.termux.app.tiling.WindowMarkLook;
-import com.termux.app.tiling.WindowMarkPainter;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.PaneMarkLook;
+import com.termux.app.tiling.PaneMarkPainter;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,25 +20,25 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds and draws the folded windows' tabs (#487) in the bar's row ({@link FoldTabs}): each a
- * capsule in the bar's capsule glass, so the tabs wear the bar's glass, with its window's kind
- * glyph, its "number · name" label and, after it, the window's state badge (#488). Labels are cut
+ * Holds and draws the folded panes' tabs (#487) in the bar's row ({@link FoldTabs}): each a
+ * capsule in the bar's capsule glass, so the tabs wear the bar's glass, with its pane's kind
+ * glyph, its "number · name" label and, after it, the pane's state badge (#488). Labels are cut
  * when the tabs are placed; nothing is allocated per frame.
  */
 final class FoldTabDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final android.view.View mHost;
     @NonNull private final AttentionGlassPainter mGlass = new AttentionGlassPainter();
-    /** Each window's last seen state, and when its attention arrival began (uptime ms; 0 for none). */
+    /** Each pane's last seen state, and when its attention arrival began (uptime ms; 0 for none). */
     @NonNull private final Map<Long, WindowStateMark> mSeen = new HashMap<>();
     @NonNull private final Map<Long, Long> mArrivedAt = new HashMap<>();
     private long mArrivalMs = AttentionGlass.DURATION_MS;
-    @NonNull private final Map<WindowKind, Drawable> mKindIcons;
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons;
     @NonNull private final ToolDrawer mTools;
     @NonNull final List<RectF> cells = new ArrayList<>();
     @NonNull private final List<ControlBarFront.FoldTab> mTabs = new ArrayList<>();
     @NonNull private final List<String> mLabels = new ArrayList<>();
-    @NonNull private final WindowMarkPainter mMarkPainter = new WindowMarkPainter();
+    @NonNull private final PaneMarkPainter mMarkPainter = new PaneMarkPainter();
     @NonNull private final float[] mBadge = new float[4];
     @NonNull private final RectF mGlyph = new RectF();
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
@@ -49,7 +49,7 @@ final class FoldTabDrawer {
     @NonNull private int[] mNumbers = new int[8];
 
     FoldTabDrawer(@NonNull android.view.View host, @NonNull BarDrawKit kit,
-                  @NonNull Map<WindowKind, Drawable> kindIcons, @NonNull ToolDrawer tools) {
+                  @NonNull Map<PaneKind, Drawable> kindIcons, @NonNull ToolDrawer tools) {
         mHost = host;
         mKit = kit;
         mKindIcons = kindIcons;
@@ -83,7 +83,7 @@ final class FoldTabDrawer {
             mNumbers[i] = tab.number;
             String label = FoldTabs.label(tab.number, tab.name, Float.MAX_VALUE, mKit.text::measureText);
             natural[i] = fixed + (label == null ? 0f : FoldTabs.LABEL_GAP_DP * density + mKit.text.measureText(label))
-                + (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+                + (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
         }
         FoldTabRow.Layout layout = FoldTabRow.layout(natural, count, FoldTabs.anchor(mNumbers, count), rowPx, gapPx,
             FoldTabs.MIN_TAB_DP * density, FoldTabRow.MAX_DP * density);
@@ -93,7 +93,7 @@ final class FoldTabDrawer {
             cells.add(cell);
             mTabs.add(tab);
             float room = cell.width() - fixed - FoldTabs.LABEL_GAP_DP * density
-                - (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+                - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
         if (layout.hidden > 0) {
@@ -127,7 +127,7 @@ final class FoldTabDrawer {
             cells.add(new RectF(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]));
             mTabs.add(tab);
             float room = columnPx - fixed - FoldTabs.LABEL_GAP_DP * density
-                - (WindowMarkLook.draws(tab.state) ? WindowMarkLook.tabRoomPx(density) : 0f);
+                - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
         if (layout.hidden > 0) {
@@ -138,19 +138,19 @@ final class FoldTabDrawer {
     }
 
     /**
-     * Starts an arrival for each tab whose window just began needing attention, after being seen
+     * Starts an arrival for each tab whose pane just began needing attention, after being seen
      * in another state (a tab first shown already marked rests without one), when motion is
-     * allowed; forgets windows no longer here.
+     * allowed; forgets panes no longer here.
      */
     private void noteStates(@NonNull List<ControlBarFront.FoldTab> tabs) {
         mSeen.keySet().retainAll(idsOf(tabs));
         mArrivedAt.keySet().retainAll(mSeen.keySet());
         for (ControlBarFront.FoldTab tab : tabs) {
-            WindowStateMark before = mSeen.put(tab.windowId, tab.state);
+            WindowStateMark before = mSeen.put(tab.paneId, tab.state);
             if (tab.state != WindowStateMark.ATTENTION) {
-                mArrivedAt.remove(tab.windowId);
+                mArrivedAt.remove(tab.paneId);
             } else if (before != null && before != WindowStateMark.ATTENTION && motionAllowed()) {
-                mArrivedAt.put(tab.windowId, android.os.SystemClock.uptimeMillis());
+                mArrivedAt.put(tab.paneId, android.os.SystemClock.uptimeMillis());
             }
         }
     }
@@ -158,7 +158,7 @@ final class FoldTabDrawer {
     @NonNull
     private static java.util.Set<Long> idsOf(@NonNull List<ControlBarFront.FoldTab> tabs) {
         java.util.Set<Long> ids = new java.util.HashSet<>();
-        for (ControlBarFront.FoldTab tab : tabs) ids.add(tab.windowId);
+        for (ControlBarFront.FoldTab tab : tabs) ids.add(tab.paneId);
         return ids;
     }
 
@@ -199,10 +199,10 @@ final class FoldTabDrawer {
             String label = mLabels.get(i);
             float glyph = FoldTabs.GLYPH_DP * density;
             float gap = FoldTabs.LABEL_GAP_DP * density;
-            boolean marked = WindowMarkLook.draws(tab.state);
+            boolean marked = PaneMarkLook.draws(tab.state);
             float labelWidth = label == null ? 0f : text.measureText(label);
             float content = glyph + (label == null ? 0f : gap + labelWidth)
-                + (marked ? WindowMarkLook.tabRoomPx(density) : 0f);
+                + (marked ? PaneMarkLook.tabRoomPx(density) : 0f);
             float left = Math.max(cell.left + FoldTabs.PAD_DP * density, cell.centerX() - content / 2f);
             mGlyph.set(left, cell.centerY() - glyph / 2f, left + glyph, cell.centerY() + glyph / 2f);
             mTools.drawIcon(canvas, mKindIcons.get(tab.kind), mGlyph, glyph, mKit.ink);
@@ -215,7 +215,7 @@ final class FoldTabDrawer {
                 labelEnd += gap + labelWidth;
             }
             if (marked) {
-                WindowMarkLook.tabBadge(labelEnd, cell.height(), density, mBadge);
+                PaneMarkLook.tabBadge(labelEnd, cell.height(), density, mBadge);
                 mMarkPainter.draw(canvas, tab.state, mBadge[0], cell.top + mBadge[1], mBadge[2],
                     cell.top + mBadge[3], density);
             }
@@ -237,23 +237,23 @@ final class FoldTabDrawer {
     private void drawAttention(@NonNull Canvas canvas, @NonNull ControlBarFront.FoldTab tab, @NonNull RectF cell,
                                float corner, float density) {
         if (tab.state != WindowStateMark.ATTENTION) return;
-        Long began = mArrivedAt.get(tab.windowId);
+        Long began = mArrivedAt.get(tab.paneId);
         long elapsed = began == null ? -1L : android.os.SystemClock.uptimeMillis() - began;
         boolean running = AttentionGlass.running(elapsed, mArrivalMs);
         float t = running ? AttentionGlass.progress(elapsed, mArrivalMs) : 1f;
         mGlass.drawRest(canvas, cell, corner, density, AttentionGlass.restIn(t));
         if (!running) {
-            if (began != null) mArrivedAt.remove(tab.windowId);
+            if (began != null) mArrivedAt.remove(tab.paneId);
             return;
         }
-        float originX = cell.right - WindowMarkLook.tabRoomPx(density) / 2f;
+        float originX = cell.right - PaneMarkLook.tabRoomPx(density) / 2f;
         mGlass.drawArrival(canvas, cell, corner, density, t, originX);
         float grow = AttentionGlass.HALO_DP * density;
         mHost.postInvalidateOnAnimation((int) (cell.left - grow), (int) (cell.top - grow),
             (int) Math.ceil(cell.right + grow), (int) Math.ceil(cell.bottom + grow));
     }
 
-    /** What tab {@code index} is spoken as: its label whole, and its window's state. */
+    /** What tab {@code index} is spoken as: its label whole, and its pane's state. */
     @NonNull
     String spoken(@NonNull android.content.Context context, int index) {
         ControlBarFront.FoldTab tab = mTabs.get(index);

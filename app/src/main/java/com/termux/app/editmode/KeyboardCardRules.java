@@ -33,14 +33,10 @@ public final class KeyboardCardRules {
     public static final int SPLIT_GAP_MAX_PERCENT =
         Math.round(TERMUX_APP.MAX_IN_APP_KEYBOARD_SPLIT_GAP_FRACTION * 100f);
 
-    /** The forms in the order the Form row offers them. */
-    @NonNull private static final KeyboardForm[] FORMS =
-        {KeyboardForm.DOCKED, KeyboardForm.FLOATING, KeyboardForm.SPLIT};
-
     private KeyboardCardRules() {}
 
-    /** Under the Terl desktop the Form row offers Docked and Floating; Split stays off it. */
-    @NonNull private static final KeyboardForm[] TERL_FORMS =
+    /** The forms in the order the Form row offers them; Split is not offered. */
+    @NonNull private static final KeyboardForm[] FORMS =
         {KeyboardForm.DOCKED, KeyboardForm.FLOATING};
 
     @NonNull
@@ -48,21 +44,13 @@ public final class KeyboardCardRules {
         return FORMS.clone();
     }
 
-    /** The forms the Form row offers: Docked and Floating under Terl ({@link #worn}), else all three. */
-    @NonNull
-    public static KeyboardForm[] forms(boolean terl) {
-        return terl ? TERL_FORMS.clone() : FORMS.clone();
-    }
-
     /**
-     * The form the keyboard wears: the stored form (Docked when none). Under Terl a stored Split,
-     * which the desktop does not offer, is worn as Docked and never rewritten, so it comes back
-     * when Terl is off.
+     * The form the keyboard wears: the stored form (Docked when none). A stored Split, which the
+     * Form row does not offer, is worn as Docked and never rewritten.
      */
     @NonNull
-    public static KeyboardForm worn(@Nullable KeyboardForm stored, boolean terl) {
-        if (stored == null) return KeyboardForm.DOCKED;
-        if (terl && stored == KeyboardForm.SPLIT) return KeyboardForm.DOCKED;
+    public static KeyboardForm worn(@Nullable KeyboardForm stored) {
+        if (stored == null || stored == KeyboardForm.SPLIT) return KeyboardForm.DOCKED;
         return stored;
     }
 
@@ -80,7 +68,7 @@ public final class KeyboardCardRules {
     public static boolean wearsBarLook(@Nullable Object dockForm, @Nullable KeyboardForm worn) {
         return com.termux.app.controlbar.DockedSheet.keyboardLook(
             EditSession.Keyed.DOCK_DOCKED.equals(dockForm), worn == KeyboardForm.FLOATING)
-            == com.termux.app.look.TerlSurface.CONTROL_BAR;
+            == com.termux.app.look.TrmxSurface.CONTROL_BAR;
     }
 
     /** Split gap stands only for the Split form. */

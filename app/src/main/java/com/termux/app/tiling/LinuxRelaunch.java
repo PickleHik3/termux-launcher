@@ -15,9 +15,9 @@ import java.util.function.LongPredicate;
 
 /**
  * The Linux windows of loaded saved Workspaces waiting for their apps (#431), launched again by
- * the desktop: a window that opens goes into the oldest one waiting for it, matched by the
+ * the desktop: a pane that opens goes into the oldest one waiting for it, matched by the
  * catalogue key it was launched from, else by its app id, as the restart replay matches
- * ({@link LinuxWindowReturn}). An empty key or app id matches nothing. The windows still waiting
+ * ({@link LinuxWindowReturn}). An empty key or app id matches nothing. The panes still waiting
  * are part of the desktop's saved form ({@link #toJson}), so a restart keeps them waiting.
  *
  * <p>Pure: no Android views. Not thread-safe; the UI thread owns it.
@@ -34,22 +34,22 @@ public final class LinuxRelaunch {
         }
     }
 
-    /** By window id, so the oldest window comes first. */
+    /** By pane id, so the oldest pane comes first. */
     @NonNull private final TreeMap<Long, Waiting> waiting = new TreeMap<>();
 
-    /** Window {@code windowId} waits for a window of app {@code appId}, launched from {@code key}. */
-    public void await(long windowId, @Nullable String appId, @Nullable String key) {
-        waiting.put(windowId, new Waiting(appId, key));
+    /** Pane {@code paneId} waits for a pane of app {@code appId}, launched from {@code key}. */
+    public void await(long paneId, @Nullable String appId, @Nullable String key) {
+        waiting.put(paneId, new Waiting(appId, key));
     }
 
     /**
-     * The waiting window a new window of app {@code appId}, launched from {@code key}, goes into,
-     * which then waits no more; {@link TilingStack#NO_WINDOW} when none waits for it.
+     * The waiting pane a new window of app {@code appId}, launched from {@code key}, goes into,
+     * which then waits no more; {@link TilingStack#NO_PANE} when none waits for it.
      */
     public long claim(@Nullable String appId, @Nullable String key) {
         String app = appId == null ? "" : appId;
         String launch = key == null ? "" : key;
-        long found = TilingStack.NO_WINDOW;
+        long found = TilingStack.NO_PANE;
         if (!launch.isEmpty()) {
             for (Map.Entry<Long, Waiting> entry : waiting.entrySet()) {
                 if (entry.getValue().key.equals(launch)) {
@@ -58,7 +58,7 @@ public final class LinuxRelaunch {
                 }
             }
         }
-        if (found == TilingStack.NO_WINDOW && !app.isEmpty()) {
+        if (found == TilingStack.NO_PANE && !app.isEmpty()) {
             for (Map.Entry<Long, Waiting> entry : waiting.entrySet()) {
                 if (entry.getValue().appId.equals(app)) {
                     found = entry.getKey();
@@ -66,38 +66,38 @@ public final class LinuxRelaunch {
                 }
             }
         }
-        if (found != TilingStack.NO_WINDOW) waiting.remove(found);
+        if (found != TilingStack.NO_PANE) waiting.remove(found);
         return found;
     }
 
-    /** The app id window {@code windowId} waits for; empty when it waits for none. */
+    /** The app id pane {@code paneId} waits for; empty when it waits for none. */
     @NonNull
-    public String appIdOf(long windowId) {
-        Waiting entry = waiting.get(windowId);
+    public String appIdOf(long paneId) {
+        Waiting entry = waiting.get(paneId);
         return entry == null ? "" : entry.appId;
     }
 
-    /** The catalogue key window {@code windowId} waits for; null when none is known. */
+    /** The catalogue key pane {@code paneId} waits for; null when none is known. */
     @Nullable
-    public String keyOf(long windowId) {
-        Waiting entry = waiting.get(windowId);
+    public String keyOf(long paneId) {
+        Waiting entry = waiting.get(paneId);
         return entry == null || entry.key.isEmpty() ? null : entry.key;
     }
 
-    public boolean isWaiting(long windowId) {
-        return waiting.containsKey(windowId);
+    public boolean isWaiting(long paneId) {
+        return waiting.containsKey(paneId);
     }
 
-    /** Window {@code windowId} waits no more (it closed, or its app will not come). */
-    public void forget(long windowId) {
-        waiting.remove(windowId);
+    /** Pane {@code paneId} waits no more (it closed, or its app will not come). */
+    public void forget(long paneId) {
+        waiting.remove(paneId);
     }
 
     public boolean isEmpty() {
         return waiting.isEmpty();
     }
 
-    /** The waiting windows as the desktop's saved form keeps them. */
+    /** The waiting panes as the desktop's saved form keeps them. */
     @NonNull
     public JSONArray toJson() {
         try {
@@ -115,22 +115,22 @@ public final class LinuxRelaunch {
         }
     }
 
-    /** {@link #toJson}'s form read back, keeping only the windows {@code holds} accepts. */
+    /** {@link #toJson}'s form read back, keeping only the panes {@code holds} accepts. */
     @NonNull
     public static LinuxRelaunch fromJson(@Nullable JSONArray array, @NonNull LongPredicate holds) {
         LinuxRelaunch relaunch = new LinuxRelaunch();
         for (int i = 0; array != null && i < array.length(); i++) {
             JSONObject json = array.optJSONObject(i);
-            long id = json == null ? TilingStack.NO_WINDOW : json.optLong("window", TilingStack.NO_WINDOW);
+            long id = json == null ? TilingStack.NO_PANE : json.optLong("window", TilingStack.NO_PANE);
             if (id <= 0 || !holds.test(id)) continue;
             relaunch.await(id, json.optString("appId", ""), json.optString("key", ""));
         }
         return relaunch;
     }
 
-    /** The windows waiting, oldest first. */
+    /** The panes waiting, oldest first. */
     @NonNull
-    public List<Long> windows() {
+    public List<Long> panes() {
         return new ArrayList<>(waiting.keySet());
     }
 }

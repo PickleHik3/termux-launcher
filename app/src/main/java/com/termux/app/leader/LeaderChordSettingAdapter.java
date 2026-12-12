@@ -39,7 +39,7 @@ public final class LeaderChordSettingAdapter implements SettingAdapter {
         mStore = store;
     }
 
-    /** The leader the two stored settings name, the Terl key when they name nothing usable. */
+    /** The leader the two stored settings name, the Trmx key when they name nothing usable. */
     @NonNull
     public static Leader leaderFrom(@NonNull SettingStore store) {
         return Leader.of(store.getString(SettingDeclarations.KEYS_LEADER.key), store.getString(KEY));

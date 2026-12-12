@@ -19,7 +19,7 @@ public class ConcentricCornerTest {
         assertEquals(32f, ConcentricCorner.radiusPx(200f, 12f, 64f, D), 1e-4f);
     }
 
-    @Test public void defaultTerlCornerGivesAPillAtTenDp() {
+    @Test public void defaultTrmxCornerGivesAPillAtTenDp() {
         // 26 dp corner, 10 dp gap, 32 dp tall: 16 dp, exactly half.
         assertEquals(16f * D, ConcentricCorner.radiusPx(26f * D, 10f * D, 32f * D, D), 1e-4f);
     }

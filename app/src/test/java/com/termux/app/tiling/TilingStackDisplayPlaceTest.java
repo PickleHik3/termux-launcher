@@ -10,7 +10,7 @@ import org.junit.Test;
 /** The Display place in the stack (ADR 0055, spec display-place slice 1), through the public interface. */
 public class TilingStackDisplayPlaceTest {
 
-    private static final WindowSpec SHELL = WindowSpec.shell("/home");
+    private static final PaneSpec SHELL = PaneSpec.shell("/home");
 
     /** Home (two pages), Workspaces 1 and 2 holding a shell each, the waiting one. */
     private static TilingStack twoWorkspaces() {
@@ -79,10 +79,10 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
-    public void theEmptyDisplayPlaceStaysAsWindowsComeAndGo() {
+    public void theEmptyDisplayPlaceStaysAsPanesComeAndGo() {
         TilingStack stack = twoWorkspaces();
         stack.addDisplayPlace(3);
-        long shell = stack.workspace(2).windows().get(0).id();
+        long shell = stack.workspace(2).panes().get(0).id();
 
         stack.close(shell);
 
@@ -108,7 +108,7 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
-    public void withNoWindowsTheDisplayAndTheEmptyWorkspaceOneAreBothReachable() {
+    public void withNoPanesTheDisplayAndTheEmptyWorkspaceOneAreBothReachable() {
         TilingStack stack = TilingStack.empty(1);
         stack.addDisplayPlace(1);
 
@@ -132,7 +132,7 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
-    public void aWindowSentToTheDisplayGoesToANewWorkspaceInstead() {
+    public void aPaneSentToTheDisplayGoesToANewWorkspaceInstead() {
         TilingStack stack = twoWorkspaces();
         stack.addDisplayPlace(1);
 
@@ -140,8 +140,8 @@ public class TilingStackDisplayPlaceTest {
 
         assertTrue(stack.workspace(1).isEmpty());
         assertEquals(Place.workspace(4), stack.placeOf(id));
-        long shell = stack.workspace(2).windows().get(0).id();
-        assertFalse(stack.moveWindow(shell, Place.workspace(1)));
+        long shell = stack.workspace(2).panes().get(0).id();
+        assertFalse(stack.movePane(shell, Place.workspace(1)));
         assertEquals(Place.workspace(2), stack.placeOf(shell));
     }
 
@@ -158,7 +158,7 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
-    public void removingItInFrontLandsOnAWorkspaceThatHoldsWindows() {
+    public void removingItInFrontLandsOnAWorkspaceThatHoldsPanes() {
         TilingStack stack = twoWorkspaces();
         stack.addDisplayPlace(2);
         stack.goTo(Place.workspace(2));
@@ -255,18 +255,18 @@ public class TilingStackDisplayPlaceTest {
     }
 
     @Test
-    public void closingTheLastWindowLandsOnWorkspaceOneNotTheDisplay() {
+    public void closingTheLastPaneLandsOnWorkspaceOneNotTheDisplay() {
         TilingStack first = TilingStack.firstStart(0, "/home");
         first.addDisplayPlace(1);
         first.goTo(Place.workspace(2));
-        first.close(first.workspace(2).windows().get(0).id());
+        first.close(first.workspace(2).panes().get(0).id());
         assertEquals(Place.workspace(2), first.current());
         assertFalse(first.isDisplayPlace(2));
 
         TilingStack last = TilingStack.firstStart(0, "/home");
         last.addDisplayPlace(2);
         last.goTo(Place.workspace(1));
-        last.close(last.workspace(1).windows().get(0).id());
+        last.close(last.workspace(1).panes().get(0).id());
         assertEquals(Place.workspace(2), last.current());
         assertFalse(last.isDisplayPlace(last.current().workspaceNumber()));
     }

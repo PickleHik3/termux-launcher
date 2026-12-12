@@ -22,7 +22,7 @@ import com.termux.app.place.HomeKeyboardCover;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.StackScene;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 
 import org.junit.Before;
@@ -115,7 +115,7 @@ public class ControlBarStackDrawnTest {
         azHost.addView(azRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROWS));
         rows.addView(azHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The Terminal's keys host, empty: Terl's extra keys off.
+        // The Terminal's keys host, empty: Trmx's extra keys off.
         rows.addView(new FrameLayout(activity), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0));
         stack.addView(rows, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -153,7 +153,7 @@ public class ControlBarStackDrawnTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, W, H);
-        // As a window's pass ends: the bar rides once the whole pass has landed.
+        // As a pane's pass ends: the bar rides once the whole pass has landed.
         host.getViewTreeObserver().dispatchOnGlobalLayout();
     }
 
@@ -290,7 +290,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Review P3, 11-28: a row stack with genuinely nothing in it (Terl's extra keys off, Home's
+     * Review P3, 11-28: a row stack with genuinely nothing in it (Trmx's extra keys off, Home's
      * letters in the bar) takes no room in the stack, and the bar stands on the keyboard.
      */
     @Test public void aGenuinelyEmptyRowStackTakesNoRoom() {
@@ -454,13 +454,13 @@ public class ControlBarStackDrawnTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return front; }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @NonNull @Override public ControlBar.WindowActions windowActions() {
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @NonNull @Override public ControlBar.PaneActions paneActions() {
             throw new UnsupportedOperationException();
         }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { }
         @Override public boolean toggleFrontKeyboard() { return false; }
@@ -471,7 +471,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Home's A–Z at the bottom joins the bar's card under Terl (terl-bar-search): the stack's own
+     * Home's A–Z at the bottom joins the bar's card under Trmx (terl-bar-search): the stack's own
      * row is put away, the bar grows by the letters' row on Home only. On Home and on a Workspace,
      * keyboard up and down, the bar's drawn bottom stands its margin over what is drawn (the
      * keyboard, else the screen's bottom, where a Workspace's bar also keeps the keyboard pill's band), at its thickness for the place: no gap, no overlap.

@@ -30,7 +30,7 @@ public final class WidgetEditChrome {
     public static final float DOCK_ALPHA = 0.55f;
 
     /**
-     * The dock to dim while widgets are edited: the dock actually shown, which is the Terl control
+     * The dock to dim while widgets are edited: the dock actually shown, which is the Trmx control
      * bar where it is installed (v1's bars then stand down), else v1's bar.
      */
     @Nullable

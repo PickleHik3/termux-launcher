@@ -197,16 +197,16 @@ public final class WallCanvasRecord {
     }
 
     /**
-     * The home view record a plain photo is shown with under Terl: re-fitted to the standard reach
+     * The home view record a plain photo is shown with: re-fitted to the standard reach
      * below ({@link WallCanvas#refitVerticalReachInto}), the part its first page showed standing in
-     * for a missing record. {@code record} itself (the same instance, null included) when Terl is
-     * off (a crop is left alone there, ADR 0047) or the framing already has the room.
+     * for a missing record. {@code record} itself (the same instance, null included) when the
+     * framing already has the room.
      */
     @Nullable
     public static WallCanvasRecord refitted(@Nullable WallCanvasRecord record, int width,
                                             int height, int screenShortPx, int screenLongPx,
-                                            boolean terlOn, @NonNull float[] scratch) {
-        if (!terlOn || width <= 0 || height <= 0) return record;
+                                            @NonNull float[] scratch) {
+        if (width <= 0 || height <= 0) return record;
         int[] home = new int[4];
         if (record != null) {
             System.arraycopy(record.home, 0, home, 0, 4);

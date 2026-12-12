@@ -145,7 +145,7 @@ public final class ContrastFloor {
 
     /**
      * {@link #atLeast} for text whose ink is held pale (the theme decided it, whatever the backdrop
-     * voted: Terl's windows in the dark theme, round 5): it is only ever mixed toward white, by the
+     * voted: Trmx's windows in the dark theme, round 5): it is only ever mixed toward white, by the
      * least amount that reaches the floor above the backdrop, and is white where nothing on its
      * side reaches it. Never darkened: round 6 (emulator, 50) showed the dark theme's pale text
      * turned near-black by {@link #atLeast} over a bright backdrop, where only black reached the

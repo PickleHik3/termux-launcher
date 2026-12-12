@@ -53,7 +53,6 @@ public final class KeyboardLayoutFiles {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_-]{1,64}");
 
     /** The shipped launcher layout with its explanatory header, as Settings seeds it. */
-    public static final String MAIN_SEED_ASSET = "launcher-examples/keyboard-layout.xml";
 
     /** One of the user's own layouts, as the Layouts screen lists it. */
     public static final class UserLayout {
@@ -292,33 +291,12 @@ public final class KeyboardLayoutFiles {
     public static String mainSource(@NonNull Context context, @NonNull File home)
         throws Exception {
         File file = overrideFile(home, LauncherKeyboardLayouts.LAYOUT_MAIN);
-        // Under Terl a layout file is the one on screen only when Custom is chosen; else the editor
-        // starts from the Terl layout shown.
-        if (file != null && file.isFile() && !TerlKeyboardLayout.ignoresMainFile(context))
+        // A layout file is the one on screen only when Custom is chosen; else the editor starts
+        // from the layout shown.
+        if (file != null && file.isFile() && !TrmxKeyboardLayout.ignoresMainFile(context))
             return read(file);
-        // The example file describes today's layout, not Terl's.
-        if (TerlKeyboardLayout.isOn(context))
-            return bundledSource(context.getResources(), TerlKeyboardLayout.resFor(
-                TerlKeyboardLayout.choice(context), TerlKeyboardLayout.base(context)));
-        try (InputStream input = context.getAssets().open(MAIN_SEED_ASSET)) {
-            return mainSeed(readBounded(input));
-        } catch (IOException missing) {
-            return bundledSource(context.getResources(), juloo.keyboard2.R.xml.termux_launcher_qwerty);
-        }
-    }
-
-    /**
-     * The example file with its "this is an example, copy it into place" paragraph dropped: in
-     * the editor it is no longer an example, and the rest of the header still explains the keys.
-     */
-    @NonNull
-    static String mainSeed(@NonNull String asset) {
-        int start = asset.indexOf("  THIS FILE IS AN EXAMPLE");
-        if (start < 0) return asset;
-        String endMarker = "termux-reload-settings\n\n";
-        int end = asset.indexOf(endMarker, start);
-        if (end < 0) return asset;
-        return asset.substring(0, start) + asset.substring(end + endMarker.length());
+        return bundledSource(context.getResources(), TrmxKeyboardLayout.resFor(
+            TrmxKeyboardLayout.choice(context), TrmxKeyboardLayout.base(context)));
     }
 
     /**

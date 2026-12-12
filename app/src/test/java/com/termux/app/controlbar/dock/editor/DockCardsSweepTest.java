@@ -555,7 +555,7 @@ public class DockCardsSweepTest extends SweepBase {
             if (preferences == null) throw new AssertionError("no preferences");
             DockLayout terminalBefore = store.current().of(DockLayoutKind.TERMINAL);
             // Status moves from the top into the Dock: a Workspace's derived layout gains its status row.
-            preferences.setTerlBarStatusPlace(com.termux.app.controlbar.StatusPlacement.DOCK,
+            preferences.setTrmxBarStatusPlace(com.termux.app.controlbar.StatusPlacement.DOCK,
                 com.termux.app.controlbar.StatusPlacement.TOP);
             rig.idle();
             if (store.current().of(DockLayoutKind.TERMINAL).equals(terminalBefore)) {

@@ -234,7 +234,7 @@ public class MediaSeekViewTest {
     @Test
     public void tickerFollowsWindowVisibilityAndLazyMode() {
         mView.setPlayback(track("a", true));
-        // The test window is not shown on its own; the launcher's window is.
+        // The test pane is not shown on its own; the launcher's window is.
         mView.dispatchWindowVisibilityChanged(View.VISIBLE);
         mView.setTicking(true);
         assertTrue(mView.isTickPosted());

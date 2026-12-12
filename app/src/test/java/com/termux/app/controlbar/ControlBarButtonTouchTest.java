@@ -28,7 +28,7 @@ import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.app.tiling.Place;
-import com.termux.app.tiling.TilingWindow;
+import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.SpecialButton;
@@ -372,10 +372,10 @@ public class ControlBarButtonTouchTest {
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
         @NonNull @Override public Place front() { return Place.home(0); }
-        @NonNull @Override public List<TilingWindow> frontWindows() { return Collections.emptyList(); }
-        @Nullable @Override public TilingWindow frontMainWindow() { return null; }
-        @Override public long frontFocusedWindowId() { return -1; }
-        @Override public boolean focusWindow(long windowId) { return true; }
+        @NonNull @Override public List<TilingPane> frontPanes() { return Collections.emptyList(); }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
         @Override public void split() { }
         @Override public void newTerminal() { heard.add("new terminal"); }
         @Override public boolean toggleFrontKeyboard() { return false; }

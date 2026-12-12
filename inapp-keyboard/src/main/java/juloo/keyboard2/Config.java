@@ -231,7 +231,7 @@ public final class Config
     public void suggestion_entered(String text);
 
     /**
-     * The Terl key is held down ([true]) or let go after a hold ([false]): the host shows the
+     * The Trmx key is held down ([true]) or let go after a hold ([false]): the host shows the
      * current bindings while it is held. Local addition, see UPSTREAM.md.
      */
     default void leader_held(boolean held) {}

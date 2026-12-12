@@ -9,10 +9,10 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -36,7 +36,7 @@ public class EditSessionWallpaperTest {
         @Override public void setColoursFromWallpaper(boolean on) { colours = on; }
     }
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
     private final Fake fake = new Fake();
 
     private EditSession begin() {
@@ -92,7 +92,7 @@ public class EditSessionWallpaperTest {
     public void aSavedSessionComesBackWithItsHistoryAndBaselines() {
         EditSession session = begin();
         session.setTheme("true");
-        session.set(TerlSurface.KEYBOARD, TerlProperty.OPACITY, 55);
+        session.set(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 55);
         session.setColoursFromWallpaper(true);
         String saved = session.save();
         assertNotNull(saved);
@@ -105,11 +105,11 @@ public class EditSessionWallpaperTest {
         assertFalse(fake.colours);
         again.revert();
         assertEquals("system", fake.theme);
-        assertFalse(store.holdsOwn(TerlSurface.KEYBOARD, TerlProperty.OPACITY));
+        assertFalse(store.holdsOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY));
     }
 
     @Test
-    public void aSettingWrittenElsewhereWhileTheWindowWasRebuiltIsTheOutsides() {
+    public void aSettingWrittenElsewhereWhileThePaneWasRebuiltIsTheOutsides() {
         EditSession session = begin();
         session.setTheme("true");
         String saved = session.save();

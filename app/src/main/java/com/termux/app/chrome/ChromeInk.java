@@ -307,7 +307,7 @@ public final class ChromeInk {
     @Nullable private Polarity mForcedPaneInk;
 
     /**
-     * Holds the pane band to {@code ink} (null lets the panes vote again): Terl's windows in the
+     * Holds the pane band to {@code ink} (null lets the panes vote again): Trmx's windows in the
      * dark theme are pale ink on dark glass (round 5). The band then evens out, veils and
      * publishes its worst ground for that ink (for pale ink the brightest pane), so the palette's
      * pale text is solved where it reads worst, not on the ground the dark vote would have chosen.
@@ -1260,8 +1260,8 @@ public final class ChromeInk {
     }
 
     /**
-     * The wallpaper under a Terl window at {@code rootRect} under the dim there, opaque: what the
-     * window's contrast floor is measured on ({@code WindowInkFloor}). Memoised on the rect beside
+     * The wallpaper under a Trmx window at {@code rootRect} under the dim there, opaque: what the
+     * window's contrast floor is measured on ({@code PaneInkFloor}). Memoised on the rect beside
      * the widgets' answers, so a window dressed again where it stood samples nothing; a new
      * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
      * while nothing can be read there.

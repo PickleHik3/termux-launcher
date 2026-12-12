@@ -57,7 +57,7 @@ public class AppDrawerSearchCollapsePolicyTest {
         assertTrue(AppDrawerSearchCollapsePolicy.browsedARow(1, 0));
     }
 
-    /** Terl's capsule stays whole while its keyboard is up, as it does for a query. */
+    /** Trmx's capsule stays whole while its keyboard is up, as it does for a query. */
     @Test public void theCapsulesKeyboardKeepsItWhole() {
         assertFalse(AppDrawerSearchCollapsePolicy.collapsedAfter(false, Event.SCROLL_STARTED,
             true, false, false, true));

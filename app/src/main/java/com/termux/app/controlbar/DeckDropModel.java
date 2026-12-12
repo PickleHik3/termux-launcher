@@ -4,7 +4,7 @@ import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.dock.DockReorderPolicy;
 
 /**
- * An app icon carried over Home's App deck under Terl: one carried in from Home or the app drawer,
+ * An app icon carried over Home's App deck under Trmx: one carried in from Home or the app drawer,
  * or one of the deck's own pins lifted off it. It answers where the icons on the page in view
  * stand while the gap is open, which way a rest at either end turns the page, and where in the
  * pin list the icon lands when it is let go. The timing and the parting are v1's dock row's
@@ -115,6 +115,17 @@ public final class DeckDropModel {
         int slot = Math.min(perPage, (int) Math.floor(along / targetPx));
         float ratio = Math.max(0f, Math.min(1f, along / targetPx - slot));
         return reorder.hover(slot, ratio, nowMs);
+    }
+
+    /**
+     * The finger is over {@code slot} of the page (0 to the page's count, from
+     * {@link AppDeckLayout.Geometry#slotAt}), {@code ratio} of the way across it.
+     *
+     * @return whether the icons' places changed
+     */
+    public boolean hoverSlot(int slot, float ratio, long nowMs) {
+        if (!active) return false;
+        return reorder.hover(Math.max(0, Math.min(perPage, slot)), Math.max(0f, Math.min(1f, ratio)), nowMs);
     }
 
     /** Commits a parting that is due; returns whether the icons' places changed. */

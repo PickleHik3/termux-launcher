@@ -14,7 +14,7 @@ import androidx.annotation.Nullable;
  * and never meets it; through the edge's lens zone the Snell bend leans the ray over, and the share
  * of the lamp it meets in place of the ground is its lean, as a share of the steepest lean the index
  * allows, to the power {@link #LEAN_POWER}. {@link GlassRefraction}'s program draws it; the focused
- * window lights it ({@code tiling.desktop.FocusRim}).
+ * pane lights it ({@code tiling.desktop.FocusRim}).
  *
  * <p>Values only, plus {@link #apply}, which hands a light to whatever glass a view wears.</p>
  */

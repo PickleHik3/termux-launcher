@@ -36,7 +36,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** An app dragged in a dock folder's popup on Terl: reordered inside it, carried out onto the deck. */
+/** An app dragged in a dock folder's popup on Trmx: reordered inside it, carried out onto the deck. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class DockFolderPopupDragTest {

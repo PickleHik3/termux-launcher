@@ -17,7 +17,7 @@ import java.util.List;
 public class TilingInputTest {
 
     @Test
-    public void newPaneAndNewWindowOpenEverywhereAndTheirOldIdsStillDo() {
+    public void newPaneAndNewPaneOpenEverywhereAndTheirOldIdsStillDo() {
         for (boolean workspace : new boolean[] {true, false}) {
             assertEquals(TilingInput.Command.NEW_PANE,
                 TilingInput.forTool(LauncherToolRegistry.TOOL_PANE_NEW, workspace));
@@ -30,7 +30,7 @@ public class TilingInputTest {
     }
 
     @Test
-    public void windowStepsWalkWindowsAndWorkspaceStepsWalkWorkspaces() {
+    public void paneStepsWalkPanesAndWorkspaceStepsWalkWorkspaces() {
         assertEquals(TilingInput.Command.WINDOW_NEXT, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEXT, true));
         assertEquals(TilingInput.Command.WINDOW_PREVIOUS, TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_PREVIOUS, true));
         assertEquals(TilingInput.Command.WORKSPACE_DOWN, TilingInput.forTool(LauncherToolRegistry.TOOL_WORKSPACE_NEXT, true));
@@ -77,10 +77,10 @@ public class TilingInputTest {
     }
 
     @Test
-    public void newWindowAndSplitAreTheirOwnCommandsFromHomeToo() {
+    public void newPaneAndSplitAreTheirOwnCommandsFromHomeToo() {
         assertEquals(TilingInput.Command.NEW_WINDOW,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW, false));
-        // The retired window.new_left still opens a window to the right.
+        // The retired window.new_left still opens a pane to the right.
         assertEquals(TilingInput.Command.NEW_WINDOW,
             TilingInput.forTool("window.new_left", false));
         assertEquals(TilingInput.Command.SPLIT,
@@ -144,29 +144,29 @@ public class TilingInputTest {
 
     @Test
     public void aStepZoneKeepsItsKindAndTakesTheSwipesSide() {
-        TilingInput.Zone zone = TilingInput.windowEdgeAt(500f, 5f, 1000f, 0f, 2000f, 0f, 0f, 1000f, 2000f, 40f);
-        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, zone.kind);
+        TilingInput.Zone zone = TilingInput.paneEdgeAt(500f, 5f, 1000f, 0f, 2000f, 0f, 0f, 1000f, 2000f, 40f);
+        assertEquals(TilingInput.Zone.Kind.PANE_EDGE, zone.kind);
         assertTrue(TilingInput.isOuterEdge(zone));
         TilingInput.Zone other = TilingInput.withSide(zone, BorderDrag.Border.BOTTOM);
-        assertEquals(TilingInput.Zone.Kind.WINDOW_EDGE, other.kind);
+        assertEquals(TilingInput.Zone.Kind.PANE_EDGE, other.kind);
         assertEquals(BorderDrag.Border.BOTTOM, other.side);
         assertFalse(TilingInput.isOuterEdge(TilingInput.zoneNone()));
     }
 
-    private static Bays.Edge edgeAt(boolean horizontal, float l, float t, float r, float b) {
-        return new Bays.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f);
+    private static Windows.Edge edgeAt(boolean horizontal, float l, float t, float r, float b) {
+        return new Windows.Edge(0, new int[0], horizontal, l, t, r, b, true, new long[] {1}, new long[] {2}, 0f, 0f, 0f);
     }
 
-    private static TilingInput.Zone zoneWithPills(List<Bays.Edge> edges, float x, float y, float[] pills) {
+    private static TilingInput.Zone zoneWithPills(List<Windows.Edge> edges, float x, float y, float[] pills) {
         return TilingInput.edgeZoneAt(x, y, 1000f, 50f, 1960f, 31f, 81f, 969f, 1929f, edges, 0f, 24f, pills,
             pills.length / 4);
     }
 
     @Test
     public void aPillUnderAGapIsThePillsNotTheGapsAndTheGapKeepsTheRestOfItsStrip() {
-        // A T: a gap of 8 across the room at 900..908 (room coordinates), a window under it from 908.
-        List<Bays.Edge> edges = java.util.Collections.singletonList(edgeAt(true, 0f, 900f, 938f, 908f));
-        // The pill's touch rectangle: 96 wide, 22 deep, centred on the window under the gap.
+        // A T: a gap of 8 across the room at 900..908 (room coordinates), a pane under it from 908.
+        List<Windows.Edge> edges = java.util.Collections.singletonList(edgeAt(true, 0f, 900f, 938f, 908f));
+        // The pill's touch rectangle: 96 wide, 22 deep, centred on the pane under the gap.
         float[] pill = {421f, 908f, 517f, 930f};
         float x = 31f + 469f;
         float y = 81f + 910f;
@@ -181,7 +181,7 @@ public class TilingInputTest {
 
     @Test
     public void aNarrowPillOverAVerticalGapIsThePillsToo() {
-        List<Bays.Edge> edges = java.util.Collections.singletonList(edgeAt(false, 300f, 0f, 308f, 1800f));
+        List<Windows.Edge> edges = java.util.Collections.singletonList(edgeAt(false, 300f, 0f, 308f, 1800f));
         float[] pill = {250f, 0f, 346f, 22f};
         assertEquals(TilingInput.Zone.Kind.CONTENT, zoneWithPills(edges, 31f + 304f, 81f + 10f, pill).kind);
         assertEquals(TilingInput.Zone.Kind.EDGE, zoneWithPills(edges, 31f + 304f, 81f + 200f, pill).kind);

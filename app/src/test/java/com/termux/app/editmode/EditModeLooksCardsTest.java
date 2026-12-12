@@ -28,10 +28,10 @@ import androidx.annotation.Nullable;
 import com.termux.R;
 import com.termux.app.editmode.EditModeController.Card;
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlProperty;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxProperty;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -59,11 +59,11 @@ import java.util.Map;
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 public class EditModeLooksCardsTest {
 
-    private interface TestHost extends EditModeController.WindowsHost, EditModeController.LooksHost { }
+    private interface TestHost extends EditModeController.PanesHost, EditModeController.LooksHost { }
 
     private EditModeController controller;
     private FrameLayout layer;
-    private TerlLookStore looks;
+    private TrmxLookStore looks;
     /** The cache's least blurred frame: a fine checkerboard, so a blur shows. */
     private final Bitmap frame = checkerboard(180, 360);
 
@@ -115,7 +115,7 @@ public class EditModeLooksCardsTest {
         @Override public void setColoursFromWallpaper(boolean on) { }
     };
 
-    private final EditSession.Keyed windows = new EditSession.Keyed() {
+    private final EditSession.Keyed panes = new EditSession.Keyed() {
         @Nullable @Override public Object get(@NonNull String key) { return keyed.get(key); }
         @Override public void set(@NonNull String key, @NonNull Object value) { keyed.put(key, value); }
     };
@@ -125,7 +125,7 @@ public class EditModeLooksCardsTest {
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
-        looks = new StoredTerlLookStore(new MemoryLookStore());
+        looks = new StoredTrmxLookStore(new MemoryLookStore());
         keyed.put(EditSession.Keyed.MARGIN, 8);
         keyed.put(EditSession.Keyed.UNFOCUSED_DIM, 0);
         keyed.put(EditSession.Keyed.RIM_COLOUR, "accent");
@@ -139,7 +139,7 @@ public class EditModeLooksCardsTest {
         controller = new EditModeController(new TestHost() {
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @NonNull @Override public TrmxLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
             @Override public boolean isKeyboardShown() { return false; }
             @Override public boolean showKeyboard() { return false; }
@@ -159,8 +159,8 @@ public class EditModeLooksCardsTest {
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed windows() { return windows; }
-            @Override public void onWindowTap(@Nullable Runnable tap) { }
+            @Nullable @Override public EditSession.Keyed panes() { return panes; }
+            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
@@ -341,21 +341,21 @@ public class EditModeLooksCardsTest {
             LookTileView tile = tiles.get(i);
             assertNotNull("every tile has its own picture of the wallpaper", tile.frame());
             pictures.add(tile.frame());
-            assertEquals("its pane is the Look's opacity", looks.lookValue(ids.get(i), TerlProperty.OPACITY),
+            assertEquals("its pane is the Look's opacity", looks.lookValue(ids.get(i), TrmxProperty.OPACITY),
                 tile.opacityPercent());
         }
         assertEquals("no tile borrows another's picture, the worn Look's least", tiles.size(), pictures.size());
         assertTrue("Frosted (not worn) shows its own blur: smoother than Clear's",
-            variance(tiles.get(ids.indexOf(TerlLooks.FROSTED)).frame())
-                < variance(tiles.get(ids.indexOf(TerlLooks.CLEAR)).frame()));
+            variance(tiles.get(ids.indexOf(TrmxLooks.FROSTED)).frame())
+                < variance(tiles.get(ids.indexOf(TrmxLooks.CLEAR)).frame()));
         assertTrue("Liquid's thick lens draws a heavier rim than Clear's",
-            tiles.get(ids.indexOf(TerlLooks.PRISM)).rimWidth()
-                > tiles.get(ids.indexOf(TerlLooks.CLEAR)).rimWidth());
-        assertNotEquals("Tinted's pane mixes in the accent", tiles.get(ids.indexOf(TerlLooks.CLEAR)).paneColour(),
-            tiles.get(ids.indexOf(TerlLooks.TINTED)).paneColour());
+            tiles.get(ids.indexOf(TrmxLooks.PRISM)).rimWidth()
+                > tiles.get(ids.indexOf(TrmxLooks.CLEAR)).rimWidth());
+        assertNotEquals("Tinted's pane mixes in the accent", tiles.get(ids.indexOf(TrmxLooks.CLEAR)).paneColour(),
+            tiles.get(ids.indexOf(TrmxLooks.TINTED)).paneColour());
         assertTrue("Solid's pane hides more of the wallpaper than Clear's",
-            LookTileView.paneAlpha(tiles.get(ids.indexOf(TerlLooks.SOLID)).opacityPercent())
-                > LookTileView.paneAlpha(tiles.get(ids.indexOf(TerlLooks.CLEAR)).opacityPercent()));
+            LookTileView.paneAlpha(tiles.get(ids.indexOf(TrmxLooks.SOLID)).opacityPercent())
+                > LookTileView.paneAlpha(tiles.get(ids.indexOf(TrmxLooks.CLEAR)).opacityPercent()));
         assertTrue("the worn Look is ringed", tiles.get(ids.indexOf(looks.look())).worn());
         // Drawing never throws, the frame held or let go.
         LookTileView first = tiles.get(0);
@@ -378,7 +378,7 @@ public class EditModeLooksCardsTest {
         idle();
         find(layer, "Prism").performClick();
         idle();
-        assertEquals(TerlLooks.PRISM, looks.look());
+        assertEquals(TrmxLooks.PRISM, looks.look());
         assertEquals(99, looks.depth());
         assertEquals(100, looks.shine());
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
@@ -392,15 +392,15 @@ public class EditModeLooksCardsTest {
         assertNotNull(solid);
         solid.performClick();
         idle();
-        assertEquals(TerlLooks.SOLID, looks.look());
+        assertEquals(TrmxLooks.SOLID, looks.look());
         List<String> ids = looks.lookIds();
-        assertTrue(tiles(layer).get(ids.indexOf(TerlLooks.SOLID)).worn());
-        assertFalse(tiles(layer).get(ids.indexOf(TerlLooks.CLEAR)).worn());
+        assertTrue(tiles(layer).get(ids.indexOf(TrmxLooks.SOLID)).worn());
+        assertFalse(tiles(layer).get(ids.indexOf(TrmxLooks.CLEAR)).worn());
     }
 
     /** Opacity, Blur and Tint stand under every Look with what it wears; moving one makes Custom of it. */
     @Test public void opacityBlurAndTintShowUnderEveryLookAndMovingOneWearsCustom() {
-        looks.pick(TerlLooks.FROSTED, true);
+        looks.pick(TrmxLooks.FROSTED, true);
         controller.open(Card.GLOBAL);
         idle();
         int[] rows = {R.string.edit_mode_opacity, R.string.edit_mode_blur, R.string.edit_mode_tint_amount,
@@ -409,18 +409,18 @@ public class EditModeLooksCardsTest {
             assertNotNull(label(row) + " stands under a named Look", findByDescription(layer, SeekBar.class, label(row)));
         }
         SeekBar opacity = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_opacity));
-        assertEquals("the row shows Frosted's Opacity", looks.global(TerlProperty.OPACITY), opacity.getProgress());
-        int frostedOpacity = looks.global(TerlProperty.OPACITY);
-        int frostedBlur = looks.global(TerlProperty.BLUR);
+        assertEquals("the row shows Frosted's Opacity", looks.global(TrmxProperty.OPACITY), opacity.getProgress());
+        int frostedOpacity = looks.global(TrmxProperty.OPACITY);
+        int frostedBlur = looks.global(TrmxProperty.BLUR);
         SeekBar tint = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_tint_amount));
         SeekBar.OnSeekBarChangeListener listener = Shadows.shadowOf(tint).getOnSeekBarChangeListener();
         listener.onStartTrackingTouch(tint);
         listener.onProgressChanged(tint, 35, true);
         listener.onStopTrackingTouch(tint);
-        assertEquals(TerlLookStore.CUSTOM, looks.look());
+        assertEquals(TrmxLookStore.CUSTOM, looks.look());
         assertEquals(35, looks.customTint());
-        assertEquals("Custom starts from the worn Look", frostedOpacity, looks.customValue(TerlProperty.OPACITY));
-        assertEquals(frostedBlur, looks.customValue(TerlProperty.BLUR));
+        assertEquals("Custom starts from the worn Look", frostedOpacity, looks.customValue(TrmxProperty.OPACITY));
+        assertEquals(frostedBlur, looks.customValue(TrmxProperty.BLUR));
         find(layer, "Solid").performClick();
         idle();
         for (int row : rows) {
@@ -462,11 +462,11 @@ public class EditModeLooksCardsTest {
     @NonNull
     private static String lookName(@NonNull String id) {
         switch (id) {
-            case TerlLooks.CLEAR: return "Clear";
-            case TerlLooks.FROSTED: return "Frosted";
-            case TerlLooks.TINTED: return "Tinted";
-            case TerlLooks.SOLID: return "Solid";
-            case TerlLooks.PRISM: return "Prism";
+            case TrmxLooks.CLEAR: return "Clear";
+            case TrmxLooks.FROSTED: return "Frosted";
+            case TrmxLooks.TINTED: return "Tinted";
+            case TrmxLooks.SOLID: return "Solid";
+            case TrmxLooks.PRISM: return "Prism";
             default: return "Custom";
         }
     }
@@ -589,7 +589,7 @@ public class EditModeLooksCardsTest {
         assertNotNull(find(layer, label(R.string.edit_mode_tint_tertiary)));
         second.performClick();
         idle();
-        assertEquals(TerlLookStore.TINT_SECONDARY, looks.tint());
+        assertEquals(TrmxLookStore.TINT_SECONDARY, looks.tint());
         assertTrue(second.isSelected());
         assertFalse(auto.isSelected());
     }

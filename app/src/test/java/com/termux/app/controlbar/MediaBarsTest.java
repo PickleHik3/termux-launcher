@@ -95,7 +95,7 @@ public class MediaBarsTest {
         // Never above what the device offers, never below one a second.
         assertEquals(8_000, MediaBars.captureRateMilliHz(false, 8_000));
         assertEquals(MediaBars.MIN_RATE_MILLIHZ, MediaBars.captureRateMilliHz(true, 500));
-        // Captures only while live, attached, in a visible window and shown.
+        // Captures only while live, attached, in a visible pane and shown.
         org.junit.Assert.assertTrue(MediaBars.captures(true, true, true, true));
         org.junit.Assert.assertFalse(MediaBars.captures(false, true, true, true));
         org.junit.Assert.assertFalse(MediaBars.captures(true, false, true, true));

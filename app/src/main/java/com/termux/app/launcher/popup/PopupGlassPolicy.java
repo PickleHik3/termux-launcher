@@ -6,17 +6,17 @@ import androidx.annotation.Nullable;
 import com.termux.app.window.WindowLayer;
 
 /**
- * Where a launcher popup stands and what it wears under Terl (decisions 9 and 10 of
+ * Where a launcher popup stands and what it wears (decisions 9 and 10 of
  * {@code project-docs/active/terl-glass-sliders-2026-12-02.md}). Pure, so every rule is tested
  * without a window; {@link LayerPopupWindow} and {@link PopupGlass} apply the answers.
  *
  * <ul>
- *   <li><b>Where</b>: under Terl a popup joins the {@link WindowLayer#SHEETS} host of the launcher's
+ *   <li><b>Where</b>: a popup joins the {@link WindowLayer#SHEETS} host of the launcher's
  *   own window, the last layer the glass recorder reaches, so its Live glass shows the windows,
  *   the Dock and the icons beneath it. A popup opened from the editor or the notices (layers the
  *   recorder does not reach, and that would stand over a popup in the sheets) or from a view in no
- *   layer keeps a window of its own. With Terl off every popup keeps its window.</li>
- *   <li><b>What</b>: under Terl the popup is the Look's glass where it holds a Live picture; a
+ *   layer keeps a window of its own.</li>
+ *   <li><b>What</b>: the popup is the Look's glass where it holds a Live picture; a
  *   Look with no Blur (Prism, Solid) in the layer is the Look's fill over what is really beneath
  *   it, which needs no picture ({@link Kind#CLEAR}, 2026-12-11); a solid card in the Tint colour
  *   everywhere else (no slot, no blur, no recorder, a window of its own): never the stored
@@ -34,8 +34,8 @@ public final class PopupGlassPolicy {
      * Whether a popup opened from a view in {@code hostLayer} stands in {@link #LAYER} of the
      * launcher's window rather than in a window of its own.
      */
-    public static boolean hostedInLayer(boolean terl, @Nullable WindowLayer hostLayer) {
-        return terl && hostLayer != null && !hostLayer.isAbove(LAYER);
+    public static boolean hostedInLayer(@Nullable WindowLayer hostLayer) {
+        return hostLayer != null && !hostLayer.isAbove(LAYER);
     }
 
     /** What a popup's glass is made of. */
@@ -56,19 +56,19 @@ public final class PopupGlassPolicy {
         }
     }
 
-    /** {@link Kind} of a popup under {@code terl}, {@code hostedInLayer}, at {@code blurDp}. */
+    /** {@link Kind} of a popup, {@code hostedInLayer} or not, at {@code blurDp}. */
     @NonNull
-    public static Kind kind(boolean terl, boolean hostedInLayer, int blurDp) {
-        if (!terl || !hostedInLayer) return Kind.SOLID;
+    public static Kind kind(boolean hostedInLayer, int blurDp) {
+        if (!hostedInLayer) return Kind.SOLID;
         return blurDp > 0 ? Kind.LIVE : Kind.CLEAR;
     }
 
     /**
-     * Whether the popup asks for a Live picture at all: under Terl, standing in the layer, with a
+     * Whether the popup asks for a Live picture at all: standing in the layer, with a
      * blur to cut it at. Otherwise it is the solid card from the start.
      */
-    public static boolean asksLive(boolean terl, boolean hostedInLayer, int blurDp) {
-        return terl && hostedInLayer && blurDp > 0;
+    public static boolean asksLive(boolean hostedInLayer, int blurDp) {
+        return hostedInLayer && blurDp > 0;
     }
 
     /**

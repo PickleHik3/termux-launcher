@@ -17,10 +17,10 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.edit.DockEditSession;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import androidx.annotation.NonNull;
 
@@ -32,15 +32,15 @@ public class EditSessionJournalTest {
     /** One cell of the shipped ten-cell grid, in units. */
     private static final int C = com.termux.app.controlbar.dock.DockLayout.UNITS / 10;
 
-    private static final TerlSurface KEYBOARD = TerlSurface.KEYBOARD;
-    private static final TerlProperty OPACITY = TerlProperty.OPACITY;
-    private static final TerlProperty BLUR = TerlProperty.BLUR;
+    private static final TrmxSurface KEYBOARD = TrmxSurface.KEYBOARD;
+    private static final TrmxProperty OPACITY = TrmxProperty.OPACITY;
+    private static final TrmxProperty BLUR = TrmxProperty.BLUR;
     private static final DockLayoutKind T = DockLayoutKind.TERMINAL;
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
     private final EditJournal journal = new EditJournal();
 
-    private void drag(EditSession session, TerlProperty property, int value) {
+    private void drag(EditSession session, TrmxProperty property, int value) {
         session.dragStarted(KEYBOARD, property);
         session.set(KEYBOARD, property, value);
         session.dragEnded(KEYBOARD, property);
@@ -197,7 +197,7 @@ public class EditSessionJournalTest {
         assertNotNull(rebuilt);
         rebuilt.attachJournal(rebuiltJournal);
 
-        // The Dock's in-memory step is gone with the window; the looks' two stay, in order.
+        // The Dock's in-memory step is gone with the pane; the looks' two stay, in order.
         assertEquals(2, rebuiltJournal.size());
         assertTrue(rebuiltJournal.undo());
         assertFalse(store.holdsOwn(KEYBOARD, BLUR));

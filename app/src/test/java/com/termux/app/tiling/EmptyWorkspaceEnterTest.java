@@ -9,9 +9,9 @@ import org.junit.Test;
 public class EmptyWorkspaceEnterTest {
 
     private static EmptyWorkspaceEnter.Step down(EmptyWorkspaceEnter e, int key, int repeat,
-                                                 int meta, boolean terl, boolean empty,
+                                                 int meta, boolean trmx, boolean empty,
                                                  boolean layer, boolean text) {
-        return e.onKey(0, KeyEvent.ACTION_DOWN, key, repeat, meta, terl, empty, layer, text);
+        return e.onKey(0, KeyEvent.ACTION_DOWN, key, repeat, meta, trmx, empty, layer, text);
     }
 
     private static EmptyWorkspaceEnter.Step plain(EmptyWorkspaceEnter e) {
@@ -32,7 +32,7 @@ public class EmptyWorkspaceEnterTest {
             KeyEvent.KEYCODE_A, 0, 0, true, true, false, false));
     }
 
-    @Test public void terlOffPasses() {
+    @Test public void trmxOffPasses() {
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(new EmptyWorkspaceEnter(),
             KeyEvent.KEYCODE_ENTER, 0, 0, false, true, false, false));
     }
@@ -118,7 +118,7 @@ public class EmptyWorkspaceEnterTest {
     @Test public void freshPressDoesNotInheritLostRelease() {
         EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
-        // The release never came; a fresh press on a workspace that holds windows now passes.
+        // The release never came; a fresh press on a workspace that holds panes now passes.
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_ENTER, 0, 0,
             true, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,

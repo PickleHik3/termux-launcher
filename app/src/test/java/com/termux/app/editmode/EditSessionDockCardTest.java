@@ -6,7 +6,7 @@ import static org.junit.Assert.assertFalse;
 import androidx.annotation.NonNull;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
 
 import org.junit.Test;
 
@@ -67,7 +67,7 @@ public class EditSessionDockCardTest {
     public void frequentAppsInDockIsOneUndoStepAndTheControlFindsItOnTheDockCard() {
         java.util.Map<String, Object> held = new java.util.HashMap<>();
         held.put(EditSession.Keyed.MOST_USED_PAGE, EditSession.OFF);
-        EditSession session = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()),
+        EditSession session = EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()),
             null, null, null, fake, new EditSession.Keyed() {
                 @androidx.annotation.Nullable @Override public Object get(@NonNull String key) {
                     return held.get(key);
@@ -94,7 +94,7 @@ public class EditSessionDockCardTest {
     final Fake fake = new Fake();
 
     EditSession begin() {
-        return EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()), null, null, null, fake);
+        return EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()), null, null, null, fake);
     }
 
     @Test

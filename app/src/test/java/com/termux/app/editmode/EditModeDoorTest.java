@@ -15,7 +15,7 @@ public class EditModeDoorTest {
     }
 
     @Test
-    public void restOpensAtRestAndTheWindowsDoorOpensTheWindowsCard() {
+    public void restOpensAtRestAndThePanesDoorOpensThePanesCard() {
         assertNull(EditModeDoor.cardOf(EditModeDoor.AT_REST));
         assertEquals(EditModeController.Card.WINDOWS, EditModeDoor.cardOf(EditModeDoor.WINDOWS));
     }

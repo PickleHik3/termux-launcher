@@ -126,7 +126,7 @@ public class TerminalCommandPaletteControllerTest {
         root.getLocationOnScreen(at);
         // The bar read while the keyboard was laid out: high up the screen.
         android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 120, 392, at[1] + 220);
-        palette.setTerlHost(new CommandPaletteTerlHost() {
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
             @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
                 out.set(bar);
                 return true;
@@ -168,7 +168,7 @@ public class TerminalCommandPaletteControllerTest {
         host.viewRoot.getLocationOnScreen(at);
         // The bar at the bottom of the room, the keyboard down.
         android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 400, 392, at[1] + 460);
-        palette.setTerlHost(new CommandPaletteTerlHost() {
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
             @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
                 out.set(bar);
                 return true;
@@ -202,7 +202,7 @@ public class TerminalCommandPaletteControllerTest {
 
     /**
      * Round 6 (pong, build 25dc7048d): opened from a Workspace, the palette stood above the
-     * status bar, off the top of the screen. Terl stacks its places vertically: with a Workspace
+     * status bar, off the top of the screen. Trmx stacks its places vertically: with a Workspace
      * in front, Home and v1's terminal host above it stand moved up by Home's height, and the
      * bar's palette took its room from that host. It is placed in the window's own coordinates,
      * on the bar as drawn, whatever the pages' vertical offsets.
@@ -224,7 +224,7 @@ public class TerminalCommandPaletteControllerTest {
         int[] at = new int[2];
         host.viewRoot.getLocationOnScreen(at);
         android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 400, 392, at[1] + 460);
-        palette.setTerlHost(new CommandPaletteTerlHost() {
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
             @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
                 out.set(bar);
                 return true;

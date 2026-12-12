@@ -80,7 +80,7 @@ public final class StatusPopoverPlacement {
 
     /**
      * @param anchor the status group's rect
-     * @param safe the safe area (the window less the system bars and the cutout)
+     * @param safe the safe area (the pane less the system bars and the cutout)
      * @param keyboardTop the keyboard's top edge, or {@link #NO_KEYBOARD}
      * @param width the popover's wanted width
      * @param height the popover's wanted height

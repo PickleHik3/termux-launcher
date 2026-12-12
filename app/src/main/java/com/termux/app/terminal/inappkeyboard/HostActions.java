@@ -13,9 +13,9 @@ public interface HostActions {
     }
 
     /**
-     * Offer a key pressed under the Terl key to the leader's bindings, as the key event with only
-     * the modifiers held beside the Terl key. True when a binding took it; false when nothing is
-     * bound to it, and the key goes on without the Terl key (which no app ever receives).
+     * Offer a key pressed under the Trmx key to the leader's bindings, as the key event with only
+     * the modifiers held beside the Trmx key. True when a binding took it; false when nothing is
+     * bound to it, and the key goes on without the Trmx key (which no app ever receives).
      */
     default boolean offerLeaderKey(@androidx.annotation.NonNull android.view.KeyEvent down) {
         return false;
@@ -36,7 +36,7 @@ public interface HostActions {
     }
 
     /**
-     * A typed character the terminal has no session to take (Home under Terl), offered to the
+     * A typed character the terminal has no session to take (Home under Trmx), offered to the
      * overlays' code point channel, where typing on Home opens the palette. Only reached when the
      * terminal view cannot deliver it to its client; otherwise the view offers it itself. True
      * when an overlay took it.
@@ -45,8 +45,8 @@ public interface HostActions {
         return false;
     }
 
-    /** The Terl key is held down (show the bindings) or let go after a hold. */
-    default void onTerlKeyHeld(boolean held) {
+    /** The Trmx key is held down (show the bindings) or let go after a hold. */
+    default void onTrmxKeyHeld(boolean held) {
     }
 
     /** True while a multi-stroke binding is waiting for its next stroke. */

@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Terl's sheet's one capsule: search on the left, the switch or the clear button on the right. */
+/** Trmx's sheet's one capsule: search on the left, the switch or the clear button on the right. */
 public class AppDrawerCapsuleLayoutTest {
 
     private static final float D = 2.75f;

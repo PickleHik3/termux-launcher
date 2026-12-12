@@ -32,18 +32,14 @@ public final class LauncherSettingsAdapters {
         List<SettingAdapter> adapters = new ArrayList<>();
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         if (preferences != null) {
-            boolean terl = preferences.isTerlDesktopEnabled();
-            if (terl) {
-                // Terl's look answers first, for the ids it shares with v1's grid.
-                com.termux.app.look.PrefsLookStore backing = new com.termux.app.look.PrefsLookStore(
-                    preferences.getSharedPreferences());
-                adapters.add(new TerlLookSettingsAdapter(new com.termux.app.look.StoredTerlLookStore(
-                    backing, java.util.Collections.singletonList(com.termux.app.look.TerlLooks.shipped()),
-                    com.termux.app.look.StoredTerlLookStore.physicalOver(preferences))));
-            }
+            // The Trmx look answers first, for the ids it shares with the look grid.
+            com.termux.app.look.PrefsLookStore backing = new com.termux.app.look.PrefsLookStore(
+                preferences.getSharedPreferences());
+            adapters.add(new TrmxLookSettingsAdapter(new com.termux.app.look.StoredTrmxLookStore(
+                backing, java.util.Collections.singletonList(com.termux.app.look.TrmxLooks.shipped()),
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(preferences))));
             adapters.add(new LookSettingsAdapter(preferences.lookGrid(),
-                terminalBackground(preferences), redress,
-                id -> terl && TerlLookSettingsAdapter.claims(id)));
+                terminalBackground(preferences), redress, TrmxLookSettingsAdapter::claims));
             adapters.add(new LowMemoryPresetAdapter(LowMemoryPresetAdapter.over(preferences)));
             adapters.add(new LiveBlurSettingAdapter(LiveBlurSettingAdapter.over(app, preferences)));
             // launcherctl config addresses the default display: the bare keys.

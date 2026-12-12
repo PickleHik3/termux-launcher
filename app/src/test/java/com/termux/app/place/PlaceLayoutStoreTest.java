@@ -1158,28 +1158,6 @@ public class PlaceLayoutStoreTest {
     }
 
     @Test
-    public void theMinimalLayoutIsSeededFromTheNormalOneWithMinimalModeTakenOff() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 6);
-        java.util.Map<String, Object> before = normalKeys();
-
-        PlaceLayout minimal = store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.MINIMAL);
-
-        for (Element element : Element.values())
-            assertTrue(element.name(), minimal.slot(element).hidden);
-        // What is not an element's is the normal layout's, as it stood.
-        assertEquals(KeyboardForm.SPLIT, minimal.keyboardForm);
-        assertEquals(6, minimal.widgetColumns);
-        assertEquals("the normal layout is not touched by reading the minimal one",
-            before, normalKeys());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL)
-            .slot(Element.APPS).hidden);
-        assertTrue(prefs.contains("layout.minimal.portrait.apps_row"));
-    }
-
-    @Test
     public void theMinimalLayoutIsSeededOnceAndTheUsersEditsAreItsOwn() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
@@ -1203,46 +1181,6 @@ public class PlaceLayoutStoreTest {
         assertEquals("the other orientation is seeded on its own", true,
             again.resolve(PlaceOrientation.LANDSCAPE, LayoutVariant.MINIMAL)
                 .slot(Element.APPS).hidden);
-    }
-
-    @Test
-    public void aStoreFollowsMinimalModeUnlessItIsPinnedToAVariant() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertEquals(LayoutVariant.NORMAL, store.activeVariant());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-
-        store.setMinimal(true);
-        assertEquals(LayoutVariant.MINIMAL, store.activeVariant());
-        assertTrue(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // An edit while minimal lands on the minimal layout.
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // A store pinned to the normal layout keeps reading and writing it whatever the mode is.
-        PlaceLayoutStore normal = store.forVariant(LayoutVariant.NORMAL);
-        normal.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        assertEquals(KeyboardForm.SPLIT, normal.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-        assertEquals(KeyboardForm.DOCKED, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-
-        store.setMinimal(false);
-        assertEquals(KeyboardForm.SPLIT, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-    }
-
-    @Test
-    public void clearingTheMinimalLayoutSeedsItAgainAndLeavesTheNormalOneBe() {
-        PlaceLayoutStore store = store();
-        PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
-        minimal.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        java.util.Map<String, Object> before = normalKeys();
-
-        minimal.clear(PlaceOrientation.PORTRAIT);
-
-        PlaceLayout reset = minimal.resolve(PlaceOrientation.PORTRAIT);
-        assertTrue(reset.slot(Element.APPS).hidden);
-        assertEquals("re-seeded from the normal layout as it is now", KeyboardForm.SPLIT,
-            reset.keyboardForm);
-        assertEquals(before, normalKeys());
     }
 
     @Test
@@ -1749,13 +1687,13 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Under Terl every layout wears Home's form, but the move to one layout compares what each
+     * Under Trmx every layout wears Home's form, but the move to one layout compares what each
      * stores: Home Floating against the Terminal's Docked still keeps Home's own.
      */
     @Test
-    public void anUpgradeUnderTerlWhoseHomeKeyboardFormDiffersStillCounts() {
+    public void anUpgradeUnderTrmxWhoseHomeKeyboardFormDiffersStillCounts() {
         version8WithHomeAsTheTerminal()
-            .putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true)
             .putBoolean("layout.home.keyboard_shown", true)
             .putString("layout.home.landscape.keyboard_form", "floating")
             .putString("layout.landscape.keyboard_form", "docked")
@@ -1866,7 +1804,7 @@ public class PlaceLayoutStoreTest {
         assertFalse("the terminal keeps its own", store.wasKeyboardOpen(PageKind.TERMINAL));
     }
 
-    /** The Terl control bar hides v1's bars where they are drawn; the extra keys by Terl's switch (#424). */
+    /** The Trmx control bar hides v1's bars where they are drawn; the extra keys by Trmx's switch (#424). */
     @Test
     public void theControlBarHidesV1sBarsAndTheExtraKeysByDefault() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
@@ -1940,11 +1878,11 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Under Terl Home's A–Z is Terl's own: off whatever v1's layout stores, and along the side the
+     * Under Trmx Home's A–Z is Trmx's own: off whatever v1's layout stores, and along the side the
      * Dock layout names when it names one.
      */
     @Test
-    public void underTerlHomesAzIsTerlsOwnAndOffByDefault() {
+    public void underTrmxHomesAzIsTerlsOwnAndOffByDefault() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
         home.setAzBarEdge(PlaceOrientation.PORTRAIT, PlaceLayout.Edge.BOTTOM);
@@ -1953,7 +1891,7 @@ public class PlaceLayoutStoreTest {
 
         PlaceLayout off = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
             .underControlBar(false, null).layout();
-        assertTrue("v1's stored letters are not Terl's", off.slot(Element.AZ).hidden);
+        assertTrue("v1's stored letters are not Trmx's", off.slot(Element.AZ).hidden);
 
         home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
         PlaceLayout right = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)

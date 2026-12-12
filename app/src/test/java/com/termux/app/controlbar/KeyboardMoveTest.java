@@ -89,7 +89,7 @@ public class KeyboardMoveTest {
         }
     }
 
-    /** Parity: the windows' room ends on the keyboard's top, from the down rest to the up rest. */
+    /** Parity: the panes' room ends on the keyboard's top, from the down rest to the up rest. */
     @Test
     public void theRoomRisesWithTheKeyboardTop() {
         int keyboardPx = 600;
@@ -108,12 +108,12 @@ public class KeyboardMoveTest {
     }
 
     /**
-     * Parity: the clip every window's visible bottom takes during the move (strips, slivers and
-     * folding windows alike) is the keyboard's top, read from the dock's own offset, at every
+     * Parity: the clip every pane's visible bottom takes during the move (strips, slivers and
+     * folding panes alike) is the keyboard's top, read from the dock's own offset, at every
      * reveal, both ways; it lands on the rest's room at either end.
      */
     @Test
-    public void theWindowsClipEndsOnTheKeyboardTopAtEveryReveal() {
+    public void thePanesClipEndsOnTheKeyboardTopAtEveryReveal() {
         int travel = 640;
         float down = 1900f;
         float up = down - travel;

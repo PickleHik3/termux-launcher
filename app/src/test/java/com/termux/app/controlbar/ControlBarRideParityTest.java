@@ -24,7 +24,7 @@ public class ControlBarRideParityTest {
     /** Keys, gesture navigation, three-button navigation; a keyboard shorter than the navigation. */
     private static final int[][] CASES = {{720, 48}, {720, 126}, {900, 0}, {40, 126}};
 
-    private static StackGeometry terlStack(int keyboardPx) {
+    private static StackGeometry trmxStack(int keyboardPx) {
         // Under the bar v1's rows are hidden: the stack is the keyboard's column.
         StackGeometry g = new StackGeometry();
         g.displayWidthPx = 1080;
@@ -63,7 +63,7 @@ public class ControlBarRideParityTest {
         for (int[] c : CASES) {
             int kb = c[0];
             int nav = c[1];
-            StackGeometry g = terlStack(kb);
+            StackGeometry g = trmxStack(kb);
             for (boolean up : new boolean[] {false, true}) {
                 float rest = StackScene.keyboardTranslationPx(up ? 1f : 0f, kb);
                 // The layout's rest share is the number the writer draws at that rest.
@@ -80,7 +80,7 @@ public class ControlBarRideParityTest {
         for (int[] c : CASES) {
             int kb = c[0];
             int nav = c[1];
-            StackGeometry g = terlStack(kb);
+            StackGeometry g = trmxStack(kb);
             int laidOut = ControlBarPlacement.settledBottomPx(nav, kb,
                 StackScene.keyboardTranslationPx(0f, kb), GAP);
             float last = -1f;
@@ -103,7 +103,7 @@ public class ControlBarRideParityTest {
         for (int[] c : CASES) {
             int kb = c[0];
             int nav = c[1];
-            StackGeometry g = terlStack(kb);
+            StackGeometry g = trmxStack(kb);
             for (boolean up : new boolean[] {false, true}) {
                 int from = ControlBarPlacement.settledBottomPx(nav, kb,
                     StackScene.keyboardTranslationPx(up ? 0f : 1f, kb), GAP);

@@ -5,9 +5,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.look.TerlLookIds;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxLookIds;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -24,20 +24,20 @@ public class EditModeControlsTest {
     @Test
     public void aSurfacesOwnValuesLiveOnItsCard() {
         assertEquals(EditModeController.Card.BAR,
-            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY)));
+            EditModeControls.cardOf(TrmxLookIds.of(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY)));
         assertEquals(EditModeController.Card.KEYBOARD,
-            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.KEYBOARD, TerlProperty.BLUR)));
+            EditModeControls.cardOf(TrmxLookIds.of(TrmxSurface.KEYBOARD, TrmxProperty.BLUR)));
         assertEquals(EditModeController.Card.WINDOWS,
-            EditModeControls.cardOf(TerlLookIds.of(TerlSurface.WINDOWS, TerlProperty.OPACITY)));
+            EditModeControls.cardOf(TrmxLookIds.of(TrmxSurface.WINDOWS, TrmxProperty.OPACITY)));
     }
 
     @Test
     public void theLookCornersTintAndCustomLiveOnTheGlobalCard() {
-        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.LOOK));
-        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.CORNERS));
-        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TerlLookIds.TINT));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TrmxLookIds.LOOK));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TrmxLookIds.CORNERS));
+        assertEquals(EditModeController.Card.GLOBAL, EditModeControls.cardOf(TrmxLookIds.TINT));
         assertEquals(EditModeController.Card.GLOBAL,
-            EditModeControls.cardOf(TerlLookIds.ofCustom(TerlProperty.BLUR)));
+            EditModeControls.cardOf(TrmxLookIds.ofCustom(TrmxProperty.BLUR)));
     }
 
     @Test
@@ -81,10 +81,10 @@ public class EditModeControlsTest {
             assertNotNull(setting.group(1) + " is on the " + card + " card but not in EditModeControls", control);
             assertTrue(setting.group(1), control.card == card || control.alsoOn == card);
         }
-        Matcher own = Pattern.compile("TerlSurface\\.([A-Z_]+), TerlProperty\\.([A-Z_]+)").matcher(body);
+        Matcher own = Pattern.compile("TrmxSurface\\.([A-Z_]+), TrmxProperty\\.([A-Z_]+)").matcher(body);
         while (own.find()) {
             EditModeControls.Control control = EditModeControls.of(EditSession.Setting.own(
-                TerlSurface.valueOf(own.group(1)), TerlProperty.valueOf(own.group(2))));
+                TrmxSurface.valueOf(own.group(1)), TrmxProperty.valueOf(own.group(2))));
             assertNotNull(own.group(), control);
             assertTrue(own.group(), control.card == card || control.alsoOn == card);
         }
@@ -99,7 +99,7 @@ public class EditModeControlsTest {
             assertTrue(keyed.group() + " is on the " + card + " card but not in EditModeControls", found);
         }
         if (card == EditModeController.Card.GLOBAL) {
-            for (TerlProperty property : TerlProperty.values()) {
+            for (TrmxProperty property : TrmxProperty.values()) {
                 assertNotNull(property.name(), EditModeControls.of(EditSession.Setting.custom(property)));
             }
         }
@@ -114,10 +114,10 @@ public class EditModeControlsTest {
         assertPlaces(body(source, "buildWallpaperCard"), EditModeController.Card.WALLPAPER);
         assertPlaces(body(source, "buildHomeCard"), EditModeController.Card.HOME);
         assertPlaces(body(source, "buildBarCard"), EditModeController.Card.BAR);
-        assertPlaces(body(source, "buildWindowsCard"), EditModeController.Card.WINDOWS);
+        assertPlaces(body(source, "buildPanesCard"), EditModeController.Card.WINDOWS);
     }
 
-    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Window tab's and the Keyboard card's new rows. */
+    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Pane tab's and the Keyboard card's new rows. */
     @Test
     public void theRoundTwoRowsLiveOnTheirCards() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;

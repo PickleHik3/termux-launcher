@@ -179,9 +179,9 @@ public final class ResolvedArrangement {
     }
 
     /**
-     * This arrangement as it is drawn with the Terl control bar standing in for v1's bars (#424,
+     * This arrangement as it is drawn with the Trmx control bar standing in for v1's bars (#424,
      * ADR 0038): the status bar, the pinned apps and the alphabets hidden, the extra keys hidden
-     * unless {@code extraKeys} (Terl's own switch). Only what is drawn: the store, and every layout
+     * unless {@code extraKeys} (Trmx's own switch). Only what is drawn: the store, and every layout
      * editor that reads and writes it, never sees it, so v1's stored layouts stay as they were.
      */
     @NonNull
@@ -192,7 +192,7 @@ public final class ResolvedArrangement {
     }
 
     /**
-     * {@link #underControlBar(boolean)} with Home's A–Z standing where Terl's own setting puts it
+     * {@link #underControlBar(boolean)} with Home's A–Z standing where Trmx's own setting puts it
      * ({@code home.az_edge}): along {@code homeAz}, or put away when it is null. v1's stored
      * alphabets are not read; every other page's are hidden as always.
      */

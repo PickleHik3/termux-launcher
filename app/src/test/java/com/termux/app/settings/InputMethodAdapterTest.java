@@ -14,7 +14,7 @@ import org.junit.Test;
 
 import java.util.Collections;
 
-/** The keyboard Terl types with, through the registry: both of v1's switches move together. */
+/** The keyboard Trmx types with, through the registry: both of v1's switches move together. */
 public class InputMethodAdapterTest {
 
     private boolean builtIn = true;

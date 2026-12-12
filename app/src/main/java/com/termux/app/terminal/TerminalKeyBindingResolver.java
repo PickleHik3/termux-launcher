@@ -7,7 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.leader.KeyTokens;
 import com.termux.app.leader.Leader;
-import com.termux.launcherctl.TerlDefaultBindings;
+import com.termux.launcherctl.TrmxDefaultBindings;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.tools.ToolAliases;
 import com.termux.shared.logger.Logger;
@@ -162,21 +162,21 @@ public final class TerminalKeyBindingResolver {
 
     private static TerminalKeyBindingResolver instance;
     /** The leader the next table is built for; {@link #setLeader} rebuilds the live one. */
-    @NonNull private static Leader sLeader = Leader.TERL_KEY;
+    @NonNull private static Leader sLeader = Leader.TRMX_KEY;
     /**
-     * Whether Terl's desktop is on. Off, an unbound leader chord is swallowed in the terminal, as
+     * Whether Trmx's desktop is on. Off, an unbound leader chord is swallowed in the terminal, as
      * v1 swallowed every unbound Ctrl+Alt stroke; on, it goes to whatever is in front (ADR 0042).
      */
-    private static volatile boolean sTerlDesktop;
+    private static volatile boolean sTrmxDesktop;
     /**
-     * Whether the table is Terl's: the desktop is running (it is built at launch, so a flip of the
-     * switch waits for the next one), not merely switched on. Follows {@link #sTerlDesktop} unless
+     * Whether the table is Trmx's: the desktop is running (it is built at launch, so a flip of the
+     * switch waits for the next one), not merely switched on. Follows {@link #sTrmxDesktop} unless
      * {@link #setLeader(Leader, boolean, boolean)} says otherwise.
      */
-    private static volatile boolean sTerlTable;
+    private static volatile boolean sTrmxTable;
 
     /**
-     * The prefix the hint card asks {@link #hintsForPrefix} for while the Terl key is down: the
+     * The prefix the hint card asks {@link #hintsForPrefix} for while the Trmx key is down: the
      * bindings under the leader whatever it is, as they are stored ({@link Leader#CANONICAL_PREFIX}).
      */
     public static final String LEADER_HINT_PREFIX = "leader+";
@@ -184,11 +184,11 @@ public final class TerminalKeyBindingResolver {
     @NonNull private final LauncherToolRegistry registry;
     @NonNull private final TerminalBindingConfig.Result config;
     @NonNull private final Leader leader;
-    /** Whether the table was built from Terl's defaults ({@link TerlDefaultBindings}), not v1's. */
-    private final boolean terlDefaults;
+    /** Whether the table was built from Trmx's defaults ({@link TrmxDefaultBindings}), not v1's. */
+    private final boolean trmxDefaults;
     /**
      * Root bindings as they are stored, leader-relative ones under {@link Leader#CANONICAL_PREFIX}:
-     * what the Terl key asks, and what the hint card lists under the leader.
+     * what the Trmx key asks, and what the hint card lists under the leader.
      */
     private final Map<String, List<Claim>> canonicalBindings;
     /** stroke -> claims, in registration order, as the active leader is typed. */
@@ -197,14 +197,14 @@ public final class TerminalKeyBindingResolver {
     private final Map<String, List<Claim>> prefixes;
     private final Map<String, Map<String, List<Claim>>> modalBindings;
     private final Map<String, Map<String, List<Claim>>> modalPrefixes;
-    /** Each mode's bindings as stored, for the Terl key (see {@link #canonicalBindings}). */
+    /** Each mode's bindings as stored, for the Trmx key (see {@link #canonicalBindings}). */
     private final Map<String, Map<String, List<Claim>>> modalCanonicalBindings;
     @NonNull private final Map<String, TerminalBindingConfig.Mode> modes;
     /** The {@code leader} stroke from the user file, or null when none is declared. */
     @Nullable private final String leaderStroke;
     /** Strokes claimed twice under conditions that can both hold. */
     private final Map<String, List<String>> conflicts;
-    /** Terl defaults Android takes under the leader in force, by tool: bound to nothing, with why. */
+    /** Trmx defaults Android takes under the leader in force, by tool: bound to nothing, with why. */
     private final Map<String, DroppedDefault> droppedDefaults;
     @NonNull private final List<String> configErrors;
     private final List<String> pendingStrokes = new ArrayList<>();
@@ -216,13 +216,13 @@ public final class TerminalKeyBindingResolver {
         this.registry = registry;
         this.config = config;
         this.leader = leader;
-        this.terlDefaults = sTerlTable;
+        this.trmxDefaults = sTrmxTable;
         Map<String, List<Claim>> map = new LinkedHashMap<>();
         Map<String, List<String>> clashes = new LinkedHashMap<>();
-        // With Terl's desktop on its own table owns its strokes (#439): a v1 default on one of
+        // With Trmx's desktop on its own table owns its strokes (#439): a v1 default on one of
         // them gives way, and the table's bindings come first in the order Settings lists them.
         Map<String, DroppedDefault> dropped = new LinkedHashMap<>();
-        Map<String, List<LauncherToolRegistry.Binding>> defaults = defaultBindings(registry, sTerlTable,
+        Map<String, List<LauncherToolRegistry.Binding>> defaults = defaultBindings(registry, sTrmxTable,
             leader, clashes, dropped);
         for (Map.Entry<String, List<LauncherToolRegistry.Binding>> tool : defaults.entrySet()) {
             for (LauncherToolRegistry.Binding binding : tool.getValue()) {
@@ -260,15 +260,15 @@ public final class TerminalKeyBindingResolver {
         // Mentioning a sequence in the user file replaces all defaults for that
         // exact sequence. Repeating map lines for the same condition creates one
         // ordered action list; unmap leaves the sequence absent.
-        // Under Terl's table a line that only names the classic wall's orientation splits
+        // Under Trmx's table a line that only names the classic wall's orientation splits
         // (Ctrl+Alt+V and H, kept in a file written for the classic wall) does not resolve, and
-        // the sequence it names keeps Terl's default (Float on V) instead of losing it.
-        Set<String> classic = terlDefaults ? classicSplitSequences(config) : new HashSet<>();
+        // the sequence it names keeps Trmx's default (Float on V) instead of losing it.
+        Set<String> classic = trmxDefaults ? classicSplitSequences(config) : new HashSet<>();
         for (String sequence : config.overriddenSequences)
             if (!classic.contains(sequence)) map.remove(sequence);
         for (TerminalBindingConfig.Mapping mapping : config.mappings) {
             if (!mapping.mode.isEmpty()) continue;
-            if (terlDefaults && classicSplitLine(mapping.actions)) continue;
+            if (trmxDefaults && classicSplitLine(mapping.actions)) continue;
             List<Claim> claims = map.get(mapping.sequence);
             if (claims == null) {
                 claims = new ArrayList<>(2);
@@ -388,7 +388,7 @@ public final class TerminalKeyBindingResolver {
             Map<String, List<Claim>> table = modeTables.get(mapping.mode);
             if (table == null) continue;
             // A mode's leader-relative bindings follow the leader as the root's do; the stored
-            // spelling is kept beside them for the Terl key.
+            // spelling is kept beside them for the Trmx key.
             String typed = leader.physicalSequence(mapping.sequence);
             List<Claim> claims = table.get(typed);
             if (claims == null) {
@@ -437,28 +437,28 @@ public final class TerminalKeyBindingResolver {
     }
 
     /**
-     * The default bindings by tool: the registry's (v1's) with the switch off. With it on, Terl's
-     * table ({@link TerlDefaultBindings}) replacing v1's Ctrl+Alt defaults wholly (#439), beside
+     * The default bindings by tool: the registry's (v1's) with the switch off. With it on, Trmx's
+     * table ({@link TrmxDefaultBindings}) replacing v1's Ctrl+Alt defaults wholly (#439), beside
      * v1's defaults that are not leader chords;
-     * a user's file still adds to and overrides it. A Terl binding that Android takes on a
+     * a user's file still adds to and overrides it. A Trmx binding that Android takes on a
      * hardware keyboard under {@code leader} is left out, recorded in {@code clashes} and
      * {@code dropped} (Settings says so in the row) instead of bound silently.
      */
     @NonNull
     private static Map<String, List<LauncherToolRegistry.Binding>> defaultBindings(
-            @NonNull LauncherToolRegistry registry, boolean terlDesktop, @NonNull Leader leader,
+            @NonNull LauncherToolRegistry registry, boolean trmxDesktop, @NonNull Leader leader,
             @NonNull Map<String, List<String>> clashes,
             @NonNull Map<String, DroppedDefault> dropped) {
         Map<String, List<LauncherToolRegistry.Binding>> out = new LinkedHashMap<>();
-        if (!terlDesktop) {
+        if (!trmxDesktop) {
             for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(false))
                 out.put(tool.name, tool.defaultBindings);
             return out;
         }
-        for (Map.Entry<String, List<String>> entry : TerlDefaultBindings.table().entrySet()) {
+        for (Map.Entry<String, List<String>> entry : TrmxDefaultBindings.table().entrySet()) {
             List<LauncherToolRegistry.Binding> bindings = new ArrayList<>();
             for (String stored : entry.getValue()) {
-                String reason = TerlDefaultBindings.reservation(leader, stored);
+                String reason = TrmxDefaultBindings.reservation(leader, stored);
                 if (reason != null) {
                     String typed = leader.physicalSequence(stored);
                     List<String> claimants = clashes.get(typed);
@@ -478,7 +478,7 @@ public final class TerminalKeyBindingResolver {
         // Only v1's Ctrl+Alt (leader-relative) defaults are replaced; its others (Ctrl+Shift+V
         // paste, Ctrl+Shift+C copy, ...) are not the leader's and stay.
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true)) {
-            if (TerlDefaultBindings.table().containsKey(tool.name)) continue;
+            if (TrmxDefaultBindings.table().containsKey(tool.name)) continue;
             List<LauncherToolRegistry.Binding> kept = new ArrayList<>();
             for (LauncherToolRegistry.Binding binding : tool.defaultBindings)
                 if (!normalizeSequenceSpec(binding.stroke).startsWith(Leader.CANONICAL_PREFIX)) kept.add(binding);
@@ -497,7 +497,7 @@ public final class TerminalKeyBindingResolver {
     }
 
     /**
-     * Root sequences whose every map line is a classic orientation split: under Terl's table they
+     * Root sequences whose every map line is a classic orientation split: under Trmx's table they
      * override nothing, so its default for the sequence stands, even when the file also unmaps the
      * sequence (the unmap made room for the split).
      */
@@ -514,7 +514,7 @@ public final class TerminalKeyBindingResolver {
         return classic;
     }
 
-    /** A Terl default left unbound because Android takes the chord: the stored stroke and why. */
+    /** A Trmx default left unbound because Android takes the chord: the stored stroke and why. */
     public static final class DroppedDefault {
         @NonNull public final String stored;
         @NonNull public final String reason;
@@ -584,42 +584,42 @@ public final class TerminalKeyBindingResolver {
      * file it was built from; a leader already in force changes nothing.
      */
     public static synchronized void setLeader(@NonNull Leader leader) {
-        setLeader(leader, sTerlDesktop);
+        setLeader(leader, sTrmxDesktop);
     }
 
     /**
-     * {@link #setLeader(Leader)} for the stored leader and the Terl desktop switch: with the switch
+     * {@link #setLeader(Leader)} for the stored leader and the Trmx desktop switch: with the switch
      * off the leader in force is v1's Ctrl+Alt ({@link Leader#effective}).
      */
-    public static synchronized void setLeader(@NonNull Leader stored, boolean terlDesktop) {
-        setLeader(stored, terlDesktop, terlDesktop);
+    public static synchronized void setLeader(@NonNull Leader stored, boolean trmxDesktop) {
+        setLeader(stored, trmxDesktop, trmxDesktop);
     }
 
     /**
-     * As {@link #setLeader(Leader, boolean)} with the table given apart from the switch: Terl's
+     * As {@link #setLeader(Leader, boolean)} with the table given apart from the switch: Trmx's
      * table follows the running desktop, the leader follows the switch.
      */
-    public static synchronized void setLeader(@NonNull Leader stored, boolean terlDesktop,
-                                              boolean terlTable) {
-        sTerlDesktop = terlDesktop;
-        sTerlTable = terlTable;
-        LauncherToolRegistry.setTerlDesktop(terlTable);
-        Leader leader = Leader.effective(stored, terlDesktop);
-        boolean tableChanged = instance != null && instance.terlDefaults != terlTable;
+    public static synchronized void setLeader(@NonNull Leader stored, boolean trmxDesktop,
+                                              boolean trmxTable) {
+        sTrmxDesktop = trmxDesktop;
+        sTrmxTable = trmxTable;
+        LauncherToolRegistry.setTrmxDesktop(trmxTable);
+        Leader leader = Leader.effective(stored, trmxDesktop);
+        boolean tableChanged = instance != null && instance.trmxDefaults != trmxTable;
         if (leader.equals(sLeader) && !tableChanged) return;
         sLeader = leader;
         if (instance != null)
             instance = new TerminalKeyBindingResolver(instance.registry, instance.config, leader);
     }
 
-    /** Whether the table in force is Terl's (#439) rather than v1's. */
-    public static boolean terlTableInForce() {
-        return sTerlTable;
+    /** Whether the table in force is Trmx's (#439) rather than v1's. */
+    public static boolean trmxTableInForce() {
+        return sTrmxTable;
     }
 
-    /** Whether an unbound leader chord is swallowed in the terminal: only with Terl's desktop off. */
+    /** Whether an unbound leader chord is swallowed in the terminal: only with Trmx's desktop off. */
     public static boolean swallowsUnboundLeaderChords() {
-        return !sTerlTable;
+        return !sTrmxTable;
     }
 
     /**
@@ -658,10 +658,10 @@ public final class TerminalKeyBindingResolver {
     /**
      * A chord from the launcher's keyboard while an app window (the Display, a Linux window) has
      * the keys: whether it goes to the binding table first ({@code AppWindowStrokes}). Only with
-     * the Terl desktop on; off it the app keeps every chord, as it always has.
+     * the Trmx desktop on; off it the app keeps every chord, as it always has.
      */
     public static boolean offersKeyboardChordOverAppWindow(@NonNull KeyEvent chord) {
-        if (!terlTableInForce()) return false;
+        if (!trmxTableInForce()) return false;
         TerminalKeyBindingResolver resolver = getInstance();
         return com.termux.app.leader.AppWindowStrokes.offeredToLauncher(resolver.isLeaderStroke(chord),
             true, resolver.userBinds(chord, TerminalActionDispatcher.getInstance().actionContext()));
@@ -683,10 +683,10 @@ public final class TerminalKeyBindingResolver {
     /** Resets the singleton for unit tests. */
     static synchronized void resetForTesting() {
         instance = null;
-        sLeader = Leader.TERL_KEY;
-        sTerlDesktop = false;
-        sTerlTable = false;
-        LauncherToolRegistry.setTerlDesktop(false);
+        sLeader = Leader.TRMX_KEY;
+        sTrmxDesktop = false;
+        sTrmxTable = false;
+        LauncherToolRegistry.setTrmxDesktop(false);
     }
 
     static synchronized void installConfigForTesting(@NonNull TerminalBindingConfig.Result config) {
@@ -850,13 +850,13 @@ public final class TerminalKeyBindingResolver {
     }
 
     /**
-     * One key pressed under the Terl key: the leader-relative binding for it (in the current mode,
+     * One key pressed under the Trmx key: the leader-relative binding for it (in the current mode,
      * if one is on), whatever the leader is typed as. A key nothing is bound to is
-     * {@link Step.Kind#NONE}: Terl takes a leader chord only when it is bound, so the caller sends
-     * the key on without the Terl key, which no app ever receives. A binding that continues with
+     * {@link Step.Kind#NONE}: Trmx takes a leader chord only when it is bound, so the caller sends
+     * the key on without the Trmx key, which no app ever receives. A binding that continues with
      * another key leaves the sequence pending, as typing the leader would.
      *
-     * @param event the key with the modifiers held beside the Terl key (Shift), never the leader's
+     * @param event the key with the modifiers held beside the Trmx key (Shift), never the leader's
      */
     @NonNull
     public synchronized Step advanceLeaderKey(@NonNull KeyEvent event,
@@ -876,11 +876,11 @@ public final class TerminalKeyBindingResolver {
             return Step.pending(physical);
         }
         // The stored table, not the typed one: under a leader whose chord an app binding already
-        // holds (Ctrl+Shift+V pastes), the Terl key still reaches the leader's binding.
+        // holds (Ctrl+Shift+V pastes), the Trmx key still reaches the leader's binding.
         Map<String, List<Claim>> stored = modeName.isEmpty()
             ? canonicalBindings : modalCanonicalBindings.get(modeName);
         Claim exact = firstHolding(stored == null ? null : stored.get(canonical), context);
-        // Unbound: the chord is not Terl's, so the key goes to whatever is in front (ADR 0042).
+        // Unbound: the chord is not Trmx's, so the key goes to whatever is in front (ADR 0042).
         if (exact == null) return Step.none();
         return Step.match(new Match(exact, argumentsFor(event.getKeyCode()), canonical, modeName));
     }

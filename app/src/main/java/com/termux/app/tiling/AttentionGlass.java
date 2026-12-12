@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 
 /**
- * The liquid-glass look of a window that needs attention, pure: its arrival (amber light swelling
+ * The liquid-glass look of a pane that needs attention, pure: its arrival (amber light swelling
  * from the badge's side across the pill's glass while a short beam runs round the rounded outline,
  * then fading) and the rest it settles into (an amber wash and a thin lit rim, brightest along the
  * top). Arc-length parameterised round a rounded box, so a beam stays continuous through the
@@ -32,7 +32,7 @@ public final class AttentionGlass {
     /** The extra light at the swell's peak. */
     public static final float GLOW_PEAK = 0.5f;
     /** Beam colours: amber light, whitened at the core. */
-    public static final int AMBER = WindowMarkLook.ATTENTION_FILL;
+    public static final int AMBER = PaneMarkLook.ATTENTION_FILL;
     public static final int CORE = 0xFFFFEBC2;
 
     private static final float SWELL_END = 0.55f;

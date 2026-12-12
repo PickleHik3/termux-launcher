@@ -535,12 +535,12 @@ public class TerminalKeyEventHandlerTest {
         return new KeyValue(editing.name(), KeyValue.Kind.Editing, editing.ordinal(), 0);
     }
 
-    /** A key under the Terl key reaches the leader's bindings and nothing else (ADR 0042). */
+    /** A key under the Trmx key reaches the leader's bindings and nothing else (ADR 0042). */
     @Test
-    public void aKeyUnderTheTerlKeyGoesOnlyToTheLeader() {
-        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TERL));
-        mHandler.key_up(KeyValue.makeCharKey('Q'), mods(KeyValue.Modifier.TERL));
-        mHandler.key_up(KeyValue.getKeyByName("space"), mods(KeyValue.Modifier.TERL));
+    public void aKeyUnderTheTrmxKeyGoesOnlyToTheLeader() {
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.makeCharKey('Q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.getKeyByName("space"), mods(KeyValue.Modifier.TRMX));
 
         assertEquals(3, mHost.leaderKeys.size());
         assertEquals(KeyEvent.KEYCODE_Q, mHost.leaderKeys.get(0).getKeyCode());
@@ -553,11 +553,11 @@ public class TerminalKeyEventHandlerTest {
         assertTrue(mHost.offeredChords.isEmpty());
     }
 
-    /** ADR 0042: "Terl takes a leader chord only when it is bound". */
+    /** ADR 0042: "Trmx takes a leader chord only when it is bound". */
     @Test
-    public void anUnboundTerlKeyChordTypesTheKeyWithoutTheTerlKey() {
+    public void anUnboundTrmxKeyChordTypesTheKeyWithoutTheTrmxKey() {
         mHost.leaderBound = false;
-        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TERL));
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
         assertEquals(1, mHost.leaderKeys.size());
         assertTrue(mTerminal.codePoints.contains((int) 'q'));
     }
@@ -574,10 +574,10 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
-    public void theKeyboardsTerlKeyHoldReachesTheHost() {
+    public void theKeyboardsTrmxKeyHoldReachesTheHost() {
         mHandler.leader_held(true);
         mHandler.leader_held(false);
-        assertEquals(Arrays.asList(true, false), mHost.terlHolds);
+        assertEquals(Arrays.asList(true, false), mHost.trmxHolds);
     }
 
     private static KeyValue event(KeyValue.Event event) {
@@ -1284,7 +1284,7 @@ public class TerminalKeyEventHandlerTest {
         private final List<String> launcherTools = new ArrayList<>();
         private final List<KeyEvent> offeredChords = new ArrayList<>();
         private final List<KeyEvent> leaderKeys = new ArrayList<>();
-        private final List<Boolean> terlHolds = new ArrayList<>();
+        private final List<Boolean> trmxHolds = new ArrayList<>();
 
         /** Whether the leader has a binding for every key offered to it. */
         private boolean leaderBound = true;
@@ -1296,8 +1296,8 @@ public class TerminalKeyEventHandlerTest {
         }
 
         @Override
-        public void onTerlKeyHeld(boolean held) {
-            terlHolds.add(held);
+        public void onTrmxKeyHeld(boolean held) {
+            trmxHolds.add(held);
         }
         /** Key codes that count as bound under Ctrl or Alt; A then B is a two-stroke binding. */
         private int boundKeyCode = -1;

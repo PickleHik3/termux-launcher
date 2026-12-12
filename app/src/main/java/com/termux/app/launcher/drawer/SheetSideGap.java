@@ -1,7 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 /**
- * Under Terl, the side gap the drawer's sheet and the command palette keep from the screen's
+ * Under Trmx, the side gap the drawer's sheet and the command palette keep from the screen's
  * sides: the one Margin ({@code windows.gap}, {@code bar.margin} its alias), never less than the
  * Dock's own air at the sides, so neither ever stands wider than the Dock under it. The one owner
  * of the number; the drawer's open frame and the palette's room both read it. Pure.

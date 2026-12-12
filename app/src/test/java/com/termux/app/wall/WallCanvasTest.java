@@ -270,7 +270,7 @@ public class WallCanvasTest {
         assertEquals(-50f, WallCanvas.settlingPanPx(-200f, 300f, 0.5f, 270, 540), 0f);
     }
 
-    // ---- The vertical reach: Terl's stack ----
+    // ---- The vertical reach: Trmx's stack ----
 
     @Test
     public void theDefaultFramingLeavesAnEighthOfAScreenBelowOnly() {

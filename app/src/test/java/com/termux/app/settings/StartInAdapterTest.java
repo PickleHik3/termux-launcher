@@ -15,15 +15,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Start in under Terl through the registry: Home or Workspace, over v1's key. */
+/** Start in through the registry: Home or Workspace. */
 public class StartInAdapterTest {
 
     private final List<String> writes = new ArrayList<>();
     private String stored = null;
-    private boolean terl = true;
     private final StartInAdapter adapter = new StartInAdapter(new StartInAdapter.Store() {
         @Override public String read() { return stored; }
-        @Override public boolean applies() { return terl; }
         @Override public void write(String value) {
             writes.add(value);
             stored = value;
@@ -70,18 +68,6 @@ public class StartInAdapterTest {
     public void aChoiceEqualToTheShownValueIsStillWritten() {
         assertNull(registry.set(StartInAdapter.ID, "home").refusal());
         assertEquals(Collections.singletonList("home"), writes);
-    }
-
-    @Test
-    public void refusesAWriteWhileTerlIsOff() {
-        terl = false;
-        SettingsRegistry.Refusal refusal = registry.set(StartInAdapter.ID, "workspace").refusal();
-        assertNotNull(refusal);
-        assertEquals("home.start_in applies with the Terl desktop on", refusal.reason);
-        assertTrue(writes.isEmpty());
-        terl = true;
-        assertNull(registry.set(StartInAdapter.ID, "workspace").refusal());
-        assertEquals(Collections.singletonList("workspace"), writes);
     }
 
     @Test

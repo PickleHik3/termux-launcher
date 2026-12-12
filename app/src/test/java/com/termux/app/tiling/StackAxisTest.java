@@ -26,7 +26,7 @@ public class StackAxisTest {
         assertEquals(-400f, StackAxis.BELOW.offsetYPx(1, 1.5f, 800), 0f);
     }
 
-    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec windows-and-workspaces-2026-12-12). */
+    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec panes-and-workspaces-2026-12-12). */
     @Test
     public void besideWorkspaceOneIsRightOfHomeAndTheRestBelowIt() {
         // From Home: Workspace 1 one width right, Workspace 2 below that.
@@ -67,18 +67,18 @@ public class StackAxisTest {
 
     @Test
     public void aFocusDirectionStepsAsThePlacesStand() {
-        assertEquals(-1, StackAxis.BELOW.stepOf(Bays.UP, 1));
-        assertEquals(1, StackAxis.BELOW.stepOf(Bays.DOWN, 1));
-        assertEquals(0, StackAxis.BELOW.stepOf(Bays.LEFT, 1));
-        assertEquals(0, StackAxis.BELOW.stepOf(Bays.RIGHT, 2));
-        assertEquals("Home's last page to Workspace 1", 1, StackAxis.BESIDE.stepOf(Bays.RIGHT, 0));
-        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.DOWN, 0));
-        assertEquals("Workspace 1 back to Home", -1, StackAxis.BESIDE.stepOf(Bays.LEFT, 1));
-        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.UP, 1));
-        assertEquals(1, StackAxis.BESIDE.stepOf(Bays.DOWN, 1));
-        assertEquals("nothing right of a Workspace", 0, StackAxis.BESIDE.stepOf(Bays.RIGHT, 1));
-        assertEquals(-1, StackAxis.BESIDE.stepOf(Bays.UP, 2));
-        assertEquals(0, StackAxis.BESIDE.stepOf(Bays.LEFT, 2));
+        assertEquals(-1, StackAxis.BELOW.stepOf(Windows.UP, 1));
+        assertEquals(1, StackAxis.BELOW.stepOf(Windows.DOWN, 1));
+        assertEquals(0, StackAxis.BELOW.stepOf(Windows.LEFT, 1));
+        assertEquals(0, StackAxis.BELOW.stepOf(Windows.RIGHT, 2));
+        assertEquals("Home's last page to Workspace 1", 1, StackAxis.BESIDE.stepOf(Windows.RIGHT, 0));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Windows.DOWN, 0));
+        assertEquals("Workspace 1 back to Home", -1, StackAxis.BESIDE.stepOf(Windows.LEFT, 1));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Windows.UP, 1));
+        assertEquals(1, StackAxis.BESIDE.stepOf(Windows.DOWN, 1));
+        assertEquals("nothing right of a Workspace", 0, StackAxis.BESIDE.stepOf(Windows.RIGHT, 1));
+        assertEquals(-1, StackAxis.BESIDE.stepOf(Windows.UP, 2));
+        assertEquals(0, StackAxis.BESIDE.stepOf(Windows.LEFT, 2));
     }
 
     @Test

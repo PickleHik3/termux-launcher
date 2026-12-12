@@ -16,14 +16,13 @@ import com.termux.app.settings.LauncherSettingsAdapters;
 import com.termux.app.leader.LeaderChordSettingAdapter;
 import com.termux.app.terminal.TerminalActionDispatcher;
 import com.termux.app.terminal.TerminalKeyBindingResolver;
-import com.termux.app.terminal.inappkeyboard.TerlKeyboardLayout;
 import com.termux.app.leader.Leader;
 import com.termux.app.leader.LeaderChord;
 import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 /**
- * The Leader row on the Keyboard page (ADR 0042): the Terl key, Ctrl+Alt, or Custom keys typed in
+ * The Leader row on the Keyboard page (ADR 0042): the Trmx key, Ctrl+Alt, or Custom keys typed in
  * a small dialog that refuses Android's hardware chords with the reason and warns on Ctrl+Shift.
  * It saves through the Settings registry, so it is refused exactly as terl.conf and launcherctl
  * are, and the launcher's preference listener re-types the bindings.
@@ -35,16 +34,11 @@ public final class LeaderRow {
     private LeaderRow() {}
 
     /**
-     * Wires {@code row}, a null-tolerant no-op when the page has no such row. The row shows only
-     * with the Terl desktop switch on: the leader is Terl's, and until the switch-over today's
-     * Keyboard page stays as it was (the setting itself is still there for terl.conf and
-     * launcherctl, and its default keeps Ctrl+Alt as it always was).
+     * Wires {@code row}, a null-tolerant no-op when the page has no such row.
      */
     public static void bind(@NonNull Context context, Preference row) {
         if (row == null) return;
-        boolean terl = TerlKeyboardLayout.isOn(context);
-        row.setVisible(terl);
-        if (!terl) return;
+        row.setVisible(true);
         refresh(context, row);
         row.setOnPreferenceClickListener(preference -> {
             choose(preference.getContext(), preference);
@@ -75,7 +69,7 @@ public final class LeaderRow {
                     TerminalKeyBindingResolver.displaySequence(leader.chord.spec())));
                 break;
             default:
-                row.setSummary(R.string.settings_keys_leader_summary_terl);
+                row.setSummary(R.string.settings_keys_leader_summary_trmx);
         }
     }
 
@@ -83,7 +77,7 @@ public final class LeaderRow {
         SettingsRegistry registry = registry(context);
         Leader leader = current(registry);
         CharSequence[] choices = {
-            context.getString(R.string.settings_keys_leader_choice_terl),
+            context.getString(R.string.settings_keys_leader_choice_trmx),
             context.getString(R.string.settings_keys_leader_choice_ctrl_alt),
             context.getString(R.string.settings_keys_leader_choice_custom)};
         new MaterialAlertDialogBuilder(context)
@@ -95,7 +89,7 @@ public final class LeaderRow {
                     return;
                 }
                 registry.set(SettingDeclarations.KEYS_LEADER.id,
-                    which == 0 ? Leader.TERL_KEY_NAME : Leader.CTRL_ALT_NAME);
+                    which == 0 ? Leader.TRMX_KEY_NAME : Leader.CTRL_ALT_NAME);
                 refresh(context, row);
             })
             .setNegativeButton(android.R.string.cancel, null)

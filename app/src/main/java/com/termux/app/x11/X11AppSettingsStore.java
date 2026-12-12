@@ -161,7 +161,7 @@ public final class X11AppSettingsStore {
     public void setOpacity(@NonNull String appId, @Nullable Integer percent) {
         String key = PREFS_KEY_OPACITY_PREFIX + appId;
         if (percent == null) sharedPreferences.edit().remove(key).apply();
-        else sharedPreferences.edit().putInt(key, com.termux.app.tiling.desktop.WindowLook.clampOpacity(percent)).apply();
+        else sharedPreferences.edit().putInt(key, com.termux.app.tiling.desktop.PaneLook.clampOpacity(percent)).apply();
     }
 
     /** The display's paste shortcut; Ctrl+V until the user changes it. */

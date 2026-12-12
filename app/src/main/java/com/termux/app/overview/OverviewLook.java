@@ -25,7 +25,7 @@ public final class OverviewLook {
 
     /**
      * The glass the Workspace list's card wears (the sheets' glass), cut for a view at a radius:
-     * Overview's sheet wears it under Terl. Null draws {@link #ground} instead.
+     * Overview's sheet wears it under Trmx. Null draws {@link #ground} instead.
      */
     public interface Glass {
         @Nullable Drawable glass(float radiusPx, @NonNull android.view.View anchor);

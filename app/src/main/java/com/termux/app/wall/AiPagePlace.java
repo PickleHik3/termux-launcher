@@ -8,9 +8,9 @@ import com.termux.app.page.AiPageReach;
 /**
  * Where the AI (Assistant) page stands and every way to it, on either desktop.
  *
- * <p>Under Terl it is the page left of Home 1 while the Home setting <b>AI page</b>
+ * <p>Under Trmx it is the page left of Home 1 while the Home setting <b>AI page</b>
  * ({@code home.ai_page}) is on (ADR 0043): a way in with the setting off offers to turn it on
- * first, and a one-time tip on Home invites it. With Terl off it is v1's stored Assistant page
+ * first, and a one-time tip on Home invites it. With Trmx off it is v1's stored Assistant page
  * (ADR 0022): a way in with none adds it after Home 1 (after the page in front when the wall has
  * no Home page), lands on it and offers Undo.
  *
@@ -25,10 +25,10 @@ public final class AiPagePlace implements AiPageReach {
 
     /** The wall, the setting and the two asks, as the AI page needs them. */
     public interface Host {
-        /** Whether the Terl desktop runs: the page is the setting's, not a stored page. */
-        boolean terl();
+        /** Whether the Trmx desktop runs: the page is the setting's, not a stored page. */
+        boolean trmx();
 
-        /** The Home setting "AI page" (Terl). */
+        /** The Home setting "AI page" (Trmx). */
         boolean settingOn();
 
         /** Turns the setting on; the wall lays the page out by {@link #goToPage}. */
@@ -41,7 +41,7 @@ public final class AiPagePlace implements AiPageReach {
         boolean inFront();
 
         /**
-         * Goes to the Assistant page's cell: under Terl the wall lays it out first and Home's row
+         * Goes to the Assistant page's cell: under Trmx the wall lays it out first and Home's row
          * comes forward. False when the wall has none.
          */
         boolean goToPage(boolean animate);
@@ -90,21 +90,21 @@ public final class AiPagePlace implements AiPageReach {
     }
 
     /**
-     * Whether the wall should lay the AI page out under Terl: the desktop runs and the setting is
+     * Whether the wall should lay the AI page out under Trmx: the desktop runs and the setting is
      * on. The wall adds its own conditions (Home shown) to this.
      */
     public boolean wanted() {
-        return host.terl() && host.settingOn();
+        return host.trmx() && host.settingOn();
     }
 
     /**
      * A way into the Assistant (the drawer's entry, search, a leader key or Dock button, the
-     * open-Assistant intent): the page, or under Terl the offer to turn it on and then the page,
-     * or with Terl off the page added after Home 1 with Undo.
+     * open-Assistant intent): the page, or under Trmx the offer to turn it on and then the page,
+     * or with Trmx off the page added after Home 1 with Undo.
      */
     @NonNull
     public Outcome open() {
-        if (host.terl()) {
+        if (host.trmx()) {
             if (host.settingOn()) return host.goToPage(true) ? Outcome.WENT : Outcome.FAILED;
             host.offerToTurnOn(this::turnOnAndShow);
             return Outcome.OFFERED;
@@ -132,13 +132,13 @@ public final class AiPagePlace implements AiPageReach {
     }
 
     /**
-     * Whether the one-time tip inviting the user to turn the AI page on is due: under Terl, on
+     * Whether the one-time tip inviting the user to turn the AI page on is due: under Trmx, on
      * Home, with the launcher in front and nothing over it ({@code seeable}: resumed, focused, no
      * layer open), the page still off, and the tip never shown. Only a tip put up then counts as
      * shown.
      */
-    public static boolean nudgeDue(boolean terl, boolean onHome, boolean seeable, boolean aiPageOn,
+    public static boolean nudgeDue(boolean trmx, boolean onHome, boolean seeable, boolean aiPageOn,
                                    boolean nudged) {
-        return terl && onHome && seeable && !aiPageOn && !nudged;
+        return trmx && onHome && seeable && !aiPageOn && !nudged;
     }
 }

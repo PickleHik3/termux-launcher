@@ -22,8 +22,8 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.editmode.EditModeController.Card;
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -51,19 +51,19 @@ import java.util.Map;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class EditModeLooksRenderTest {
 
-    private interface Both extends EditModeController.WindowsHost, EditModeController.LooksHost,
+    private interface Both extends EditModeController.PanesHost, EditModeController.LooksHost,
         EditModeController.GlassHost { }
 
     /** The glass the controller's host gives; it counts asks and lets-go by anchor. */
     private final java.util.Map<View, float[]> worn = new java.util.LinkedHashMap<>();
     private final java.util.List<Object> asks = new java.util.ArrayList<>();
     private EditModeController controller;
-    private TerlLookStore looksStore;
+    private TrmxLookStore looksStore;
     private final com.termux.app.surfaces.EditSurfaceLook.Glass countingGlass =
         new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull View anchor) {
-                worn.put(anchor, new float[] {radiusPx, looksStore.value(com.termux.app.look.TerlSurface.SHEETS,
-                    com.termux.app.look.TerlProperty.OPACITY)});
+                worn.put(anchor, new float[] {radiusPx, looksStore.value(com.termux.app.look.TrmxSurface.SHEETS,
+                    com.termux.app.look.TrmxProperty.OPACITY)});
                 asks.add(anchor);
                 return null;
             }
@@ -89,12 +89,12 @@ public class EditModeLooksRenderTest {
         if (black) activity.getTheme().applyStyle(com.termux.R.style.ThemeOverlay_Termux_Black, true);
         FrameLayout layer = new FrameLayout(activity);
         activity.setContentView(layer);
-        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         keyed.put(EditSession.Keyed.ICON_SIZE, "m");
         keyed.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
         keyed.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
         Bitmap frame = wallpaper(240, 480);
-        EditSession.Keyed windows = new EditSession.Keyed() {
+        EditSession.Keyed panes = new EditSession.Keyed() {
             @Nullable @Override public Object get(@NonNull String key) { return keyed.get(key); }
             @Override public void set(@NonNull String key, @NonNull Object value) { keyed.put(key, value); }
         };
@@ -118,7 +118,7 @@ public class EditModeLooksRenderTest {
             @Nullable @Override public com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return countingGlass; }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @NonNull @Override public TrmxLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
             @Override public boolean isKeyboardShown() { return false; }
             @Override public boolean showKeyboard() { return false; }
@@ -138,8 +138,8 @@ public class EditModeLooksRenderTest {
             @Override public boolean raiseBar() { return false; }
             @Override public void lowerBar() { }
             @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed windows() { return windows; }
-            @Override public void onWindowTap(@Nullable Runnable tap) { }
+            @Nullable @Override public EditSession.Keyed panes() { return panes; }
+            @Override public void onPaneTap(@Nullable Runnable tap) { }
             @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
             @Override public void openFonts() { }
             @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
@@ -188,8 +188,8 @@ public class EditModeLooksRenderTest {
         controller.openCard(Card.HOME);
         org.junit.Assert.assertEquals("another card asks for none either", 0, worn.size());
         int asked = asks.size();
-        looksStore.wear(TerlLookStore.CUSTOM);
-        looksStore.setCustomValue(com.termux.app.look.TerlProperty.OPACITY, 37);
+        looksStore.wear(TrmxLookStore.CUSTOM);
+        looksStore.setCustomValue(com.termux.app.look.TrmxProperty.OPACITY, 37);
         org.junit.Assert.assertEquals("a changed Look asks for no glass for the card", asked, asks.size());
         controller.leave();
         org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());

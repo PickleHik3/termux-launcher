@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A dock folder's tile on Terl's App deck: a round plate in the bar's ink with its first apps'
+ * A dock folder's tile on Trmx's App deck: a round plate in the bar's ink with its first apps'
  * icons in a two-by-two grid, as v1's dock row and Home draw a folder. The deck draws it where it
  * would draw an app's icon ({@link DeckDrawer}), at the icon's size.
  */

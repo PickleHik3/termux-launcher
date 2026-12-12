@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
-/** The drawer's keyboard switch: its row is Terl's Home › Drawer; the store persists it like every other one. */
+/** The drawer's keyboard switch: its row is Trmx's Home › Drawer; the store persists it like every other one. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -28,7 +28,7 @@ public class AppDrawerSearchOnOpenPreferenceTest {
 
     private static final String KEY = "app_launcher_drawer_search_on_open";
 
-    @Test public void theDrawerPageKeepsTheSwitchForTerlOff() {
+    @Test public void theDrawerPageKeepsTheSwitchForTrmxOff() {
         Application app = RuntimeEnvironment.getApplication();
         PreferenceManager manager = new PreferenceManager(app);
         manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(app));

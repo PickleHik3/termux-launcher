@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * The miniature's surfaces for TalkBack: while the desktop is drawn scaled its own views are hidden
  * from accessibility (their bounds are the full-size ones), and this view, over the miniature,
- * offers each named surface (the Dock, the status row, the keyboard, each window and widget, Home,
+ * offers each named surface (the Dock, the status row, the keyboard, each pane and widget, Home,
  * the wallpaper) as a node at the box the miniature draws it in; a click selects it. It takes no
  * touch of its own: presses go to the views under it.
  */
@@ -102,7 +102,7 @@ final class MiniatureTargetsView extends View {
         @Override
         protected int getVirtualViewAt(float x, float y) {
             read();
-            // The smallest box under the point: a widget or a window before Home or the wallpaper.
+            // The smallest box under the point: a widget or a pane before Home or the wallpaper.
             int found = INVALID_ID;
             float area = Float.MAX_VALUE;
             for (int i = 0; i < mTargets.size(); i++) {

@@ -10,7 +10,7 @@ import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.tiling.WindowKind;
+import com.termux.app.tiling.PaneKind;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,8 +45,8 @@ public class AiPipSparkleTest {
     @Test
     public void theAiPipDrawsTheAssistantSparkleInTheOrdinaryCell() {
         Spark spark = new Spark();
-        Map<WindowKind, Drawable> icons = new EnumMap<>(WindowKind.class);
-        icons.put(WindowKind.ASSISTANT, spark);
+        Map<PaneKind, Drawable> icons = new EnumMap<>(PaneKind.class);
+        icons.put(PaneKind.ASSISTANT, spark);
         BarDrawKit kit = new BarDrawKit(DENSITY);
         ToolDrawer tools = new ToolDrawer(kit, new EnumMap<>(ControlBarTool.class), new ArrayList<>(),
             new ArrayList<>(), new ArrayList<>());

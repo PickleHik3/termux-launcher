@@ -54,7 +54,7 @@ public class OldActionIdsInBindingsTest {
         return new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, meta);
     }
 
-    private static TerminalKeyBindingResolver install(String file, boolean terl) {
+    private static TerminalKeyBindingResolver install(String file, boolean trmx) {
         TerminalKeyBindingResolver.getInstance();
         if (file != null) {
             TerminalBindingConfig.Result config = TerminalBindingConfig.parse(file,
@@ -62,7 +62,7 @@ public class OldActionIdsInBindingsTest {
             assertTrue(config.errors.toString(), config.errors.isEmpty());
             TerminalKeyBindingResolver.installConfigForTesting(config);
         }
-        TerminalKeyBindingResolver.setLeader(Leader.TERL_KEY, terl);
+        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, trmx);
         return TerminalKeyBindingResolver.getInstance();
     }
 
@@ -72,17 +72,17 @@ public class OldActionIdsInBindingsTest {
         return match == null ? null : match.toolName;
     }
 
-    private static String terlKey(TerminalKeyBindingResolver resolver, int keyCode) {
+    private static String trmxKey(TerminalKeyBindingResolver resolver, int keyCode) {
         TerminalKeyBindingResolver.Step step = resolver.advanceLeaderKey(key(keyCode, 0), SPLITS_ON);
         resolver.cancelPendingSequence();
         return step.kind == TerminalKeyBindingResolver.Step.Kind.MATCH ? step.match.toolName : null;
     }
 
     @Test
-    public void aFreshInstallUnderTerlOpensAPaneOnLeaderEnterAndAWindowOnShiftEnter() {
+    public void aFreshInstallUnderTrmxOpensAPaneOnLeaderEnterAndAWindowOnShiftEnter() {
         TerminalKeyBindingResolver resolver = install(null, true);
         assertEquals("pane.new", hardware(resolver, KeyEvent.KEYCODE_ENTER));
-        assertEquals("pane.new", terlKey(resolver, KeyEvent.KEYCODE_ENTER));
+        assertEquals("pane.new", trmxKey(resolver, KeyEvent.KEYCODE_ENTER));
         TerminalKeyBindingResolver.Match shifted = resolver.resolve(
             key(KeyEvent.KEYCODE_ENTER, CTRL_ALT | KeyEvent.META_SHIFT_ON), SPLITS_ON);
         resolver.cancelPendingSequence();
@@ -91,9 +91,9 @@ public class OldActionIdsInBindingsTest {
     }
 
     @Test
-    public void anOldFilesIdsResolveToTheirSuccessorsUnderTerl() {
+    public void anOldFilesIdsResolveToTheirSuccessorsUnderTrmx() {
         TerminalKeyBindingResolver resolver = install(OLD_FILE, true);
-        // The classic wall's Ctrl+Alt+V split gives way to Terl's own V (Float).
+        // The classic wall's Ctrl+Alt+V split gives way to Trmx's own V (Float).
         assertEquals("pane.float", hardware(resolver, KeyEvent.KEYCODE_V));
         assertEquals("pane.width_increase", hardware(resolver, KeyEvent.KEYCODE_H));
         assertEquals("workspace.next", hardware(resolver, KeyEvent.KEYCODE_B));
@@ -141,13 +141,13 @@ public class OldActionIdsInBindingsTest {
     @Test
     public void thePaletteOffersSplitEitherWayAndNoOldId() {
         LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
-        for (boolean terl : new boolean[] {true, false}) {
+        for (boolean trmx : new boolean[] {true, false}) {
             boolean split = false;
-            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(terl)) {
+            for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(trmx)) {
                 split |= LauncherToolRegistry.TOOL_PANE_SPLIT.equals(tool.name);
                 assertFalse(tool.name, ToolAliases.isRetired(tool.name));
             }
-            assertTrue("pane.split is listed, Terl " + terl, split);
+            assertTrue("pane.split is listed, Trmx " + trmx, split);
         }
     }
 
@@ -166,14 +166,14 @@ public class OldActionIdsInBindingsTest {
 
     /**
      * With the switch just flipped and the desktop not yet running, v1's table is still in force;
-     * once the desktop runs, Terl's. The palette lists Split either way.
+     * once the desktop runs, Trmx's. The palette lists Split either way.
      */
     @Test
     public void leaderEnterFollowsTheTableInForce() {
         TerminalKeyBindingResolver.getInstance();
-        TerminalKeyBindingResolver.setLeader(Leader.TERL_KEY, true, false);
+        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, true, false);
         assertEquals("pane.split", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
-        TerminalKeyBindingResolver.setLeader(Leader.TERL_KEY, true, true);
+        TerminalKeyBindingResolver.setLeader(Leader.TRMX_KEY, true, true);
         assertEquals("pane.new", hardware(TerminalKeyBindingResolver.getInstance(), KeyEvent.KEYCODE_ENTER));
     }
 }

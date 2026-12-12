@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.ChromeEdgeRule;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -72,10 +72,10 @@ public class DockedSheetTest {
 
     @Test
     public void docked_keyboardWearsTheBarsLook_floatingKeepsItsOwn() {
-        assertEquals(TerlSurface.CONTROL_BAR, DockedSheet.keyboardLook(true, false));
-        assertEquals(TerlSurface.KEYBOARD, DockedSheet.keyboardLook(false, false));
+        assertEquals(TrmxSurface.CONTROL_BAR, DockedSheet.keyboardLook(true, false));
+        assertEquals(TrmxSurface.KEYBOARD, DockedSheet.keyboardLook(false, false));
         // A floating keyboard is a card of its own under either Form.
-        assertEquals(TerlSurface.KEYBOARD, DockedSheet.keyboardLook(true, true));
+        assertEquals(TrmxSurface.KEYBOARD, DockedSheet.keyboardLook(true, true));
     }
 
     @Test
@@ -86,13 +86,10 @@ public class DockedSheetTest {
         assertEquals(ChromeEdgeRule.NONE, DockedSheet.keyboardRimEdges(true, ChromeEdgeRule.TOP));
     }
 
-    /** Terl off draws as before: the sheet (its hairlines, the plain keyboard top) is Terl's only. */
+    /** Without the sheet worn there is no seam to draw. */
     @Test
-    public void sheetOnlyUnderTerlAndDocked() {
-        assertTrue(DockedSheet.on(true, true));
-        assertFalse(DockedSheet.on(false, true));
-        assertFalse(DockedSheet.on(true, false));
-        assertFalse(DockedSheet.paletteSeam(DockedSheet.on(false, true), false, true));
-        assertFalse(DockedSheet.keyboardSeam(DockedSheet.on(false, true), false, false, 1f));
+    public void noSeamWithoutTheSheet() {
+        assertFalse(DockedSheet.paletteSeam(false, false, true));
+        assertFalse(DockedSheet.keyboardSeam(false, false, false, 1f));
     }
 }

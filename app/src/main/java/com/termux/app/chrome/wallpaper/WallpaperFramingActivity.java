@@ -186,7 +186,7 @@ public final class WallpaperFramingActivity extends AppCompatActivity {
     static boolean reachBelow(@NonNull Context context) {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context, false);
-        return prefs == null || !com.termux.app.tiling.StackAxis.read(prefs.getTerlWorkspacesPlace()).sideways();
+        return prefs == null || !com.termux.app.tiling.StackAxis.read(prefs.getTrmxWorkspacesPlace()).sideways();
     }
 
     /** Opens the step; the result is an Activity result code ({@link #RESULT_FAILED} included). */

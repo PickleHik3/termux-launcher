@@ -22,10 +22,10 @@ public class LeaderChordSettingAdapterTest {
         SettingDeclarations.ALL, Collections.singletonList(new LeaderChordSettingAdapter(store)));
 
     @Test
-    public void theTerlKeyIsTheDefaultLeader() {
+    public void theTrmxKeyIsTheDefaultLeader() {
         assertEquals("terl", registry.get("keys.leader"));
         assertEquals("", registry.get(LeaderChordSettingAdapter.ID));
-        assertSame(Leader.TERL_KEY, LeaderChordSettingAdapter.leaderFrom(store));
+        assertSame(Leader.TRMX_KEY, LeaderChordSettingAdapter.leaderFrom(store));
     }
 
     @Test

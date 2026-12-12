@@ -114,7 +114,7 @@ public class SlabAimTest {
         parallax.setOffsetPx(120f);
         frame();
         assertEquals(first + 1, slab.invalidations);
-        // Terl's stack pans the picture down: the slab follows it as it follows the row.
+        // Trmx's stack pans the picture down: the slab follows it as it follows the row.
         parallax.setOffsetYPx(75f);
         frame();
         assertEquals(first + 2, slab.invalidations);

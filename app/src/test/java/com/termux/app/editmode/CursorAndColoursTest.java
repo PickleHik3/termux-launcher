@@ -8,7 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.colours.ColourSchemeFile;
 import com.termux.app.colours.TerminalColours;
 
@@ -66,7 +66,7 @@ public class CursorAndColoursTest {
             @Nullable @Override public Object get(@NonNull String key) { return mOthers.get(key); }
             @Override public void set(@NonNull String key, @NonNull Object value) { mOthers.put(key, value); }
         });
-        mSession = EditSession.begin(new StoredTerlLookStore(new MemoryLookStore()), null, null,
+        mSession = EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()), null, null,
             null, null, mKeyed);
     }
 

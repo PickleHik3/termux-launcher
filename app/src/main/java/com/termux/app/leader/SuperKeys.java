@@ -6,10 +6,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Where a hardware key goes while Super is about, under Terl (ADR 0042; review of terl-hints-nav).
+ * Where a hardware key goes while Super is about, under Trmx (ADR 0042; review of terl-hints-nav).
  * Super is not a leader: a quick tap opens the bar's search, a hold shows the hint card, and only
  * while the card is up do the keys pressed under Super fire its chords. A quick Super+key does
- * nothing of Terl's. Over a Linux window or the Display Super is the guest's: its press and its
+ * nothing of Trmx's. Over a Linux window or the Display Super is the guest's: its press and its
  * release go on to it.
  *
  * <p>Feed every key event, in order. The card is told Super is let go on every Super release,
@@ -21,7 +21,7 @@ public final class SuperKeys {
 
     /** The hint card as the router sees it. */
     public interface Card {
-        /** Super went down with Terl's surface in front: the card shows after its hold. */
+        /** Super went down with Trmx's surface in front: the card shows after its hold. */
         void superDown();
 
         /** Super came up (or its release was lost): whether the card showed while it was held. */
@@ -35,7 +35,7 @@ public final class SuperKeys {
 
     /** What to do with one key event. */
     public static final class Step {
-        /** The event is Terl's: nothing in front sees it. */
+        /** The event is Trmx's: nothing in front sees it. */
         public final boolean take;
         /** A quick Super tap ended: the bar's search opens (or closes). */
         public final boolean openSearch;

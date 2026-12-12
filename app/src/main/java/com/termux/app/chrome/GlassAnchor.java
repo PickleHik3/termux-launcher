@@ -162,7 +162,7 @@ public final class GlassAnchor {
             }
             float x = current.getLeft();
             float y = current.getTop();
-            // A carrier's own translation is the glass's too (markCarrier): Terl's pages and their
+            // A carrier's own translation is the glass's too (markCarrier): Trmx's pages and their
             // strips slide their windows by translation alone.
             if (current.getTag(R.id.glass_anchor_carrier) != null) {
                 x += current.getTranslationX();
@@ -276,7 +276,7 @@ public final class GlassAnchor {
 
     /**
      * Declare that {@code view}'s own translation carries the glass inside it: a container that
-     * moves its children by translation on purpose and never as a press (Terl's Workspace pages
+     * moves its children by translation on purpose and never as a press (Trmx's Workspace pages
      * through the places, their strips along the columns, the pinned layer). {@link #place}
      * follows it on every read, so a slab inside sees where it really is and its {@link SlabAim}
      * redraws it at the glass commit when it moved; nobody pushes anything per frame.
@@ -334,7 +334,7 @@ public final class GlassAnchor {
     }
 
     /**
-     * {@link #screen} for a surface whose own scale its owner animates (a Terl window sinking under
+     * {@link #screen} for a surface whose own scale its owner animates (a Trmx pane sinking under
      * a border hold): the origin is the scaled surface's corner on screen, and the draw divides its
      * aim by the surface's own scale, so the glass keeps showing the wallpaper under each pixel
      * while the surface shrinks. Only the view's own scale: transforms above it stay out, as above.

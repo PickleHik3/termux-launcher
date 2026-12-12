@@ -23,15 +23,15 @@ import java.util.List;
 
 /**
  * The AI page's place: what the chrome reads (the wall's answer, not the setting's), and every
- * way in on either desktop: under Terl the page or the offer to turn it on (ADR 0043); with
- * Terl off v1's page, added after Home 1 with Undo when there is none (ADR 0022).
+ * way in on either desktop: under Trmx the page or the offer to turn it on (ADR 0043); with
+ * Trmx off v1's page, added after Home 1 with Undo when there is none (ADR 0022).
  */
 public class AiPagePlaceTest {
 
     /** A wall the place edits for real; only the view and the asks are faked. */
     private static final class FakeHost implements AiPagePlace.Host {
         final List<String> calls = new ArrayList<>();
-        boolean terl;
+        boolean trmx;
         boolean settingOn;
         /** Whether the wall lays the page out with the setting on (false: Use as Terminal only). */
         boolean wallShowsWhenOn = true;
@@ -49,7 +49,7 @@ public class AiPagePlaceTest {
             this.current = current;
         }
 
-        @Override public boolean terl() { return terl; }
+        @Override public boolean trmx() { return trmx; }
         @Override public boolean settingOn() { return settingOn; }
         @Override public void turnSettingOn() { calls.add("turnOn"); settingOn = true; }
         @Override public boolean laidOut() { return assistantId() >= 0; }
@@ -62,9 +62,9 @@ public class AiPagePlaceTest {
             current = wentTo;
             return true;
         }
-        /** Under Terl a kind id the wall's pages need not hold; v1's stored page otherwise. */
+        /** Under Trmx a kind id the wall's pages need not hold; v1's stored page otherwise. */
         private int assistantId() {
-            if (terl) return settingOn && wallShowsWhenOn ? 99 : -1;
+            if (trmx) return settingOn && wallShowsWhenOn ? 99 : -1;
             WallPages.Page page = pages.assistant();
             return page == null ? -1 : page.id;
         }
@@ -107,23 +107,23 @@ public class AiPagePlaceTest {
         return WallPagesMigration.seed("home", 0, "home", 2);
     }
 
-    private static FakeHost terl(boolean on) {
+    private static FakeHost trmx(boolean on) {
         FakeHost host = new FakeHost(wall(), 1);
-        host.terl = true;
+        host.trmx = true;
         host.settingOn = on;
         return host;
     }
 
-    // ---- under Terl --------------------------------------------------------------------------
+    // ---- under Trmx --------------------------------------------------------------------------
 
-    @Test public void underTerlWithThePageOnItGoesThere() {
-        FakeHost host = terl(true);
+    @Test public void underTrmxWithThePageOnItGoesThere() {
+        FakeHost host = trmx(true);
         assertEquals(AiPagePlace.Outcome.WENT, new AiPagePlace(host).open());
         assertEquals(Collections.singletonList("goToPage"), host.calls);
     }
 
-    @Test public void underTerlWithThePageOffItOffersToTurnItOnAndGoesOnlyWhenTheUserAgrees() {
-        FakeHost host = terl(false);
+    @Test public void underTrmxWithThePageOffItOffersToTurnItOnAndGoesOnlyWhenTheUserAgrees() {
+        FakeHost host = trmx(false);
         assertEquals(AiPagePlace.Outcome.OFFERED, new AiPagePlace(host).open());
         assertEquals(Collections.singletonList("offer"), host.calls);
         assertFalse(host.settingOn);
@@ -134,7 +134,7 @@ public class AiPagePlaceTest {
 
     /** The tip's tap: on, then the page. */
     @Test public void turnOnAndShowTurnsTheSettingOnThenGoes() {
-        FakeHost host = terl(false);
+        FakeHost host = trmx(false);
         AiPagePlace place = new AiPagePlace(host);
         place.turnOnAndShow();
         assertEquals(Arrays.asList("turnOn", "goToPage"), host.calls);
@@ -146,7 +146,7 @@ public class AiPagePlaceTest {
      * Terminal only), the pill, the Switcher and Overview offer no AI page and a tap goes nowhere.
      */
     @Test public void theChromeOffersThePageOnlyWhileTheWallLaysItOut() {
-        FakeHost host = terl(true);
+        FakeHost host = trmx(true);
         host.wallShowsWhenOn = false;
         AiPagePlace place = new AiPagePlace(host);
         assertTrue("the setting asks for it", place.wanted());
@@ -157,22 +157,22 @@ public class AiPagePlaceTest {
     }
 
     @Test public void theChromeShowsAndLightsThePageWhileItIsLaidOutAndInFront() {
-        AiPagePlace place = new AiPagePlace(terl(true));
+        AiPagePlace place = new AiPagePlace(trmx(true));
         assertTrue(place.shows());
         assertFalse(place.inFront());
         assertTrue(place.show());
         assertTrue(place.inFront());
     }
 
-    @Test public void theWallWantsThePageOnlyUnderTerlWithTheSettingOn() {
-        assertTrue(new AiPagePlace(terl(true)).wanted());
-        assertFalse(new AiPagePlace(terl(false)).wanted());
+    @Test public void theWallWantsThePageOnlyUnderTrmxWithTheSettingOn() {
+        assertTrue(new AiPagePlace(trmx(true)).wanted());
+        assertFalse(new AiPagePlace(trmx(false)).wanted());
         FakeHost v1 = new FakeHost(wall(), 1);
         v1.settingOn = true;
         assertFalse("v1 reads its stored page, not the setting", new AiPagePlace(v1).wanted());
     }
 
-    @Test public void theTipIsDueOnceOnHomeUnderTerlWhileThePageIsOff() {
+    @Test public void theTipIsDueOnceOnHomeUnderTrmxWhileThePageIsOff() {
         assertTrue(AiPagePlace.nudgeDue(true, true, true, false, false));
         assertFalse("already shown", AiPagePlace.nudgeDue(true, true, true, false, true));
         assertFalse("already on", AiPagePlace.nudgeDue(true, true, true, true, false));
@@ -197,7 +197,7 @@ public class AiPagePlaceTest {
         assertTrue(text.substring(pause, end).contains("removeCallbacks(mAiPageNudge)"));
     }
 
-    // ---- with Terl off: v1's page ------------------------------------------------------------
+    // ---- with Trmx off: v1's page ------------------------------------------------------------
 
     @Test public void withThePageOnTheWallItGoesThereAnimatedAndAddsNothing() {
         WallPages.Result added = wall().add(PageKind.ASSISTANT, 1, null);

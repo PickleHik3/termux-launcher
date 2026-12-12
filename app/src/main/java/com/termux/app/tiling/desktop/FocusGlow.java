@@ -3,10 +3,10 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.ColorInt;
 
 /**
- * The focus cue's colours: the accent drawn as light on the window's glass, in the titlebar's
+ * The focus cue's colours: the accent drawn as light on the pane's glass, in the titlebar's
  * language (a translucent tint, a rim, a lit top edge), never an opaque stroke. Pure arithmetic;
- * {@link FocusGlowDrawable} draws it. The glow lies on the window's glass beneath its content, so where
- * the ground is opaque (Solid) only the lit rim shows. A translucent titlebar is part of the window's glass
+ * {@link FocusGlowDrawable} draws it. The glow lies on the pane's glass beneath its content, so where
+ * the ground is opaque (Solid) only the lit rim shows. A translucent titlebar is part of the pane's glass
  * and catches the same light, so the glow lies under it too.
  */
 public final class FocusGlow {
@@ -26,7 +26,7 @@ public final class FocusGlow {
     public static final int[] GLOW_BAND_ALPHA = {0x38, 0x22, 0x10};
     /** The glow at the bottom edge, as a share of its top strength. */
     public static final float GLOW_BOTTOM_SHARE = 0.45f;
-    /** A lone window's own Look rim is this share of the cue, so the cue among others stays the louder. */
+    /** A lone pane's own Look rim is this share of the cue, so the cue among others stays the louder. */
     public static final float QUIET = 0.5f;
 
     /** Scales an alpha 0..255 by {@code strength} 0..1. */

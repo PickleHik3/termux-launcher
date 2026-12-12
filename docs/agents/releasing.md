@@ -165,6 +165,14 @@ of these hold:
 | P9 | All editions | It was in the `nix-` and `vaj-` drops; anything touching packages, bootstrap, tlstore or the companions ran on the Nix edition once. |
 | P10 | Developer | The developer says yes for this line. |
 
+**2.0 exceptions (decided 2026-12-12).** These apply to 2.0 only; the rules above stand for every
+later release.
+
+- 2.0 reaches `dev` by merging `v2-redesign` whole, after the developer has run a pre-release drop
+  on pong. It is not cherry-picked line by line, so the promotion steps below do not apply to it.
+- Trmx replaces Classic with no off switch. This is an exception to P7: the old desktop is removed,
+  and an install coming from v1 gets a one-time upgrade at start-up (ADR 0037).
+
 - **Stays on `pre`** when any check fails, when it depends on another item that stays (promote both
   or neither), or while it is still being changed.
 - **Revert on `pre`** (and remove the line) when it crashes, freezes the phone, loses data or

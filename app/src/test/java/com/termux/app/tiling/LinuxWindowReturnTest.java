@@ -12,8 +12,8 @@ import java.util.List;
 /** Which running Linux app goes back into which saved Linux window after a launcher restart (#419). */
 public class LinuxWindowReturnTest {
 
-    private static LinuxWindowReturn.Saved saved(long windowId, String appId, long linuxId) {
-        return new LinuxWindowReturn.Saved(windowId, appId, linuxId);
+    private static LinuxWindowReturn.Saved saved(long paneId, String appId, long linuxId) {
+        return new LinuxWindowReturn.Saved(paneId, appId, linuxId);
     }
 
     private static LinuxWindowReturn.Running running(long linuxId, String appId) {

@@ -12,18 +12,18 @@ import java.util.Collections;
 import java.util.List;
 
 public class NameStripPolicyTest {
-    @Test public void aWindowOnATabStripIsNamedThere() {
+    @Test public void aPaneOnATabStripIsNamedThere() {
         List<ScrollingColumns.TabStrip> strips = Collections.singletonList(
             new ScrollingColumns.TabStrip(new long[] {1, 2}, 1, 0f, 0f, 500f, 26f));
         assertEquals(Arrays.asList(3L), NameStripPolicy.named(Arrays.asList(1L, 3L), strips));
     }
 
-    @Test public void withoutStripsEveryLiveWindowIsNamed() {
+    @Test public void withoutStripsEveryLivePaneIsNamed() {
         assertEquals(Arrays.asList(5L, 6L), NameStripPolicy.named(Arrays.asList(5L, 6L),
             Collections.<ScrollingColumns.TabStrip>emptyList()));
     }
 
-    @Test public void noLiveWindowsNoStrips() {
+    @Test public void noLivePanesNoStrips() {
         List<Long> none = NameStripPolicy.named(Collections.<Long>emptyList(), Collections.<ScrollingColumns.TabStrip>emptyList());
         assertEquals(0, none.size());
     }
@@ -41,7 +41,7 @@ public class NameStripPolicyTest {
         assertTrue(strip + 30 + with * 40 <= height);
     }
 
-    @Test public void theIconStandsClearOfTheWindowsCorner() {
+    @Test public void theIconStandsClearOfThePanesCorner() {
         // A 42 px corner and an icon 9 px down: the corner's edge there is 42 - sqrt(42^2 - 33^2) = 16.02.
         assertEquals(17f, NameStripPolicy.leadPx(42f, 9f, 12f), 0f);
         assertEquals("a small corner leaves the padding", 12f, NameStripPolicy.leadPx(6f, 9f, 12f), 0f);

@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Which place is home under Terl (spec dock-layouts "Start in and the Home button", ADR 0051 §6):
+ * Which place is home under Trmx (spec dock-layouts "Start in and the Home button", ADR 0051 §6):
  * where a cold start lands and where the Home button goes, from Start in and whether there is a
  * Home page at all (Use as).
  *
@@ -22,14 +22,14 @@ import androidx.annotation.Nullable;
 public final class HomePlacePolicy {
 
     /**
-     * Stored once Terl's Start in is its own: after the Start in of the old launcher was carried
-     * over, or the first time the user chose one under Terl. From then nothing carries over it.
+     * Stored once Trmx's Start in is its own: after the Start in of the old launcher was carried
+     * over, or the first time the user chose one under Trmx. From then nothing carries over it.
      */
     public static final String KEY_START_IN_SETTLED = "terl_start_in_carried";
 
     private HomePlacePolicy() {}
 
-    /** Start in as Terl reads it: Home (the default) or Workspace. */
+    /** Start in as Trmx reads it: Home (the default) or Workspace. */
     public enum StartIn {
         HOME,
         WORKSPACE;

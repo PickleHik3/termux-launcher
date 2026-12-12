@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The frame that holds and rounds a Linux window's page from outside it (a Terl tile's window
+ * The frame that holds and rounds a Linux window's page from outside it (a Trmx tile's window
  * frame), as promote at rest needs it ({@link LinuxLayerSwap}). The controller finds it among the
  * page's ancestors. Main thread only; every query is a field read.
  */

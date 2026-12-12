@@ -234,7 +234,7 @@ final class DockThingCards {
         scroll.addView(chips);
         View picked = null;
         for (String key : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                .TERL_DOCK_CLOCK_FACES) {
+                .TRMX_DOCK_CLOCK_FACES) {
             com.termux.app.launcher.widget.builtin.ClockFace face =
                 com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key);
             if (face == null) continue;

@@ -15,7 +15,7 @@ import com.termux.app.wall.PageRef;
  * One end of a crossing as the bottom stack rests there: its page, its laid-out geometry, its
  * dock Style (Docked and Floating resolve geometry differently on purpose, so the Style is part
  * of the end and never unified away), the look of each region it has, who draws the foot under
- * the system pill, its inks and its even-out matrices. Read by {@link StackEnds#read} as a
+ * the system pill, its inks and its even-out matrices. Read by the stack renderer as a
  * crossing begins and on each rest change, never mid-crossing.
  */
 public final class StackEnd {

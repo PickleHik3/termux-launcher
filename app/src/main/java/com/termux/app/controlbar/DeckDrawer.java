@@ -29,7 +29,7 @@ import com.termux.app.launcher.notifications.NotificationDots;
  * out.
  *
  * <p>From Android 10 the icons are recorded once into display lists of their own: a node per icon
- * (so a press scales one), on a strip node (so a page swipe translates it), inside a window node
+ * (so a press scales one), on a strip node (so a page swipe translates it), inside a pane node
  * clipped to the deck's rounded plane (so reflections never leave the deck). A swipe or a press
  * then changes only a node's translation or scale; the icons are recorded again only after
  * {@link #invalidateContent} (new icons, pages, beads or art). Below 10 the same routine draws
@@ -65,7 +65,7 @@ final class DeckDrawer {
     @NonNull private final Path mClip = new Path();
     @NonNull private final float[] mDotXY = new float[2];
     /**
-     * The deck's display lists (Android 10 on): the window, its strip and a node per icon. Typed
+     * The deck's display lists (Android 10 on): the pane, its strip and a node per icon. Typed
      * as Object so the class still loads where RenderNode is not.
      */
     @Nullable private Object mWindowNode;
@@ -96,12 +96,12 @@ final class DeckDrawer {
 
 
     /**
-     * An app is carried over the deck: icon i draws {@code shifts[i]} px aside and {@code hidden}
+     * An app is carried over the deck: icon i draws {@code shifts[2i]} px aside and {@code shifts[2i+1]} px down (to another row) and {@code hidden}
      * not at all; null puts every icon back. Changes only nodes' properties, never a recording.
      */
     void setCarry(@Nullable float[] shifts, int count, int hidden) {
         mShifts = shifts;
-        mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length);
+        mShiftCount = shifts == null ? 0 : Math.min(count, shifts.length / 2);
         mHidden = shifts == null ? -1 : hidden;
     }
 
@@ -126,14 +126,14 @@ final class DeckDrawer {
         if (mPlaced.samePlace(g)) return;
         mPlaced.set(g);
         mClip.reset();
-        // The apps' window: the plane's rounded end, and a straight edge where the leading cells
+        // The apps' pane: the plane's rounded end, and a straight edge where the leading cells
         // (the drawer) stand, so a page sliding out never passes under them.
         mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
 
-    /** How far the apps' rounded window reaches left of them: its radius when leading cells stand there. */
+    /** How far the apps' rounded pane reaches left of them: its radius when leading cells stand there. */
     private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
         return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
     }
@@ -192,9 +192,11 @@ final class DeckDrawer {
             if (Math.abs(page - pagePos) >= 1f) continue;
             if (i == mHidden || picked(i)) continue;
             int iconSaved = canvas.save();
-            float shift = mShifts != null && i < mShiftCount ? mShifts[i] : 0f;
-            canvas.translate(page * g.pageWidth() + g.slotLeft(g.slotOf(i)) - g.deckLeft + shift, 0f);
-            if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.iconCentreY - g.deckTop);
+            boolean shifted = mShifts != null && i < mShiftCount;
+            int slot = g.slotOf(i);
+            canvas.translate(page * g.pageWidth() + g.slotLeft(slot) - g.deckLeft + (shifted ? mShifts[2 * i] : 0f),
+                shifted ? mShifts[2 * i + 1] : 0f);
+            if (i == pressed) canvas.scale(pressScale, pressScale, g.targetPx / 2f, g.slotCentreY(slot) - g.deckTop);
             drawIcon(canvas, g, source, i, 0f);
             canvas.restoreToCount(iconSaved);
         }
@@ -204,18 +206,18 @@ final class DeckDrawer {
     @RequiresApi(api = Build.VERSION_CODES.Q)
     private void drawRecorded(@NonNull Canvas canvas, @NonNull AppDeckLayout.Geometry g,
                               @NonNull Source source, float pagePos, int pressed, float pressScale) {
-        RenderNode window = mWindowNode instanceof RenderNode ? (RenderNode) mWindowNode : null;
+        RenderNode pane = mWindowNode instanceof RenderNode ? (RenderNode) mWindowNode : null;
         RenderNode strip = mStripNode instanceof RenderNode ? (RenderNode) mStripNode : null;
-        if (window == null || strip == null) {
-            window = new RenderNode("ControlBarDeck");
+        if (pane == null || strip == null) {
+            pane = new RenderNode("ControlBarDeck");
             strip = new RenderNode("ControlBarDeckStrip");
-            window.setClipToOutline(true);
+            pane.setClipToOutline(true);
             strip.setClipToBounds(false);
-            mWindowNode = window;
+            mWindowNode = pane;
             mStripNode = strip;
             mDirty = true;
         }
-        if (mDirty || !window.hasDisplayList()) record(window, strip, g, source);
+        if (mDirty || !pane.hasDisplayList()) record(pane, strip, g, source);
         strip.setTranslationX(-pagePos * g.pageWidth());
         if (mScaledNode >= 0 && mScaledNode != pressed && mScaledNode < mIconNodes.length) {
             RenderNode was = (RenderNode) mIconNodes[mScaledNode];
@@ -230,7 +232,7 @@ final class DeckDrawer {
             mScaledNode = pressed;
         }
         if (mShifts != null || mPicked != null || mNodesShifted) placeCarried(source.appCount());
-        canvas.drawRenderNode(window);
+        canvas.drawRenderNode(pane);
     }
 
     /**
@@ -246,26 +248,28 @@ final class DeckDrawer {
             if (!(mIconNodes[i] instanceof RenderNode)) continue;
             RenderNode node = (RenderNode) mIconNodes[i];
             boolean shown = i < count;
-            node.setTranslationX(shown && shifts != null && i < mShiftCount ? shifts[i] : 0f);
+            boolean shifted = shown && shifts != null && i < mShiftCount;
+            node.setTranslationX(shifted ? shifts[2 * i] : 0f);
+            node.setTranslationY(shifted ? shifts[2 * i + 1] : 0f);
             node.setAlpha(shown && (i == mHidden || picked(i)) ? 0f : 1f);
         }
         mNodesShifted = shifts != null || mPicked != null;
     }
 
-    /** Records every icon into its node, the nodes into the strip and the strip into the window. */
+    /** Records every icon into its node, the nodes into the strip and the strip into the pane. */
     @RequiresApi(api = Build.VERSION_CODES.Q)
-    private void record(@NonNull RenderNode window, @NonNull RenderNode strip,
+    private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
         mDirty = false;
         int deckW = Math.max(1, Math.round(g.deckWidth()));
         int deckH = Math.max(1, Math.round(g.deckHeight()));
         int left = Math.round(g.deckLeft);
         int top = Math.round(g.deckTop);
-        window.setPosition(left, top, left + deckW, top + deckH);
+        pane.setPosition(left, top, left + deckW, top + deckH);
         Outline outline = new Outline();
-        // Past the window's left when leading cells stand there: its bounds square that edge.
+        // Past the pane's left when leading cells stand there: its bounds square that edge.
         outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
-        window.setOutline(outline);
+        pane.setOutline(outline);
         int count = source.appCount();
         if (mIconNodes.length < count) {
             Object[] grown = new Object[count];
@@ -275,8 +279,8 @@ final class DeckDrawer {
         int stripW = Math.max(deckW, Math.round(g.pages * g.pageWidth()));
         strip.setPosition(0, 0, stripW, deckH);
         int target = Math.max(1, (int) Math.ceil(g.targetPx) + 1);
-        float pivotY = g.iconCentreY - g.deckTop;
         for (int i = 0; i < count; i++) {
+            float pivotY = g.slotCentreY(g.slotOf(i)) - g.deckTop;
             RenderNode node = mIconNodes[i] instanceof RenderNode ? (RenderNode) mIconNodes[i] : null;
             if (node == null) {
                 node = new RenderNode("ControlBarDeckIcon");
@@ -305,11 +309,11 @@ final class DeckDrawer {
         } finally {
             strip.endRecording();
         }
-        RecordingCanvas windowCanvas = window.beginRecording(deckW, deckH);
+        RecordingCanvas windowCanvas = pane.beginRecording(deckW, deckH);
         try {
             windowCanvas.drawRenderNode(strip);
         } finally {
-            window.endRecording();
+            pane.endRecording();
         }
     }
 
@@ -323,9 +327,10 @@ final class DeckDrawer {
         float density = g.iconDensity(mKit.density);
         int d = AppDeckGeometry.diameterPx(density);
         float ox = x + (g.targetPx - d) / 2f;
-        float oy = g.iconCentreY - g.deckTop - d / 2f;
+        float oy = g.slotCentreY(g.slotOf(index)) - g.deckTop - d / 2f;
         AppDeckArt art = source.art(index);
-        boolean reflections = source.reflections();
+        // A reflection stands under its icon: in rows it would lie on the icon below.
+        boolean reflections = source.reflections() && g.rowsShown <= 1;
         if (art != null) {
             Bitmap shadow = source.shadow();
             if (shadow != null) {

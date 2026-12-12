@@ -136,7 +136,7 @@ public final class KeybindHintPresenter {
         /** The leader bindings are typed under, which decides what a held keyboard is asking. */
         @NonNull
         default Leader leader() {
-            return Leader.TERL_KEY;
+            return Leader.TRMX_KEY;
         }
     }
 
@@ -235,12 +235,12 @@ public final class KeybindHintPresenter {
     // ---------------------------------------------------------------- driving
 
     /**
-     * The in-app keyboard's modifier state changed. The Terl key, or the leader's own modifiers
+     * The in-app keyboard's modifier state changed. The Trmx key, or the leader's own modifiers
      * (Ctrl+Alt unless a Custom leader says otherwise), with or without Shift, show the leader's
      * bindings; any other state removes everything, so latch, lock and release all track for free.
      */
     public void onInAppModifiersChanged(@Nullable TerminalModifiers modifiers) {
-        if (modifiers != null && modifiers.isTerl()) {
+        if (modifiers != null && modifiers.isTrmx()) {
             mInAppPrefix = TerminalKeyBindingResolver.LEADER_HINT_PREFIX;
             mInAppShift = modifiers.isShift();
         } else {
@@ -253,11 +253,11 @@ public final class KeybindHintPresenter {
     }
 
     /**
-     * The Terl key is held down past the long-press delay ({@code true}) or let go after one
+     * The Trmx key is held down past the long-press delay ({@code true}) or let go after one
      * ({@code false}). Held, the card of the current bindings slides out whatever "Show key hints"
      * says, and a second finger fires one (which takes it down, as any bind does); let go, it goes.
      */
-    public void setTerlKeyHeld(boolean held) {
+    public void setTrmxKeyHeld(boolean held) {
         if (held) {
             mFullMode = true;
             mSpent = false;
@@ -383,10 +383,10 @@ public final class KeybindHintPresenter {
 
     private void show(@Nullable String basePrefix, boolean shift) {
         mScheduler.remove(mHideRunnable);
-        // Compatibility mode (custom panes off) keeps the Ctrl+Alt hints away, but not the Terl
+        // Compatibility mode (custom panes off) keeps the Ctrl+Alt hints away, but not the Trmx
         // key's: its bindings fire there too, and holding it is asking to see them.
-        boolean terlKey = TerminalKeyBindingResolver.LEADER_HINT_PREFIX.equals(basePrefix);
-        if (basePrefix == null || (!mSurface.isSplitPanesEnabled() && !terlKey)) {
+        boolean trmxKey = TerminalKeyBindingResolver.LEADER_HINT_PREFIX.equals(basePrefix);
+        if (basePrefix == null || (!mSurface.isSplitPanesEnabled() && !trmxKey)) {
             hideAfterLinger();
             return;
         }

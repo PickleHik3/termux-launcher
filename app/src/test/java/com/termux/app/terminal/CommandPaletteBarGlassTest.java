@@ -46,15 +46,15 @@ public class CommandPaletteBarGlassTest {
         f.palette.toggle();
 
         assertTrue(f.palette.isOpen());
-        assertEquals("one request on open", 1, f.terl.asked.size());
-        assertTrue("the wanted height, at least the query line", f.terl.asked.get(0) > 0f);
+        assertEquals("one request on open", 1, f.trmx.asked.size());
+        assertTrue("the wanted height, at least the query line", f.trmx.asked.get(0) > 0f);
         assertTrue("the view draws content only", overBarGlass(f.palette));
         assertEquals("no panel glass", View.INVISIBLE, f.glass.getVisibility());
         assertEquals("no blur", View.GONE, f.blur.getVisibility());
         RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
-        assertEquals("the frame ends on the bar's row", f.terl.bar.top, frame.bottom, 0.5f);
+        assertEquals("the frame ends on the bar's row", f.trmx.bar.top, frame.bottom, 0.5f);
         assertTrue("the content stands inside the outline's sides",
-            frame.left > f.terl.bar.left && frame.right < f.terl.bar.right);
+            frame.left > f.trmx.bar.left && frame.right < f.trmx.bar.right);
     }
 
     @Test
@@ -64,16 +64,16 @@ public class CommandPaletteBarGlassTest {
         // Opened from a Workspace: the bar settles from its two rows into the one row, its row
         // top a row lower than when the palette placed itself.
         int row = Math.round(52f * f.paletteHost.getResources().getDisplayMetrics().density);
-        f.terl.bar.offset(0, row);
+        f.trmx.bar.offset(0, row);
         long t = 1_000_000_000L;
         f.palette.doFrame(t += 16_000_000L);
 
         RectF frame = ReflectionHelpers.getField(f.palette, "mFrame");
         int[] at = new int[2];
         f.paletteHost.getLocationOnScreen(at);
-        assertEquals("the frame still ends on the bar's row", f.terl.bar.top - at[1], frame.bottom, 0.5f);
+        assertEquals("the frame still ends on the bar's row", f.trmx.bar.top - at[1], frame.bottom, 0.5f);
         assertEquals("and starts at the outline's top, inside its inset",
-            f.terl.bar.top - at[1] - f.terl.drawn
+            f.trmx.bar.top - at[1] - f.trmx.drawn
                 + ReflectionHelpers.<Float>getField(f.palette, "mBarInsetPx"),
             frame.top, 0.5f);
     }
@@ -82,18 +82,18 @@ public class CommandPaletteBarGlassTest {
     public void typingRetargetsTheBarWithoutAskingMoreThanOncePerChange() {
         Fixture f = new Fixture();
         f.palette.toggle();
-        int before = f.terl.asked.size();
-        float opened = f.terl.last();
+        int before = f.trmx.asked.size();
+        float opened = f.trmx.last();
 
         for (char c : "zzzz".toCharArray()) {
-            int calls = f.terl.asked.size();
+            int calls = f.trmx.asked.size();
             f.palette.handleSoftKeyboardCodePoint(c, false);
-            assertTrue("at most one retarget per keystroke", f.terl.asked.size() - calls <= 1);
+            assertTrue("at most one retarget per keystroke", f.trmx.asked.size() - calls <= 1);
         }
-        assertTrue("the results changed the height", f.terl.asked.size() > before
-            || f.terl.last() == opened);
-        assertTrue("the palette never lays the bar out itself", f.terl.layouts == 0);
-        assertTrue("still open in the bar", f.terl.last() > 0f);
+        assertTrue("the results changed the height", f.trmx.asked.size() > before
+            || f.trmx.last() == opened);
+        assertTrue("the palette never lays the bar out itself", f.trmx.layouts == 0);
+        assertTrue("still open in the bar", f.trmx.last() > 0f);
     }
 
     @Test
@@ -102,7 +102,7 @@ public class CommandPaletteBarGlassTest {
         f.palette.toggle();
         f.palette.collapse();
 
-        assertEquals("the close is the morph back", 0f, f.terl.last(), 0f);
+        assertEquals("the close is the morph back", 0f, f.trmx.last(), 0f);
         long t = 1_000_000_000L;
         for (int i = 0; i < 10; i++) f.palette.doFrame(t += 16_000_000L);
         assertEquals("settled shut", View.INVISIBLE, f.paletteHost.getVisibility());
@@ -112,7 +112,7 @@ public class CommandPaletteBarGlassTest {
     public void aMorphThatNeverLandsStillShutsAtTheBackstop() {
         Fixture f = new Fixture();
         f.palette.toggle();
-        f.terl.holdDrawn = true;
+        f.trmx.holdDrawn = true;
         f.palette.collapse();
         long t = 1_000_000_000L;
         f.palette.doFrame(t += 16_000_000L);
@@ -121,16 +121,16 @@ public class CommandPaletteBarGlassTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800));
         f.palette.doFrame(t += 16_000_000L);
         assertEquals("shut at the backstop", View.INVISIBLE, f.paletteHost.getVisibility());
-        assertEquals(0f, f.terl.last(), 0f);
+        assertEquals(0f, f.trmx.last(), 0f);
     }
 
     @Test
     public void theBarHoldingNoPaletteKeepsItsOwnGlass() {
         Fixture f = new Fixture();
-        f.terl.holds = false;
+        f.trmx.holds = false;
         f.palette.toggle();
         assertFalse(overBarGlass(f.palette));
-        assertTrue("the bar was never asked", f.terl.asked.isEmpty());
+        assertTrue("the bar was never asked", f.trmx.asked.isEmpty());
     }
 
     private static boolean overBarGlass(TerminalCommandPaletteController palette) {
@@ -138,7 +138,7 @@ public class CommandPaletteBarGlassTest {
     }
 
     /** A bar that holds the palette and morphs instantly, recording what it is asked. */
-    private static final class BarHost implements CommandPaletteTerlHost {
+    private static final class BarHost implements CommandPaletteTrmxHost {
         Rect bar;
         boolean holds = true;
         boolean holdDrawn;
@@ -171,7 +171,7 @@ public class CommandPaletteBarGlassTest {
     private static final class Fixture {
         final FakeCommandPaletteHost host;
         final TerminalCommandPaletteController palette;
-        final BarHost terl = new BarHost();
+        final BarHost trmx = new BarHost();
         final FrameLayout paletteHost;
         final FrameLayout glass;
         final ImageView blur;
@@ -196,8 +196,8 @@ public class CommandPaletteBarGlassTest {
             int[] at = new int[2];
             paletteHost.getLocationOnScreen(at);
             int barTop = at[1] + paletteHost.getHeight() - 300;
-            terl.bar = new Rect(at[0], barTop, at[0] + paletteHost.getWidth(), barTop + 200);
-            palette.setTerlHost(terl);
+            trmx.bar = new Rect(at[0], barTop, at[0] + paletteHost.getWidth(), barTop + 200);
+            palette.setTrmxHost(trmx);
         }
     }
 }

@@ -473,7 +473,7 @@ final class StatusBarWidgets {
     // ---- Trailing status widgets (CPU / RAM / battery / weather) + their anchored detail cards ----
 
     /** Apply widget visibility from preferences, wire taps once, and drive the data controllers. */
-    /** Whether something other than these widgets (the Terl bar's reading slot) keeps the sampler running. */
+    /** Whether something other than these widgets (the Trmx bar's reading slot) keeps the sampler running. */
     @Nullable private java.util.function.BooleanSupplier mStatsKeepAlive;
 
     void setStatsKeepAlive(@Nullable java.util.function.BooleanSupplier keepAlive) {

@@ -14,15 +14,15 @@ public final class TerminalModifiers {
     private final boolean mAlt;
     private final boolean mShift;
     private final boolean mMeta;
-    /** The Terl key, the launcher's leader: no app ever receives it (ADR 0042). */
-    private final boolean mTerl;
+    /** The Trmx key, the launcher's leader: no app ever receives it (ADR 0042). */
+    private final boolean mTrmx;
 
-    private TerminalModifiers(boolean ctrl, boolean alt, boolean shift, boolean meta, boolean terl) {
+    private TerminalModifiers(boolean ctrl, boolean alt, boolean shift, boolean meta, boolean trmx) {
         mCtrl = ctrl;
         mAlt = alt;
         mShift = shift;
         mMeta = meta;
-        mTerl = terl;
+        mTrmx = trmx;
     }
 
     public static TerminalModifiers from(Pointers.Modifiers modifiers) {
@@ -33,7 +33,7 @@ public final class TerminalModifiers {
             modifiers.has(KeyValue.Modifier.ALT),
             modifiers.has(KeyValue.Modifier.SHIFT),
             modifiers.has(KeyValue.Modifier.META),
-            modifiers.has(KeyValue.Modifier.TERL));
+            modifiers.has(KeyValue.Modifier.TRMX));
     }
 
     public boolean isCtrl() {
@@ -52,20 +52,20 @@ public final class TerminalModifiers {
         return mMeta;
     }
 
-    /** Whether the Terl key is down or latched: the next key asks the leader's bindings. */
-    public boolean isTerl() {
-        return mTerl;
+    /** Whether the Trmx key is down or latched: the next key asks the leader's bindings. */
+    public boolean isTrmx() {
+        return mTrmx;
     }
 
     TerminalModifiers withCtrl() {
         if (mCtrl)
             return this;
-        return new TerminalModifiers(true, mAlt, mShift, mMeta, mTerl);
+        return new TerminalModifiers(true, mAlt, mShift, mMeta, mTrmx);
     }
 
-    /** These modifiers without the Terl key: what an unbound Terl key chord sends on. */
-    TerminalModifiers withoutTerl() {
-        if (!mTerl)
+    /** These modifiers without the Trmx key: what an unbound Trmx key chord sends on. */
+    TerminalModifiers withoutTrmx() {
+        if (!mTrmx)
             return this;
         return new TerminalModifiers(mCtrl, mAlt, mShift, mMeta, false);
     }
@@ -73,7 +73,7 @@ public final class TerminalModifiers {
     TerminalModifiers withShift() {
         if (mShift)
             return this;
-        return new TerminalModifiers(mCtrl, mAlt, true, mMeta, mTerl);
+        return new TerminalModifiers(mCtrl, mAlt, true, mMeta, mTrmx);
     }
 
     public int toKeyEventMetaState() {

@@ -5,7 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Where the palette stands when the Terl control bar's search opens it. */
+/** Where the palette stands when the Trmx control bar's search opens it. */
 public class CommandPaletteBarRoomTest {
 
     private static final float NONE = Float.NaN;
@@ -164,8 +164,8 @@ public class CommandPaletteBarRoomTest {
     }
 
     @Test
-    public void underTerlTheSidesAreTheMarginNeverBelowTheDocksAir() {
-        // No Terl Margin: the palette's own inset.
+    public void underTrmxTheSidesAreTheMarginNeverBelowTheDocksAir() {
+        // No Trmx Margin: the palette's own inset.
         assertEquals(INSET, CommandPaletteBarRoom.sideInsetPx(Float.NaN, 400f, 8f, 392f, INSET), 0f);
         // The Margin, past a Dock row standing 8 in.
         assertEquals(24f, CommandPaletteBarRoom.sideInsetPx(24f, 400f, 8f, 392f, INSET), 0f);

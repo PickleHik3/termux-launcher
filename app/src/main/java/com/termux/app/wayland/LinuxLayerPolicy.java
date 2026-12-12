@@ -48,7 +48,7 @@ final class LinuxLayerPolicy {
         boolean motion;
         /** A promotion of this window already failed: it stays on the TextureView. */
         boolean failed;
-        /** A tile of the Terl desktop (its frame rounds it), not a window of the row or full screen. */
+        /** A tile of the Trmx desktop (its frame rounds it), not a window of the row or full screen. */
         boolean tile;
         /** The whole view is inside the window's visible area, unclipped and unscaled (a tile on the current Workspace). */
         boolean onScreen;

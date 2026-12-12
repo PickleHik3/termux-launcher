@@ -130,7 +130,7 @@ public final class SharedFrameDrawable extends Drawable
     /**
      * A surface that holds no stored frame and draws only the wallpaper scene's published frame
      * ({@link LiveSceneFrame}), nothing while none is out. For a sheet that must cover what is
-     * beneath it while the scene runs without a still to blur ({@code TermuxActivity.buildTerlGlass}).
+     * beneath it while the scene runs without a still to blur ({@code TermuxActivity.buildTrmxGlass}).
      * {@link #frame} is not answered here: such a drawable is on a sheet's stack alone, which the
      * stored-frame scans never reach.
      */
@@ -616,7 +616,7 @@ public final class SharedFrameDrawable extends Drawable
      * from a surface whose own origin is {@code (originX, originY)}: the frame is scaled from its
      * stored size up to the rect, then moved so that this surface's local {@code (0, 0)} samples
      * the frame at {@code origin - rect + offset}. The parallax carries the wallpaper left under
-     * the surface, so the sample moves right by the same amount; Terl's stack pan
+     * the surface, so the sample moves right by the same amount; Trmx's stack pan
      * ({@code offsetYPx}) carries it up, so the sample moves down.
      *
      * @param out {@code {scaleX, scaleY, translateX, translateY}}: local = frame * scale + translate

@@ -3,15 +3,15 @@ package com.termux.app.tiling;
 /**
  * The line nothing of a Workspace draws below while the keyboard takes room: the floor every page
  * of the desktop is clipped at, in the desktop view's own coordinates, so it stands still while
- * the pages slide between places (vertically or sideways) and their strips slide between windows.
+ * the pages slide between places (vertically or sideways) and their strips slide between panes.
  * A slide then enters and leaves at the keyboard's or the lifted dock's top, never passing under
  * them (both are glass, and a live glass records what is beneath it). Pure.
  *
  * <p>While the keyboard moves the floor is its top as drawn
- * ({@code controlbar.KeyboardMove#keyboardTopPx} over the held room), the one number the windows'
+ * ({@code controlbar.KeyboardMove#keyboardTopPx} over the held room), the one number the panes'
  * visible bottom follows during the move. At rest with the keyboard up it is the view's own visible
  * bottom: the view already ends above the bar and the keyboard, so at rest the floor cuts nothing a
- * page's own bounds do not, and it can never hide a resting window. With the keyboard down there is
+ * page's own bounds do not, and it can never hide a resting pane. With the keyboard down there is
  * none.
  */
 public final class SlideFloor {

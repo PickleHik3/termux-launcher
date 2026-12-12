@@ -64,14 +64,15 @@ public class PlaceLayoutKeyboardFormTest {
     @Test
     public void aWrittenTypeIsWhatThatOrientationReadsBack() {
         PlaceLayoutStore store = store();
-        store.setKeyboardForm(PlaceOrientation.LANDSCAPE,
+        // The one keyboard's form lives in Home's layout, whichever page it is worn on.
+        store.setPlaceKeyboardForm(PlaceOrientation.LANDSCAPE,
             KeyboardForm.FLOATING);
 
         assertEquals(KeyboardForm.FLOATING,
             store.resolve(PlaceOrientation.LANDSCAPE).keyboardForm);
         // The other orientation is untouched.
         assertEquals(KeyboardForm.DOCKED,
-            store.keyboardForm(PlaceOrientation.PORTRAIT));
+            store.placeKeyboardForm(PlaceOrientation.PORTRAIT));
     }
 
     /** The key the value is under is a contract: a tool and the Layout page must find each other. */
@@ -88,21 +89,21 @@ public class PlaceLayoutKeyboardFormTest {
         PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT);
         int revision = store.revision();
 
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
+        store.setPlaceKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.FLOATING);
 
         assertNotEquals(revision, store.revision());
         assertNotEquals(before, store.resolve(PlaceOrientation.PORTRAIT));
     }
 
-    // ------------------------------------------------------------------ under Terl: one keyboard
+    // ------------------------------------------------------------------ under Trmx: one keyboard
 
     private static final PlaceOrientation P = PlaceOrientation.PORTRAIT;
     /** Every page the keyboard is worn on: Home, a Workspace's terminal, the AI page. */
     private static final PageKind[] PAGES = {PageKind.HOME, PageKind.TERMINAL, PageKind.ASSISTANT};
 
-    private void setTerl(boolean on) {
+    private void setTrmx(boolean on) {
         launcher.getSharedPreferences().edit().putBoolean(com.termux.shared.termux.settings
-            .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, on).commit();
+            .preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, on).commit();
     }
 
     /** The Keyboard card's own path: a plan entered on the page edit mode was opened over. */
@@ -125,13 +126,13 @@ public class PlaceLayoutKeyboardFormTest {
     }
 
     /**
-     * Under Terl the form is the one keyboard's: the card writes it from Home, a Workspace's
+     * Under Trmx the form is the one keyboard's: the card writes it from Home, a Workspace's
      * terminal or the AI page, and every page resolves it, the keyboard room with them. Fails
      * where the card writes the opened page's layout and the wall reads Home's.
      */
     @Test
-    public void underTerlTheCardFromAnyPageWritesTheOneFormEveryPageWears() {
-        setTerl(true);
+    public void underTrmxTheCardFromAnyPageWritesTheOneFormEveryPageWears() {
+        setTrmx(true);
         PlaceLayoutStore store = store();
         for (PageKind opened : PAGES) {
             assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.LIVE,
@@ -144,8 +145,8 @@ public class PlaceLayoutKeyboardFormTest {
 
     /** The Home layout switch moves nothing: the one form is Home's document's either way. */
     @Test
-    public void underTerlTheHomeLayoutSwitchKeepsTheForm() {
-        setTerl(true);
+    public void underTrmxTheHomeLayoutSwitchKeepsTheForm() {
+        setTrmx(true);
         PlaceLayoutStore store = store();
         card(store, PageKind.TERMINAL).setKeyboardForm(KeyboardForm.FLOATING);
         for (boolean on : new boolean[] {true, false, true}) {
@@ -159,8 +160,8 @@ public class PlaceLayoutKeyboardFormTest {
 
     /** The Home layout switch writes no form where Home had none: Docked is never written. */
     @Test
-    public void underTerlTurningTheHomeLayoutOnWritesNoFormKeyWhereHomeHadNone() {
-        setTerl(true);
+    public void underTrmxTurningTheHomeLayoutOnWritesNoFormKeyWhereHomeHadNone() {
+        setTrmx(true);
         PlaceLayoutStore store = store();
         store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
         store.forVariant(LayoutVariant.HOME).setKeyboardForm(PlaceOrientation.LANDSCAPE,
@@ -171,18 +172,16 @@ public class PlaceLayoutKeyboardFormTest {
         assertFalse(prefs.contains("layout.home.portrait.keyboard_form"));
     }
 
-    /** A Split stored before Terl reads as Docked on the card, and Docked is then no change. */
+    /** A Split stored before Trmx reads as Docked on the card, and Docked is then no change. */
     @Test
-    public void underTerlAStoredSplitReadsAsDockedThroughThePlan() {
+    public void underTrmxAStoredSplitReadsAsDockedThroughThePlan() {
         PlaceLayoutStore store = store();
-        store.setPlaceKeyboardForm(P, LayoutVariant.HOME, KeyboardForm.SPLIT);
-        assertEquals(KeyboardForm.SPLIT, card(store, PageKind.HOME).keyboardForm());
-        setTerl(true);
+        store.setPlaceKeyboardForm(P, KeyboardForm.SPLIT);
         com.termux.app.layouteditor.LayoutEditorPlan plan = card(store, PageKind.HOME);
         assertEquals(KeyboardForm.DOCKED, plan.keyboardForm());
         assertEquals(com.termux.app.layouteditor.LayoutEditorPlan.Drop.NONE,
             plan.setKeyboardForm(KeyboardForm.DOCKED));
-        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P, LayoutVariant.HOME));
+        assertEquals(KeyboardForm.SPLIT, store.placeKeyboardForm(P));
     }
 
     /**
@@ -190,8 +189,8 @@ public class PlaceLayoutKeyboardFormTest {
      * into the draft with the rest, so it counts as unsaved and Discard puts it back.
      */
     @Test
-    public void underTerlDiscardFromAWorkspacePutsTheFormBack() {
-        setTerl(true);
+    public void underTrmxDiscardFromAWorkspacePutsTheFormBack() {
+        setTrmx(true);
         PlaceLayoutStore store = store();
         com.termux.app.place.layout.LayoutStore documents = store.layouts();
         documents.beginDraft();
@@ -205,8 +204,8 @@ public class PlaceLayoutKeyboardFormTest {
 
     /** Edit mode's Revert, after the card was used from a Workspace, writes the form back. */
     @Test
-    public void underTerlEditModeRevertFromAWorkspacePutsTheFormBack() {
-        setTerl(true);
+    public void underTrmxEditModeRevertFromAWorkspacePutsTheFormBack() {
+        setTrmx(true);
         PlaceLayoutStore store = store();
         // The card's form as the launcher keys it: through a plan on the page in front.
         com.termux.app.editmode.EditSession.Keyed keyed =
@@ -223,43 +222,13 @@ public class PlaceLayoutKeyboardFormTest {
                 }
             };
         com.termux.app.editmode.EditSession session = com.termux.app.editmode.EditSession.begin(
-            new com.termux.app.look.StoredTerlLookStore(new com.termux.app.look.MemoryLookStore()),
+            new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore()),
             null, null, null, null, keyed);
         session.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.KEYBOARD_FORM,
             KeyboardForm.FLOATING.storageValue());
         assertEveryPageWears("chosen", store, KeyboardForm.FLOATING);
         session.revert();
         assertEveryPageWears("reverted", store, KeyboardForm.DOCKED);
-    }
-
-    /**
-     * Terl off and on again: the one form lives in Home's layout, so Home keeps it with Terl off
-     * while every other layout wears its own again; Terl back on, every page wears it again.
-     */
-    @Test
-    public void switchingTerlOffGivesEachLayoutItsOwnFormBackAndHomeKeepsTheOne() {
-        PlaceLayoutStore store = store();
-        card(store, PageKind.TERMINAL).setKeyboardForm(KeyboardForm.SPLIT);
-        setTerl(true);
-        card(store, PageKind.TERMINAL).setKeyboardForm(KeyboardForm.FLOATING);
-        assertEveryPageWears("Terl on", store, KeyboardForm.FLOATING);
-        setTerl(false);
-        assertEquals(KeyboardForm.FLOATING, store.resolve(P, PageKind.HOME).keyboardForm);
-        assertEquals(KeyboardForm.SPLIT, store.resolve(P, PageKind.TERMINAL).keyboardForm);
-        assertEquals(KeyboardForm.SPLIT, card(store, PageKind.TERMINAL).keyboardForm());
-        setTerl(true);
-        assertEveryPageWears("Terl on again", store, KeyboardForm.FLOATING);
-    }
-
-    @Test
-    public void withTerlOffEachPageKeepsItsOwnForm() {
-        PlaceLayoutStore store = store();
-        card(store, PageKind.TERMINAL).setKeyboardForm(KeyboardForm.FLOATING);
-        assertEquals(KeyboardForm.FLOATING, store.resolve(P, PageKind.TERMINAL).keyboardForm);
-        assertEquals(KeyboardForm.DOCKED, store.resolve(P, PageKind.HOME).keyboardForm);
-        card(store, PageKind.HOME).setKeyboardForm(KeyboardForm.SPLIT);
-        assertEquals(KeyboardForm.SPLIT, store.resolve(P, PageKind.HOME).keyboardForm);
-        assertEquals(KeyboardForm.FLOATING, store.resolve(P, PageKind.TERMINAL).keyboardForm);
     }
 
     /** Clearing a place's arrangement puts the type back with the rest of it. */

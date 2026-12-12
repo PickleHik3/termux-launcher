@@ -250,7 +250,7 @@ Programs can tell whether their pane can be seen and draw less when it cannot. T
 - The report is `CSI ? 999 ; 1 n` (potentially visible) or `CSI ? 999 ; 2 n` (not visible). While the
   mode is on it is sent once each time the answer changes.
 - `CSI ? 2033 $ p` (DECRQM) answers `; 1 $ y` (on) or `; 2 $ y` (off).
-- A pane is not visible when another Home page or Workspace is in front, its Terl column is wholly
+- A pane is not visible when another Home page or Workspace is in front, its Trmx column is wholly
   off screen, Overview is fully open, a Linux window covers the Terminal page, or the launcher is in
   the background or the screen is off. A pane that is partly covered (keyboard, sheet, notice, a
   float) or only unfocused is visible: focus is its own mode, 1004. A pane that becomes visible is

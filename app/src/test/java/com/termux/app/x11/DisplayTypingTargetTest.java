@@ -9,7 +9,7 @@ import com.termux.app.x11.DisplayKeyboardRoute.Target;
 
 import org.junit.Test;
 
-/** The Display is the typing target on the wall's page and on Terl's window alike. */
+/** The Display is the typing target on the wall's page and on Trmx's window alike. */
 public class DisplayTypingTargetTest {
 
     @Test
@@ -28,7 +28,7 @@ public class DisplayTypingTargetTest {
         assertFalse(DisplayTypingTarget.inFront(false, false));
     }
 
-    /** Item 2: with "Use Android keyboard" on, Terl's Display takes the phone's keyboard. */
+    /** Item 2: with "Use Android keyboard" on, Trmx's Display takes the phone's keyboard. */
     @Test
     public void theRouteAimsAtThePhonesKeyboardOverTerlsDisplay() {
         boolean front = DisplayTypingTarget.inFront(false, true);
@@ -38,7 +38,7 @@ public class DisplayTypingTargetTest {
         assertEquals(Target.BUILT_IN, DisplayKeyboardRoute.decide(true, shellFront, true, true));
     }
 
-    /** Items 1 and 5: the in-app keyboard types into the Display over Terl's window. */
+    /** Items 1 and 5: the in-app keyboard types into the Display over Trmx's window. */
     @Test
     public void theTypingClaimGivesTheDisplayOverTerlsDisplayWindow() {
         boolean typing = DisplayTypingTarget.inFront(false, true);

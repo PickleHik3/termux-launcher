@@ -60,7 +60,7 @@ public final class AppDrawerChromeLayout {
         public final boolean collapsed;
         /**
          * The section switch (the category chips) stands above the search bar at the bottom, in
-         * thumb reach (Terl's sheet). Only with {@code searchAtBottom}: with the bar on top the
+         * thumb reach (Trmx's sheet). Only with {@code searchAtBottom}: with the bar on top the
          * switch stays at the top.
          */
         public final boolean switchAtBottom;
@@ -79,16 +79,16 @@ public final class AppDrawerChromeLayout {
         }
 
         /**
-         * Terl's sheet: the keyboard's top in this view's coordinates
+         * Trmx's sheet: the keyboard's top in this view's coordinates
          * ({@link AppDrawerCapsuleLayout#NO_KEYBOARD} when it is down), the switch's own width and
          * whether a query shows (the clear button then stands where the switch was).
          */
         public final int keyboardTopPx;
         public final int switchWidthPx;
         public final boolean queryShown;
-        /** Terl's sheet: the folded pill's content width ({@link AppDrawerCapsuleLayout.Input}). */
+        /** Trmx's sheet: the folded pill's content width ({@link AppDrawerCapsuleLayout.Input}). */
         public final int foldedWidthPx;
-        /** Terl's sheet: the folded pill's magnifier lead ({@link AppDrawerCapsuleLayout.Input}). */
+        /** Trmx's sheet: the folded pill's magnifier lead ({@link AppDrawerCapsuleLayout.Input}). */
         public final int foldedLeadPx;
 
         public Input(float density, int availableWidthPx, boolean switchShown,
@@ -183,18 +183,18 @@ public final class AppDrawerChromeLayout {
         public final int switchBottomMarginPx;
         /**
          * The list ends above the bottom band ({@link #contentBottomPx}) rather than running under
-         * it. No layout sets it now: Terl's capsule floats over its list as the bar at the bottom
+         * it. No layout sets it now: Trmx's capsule floats over its list as the bar at the bottom
          * does, its glass showing the rows, and its end padding ({@link #foldBandPx}) lets the last
          * row rest above it.
          */
         public final boolean listClearsBand;
         /**
          * The list's own margin above the bottom edge while it runs under a bar at the bottom: zero,
-         * or in Terl's sheet the keyboard's top when the keyboard stands over the sheet.
+         * or in Trmx's sheet the keyboard's top when the keyboard stands over the sheet.
          */
         public final int listBottomMarginPx;
         /**
-         * Terl's sheet's one capsule ({@link AppDrawerCapsuleLayout}): the search bar is the
+         * Trmx's sheet's one capsule ({@link AppDrawerCapsuleLayout}): the search bar is the
          * capsule, the switch stands inside it at its right end. Null everywhere else.
          */
         @Nullable public final AppDrawerCapsuleLayout.Result capsule;
@@ -283,7 +283,7 @@ public final class AppDrawerChromeLayout {
             return new Result(side, switchTop, switchHeight, betweenMargins, 0, searchHeight,
                 searchWidth, in.bottomInsetPx, topChrome, band, 0, barLeft, barTop,
                 buttonLeft, buttonTop, searchHeight, 0, band, switchBottom,
-                // Terl's sheet, in every view (the categories and a search's results too, which
+                // Trmx's sheet, in every view (the categories and a search's results too, which
                 // show no switch): review of round 3.
                 in.switchAtBottom);
         }
@@ -298,7 +298,7 @@ public final class AppDrawerChromeLayout {
     }
 
     /**
-     * Terl's sheet: the search bar is the one capsule, laid out by {@link AppDrawerCapsuleLayout}
+     * Trmx's sheet: the search bar is the one capsule, laid out by {@link AppDrawerCapsuleLayout}
      * and answered here in the stack's terms, so the content view applies it on the same paths.
      * As the bar at the bottom, it floats over a list that runs to the sheet's floor, the band
      * its end padding; it folds into the centred pill ({@link #morph}), not the corner button.
@@ -349,7 +349,7 @@ public final class AppDrawerChromeLayout {
     /**
      * The bar at {@code fraction} (0 the full bar, 1 the round button), written into {@code out}.
      * The capsule keeps the edge nearest its corner and narrows toward it, so the glyph rides to
-     * the middle of the circle; the view slides in a straight line to the corner. Terl's capsule
+     * the middle of the circle; the view slides in a straight line to the corner. Trmx's capsule
      * stays where it is and narrows from both ends to its centred folded pill.
      */
     public static void morph(@NonNull Result r, float fraction, @NonNull Morph out) {

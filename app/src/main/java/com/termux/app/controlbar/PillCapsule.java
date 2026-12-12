@@ -27,7 +27,7 @@ import com.termux.app.window.WindowLayers;
 
 /**
  * A row of pills in one glass capsule that floats just above what it is about, styled as the
- * window title bar's buttons (real popup glass, Live in the launcher window's layer host, the solid
+ * pane title bar's buttons (real popup glass, Live in the launcher window's layer host, the solid
  * card where there is no Live picture): a glyph and a short label each. It stands above its anchor
  * (below it where there is no room above) and goes on a tap anywhere else, Back, or once a pill is
  * used. The keyboard handle's hold ({@link KeyboardHandleMenu}) and a Dock window mark's hold use it.
@@ -81,16 +81,15 @@ public final class PillCapsule {
             com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
         int surface = com.google.android.material.color.MaterialColors.getColor(owner,
             com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
-        boolean terl = PopupGlass.terlOn(context);
-        boolean layered = PopupGlassPolicy.hostedInLayer(terl, WindowLayers.layerOf(owner));
-        PopupGlass.Look terlLook = PopupGlass.terlLook(context, surface);
+        boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(owner));
+        PopupGlass.Look trmxLook = PopupGlass.trmxLook(context, surface);
         // A capsule: the slab's corner is half its height whatever the sheets' corner is.
-        PopupGlass.Look look = terlLook == null
+        PopupGlass.Look look = trmxLook == null
             ? new PopupGlass.Look(100, 0, 0, pill / 2f, surface)
-            : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
-                pill / 2f, terlLook.tintRgb);
+            : new PopupGlass.Look(trmxLook.opacityPercent, trmxLook.blurDp, trmxLook.grainPercent,
+                pill / 2f, trmxLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, owner, look,
-            PopupGlassPolicy.kind(terl, layered, look.blurDp));
+            PopupGlassPolicy.kind(layered, look.blurDp));
         // The slab stays inside the host that places it: the layer host (window coordinates) for a
         // layer popup, else the window on the screen (a plain popup places in screen coordinates).
         ViewGroup host = layered

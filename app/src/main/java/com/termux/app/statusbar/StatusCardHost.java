@@ -188,21 +188,19 @@ public final class StatusCardHost {
         mCardWidthPx = maxWidth;
         mCardFocusable = focusable;
         FrameLayout container = new CardFrame(context);
-        // Under Terl the card is the Look's glass: Live in the launcher's window layer, else the
-        // solid Tint card (PopupGlassPolicy). With Terl off, the style's card as always.
-        boolean terl = com.termux.app.launcher.popup.PopupGlass.terlOn(context);
-        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(terl,
+        // The card is the Look's glass: Live in the launcher's window layer, else the solid Tint
+        // card (PopupGlassPolicy); the style's card where the Look has no sheet corners.
+        boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(
             com.termux.app.window.WindowLayers.layerOf(anchor));
-        com.termux.app.launcher.popup.PopupGlass.Look look = terl
-            ? com.termux.app.launcher.popup.PopupGlass.terlLook(context,
+        com.termux.app.launcher.popup.PopupGlass.Look look =
+            com.termux.app.launcher.popup.PopupGlass.trmxLook(context,
                 com.google.android.material.color.MaterialColors.getColor(context,
-                    com.google.android.material.R.attr.colorSurface, 0))
-            : null;
+                    com.google.android.material.R.attr.colorSurface, 0));
         final float radius = look != null ? look.cornerRadiusPx : style.cornerRadiusPx();
         if (look != null) {
             com.termux.app.launcher.popup.PopupGlass glass =
                 new com.termux.app.launcher.popup.PopupGlass(context, anchor, look,
-                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, layered,
+                    com.termux.app.launcher.popup.PopupGlassPolicy.kind(layered,
                         look.blurDp));
             container.addView(glass.root(), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A saved Workspace (#431; spec "Windows and places": sessions retire): one Workspace's windows,
+ * A saved Workspace (#431; spec "Panes and places": sessions retire): one Workspace's panes,
  * layout, tabs, Floats and working directories, kept under a name in
  * {@link SavedWorkspaceStore} and loaded back as a new Workspace. Its form is the stack's own for
  * one Workspace ({@link TilingStack#workspaceToJson}), plus, per Linux window, the catalogue key
  * it was launched from when the launcher knew it, and whether it opens at start.
  *
- * <p>Loading gives every window a new id; the layout state (Scrolling's widths, Dwindle's tree)
- * names windows by id, so it is renumbered with them. Shells start in their directories when the
+ * <p>Loading gives every pane a new id; the layout state (Scrolling's widths, Dwindle's tree)
+ * names panes by id, so it is renumbered with them. Shells start in their directories when the
  * desktop next draws them; Linux apps are for the caller to launch again ({@link Loaded#linux}).
  *
  * <p>Each save has an id of its own, kept through renames; a Workspace saved as it or loaded from
@@ -42,14 +42,14 @@ public final class SavedWorkspace {
     /** A Linux window of a loaded Workspace, waiting for its app to be launched again. */
     public static final class Relaunch {
         /** The new window's id in the stack it was loaded into. */
-        public final long windowId;
-        /** Its app id (the window's class); empty when it was never learnt. */
+        public final long paneId;
+        /** Its app id (the pane's class); empty when it was never learnt. */
         @NonNull public final String appId;
         /** The catalogue key it was launched from, or null when the launcher did not know it. */
         @Nullable public final String key;
 
-        Relaunch(long windowId, @Nullable String appId, @Nullable String key) {
-            this.windowId = windowId;
+        Relaunch(long paneId, @Nullable String appId, @Nullable String key) {
+            this.paneId = paneId;
             this.appId = appId == null ? "" : appId;
             this.key = key;
         }
@@ -59,7 +59,7 @@ public final class SavedWorkspace {
     public static final class Loaded {
         /** The new Workspace's number. */
         public final int number;
-        /** Each saved window id to its new one, tiles before Floats. */
+        /** Each saved pane id to its new one, tiles before Floats. */
         @NonNull public final Map<Long, Long> ids;
         /** The Linux windows to launch again, in order. */
         @NonNull public final List<Relaunch> linux;
@@ -90,7 +90,7 @@ public final class SavedWorkspace {
     }
 
     /**
-     * Workspace {@code number} of {@code stack} as it stands, with {@code launchKeys} (window id to
+     * Workspace {@code number} of {@code stack} as it stands, with {@code launchKeys} (pane id to
      * catalogue key) kept for its Linux windows. The caller writes the layout state and the
      * shells' directories into the stack first. Null for no such Workspace or an empty one.
      */
@@ -105,9 +105,9 @@ public final class SavedWorkspace {
         TilingWorkspace preview = previewOf(json);
         if (preview == null) return null;
         Map<Long, String> keys = new HashMap<>();
-        for (TilingWindow window : workspace.windows()) {
-            String key = launchKeys.get(window.id());
-            if (window.kind() == WindowKind.LINUX_APP && key != null && !key.isEmpty()) keys.put(window.id(), key);
+        for (TilingPane pane : workspace.panes()) {
+            String key = launchKeys.get(pane.id());
+            if (pane.kind() == PaneKind.LINUX_APP && key != null && !key.isEmpty()) keys.put(pane.id(), key);
         }
         return new SavedWorkspace(new JSONObject(), json, keys, java.util.UUID.randomUUID().toString(), false,
             preview);
@@ -129,9 +129,9 @@ public final class SavedWorkspace {
         return on == openAtStart ? this : new SavedWorkspace(document, workspace, new HashMap<>(keys), id, on, preview);
     }
 
-    /** How many windows it holds. */
-    public int windowCount() {
-        return preview.windows().size();
+    /** How many panes it holds. */
+    public int paneCount() {
+        return preview.panes().size();
     }
 
     /** The text it is kept as. */
@@ -153,7 +153,7 @@ public final class SavedWorkspace {
         }
     }
 
-    /** {@link #encode}'s text read back, or null for anything that holds no window it can read. */
+    /** {@link #encode}'s text read back, or null for anything that holds no pane it can read. */
     @Nullable
     public static SavedWorkspace decode(@Nullable String text) {
         if (text == null || text.isEmpty()) return null;
@@ -172,7 +172,7 @@ public final class SavedWorkspace {
                 try {
                     if (!key.isEmpty()) keys.put(Long.parseLong(name), key);
                 } catch (NumberFormatException e) {
-                    // Not a window id: left out.
+                    // Not a pane id: left out.
                 }
             }
             String id = json.optString("id", "");
@@ -185,13 +185,13 @@ public final class SavedWorkspace {
 
     /**
      * Adds it to {@code stack} as a new Workspace before the waiting one, named {@code name} (null
-     * keeps the name it was saved with); the place in front stays. A Display window is left out
-     * when {@code stack} already has one, as there is one; an Assistant window always is. Null when nothing
+     * keeps the name it was saved with); the place in front stays. A Display pane is left out
+     * when {@code stack} already has one, as there is one; an Assistant pane always is. Null when nothing
      * was added.
      */
     @Nullable
     public Loaded loadInto(@NonNull TilingStack stack, @Nullable String name) {
-        boolean hasDisplay = stack.firstOfKind(WindowKind.DISPLAY) != null;
+        boolean hasDisplay = stack.firstOfKind(PaneKind.DISPLAY) != null;
         Map<Long, Long> added;
         try {
             added = stack.addWorkspace(new JSONObject(workspace.toString()));
@@ -202,13 +202,13 @@ public final class SavedWorkspace {
         Map<Long, Long> ids = new java.util.LinkedHashMap<>(added);
         for (Iterator<Map.Entry<Long, Long>> it = ids.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Long, Long> entry = it.next();
-            TilingWindow window = stack.window(entry.getValue());
-            if (window == null) continue;
-            // The Assistant is the AI page now, no window (ADR 0043): a saved one is left out.
-            boolean taken = (window.kind() == WindowKind.DISPLAY && hasDisplay)
-                || window.kind() == WindowKind.ASSISTANT;
+            TilingPane pane = stack.pane(entry.getValue());
+            if (pane == null) continue;
+            // The Assistant is the AI page now, no pane (ADR 0043): a saved one is left out.
+            boolean taken = (pane.kind() == PaneKind.DISPLAY && hasDisplay)
+                || pane.kind() == PaneKind.ASSISTANT;
             if (!taken) continue;
-            stack.close(window.id());
+            stack.close(pane.id());
             it.remove();
         }
         if (ids.isEmpty()) return null;
@@ -221,9 +221,9 @@ public final class SavedWorkspace {
         stack.setLayoutState(number, renumber(loaded == null ? null : loaded.layoutState(), ids));
         List<Relaunch> linux = new ArrayList<>();
         for (Map.Entry<Long, Long> entry : ids.entrySet()) {
-            TilingWindow window = stack.window(entry.getValue());
-            if (window != null && window.kind() == WindowKind.LINUX_APP) {
-                linux.add(new Relaunch(window.id(), window.appId(), keys.get(entry.getKey())));
+            TilingPane pane = stack.pane(entry.getValue());
+            if (pane != null && pane.kind() == PaneKind.LINUX_APP) {
+                linux.add(new Relaunch(pane.id(), pane.appId(), keys.get(entry.getKey())));
             }
         }
         return new Loaded(number, ids, linux);
@@ -255,8 +255,8 @@ public final class SavedWorkspace {
     }
 
     /**
-     * {@code state} (a Scrolling or a Dwindle layout state) with each window id put through
-     * {@code ids}; an id it does not name becomes {@link TilingStack#NO_WINDOW}, which the layout
+     * {@code state} (a Scrolling or a Dwindle layout state) with each pane id put through
+     * {@code ids}; an id it does not name becomes {@link TilingStack#NO_PANE}, which the layout
      * then drops. Null for no state or one of neither form.
      */
     @Nullable
@@ -269,13 +269,13 @@ public final class SavedWorkspace {
                 if (root != null) renumberNode(root, ids, 0);
                 return json.toString();
             }
-            JSONArray bays = json.optJSONArray("bays");
-            if (bays != null) {
-                for (int i = 0; i < bays.length(); i++) {
-                    JSONObject bay = bays.optJSONObject(i);
-                    if (bay == null) continue;
-                    renumberBay(bay, ids, 0);
-                    renumberArray(bay.optJSONArray("seen"), ids);
+            JSONArray windows = json.optJSONArray("bays"); // the stored key keeps the old word
+            if (windows != null) {
+                for (int i = 0; i < windows.length(); i++) {
+                    JSONObject window = windows.optJSONObject(i);
+                    if (window == null) continue;
+                    renumberWindow(window, ids, 0);
+                    renumberArray(window.optJSONArray("seen"), ids);
                 }
                 return json.toString();
             }
@@ -294,10 +294,10 @@ public final class SavedWorkspace {
     private static void renumberNode(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
             throws JSONException {
         if (depth > MAX_NODE_DEPTH) return;
-        JSONArray windows = node.optJSONArray("windows");
-        if (windows != null) {
-            renumberArray(windows, ids);
-            if (node.has("shown")) node.put("shown", renumbered(node.optLong("shown", TilingStack.NO_WINDOW), ids));
+        JSONArray panes = node.optJSONArray("windows");
+        if (panes != null) {
+            renumberArray(panes, ids);
+            if (node.has("shown")) node.put("shown", renumbered(node.optLong("shown", TilingStack.NO_PANE), ids));
             return;
         }
         JSONObject first = node.optJSONObject("first");
@@ -306,29 +306,29 @@ public final class SavedWorkspace {
         if (second != null) renumberNode(second, ids, depth + 1);
     }
 
-    /** A bay's tree ({@link Bays#encode}): each leaf's window renumbered. */
-    private static void renumberBay(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
+    /** A window's tree ({@link Windows#encode}): each leaf's pane renumbered. */
+    private static void renumberWindow(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
             throws JSONException {
         if (depth > MAX_NODE_DEPTH) return;
         if (node.has("w")) {
-            node.put("w", renumbered(node.optLong("w", TilingStack.NO_WINDOW), ids));
+            node.put("w", renumbered(node.optLong("w", TilingStack.NO_PANE), ids));
             return;
         }
         JSONObject a = node.optJSONObject("a");
         JSONObject b = node.optJSONObject("b");
-        if (a != null) renumberBay(a, ids, depth + 1);
-        if (b != null) renumberBay(b, ids, depth + 1);
+        if (a != null) renumberWindow(a, ids, depth + 1);
+        if (b != null) renumberWindow(b, ids, depth + 1);
     }
 
-    private static void renumberArray(@Nullable JSONArray windows, @NonNull Map<Long, Long> ids)
+    private static void renumberArray(@Nullable JSONArray panes, @NonNull Map<Long, Long> ids)
             throws JSONException {
-        for (int i = 0; windows != null && i < windows.length(); i++) {
-            windows.put(i, renumbered(windows.optLong(i, TilingStack.NO_WINDOW), ids));
+        for (int i = 0; panes != null && i < panes.length(); i++) {
+            panes.put(i, renumbered(panes.optLong(i, TilingStack.NO_PANE), ids));
         }
     }
 
     private static long renumbered(long id, @NonNull Map<Long, Long> ids) {
         Long to = ids.get(id);
-        return to == null ? TilingStack.NO_WINDOW : to;
+        return to == null ? TilingStack.NO_PANE : to;
     }
 }

@@ -480,30 +480,19 @@ public final class MaterialTerminalColorScheme {
      * {@link #createPaletteSet(Context, TerminalContrastLevel)} with the active palette built on
      * the last ground {@link #rememberGround} recorded, wearing the ink recorded with it: that
      * ground was the band's worst end for that ink, and judging the ink again there would hand
-     * the files the other polarity than the terminal wears.
+     * the files the other polarity than the terminal wears. In the dark theme of {@code context}
+     * the panes wear pale ink whatever ink was recorded ({@link TerminalSurfacePolicy#trmxWindowInk}),
+     * as the activity's own build does: the day/night flip's export built on the ink the light
+     * theme had recorded would push near-black text into every shell of the dark theme's windows.
      */
     @NonNull
     public static PaletteSet createPaletteSetOnLastGround(@NonNull Context context,
                                                           @NonNull TerminalContrastLevel level) {
-        return createPaletteSetOnLastGround(context, level, false);
-    }
-
-    /**
-     * {@link #createPaletteSetOnLastGround(Context, TerminalContrastLevel)} under Terl
-     * ({@code terl}): in the dark theme of {@code context} Terl's windows wear pale ink whatever
-     * ink was recorded ({@link TerminalSurfacePolicy#terlWindowInk}), as the activity's own build
-     * does. Round 6 (emulator, 50): the day/night flip's export built on the ink the light theme
-     * had recorded and pushed near-black text into every shell of the dark theme's windows.
-     */
-    @NonNull
-    public static PaletteSet createPaletteSetOnLastGround(@NonNull Context context,
-                                                          @NonNull TerminalContrastLevel level,
-                                                          boolean terl) {
         LastGround last = lastGround(context);
         boolean night = (context.getResources().getConfiguration().uiMode
             & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        ChromeInk.Polarity ink = TerminalSurfacePolicy.terlWindowInk(terl, night, last.polarity);
+        ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(night, last.polarity);
         return createPaletteSet(context, level,
             create(context, level, last.ground, ink, ink != null));
     }

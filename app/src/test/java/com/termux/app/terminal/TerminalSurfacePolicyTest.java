@@ -180,14 +180,13 @@ public class TerminalSurfacePolicyTest {
         assertEquals(0, TerminalSurfacePolicy.switchGapTint(0x00FFFFFF) >>> 24);
     }
 
-    /** Round 5: Terl's windows in the dark theme are pale ink on dark, whatever the wallpaper voted. */
+    /** Round 5: Trmx's windows in the dark theme are pale ink on dark, whatever the wallpaper voted. */
     @Test
     public void terlsDarkThemeWindowsTakePaleInk() {
         com.termux.app.chrome.ChromeInk.Polarity dark = com.termux.app.chrome.ChromeInk.Polarity.DARK_INK;
         assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
-            TerminalSurfacePolicy.terlWindowInk(true, true, dark));
-        assertSame("the light theme keeps the vote", dark, TerminalSurfacePolicy.terlWindowInk(true, false, dark));
-        assertSame("off Terl the vote stands", dark, TerminalSurfacePolicy.terlWindowInk(false, true, dark));
-        assertNull(TerminalSurfacePolicy.terlWindowInk(false, false, null));
+            TerminalSurfacePolicy.trmxWindowInk(true, dark));
+        assertSame("the light theme keeps the vote", dark, TerminalSurfacePolicy.trmxWindowInk(false, dark));
+        assertNull(TerminalSurfacePolicy.trmxWindowInk(false, null));
     }
 }

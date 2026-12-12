@@ -12,7 +12,7 @@ import java.util.Set;
  * Which panes are asking for the user, and why. One method sets it ({@link #set}); every cause
  * that means "look at this pane" goes through it: the terminal bell (which OSC 9, OSC 777, OSC 99
  * and {@code launcherctl notify} all ring), an agent reporting {@code blocked}, a progress
- * report in the error state, and (Terl's windows) a command gone quiet on a question. A pane is
+ * report in the error state, and (Trmx's windows) a command gone quiet on a question. A pane is
  * asking while any cause holds.
  *
  * <p>A pane can also be finished ({@link #setFinished}): its program reported done or its command
@@ -28,7 +28,7 @@ public final class PaneAttention {
         BELL, BLOCKED, PROGRESS_ERROR,
         /** A Linux app asked for the user: an activation request it may not make, or X11 urgency. */
         URGENT,
-        /** A command went quiet with a question on screen while unseen (Terl's windows, #488). */
+        /** A command went quiet with a question on screen while unseen (Trmx's panes, #488). */
         QUESTION;
 
         int bit() { return 1 << ordinal(); }

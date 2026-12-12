@@ -20,8 +20,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
@@ -82,11 +82,11 @@ public class EditModeControllerTest {
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
-        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         controller = new EditModeController(new EditModeController.Host() {
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @NonNull @Override public TrmxLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
             @Override public boolean isKeyboardShown() { return false; }
             @Override public boolean showKeyboard() { return false; }

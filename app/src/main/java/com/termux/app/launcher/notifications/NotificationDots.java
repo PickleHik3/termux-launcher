@@ -9,9 +9,9 @@ import androidx.annotation.Nullable;
 import java.util.Set;
 
 /**
- * Terl's notification dot: one rule for whether an app's icon carries it, and one place that draws
+ * Trmx's notification dot: one rule for whether an app's icon carries it, and one place that draws
  * it on an icon's corner, so Home, the control bar, the drawer and search read alike. A dot never
- * carries a count under Terl, whatever v1's badge style says.
+ * carries a count under Trmx, whatever v1's badge style says.
  */
 public final class NotificationDots {
 
@@ -22,12 +22,6 @@ public final class NotificationDots {
     public static boolean shows(boolean dotsOn, @Nullable String packageName,
                                 @NonNull Set<String> activePackages) {
         return dotsOn && packageName != null && activePackages.contains(packageName);
-    }
-
-    /** The badge style in force: Terl has dots only, v1 keeps the style the user chose. */
-    @NonNull
-    public static NotificationBadgeStyle styleFor(boolean terl, @NonNull NotificationBadgeStyle chosen) {
-        return terl ? NotificationBadgeStyle.DOT : chosen;
     }
 
     /** Dot radius for an icon of {@code iconSizePx}, never under 3.5dp. */

@@ -52,7 +52,7 @@ On the Display place, next and previous window step through the apps open on the
 | `Ctrl+Alt+P` / `Ctrl+Alt+N` | **Previous Workspace** / **Next Workspace** | same |
 | `Ctrl+Alt+Shift+S` | **Overview** | same |
 
-With **Terl desktop** on, the window, pane and Workspace actions have chords of their own on the
+The window, pane and Workspace actions have chords of their own on the
 leader key; the [command palette's list](Command_Palette_And_Actions.md) shows each one.
 
 ## Terminal and app

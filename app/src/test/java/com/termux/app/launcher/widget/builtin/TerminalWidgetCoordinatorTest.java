@@ -134,7 +134,7 @@ public class TerminalWidgetCoordinatorTest {
         assertNull(panes.windowOf(shell));
     }
 
-    /** A tiling desktop window's shell (#418) is hosted the same way but no widget's to end. */
+    /** A tiling desktop pane's shell (#418) is hosted the same way but no widget's to end. */
     @Test public void aTilingWindowsShellOutlivesHomesReconcile() {
         TerminalSession shell = shell();
         int hostedId = com.termux.app.tiling.TilingHostedIds.hostedId(1);

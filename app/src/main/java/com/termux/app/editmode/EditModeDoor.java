@@ -7,13 +7,12 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.things.ThingIds;
 
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The doors into edit mode from outside the launcher's screen: Settings search
  * ({@code EditModeSearch}), whose hit on a look opens edit mode on that look's card (spec "Edit
  * mode and Settings"), through the Intent {@code SettingsEditorDoors.editModeIntent} builds.
- * Offered only while the Terl desktop is switched on.
+ * Offered only while the Trmx desktop is switched on.
  */
 public final class EditModeDoor {
 
@@ -24,7 +23,7 @@ public final class EditModeDoor {
     /** Opens edit mode with no card raised. */
     public static final String AT_REST = "rest";
     /**
-     * The Workspace card's door (#451, the Windows card until #482): the window menu's Appearance.
+     * The Workspace card's door (#451, the Windows card until #482): the pane menu's Appearance.
      * It names
      * {@link EditModeController.Card#WINDOWS}, so edit mode opens on that card.
      */
@@ -32,10 +31,9 @@ public final class EditModeDoor {
     /** Search hits that open edit mode carry this in place of a Settings page's class. */
     static final String SCREEN_PREFIX = "editmode:";
 
-    /** Whether edit mode's doors are offered: the Terl desktop is switched on. */
+    /** Whether edit mode's doors are offered: always, on the Trmx desktop. */
     public static boolean offered(@NonNull Context context) {
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
-        return preferences != null && preferences.isTerlDesktopEnabled();
+        return true;
     }
 
     /** The page a search hit carries to open edit mode on {@code extra}'s card (or at rest). */

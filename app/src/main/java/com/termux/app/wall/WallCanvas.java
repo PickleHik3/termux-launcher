@@ -29,7 +29,7 @@ public final class WallCanvas {
      */
     public static final float STANDARD_REACH_LEFT = 0.25f;
     /**
-     * The standard reach below the home view, in screens: under Terl the Workspaces stand below
+     * The standard reach below the home view, in screens: under Trmx the Workspaces stand below
      * Home and the picture drifts down into it as the stack moves ({@link #stackPanPx}). Home
      * anchors at the home view, so nothing is kept above it. Every framing keeps it; a stored
      * framing without it is re-fitted on load ({@link #refitVerticalReachInto}).
@@ -229,7 +229,7 @@ public final class WallCanvas {
     }
 
     /**
-     * {@link #frameExtentsInto(Layout, boolean, int[])}, and while {@code stacked} (Terl's
+     * {@link #frameExtentsInto(Layout, boolean, int[])}, and while {@code stacked} (Trmx's
      * Workspaces below Home) the reach below too, which the stack's pan runs down into
      * ({@link #stackPanPx}). The reach above is never panned to: Home rests on the home view, the
      * top of the stack's travel, so the frame does not hold it.
@@ -397,8 +397,8 @@ public final class WallCanvas {
     }
 
     /**
-     * The wallpaper's downward pan for the stack's position under Terl: the stack's top
-     * ({@code firstLevel}: Home, level 0, or Workspace 1 where Terl has no Home) rests on the home
+     * The wallpaper's downward pan for the stack's position under Trmx: the stack's top
+     * ({@code firstLevel}: Home, level 0, or Workspace 1 where Trmx has no Home) rests on the home
      * view, the last Workspace with windows ({@code lastLevel}) at the end of the reach below, and
      * the Workspaces between spread it evenly; the empty Workspace waiting below the last is out
      * of reach (the picture holds). The one mapping a drag and a settle both read, since both
@@ -412,7 +412,7 @@ public final class WallCanvas {
     }
 
     /**
-     * The wallpaper's sideways pan with Terl's Workspaces beside Home ({@code StackAxis#BESIDE}):
+     * The wallpaper's sideways pan with Trmx's Workspaces beside Home ({@code StackAxis#BESIDE}):
      * one row of Home's {@code rowCount} pages, then one stop per Workspace with windows up to
      * {@code lastLevel}, panned by the one rule ({@link #panPx}): the stops right of Home page 1
      * share the reach to the right (ADR 0047), so no reach is added and no memory either.

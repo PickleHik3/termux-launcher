@@ -156,6 +156,8 @@ public final class DockLayoutText {
     private static final String SHOW_RIGHT = "right";
     /** Home's top row, a line of its own: {@code bar.home.top = clock*2 battery}. */
     private static final String TOP = ".top";
+    /** The action of the Switch text size button, which a saved Text size item becomes. */
+    public static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
     private static final String EVERY_PAGE = "every page";
     private static final String PART_SEPARATOR = ",";
     private static final String UP_PREFIX = "up:";
@@ -852,7 +854,10 @@ public final class DockLayoutText {
                     continue;
                 }
                 DockItem item = readItem(key, names[t], at, width, heights[t]);
-                if (item == null) {
+                if (item == null && mLeftOut) {
+                    mLeftOut = false;
+                    at += width;
+                } else if (item == null) {
                     ok = false;
                 } else {
                     if (line > 0) item = item.withLine(line);
@@ -917,6 +922,34 @@ public final class DockLayoutText {
             return true;
         }
 
+        /** The Docks whose Text size item became the button, and whether the last item read was left out. */
+        private final java.util.Set<String> mTextSizeTaken = new java.util.HashSet<>();
+        private boolean mLeftOut;
+
+        /** The Dock a line's key belongs to: {@code bar.home.} of {@code bar.home.row.1}. */
+        @NonNull
+        private static String dockOf(@NonNull String key) {
+            int second = key.indexOf('.', key.indexOf('.') + 1);
+            return second < 0 ? key : key.substring(0, second + 1);
+        }
+
+        /** Whether a line of {@code dock} names the Switch text size button itself. */
+        private boolean holdsTextSizeButton(@NonNull String dock) {
+            String shortName = ACTION_TO_SHORT.get(TEXT_SIZE_ACTION);
+            for (Map.Entry<String, String> line : mLines.entrySet()) {
+                if (!line.getKey().startsWith(dock) || line.getValue() == null) continue;
+                for (String token : line.getValue().trim().split("\\s+")) {
+                    int mark = token.indexOf(WIDTH_MARK);
+                    String name = (mark < 0 ? token : token.substring(0, mark)).toLowerCase(Locale.ROOT);
+                    if (name.equals(TEXT_SIZE_ACTION) || name.equals(ACTION_PREFIX + TEXT_SIZE_ACTION)
+                        || name.equals(shortName)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         @Nullable
         private DockItem readItem(@NonNull String key, @NonNull String name, int at, int width, int height) {
             if (name.isEmpty() || name.indexOf(WIDTH_MARK) >= 0) {
@@ -925,6 +958,17 @@ public final class DockLayoutText {
             }
             String lower = name.toLowerCase(Locale.ROOT);
             DockBlock block = DockBlock.ofId(lower);
+            // The Text size item is retired: a saved one is the Switch text size button, which does the same.
+            if (block == DockBlock.TEXT_SIZE) {
+                // The Dock has one of each button: where the button already stands in this Dock,
+                // or an earlier Text size item became it, this one only leaves its room.
+                String dock = dockOf(key);
+                if (holdsTextSizeButton(dock) || !mTextSizeTaken.add(dock)) {
+                    mLeftOut = true;
+                    return null;
+                }
+                return DockItem.button(DockButton.of(DockAct.action(TEXT_SIZE_ACTION)), at, width).withHeight(height);
+            }
             if (block != null) return DockItem.block(block, at, width).withHeight(height);
             DockButton button = mDefined.get(lower);
             if (button == null) button = resolve(key, name, lower);

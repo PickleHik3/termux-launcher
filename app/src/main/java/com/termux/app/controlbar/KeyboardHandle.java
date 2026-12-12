@@ -93,7 +93,7 @@ public final class KeyboardHandle {
     /** How fast a shorter swipe is flicked to count, in dp per second. */
     public static final float FLING_DP_PER_SEC = 500f;
 
-    /** The handle's bar, as the window pill's at rest, in dp. */
+    /** The handle's bar, as the pane pill's at rest, in dp. */
     public static final float BAR_WIDTH_DP = 44f;
     public static final float BAR_HEIGHT_DP = 5f;
     /** How wide a touch around the bar belongs to the handle, in dp. */

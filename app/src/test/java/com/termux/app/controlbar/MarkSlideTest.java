@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** A tap on a mark goes to its window; sliding along the marks changes window (#424). */
+/** A tap on a mark goes to its pane; sliding along the marks changes pane (#424). */
 public class MarkSlideTest {
 
     /** Cells at 0-32, 34-66, 68-100, 102-134. */
@@ -59,15 +59,15 @@ public class MarkSlideTest {
         assertEquals(MarkStrip.NONE, slide.up());
     }
 
-    /** Developer decision, pong round 4: a sideways swipe on the row goes one window along. */
+    /** Developer decision, pong round 4: a sideways swipe on the row goes one pane along. */
     @Test
-    public void aSwipeStepsOneWindowFromTheLitOnePassingOverMinimisedOnes() {
+    public void aSwipeStepsOnePaneFromTheLitOnePassingOverMinimisedOnes() {
         java.util.List<ControlBarRows.Mark> marks = ControlBarRows.of(ControlBarFront.workspace(1,
-            com.termux.app.tiling.WindowKind.SHELL, java.util.Arrays.asList(
-                new ControlBarFront.Window(1, com.termux.app.tiling.WindowKind.SHELL),
-                new ControlBarFront.Window(2, com.termux.app.tiling.WindowKind.SHELL),
-                new ControlBarFront.Window(3, com.termux.app.tiling.WindowKind.SHELL, null, true),
-                new ControlBarFront.Window(4, com.termux.app.tiling.WindowKind.SHELL)), 2)).marks;
+            com.termux.app.tiling.PaneKind.SHELL, java.util.Arrays.asList(
+                new ControlBarFront.Pane(1, com.termux.app.tiling.PaneKind.SHELL),
+                new ControlBarFront.Pane(2, com.termux.app.tiling.PaneKind.SHELL),
+                new ControlBarFront.Pane(3, com.termux.app.tiling.PaneKind.SHELL, null, true),
+                new ControlBarFront.Pane(4, com.termux.app.tiling.PaneKind.SHELL)), 2)).marks;
         assertEquals(3, MarkSlide.step(marks, 1));
         assertEquals(0, MarkSlide.step(marks, -1));
         assertEquals("the row's end", MarkStrip.NONE, MarkSlide.step(marks.subList(0, 2), 1));

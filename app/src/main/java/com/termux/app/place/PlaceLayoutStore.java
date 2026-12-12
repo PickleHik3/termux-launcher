@@ -600,7 +600,7 @@ public final class PlaceLayoutStore {
     /**
      * {@code target}'s arrangement and design set to {@code worn}'s: every arrangement key but the
      * widget grid's (Home's whichever layout asks) and the linked sizes (read from the normal
-     * layout), and the Dock design with its toggles. Under Terl Home's keyboard form is the one
+     * layout), and the Dock design with its toggles. Under Trmx Home's keyboard form is the one
      * keyboard's ({@link #placeKeyboardForm}), not part of the arrangement: copying into Home
      * leaves it as it was, stored or absent.
      */
@@ -612,7 +612,7 @@ public final class PlaceLayoutStore {
             source.variantKey(orientation, KEY_DOCK_HEIGHT);
         Map<String, ?> all = mStore.getAll();
         SharedPreferences.Editor editor = mStore.edit();
-        boolean keepForm = target == LayoutVariant.HOME && mPreferences.isTerlDesktopEnabled();
+        boolean keepForm = target == LayoutVariant.HOME;
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (String key : ARRANGEMENT_KEYS) {
                 if (isGridKey(key)) continue;
@@ -872,8 +872,8 @@ public final class PlaceLayoutStore {
      * are linked ({@link #LINKED_KEYS}), so they are no difference.
      */
     private boolean keyboardFormsDiffer(@NonNull LayoutVariant a, @NonNull LayoutVariant b) {
-        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): under Terl
-        // every layout wears Home's, which would hide the difference the migration keeps.
+        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): every
+        // layout wears Home's, which would hide the difference the migration keeps.
         PlaceLayoutStore first = forVariant(a);
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
@@ -1069,34 +1069,22 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * The keyboard form {@code own} wears: under Terl the one keyboard's, which lives in Home's
-     * layout document ({@link LayoutVariant#HOME}, the same document whichever layout a page
-     * wears, {@code KeyboardCardRules}); else {@code own}'s.
+     * The keyboard form every layout wears: the one keyboard's, which lives in Home's layout
+     * document ({@link LayoutVariant#HOME}, the same document whichever layout a page wears,
+     * {@code KeyboardCardRules}).
      * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
      * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
-     * rides the editor's draft like any other: Discard and Undo put it back. The stored per-layout
-     * values stay as they were and are what Terl off wears again; Home's is the shared one.
+     * rides the editor's draft like any other: Discard and Undo put it back.
      */
     @NonNull
-    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation,
-                                          @NonNull LayoutVariant own) {
-        return forVariant(formVariant(own)).keyboardForm(orientation);
+    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation) {
+        return forVariant(LayoutVariant.HOME).keyboardForm(orientation);
     }
 
     /** Writes the form where {@link #placeKeyboardForm} reads it. */
     public void setPlaceKeyboardForm(@NonNull PlaceOrientation orientation,
-                                     @NonNull LayoutVariant own, @NonNull KeyboardForm form) {
-        forVariant(formVariant(own)).setKeyboardForm(orientation, form);
-    }
-
-    /** Whether the Terl desktop is on, for what the keyboard form shows under it. */
-    public boolean isTerlDesktop() {
-        return mPreferences.isTerlDesktopEnabled();
-    }
-
-    @NonNull
-    private LayoutVariant formVariant(@NonNull LayoutVariant own) {
-        return mPreferences.isTerlDesktopEnabled() ? LayoutVariant.HOME : own;
+                                     @NonNull KeyboardForm form) {
+        forVariant(LayoutVariant.HOME).setKeyboardForm(orientation, form);
     }
 
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */
@@ -1122,9 +1110,8 @@ public final class PlaceLayoutStore {
         }
         return new PlaceLayout(slots,
             keyboardMode(orientation),
-            // Terl wears the stored form too, except Split, which it shows as Docked.
-            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation, activeVariant()),
-                mPreferences.isTerlDesktopEnabled()),
+            // The stored form is worn too, except Split, which is shown as Docked.
+            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation)),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),

@@ -10,7 +10,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.terminal.WindowStateMark;
-import com.termux.app.tiling.WindowMarkLook;
+import com.termux.app.tiling.PaneMarkLook;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -230,13 +230,13 @@ final class WorkspaceCapsuleDrawer {
         if (!ellipsis.isEmpty()) drawLabel(canvas, text, ELLIPSIS, ellipsis, idle);
         if (mMoreLabel != null) {
             drawLabel(canvas, text, mMoreLabel, mMore, idle);
-            if (WindowMarkLook.draws(mMoreState)) drawMark(canvas, mMore, mMoreState);
+            if (PaneMarkLook.draws(mMoreState)) drawMark(canvas, mMore, mMoreState);
         }
         for (int i = 0; i < cells.size(); i++) {
             RectF cell = cells.get(i);
             drawLabel(canvas, text, mLabels.get(i), cell, idle);
             WindowStateMark state = mStates.get(i);
-            if (WindowMarkLook.draws(state)) drawMark(canvas, cell, state);
+            if (PaneMarkLook.draws(state)) drawMark(canvas, cell, state);
         }
     }
 

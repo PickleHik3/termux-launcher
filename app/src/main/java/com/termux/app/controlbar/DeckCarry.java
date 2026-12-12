@@ -46,7 +46,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Terl's App deck as the dock: an app carried onto it from Home or the drawer is pinned where it
+ * Trmx's App deck as the dock: an app carried onto it from Home or the drawer is pinned where it
  * was let go, and a pinned app held and moved is lifted off it ({@link IconCarry}, as v1's dock row
  * lifts one). Back onto the deck it moves along the pins; onto Home it moves there and leaves the
  * deck; onto Remove, or let go where nothing takes it, it leaves the deck with an Undo; onto

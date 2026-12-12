@@ -44,7 +44,7 @@
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- A filter beside the field (Terl's Changed); gone unless the screen sets one. -->
+    <!-- A filter beside the field (Trmx's Changed); gone unless the screen sets one. -->
     <com.google.android.material.chip.Chip
         android:id="@+id/settings_search_chip"
         style="@style/Widget.Material3.Chip.Assist"

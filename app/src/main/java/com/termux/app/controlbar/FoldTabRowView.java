@@ -26,7 +26,7 @@ final class FoldTabRowView extends FrameLayout {
 
     /** What a pill asks. */
     interface Listener {
-        void onTab(long windowId);
+        void onTab(long paneId);
 
         void onMore();
     }
@@ -79,7 +79,7 @@ final class FoldTabRowView extends FrameLayout {
     @NonNull private final Runnable mRebuild = this::rebuild;
 
     FoldTabRowView(@NonNull Context context, @NonNull BarDrawKit kit,
-                   @NonNull java.util.Map<com.termux.app.tiling.WindowKind, Drawable> kindIcons,
+                   @NonNull java.util.Map<com.termux.app.tiling.PaneKind, Drawable> kindIcons,
                    @NonNull ToolDrawer tools, @NonNull Listener listener, @NonNull Runnable pillsMoved) {
         super(context);
         mDrawer = new FoldTabDrawer(this, kit, kindIcons, tools);
@@ -185,7 +185,7 @@ final class FoldTabRowView extends FrameLayout {
                 pill.target = Pill.MORE;
             } else {
                 pill.setContentDescription(mDrawer.spoken(getContext(), index));
-                pill.target = mDrawer.tab(index).windowId;
+                pill.target = mDrawer.tab(index).paneId;
             }
         }
         requestLayout();

@@ -6,8 +6,8 @@ import com.termux.app.launcher.model.AppRef;
 import com.termux.app.x11.X11Apps;
 
 /**
- * What opening an app does on the Terl desktop (#435), given what it is and whether a window of it
- * is already open: the bar's search (the command palette under Terl), the bar's pinned apps and
+ * What opening an app does on the Trmx desktop (#435), given what it is and whether a pane of it
+ * is already open: the bar's search (the command palette under Trmx), the bar's pinned apps and
  * the A–Z rail all open an app this way. Pure.
  */
 public final class AppOpen {
