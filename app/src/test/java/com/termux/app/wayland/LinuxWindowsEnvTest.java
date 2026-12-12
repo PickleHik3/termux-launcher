@@ -56,11 +56,19 @@ public class LinuxWindowsEnvTest {
         java.util.Map<String, String> env = LinuxWindowsEnv.forSession(true, ":0", SOCKET, ":1");
         assertEquals(SOCKET, env.get("WAYLAND_DISPLAY"));
         assertEquals(":1", env.get("DISPLAY"));
-        assertEquals(2, env.size());
+        assertEquals(3, env.size());
         // Xwayland not there yet: X11 Display's server if it runs, else no DISPLAY.
         assertEquals(":0", LinuxWindowsEnv.forSession(true, ":0", SOCKET, null).get("DISPLAY"));
-        assertEquals(java.util.Collections.singletonMap("WAYLAND_DISPLAY", SOCKET),
-            LinuxWindowsEnv.forSession(true, null, SOCKET, ""));
+        assertFalse(LinuxWindowsEnv.forSession(true, null, SOCKET, "").containsKey("DISPLAY"));
+    }
+
+    @Test
+    public void aSessionWhileTheWaylandHostRunsPresentsFinishedFramesAsADrawerAppDoes() {
+        assertEquals("sw", LinuxWindowsEnv.forSession(true, null, SOCKET, null).get("MESA_VK_WSI_DEBUG"));
+        assertTrue(LinuxWindowsEnv.gpuEnv(Arrays.asList(), "turnip-zink").contains(
+            "MESA_VK_WSI_DEBUG=" + LinuxWindowsEnv.forSession(true, null, SOCKET, null).get("MESA_VK_WSI_DEBUG")));
+        // X11 Display's own server keeps its direct path.
+        assertFalse(LinuxWindowsEnv.forSession(true, ":0", null, null).containsKey("MESA_VK_WSI_DEBUG"));
     }
 
     @Test

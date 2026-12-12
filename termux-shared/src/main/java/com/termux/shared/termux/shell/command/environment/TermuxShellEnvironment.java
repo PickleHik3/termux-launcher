@@ -15,7 +15,9 @@ import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.shell.TermuxShellUtils;
 import java.nio.charset.Charset;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Environment for Termux.
@@ -103,6 +105,23 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         return sWaylandDisplayForNewSessions;
     }
 
+    /** Further {@code NAME -> value} lines for new shells while an embedded display runs. */
+    private static volatile Map<String, String> sDisplayExtrasForNewSessions = Collections.emptyMap();
+
+    /**
+     * Put {@code extras} into every shell started from now on (empty to stop); as
+     * {@link #setDisplayForNewSessions}, nothing already running is touched. The launcher sets the
+     * lines its display wants beside {@code DISPLAY} and {@code WAYLAND_DISPLAY}.
+     */
+    public static void setDisplayExtrasForNewSessions(@NonNull Map<String, String> extras) {
+        sDisplayExtrasForNewSessions = Collections.unmodifiableMap(new HashMap<>(extras));
+    }
+
+    @NonNull
+    public static Map<String, String> getDisplayExtrasForNewSessions() {
+        return sDisplayExtrasForNewSessions;
+    }
+
     /**
      * Get shell environment for Termux.
      */
@@ -115,6 +134,7 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         if (display != null) environment.put("DISPLAY", display);
         String waylandDisplay = sWaylandDisplayForNewSessions;
         if (waylandDisplay != null) environment.put("WAYLAND_DISPLAY", waylandDisplay);
+        environment.putAll(sDisplayExtrasForNewSessions);
         HashMap<String, String> termuxAppEnvironment = TermuxAppShellEnvironment.getEnvironment(currentPackageContext);
         if (termuxAppEnvironment != null)
             environment.putAll(termuxAppEnvironment);

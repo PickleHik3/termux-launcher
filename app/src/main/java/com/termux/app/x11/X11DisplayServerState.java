@@ -99,8 +99,9 @@ public final class X11DisplayServerState {
     private static void applyDisplayEnv() {
         Map<String, String> env = LinuxWindowsEnv.forSession(displayEnvWanted,
             running ? X11DisplayHostController.displayName() : null, waylandDisplay, xwaylandDisplay);
-        TermuxShellEnvironment.setDisplayForNewSessions(env.get("DISPLAY"));
-        TermuxShellEnvironment.setWaylandDisplayForNewSessions(env.get("WAYLAND_DISPLAY"));
+        TermuxShellEnvironment.setDisplayForNewSessions(env.remove("DISPLAY"));
+        TermuxShellEnvironment.setWaylandDisplayForNewSessions(env.remove("WAYLAND_DISPLAY"));
+        TermuxShellEnvironment.setDisplayExtrasForNewSessions(env);
     }
 
     @VisibleForTesting
@@ -114,5 +115,6 @@ public final class X11DisplayServerState {
         X11DisplayHostController.liveDisplaysForTest = null;
         TermuxShellEnvironment.setDisplayForNewSessions(null);
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(null);
+        TermuxShellEnvironment.setDisplayExtrasForNewSessions(java.util.Collections.emptyMap());
     }
 }
