@@ -833,8 +833,13 @@ public class MiniatureShellTest {
         openAndLayOut();
         controller.select(ThingIds.DOCK);
         assertEquals("the card was left on Appearance", 0, controller.dockTab());
-        // The Dock selected already, on Appearance: a press opens Layout all the same.
+        // A drag or a hold on it only selects it: the card stays on Appearance.
         controller.touchTarget().select(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
+        ShadowLooper.idleMainLooper();
+        assertEquals("a drag or a hold leaves the card on Appearance", 0, controller.dockTab());
+        assertFalse(controller.isArranging());
+        // The Dock selected already, on Appearance: a tap opens Layout all the same.
+        controller.touchTarget().tap(new com.termux.app.things.ThingRegistry.Hit(board, board.dock, null));
         ShadowLooper.idleMainLooper();
         assertEquals(ThingIds.DOCK, controller.selectedThing());
         assertTrue("the board stands", controller.isArranging());

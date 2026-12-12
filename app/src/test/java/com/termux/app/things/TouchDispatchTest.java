@@ -20,6 +20,7 @@ public class TouchDispatchTest {
     private ThingRegistry registry;
     private Selection selection;
     private final List<String> said = new ArrayList<>();
+    private int taps;
     private TouchDispatch touch;
 
     @Before public void setUp() {
@@ -40,6 +41,10 @@ public class TouchDispatchTest {
                 selection.select(hit.thing.id);
                 said.add("select " + hit.thing.id);
             }
+            @Override public void tap(@NonNull ThingRegistry.Hit hit) {
+                taps++;
+                select(hit);
+            }
             @Override public void add(@NonNull ThingRegistry.Hit hit) {
                 selection.add(hit.thing.id);
                 said.add("add " + hit.thing.id);
@@ -56,6 +61,20 @@ public class TouchDispatchTest {
             @Override public void endSize(@NonNull ThingRegistry.Hit hit, boolean canceled) { hit.provider.endSize(canceled); }
             @Override public void pinchIn() { said.add("pinch"); }
         }, 10f);
+    }
+
+    /** Only a press let go where it began is a tap: travel and a hold select without one (the Dock opens Layout on a tap alone). */
+    @Test public void onlyAStillShortPressIsATap() {
+        touch.down(50, 50);
+        touch.up();
+        assertEquals(1, taps);
+        touch.down(50, 50);
+        touch.move(80, 50);
+        touch.up();
+        touch.down(250, 50);
+        touch.hold();
+        touch.up();
+        assertEquals("travel and a hold are no taps", 1, taps);
     }
 
     @Test public void aPressOnNoThingIsNotClaimed() {

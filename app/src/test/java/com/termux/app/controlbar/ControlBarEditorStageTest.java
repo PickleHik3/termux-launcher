@@ -216,17 +216,24 @@ public class ControlBarEditorStageTest {
             assertFalse(geometry.isEmpty());
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row top = geometry.rows.get(0);
             com.termux.app.controlbar.dock.editor.DockEditorStage.Row first = geometry.rows.get(1);
-            assertEquals("a row's height of room between", DockBands.STANDARD_DP * density,
-                geometry.dock.top - top.bounds.bottom, 1.5f);
-            assertEquals("the Dock's own padding over its first row", ControlBarPlacement.PAD_DP * density,
-                first.bounds.top - geometry.dock.top, 1.5f);
+            if (empty || twoShapes) {
+                assertEquals("a row's height of room between", DockBands.STANDARD_DP * density,
+                    geometry.dock.top - top.bounds.bottom, 1.5f);
+                assertEquals("the Dock's own padding over its first row", ControlBarPlacement.PAD_DP * density,
+                    first.bounds.top - geometry.dock.top, 1.5f);
+            } else {
+                // One card over both: the Dock's box is that card, its grip on the card's top edge.
+                assertEquals("the Dock's box is the shared card", geometry.card.top, geometry.dock.top, 0.5f);
+                assertEquals("a row's height of room between", DockBands.STANDARD_DP * density,
+                    first.bounds.top - ControlBarPlacement.PAD_DP * density - top.bounds.bottom, 1.5f);
+            }
             android.graphics.RectF cut = new android.graphics.RectF();
             outlinePath().computeBounds(cut, true);
             float topInView = top.bounds.top - geometry.card.top + view.contentTopPx();
             android.graphics.Path clip = outlinePath();
             android.graphics.Region region = new android.graphics.Region();
             region.setPath(clip, new android.graphics.Region(-10000, -10000, 10000, 10000));
-            float gapInView = (top.bounds.bottom + geometry.dock.top) / 2f - geometry.card.top + view.contentTopPx();
+            float gapInView = (top.bounds.bottom + first.bounds.top) / 2f - geometry.card.top + view.contentTopPx();
             int middle = Math.round(view.getWidth() / 2f);
             if (empty) {
                 assertTrue("the glass starts under the room", cut.top >= topInView + top.bounds.height());

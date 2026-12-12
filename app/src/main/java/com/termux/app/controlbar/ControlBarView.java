@@ -942,10 +942,9 @@ public final class ControlBarView extends View {
                 // On the board the top row stands apart: the card starts under the room between.
                 // A top row that holds something needs a clip of two shapes, which Android cuts
                 // from 13 on; before, the card runs up over the top row and the room between.
-                boolean apart = mStaged && !Float.isNaN(mApartDockTop);
-                boolean twoShapes = apart && mApartTopHolds
-                    && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
-                if (apart && (!mApartTopHolds || twoShapes)) {
+                boolean apart = mStaged && cardStandsApart();
+                boolean twoShapes = apart && mApartTopHolds;
+                if (apart) {
                     mOutlineRect[1] = Math.max(mOutlineRect[1], contentTopPx() + mApartDockTop);
                 }
                 float drawn = mOutlineRect[3] - mOutlineRect[1];
@@ -1729,7 +1728,17 @@ public final class ControlBarView extends View {
         }
         com.termux.app.controlbar.dock.editor.DockEditorStage.Box card = stageBox(0f, 0f, getWidth(), height, dx, dy);
         return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(card,
-            Float.isNaN(mApartDockTop) ? card : stageBox(0f, mApartDockTop, getWidth(), height, dx, dy), rows);
+            cardStandsApart() ? stageBox(0f, mApartDockTop, getWidth(), height, dx, dy) : card, rows);
+    }
+
+    /**
+     * Whether the board's Dock card starts under the room left above it. A top row that holds
+     * something needs a clip of two shapes, which Android cuts from 13 on; before, the card runs up
+     * over the top row and the room between, and the Dock's box (its grip on top) is that card.
+     */
+    private boolean cardStandsApart() {
+        return !Float.isNaN(mApartDockTop)
+            && (!mApartTopHolds || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU);
     }
 
     /** Scratch for an item's drawn shape while the editor's geometry is built. */
