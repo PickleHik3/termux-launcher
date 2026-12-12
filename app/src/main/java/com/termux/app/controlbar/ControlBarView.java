@@ -3883,6 +3883,8 @@ public final class ControlBarView extends View {
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
+        // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
+        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx());
         if (mReelOn) {
             // The reel stands anywhere on the grid: concentric with the card's nearer corner.
             RectF reel = mReelDrawer.rect();
@@ -3909,6 +3911,12 @@ public final class ControlBarView extends View {
             }
         }
         if (changed) invalidate();
+    }
+
+    /** The card the plates stand in, as last placed (tests). */
+    @NonNull
+    DockCard dockCard() {
+        return mKit.card;
     }
 
     /** The Workspaces capsule's and its plate's corners, px (tests). */

@@ -329,7 +329,12 @@ final class DockButtonDrawer {
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
             float half = pillShape(pill, plateHeight, mPlate);
-            mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            // A group in the card's corner runs with the card's arc there.
+            if (mKit.card.corners(mPlate, half)) {
+                mKit.capsule.draw(canvas, mPlate, mKit.card, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            } else {
+                mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+            }
         }
     }
 
@@ -380,7 +385,9 @@ final class DockButtonDrawer {
             if (cap) {
                 mPlatePaint.setStyle(Paint.Style.FILL);
                 mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
-                canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+                // A cap in the card's corner runs with the card's arc there.
+                if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+                else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
             }
             drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
             int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
@@ -468,6 +475,8 @@ final class DockButtonDrawer {
     private void drawPlate(@NonNull Canvas canvas, @NonNull DockButtonLook.Plate plate, int ink, int accent) {
         if (plate == DockButtonLook.Plate.NONE) return;
         float corner = Math.min(dp(DockButtonLook.PLATE_CORNER_DP), mPlate.height() / 2f);
+        // The cap's shape: in the card's corner, that corner runs with the card's arc.
+        boolean carved = mKit.card.corners(mPlate, corner);
         mPlatePaint.setStyle(Paint.Style.FILL);
         switch (plate) {
             case INK_FAINT:
@@ -480,14 +489,16 @@ final class DockButtonDrawer {
                 mPlatePaint.setColor(accent);
                 break;
         }
-        canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+        if (carved) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+        else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
         if (plate != DockButtonLook.Plate.ACCENT_FAINT) return;
         float stroke = dp(DockButtonLook.ARMED_OUTLINE_DP);
         mPlatePaint.setStyle(Paint.Style.STROKE);
         mPlatePaint.setStrokeWidth(stroke);
         mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_OUTLINE));
         mPlate.inset(stroke / 2f, stroke / 2f);
-        canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+        if (carved) mKit.card.draw(canvas, mPlate, stroke / 2f, mPlatePaint);
+        else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
         mPlate.inset(-stroke / 2f, -stroke / 2f);
         mPlatePaint.setStyle(Paint.Style.FILL);
     }

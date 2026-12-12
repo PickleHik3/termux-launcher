@@ -491,6 +491,23 @@ public class ControlBarGridBlocksTest {
         }
     }
 
+    @Test public void aReelInTheDocksCornerRunsWithTheCardsArcThere() {
+        // At Global's most (24 dp) the reel's corner facing the card's takes the card's corner less
+        // the larger of its two gaps there; its other corners keep the reel's own.
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        view.setCornerRadiusPx(24f);
+        RectF reel = new RectF(view.mReelDrawer.rect());
+        float own = view.mReelDrawer.cornerPx();
+        assertTrue("its top right differs from its own", view.dockCard().corners(reel, own));
+        assertEquals("top right", 24f - Math.max(reel.top, WIDTH - reel.right), view.dockCard().corner(1), 0.01f);
+        assertEquals("top left", own, view.dockCard().corner(0), 0.01f);
+        assertEquals("bottom left", own, view.dockCard().corner(3), 0.01f);
+    }
+
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {
         RectF reel = showSquareReel();
         // Home is in front; the next station stands a little below its centre.
