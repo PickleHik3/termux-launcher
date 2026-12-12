@@ -811,6 +811,21 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    @Test public void aTapOnTheDockOpensItsLayoutTab() {
+        FakeBoard board = new FakeBoard();
+        controller.registerProvider(board);
+        openAndLayOut();
+        controller.select(ThingIds.DOCK);
+        assertEquals("the card was left on Appearance", 0, controller.dockTab());
+        controller.select(ThingIds.HOME);
+        controller.tapDock();
+        ShadowLooper.idleMainLooper();
+        assertEquals(ThingIds.DOCK, controller.selectedThing());
+        assertTrue("the board stands", controller.isArranging());
+        assertEquals(1, controller.dockTab());
+        controller.leave();
+    }
+
     /** Whether a visible view in the layer says {@code words}. */
     private boolean says(@NonNull View view, @NonNull String words) {
         if (!view.isShown()) return false;

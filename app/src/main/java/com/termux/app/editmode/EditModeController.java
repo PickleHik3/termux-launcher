@@ -3089,9 +3089,22 @@ public final class EditModeController {
         emptyTapOn(home ? ThingIds.HOME : ThingIds.WALLPAPER);
     }
 
-    /** A tap on a thing whose touch the screen under edit mode reports (the Dock, a pane, the keyboard). */
+    /**
+     * A tap on a thing whose touch the screen under edit mode reports (the Dock, a pane, the
+     * keyboard). The Dock opens where it is laid out, its card on Layout, whichever tab it was left on.
+     */
     private void tapThing(@NonNull String id) {
+        if (ThingIds.DOCK.equals(id) && board() != null && mCardTab[Card.BAR.ordinal()] != DOCK_LAYOUT_TAB) {
+            setDockTab(DOCK_LAYOUT_TAB);
+            return;
+        }
         selectThing(id, false, false);
+    }
+
+    /** The host's tap on the Dock, for a test. */
+    @androidx.annotation.VisibleForTesting
+    void tapDock() {
+        tapThing(ThingIds.DOCK);
     }
 
     /**
