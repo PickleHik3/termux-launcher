@@ -86,11 +86,12 @@ final class WorkspaceReelDrawer {
     }
 
     /**
-     * Stands the reel in {@code block}: its shape by {@code cells} and {@code lines}, drawn at the
-     * design's proportion from the block's start (the chip stands from its span's start, as Home's
-     * badge does) and centred up and down, scaled to the block's short side. Travel is along
-     * y for the tall reel and x for the wide one; the square one goes along x when
-     * {@code squareSideways} (the landscape rail). {@code rtl} mirrors a horizontal reel's order.
+     * Stands the reel in {@code block}: its shape by {@code cells} and {@code lines}, from the
+     * block's start (the chip stands from its span's start, as Home's badge does). Its glyphs are
+     * scaled to what the block allows at the design's proportion ({@link WorkspaceReelGeometry#unitPx});
+     * a reel that turns up and down stands the block's whole height, its stations spread along it.
+     * Travel is along y but for the square one when {@code squareSideways} (the landscape rail),
+     * which keeps the design's proportion. {@code rtl} mirrors a horizontal reel's order.
      */
     void place(@NonNull RectF block, float widthDp, int lines, boolean squareSideways, boolean rtl) {
         mShape = WorkspaceReelGeometry.shapeOf(widthDp, lines);

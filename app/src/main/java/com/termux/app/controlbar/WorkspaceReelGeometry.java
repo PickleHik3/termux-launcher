@@ -127,8 +127,9 @@ public final class WorkspaceReelGeometry {
     }
 
     /**
-     * Px per design px for {@code shape} in a block {@code room} wide and {@code height} tall: the
-     * reel fills the block's short side, and never outgrows its room.
+     * Px per design px for {@code shape}'s glyphs in a block {@code room} wide and {@code height}
+     * tall: the shape at its proportion fits the block. A reel turning up and down then stands
+     * the block's whole height ({@code WorkspaceReelDrawer#place}).
      */
     public static float unitPx(Shape shape, float room, float height) {
         float unit = Math.min(room / shape.width, height / shape.height);

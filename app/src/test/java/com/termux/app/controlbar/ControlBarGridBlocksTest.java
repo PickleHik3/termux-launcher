@@ -494,6 +494,25 @@ public class ControlBarGridBlocksTest {
         assertEquals(Arrays.asList("place 2"), heard);
     }
 
+    @Test public void aDragOnATallNarrowReelTurnsOneStationPerItsOwnLength() {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
+            DockRow.Show.KEYBOARD_DOWN, true, 2));
+        rows.add(shippedAppsRow());
+        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
+        // The stations spread along the reel's whole height: a drag turns by that length, not the width's.
+        float along = reel.height() / 76f;
+        long t = SystemClock.uptimeMillis();
+        float x = reel.centerX();
+        float y = reel.centerY();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y - 30f * along, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 55f * along, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y - 55f * along, 0));
+        assertEquals(Arrays.asList("place 2"), heard);
+    }
+
     @Test public void aTapOnTheFrontStationIsLeftToTheChip() {
         RectF reel = showSquareReel();
         tap(reel.centerX(), reel.centerY());
