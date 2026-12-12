@@ -1,14 +1,11 @@
 package com.termux.app.chrome.wallpaper;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -30,9 +27,10 @@ import java.util.function.Function;
 
 /**
  * The Wallpaper card in edit mode: Photo | Video | Shader with the recent pictures and the photo
- * picker ({@link WallpaperLiveHost} and {@link WallpaperPickerPage}, hosted in the card), the crop
- * glyph that frames the picture on the live screen ({@link WallpaperFramer}), the Depth effects
- * row Depth effects hands over, and the card's looks (Wallpaper tint, Parallax).
+ * picker ({@link WallpaperLiveHost} and {@link WallpaperPickerPage}, hosted in the card), the card's
+ * looks (Wallpaper tint, Parallax) and the Depth effects row Depth effects hands over, in edit
+ * mode's row capsules. The framing ({@link WallpaperFramer}) has no way in from the card since its
+ * crop glyph was removed (2026-12-12).
  * The live screen is the preview: a pick is tried at once and is one Undo step, and Done sets it.
  *
  * <p>Done is the wallpaper's ({@link EditWallpaper#leaving}): the card hands it its part
@@ -77,7 +75,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     @Nullable private LinearLayout mDepthHolder;
     /** Where the picker's own last row (Also set as phone wallpaper) goes: after the looks. */
     @Nullable private LinearLayout mTrailHolder;
-    @Nullable private ImageView mCrop;
     @Nullable private AppearanceSurfaceController.OverviewPage mPage;
     private boolean mLoading;
     /** The card is on screen (shown and not hidden since): only then does Back reach its page. */
@@ -116,14 +113,12 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             }
 
             @Override public void ended() {
-                showCropOn(false);
             }
         }, worker, main, pictures);
         mWallpaper.setMotion(new EditWallpaper.Motion() {
             @Override public void beforeLeaving(boolean done) {
                 // Done keeps a crop still up: it is cut first and is the newest pick.
                 mFramer.end(done);
-                showCropOn(false);
             }
 
             @Override public boolean pending() {
@@ -162,16 +157,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView crop = new ImageView(context);
-        crop.setImageResource(R.drawable.ic_ms_crop);
-        crop.setContentDescription(context.getString(R.string.edit_mode_wallpaper_crop));
-        crop.setPadding(dp(context, 8), dp(context, 8), dp(context, 8), dp(context, 8));
-        crop.setClickable(true);
-        crop.setOnClickListener(v -> toggleCrop());
-        mCrop = crop;
-        showCropOn(false);
-        int size = dp(context, 40);
-        head.addView(crop, new LinearLayout.LayoutParams(size, size));
         root.addView(head);
 
         FrameLayout frame = new FrameLayout(context);
@@ -298,7 +283,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mShowing = false;
         // Another thing is selected: a framing in progress is cut as it stands.
         mFramer.end(true);
-        showCropOn(false);
         AppearanceSurfaceController.OverviewPage page = mPage;
         if (page != null) page.onHidden();
     }
@@ -321,7 +305,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         mPickerFrame = null;
         mDepthHolder = null;
         mTrailHolder = null;
-        mCrop = null;
     }
 
     /** The Depth effects holder's visibility, for tests. */
@@ -351,35 +334,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
             ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    // ---------------------------------------------------------------- crop and back
-
-    private void toggleCrop() {
-        if (mFramer.isOn()) {
-            mFramer.end(true);
-            showCropOn(false);
-        } else {
-            mFramer.start();
-            showCropOn(true);
-        }
-    }
-
-    /** The crop glyph's look carries its state: an accent disc while framing is on. */
-    private void showCropOn(boolean on) {
-        ImageView crop = mCrop;
-        if (crop == null) return;
-        // The card's cap changes with the framing: measure it again, only when the state did.
-        if (crop.isSelected() != on) crop.requestLayout();
-        Context context = crop.getContext();
-        int ink = EditSurfaceLook.ink(context);
-        int accent = EditSurfaceLook.accent(context);
-        GradientDrawable disc = new GradientDrawable();
-        disc.setShape(GradientDrawable.OVAL);
-        disc.setColor(on ? accent : (ink & 0x00FFFFFF) | (0x24 << 24));
-        crop.setBackground(disc);
-        crop.setImageTintList(ColorStateList.valueOf(on ? com.google.android.material.color.MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnPrimary, 0xFFFFFFFF) : ink));
-        crop.setSelected(on);
-    }
+    // ---------------------------------------------------------------- back
 
     /**
      * Back before the card: the framing off without cutting, else the picker's own page back;
@@ -390,7 +345,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         if (!mShowing) return false;
         if (mFramer.isOn()) {
             mFramer.end(false);
-            showCropOn(false);
             return true;
         }
         AppearanceSurfaceController.OverviewPage page = mPage;
