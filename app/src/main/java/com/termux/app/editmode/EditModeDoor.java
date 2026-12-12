@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.things.ThingIds;
 
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * The doors into edit mode from outside the launcher's screen: Settings search
@@ -32,10 +31,9 @@ public final class EditModeDoor {
     /** Search hits that open edit mode carry this in place of a Settings page's class. */
     static final String SCREEN_PREFIX = "editmode:";
 
-    /** Whether edit mode's doors are offered: the Terl desktop is switched on. */
+    /** Whether edit mode's doors are offered: always, on the Terl desktop. */
     public static boolean offered(@NonNull Context context) {
-        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
-        return preferences != null && preferences.isTerlDesktopEnabled();
+        return true;
     }
 
     /** The page a search hit carries to open edit mode on {@code extra}'s card (or at rest). */
