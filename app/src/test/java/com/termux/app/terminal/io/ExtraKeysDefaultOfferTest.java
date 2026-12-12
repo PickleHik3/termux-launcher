@@ -97,7 +97,7 @@ public class ExtraKeysDefaultOfferTest {
     }
 
     @Test
-    public void terlLeavesCustomKeysForDockImport() {
+    public void trmxLeavesCustomKeysForDockImport() {
         assertTrue(ExtraKeysDefaultOffer.shouldOffer(CUSTOM_ROW, false, false));
     }
 }

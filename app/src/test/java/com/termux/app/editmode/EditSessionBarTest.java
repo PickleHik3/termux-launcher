@@ -8,10 +8,10 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -45,7 +45,7 @@ public class EditSessionBarTest {
         }
     }
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
     private final Fake fake = new Fake();
 
     private EditSession begin() {
@@ -100,10 +100,10 @@ public class EditSessionBarTest {
     @Test
     public void theBarsOpacityAndBlurAreItsOwnValuesLikeTheKeyboards() {
         EditSession session = begin();
-        session.set(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY, 40);
-        assertEquals(40, store.value(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
-        session.followGlobal(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY);
-        assertFalse(store.holdsOwn(TerlSurface.CONTROL_BAR, TerlProperty.OPACITY));
+        session.set(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 40);
+        assertEquals(40, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
+        session.followGlobal(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY);
+        assertFalse(store.holdsOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
     }
 
     @Test

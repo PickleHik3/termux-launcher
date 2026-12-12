@@ -40,7 +40,7 @@ public final class ExtraKeysMovedCard {
         if (prefs == null) return false;
         SharedPreferences store = prefs.getSharedPreferences();
         return store != null && ExtraKeysMoved.noticeDue(
-            prefs.isTerlExtraKeysRowShown(), store.getInt(KEY_SETTLED, 0) != 0);
+            prefs.isTrmxExtraKeysRowShown(), store.getInt(KEY_SETTLED, 0) != 0);
     }
 
     /** Settles the notice for good (null-tolerant; apply(), no disk wait on the main thread). */

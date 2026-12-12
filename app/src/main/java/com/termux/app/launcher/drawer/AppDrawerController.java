@@ -204,7 +204,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         }
 
         /**
-         * Under Terl, the sheet's side gap ({@link SheetSideGap}: Margin, never less than the
+         * Under Trmx, the sheet's side gap ({@link SheetSideGap}: Margin, never less than the
          * Dock's air), px; negative means none, and the sides keep {@link #searchKeyboardMarginPx}
          * (Docked) or the dock's inset (the rounded style).
          */
@@ -1432,7 +1432,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     /**
      * The keyboard's top in the content's coordinates (the content is laid out from
      * {@code rect}'s top), or {@link AppDrawerCapsuleLayout#NO_KEYBOARD} while none is up or on
-     * its way: Terl's capsule stands on it and wears its focus outline while it is up.
+     * its way: Trmx's capsule stands on it and wears its focus outline while it is up.
      */
     private int keyboardTopInContentPx(@NonNull Frame rect) {
         if (mReveal.target <= 0f || !hasRevealableKeyboard()) {
@@ -1914,7 +1914,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : dock;
     }
 
-    /** Whether the seed is Terl's control bar: its rect only, never faded or lifted as v1's dock is. */
+    /** Whether the seed is Trmx's control bar: its rect only, never faded or lifted as v1's dock is. */
     private static boolean isControlBarSeed(@Nullable View seed) {
         return seed != null && seed.getId() == R.id.control_bar;
     }
@@ -2080,7 +2080,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (configured < 0)
             configured = TermuxAppSharedPreferences.resolveAutoCornerRadiusDp(null, true);
         // The drawer wears the Look's Corners.
-        if (com.termux.app.chrome.SheetLook.terlLook(preferences) == null) return dp(configured);
+        if (com.termux.app.chrome.SheetLook.trmxLook(preferences) == null) return dp(configured);
         return dp(com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(configured));
     }
 
@@ -2114,7 +2114,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerPlaneView plane = mPlane;
         if (host == null || glass == null || plane == null) return;
         TermuxAppSharedPreferences preferences = mHost.preferences();
-        // Global's glass at the sheets' opacity floor (ADR 0031), Terl's drawer too.
+        // Global's glass at the sheets' opacity floor (ADR 0031), Trmx's drawer too.
         com.termux.app.chrome.SheetLook.Look sheets = com.termux.app.chrome.SheetLook.drawer(preferences);
         float opacity = overlayOpacity(preferences);
         int grain = preferences == null
@@ -2122,7 +2122,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             : sheets.grainPercent;
         int accent = MaterialColors.getColor(mHost.context(), androidx.appcompat.R.attr.colorPrimary,
             ContextCompat.getColor(mHost.context(), R.color.termux_primary));
-        // Under Terl the drawer's base also carries Terl's Tint colour at its amount.
+        // Under Trmx the drawer's base also carries Trmx's Tint colour at its amount.
         int base = sheets.tinted(mHost.context(), com.termux.app.chrome.GlassLook.of(preferences),
             InAppKeyboardPaletteFactory.resolveDockGlassBaseColor(mHost.context()), accent);
         plane.applyGlassMaterial(base, accent, opacity, grain);
@@ -2420,7 +2420,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private void applyBackdropMaterial() {
         ImageView frost = mHost.findView(R.id.app_drawer_wallpaper_backdrop);
         View blur = mHost.findView(R.id.app_drawer_blur);
-        // An opaque plane (Terl's sheets) shows nothing under it: no frost or picture is taken or
+        // An opaque plane (Trmx's sheets) shows nothing under it: no frost or picture is taken or
         // held for it (round 5 review P3-1).
         boolean opaque = overlayOpacity(mHost.preferences()) >= 1f;
         if (opaque && frost != null) {
@@ -2807,7 +2807,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         return AppDrawerKeyboardSeparation.revealGapPx(mHost.searchKeyboardGapPx(), mCapturedGapPx);
     }
 
-    /** The sheet's side gap: Terl's {@link SheetSideGap} when the host gives one, else {@code otherPx}. */
+    /** The sheet's side gap: Trmx's {@link SheetSideGap} when the host gives one, else {@code otherPx}. */
     private float sideGapPx(float otherPx) {
         float gap = mHost.sheetSideGapPx();
         return gap >= 0f ? gap : otherPx;

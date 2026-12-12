@@ -97,8 +97,8 @@ public final class DockShippedLayouts {
 
     /** The settings the shipped layouts derive from: a change of any of them derives them again. */
     private static final Set<String> INPUTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        TERMUX_APP.KEY_TERL_BAR_READING, TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
-        TERMUX_APP.KEY_TERL_DRAWER_TOOL)));
+        TERMUX_APP.KEY_TRMX_BAR_READING, TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
+        TERMUX_APP.KEY_TRMX_DRAWER_TOOL)));
 
     /**
      * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
@@ -141,26 +141,26 @@ public final class DockShippedLayouts {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
             return derive(TERMUX_APP.USE_AS_TERMINAL.equals(preferences.getUseAs()),
-                preferences.getTerlBarStatusPlace(),
-                preferences.isTerlDrawerToolShown(), false);
+                preferences.getTrmxBarStatusPlace(),
+                preferences.isTrmxDrawerToolShown(), false);
         }
 
         @Nullable
         @Override
         public String azEdgeToMigrate() {
-            if (file().getBoolean(TERMUX_APP.KEY_TERL_DOCK_AZ_MIGRATED, false)) return null;
+            if (file().getBoolean(TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED, false)) return null;
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
-            return preferences == null ? null : preferences.getTerlHomeAzEdge();
+            return preferences == null ? null : preferences.getTrmxHomeAzEdge();
         }
 
         @Override
         public void azEdgeMigrated() {
-            file().edit().putBoolean(TERMUX_APP.KEY_TERL_DOCK_AZ_MIGRATED, true).apply();
+            file().edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED, true).apply();
         }
 
         @Override
         public boolean newSetsDue() {
-            return file().getInt(TERMUX_APP.KEY_TERL_DOCK_SETS, 0) < NEW_SETS;
+            return file().getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0) < NEW_SETS;
         }
 
         @Override
@@ -168,11 +168,11 @@ public final class DockShippedLayouts {
             SharedPreferences file = file();
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return;
-            if (!StatusPlacement.HIDDEN.equals(StatusPlacement.of(preferences.getTerlBarStatusPlace()))) {
-                preferences.setTerlBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
+            if (!StatusPlacement.HIDDEN.equals(StatusPlacement.of(preferences.getTrmxBarStatusPlace()))) {
+                preferences.setTrmxBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
             }
-            preferences.setTerlDrawerToolShown(false);
-            file.edit().putInt(TERMUX_APP.KEY_TERL_DOCK_SETS, NEW_SETS).apply();
+            preferences.setTrmxDrawerToolShown(false);
+            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, NEW_SETS).apply();
         }
 
         @NonNull
@@ -186,14 +186,14 @@ public final class DockShippedLayouts {
         public DockSwitchPolicy.Switches switches() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return null;
-            return new DockSwitchPolicy.Switches(preferences.isTerlDrawerToolShown());
+            return new DockSwitchPolicy.Switches(preferences.isTrmxDrawerToolShown());
         }
 
         @Nullable
         @Override
         public String statusPlace() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
-            return preferences == null ? null : preferences.getTerlBarStatusPlace();
+            return preferences == null ? null : preferences.getTrmxBarStatusPlace();
         }
 
         @NonNull
@@ -202,7 +202,7 @@ public final class DockShippedLayouts {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return StatusItems.CLUSTER;
             java.util.Set<com.termux.app.controlbar.ReadingKind> off =
-                com.termux.app.controlbar.BarReadingSwitches.off(preferences::isTerlBarReadingOn);
+                com.termux.app.controlbar.BarReadingSwitches.off(preferences::isTrmxBarReadingOn);
             java.util.List<DockBlock> shown = new java.util.ArrayList<>(StatusItems.CLUSTER);
             for (com.termux.app.controlbar.ReadingKind kind : off) shown.remove(StatusItems.blockOf(kind));
             return shown;

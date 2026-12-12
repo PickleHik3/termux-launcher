@@ -84,7 +84,7 @@
     <string name="dock_editor_less">Less</string>
     <string name="dock_editor_more">More</string>
     <string name="dock_editor_reset">Reset this layout</string>
-    <string name="dock_editor_copy">Copy as terl.conf</string>
+    <string name="dock_editor_copy">Copy as trmx.conf</string>
 
     <!-- The Add button sheet. -->
     <string name="dock_editor_close">Close</string>
@@ -137,7 +137,7 @@
     <string name="dock_editor_cancel">Cancel</string>
 
     <!-- The editor's notices. -->
-    <string name="dock_editor_copied">Copied as terl.conf lines.</string>
+    <string name="dock_editor_copied">Copied as trmx.conf lines.</string>
     <string name="dock_editor_no_empty_row">Empty a row to remove it.</string>
     <string name="dock_editor_button_gone">That button is gone.</string>
     <string name="dock_editor_not_allowed">That change is not allowed.</string>
@@ -147,9 +147,9 @@
     <string name="dock_editor_not_a_key">\"%s\" is not a key.</string>
 
     <!-- The doors to the Dock editor. -->
-    <string name="terl_settings_heading_dock">Dock</string>
-    <string name="terl_settings_arrange_dock_title">Dock layout</string>
-    <string name="terl_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
+    <string name="trmx_settings_heading_dock">Dock</string>
+    <string name="trmx_settings_arrange_dock_title">Dock layout</string>
+    <string name="trmx_settings_arrange_dock_summary">Choose the buttons and rows in your Dock</string>
 
     <!-- The one-time notice that the extra-keys strip moved into the Dock. -->
     <string name="extra_keys_moved_title">Your extra keys moved to the Dock</string>

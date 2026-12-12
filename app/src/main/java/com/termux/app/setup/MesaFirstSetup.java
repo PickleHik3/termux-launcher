@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Graphics for Linux apps on first setup (Terl decisions, round 3, and the review rulings of
+ * Graphics for Linux apps on first setup (Trmx decisions, round 3, and the review rulings of
  * 2026-11-28): right after the bootstrap this install laid down, Termux's
  * {@code mesa} package and tlstore's {@code mesa-wayland-egl} add-on are installed at matching
  * versions ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.

@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.launcher.widget.HomeFolderDensity;
 
 /**
- * How Terl's dock folder popup lays out its apps: the Home folder popup's grid (the user's Folder
+ * How Trmx's dock folder popup lays out its apps: the Home folder popup's grid (the user's Folder
  * density: as many columns as it takes and the screen fits, square cells its width), and a popup
  * at least as wide as Home's, so the title stays on one line beside the gear. Rows beyond what
  * {@code availableHeightDp} holds scroll.

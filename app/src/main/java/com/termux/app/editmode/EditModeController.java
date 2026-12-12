@@ -35,12 +35,12 @@ import com.termux.app.things.ThingRegistry;
 import com.termux.app.things.ThingTouchView;
 import com.termux.app.things.TouchDispatch;
 import com.termux.app.launcher.data.IconPackChoices;
-import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.TrmxLookStore;
 import com.termux.app.tiling.desktop.RimColour;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlProperty;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxProperty;
 import com.termux.app.place.PlaceLayout;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxSurface;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,7 +74,7 @@ public final class EditModeController {
         ViewGroup editorLayer();
 
         @NonNull
-        TerlLookStore looks();
+        TrmxLookStore looks();
 
         /** The in-app keyboard's view, or null when there is none. */
         @Nullable
@@ -276,7 +276,7 @@ public final class EditModeController {
      * cap). A host that is not a GlassHost leaves them on the solid sheet fill.
      */
     public interface GlassHost extends Host {
-        /** The sheets' glass for a sheet's view, or null for the solid fill (Terl off). */
+        /** The sheets' glass for a sheet's view, or null for the solid fill (Trmx off). */
         @Nullable
         com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass();
     }
@@ -420,8 +420,8 @@ public final class EditModeController {
     private static final class RowViews {
         final EditSession.Setting setting;
         /** The surface and property of an own value, which shows the Follow Global marker; else null. */
-        @Nullable final TerlSurface surface;
-        @Nullable final TerlProperty property;
+        @Nullable final TrmxSurface surface;
+        @Nullable final TrmxProperty property;
         final int min;
         final int step;
         final int valueText;
@@ -436,8 +436,8 @@ public final class EditModeController {
         /** What the marker last showed: null before the first refresh. */
         @Nullable Boolean shownOwn;
 
-        RowViews(EditSession.Setting setting, @Nullable TerlSurface surface,
-                 @Nullable TerlProperty property, int min, int step, int valueText, Reader reader,
+        RowViews(EditSession.Setting setting, @Nullable TrmxSurface surface,
+                 @Nullable TrmxProperty property, int min, int step, int valueText, Reader reader,
                  SeekBar slider, TextView value, @Nullable View marker, @Nullable View markerTarget) {
             this.setting = setting;
             this.surface = surface;
@@ -618,7 +618,7 @@ public final class EditModeController {
     private final java.util.function.IntPredicate mHoldsPane = number -> workspaceHolds(number, false);
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
-    private final TerlLookStore.Listener mLookListener = () -> {
+    private final TrmxLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
         if (this.mLook != null) this.mLook.redress();
         if (this.mStrip != null) this.mStrip.redressLook();
@@ -1510,7 +1510,7 @@ public final class EditModeController {
 
 
     /**
-     * The Keyboard card, in two tabs. Layout: its Form (Docked alone under Terl,
+     * The Keyboard card, in two tabs. Layout: its Form (Docked alone under Trmx,
      * {@link #keyboardFormRow}), then Size: Height, Key spacing and Bottom padding, with Width and
      * Floating height for Floating and Split gap for Split. Appearance: Opacity and Blur (the
      * keyboard's own, with Follow Global; the Dock's while Docked) and a way to the keyboard's style
@@ -1534,17 +1534,17 @@ public final class EditModeController {
         LinearLayout appearance = tabGroup(context);
         LinearLayout ownLook = new LinearLayout(context);
         ownLook.setOrientation(LinearLayout.VERTICAL);
-        mRows.add(addOwnRow(context, ownLook, TerlSurface.KEYBOARD, TerlProperty.OPACITY,
+        mRows.add(addOwnRow(context, ownLook, TrmxSurface.KEYBOARD, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, ownLook, TerlSurface.KEYBOARD, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, ownLook, TrmxSurface.KEYBOARD, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         appearance.addView(ownLook);
         mKeyboardOwnLookRows = ownLook;
         LinearLayout barLook = new LinearLayout(context);
         barLook.setOrientation(LinearLayout.VERTICAL);
-        mRows.add(addOwnRow(context, barLook, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
+        mRows.add(addOwnRow(context, barLook, TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, barLook, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, barLook, TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         appearance.addView(barLook);
         mKeyboardBarLookRows = barLook;
@@ -1753,15 +1753,15 @@ public final class EditModeController {
 
     @NonNull
     private RowViews addOwnRow(@NonNull Context context, @NonNull LinearLayout card,
-                               @NonNull TerlSurface surface, @NonNull TerlProperty property,
+                               @NonNull TrmxSurface surface, @NonNull TrmxProperty property,
                                int labelRes) {
         return addSliderRow(context, card, EditSession.Setting.own(surface, property), surface,
             property, property.min, property.max, 1, valueTextOf(property), labelRes,
             () -> mHost.looks().value(surface, property));
     }
 
-    private static int valueTextOf(@NonNull TerlProperty property) {
-        return property == TerlProperty.OPACITY ? R.string.edit_mode_percent : R.string.edit_mode_dp;
+    private static int valueTextOf(@NonNull TrmxProperty property) {
+        return property == TrmxProperty.OPACITY ? R.string.edit_mode_percent : R.string.edit_mode_dp;
     }
 
     /**
@@ -1802,17 +1802,17 @@ public final class EditModeController {
         // of the worn Look and wears it (EditSession.set). Grain is app-wide, in Blur's stops.
         LinearLayout custom = new LinearLayout(context);
         custom.setOrientation(LinearLayout.VERTICAL);
-        for (TerlProperty property : TerlProperty.values()) {
+        for (TrmxProperty property : TrmxProperty.values()) {
             mRows.add(addSliderRow(context, custom, EditSession.Setting.custom(property), null, null,
                 property.min, property.max, 1, valueTextOf(property),
-                property == TerlProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
+                property == TrmxProperty.OPACITY ? R.string.edit_mode_opacity : R.string.edit_mode_blur,
                 () -> mHost.looks().global(property)));
         }
         mRows.add(addSliderRow(context, custom, EditSession.Setting.CUSTOM_TINT, null, null, 0,
-            TerlLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
+            TrmxLookStore.MAX_CUSTOM_TINT, 1, R.string.edit_mode_percent, R.string.edit_mode_tint_amount,
             () -> mHost.looks().tintAmountPercent()));
         mRows.add(addSliderRow(context, custom, EditSession.Setting.GRAIN, null, null, 0,
-            com.termux.app.look.TerlBlurStops.COUNT - 1, 1, R.string.edit_mode_grain_stop, R.string.edit_mode_grain,
+            com.termux.app.look.TrmxBlurStops.COUNT - 1, 1, R.string.edit_mode_grain_stop, R.string.edit_mode_grain,
             () -> mHost.looks().grainStop()));
         lookTab.addView(custom);
 
@@ -1851,14 +1851,14 @@ public final class EditModeController {
         LinearLayout colourTab = tabGroup(context);
         if (mHost.wallpaper() != null) addWallpaperTheme(context, colourTab);
         LinearLayout tints = inlineRow(context, colourTab, R.string.edit_mode_tint);
-        for (String tint : TerlLookStore.TINTS) {
+        for (String tint : TrmxLookStore.TINTS) {
             View.OnClickListener pick = view -> {
                 if (mSession == null) return;
                 dismissAsk(true);
                 mSession.setTint(tint);
                 refresh();
             };
-            TextView chip = TerlLookStore.TINT_AUTO.equals(tint)
+            TextView chip = TrmxLookStore.TINT_AUTO.equals(tint)
                 ? addChip(context, tints, context.getString(R.string.edit_mode_tint_auto), pick)
                 : addDot(context, tints, tintName(context, tint), pick);
             mTintChips.add(new Chip(tint, chip));
@@ -1868,7 +1868,7 @@ public final class EditModeController {
         }
 
         // Reading (#500): Contrast, the one reading control for every surface (ADR 0014), Adaptive
-        // legibility and Display scaling (Terl's own text size).
+        // legibility and Display scaling (Trmx's own text size).
         LinearLayout readingTab = tabGroup(context);
         if (keyed != null) {
             labelled(context, readingTab, R.string.edit_mode_contrast, contrastRow(context));
@@ -1954,8 +1954,8 @@ public final class EditModeController {
     @NonNull
     private static String tintName(@NonNull Context context, @NonNull String tint) {
         switch (tint) {
-            case TerlLookStore.TINT_SECONDARY: return context.getString(R.string.edit_mode_tint_secondary);
-            case TerlLookStore.TINT_TERTIARY: return context.getString(R.string.edit_mode_tint_tertiary);
+            case TrmxLookStore.TINT_SECONDARY: return context.getString(R.string.edit_mode_tint_secondary);
+            case TrmxLookStore.TINT_TERTIARY: return context.getString(R.string.edit_mode_tint_tertiary);
             default: return context.getString(R.string.edit_mode_tint_primary);
         }
     }
@@ -1963,9 +1963,9 @@ public final class EditModeController {
     /** The wallpaper's colour a Tint dot shows: the theme's accent for that hue. */
     private static int tintColour(@NonNull Context context, @NonNull String tint) {
         switch (tint) {
-            case TerlLookStore.TINT_SECONDARY:
+            case TrmxLookStore.TINT_SECONDARY:
                 return MaterialColors.getColor(context, com.google.android.material.R.attr.colorSecondary, 0xFF8A93A8);
-            case TerlLookStore.TINT_TERTIARY:
+            case TrmxLookStore.TINT_TERTIARY:
                 return MaterialColors.getColor(context, com.google.android.material.R.attr.colorTertiary, 0xFFA88A93);
             default:
                 return MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, 0xFF8AB4F8);
@@ -2262,7 +2262,7 @@ public final class EditModeController {
         if (home == null) return scroll;
         mHomeCardOn = home.available();
         if (!mHomeCardOn) {
-            // Use Terl as Terminal: there is no Home to edit.
+            // Use Trmx as Terminal: there is no Home to edit.
             LinearLayout off = new LinearLayout(context);
             off.setOrientation(LinearLayout.HORIZONTAL);
             off.setGravity(Gravity.CENTER_VERTICAL);
@@ -2624,7 +2624,7 @@ public final class EditModeController {
     @NonNull
     private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
                                   @NonNull EditSession.Setting setting,
-                                  @Nullable TerlSurface surface, @Nullable TerlProperty property,
+                                  @Nullable TrmxSurface surface, @Nullable TrmxProperty property,
                                   int min, int max, int step, int valueText, int labelRes,
                                   @NonNull Reader reader) {
         LinearLayout head = new LinearLayout(context);
@@ -2642,7 +2642,7 @@ public final class EditModeController {
         // A Blur row moves in Blur's eight stops, a tick at each (#498); every card's Blur alike.
         boolean stops = setting.movesInBlurStops();
         SeekBar slider = stops
-            ? new StopSeekBar(context, com.termux.app.look.TerlBlurStops.tickFractions(),
+            ? new StopSeekBar(context, com.termux.app.look.TrmxBlurStops.tickFractions(),
                 MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline,
                     0xFF6B7A8A), context.getResources().getDisplayMetrics().density)
             : new SeekBar(context);
@@ -2680,7 +2680,7 @@ public final class EditModeController {
         box.addView(line, lineParams);
         card.addView(box);
 
-        slider.setMax(stops ? com.termux.app.look.TerlBlurStops.TRACK_MAX : (max - min) / step);
+        slider.setMax(stops ? com.termux.app.look.TrmxBlurStops.TRACK_MAX : (max - min) / step);
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         slider.setProgressTintList(ColorStateList.valueOf(accent));
@@ -2712,9 +2712,9 @@ public final class EditModeController {
                     // A drag or tap lands on the nearest tick, a key press one stop along; the thumb
                     // stands on the tick, and the same stop again writes nothing.
                     int now = row.reader.read();
-                    next = row.dragging ? com.termux.app.look.TerlBlurStops.dragged(progress)
-                        : com.termux.app.look.TerlBlurStops.stepped(now, progress);
-                    int at = com.termux.app.look.TerlBlurStops.progressOf(next);
+                    next = row.dragging ? com.termux.app.look.TrmxBlurStops.dragged(progress)
+                        : com.termux.app.look.TrmxBlurStops.stepped(now, progress);
+                    int at = com.termux.app.look.TrmxBlurStops.progressOf(next);
                     if (progress != at) seekBar.setProgress(at);
                     if (next == now) return;
                 }
@@ -4428,19 +4428,19 @@ public final class EditModeController {
         if (mThingCardOpen != null) mThingCardOpen.refresh();
         if (mDockSectionShown && mDockSection != null) mDockSection.refresh();
         Context context = mHost.context();
-        TerlLookStore looks = mHost.looks();
+        TrmxLookStore looks = mHost.looks();
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         for (RowViews row : mRows) {
             int value = row.reader.read();
-            int progress = row.stops ? com.termux.app.look.TerlBlurStops.progressOf(value)
+            int progress = row.stops ? com.termux.app.look.TrmxBlurStops.progressOf(value)
                 : (value - row.min) / row.step;
             if (!row.dragging && row.slider.getProgress() != progress) {
                 row.slider.setProgress(progress);
             }
             if (row.stops) {
                 String says = context.getString(R.string.edit_mode_stop_of,
-                    com.termux.app.look.TerlBlurStops.number(value), com.termux.app.look.TerlBlurStops.COUNT);
+                    com.termux.app.look.TrmxBlurStops.number(value), com.termux.app.look.TrmxBlurStops.COUNT);
                 setText(row.value, says);
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
                     && !says.contentEquals(String.valueOf(row.slider.getStateDescription()))) {
@@ -4449,7 +4449,7 @@ public final class EditModeController {
             } else if (row.valueText == R.string.edit_mode_grain_stop) {
                 // Grain reads as Blur does: the stop counted from 1.
                 setText(row.value, context.getString(R.string.edit_mode_stop_of, value + 1,
-                    com.termux.app.look.TerlBlurStops.COUNT));
+                    com.termux.app.look.TrmxBlurStops.COUNT));
             } else {
                 setText(row.value, context.getString(row.valueText, value));
             }
@@ -5370,9 +5370,9 @@ public final class EditModeController {
         // with no section (or while it is bare) it stands here under this title.
         LinearLayout look = new LinearLayout(context);
         look.setOrientation(LinearLayout.VERTICAL);
-        mRows.add(addOwnRow(context, look, TerlSurface.CONTROL_BAR, TerlProperty.OPACITY,
+        mRows.add(addOwnRow(context, look, TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, look, TerlSurface.CONTROL_BAR, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, look, TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         mDockLookRows = look;
         mDockTitle = title;
@@ -5548,9 +5548,9 @@ public final class EditModeController {
         if (keyed == null) return scroll;
 
         LinearLayout pane = tabGroup(context);
-        mRows.add(addOwnRow(context, pane, TerlSurface.WINDOWS, TerlProperty.OPACITY,
+        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, pane, TerlSurface.WINDOWS, TerlProperty.BLUR,
+        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         addRimColourRow(context, pane);
         mRows.add(addSliderRow(context, pane,
@@ -5559,8 +5559,8 @@ public final class EditModeController {
             () -> keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS)));
         mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP,
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
         labelled(context, pane, R.string.edit_mode_title_bar,
@@ -6003,7 +6003,7 @@ public final class EditModeController {
             dismissAsk(false);
             return;
         }
-        TerlLookStore.Pick pick = session.pick(lookId, false);
+        TrmxLookStore.Pick pick = session.pick(lookId, false);
         if (pick.applied) {
             dismissAsk(false);
             refresh();
@@ -6047,7 +6047,7 @@ public final class EditModeController {
     }
 
     /** The Global card as the store holds it: the worn Look ringed, Custom's rows, the chips. */
-    private void refreshGlobal(@NonNull Context context, @NonNull TerlLookStore looks) {
+    private void refreshGlobal(@NonNull Context context, @NonNull TrmxLookStore looks) {
         if (mGlobalCard == null || mOpenCard != Card.GLOBAL) return;
         String worn = looks.look();
         if (mRefractionRows != null) setVisible(mRefractionRows, refractionTunable());
@@ -6062,11 +6062,11 @@ public final class EditModeController {
         syncTileFrames(context, looks);
         for (LookTile look : mLookTiles) {
             // Custom wears the values in force; a shipped Look its preset's.
-            com.termux.app.look.TerlLookSource.Look preset = looks.preset(look.id);
+            com.termux.app.look.TrmxLookSource.Look preset = looks.preset(look.id);
             int tint = preset != null ? preset.tintPercent : looks.customTint();
             look.tile.setFill(fill);
             look.tile.setPane(androidx.core.graphics.ColorUtils.blendARGB(pane, accent, tint / 100f),
-                looks.lookValue(look.id, TerlProperty.OPACITY), withAlpha(ink, 0x40));
+                looks.lookValue(look.id, TrmxProperty.OPACITY), withAlpha(ink, 0x40));
             look.tile.setSlab(preset != null ? preset.bendDp
                     : com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(looks.depth()),
                 preset != null ? preset.shine : looks.shine());
@@ -6077,7 +6077,7 @@ public final class EditModeController {
         String tint = looks.tint();
         for (Chip chip : mTintChips) {
             boolean chosen = chip.value.equals(tint);
-            if (TerlLookStore.TINT_AUTO.equals(chip.value)) showChip(chip.view, chosen, accent);
+            if (TrmxLookStore.TINT_AUTO.equals(chip.value)) showChip(chip.view, chosen, accent);
             else showDot(chip.view, tintColour(context, chip.value), chosen, accent);
         }
         EditSession.Keyed keyed = paneSettings();
@@ -6092,7 +6092,7 @@ public final class EditModeController {
      * Each Look's own picture, made again only when the cache's least blurred frame changed (or a
      * Custom blur moved): a small crop blurred at the Look's radius, so no tile shows another's.
      */
-    private void syncTileFrames(@NonNull Context context, @NonNull TerlLookStore looks) {
+    private void syncTileFrames(@NonNull Context context, @NonNull TrmxLookStore looks) {
         android.graphics.Bitmap source = mHost instanceof LooksHost ? ((LooksHost) mHost).wallpaperFrame() : null;
         if (source == null || source.isRecycled()) {
             mTileFrames.clear();
@@ -6106,7 +6106,7 @@ public final class EditModeController {
         }
         android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         for (LookTile look : mLookTiles) {
-            int blur = looks.lookValue(look.id, TerlProperty.BLUR);
+            int blur = looks.lookValue(look.id, TrmxProperty.BLUR);
             String key = look.id;
             android.graphics.Bitmap held = mTileFrames.get(key);
             Object madeAt = held == null ? null : mTileBlur.get(key);
@@ -6159,12 +6159,12 @@ public final class EditModeController {
     @NonNull
     private static String lookName(@NonNull Context context, @NonNull String lookId) {
         switch (lookId) {
-            case TerlLooks.CLEAR: return context.getString(R.string.termux_surface_preset_minimal);
-            case TerlLooks.FROSTED: return context.getString(R.string.termux_surface_preset_frost);
-            case TerlLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
-            case TerlLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
-            case TerlLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
-            case TerlLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
+            case TrmxLooks.CLEAR: return context.getString(R.string.termux_surface_preset_minimal);
+            case TrmxLooks.FROSTED: return context.getString(R.string.termux_surface_preset_frost);
+            case TrmxLooks.TINTED: return context.getString(R.string.termux_surface_preset_stock);
+            case TrmxLooks.SOLID: return context.getString(R.string.termux_surface_preset_solid);
+            case TrmxLooks.PRISM: return context.getString(R.string.edit_mode_look_prism);
+            case TrmxLookStore.CUSTOM: return context.getString(R.string.termux_surface_preset_custom);
             default: return lookId;
         }
     }
@@ -6172,13 +6172,13 @@ public final class EditModeController {
     /** "the keyboard", "the dock and the keyboard", "the dock, the keyboard and the windows". */
     @NonNull
     private static String surfacesOf(@NonNull Context context,
-                                     @NonNull List<TerlLookStore.OwnValue> clears) {
+                                     @NonNull List<TrmxLookStore.OwnValue> clears) {
         List<String> names = new ArrayList<>();
-        for (TerlSurface surface : TerlSurface.values()) {
-            for (TerlLookStore.OwnValue value : clears) {
+        for (TrmxSurface surface : TrmxSurface.values()) {
+            for (TrmxLookStore.OwnValue value : clears) {
                 if (value.surface != surface) continue;
-                names.add(context.getString(surface == TerlSurface.CONTROL_BAR
-                    ? R.string.edit_mode_surface_control_bar : surface == TerlSurface.KEYBOARD
+                names.add(context.getString(surface == TrmxSurface.CONTROL_BAR
+                    ? R.string.edit_mode_surface_control_bar : surface == TrmxSurface.KEYBOARD
                     ? R.string.edit_mode_surface_keyboard : R.string.edit_mode_surface_windows));
                 break;
             }
@@ -6254,7 +6254,7 @@ public final class EditModeController {
         ConfigHost host = (ConfigHost) mHost;
         row.setOnLongClickListener(v -> {
             android.widget.PopupMenu menu = new android.widget.PopupMenu(v.getContext(), v);
-            menu.getMenu().add(R.string.terl_settings_copy_as_config);
+            menu.getMenu().add(R.string.trmx_settings_copy_as_config);
             menu.setOnMenuItemClickListener(item -> {
                 host.copyAsConfig(id);
                 return true;

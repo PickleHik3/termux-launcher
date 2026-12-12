@@ -36,7 +36,7 @@ public final class HomeMoveActions {
     /**
      * Whether an item can go to the dock: only when a dock is there to take items
      * ({@code dockTakesItems}), an app always, a folder only when that dock holds folders as pins
-     * ({@code dockTakesFolders}, Terl's App deck; v1's row does not). A widget or a shortcut never.
+     * ({@code dockTakesFolders}, Trmx's App deck; v1's row does not). A widget or a shortcut never.
      */
     public static boolean dockable(boolean app, boolean folder, boolean dockTakesItems,
                                    boolean dockTakesFolders) {

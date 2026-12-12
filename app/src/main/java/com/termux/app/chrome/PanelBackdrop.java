@@ -210,7 +210,7 @@ public final class PanelBackdrop {
 
     /**
      * Who is told when a policy event (Live switched off, memory short, the slot taken) puts the
-     * open panel up again as another kind: a popup under Terl turns to its solid card when its Live
+     * open panel up again as another kind: a popup under Trmx turns to its solid card when its Live
      * picture goes. Not called for {@link #open} or {@link #close}, whose callers have the answer.
      */
     public void setKindListener(@Nullable KindListener listener) {

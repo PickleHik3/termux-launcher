@@ -37,7 +37,7 @@ cutout.inset	Room around the camera. How much space is kept clear around the cam
 keyboard.key_sound	Key sound. Plays a click as you type on the launcher keyboard. People say: the keyboard is silent; turn off the typing sound; keys should click
 keyboard.key_popup	Key preview. Shows the letter above your finger as you press a key. People say: I can't see which key I pressed; hide the key popups
 keyboard.haptics	Vibrate on keypress. Gives a short vibration for each key you press. People say: the keyboard vibrates too much; stop the keyboard buzzing; I want to feel the keys
-terl.extra_keys	Extra keys row. The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. People say: show the extra keys; bring back the key row above the keyboard
+terl.extra_keys	Extra keys row. The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. People say: show the extra keys; bring back the key row above the keyboard
 terl.drawer_tool	Drawer item. Shows the drawer's button in Home's bottom row. People say: show the drawer button; hide the drawer button
 bar.rail_side	Dock side in landscape. Which side of the screen the Dock stands on when the phone is turned sideways. People say: move the dock to the left in landscape; put the dock on the other side
 bar.reading	Status shown. Shows status where it last stood, or hides it. Status says where. People say: show the battery on the bar; hide the reading on the bar
@@ -71,7 +71,7 @@ windows.keyboard	Fold windows into tabs. With the keyboard up, the window you're
 workspaces.place	Workspaces. Whether Workspaces stand below Home's pages, or beside them on one sideways row. People say: put the workspaces next to home; swipe sideways between workspaces; workspaces should be below home
 dock.clock_face	Dock clock face. The face the clock in the dock wears when it is two or three rows tall. People say: change the dock clock; analog clock in the dock
 linux.opacity	Opacity. How see-through Linux windows are, in percent. An app's own page can set its own. People say: make Linux windows see-through
-keys.leader	Leader. What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
+keys.leader	Leader. What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. People say: my shortcuts clash with an app; Ctrl+Alt shortcuts get in the way; change the shortcut key; use a different key for shortcuts
 keyboard.layout	Keyboard layout. The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. People say: I use a different keyboard layout; switch to dvorak; use azerty; the keys are in the wrong place
 look.blur	Global blur. How frosted the glass is, from clear to heavily frosted.
 look.grain	Global grain. How much film grain sits on the glass, in percent.
@@ -101,5 +101,5 @@ terminal.colours	Colour scheme. The terminal's colours: from the wallpaper, your
 keyboard.key_spacing	Key spacing. The space between the launcher keyboard's keys. People say: the keys are too close together; I keep hitting the wrong key; the keys have too much space between them
 battery.low_memory_preset	Low memory preset. Switches off the costliest effects and lightens the look so the launcher runs on less. People say: my phone feels slow; my battery drains too fast; the launcher uses too much memory; swiping between pages is laggy; make it run on my old phone
 glass.live_blur	Live blur. Blurs whatever moves behind glass surfaces, not just the wallpaper. People say: my battery drains too fast; swiping between pages is laggy; the blur looks stale
-home.use_as	Use Terl as. Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. People say: I don't want a home screen; only use it as a terminal; bring back my home screen
+home.use_as	Use Trmx as. Whether Trmx is your home screen with Home pages, or a terminal that opens on its windows. People say: I don't want a home screen; only use it as a terminal; bring back my home screen
 home.start_in	Home. Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. People say: open on my terminal; make the workspace my home screen; home button should go to my terminal

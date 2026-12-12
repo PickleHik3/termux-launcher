@@ -62,7 +62,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         default boolean isOverDock(float rawX, float rawY) { return false; }
         /**
          * Whether the dock takes an item sent there by an accessibility action now; false hides
-         * the action (Terl's deck can be one row, a rail or hidden).
+         * the action (Trmx's deck can be one row, a rail or hidden).
          */
         default boolean dockTakesItems() { return true; }
         /** True while the surface holding the widget grid is on screen. */
@@ -95,7 +95,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
         /**
          * Opens one edit mode on thing {@code thingId} (null: nothing selected) when it is offered
-         * (the Terl desktop); false leaves the widget's own editing to go on as before.
+         * (the Trmx desktop); false leaves the widget's own editing to go on as before.
          */
         default boolean openEditModeOn(@Nullable String thingId) { return false; }
 
@@ -203,7 +203,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable default ItemTarget dockTarget() { return null; }
         /**
          * Whether a second finger's tap adds Home items to a carry (a multi-pick,
-         * {@link HomeMultiPick}): Terl's Home only; v1 keeps its single carry.
+         * {@link HomeMultiPick}): Trmx's Home only; v1 keeps its single carry.
          */
         default boolean multiPickOn() { return false; }
     }
@@ -2526,7 +2526,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * Whether Home's picker, when up, is one of the bar's sheets in the Back order: only while
      * Home is in front. A Workspace in front hides Home, so its Back, keys and Enter are its own.
      */
-    public static boolean terlPickerHoldsBack(boolean pickerOpen, boolean homeInFront) {
+    public static boolean trmxPickerHoldsBack(boolean pickerOpen, boolean homeInFront) {
         return pickerOpen && homeInFront;
     }
 
@@ -2543,7 +2543,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         return pane.picker().isOpen();
     }
 
-    /** Puts the picker away as Back does; false when it was not up (Terl's Back order, SHEET). */
+    /** Puts the picker away as Back does; false when it was not up (Trmx's Back order, SHEET). */
     public boolean closePicker() {
         return pane.onBackPressed();
     }
@@ -3324,7 +3324,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             && LiftDropPolicy.accepts(folder ? LiftDropPolicy.Item.HOME_FOLDER
                 : LiftDropPolicy.Item.HOME_APP, LiftDropPolicy.Place.DOCK)
             ? host.dockTarget() : null;
-        // What the dock takes is its own (ItemTargets): a folder parts only Terl's App deck, a
+        // What the dock takes is its own (ItemTargets): a folder parts only Trmx's App deck, a
         // stack lands as its apps and folders; v1's row takes apps only.
         boolean over = dock != null && dock.hover(dragPayload(record), rawX, rawY);
         if (over == edit.overDock) return over;
@@ -4997,7 +4997,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private boolean putDown(@NonNull HomeAppDrop drop, int page, @NonNull WidgetCellRect cell) {
         java.util.List<LauncherWidgetRecord.FolderApp> folder = drop.folder();
         if (folder != null) {
-            // A dock folder carried off Terl's App deck: the same folder on Home (FolderTransfer),
+            // A dock folder carried off Trmx's App deck: the same folder on Home (FolderTransfer),
             // with an Undo that takes it off Home and puts the pin back.
             LauncherWidgetRecord placed = widgets.addFolderAt(drop.label, folder,
                 page, cell, drop.folderOptions());

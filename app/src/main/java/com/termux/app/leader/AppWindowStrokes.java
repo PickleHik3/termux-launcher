@@ -6,7 +6,7 @@ package com.termux.app.leader;
  * kinds of stroke:
  *
  * <ul>
- *   <li>a stroke typed under the leader (the Terl key, Ctrl+Alt on a hardware keyboard, or a
+ *   <li>a stroke typed under the leader (the Trmx key, Ctrl+Alt on a hardware keyboard, or a
  *       Custom leader), or the next key of a sequence the leader started, which the binding table
  *       then takes only when it is bound (ADR 0042);
  *   <li>a stroke the user bound in their own bindings file, whatever its shape: they asked for it.

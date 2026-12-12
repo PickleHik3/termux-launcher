@@ -233,15 +233,15 @@ public final class PaneGlass {
 
     /**
      * The window tab's grain: a transient control over the pane (a Home float's too), so Global's
-     * grain as it is, with no sheet floor (ADR 0031); under Terl the panes' Blur stop's, as the
+     * grain as it is, with no sheet floor (ADR 0031); under Trmx the panes' Blur stop's, as the
      * window it stands on wears it.
      */
     static int tabGrainPercent(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
         if (preferences == null) return 0;
-        com.termux.app.look.TerlLookStore terl = com.termux.app.chrome.SheetLook.terlLook(preferences);
-        if (terl != null) {
-            return com.termux.app.look.TerlGlass.resolve(com.termux.app.look.TerlSurface.WINDOWS, terl)
+        com.termux.app.look.TrmxLookStore trmx = com.termux.app.chrome.SheetLook.trmxLook(preferences);
+        if (trmx != null) {
+            return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS, trmx)
                 .grainPercent;
         }
         return com.termux.app.chrome.SheetGlass.global(preferences).grainPercent;
@@ -267,8 +267,8 @@ public final class PaneGlass {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        // Under Terl the tab wears what a pane wears (the Windows Blur's frame and frost); with
-        // Terl off the style answers itself.
+        // Under Trmx the tab wears what a pane wears (the Windows Blur's frame and frost); with
+        // Trmx off the style answers itself.
         PaneSurfaceStyle worn = style.forHomeFloat();
         tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),
             worn.paneGlassFrostFilter(), worn.wallpaperParallax(), worn.paneGlassRefraction());

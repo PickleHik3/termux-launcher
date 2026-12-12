@@ -21,7 +21,7 @@ import com.termux.R;
 import com.termux.app.tiling.PaneKind;
 
 /**
- * One pane's card, the only one (Terl spec B): Overview's pane tiles and the Switcher's chips
+ * One pane's card, the only one (Trmx spec B): Overview's pane tiles and the Switcher's chips
  * both build their cards here. A face of the ink, then the pane's picture when the store has one
  * ({@link CardView#setPicture}), else the schematic card: its icon and name, with its place in the
  * layout marked in the corner. A compact card (the Switcher's) shows only the icon or the picture.

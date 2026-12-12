@@ -462,7 +462,7 @@ public class DockSizedItemsRenderTest {
     @Test public void picturesOfTheClock() throws java.io.IOException {
         com.termux.app.testing.ReportRenders.assumeRequested();
         java.util.List<String> faces = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
-            .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
+            .TERMUX_APP.TRMX_DOCK_CLOCK_FACES;
         int pad = 16;
         int columnWidth = WIDTH * 5 / 8 + pad;
         int rowHeight = 3 * 48 * 2 + 40;

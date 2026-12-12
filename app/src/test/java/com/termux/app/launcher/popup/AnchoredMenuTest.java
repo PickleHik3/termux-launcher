@@ -66,10 +66,10 @@ public class AnchoredMenuTest {
     @Test
     public void aThemeKeepsTheMediumCornerUnlessItNamesOne() {
         assertTrue("default: the theme's own corner", new FixedTheme().cornerRadiusPx() < 0f);
-        AnchoredMenuTheme terl = new FixedTheme() {
+        AnchoredMenuTheme trmx = new FixedTheme() {
             @Override public float cornerRadiusPx() { return 48f; }
         };
-        assertEquals(48f, terl.cornerRadiusPx(), 0f);
+        assertEquals(48f, trmx.cornerRadiusPx(), 0f);
     }
 
     // ---------------------------------------------------------------- the in-app keyboard

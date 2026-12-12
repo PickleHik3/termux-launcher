@@ -5,29 +5,29 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
 /** The edit session's history over an in-memory store (spec "Edit mode and Settings", History). */
 public class EditSessionTest {
 
-    private static final TerlSurface KEYBOARD = TerlSurface.KEYBOARD;
-    private static final TerlProperty OPACITY = TerlProperty.OPACITY;
-    private static final TerlProperty BLUR = TerlProperty.BLUR;
+    private static final TrmxSurface KEYBOARD = TrmxSurface.KEYBOARD;
+    private static final TrmxProperty OPACITY = TrmxProperty.OPACITY;
+    private static final TrmxProperty BLUR = TrmxProperty.BLUR;
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
 
     @org.junit.Before
     public void wearClear() {
         // The drags below are written against Clear's numbers; a store that never held a Look wears Frosted.
-        store.wear(com.termux.app.look.TerlLooks.CLEAR);
+        store.wear(com.termux.app.look.TrmxLooks.CLEAR);
     }
 
-    private void drag(EditSession session, TerlProperty property, int... values) {
+    private void drag(EditSession session, TrmxProperty property, int... values) {
         session.dragStarted(KEYBOARD, property);
         for (int value : values) session.set(KEYBOARD, property, value);
         session.dragEnded(KEYBOARD, property);
@@ -356,9 +356,9 @@ public class EditSessionTest {
     @Test
     public void aSurfaceThatWearsTheLookIsNeverWritten() {
         EditSession session = EditSession.begin(store);
-        session.dragStarted(TerlSurface.SHEETS, OPACITY);
-        session.set(TerlSurface.SHEETS, OPACITY, 40);
-        session.dragEnded(TerlSurface.SHEETS, OPACITY);
+        session.dragStarted(TrmxSurface.SHEETS, OPACITY);
+        session.set(TrmxSurface.SHEETS, OPACITY, 40);
+        session.dragEnded(TrmxSurface.SHEETS, OPACITY);
         assertFalse(session.canUndo());
         assertEquals(0, session.changeCount());
     }

@@ -456,10 +456,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** Whether Home's row holds the Drawer item. */
         boolean drawerToolShown();
 
-        /** The bar's glass at {@code radiusPx} for {@code anchor}: Terl's control-bar look. */
+        /** The bar's glass at {@code radiusPx} for {@code anchor}: Trmx's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
-        /** Terl's corner radius, in px. */
+        /** Trmx's corner radius, in px. */
         float cornerRadiusPx();
 
         /** The ink for marks and tools on the bar's glass. */
@@ -509,7 +509,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean surfaceOpen();
     }
 
-    /** What a first-run hint (#443) learns from the bar; set only under the Terl desktop. */
+    /** What a first-run hint (#443) learns from the bar; set only under the Trmx desktop. */
     public interface GestureWatch {
         /** The bar was held away from what has a hold of its own: Overview opened. */
         void onBarHeld();
@@ -679,7 +679,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.statusStyle.keep(true);
         mFeed.displayOpen.keep(true);
-        mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
+        mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
         mFeed.notes.keep(DockNotes.EMPTY);
         mFeed.dockWeather.keep(DockWeather.NONE);
         mDeckCarry = new DeckCarry(mView, this::refreshPinnedApps);
@@ -909,7 +909,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.form();
     }
 
-    // ---- Home's A–Z as a row of the card (Terl decisions 2026-11-28) ----------------------------
+    // ---- Home's A–Z as a row of the card (Trmx decisions 2026-11-28) ----------------------------
 
     /** The letters' row the activity lends the bar, laid out over its bottom band; null for none. */
     @Nullable private View mAzRow;
@@ -2575,7 +2575,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The App deck as a place to put down an app, a folder or a stack carried in from Home or the
-     * drawer (Terl's dock); it takes one only while it is shown.
+     * drawer (Trmx's dock); it takes one only while it is shown.
      */
     @NonNull
     public com.termux.app.launcher.items.ItemTarget dockTarget() {
@@ -2933,7 +2933,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sheetOpened();
     }
 
-    // ---- the Switcher (Terl spec B; it replaced the Workspace list) ----------------------------------
+    // ---- the Switcher (Trmx spec B; it replaced the Workspace list) ----------------------------------
 
     /**
      * Gives the bar its Switcher ({@link Switcher}): a flick on the four-arrow button steps at

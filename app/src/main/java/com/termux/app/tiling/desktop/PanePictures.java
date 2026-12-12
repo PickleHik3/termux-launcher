@@ -16,7 +16,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
 /**
- * Takes the pane pictures (Terl spec B) into a {@link PanePictureStore}: a pane is queued
+ * Takes the pane pictures (Trmx spec B) into a {@link PanePictureStore}: a pane is queued
  * when focus leaves it, or when the Switcher or Overview opens over it, and taken at the next rest
  * ({@link #REST_DELAY_MS} after the move, never while the desktop is moving), one pane per frame.
  * A terminal is drawn from its frame into a bitmap at the store's scale; a Linux window is read

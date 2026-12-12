@@ -7,7 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The small menu a hold on empty Home opens under the Terl desktop (decided 2026-11-28: a hold no
+ * The small menu a hold on empty Home opens under the Trmx desktop (decided 2026-11-28: a hold no
  * longer opens edit mode directly). Pure: its rows, in order, and where the card stands for a
  * press.
  *

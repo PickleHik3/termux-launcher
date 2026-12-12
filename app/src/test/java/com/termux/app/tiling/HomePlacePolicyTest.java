@@ -9,7 +9,7 @@ import com.termux.app.tiling.HomePlacePolicy.StartIn;
 
 import org.junit.Test;
 
-/** Which place is home under Terl, from Start in and Use as (ADR 0051 §6). */
+/** Which place is home under Trmx, from Start in and Use as (ADR 0051 §6). */
 public class HomePlacePolicyTest {
 
     @Test

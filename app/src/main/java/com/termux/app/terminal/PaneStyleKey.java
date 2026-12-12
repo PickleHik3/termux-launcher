@@ -37,12 +37,12 @@ public final class PaneStyleKey {
     @Nullable private final Bitmap mClearFrame;
     /** The Look's glass the widgets wear ({@link PaneSurfaceStyle#lookGlass}), or null. */
     @Nullable private final Object mLookGlass;
-    /** What a Home float is dressed with ({@link PaneSurfaceStyle#forHomeFloat}); the same as above off Terl. */
+    /** What a Home float is dressed with ({@link PaneSurfaceStyle#forHomeFloat}); the same as above off Trmx. */
     private final boolean mFloatGlass;
     @Nullable private final Bitmap mFloatFrame;
     private final int mFloatTint;
     private final int mFloatGrainStrength;
-    /** The clearer frame a float's bent edge shows, at the Windows Blur under Terl. */
+    /** The clearer frame a float's bent edge shows, at the Windows Blur under Trmx. */
     @Nullable private final Bitmap mFloatClearFrame;
 
     private PaneStyleKey(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
@@ -64,7 +64,7 @@ public final class PaneStyleKey {
         mClearFrame = style.paneGlassClearFrame();
         com.termux.app.chrome.LookGlassStyle look = style.lookGlass();
         mLookGlass = look == null ? null : look.key();
-        // Terl off answers the style itself, and no float on screen has nothing to dress: neither
+        // Trmx off answers the style itself, and no float on screen has nothing to dress: neither
         // asks the float's look, which would bake the Windows frame for nobody.
         PaneSurfaceStyle floats = floatsOnScreen ? style.forHomeFloat() : style;
         boolean own = floats != style;

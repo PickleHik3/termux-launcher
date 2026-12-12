@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The decisions behind Terl Settings' bindings page, with no views: how a binding reads under a
+ * The decisions behind Trmx Settings' bindings page, with no views: how a binding reads under a
  * leader, which key press after the leader is a candidate, and what binding it would do to the
  * table (refused, no change, free, or a clash with another action).
  */
@@ -73,12 +73,12 @@ public final class ActionBindings {
             case CTRL_ALT: return "Ctrl+Alt";
             case CUSTOM:
                 return TerminalKeyBindingResolver.displaySequence(leader.chord.spec());
-            default: return "Terl key";
+            default: return "Trmx key";
         }
     }
 
     /**
-     * A stored stroke as the page shows it under {@code leader}: {@code Terl key + P}. A stroke
+     * A stored stroke as the page shows it under {@code leader}: {@code Trmx key + P}. A stroke
      * that is not leader-relative reads as itself.
      */
     @NonNull

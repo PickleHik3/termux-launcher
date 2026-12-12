@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** Terl's Margin sets the drawer's and the palette's side gap, never below the Dock's air. */
+/** Trmx's Margin sets the drawer's and the palette's side gap, never below the Dock's air. */
 public class SheetSideGapTest {
 
     @Test public void theMarginIsTheGap() {

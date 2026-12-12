@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * The edit-mode surfaces have one set of names (#482, 2026-12-01): Global, Workspace and Dock on
  * every chip, card title, outline label, spoken label and search entry. The words they replace —
  * All glass, Bar, Control bar and the Windows card — never come back in a string a user reads.
- * Identifiers keep their older names (`Card.WINDOWS`, `TerlSurface.CONTROL_BAR`, the
+ * Identifiers keep their older names (`Card.WINDOWS`, `TrmxSurface.CONTROL_BAR`, the
  * {@code edit_mode_*} keys); this reads the resource text, not the Java.
  */
 public class EditModeNamesTest {

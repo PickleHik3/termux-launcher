@@ -44,7 +44,7 @@ key is live: `switch_clipboard` / `switch_back_clipboard` (`Event.SWITCH_CLIPBOA
 keys in the host the way the mouse-mode touchpad does. The module itself is
 unchanged for this; the bundled `termux_launcher_qwerty.xml` already carried
 the key as a `loc` slot on Ctrl, and the launcher's extra-keys catalogue now
-enables it by default. (Terl's layout, below, carries it on Alt.)
+enables it by default. (Trmx's layout, below, carries it on Alt.)
 
 ## Generated layout catalogue
 
@@ -337,8 +337,8 @@ fails when the catalogue has gone stale.
   settings, input-method, layout-switch, emoji, caps, compose, clipboard, edit and
   window/session keys: only the app's `KeyboardSymbolIcons` table did.
 
-- The Terl key (local addition, 2026-11-27, ADR 0042): `KeyValue.Modifier.TERL`, the `terl` key
-  name, `KeyValue.TERL_KEY_SYMBOL` and `KeyValue.isTerlKey`. It is the launcher's leader, a key no
+- The Trmx key (local addition, 2026-11-27, ADR 0042): `KeyValue.Modifier.TRMX`, the `trmx` key
+  name, `KeyValue.TRMX_KEY_SYMBOL` and `KeyValue.isTrmxKey`. It is the launcher's leader, a key no
   app receives, and changes no key it is applied to (`KeyModifier.modify` falls through to its
   default); the host reads it off the modifiers a key is sent with. It sits at the end of the
   `Modifier` enum so no upstream ordinal moves. It is an ordinary latchable modifier, so a swipe
@@ -348,31 +348,31 @@ fails when the catalogue has gone stale.
   `IPointerEventHandler.onLeaderHeld(true)` instead; `onTouchUp`, `reset` and a pointer
   `onTouchCancelCommit` drops report `onLeaderHeld(false)` when a held one goes. A held one is also
   gesture-locked (`FLAG_P_GESTURE_LOCKED`), so a thumb that drifts back to Ctrl or across it stays
-  the Terl key and its release still ends the hold (2026-12-08). A key held under
-  the Terl key does not key-repeat (`handleLongPress`): its chord is one binding. `Keyboard2View.onLeaderHeld` forwards it to
+  the Trmx key and its release still ends the hold (2026-12-08). A key held under
+  the Trmx key does not key-repeat (`handleLongPress`): its chord is one binding. `Keyboard2View.onLeaderHeld` forwards it to
   `Config.IKeyEventHandler.leader_held`. Both interface methods are defaults, so upstream's
   handlers compile unchanged. The cap draws U+F0633 from the symbols face unless the host's
-  `SymbolIcons` replaces it with Terl's glyph. Test: `PointersTerlKeyTest`. On a refresh, re-add
+  `SymbolIcons` replaces it with Trmx's glyph. Test: `PointersTrmxKeyTest`. On a refresh, re-add
   the enum value, the key name and the five `Pointers` branches.
-- Terl's launcher layout (local addition, 2026-11-27): `res/xml/terl_launcher_qwerty.xml`, a copy
-  of `termux_launcher_qwerty.xml` with the Terl key on Ctrl's north-east corner, the clipboard key
+- Trmx's launcher layout (local addition, 2026-11-27): `res/xml/terl_launcher_qwerty.xml`, a copy
+  of `termux_launcher_qwerty.xml` with the Trmx key on Ctrl's north-east corner, the clipboard key
   moved from there to Alt's north-east corner and the switch-keyboard key from there to Alt's
   south-west, the space bar's four diagonal window and session swipes removed, and the edit keys
-  (`selectAll`, `cut`, `copy`, `paste`) as south-east swipes on A, X, C and V, as the Terl spec's
+  (`selectAll`, `cut`, `copy`, `paste`) as south-east swipes on A, X, C and V, as the Trmx spec's
   "Keys" section lays it out. It has no `name` attribute, so `tools/gen_layouts.py` leaves it out of the picker
   catalogue. The module never chooses it: the launcher loads it in place of
-  `termux_launcher_qwerty.xml` only while its Terl desktop switch is on
-  (`TerlKeyboardLayout` in the app), so with the switch off the keyboard is unchanged. Keep the
-  two files in step on a refresh (the launcher's `TerlKeyboardLayoutTest` checks that they differ
+  `termux_launcher_qwerty.xml` only while its Trmx desktop switch is on
+  (`TrmxKeyboardLayout` in the app), so with the switch off the keyboard is unchanged. Keep the
+  two files in step on a refresh (the launcher's `TrmxKeyboardLayoutTest` checks that they differ
   only in those keys).
-- Terl's other layouts (local addition, 2026-11-28, #456): `res/xml/terl_launcher_qwertz.xml`,
+- Trmx's other layouts (local addition, 2026-11-28, #456): `res/xml/terl_launcher_qwertz.xml`,
   `terl_launcher_azerty.xml`, `terl_launcher_dvorak.xml` and `terl_launcher_colemak.xml`. Each is the letter rows of
   `latn_qwertz.xml`, `latn_azerty_fr.xml`, `latn_dvorak.xml` and `latn_colemak.xml` with
   `terl_launcher_qwerty.xml`'s bottom row and Fn layer (`bottom_row="false"`) and the edit keys as south-east swipes
   on A, X, C and V. Symbols those south-east slots held moved to a free slot: AZERTY Esc to Q, `?` to M and `.` to
   N's south-west; Dvorak `!` to I and `}` to G; Colemak Tab to A's north-west. No `name`, so the picker leaves them
-  out; the app's `TerlKeyboardLayout.resFor` picks one from Settings' `keyboard.layout` while the switch is on
-  (`TerlKeyboardLayoutTest.everyTerlLayoutHasTheSpecsCorners` checks the corners). On a refresh, re-derive the letter
+  out; the app's `TrmxKeyboardLayout.resFor` picks one from Settings' `keyboard.layout` while the switch is on
+  (`TrmxKeyboardLayoutTest.everyTrmxLayoutHasTheSpecsCorners` checks the corners). On a refresh, re-derive the letter
   rows from the upstream file and keep the corners.
 
 ## Refresh procedure

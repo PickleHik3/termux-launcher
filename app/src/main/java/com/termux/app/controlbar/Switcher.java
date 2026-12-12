@@ -31,7 +31,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher (Terl spec B; it replaces the Workspace list), worked from the bar's four-arrow
+ * The Switcher (Trmx spec B; it replaces the Workspace list), worked from the bar's four-arrow
  * button as a thumb switcher. A quick flick on the button steps at once ({@link #flick}: up and
  * down a place, left and right a pane or, on Home, a page), with a tick and a short hint that
  * fades on its own; the button's hold is the bar's, Overview. A mark dragged up off the bar opens

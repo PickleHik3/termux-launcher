@@ -42,9 +42,9 @@ public class TermuxInAppKeyboardLayoutLoaderTest {
     public void setUp() throws Exception {
         mContext = RuntimeEnvironment.getApplication();
         mLayoutFile = new File(temporaryFolder.newFolder("keyboard"), "layout.xml");
-        // Under Terl a layout file is the keyboard only when Custom is chosen.
+        // Under Trmx a layout file is the keyboard only when Custom is chosen.
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(mContext, false)
-            .getSharedPreferences().edit().putString(TerlKeyboardLayout.KEY, TerlKeyboardLayout.CUSTOM).commit();
+            .getSharedPreferences().edit().putString(TrmxKeyboardLayout.KEY, TrmxKeyboardLayout.CUSTOM).commit();
         mErrors = new ArrayList<>();
         mLoader = new TermuxInAppKeyboardLayoutLoader(
             mContext, mLayoutFile, Runnable::run, Runnable::run,
@@ -59,7 +59,7 @@ public class TermuxInAppKeyboardLayoutLoaderTest {
         mLoader.recheck(delivered::add);
 
         assertEquals(1, delivered.size());
-        assertEquals("the bundled Terl layout", 4, delivered.get(0).rows.size());
+        assertEquals("the bundled Trmx layout", 4, delivered.get(0).rows.size());
         assertEquals(4, delivered.get(0).rows.size());
         assertTrue(mErrors.isEmpty());
     }
@@ -80,7 +80,7 @@ public class TermuxInAppKeyboardLayoutLoaderTest {
         mLoader.recheck(delivered::add);
 
         assertEquals(1, delivered.size());
-        assertEquals("the bundled Terl layout", 4, delivered.get(0).rows.size());
+        assertEquals("the bundled Trmx layout", 4, delivered.get(0).rows.size());
         assertEquals(1, mErrors.size());
         assertTrue(mErrors.get(0).contains("exceeds"));
     }

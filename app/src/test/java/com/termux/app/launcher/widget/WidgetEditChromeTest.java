@@ -22,7 +22,7 @@ public class WidgetEditChromeTest {
     private static final RectF SCREEN = new RectF(0f, 0f, 412f, 800f);
 
     @Test public void theDimmedDockIsTheOneShown() {
-        // Under Terl the control bar is the dock and v1's bars stand down.
+        // Under Trmx the control bar is the dock and v1's bars stand down.
         assertEquals("bar", WidgetEditChrome.dimmedDock("bar", "v1"));
         // Without it, v1's bar is the dock.
         assertEquals("v1", WidgetEditChrome.dimmedDock(null, "v1"));

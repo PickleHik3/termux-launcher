@@ -279,7 +279,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final TilingDesktopStore mStore;
     @NonNull private final Executor mWriter;
     @NonNull private final TilingDesktopView mView;
-    /** The pane pictures (Terl spec B): taken as focus leaves a pane, read by the Switcher and Overview. */
+    /** The pane pictures (Trmx spec B): taken as focus leaves a pane, read by the Switcher and Overview. */
     @NonNull private final PanePictures mPictures;
     /** The window focus was last on, and its place's ordinal, for the picture taken as it leaves. */
     private long mPictureLast = TilingStack.NO_PANE;
@@ -463,7 +463,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Use Terl as changed at runtime. Terminal drops Home: its Floats move to the waiting Workspace
+     * Use Trmx as changed at runtime. Terminal drops Home: its Floats move to the waiting Workspace
      * as Floats and the desktop opens on Workspace 1 when Home was in front. Home screen puts Home
      * back above Workspace 1; the Workspaces and their panes stay as they were.
      */
@@ -701,7 +701,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return TilingStack.NO_PANE;
     }
 
-    // ---- Workspace Trackpad mode (Terl spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
 
     /** Off when the launcher starts: nothing of it is saved. */
     @NonNull private final TrackpadMode mTrackpadMode = new TrackpadMode();
@@ -2130,7 +2130,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
-     * directory), titled {@code title} ({@code launcherctl window open} under Terl). Its shell is
+     * directory), titled {@code title} ({@code launcherctl window open} under Trmx). Its shell is
      * started first, so a refusal (the terminal limit, shells not ready yet) inserts nothing and
      * answers null. With {@code focus} the pane opens as a new terminal does (from Home in the
      * waiting Workspace, on a Workspace after the focused pane) and is gone to; without it, it
@@ -3569,7 +3569,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         scheduleSave();
     }
 
-    // ---- pane pictures (Terl spec B) ----------------------------------------------------------
+    // ---- pane pictures (Trmx spec B) ----------------------------------------------------------
 
     /** A place's ordinal for the pictures' distance from the front: Home 0, a Workspace its number. */
     private static int pictureOrdinal(@NonNull Place place) {
@@ -3903,7 +3903,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mView.setHomeFloats(layer, floatSpecs(home, homeRoom,
                 workspaceFront ? TilingStack.NO_PANE : focused, shown, 0), homeRoom);
         } else {
-            // Home went (Use Terl as Terminal), or has no layer: none of its frames stay behind.
+            // Home went (Use Trmx as Terminal), or has no layer: none of its frames stay behind.
             mView.setHomeFloats(null, Collections.<TilingDesktopView.FloatSpec>emptyList(), room);
         }
         for (long id : shown) {
@@ -4018,12 +4018,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (mAwayNow.contains(id)) continue;
             it.remove();
             TerminalView view = panes.getViewForSession(shellOf(id));
-            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, false);
+            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, false);
         }
         for (long id : mAwayNow) {
             mAwayTold.add(id);
             TerminalView view = panes.getViewForSession(shellOf(id));
-            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, true);
+            if (view != null) view.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, true);
         }
     }
 

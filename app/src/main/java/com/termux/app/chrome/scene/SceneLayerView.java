@@ -212,7 +212,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private volatile float mPageOffset, mKeyboard;
     /** A framed video's pan, in screens from Home page 1's view ({@link #setWallPan}); and its change count. */
     private volatile float mWallPan;
-    /** Terl's stack pan down, in screen heights from Home's view ({@link #setWallPanDown}). */
+    /** Trmx's stack pan down, in screen heights from Home's view ({@link #setWallPanDown}). */
     private volatile float mWallPanDown;
     /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
     private volatile boolean mWantsPan;
@@ -338,7 +338,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     }
 
     /**
-     * The stack's pan down under Terl, in screen heights ({@code WallCanvas#stackPanPx} over the
+     * The stack's pan down under Trmx, in screen heights ({@code WallCanvas#stackPanPx} over the
      * screen's height): {@code tlViewOffset.y} of a shader and the window's drop for a framed video.
      * Per frame of a move through the stack: as {@link #setWallPan}, one number and one draw.
      */

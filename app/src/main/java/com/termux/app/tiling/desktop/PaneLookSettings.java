@@ -3,9 +3,9 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -13,7 +13,7 @@ import java.util.function.LongFunction;
 
 /**
  * {@link PaneLook.Source} read from the settings (#423): the Windows surface's Opacity
- * from the Terl look, the panes' own Corners and title bar side, the gap, rim, dim, Linux opacity and what the keyboard
+ * from the Trmx look, the panes' own Corners and title bar side, the gap, rim, dim, Linux opacity and what the keyboard
  * does to the panes from their declarations, an app's own Opacity from its page. Read fresh on every call.
  */
 public final class PaneLookSettings implements PaneLook.Source {
@@ -24,7 +24,7 @@ public final class PaneLookSettings implements PaneLook.Source {
     /** Whether a changed preference {@code key} is one the panes wear. */
     public static boolean readsKey(@Nullable String key) {
         return key != null && (key.startsWith(PREF_PREFIX)
-            || key.equals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_LINUX_OPACITY)
+            || key.equals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_LINUX_OPACITY)
             || key.startsWith(X11AppSettingsStore.PREFS_KEY_OPACITY_PREFIX));
     }
 
@@ -35,7 +35,7 @@ public final class PaneLookSettings implements PaneLook.Source {
     @NonNull
     public static PaneLookSettings live(@NonNull android.content.Context context,
                                           @NonNull TermuxAppSharedPreferences preferences,
-                                          @NonNull TerlLookStore looks,
+                                          @NonNull TrmxLookStore looks,
                                           @NonNull LongFunction<String> chipAppClass,
                                           @NonNull Runnable onResolved) {
         LinuxWindowAppIds ids = LinuxWindowAppIds.live(onResolved);
@@ -44,7 +44,7 @@ public final class PaneLookSettings implements PaneLook.Source {
     }
 
     @NonNull private final TermuxAppSharedPreferences mPreferences;
-    @NonNull private final TerlLookStore mLooks;
+    @NonNull private final TrmxLookStore mLooks;
     @Nullable private final X11AppSettingsStore mApps;
     @NonNull private final LongFunction<String> mAppIdOf;
 
@@ -52,7 +52,7 @@ public final class PaneLookSettings implements PaneLook.Source {
      * @param apps per-app settings; null when Linux apps have none
      * @param appIdOf the app id of a Linux window by its id, or null/empty while unknown
      */
-    public PaneLookSettings(@NonNull TermuxAppSharedPreferences preferences, @NonNull TerlLookStore looks,
+    public PaneLookSettings(@NonNull TermuxAppSharedPreferences preferences, @NonNull TrmxLookStore looks,
                               @Nullable X11AppSettingsStore apps, @NonNull LongFunction<String> appIdOf) {
         mPreferences = preferences;
         mLooks = looks;
@@ -61,13 +61,13 @@ public final class PaneLookSettings implements PaneLook.Source {
     }
 
     /** The panes' own gap; the Margin (#499) stays the control bar's air at the screen's edges. */
-    @Override public int gapDp() { return mPreferences.getTerlWindowsTileGapDp(); }
+    @Override public int gapDp() { return mPreferences.getTrmxWindowsTileGapDp(); }
 
-    @Override public int cornerDp() { return mPreferences.getTerlWindowsCornersDp(); }
+    @Override public int cornerDp() { return mPreferences.getTrmxWindowsCornersDp(); }
 
-    @Override public boolean titleBarAtBottom() { return mPreferences.isTerlWindowsTitleBarAtBottom(); }
+    @Override public boolean titleBarAtBottom() { return mPreferences.isTrmxWindowsTitleBarAtBottom(); }
 
-    @Override public int glassOpacity() { return mLooks.value(TerlSurface.WINDOWS, TerlProperty.OPACITY); }
+    @Override public int glassOpacity() { return mLooks.value(TrmxSurface.WINDOWS, TrmxProperty.OPACITY); }
 
     /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */
     public interface GlassFactory {
@@ -82,9 +82,9 @@ public final class PaneLookSettings implements PaneLook.Source {
         mGlass = glass;
     }
 
-    @Override public int glassBlurDp() { return mLooks.value(TerlSurface.WINDOWS, TerlProperty.BLUR); }
+    @Override public int glassBlurDp() { return mLooks.value(TrmxSurface.WINDOWS, TrmxProperty.BLUR); }
 
-    @Override public int floatGlassBlurDp() { return com.termux.app.look.TerlGlass.floatBlurDp(mLooks); }
+    @Override public int floatGlassBlurDp() { return com.termux.app.look.TrmxGlass.floatBlurDp(mLooks); }
 
     @Nullable @Override
     public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull android.view.View anchor,
@@ -139,26 +139,26 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @NonNull @Override
     public String tintKey() {
-        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(TerlSurface.WINDOWS, mLooks);
-        return com.termux.app.chrome.TerlGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
+        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks);
+        return com.termux.app.chrome.TrmxGlassSpecs.hueName(worn) + "/" + worn.tintAmountPercent;
     }
 
     /** The rim is always drawn: its opacity is the colour's alpha ({@link RimColour}); the old switch is not read. */
     @Override public boolean rimOn() { return true; }
 
-    @NonNull @Override public String rimColour() { return mPreferences.getTerlWindowsRimColour(); }
+    @NonNull @Override public String rimColour() { return mPreferences.getTrmxWindowsRimColour(); }
 
-    @Override public int unfocusedDimPercent() { return mPreferences.getTerlWindowsUnfocusedDim(); }
+    @Override public int unfocusedDimPercent() { return mPreferences.getTrmxWindowsUnfocusedDim(); }
 
     @NonNull @Override
     public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
-        return com.termux.app.tiling.KeyboardFold.Mode.of(mPreferences.isTerlWindowsFoldTabs());
+        return com.termux.app.tiling.KeyboardFold.Mode.of(mPreferences.isTrmxWindowsFoldTabs());
     }
 
     @Override
     public int linuxOpacity(@NonNull String appId) {
         Integer own = mApps == null || appId.isEmpty() ? null : mApps.opacity(appId);
-        return own != null ? PaneLook.clampOpacity(own) : mPreferences.getTerlLinuxOpacity();
+        return own != null ? PaneLook.clampOpacity(own) : mPreferences.getTrmxLinuxOpacity();
     }
 
     @NonNull @Override

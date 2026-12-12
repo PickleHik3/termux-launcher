@@ -17,10 +17,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The palette's rows that depend on the place in front, read from {@link CommandPaletteTerlHost}
- * on every open: Home's own rows while Home is in front, and a jump row per open pane: the Terl
- * desktop's, or on v1's wall the current session's windows and its Home floats. Off Terl Home is v1's wall, so its rows also reach the Terminal page and the Home
- * floats; under Terl those are panes, which the jump rows and the registry's pane rows cover.
+ * The palette's rows that depend on the place in front, read from {@link CommandPaletteTrmxHost}
+ * on every open: Home's own rows while Home is in front, and a jump row per open pane: the Trmx
+ * desktop's, or on v1's wall the current session's windows and its Home floats. Off Trmx Home is v1's wall, so its rows also reach the Terminal page and the Home
+ * floats; under Trmx those are panes, which the jump rows and the registry's pane rows cover.
  *
  * <p>These rows run through the host, under {@code home.*} and {@code palette.window} names the
  * registry does not know and the dispatcher is never asked to run ({@link #runHostRow}). Pure, so
@@ -52,7 +52,7 @@ public final class CommandPalettePlaceRows {
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> rows(@NonNull Context context,
-                                                 @NonNull CommandPaletteTerlHost host) {
+                                                 @NonNull CommandPaletteTrmxHost host) {
         List<CommandPaletteFilter.Entry> out = new ArrayList<>();
         if (host.homeInFront()) {
             if (!host.desktopOn()) {
@@ -68,7 +68,7 @@ public final class CommandPalettePlaceRows {
             out.add(homeRow(context, TOOL_ADD_WIDGET, R.string.widget_add,
                 R.string.palette_home_add_widget_hint));
         }
-        for (CommandPaletteTerlHost.Window window : host.windows()) {
+        for (CommandPaletteTrmxHost.Window window : host.windows()) {
             JSONObject arguments = new JSONObject();
             switch (window.kind) {
                 case SESSION:
@@ -108,14 +108,14 @@ public final class CommandPalettePlaceRows {
     }
 
     /**
-     * {@link #typingOpens(boolean, boolean, boolean, boolean, String)} with the Terl desktop: there
+     * {@link #typingOpens(boolean, boolean, boolean, boolean, String)} with the Trmx desktop: there
      * Home has no terminal of its own to type into, so a key typed on it opens the palette whether
      * or not its keyboard is always on, as a launcher's search does.
      */
-    public static boolean typingOpens(boolean terl, boolean onHome, boolean alwaysOn,
+    public static boolean typingOpens(boolean trmx, boolean onHome, boolean alwaysOn,
                                       boolean paletteOpen, boolean floatHasFocus,
                                       @Nullable String text) {
-        return onHome && (terl || alwaysOn) && !floatHasFocus && opensOnTyped(paletteOpen, text);
+        return onHome && (trmx || alwaysOn) && !floatHasFocus && opensOnTyped(paletteOpen, text);
     }
 
     /** Whether {@code text} may open a shut palette as its first query characters. */
@@ -130,7 +130,7 @@ public final class CommandPalettePlaceRows {
      * on.
      */
     static boolean runHostRow(@NonNull CommandPaletteFilter.Entry entry,
-                              @NonNull CommandPaletteTerlHost host) {
+                              @NonNull CommandPaletteTrmxHost host) {
         switch (entry.toolName) {
             case TOOL_OPEN_TERMINAL_HERE: host.openTerminalHere(); return true;
             case TOOL_GO_TO_TERMINAL: host.goToTerminal(); return true;

@@ -71,8 +71,8 @@ public final class KeyboardSymbolIcons implements SymbolIcons {
         {0xF0736, R.drawable.ic_rl_window_next},
         {0xF0739, R.drawable.ic_rl_session_previous},
         {0xF0730, R.drawable.ic_rl_session_next},
-        // The Terl key's cap (KeyValue.TERL_KEY_SYMBOL): Terl's glyph.
-        {0xF0633, R.drawable.ic_terl_key},
+        // The Trmx key's cap (KeyValue.TRMX_KEY_SYMBOL): Trmx's glyph.
+        {0xF0633, R.drawable.ic_trmx_key},
     };
 
     /**

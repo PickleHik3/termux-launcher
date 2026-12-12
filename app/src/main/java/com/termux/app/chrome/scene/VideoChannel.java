@@ -63,7 +63,7 @@ final class VideoChannel implements SceneChannel {
      */
     @Nullable private float[] mHome;
     private volatile float mPan;
-    /** Terl's stack pan down, in screen heights ({@link #setPanDown}). */
+    /** Trmx's stack pan down, in screen heights ({@link #setPanDown}). */
     private volatile float mPanDown;
     @NonNull private final float[] mWindow = new float[4];
     /** The container's rotation in degrees (video only), and the frame's own size as decoded. */

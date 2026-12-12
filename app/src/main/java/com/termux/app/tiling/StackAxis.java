@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * Where Terl's Workspaces stand against Home, the one owner of the axis the stack moves along.
+ * Where Trmx's Workspaces stand against Home, the one owner of the axis the stack moves along.
  * One rule either way (the developer, 2026-12-12, spec panes-and-workspaces; {@link PlaceMap}):
  * a Workspace's panes go across and Workspaces go down, one under another. {@link #BELOW} (the
  * default) puts Workspace 1 under Home, so the whole stack moves up and down. {@link #BESIDE} puts
@@ -25,7 +25,7 @@ public enum StackAxis {
     /** The axis a stored {@code workspaces.place} word names; anything else is {@link #BELOW}. */
     @NonNull
     public static StackAxis read(@Nullable String stored) {
-        return TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE.equals(stored) ? BESIDE : BELOW;
+        return TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE.equals(stored) ? BESIDE : BELOW;
     }
 
     /** Whether the stack moves sideways. */
@@ -36,7 +36,7 @@ public enum StackAxis {
     /** The stored word for this axis. */
     @NonNull
     public String word() {
-        return sideways() ? TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE : TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW;
+        return sideways() ? TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE : TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW;
     }
 
     /** How near a whole level the stack counts as resting on it. */

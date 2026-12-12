@@ -246,7 +246,7 @@ public class AppDrawerChromeLayoutTest {
     }
 
     /**
-     * Terl's sheet: one capsule (56dp, 12dp from the sheet's edges) holds the search and the
+     * Trmx's sheet: one capsule (56dp, 12dp from the sheet's edges) holds the search and the
      * switch, which stands inside it at its right end; the list ends 12dp above the capsule.
      */
     @Test public void theSheetsSwitchStandsInsideTheOneCapsule() {
@@ -323,7 +323,7 @@ public class AppDrawerChromeLayoutTest {
     }
 
     /**
-     * Terl's capsule floats over its list as the bar at the bottom does, so rows show through its
+     * Trmx's capsule floats over its list as the bar at the bottom does, so rows show through its
      * glass: the list runs to the sheet's bottom and keeps the band as end padding, so its last
      * row rests above the capsule. (Round 3 had it end above the capsule; the developer asked for
      * true glass on 12-01.)

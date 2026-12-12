@@ -16,11 +16,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlGlass;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxGlass;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -47,17 +47,17 @@ public class HomeFloatStyleTest {
     }
 
     private static final class Source implements HomeFloatStyle.Source {
-        TerlGlass.Worn windows;
+        TrmxGlass.Worn windows;
         boolean wallpaper = true;
         int framesAsked;
         int corners = -1;
         @Override public int cornerDp() { return corners; }
-        @Nullable @Override public TerlGlass.Worn windows() { return windows; }
+        @Nullable @Override public TrmxGlass.Worn windows() { return windows; }
         @Override public boolean wallpaperMode() { return wallpaper; }
         @Nullable @Override public Bitmap frame(int blurDp) { framesAsked++; return null; }
         @Override public boolean crossfade(int blurDp) { framesAsked++; return true; }
-        @Override public int glassTint(@NonNull TerlGlass.Worn w) { return 0x7F000000; }
-        @Override public int flatTint(@NonNull TerlGlass.Worn w) { return 0x3F000000; }
+        @Override public int glassTint(@NonNull TrmxGlass.Worn w) { return 0x7F000000; }
+        @Override public int flatTint(@NonNull TrmxGlass.Worn w) { return 0x3F000000; }
         @Nullable @Override public Drawable grainLayer(int percent) { return null; }
         @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0x99; }
         @Nullable @Override public ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
@@ -65,11 +65,11 @@ public class HomeFloatStyleTest {
         @Nullable @Override public Bitmap clearFrame(int blurDp) { clearAskedAt = blurDp; return null; }
     }
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
 
-    private TerlGlass.Worn windows() {
-        store.pick(TerlLooks.FROSTED, true);
-        return TerlGlass.resolve(TerlSurface.WINDOWS, store);
+    private TrmxGlass.Worn windows() {
+        store.pick(TrmxLooks.FROSTED, true);
+        return TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
     }
 
     @Test
@@ -78,7 +78,7 @@ public class HomeFloatStyleTest {
         Source source = new Source();
         source.corners = 4;
         HomeFloatStyle style = new HomeFloatStyle(base, source);
-        assertEquals("Terl off: the base's", 26, style.paneCornerRadiusDp());
+        assertEquals("Trmx off: the base's", 26, style.paneCornerRadiusDp());
         source.windows = windows();
         assertEquals("the float wears the windows' Corners", 4, style.paneCornerRadiusDp());
         source.corners = 0;
@@ -87,7 +87,7 @@ public class HomeFloatStyleTest {
     }
 
     @Test
-    public void withTerlOffEveryAnswerIsTheBases() {
+    public void withTrmxOffEveryAnswerIsTheBases() {
         Base base = new Base();
         HomeFloatStyle style = new HomeFloatStyle(base, new Source());
         assertFalse(style.isPaneGlassActive());
@@ -102,7 +102,7 @@ public class HomeFloatStyleTest {
     }
 
     @Test
-    public void offTheWallpaperTheVeilAndEvenOutAreTheBasesEvenUnderTerl() {
+    public void offTheWallpaperTheVeilAndEvenOutAreTheBasesEvenUnderTrmx() {
         Base base = new Base();
         Source source = new Source();
         source.windows = windows();
@@ -116,7 +116,7 @@ public class HomeFloatStyleTest {
     }
 
     @Test
-    public void underTerlOffTheWallpaperNoFrameIsAskedFor() {
+    public void underTrmxOffTheWallpaperNoFrameIsAskedFor() {
         Source source = new Source();
         source.windows = windows();
         source.wallpaper = false;
@@ -131,7 +131,7 @@ public class HomeFloatStyleTest {
     }
 
     @Test
-    public void underTerlOnTheWallpaperAFloatWearsGlassWhateverTheTerminalDoes() {
+    public void underTrmxOnTheWallpaperAFloatWearsGlassWhateverTheTerminalDoes() {
         Base base = new Base();
         Source source = new Source();
         source.windows = windows();
@@ -148,25 +148,25 @@ public class HomeFloatStyleTest {
         Base base = new Base();
         Source source = new Source();
         HomeFloatStyle style = new HomeFloatStyle(base, source);
-        store.pick(TerlLooks.SOLID, true);
-        source.windows = TerlGlass.resolve(TerlSurface.WINDOWS, store);
+        store.pick(TrmxLooks.SOLID, true);
+        source.windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
         assertEquals(0, source.windows.blurDp);
         assertEquals(0x3F000000, style.paneGlassTintColor());
         assertEquals(0x99, style.paneGlassVeil(new Rect(), new Object()));
-        store.pick(TerlLooks.FROSTED, true);
-        source.windows = TerlGlass.resolve(TerlSurface.WINDOWS, store);
+        store.pick(TrmxLooks.FROSTED, true);
+        source.windows = TrmxGlass.resolve(TrmxSurface.WINDOWS, store);
         assertTrue(source.windows.blurDp > 0);
         assertEquals(0x7F000000, style.paneGlassTintColor());
     }
 
-    /** Under Terl a float's bent edge shows the clearer frame for the Windows Blur, not the terminal's. */
+    /** Under Trmx a float's bent edge shows the clearer frame for the Windows Blur, not the terminal's. */
     @Test
-    public void underTerlTheClearFrameIsAskedAtTheWindowsBlur() {
+    public void underTrmxTheClearFrameIsAskedAtTheWindowsBlur() {
         Base base = new Base();
         Source source = new Source();
         HomeFloatStyle style = new HomeFloatStyle(base, source);
         style.paneGlassClearFrame();
-        assertEquals("Terl off: the base answers, the source is not asked", -1, source.clearAskedAt);
+        assertEquals("Trmx off: the base answers, the source is not asked", -1, source.clearAskedAt);
         source.windows = windows();
         style.paneGlassClearFrame();
         assertEquals(HomeFloatGlass.blurDp(source.windows, 0), source.clearAskedAt);

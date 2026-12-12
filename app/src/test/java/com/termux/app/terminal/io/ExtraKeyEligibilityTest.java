@@ -26,8 +26,8 @@ public class ExtraKeyEligibilityTest {
 
     @Test
     public void thePickerListsNoRetiredId() {
-        for (boolean terl : new boolean[] {true, false}) {
-            LauncherToolRegistry.setTerlDesktop(terl);
+        for (boolean trmx : new boolean[] {true, false}) {
+            LauncherToolRegistry.setTrmxDesktop(trmx);
             try {
                 for (List<LauncherToolRegistry.ToolMetadata> group
                     : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
@@ -36,7 +36,7 @@ public class ExtraKeyEligibilityTest {
                             com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
                 }
             } finally {
-                LauncherToolRegistry.setTerlDesktop(false);
+                LauncherToolRegistry.setTrmxDesktop(false);
             }
         }
     }

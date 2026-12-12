@@ -186,12 +186,12 @@ public final class TerminalBindingConfigWriter {
         return true;
     }
 
-    /** Every root sequence a built-in default binds: Terl's table with the Terl desktop running, else v1's. */
+    /** Every root sequence a built-in default binds: Trmx's table with the Trmx desktop running, else v1's. */
     @NonNull
     private static Set<String> defaultSequences() {
         Set<String> sequences = new HashSet<>();
-        if (TerminalKeyBindingResolver.terlTableInForce()) {
-            for (java.util.List<String> strokes : com.termux.launcherctl.TerlDefaultBindings.table().values())
+        if (TerminalKeyBindingResolver.trmxTableInForce()) {
+            for (java.util.List<String> strokes : com.termux.launcherctl.TrmxDefaultBindings.table().values())
                 for (String stroke : strokes)
                     sequences.add(TerminalKeyBindingResolver.normalizeSequenceSpec(stroke));
             return sequences;

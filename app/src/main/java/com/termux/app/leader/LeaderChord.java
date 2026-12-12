@@ -101,7 +101,7 @@ public final class LeaderChord {
     static final String SHIFTED_LEADER_WARNING = "With Shift in the leader, a shortcut that adds "
         + "Shift and the same shortcut without it are the same keys; the one without Shift is kept.";
     static final String ONE_KEY = "A leader can hold only one key besides Ctrl, Alt and Shift.";
-    static final String META = "Android takes Meta and Super from hardware keyboards before Terl sees them.";
+    static final String META = "Android takes Meta and Super from hardware keyboards before Trmx sees them.";
     static final String CTRL_SPACE = "Android uses Ctrl+Space to switch keyboard languages.";
     static final String ALT_TAB = "Android uses Alt+Tab to switch apps.";
     static final String ALT_SHIFT = "Android uses Alt+Shift to switch keyboard languages.";
@@ -147,7 +147,7 @@ public final class LeaderChord {
     }
 
     /**
-     * Why Android takes this chord from a hardware keyboard before Terl sees it, or null when it
+     * Why Android takes this chord from a hardware keyboard before Trmx sees it, or null when it
      * does not. The leader and every binding typed under it answer to the same list.
      */
     @Nullable

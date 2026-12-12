@@ -199,7 +199,7 @@ public class KeyboardFoldTest {
         assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(false));
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-                .DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS));
+                .DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS));
         assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.PaneLook.DEFAULT.keyboardMode());
     }
 }

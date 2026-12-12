@@ -1,0 +1,102 @@
+package com.termux.app.look;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class TrmxKeyboardLookTest {
+
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
+    private final TrmxKeyboardLook look = new TrmxKeyboardLook(store);
+
+    @Test
+    public void theKeyboardWearsItsOwnValues() {
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 4);
+        assertEquals(80, look.opacityPercent());
+        // Readable first: a thinner own tint is held to the floor.
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 12);
+        assertEquals(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, look.opacityPercent());
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
+        // 4 dp is kept on its nearest stop, 5 dp.
+        assertEquals(5, look.blurDp());
+    }
+
+    @Test
+    public void theGrainMovesWithTheKeyboardsBlurStop() {
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 36);
+        assertEquals(TrmxBlurStops.grainPercent(36), look.grainPercent());
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 0);
+        assertEquals(0, look.grainPercent());
+        store.followGlobal(TrmxSurface.KEYBOARD, TrmxProperty.BLUR);
+        assertEquals(TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), look.grainPercent());
+    }
+
+    @Test
+    public void underPrismTheKeyboardWearsItsTransparencyEvenItsOwnThinTint() {
+        store.pick(TrmxLooks.PRISM, true);
+        assertEquals(TrmxLooks.PRISM_OPACITY, look.opacityPercent());
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 14);
+        assertEquals(14, look.opacityPercent());
+    }
+
+    /** A Floating card stands over windows: under a Look with little or no Blur it still hides them. */
+    @Test
+    public void underPrismAndClearTheKeyboardIsRaisedAndKeepsTheLooksGrain() {
+        for (String id : new String[] {TrmxLooks.PRISM, TrmxLooks.CLEAR}) {
+            store.pick(id, true);
+            assertEquals(id, TrmxGlass.RAISED_BLUR_DP, look.blurDp());
+            assertEquals(id, TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), look.grainPercent());
+            assertEquals(id, TrmxGlass.resolve(TrmxSurface.KEYBOARD, store).blurDp, look.blurDp());
+        }
+    }
+
+    @Test
+    public void withNoOwnValueTheKeyboardWearsGlobal() {
+        assertEquals(Math.max(TrmxGlass.READABLE_OPACITY_FLOOR_PERCENT, store.global(TrmxProperty.OPACITY)),
+            look.opacityPercent());
+        assertEquals(store.global(TrmxProperty.BLUR), look.blurDp());
+    }
+
+    @Test
+    public void theKeyboardWearsGlobalsTint() {
+        store.setTint(TrmxLookStore.TINT_TERTIARY);
+        assertEquals(TrmxLookStore.TINT_TERTIARY, look.tintHue("secondary"));
+    }
+
+    @Test
+    public void theKeysCornersFollowGlobalsCorners() {
+        store.setCornerRadiusDp(StoredTrmxLookStore.DEFAULT_CORNER_DP);
+        assertEquals("the default corners give the default keys", com.termux.shared.termux.settings
+            .preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP,
+            look.keyCornerRadiusDp(), 0.01f);
+        store.setCornerRadiusDp(0);
+        assertEquals("square looks, square keys", 0f, look.keyCornerRadiusDp(), 0f);
+        store.setCornerRadiusDp(13);
+        assertEquals("half the corners, half the keys' radius", com.termux.shared.termux.settings
+            .preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP / 2f,
+            look.keyCornerRadiusDp(), 0.01f);
+        store.setCornerRadiusDp(48);
+        assertTrue("never past the keys' ceiling", look.keyCornerRadiusDp() <= com.termux.shared
+            .termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
+    }
+
+    @Test
+    public void inDockedsSheetTheKeyboardWearsTheBarsOpacityAndBlur() {
+        boolean[] docked = {true};
+        TrmxKeyboardLook sheet = new TrmxKeyboardLook(
+            () -> com.termux.app.controlbar.DockedSheet.keyboardLook(docked[0], false), store);
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 55);
+        store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 36);
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);
+        store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 5);
+        assertEquals(55, sheet.opacityPercent());
+        assertEquals(store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR), sheet.blurDp());
+        assertEquals(TrmxBlurStops.grainPercent(36), sheet.grainPercent());
+        // Floating: the Keyboard look again.
+        docked[0] = false;
+        assertEquals(80, sheet.opacityPercent());
+        assertEquals(5, sheet.blurDp());
+    }
+}

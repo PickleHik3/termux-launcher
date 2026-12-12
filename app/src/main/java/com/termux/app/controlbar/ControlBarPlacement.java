@@ -42,12 +42,12 @@ public final class ControlBarPlacement {
      * stands on. The bar's margin is the one Margin (#499), so its default is the Gap's.
      */
     public static final int DEFAULT_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP;
     /** The margin's range, in dp ({@code windows.gap}, the one Margin). */
     public static final int MIN_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_GAP;
     public static final int MAX_MARGIN_DP =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TERL_WINDOWS_GAP;
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP;
 
     /** One row and its padding, in dp: the one-row bar's height and the rail's width. */
     public static final float ONE_ROW_DP = ROW_DP + 2 * PAD_DP;
@@ -110,7 +110,7 @@ public final class ControlBarPlacement {
      */
     public static int marginDp(
             @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
-        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTerlMarginDp());
+        return clampMarginDp(preferences == null ? DEFAULT_MARGIN_DP : preferences.getTrmxMarginDp());
     }
 
     /**
@@ -140,8 +140,8 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Terl joins
-     * the bar's glass as a row under its tools (Terl decisions 2026-11-28), inside its padding.
+     * The A–Z letters' row in the card, in dp: Home's A–Z placed at the bottom under Trmx joins
+     * the bar's glass as a row under its tools (Trmx decisions 2026-11-28), inside its padding.
      */
     public static final float AZ_ROW_DP = 24f;
 

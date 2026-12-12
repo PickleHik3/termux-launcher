@@ -6,7 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.LiveBackdrop;
-import com.termux.app.chrome.TerlGlassWear;
+import com.termux.app.chrome.TrmxGlassWear;
 import com.termux.app.glass.GlassRegistry;
 import com.termux.app.glass.GlassResidency;
 import com.termux.app.glass.GlassRoute;
@@ -32,7 +32,7 @@ public class PaneResidencyTest {
     private static final Set<Integer> NONE = Collections.emptySet();
 
     private static GlassRegistry.Routing routing(PaneResidency.Commit commit, long paneId) {
-        return commit.routes.get(TerlGlassWear.paneElement(paneId));
+        return commit.routes.get(TrmxGlassWear.paneElement(paneId));
     }
 
     @Test
@@ -208,10 +208,10 @@ public class PaneResidencyTest {
         residency.note(20, 1f, false, GlassResidency.Surface.FLOAT, 6_000L, 1, true);
         residency.note(30, 0f, false, GlassResidency.Surface.FLOAT, 5_000L, 2, true);
         Map<String, GlassRegistry.Routing> during = residency.provisional(new HashMap<>(rest));
-        assertEquals("the Float in front keeps its grant until rest", rest.get(TerlGlassWear.paneElement(20)),
-            during.get(TerlGlassWear.paneElement(20)));
-        assertTrue(during.get(TerlGlassWear.paneElement(20)).hot);
-        assertFalse("a new window comes off screen", during.get(TerlGlassWear.paneElement(30)).hot);
+        assertEquals("the Float in front keeps its grant until rest", rest.get(TrmxGlassWear.paneElement(20)),
+            during.get(TrmxGlassWear.paneElement(20)));
+        assertTrue(during.get(TrmxGlassWear.paneElement(20)).hot);
+        assertFalse("a new window comes off screen", during.get(TrmxGlassWear.paneElement(30)).hot);
     }
 
     @Test

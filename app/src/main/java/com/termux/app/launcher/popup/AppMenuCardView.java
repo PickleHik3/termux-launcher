@@ -26,11 +26,11 @@ public final class AppMenuCardView extends FrameLayout {
     @NonNull private final ScrollView scroller;
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path arrow = new Path();
-    /** Under Terl, the glass slab the groups stand on; null for the plain card. */
+    /** Under Trmx, the glass slab the groups stand on; null for the plain card. */
     @androidx.annotation.Nullable private View glass;
 
     /**
-     * How much of a row's shade stays over the glass slab under Terl, 0..255: enough to tell the
+     * How much of a row's shade stays over the glass slab under Trmx, 0..255: enough to tell the
      * groups apart, little enough that the glass reads through.
      */
     static final int ROW_SHADE_ON_GLASS_ALPHA = 72;
@@ -56,7 +56,7 @@ public final class AppMenuCardView extends FrameLayout {
     }
 
     /**
-     * Under Terl the card stands on {@code slab}, one glass slab behind its groups
+     * Under Trmx the card stands on {@code slab}, one glass slab behind its groups
      * ({@link PopupGlass}): the rows' shades go faint over it and cast no shadow, and no arrow is
      * drawn (the slab is the surface). Once, before the card is placed.
      */

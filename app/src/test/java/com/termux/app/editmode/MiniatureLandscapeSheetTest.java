@@ -22,8 +22,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
 import com.termux.app.place.BottomInsetFrameLayout;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
@@ -69,11 +69,11 @@ public class MiniatureLandscapeSheetTest {
         root.addView(layer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
         activity.setContentView(root);
-        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         controller = new EditModeController(new Host() {
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @NonNull @Override public TrmxLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return null; }
             @Override public boolean isKeyboardShown() { return keyboard; }
             @Override public boolean showKeyboard() {

@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * What a press on the bar's four-arrow button is (the thumb switcher, Terl spec B), pure. Lifted,
+ * What a press on the bar's four-arrow button is (the thumb switcher, Trmx spec B), pure. Lifted,
  * a press that stayed within {@link #TAP_SLOP_DP} is a tap (navigation mode), one that travelled
  * at least {@link #FLICK_DP} is a flick (one step its way, no UI), and anything between is nothing,
  * so a half-made flick never toggles navigation mode. A press that stays down is the bar's hold

@@ -17,7 +17,7 @@ public class TypingClaimTest {
         assertEquals(Owner.DISPLAY, TypingClaim.owner(false, false, false, false, true, false));
     }
 
-    @Test public void theTerlOverviewTypesAboveTheDrawerAndTheDisplayAndBelowTheSheetsAndTheRename() {
+    @Test public void theTrmxOverviewTypesAboveTheDrawerAndTheDisplayAndBelowTheSheetsAndTheRename() {
         assertEquals(Owner.OVERVIEW, TypingClaim.owner(false, false, false, true, true, true, false));
         assertEquals(Owner.RENAME, TypingClaim.owner(false, false, true, true, true, true, false));
         assertEquals(Owner.COMMAND_PALETTE, TypingClaim.owner(true, false, false, true, false, false, false));

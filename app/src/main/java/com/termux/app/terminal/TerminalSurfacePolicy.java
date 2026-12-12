@@ -151,27 +151,27 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * The ink a Terl pane's default text takes: with the app in its dark theme
+     * The ink a Trmx pane's default text takes: with the app in its dark theme
      * ({@code nightTheme}) the windows are dark glass with pale text, as the prototype's are,
      * whatever the wallpaper's brightness voted ({@code decided}). The vote made a bright
      * wallpaper give light windows with dark text in the dark theme. In the light theme the vote
      * stands. A colour scheme the user chose does not come through here.
      */
     @Nullable
-    public static ChromeInk.Polarity terlWindowInk(boolean nightTheme,
+    public static ChromeInk.Polarity trmxWindowInk(boolean nightTheme,
                                                    @Nullable ChromeInk.Polarity decided) {
         return nightTheme ? ChromeInk.Polarity.PALE_INK : decided;
     }
 
     /**
      * Whether a pane's text is held pale by the renderer's contrast floor
-     * ({@code TerminalView#setContrastHeldPale}): where {@link #terlWindowInk} decides pale ink
+     * ({@code TerminalView#setContrastHeldPale}): where {@link #trmxWindowInk} decides pale ink
      * whatever the backdrop voted, the floor must never darken it. Round 6 (emulator, 50): the
      * palette was pale, but over a bright wallpaper the floor took the only side that reached
      * 4.5:1 and drew the dark theme's windows in near-black text.
      */
     public static boolean holdsPaleInk(boolean nightTheme) {
-        return terlWindowInk(nightTheme, null) == ChromeInk.Polarity.PALE_INK;
+        return trmxWindowInk(nightTheme, null) == ChromeInk.Polarity.PALE_INK;
     }
 
     /** {@code top} laid over {@code bottom}, both ARGB, straight alpha. */

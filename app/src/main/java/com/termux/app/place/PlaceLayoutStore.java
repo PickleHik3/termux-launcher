@@ -600,7 +600,7 @@ public final class PlaceLayoutStore {
     /**
      * {@code target}'s arrangement and design set to {@code worn}'s: every arrangement key but the
      * widget grid's (Home's whichever layout asks) and the linked sizes (read from the normal
-     * layout), and the Dock design with its toggles. Under Terl Home's keyboard form is the one
+     * layout), and the Dock design with its toggles. Under Trmx Home's keyboard form is the one
      * keyboard's ({@link #placeKeyboardForm}), not part of the arrangement: copying into Home
      * leaves it as it was, stored or absent.
      */

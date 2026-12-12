@@ -36,7 +36,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Terl's App deck as the dock: a pinned app lifted by a hold and a move, and apps put down on it. */
+/** Trmx's App deck as the dock: a pinned app lifted by a hold and a move, and apps put down on it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
 public class ControlBarDeckCarryTest {

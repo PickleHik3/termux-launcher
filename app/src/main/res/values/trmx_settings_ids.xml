@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Trmx's Settings: marks a row view whose hold raises its menu (TrmxRowMenu). -->
+    <item name="trmx_settings_row_menu" type="id" />
+</resources>

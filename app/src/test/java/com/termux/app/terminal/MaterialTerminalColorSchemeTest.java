@@ -1001,8 +1001,8 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
-     * Round 5: under Terl in the dark theme a bright wallpaper voted dark ink, so the windows were
-     * light with navy text. Terl's verdict (pale ink, taken as decided) holds on the same sky:
+     * Round 5: under Trmx in the dark theme a bright wallpaper voted dark ink, so the windows were
+     * light with navy text. Trmx's verdict (pale ink, taken as decided) holds on the same sky:
      * a dark background and pale text, as the prototype's windows.
      */
     @Test
@@ -1012,14 +1012,14 @@ public class MaterialTerminalColorSchemeTest {
             Context themed = themedContext();
             TerminalContrastLevel level = TerminalContrastLevel.DEFAULT;
             ChromeInk.Polarity voted = ChromeInk.Polarity.DARK_INK;
-            ChromeInk.Polarity ink = TerminalSurfacePolicy.terlWindowInk(true, voted);
+            ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(true, voted);
             Properties windows = MaterialTerminalColorScheme.create(themed, level, SKY, ink, true);
             assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(windows));
             assertTrue("a dark background", tone(windows, "background") < 50d);
             assertTrue("pale text", tone(windows, "foreground") > 50d);
             // In the light theme the vote stands: the same sky still flips the palette light.
             Properties day = MaterialTerminalColorScheme.create(themed, level, SKY,
-                TerminalSurfacePolicy.terlWindowInk(false, voted), true);
+                TerminalSurfacePolicy.trmxWindowInk(false, voted), true);
             assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.polarityOf(day));
         } finally {
             RuntimeEnvironment.setQualifiers("+notnight");
@@ -1079,13 +1079,13 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
-     * Round 6 (emulator, 50): the dark theme's panes wear pale ink (round 5's terlWindowInk),
+     * Round 6 (emulator, 50): the dark theme's panes wear pale ink (round 5's trmxWindowInk),
      * but the day/night flip's export, built from the application on the ink the light theme had
      * recorded on the sky, pushed near-black text into every shell. In the dark theme the export
      * wears pale ink; in the light theme it keeps the recorded ink.
      */
     @Test
-    public void underTerlTheNightFlipsExportWearsPaleInkWhateverInkWasRecorded() {
+    public void underTrmxTheNightFlipsExportWearsPaleInkWhateverInkWasRecorded() {
         Context context = ApplicationProvider.getApplicationContext();
         context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear().commit();
         MaterialTerminalColorScheme.forgetGroundInMemory();
@@ -1093,11 +1093,11 @@ public class MaterialTerminalColorSchemeTest {
             MaterialTerminalColorScheme.rememberGround(context, SKY,
                 com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
             RuntimeEnvironment.setQualifiers("+night");
-            PaletteSet terl = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
+            PaletteSet trmx = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
                 themedContext(), TerminalContrastLevel.DEFAULT);
-            assertEquals("pale ink: the dark palette", "dark", terl.active().getProperty("mode"));
+            assertEquals("pale ink: the dark palette", "dark", trmx.active().getProperty("mode"));
             assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
-                MaterialTerminalColorScheme.polarityOf(terl.active()));
+                MaterialTerminalColorScheme.polarityOf(trmx.active()));
 
             RuntimeEnvironment.setQualifiers("+notnight");
             PaletteSet day = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
@@ -1113,19 +1113,19 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
-     * Round 6 (emulator, 50), a fresh dark launch under Terl: the foreground the first dark
+     * Round 6 (emulator, 50), a fresh dark launch under Trmx: the foreground the first dark
      * Workspace draws is the palette's, built pale (decided) on the bright ground, then held to
      * the contrast floor by the renderer against the same bright backdrop. The floor used to take
      * the only side that reached it and drew near-black text; held pale (holdsPaleInk), what is
      * drawn stays pale.
      */
     @Test
-    public void theFirstDarkWorkspaceUnderTerlDrawsPaleTextOverABrightWallpaper() {
+    public void theFirstDarkWorkspaceUnderTrmxDrawsPaleTextOverABrightWallpaper() {
         int bright = 0xFFC8D27A;
         assertTrue(TerminalSurfacePolicy.holdsPaleInk(true));
         org.junit.Assert.assertFalse(TerminalSurfacePolicy.holdsPaleInk(false));
         com.termux.app.chrome.ChromeInk.Polarity ink =
-            TerminalSurfacePolicy.terlWindowInk(true, null);
+            TerminalSurfacePolicy.trmxWindowInk(true, null);
         Properties palette = MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.DEFAULT,
             bright, ink, true);
         int foreground = Color.parseColor(palette.getProperty("foreground"));

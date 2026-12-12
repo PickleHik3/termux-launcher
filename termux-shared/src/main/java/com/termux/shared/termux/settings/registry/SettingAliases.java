@@ -47,7 +47,7 @@ final class SettingAliases implements SettingAdapter {
             String gap = mRegistry.get(SettingDeclarations.WINDOWS_GAP.id);
             return gap == null ? declaration.defaultValue() : gap;
         }
-        return String.valueOf(!TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place()));
+        return String.valueOf(!TERMUX_APP.TRMX_BAR_STATUS_HIDDEN.equals(place()));
     }
 
     @Nullable
@@ -74,35 +74,35 @@ final class SettingAliases implements SettingAdapter {
             SettingStore store = mStores.store(declaration.store);
             String place = place();
             if (Boolean.parseBoolean(on)) {
-                String last = store.getString(TERMUX_APP.KEY_TERL_BAR_STATUS_LAST);
-                store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
-                    TERMUX_APP.TERL_BAR_STATUS_DOCK.equals(last) ? TERMUX_APP.TERL_BAR_STATUS_DOCK
-                        : TERMUX_APP.TERL_BAR_STATUS_TOP);
+                String last = store.getString(TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST);
+                store.putString(TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE,
+                    TERMUX_APP.TRMX_BAR_STATUS_DOCK.equals(last) ? TERMUX_APP.TRMX_BAR_STATUS_DOCK
+                        : TERMUX_APP.TRMX_BAR_STATUS_TOP);
             } else {
-                store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_LAST, place);
-                store.putString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE, TERMUX_APP.TERL_BAR_STATUS_HIDDEN);
+                store.putString(TERMUX_APP.KEY_TRMX_BAR_STATUS_LAST, place);
+                store.putString(TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, TERMUX_APP.TRMX_BAR_STATUS_HIDDEN);
             }
             // The old switch's own key follows, for anything still reading it.
-            store.putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, Boolean.parseBoolean(on));
+            store.putBoolean(TERMUX_APP.KEY_TRMX_BAR_READING, Boolean.parseBoolean(on));
         }
         return new SettingsRegistry.Change(declaration, old, get(declaration));
     }
 
     /**
-     * Where status stands, as {@code TermuxAppSharedPreferences.getTerlBarStatusPlace} reads it: the
+     * Where status stands, as {@code TermuxAppSharedPreferences.getTrmxBarStatusPlace} reads it: the
      * stored place, or for an install that never chose one what its Reading switch said.
      */
     @NonNull
     private String place() {
         SettingStore store = mStores.store(SettingDeclaration.Store.APP_PREFERENCES);
-        String stored = store.getString(TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE);
+        String stored = store.getString(TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE);
         if (stored == null) {
-            return store.getBoolean(TERMUX_APP.KEY_TERL_BAR_READING, TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING)
-                ? TERMUX_APP.TERL_BAR_STATUS_TOP : TERMUX_APP.TERL_BAR_STATUS_HIDDEN;
+            return store.getBoolean(TERMUX_APP.KEY_TRMX_BAR_READING, TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING)
+                ? TERMUX_APP.TRMX_BAR_STATUS_TOP : TERMUX_APP.TRMX_BAR_STATUS_HIDDEN;
         }
         String place = stored.trim().toLowerCase(java.util.Locale.ROOT);
-        return TERMUX_APP.TERL_BAR_STATUS_TOP.equals(place) || TERMUX_APP.TERL_BAR_STATUS_HIDDEN.equals(place)
-            ? place : TERMUX_APP.TERL_BAR_STATUS_DOCK;
+        return TERMUX_APP.TRMX_BAR_STATUS_TOP.equals(place) || TERMUX_APP.TRMX_BAR_STATUS_HIDDEN.equals(place)
+            ? place : TERMUX_APP.TRMX_BAR_STATUS_DOCK;
     }
 
     @NonNull

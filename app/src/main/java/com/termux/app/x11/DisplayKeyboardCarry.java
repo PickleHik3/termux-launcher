@@ -1,7 +1,7 @@
 package com.termux.app.x11;
 
 /**
- * The keyboard across a focus change between Terl's windows when the Display takes the phone's
+ * The keyboard across a focus change between Trmx's windows when the Display takes the phone's
  * keyboard ("Use Android keyboard"): a keyboard that was up stays up and types into the window
  * now focused, through that window's route, and a keyboard that was down stays down.
  */

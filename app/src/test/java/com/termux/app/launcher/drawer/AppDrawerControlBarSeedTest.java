@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
- * Under Terl v1's dock stands down (no size), so the drawer sheet grows from the control bar: the
+ * Under Trmx v1's dock stands down (no size), so the drawer sheet grows from the control bar: the
  * bar's Drawer tool and Search's All apps row open it (terl-integration-2). The bar lends its rect
  * only; it is never faded or lifted as v1's dock is.
  */

@@ -161,7 +161,7 @@ public class HostedFloatTest {
     }
 
     /**
-     * A pinch in a Terl window sizes that window's shell alone: the focused Home float's pane takes
+     * A pinch in a Trmx window sizes that window's shell alone: the focused Home float's pane takes
      * the size, not the Terminal window's, and nothing is written as the default.
      */
     @Test

@@ -247,8 +247,8 @@ public final class TerminalActionDispatcher {
         if (ToolAliases.directionArgument(toolName) != null) return true;
         toolName = ToolAliases.canonical(toolName);
         if (toolName == null) return false;
-        // The actions only the Terl desktop runs all arrive here and go to it first.
-        if (LauncherToolRegistry.isTerlOnlyTool(toolName)) return true;
+        // The actions only the Trmx desktop runs all arrive here and go to it first.
+        if (LauncherToolRegistry.isTrmxOnlyTool(toolName)) return true;
         switch (toolName) {
             case TOOL_TERMINAL_STATE:
             case TOOL_WORKSPACE_SAVE:
@@ -702,14 +702,14 @@ public final class TerminalActionDispatcher {
                         columns = opened.getEmulator().mColumns;
                         rows = opened.getEmulator().mRows;
                     }
-                    // Under Terl the ids are the stack's: what window list and window focus take.
-                    TerlPanes terl = host.terlPanes();
-                    if (terl != null) {
-                        int index = terlIndexOfShell(terl, opened.mHandle);
+                    // Under Trmx the ids are the stack's: what window list and window focus take.
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        int index = trmxIndexOfShell(trmx, opened.mHandle);
                         return ok().put("id", opened.mHandle)
                             .put("pane", opened.mHandle)
                             .put("window", index)
-                            .put("windowId", index < 0 ? JSONObject.NULL : terl.panes().get(index).id)
+                            .put("windowId", index < 0 ? JSONObject.NULL : trmx.panes().get(index).id)
                             .put("columns", columns)
                             .put("rows", rows);
                     }
@@ -726,7 +726,7 @@ public final class TerminalActionDispatcher {
                         .put("rows", rows);
                 }
                 case TOOL_PANE_LIST: {
-                    if (host.terlPanes() != null) return terlPaneList(host, host.terlPanes());
+                    if (host.trmxPanes() != null) return trmxPaneList(host, host.trmxPanes());
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     JSONArray windows = new JSONArray();
@@ -828,13 +828,13 @@ public final class TerminalActionDispatcher {
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_WINDOW_FOCUS: {
-                    TerlPanes terl = host.terlPanes();
-                    if (terl != null) {
-                        int index = terlPaneArgument(terl, arguments);
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        int index = trmxPaneArgument(trmx, arguments);
                         if (index < 0) return windowNotFound(arguments);
-                        TerlPanes.Pane pane = terl.panes().get(index);
-                        if (!terl.focus(pane.id)) return windowNotFound(arguments);
-                        return ok().put("window", terlPaneRecord(host, terl.panes(), index));
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
+                        if (!trmx.focus(pane.id)) return windowNotFound(arguments);
+                        return ok().put("window", trmxPaneRecord(host, trmx.panes(), index));
                     }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
@@ -853,21 +853,21 @@ public final class TerminalActionDispatcher {
                     return ok().put("window", windowRecord(host, window, index));
                 }
                 case TOOL_WINDOW_CLOSE_BY_ID: {
-                    TerlPanes terl = host.terlPanes();
-                    if (terl != null) {
-                        // Under Terl the id is the stack's window (or a pane in it); only a window
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        // Under Trmx the id is the stack's window (or a pane in it); only a window
                         // window.open made closes. It leaves the stack now, its shell killed, even
                         // before the shell has a process; closed is said only once it has gone,
                         // and the window stays owned until then.
-                        int index = terlPaneArgument(terl, arguments);
+                        int index = trmxPaneArgument(trmx, arguments);
                         if (index < 0) return windowNotFound(arguments);
-                        TerlPanes.Pane pane = terl.panes().get(index);
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
                         TerminalSession shell = pane.shell;
                         if (shell == null || !AgentPaneRegistry.getInstance().isOwned(shell.mHandle)) {
                             return error(403, "not_owned",
                                 "'" + toolName + "' only applies to windows opened through window.open");
                         }
-                        if (!terl.close(pane.id)) {
+                        if (!trmx.close(pane.id)) {
                             return error(409, "not_closed", "The window could not be closed");
                         }
                         AgentPaneRegistry.getInstance().forget(shell.mHandle);
@@ -1507,9 +1507,9 @@ public final class TerminalActionDispatcher {
                 default:
                     // The desktop declined it (Home in front, no such Workspace, nothing to move):
                     // a refusal the person sees, never a silent key.
-                    if (LauncherToolRegistry.isTerlOnlyTool(toolName))
+                    if (LauncherToolRegistry.isTrmxOnlyTool(toolName))
                         return error(409, "not_applicable",
-                            "Nothing to do: the Terl desktop has no window or Workspace for this");
+                            "Nothing to do: the Trmx desktop has no window or Workspace for this");
                     return error(501, "not_implemented", "Unhandled terminal action: " + toolName);
             }
         } catch (TerminalWorkspace.WorkspaceException e) {
@@ -1814,7 +1814,7 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
         record.put("window", window == null ? JSONObject.NULL : window.id);
-        // A Terl pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
+        // A Trmx pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
         Boolean tiling = host.tilingPaneFloats(session);
         record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
         int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
@@ -1973,17 +1973,17 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    // ---- Terl's panes on the window routes (terl-integration-1) ----
+    // ---- Trmx's panes on the window routes (terl-integration-1) ----
 
-    /** {@code pane.list} (and {@code window list}) under Terl: the stack's windows, each with its shell. */
+    /** {@code pane.list} (and {@code window list}) under Trmx: the stack's windows, each with its shell. */
     @NonNull
-    private static JSONObject terlPaneList(@NonNull TerminalHost host, @NonNull TerlPanes terl)
+    private static JSONObject trmxPaneList(@NonNull TerminalHost host, @NonNull TrmxPanes trmx)
             throws JSONException {
-        List<TerlPanes.Pane> all = terl.panes();
+        List<TrmxPanes.Pane> all = trmx.panes();
         JSONArray windows = new JSONArray();
         TerminalSession active = null;
         for (int i = 0; i < all.size(); i++) {
-            windows.put(terlPaneRecord(host, all, i));
+            windows.put(trmxPaneRecord(host, all, i));
             if (all.get(i).current && all.get(i).shell != null) active = all.get(i).shell;
         }
         return ok().put("windows", windows)
@@ -1992,11 +1992,11 @@ public final class TerminalActionDispatcher {
             .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
     }
 
-    /** Pane {@code index} of {@code all} as the window routes report one under Terl. */
+    /** Pane {@code index} of {@code all} as the window routes report one under Trmx. */
     @NonNull
-    private static JSONObject terlPaneRecord(@NonNull TerminalHost host, @NonNull List<TerlPanes.Pane> all,
+    private static JSONObject trmxPaneRecord(@NonNull TerminalHost host, @NonNull List<TrmxPanes.Pane> all,
                                                int index) throws JSONException {
-        TerlPanes.Pane pane = all.get(index);
+        TrmxPanes.Pane pane = all.get(index);
         JSONObject record = new JSONObject();
         record.put("index", index);
         record.put("rowIndex", index);
@@ -2016,9 +2016,9 @@ public final class TerminalActionDispatcher {
     }
 
     /** The index of the window whose shell has handle {@code handle}, or -1. */
-    static int terlIndexOfShell(@NonNull TerlPanes terl, @Nullable String handle) {
+    static int trmxIndexOfShell(@NonNull TrmxPanes trmx, @Nullable String handle) {
         if (handle == null) return -1;
-        List<TerlPanes.Pane> all = terl.panes();
+        List<TrmxPanes.Pane> all = trmx.panes();
         for (int i = 0; i < all.size(); i++) {
             TerminalSession shell = all.get(i).shell;
             if (shell != null && handle.equals(shell.mHandle)) return i;
@@ -2026,17 +2026,17 @@ public final class TerminalActionDispatcher {
         return -1;
     }
 
-    /** The window an {@code id} argument names under Terl (a window id, or a pane id in it), or -1. */
-    static int terlPaneArgument(@NonNull TerlPanes terl, @NonNull JSONObject arguments) {
+    /** The window an {@code id} argument names under Trmx (a window id, or a pane id in it), or -1. */
+    static int trmxPaneArgument(@NonNull TrmxPanes trmx, @NonNull JSONObject arguments) {
         String id = arguments.optString("id", "").trim();
         if (id.isEmpty()) return -1;
         try {
             long windowId = Long.parseLong(id);
-            List<TerlPanes.Pane> all = terl.panes();
+            List<TrmxPanes.Pane> all = trmx.panes();
             for (int i = 0; i < all.size(); i++) if (all.get(i).id == windowId) return i;
             return -1;
         } catch (NumberFormatException notAWindowId) {
-            return terlIndexOfShell(terl, id);
+            return trmxIndexOfShell(trmx, id);
         }
     }
 

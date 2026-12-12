@@ -562,16 +562,16 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     }
 
     /**
-     * A cold start under Terl, built the way onCreate builds it: the wall landed on Home, the
+     * A cold start under Trmx, built the way onCreate builds it: the wall landed on Home, the
      * tiling desktop over it with Home in front, then the keyboard remembering {@code memory}.
      */
-    private com.termux.app.tiling.desktop.TilingDesktop terlColdStartOnHome(
+    private com.termux.app.tiling.desktop.TilingDesktop trmxColdStartOnHome(
             @androidx.annotation.NonNull KeyboardOwner.Memory memory) {
         TermuxAppSharedPreferences preferences = prepareActivity(true);
         preferences.setAppLauncherWidgetPaneEnabled(true);
         preferences.setLauncherStartIn(com.termux.app.wall.WallRow.START_IN_HOME);
         SharedPreferences raw = ReflectionHelpers.getField(preferences, "mSharedPreferences");
-        raw.edit().putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        raw.edit().putBoolean(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP, true).commit();
         ownerStore().write(memory);
 
         PaneWallController wall = buildWall();
@@ -596,14 +596,14 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     }
 
     /**
-     * Terl, a Workspace in front (the wall stays on Home under it), the keyboard made Floating
+     * Trmx, a Workspace in front (the wall stays on Home under it), the keyboard made Floating
      * through the surface popup's segment: the handle's Docked pill docks it again (emulator
      * check of 0ff89a9b1: the pill wrote the Terminal's layout while the keyboard wore Home's).
      */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void terlDockedPillDocksAKeyboardTheSurfacePopupFloated() {
-        terlColdStartOnHome(KeyboardOwner.Memory.DOWN);
+    public void trmxDockedPillDocksAKeyboardTheSurfacePopupFloated() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.DOWN);
         frontCommitted(com.termux.app.tiling.Place.workspace(1));
         assertFalse(keyboardFloating());
 
@@ -626,13 +626,13 @@ public class TermuxActivityInAppKeyboardGeometryTest {
     }
 
     /**
-     * Terl, a keyboard you raised, a restart onto Home: it is down on Home but still yours,
+     * Trmx, a keyboard you raised, a restart onto Home: it is down on Home but still yours,
      * remembered up, and the Workspace coming in front brings it back (the keyboard model).
      */
     @Config(instrumentedPackages = {"com.termux.x11"})
     @Test
-    public void terlColdStartOnHomeParksTheRestoredKeyboardForHome() {
-        terlColdStartOnHome(KeyboardOwner.Memory.UP);
+    public void trmxColdStartOnHomeParksTheRestoredKeyboardForHome() {
+        trmxColdStartOnHome(KeyboardOwner.Memory.UP);
         assertFalse("down on Home", mController.isVisible());
         assertEquals(KeyboardOwner.Raiser.USER, mController.owner().owner());
         assertEquals(KeyboardOwner.Away.HOME, mController.owner().away());

@@ -16,7 +16,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Cursor | `terminal.cursor_style` | block, bar, underline | block | The terminal cursor's shape: a block, a bar or an underline. |
 | Cursor blink | `terminal.cursor_blink` | off, on | off | Whether the terminal cursor blinks. |
 | Keep text readable | `terminal.adaptive_legibility` | false, true | false | Shifts the terminal's colours with what is behind the glass, so text stays readable. |
-| Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor. |
+| Extra keys row | `terl.extra_keys` | false, true | false | The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor. |
 | Drawer item | `terl.drawer_tool` | false, true | false | Shows the drawer's button in Home's bottom row. |
 | Dock side in landscape | `bar.rail_side` | right, left | right | Which side of the screen the Dock stands on when the phone is turned sideways. |
 | Status shown | `bar.reading` | false, true | true | Shows status where it last stood, or hides it. Status says where. |
@@ -89,7 +89,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Monochrome icons | `home.monochrome_icons` | false, true | false | Draws every app icon in grey. |
 | Dock clock face | `dock.clock_face` | analog, slab, flip, lcd, led, minimal | slab | The face the clock in the dock wears when it is two or three rows tall. |
 | App search prefix | `drawer.search_prefix` | any characters; the first one starts the search | % | Type this character in the terminal to start app search. |
-| Use Terl as | `home.use_as` | home, terminal | home | Whether Terl is your home screen with Home pages, or a terminal that opens on its windows. |
+| Use Trmx as | `home.use_as` | home, terminal | home | Whether Trmx is your home screen with Home pages, or a terminal that opens on its windows. |
 | Home | `home.start_in` | home, workspace | home | Where the launcher opens and where the Home button takes you: a Home page or Workspace 1. Chosen in Overview: hold its card and pick Set as home. |
 | Home Dock row 1 | `bar.home.row.1` | keys, buttons and blocks; . is an empty cell | not set | The buttons and blocks on row 1 of the Home Dock, left to right. |
 | Home Dock row 1 shown | `bar.home.row.1.show` | always, keyboard down or typing, then optionally , every page | always | When row 1 of the Home Dock shows. |
@@ -104,7 +104,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 
 | Setting | Id | Values | Default | What it does |
 |---|---|---|---|---|
-| Leader | `keys.leader` | terl, ctrl+alt, custom | terl | What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. |
+| Leader | `keys.leader` | terl, ctrl+alt, custom | terl | What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, or keys you choose. |
 | Custom leader | `keys.leader_chord` | two or more keys with Ctrl or Alt | none | The keys of a custom leader: ctrl+shift is held with the key, ctrl+b is pressed before it. |
 
 ## Terminals, keyboard and Linux apps

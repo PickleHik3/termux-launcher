@@ -82,12 +82,12 @@ public final class PillCapsule {
         int surface = com.google.android.material.color.MaterialColors.getColor(owner,
             com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
         boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(owner));
-        PopupGlass.Look terlLook = PopupGlass.terlLook(context, surface);
+        PopupGlass.Look trmxLook = PopupGlass.trmxLook(context, surface);
         // A capsule: the slab's corner is half its height whatever the sheets' corner is.
-        PopupGlass.Look look = terlLook == null
+        PopupGlass.Look look = trmxLook == null
             ? new PopupGlass.Look(100, 0, 0, pill / 2f, surface)
-            : new PopupGlass.Look(terlLook.opacityPercent, terlLook.blurDp, terlLook.grainPercent,
-                pill / 2f, terlLook.tintRgb);
+            : new PopupGlass.Look(trmxLook.opacityPercent, trmxLook.blurDp, trmxLook.grainPercent,
+                pill / 2f, trmxLook.tintRgb);
         PopupGlass glass = new PopupGlass(context, owner, look,
             PopupGlassPolicy.kind(layered, look.blurDp));
         // The slab stays inside the host that places it: the layer host (window coordinates) for a

@@ -46,7 +46,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Overview under the Terl switch (#430) through Overview's own doors: a row per place, a tap goes
+ * Overview under the Trmx switch (#430) through Overview's own doors: a row per place, a tap goes
  * to a pane or a place, a drag moves a pane or makes tabs, and Back closes it.
  */
 @RunWith(RobolectricTestRunner.class)

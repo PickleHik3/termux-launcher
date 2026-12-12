@@ -117,7 +117,7 @@ public final class StackOverview {
         mHost = host;
     }
 
-    /** The pane pictures (Terl spec B): a pane's still, or null for its schematic card. */
+    /** The pane pictures (Trmx spec B): a pane's still, or null for its schematic card. */
     @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
 
     /** Asks for fresh pictures of the panes on screen as Overview opens. */

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Terl cursor "hang": its hotspot is in res/raw or CursorShape. -->
+<!-- Trmx cursor "hang": its hotspot is in res/raw or CursorShape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="20dp"
     android:height="20dp"

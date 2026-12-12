@@ -43,7 +43,7 @@ public class WallpaperBlurCacheTest {
 
     @Test
     public void theBudgetGrowsByTheStacksReachBelow() {
-        // 72 MB held the set at one screen tall; the frame under Terl is an eighth taller.
+        // 72 MB held the set at one screen tall; the frame under Trmx is an eighth taller.
         assertEquals(81L * 1024 * 1024, WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES);
     }
 

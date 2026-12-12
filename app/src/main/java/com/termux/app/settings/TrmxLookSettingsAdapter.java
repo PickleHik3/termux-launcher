@@ -1,0 +1,240 @@
+package com.termux.app.settings;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookIds;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
+import com.termux.shared.termux.settings.registry.SettingAdapter;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingRefresh;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Trmx's look model as registry ids (ADR 0041), over {@link TrmxLookStore}: {@code look} (the
+ * Look), {@code look.corners}, {@code look.tint}, {@code look.custom.<property>}, {@code look.custom.tint} and the own value
+ * of each surface that may hold one ({@code look.control-bar.opacity}, {@code look.keyboard.blur},
+ * {@code look.windows.*}), which can {@code follow} Global. A write lands in the store, whose
+ * listeners the screen and an edit mode session already watch, so it shows at once and an open
+ * session sees it as written from outside.
+ *
+ * <p>Under Trmx these ids shadow v1's look grid ids of the same name ({@code look.keyboard.opacity},
+ * {@code look.corners}, {@code look.tint}); put in front of the v1 adapter only while Trmx is on.
+ */
+public final class TrmxLookSettingsAdapter implements SettingAdapter {
+
+    @NonNull private final TrmxLookStore mStore;
+
+    public TrmxLookSettingsAdapter(@NonNull TrmxLookStore store) {
+        mStore = store;
+    }
+
+    /** Whether {@code id} is one this adapter answers for (a shape check, no I/O). */
+    public static boolean claims(@NonNull String id) {
+        return TrmxLookIds.LOOK.equals(id) || TrmxLookIds.CORNERS.equals(id)
+            || TrmxLookIds.TINT.equals(id) || TrmxLookIds.CUSTOM_TINT.equals(id)
+            || TrmxLookIds.parseCustom(id) != null
+            || TrmxLookIds.parseOwn(id) != null;
+    }
+
+    @Nullable
+    @Override
+    public SettingDeclaration declaration(@NonNull String id) {
+        if (!claims(id)) return null;
+        if (TrmxLookIds.LOOK.equals(id)) {
+            List<String> looks = mStore.lookIds();
+            String first = looks.contains(TrmxLooks.FROSTED) ? TrmxLooks.FROSTED : looks.get(0);
+            return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id, looks,
+                looks, first, false, SettingRefresh.LISTENER).described("Look",
+                "The Look every surface wears unless it holds its own value. Wearing one clears the own values.");
+        }
+        if (TrmxLookIds.CORNERS.equals(id)) {
+            return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
+                StoredTrmxLookStore.MAX_CORNER_DP, 1, StoredTrmxLookStore.DEFAULT_CORNER_DP,
+                SettingRefresh.LISTENER).described("Corners",
+                "How round every surface's corners are, in dp.");
+        }
+        if (TrmxLookIds.TINT.equals(id)) {
+            return SettingDeclaration.choice(id, SettingDeclaration.Store.APP_PREFERENCES, id,
+                TrmxLookStore.TINTS, TrmxLookStore.TINTS, TrmxLookStore.TINT_AUTO, false,
+                SettingRefresh.LISTENER).described("Tint colour",
+                "Which of the wallpaper's colours tints the glass, or none.");
+        }
+        if (TrmxLookIds.CUSTOM_TINT.equals(id)) {
+            return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
+                TrmxLookStore.MAX_CUSTOM_TINT, 1, 0, SettingRefresh.LISTENER).described("Custom tint",
+                "How much of the tint colour every surface mixes in while Custom is the Look, in percent.");
+        }
+        TrmxProperty custom = TrmxLookIds.parseCustom(id);
+        if (custom != null) {
+            return range(id, custom).described("Custom " + custom.slug,
+                "The " + custom.slug + " Custom gives every surface while it is the Look."
+                    + stopsNote(custom));
+        }
+        TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(id);
+        if (own == null) return null;
+        String surface = own.surface == TrmxSurface.CONTROL_BAR ? "Dock"
+            : own.surface == TrmxSurface.KEYBOARD ? "Keyboard" : "Workspace";
+        return range(id, own.property).described(surface + " " + own.property.slug,
+            "The " + surface.toLowerCase(java.util.Locale.ROOT) + "'s own " + own.property.slug
+                + "; until you set one it follows the Look." + stopsNote(own.property));
+    }
+
+    /** Blur keeps the nearest of its eight stops (#498); a number between them is not kept. */
+    @NonNull
+    private static String stopsNote(@NonNull TrmxProperty property) {
+        if (property != TrmxProperty.BLUR) return "";
+        StringBuilder stops = new StringBuilder();
+        for (int stop = 0; stop < com.termux.app.look.TrmxBlurStops.COUNT; stop++) {
+            if (stop > 0) stops.append(", ");
+            stops.append(com.termux.app.look.TrmxBlurStops.blurDpOf(stop));
+        }
+        return " It keeps the nearest of its eight stops: " + stops + ".";
+    }
+
+    @NonNull
+    private SettingDeclaration range(@NonNull String id, @NonNull TrmxProperty property) {
+        return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
+            property.min, property.max, 1, property == TrmxProperty.OPACITY ? 60 : property.min,
+            SettingRefresh.LISTENER);
+    }
+
+    @NonNull
+    @Override
+    public List<SettingDeclaration> declarations() {
+        List<String> ids = new ArrayList<>();
+        ids.add(TrmxLookIds.LOOK);
+        ids.add(TrmxLookIds.CORNERS);
+        ids.add(TrmxLookIds.TINT);
+        for (TrmxProperty property : TrmxProperty.values()) ids.add(TrmxLookIds.ofCustom(property));
+        ids.add(TrmxLookIds.CUSTOM_TINT);
+        for (TrmxSurface surface : TrmxSurface.values()) {
+            if (!surface.acceptsOwn) continue;
+            for (TrmxProperty property : TrmxProperty.values()) ids.add(TrmxLookIds.of(surface, property));
+        }
+        List<SettingDeclaration> all = new ArrayList<>();
+        for (String id : ids) {
+            SettingDeclaration declaration = declaration(id);
+            if (declaration != null) all.add(declaration);
+        }
+        return all;
+    }
+
+    @NonNull
+    @Override
+    public String get(@NonNull SettingDeclaration declaration) {
+        String id = declaration.id;
+        if (TrmxLookIds.LOOK.equals(id)) return mStore.look();
+        if (TrmxLookIds.CORNERS.equals(id)) return String.valueOf(mStore.cornerRadiusDp());
+        if (TrmxLookIds.TINT.equals(id)) return mStore.tint();
+        if (TrmxLookIds.CUSTOM_TINT.equals(id)) return String.valueOf(mStore.customTint());
+        TrmxProperty custom = TrmxLookIds.parseCustom(id);
+        if (custom != null) return String.valueOf(mStore.customValue(custom));
+        TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(id);
+        return own == null ? "" : String.valueOf(mStore.value(own.surface, own.property));
+    }
+
+    /** A surface's own value is an override only while it holds one; everything else always is. */
+    @Override
+    public boolean overrides(@NonNull SettingDeclaration declaration) {
+        TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(declaration.id);
+        return own == null || mStore.holdsOwn(own.surface, own.property);
+    }
+
+    @Override
+    public boolean canFollow(@NonNull SettingDeclaration declaration) {
+        return TrmxLookIds.parseOwn(declaration.id) != null;
+    }
+
+    @NonNull
+    @Override
+    public SettingsRegistry.Outcome follow(@NonNull SettingDeclaration declaration) {
+        TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(declaration.id);
+        if (own == null) {
+            return new SettingsRegistry.Refusal(declaration.id + " has no Look to follow", null);
+        }
+        String old = get(declaration);
+        mStore.followGlobal(own.surface, own.property);
+        return new SettingsRegistry.Change(declaration, old, get(declaration));
+    }
+
+    /** {@code default} on an own value is following; the others go to their shipped value. */
+    @NonNull
+    @Override
+    public SettingsRegistry.Outcome reset(@NonNull SettingDeclaration declaration) {
+        return canFollow(declaration) ? follow(declaration)
+            : set(declaration, declaration.defaultValue());
+    }
+
+    @Nullable
+    @Override
+    public SettingsRegistry.Refusal checkReset(@NonNull SettingDeclaration declaration) {
+        return canFollow(declaration) ? null : check(declaration, declaration.defaultValue());
+    }
+
+    @Nullable
+    @Override
+    public SettingsRegistry.Refusal check(@NonNull SettingDeclaration declaration,
+                                          @NonNull String value) {
+        String text = value.trim();
+        if (declaration.kind == SettingDeclaration.Kind.INTEGER) {
+            int number;
+            try {
+                number = Integer.parseInt(text);
+            } catch (NumberFormatException e) {
+                return new SettingsRegistry.Refusal(declaration.id + " is " + declaration.allowed(),
+                    declaration.allowed());
+            }
+            if (number < declaration.min || number > declaration.max) {
+                return new SettingsRegistry.Refusal(declaration.id + " is " + declaration.allowed(),
+                    declaration.allowed());
+            }
+            return null;
+        }
+        // Liquid's id from an older file reads as Clear, which wears what Liquid wore.
+        if (TrmxLookIds.LOOK.equals(declaration.id) && TrmxLooks.RETIRED_LIQUID.equals(text)) return null;
+        if (!declaration.choices.contains(text)) {
+            return new SettingsRegistry.Refusal(declaration.id + " is " + declaration.allowed(),
+                declaration.allowed());
+        }
+        return null;
+    }
+
+    @NonNull
+    @Override
+    public SettingsRegistry.Outcome set(@NonNull SettingDeclaration declaration,
+                                        @NonNull String value) {
+        SettingsRegistry.Refusal refusal = check(declaration, value);
+        if (refusal != null) return refusal;
+        String old = get(declaration);
+        String text = value.trim();
+        String id = declaration.id;
+        if (TrmxLookIds.LOOK.equals(id)) {
+            // Writing the Look is wearing it: the own values it clears go, as a pick in edit mode does.
+            mStore.pick(TrmxLooks.RETIRED_LIQUID.equals(text) ? TrmxLooks.CLEAR : text, true);
+        } else if (TrmxLookIds.CORNERS.equals(id)) {
+            mStore.setCornerRadiusDp(Integer.parseInt(text));
+        } else if (TrmxLookIds.TINT.equals(id)) {
+            mStore.setTint(text);
+        } else if (TrmxLookIds.CUSTOM_TINT.equals(id)) {
+            mStore.setCustomTint(Integer.parseInt(text));
+        } else {
+            TrmxProperty custom = TrmxLookIds.parseCustom(id);
+            if (custom != null) {
+                mStore.setCustomValue(custom, Integer.parseInt(text));
+            } else {
+                TrmxLookStore.OwnValue own = TrmxLookIds.parseOwn(id);
+                if (own == null) return SettingsRegistry.unknown(id);
+                mStore.setOwn(own.surface, own.property, Integer.parseInt(text));
+            }
+        }
+        return new SettingsRegistry.Change(declaration, old, get(declaration));
+    }
+}

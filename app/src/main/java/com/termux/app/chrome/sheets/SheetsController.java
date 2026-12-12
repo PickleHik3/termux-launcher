@@ -85,9 +85,9 @@ public final class SheetsController {
 
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
-        /** What the palette asks of the Terl desktop; the no-op one off Terl and in tests. */
-        @NonNull default com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
-            return com.termux.app.terminal.CommandPaletteTerlHost.NONE;
+        /** What the palette asks of the Trmx desktop; the no-op one off Trmx and in tests. */
+        @NonNull default com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
+            return com.termux.app.terminal.CommandPaletteTrmxHost.NONE;
         }
         @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost();
         @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost();
@@ -141,10 +141,10 @@ public final class SheetsController {
         /** The chrome renderer's glass builder ({@code mChrome.glass()}). */
         @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass();
         /**
-         * A sheet card's glass under Terl (the sheets' glass of the worn Look) at
-         * {@code cornerRadiusPx}; null with Terl off, where the card wears v1's sheet glass.
+         * A sheet card's glass under Trmx (the sheets' glass of the worn Look) at
+         * {@code cornerRadiusPx}; null with Trmx off, where the card wears v1's sheet glass.
          */
-        @Nullable android.graphics.drawable.Drawable terlSheetSurface(float cornerRadiusPx);
+        @Nullable android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx);
         /** The half the wall rests on, or the one a crossing is arriving at. */
         int restingPage();
         float dpToPx(float dp);
@@ -548,8 +548,8 @@ public final class SheetsController {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
-            // Installed from the start: what the palette opens over (the Terl desktop or v1's wall).
-            mCommandPalette.setTerlHost(mHost.newPaletteTerlHost());
+            // Installed from the start: what the palette opens over (the Trmx desktop or v1's wall).
+            mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }
         return mCommandPalette;
     }
@@ -1052,7 +1052,7 @@ public final class SheetsController {
         return mHost.chromeFrost().applyCommandPalette(frost);
     }
 
-    /** {@link #applyCommandPaletteWallpaperFrost(android.widget.ImageView)} at {@code blurDp} (Terl's). */
+    /** {@link #applyCommandPaletteWallpaperFrost(android.widget.ImageView)} at {@code blurDp} (Trmx's). */
     public boolean applyCommandPaletteWallpaperFrost(@NonNull android.widget.ImageView frost, int blurDp) {
         return mHost.chromeFrost().applyCommandPalette(frost, blurDp);
     }
@@ -1076,9 +1076,9 @@ public final class SheetsController {
      */
     @NonNull
     public android.graphics.drawable.Drawable buildTerminalSheetSurface() {
-        android.graphics.drawable.Drawable terl = mHost.terlSheetSurface(
+        android.graphics.drawable.Drawable trmx = mHost.trmxSheetSurface(
             mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp()));
-        if (terl != null) return terl;
+        if (trmx != null) return trmx;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031).

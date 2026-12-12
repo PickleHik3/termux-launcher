@@ -365,7 +365,7 @@ public class GlassAnchorTest {
     }
 
     /**
-     * Terl's pages and strips move their panes by translation alone (review P2-2, 11-28): a
+     * Trmx's pages and strips move their panes by translation alone (review P2-2, 11-28): a
      * slab inside a carrier is placed where it is drawn, and its SlabAim sees the move.
      */
     @Test

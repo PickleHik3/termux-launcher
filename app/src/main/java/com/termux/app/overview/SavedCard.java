@@ -8,7 +8,7 @@ import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TilingWorkspace;
 
 /**
- * One card of the Saved row (#359; under Terl a saved Workspace, #431): its name, the layout it is
+ * One card of the Saved row (#359; under Trmx a saved Workspace, #431): its name, the layout it is
  * drawn from (CardFacts, never a bitmap) and whether it opens at start; null facts draw a plain
  * face, for a file that would not read.
  */

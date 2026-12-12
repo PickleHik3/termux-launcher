@@ -1393,14 +1393,14 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     /** The tile frame wearing the promoted window's corner mask; null for none. */
     @Nullable private LinuxLayerFrame maskedFrame;
 
-    /** The bare page a Terl tile shows window {@code w} in; null for any other window. */
+    /** The bare page a Trmx tile shows window {@code w} in; null for any other window. */
     @Nullable
     private static LinuxWindowPageView tilePage(@NonNull Win w) {
         LinuxWindowPageView p = w.paneFrame;
         return w.inPane && w.inFloat && p != null && p.isBare() ? p : null;
     }
 
-    /** The frame that rounds {@code tilePage} (a Terl tile's window frame), among its ancestors; null for none. */
+    /** The frame that rounds {@code tilePage} (a Trmx tile's window frame), among its ancestors; null for none. */
     @Nullable
     private static LinuxLayerFrame frameOf(@NonNull View tilePage) {
         for (android.view.ViewParent p = tilePage.getParent(); p != null; p = p.getParent()) {
@@ -2024,7 +2024,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     }
 
     /**
-     * A hardware keyboard's key for the focused pane window (a Terl window's): the app takes it
+     * A hardware keyboard's key for the focused pane window (a Trmx window's): the app takes it
      * as a key press. False for a key the host does not map, or while no pane window holds the
      * keys; the key goes on as usual then.
      */

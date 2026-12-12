@@ -659,13 +659,13 @@ public class KeybindHintPresenterTest {
         assertFalse(mSurface.highlights.containsKey("p"));
     }
 
-    // ------------------------------------------------------------------ the Terl key
+    // ------------------------------------------------------------------ the Trmx key
 
-    /** The Terl key swiped and let go is a latched leader: the leader's own table answers. */
+    /** The Trmx key swiped and let go is a latched leader: the leader's own table answers. */
     @Test
-    public void theTerlKeyLatchedShowsTheLeadersBindings() {
+    public void theTrmxKeyLatchedShowsTheLeadersBindings() {
         mHints.bind("leader+", "v", "pane.split_vertical");
-        mPresenter.onInAppModifiersChanged(terl());
+        mPresenter.onInAppModifiersChanged(trmx());
         assertTrue(hintsUp());
         assertEquals("leader+", mHints.asked.get(mHints.asked.size() - 1));
         assertFalse("a latch shows the corner card", mSurface.cardWide);
@@ -673,41 +673,41 @@ public class KeybindHintPresenterTest {
 
     /** Held, the card of current bindings slides out; a second finger's bind takes it down. */
     @Test
-    public void theTerlKeyHeldShowsTheCardUntilABindRunsOrItIsLetGo() {
+    public void theTrmxKeyHeldShowsTheCardUntilABindRunsOrItIsLetGo() {
         mSurface.showKeyHints = false;
         mHints.bind("leader+", "v", "pane.split_vertical");
-        mPresenter.onInAppModifiersChanged(terl());
+        mPresenter.onInAppModifiersChanged(trmx());
         assertFalse("hints off: a latch raises nothing", hintsUp());
 
-        mPresenter.setTerlKeyHeld(true);
+        mPresenter.setTrmxKeyHeld(true);
         assertTrue("a hold shows the card whatever the hints setting says", hintsUp());
         assertTrue(mSurface.cardWide);
 
         mPresenter.onConsumed();
         assertFalse(hintsUp());
-        mPresenter.onInAppModifiersChanged(terl());
+        mPresenter.onInAppModifiersChanged(trmx());
         assertFalse("still the same hold: the card stays down", hintsUp());
-        mPresenter.setTerlKeyHeld(false);
+        mPresenter.setTrmxKeyHeld(false);
         assertFalse(hintsUp());
 
         mPresenter.onInAppModifiersChanged(TerminalModifiers.NONE);
-        mPresenter.onInAppModifiersChanged(terl());
-        mPresenter.setTerlKeyHeld(true);
+        mPresenter.onInAppModifiersChanged(trmx());
+        mPresenter.setTrmxKeyHeld(true);
         assertTrue(hintsUp());
         mPresenter.onInAppModifiersChanged(TerminalModifiers.NONE);
-        mPresenter.setTerlKeyHeld(false);
+        mPresenter.setTrmxKeyHeld(false);
         assertFalse("letting go without a key takes the card down", hintsUp());
     }
 
-    /** Compatibility mode keeps the Ctrl+Alt hints away, but the Terl key's card still slides out. */
+    /** Compatibility mode keeps the Ctrl+Alt hints away, but the Trmx key's card still slides out. */
     @Test
-    public void theTerlKeysCardShowsWithCustomPanesOff() {
+    public void theTrmxKeysCardShowsWithCustomPanesOff() {
         mSurface.splitPanes = false;
         mHints.bind("leader+", "v", "pane.split_vertical");
         mPresenter.onInAppModifiersChanged(ctrlAlt());
         assertFalse(hintsUp());
-        mPresenter.onInAppModifiersChanged(terl());
-        mPresenter.setTerlKeyHeld(true);
+        mPresenter.onInAppModifiersChanged(trmx());
+        mPresenter.setTrmxKeyHeld(true);
         assertTrue(hintsUp());
     }
 
@@ -735,7 +735,7 @@ public class KeybindHintPresenterTest {
         assertEquals("ctrl+shift+", mHints.asked.get(mHints.asked.size() - 1));
     }
 
-    private static TerminalModifiers terl() {
+    private static TerminalModifiers trmx() {
         return TerminalModifiers.from(juloo.keyboard2.Pointers.Modifiers.EMPTY
             .with_extra_mod(juloo.keyboard2.KeyValue.getKeyByName("terl")));
     }

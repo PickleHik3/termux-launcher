@@ -77,7 +77,7 @@ final class DockClockArt {
     void setFace(@Nullable String key) {
         // Only the faces the Dock offers: a key it no longer does (Numerals, Tape) wears the default.
         ClockFace face = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-            .TERL_DOCK_CLOCK_FACES.contains(key) ? ClockFace.fromKey(key) : null;
+            .TRMX_DOCK_CLOCK_FACES.contains(key) ? ClockFace.fromKey(key) : null;
         mFace = face == null ? ClockWidgetSettings.FALLBACK_FACE : face;
     }
 

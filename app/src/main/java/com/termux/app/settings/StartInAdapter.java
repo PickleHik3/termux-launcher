@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Start in under Terl (ADR 0051 §6): Home or Workspace, where the launcher opens and where the
+ * Start in under Trmx (ADR 0051 §6): Home or Workspace, where the launcher opens and where the
  * Home button goes ({@link HomePlacePolicy}). A stored Display or Assistant, which are panes,
  * reads as Home and is left as stored until a choice is made.
  */

@@ -289,7 +289,7 @@ public final class KeybindHintModel {
     /**
      * The held chord, spelled for a human: {@code "ctrl+alt+"} is {@code "Ctrl+Alt"}, and a leader
      * waiting for its second key ({@code "ctrl+space>"}) keeps the {@code ▸} that says so. The
-     * Terl key's table ({@code "leader+"}) is named after the key: {@code "Terl"}.
+     * Trmx key's table ({@code "leader+"}) is named after the key: {@code "Trmx"}.
      */
     @NonNull
     public static String prefixLabel(@NonNull String prefix) {

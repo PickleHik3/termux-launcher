@@ -517,11 +517,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     /**
-     * A key pressed under the in-app keyboard's Terl key (ADR 0042). The Terl key is the leader
-     * whatever the leader setting says. Terl takes the chord only when it is bound: false for a
-     * key nothing is bound to, which the caller then sends on without the Terl key.
+     * A key pressed under the in-app keyboard's Trmx key (ADR 0042). The Trmx key is the leader
+     * whatever the leader setting says. Trmx takes the chord only when it is bound: false for a
+     * key nothing is bound to, which the caller then sends on without the Trmx key.
      */
-    public boolean consumeTerlKeyChord(@NonNull KeyEvent e) {
+    public boolean consumeTrmxKeyChord(@NonNull KeyEvent e) {
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
         // '?' asks what the leader can do, as it does under a held Ctrl+Alt.
         if (e.getKeyCode() == KeyEvent.KEYCODE_SLASH && e.isShiftPressed()) {
@@ -626,7 +626,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                                boolean swallowUnbound) {
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
             // v1's contract: unmatched Ctrl+Alt strokes are swallowed while hardware shortcuts are
-            // enabled. Under Terl an unbound leader chord goes to whatever is in front (ADR 0042).
+            // enabled. Under Trmx an unbound leader chord goes to whatever is in front (ADR 0042).
             return swallowUnbound && holdsLeader(resolver, e)
                 && TerminalKeyBindingResolver.swallowsUnboundLeaderChords();
         }

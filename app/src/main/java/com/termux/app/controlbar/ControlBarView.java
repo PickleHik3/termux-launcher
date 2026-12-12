@@ -669,7 +669,7 @@ public final class ControlBarView extends View {
     private boolean mPaging;
     private float mPageStartX;
     private long mDownTime;
-    // An app carried over the deck (Terl's dock): one from Home or the drawer, or a lifted pin.
+    // An app carried over the deck (Trmx's dock): one from Home or the drawer, or a lifted pin.
     @NonNull private final DeckDropModel mDrop = new DeckDropModel();
     /**
      * A pin's press, hold, lift and carry, with the carrying finger, a second one swiping the
@@ -4802,7 +4802,7 @@ public final class ControlBarView extends View {
                 BarGesture.Kind kind = mGesture.move(x, y);
                 // A slide up that started on Search raises the A–Z rail, and only it: when the rail
                 // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
-                // raises nothing: the Switcher lives on the four-arrow button (Terl spec B).
+                // raises nothing: the Switcher lives on the four-arrow button (Trmx spec B).
                 if (mAzEnabled && kind == BarGesture.Kind.SLIDE_UP && mTouch != TOUCH_NONE
                         && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
                         && mListener.onAzRaise(mDownRawX)) {
@@ -5346,7 +5346,7 @@ public final class ControlBarView extends View {
         return mDeckShown && mReflections;
     }
 
-    // ---- an app carried over the deck (Terl's dock) ------------------------------------------------
+    // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------
 
     /**
      * The deck as a place to put down an app carried in from Home or the drawer, and the place a

@@ -7,8 +7,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.terminal.PaneShape;
 
 /**
- * How a pane looks under the Terl desktop (#423): one card for every kind of pane. The glass
- * is the Windows surface's (Opacity from the Terl look), the corners are the panes' own radius
+ * How a pane looks under the Trmx desktop (#423): one card for every kind of pane. The glass
+ * is the Windows surface's (Opacity from the Trmx look), the corners are the panes' own radius
  * (a small tile clamps it, {@link PaneShape#radiusForBounds}), the gap is one number. The focused
  * pane wears a rim; an unfocused one may be dimmed. Linux windows fade as a whole.
  *
@@ -35,15 +35,15 @@ public final class PaneLook {
         /** Whether the titlebar sits at the panes' bottom edge rather than the top. */
         default boolean titleBarAtBottom() { return false; }
 
-        /** The Panes glass's opacity in percent (Opacity of the Terl look). */
+        /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
 
-        /** The Panes glass's Blur in dp (Blur of the Terl look); 0 is none. */
+        /** The Panes glass's Blur in dp (Blur of the Trmx look); 0 is none. */
         default int glassBlurDp() { return 0; }
 
         /**
          * A Float's Blur in dp: the panes' raised, as a Float stands over tiles, widgets and
-         * other Floats ({@code TerlGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
+         * other Floats ({@code TrmxGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
          */
         default int floatGlassBlurDp() { return glassBlurDp(); }
 
@@ -62,7 +62,7 @@ public final class PaneLook {
         }
 
         /**
-         * The glass tint the panes wear (the Terl Tint's hue name and amount) as text; equal when
+         * The glass tint the panes wear (the Trmx Tint's hue name and amount) as text; equal when
          * it did not change, so a Tint change restyles open panes.
          */
         @NonNull
@@ -76,13 +76,13 @@ public final class PaneLook {
 
         /**
          * {@code surface}, the colour a flat pane ground (no blur, so no glass) is laid in, with
-         * the Terl Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
+         * the Trmx Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
          * is for Auto at no amount. The alpha of {@code surface} is kept.
          */
         default int groundColour(int surface) { return surface; }
 
         /**
-         * A shell pane's ground: the terminal palette's {@code background} with the Terl Tint
+         * A shell pane's ground: the terminal palette's {@code background} with the Trmx Tint
          * mixed in, the palette's foreground untouched; {@code background} as it is for Auto.
          */
         default int shellGroundColour(int background) { return background; }
@@ -209,18 +209,18 @@ public final class PaneLook {
             @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int tintPercent) {
         return global.withBlur(Math.max(0, blurDp))
             // The grain moves with Blur: the stop's (#498).
-            .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(Math.max(0, blurDp)))
+            .withGrain(com.termux.app.look.TrmxBlurStops.grainPercent(Math.max(0, blurDp)))
             .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
             .withRim(false).withOwnOutline(true);
     }
 
     /**
      * {@link #groundSpec} over {@code element}'s glass mixing in {@code tintAmountPercent} of the
-     * Terl look's Tint: the one spec both of a window's routes wear, so the stored frame's and the
+     * Trmx look's Tint: the one spec both of a window's routes wear, so the stored frame's and the
      * Live picture's carry the same Blur, Opacity and tint amount.
      */
     @NonNull
-    public static com.termux.app.chrome.GlassStack.Spec terlGroundSpec(
+    public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
             @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
             @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
             int opacityPercent, int tintAmountPercent) {

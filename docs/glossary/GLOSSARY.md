@@ -8,6 +8,11 @@ widgets, Linux apps, local AI, voice input, settings, tlstore, and the project's
 The multiplexer has three words, and the code says them too (2026-12-12): a **Workspace** holds
 **windows** across, a window holds **panes**.
 
+**Trmx** is the desktop's name since 2026-12-12; it was called **Terl** before, and the ADRs, specs
+and research written earlier still say Terl. Stored names keep the old spelling so no install loses
+anything: preference keys and registry ids (`terl_*`, `terl.*`), the typed chord prefix `terl+` and
+files such as `terl-windows`. The app is shown as **Trmx Launcher**.
+
 Terms are alphabetical within each section. `_Avoid_` lines list the words not to use for a term.
 
 ## Language
@@ -223,7 +228,7 @@ Look › Custom's colour split along the glass edge, shown with Depth where the 
 (Android 13+): 0 no fringe, 40 Glint (Clear's corner glint), 100 a bold coloured edge about
 3.5 dp wide all round. It is the stored dispersion (`fancier_glass_dispersion`). Clear ships 40,
 the other Looks 0. It replaced the Off/Glint/Prism pill (2026-10-17).
-_Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism is one of Terl's **Looks**), edge light (the gathered light itself, which is fixed)
+_Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism is one of Trmx's **Looks**), edge light (the gathered light itself, which is fixed)
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
 
@@ -680,7 +685,7 @@ _Settings holds behaviour only, grouped by place (Home, Gestures, Workspace, AI,
 **AI page**:
 The Assistant as a page to the left of Home 1, turned on by the Home setting "AI page"
 (`home.ai_page`, off by default). Every way into the Assistant goes there, offering to turn it on
-first while it is off (ADR 0043). In code it is the Assistant page, laid out by `TerlWall`.
+first while it is off (ADR 0043). In code it is the Assistant page, laid out by `TrmxWall`.
 _Avoid_: Assistant window (retired), feed
 
 **Auto**:
@@ -742,7 +747,7 @@ The app drawer, beside the **control bar**'s search. It opens by swiping up on H
 from an optional Drawer item in the bar's Home row.
 
 **Drawer capsule**:
-Terl's drawer sheet's one capsule at the sheet's bottom: the search field on the left, the
+Trmx's drawer sheet's one capsule at the sheet's bottom: the search field on the left, the
 **section switch** on the right, or a round clear button while a query shows. It rides above the
 keyboard when one is up. In code `AppDrawerCapsuleLayout` (where it stands), drawn by the search
 pill with the switch and `AppDrawerCapsuleClearView` laid in it.
@@ -907,7 +912,7 @@ typing, and always under the Terminal launcher mode. In landscape it is a rail d
 The word on screen and in the docs is **Dock** (ADR 0038's name was provisional until #482, decided
 2026-12-01): edit mode's chip, card and outline label say Dock, and so does what a screen reader
 calls the bar. The code keeps the older identifier (`controlbar/`, `ControlBarView`,
-`TerlSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
+`TrmxSurface.CONTROL_BAR`, `terl_settings_heading_…`); a rename is a later cleanup.
 _Avoid_: status bar, taskbar, waybar (but not Dock: that is the user-facing name)
 _The Dock card's Form decides the bar's flushness. Docked runs it flush to the screen's sides and bottom, square at rest; Floating keeps Margin's air. Margin still sets the gap round the panes._
 _Dock layouts (ADR 0051): the bar shows one of three **Dock layouts** the user arranges, and the extra keys are **Dock buttons** in them._
@@ -1288,16 +1293,16 @@ done it. There is no tour; Settings > System > Tips brings the cards back.
 _Avoid_: tour, onboarding, setup (a **setup** is a tlstore item)
 
 **Leader**:
-What starts every desktop binding: the **Terl key**, Ctrl+Alt, or a custom combination of two or more
+What starts every desktop binding: the **Trmx key**, Ctrl+Alt, or a custom combination of two or more
 keys, chosen in Settings > Keys & keyboard. A leader of modifiers alone is held while the key is
 pressed; one that includes a normal key is a **prefix**, pressed and let go before the key. Bindings
 are written against the leader ("leader+Q closes the pane"), so changing the leader keeps them.
-Terl takes a leader chord only when it is bound; anything else goes to whatever is in front, on every
+Trmx takes a leader chord only when it is bound; anything else goes to whatever is in front, on every
 screen.
 _Avoid_: modifier (one key; a leader may be two), Super key, hotkey prefix
 
-**Terl key**:
-A key of Terl's own that no app ever receives, the default **leader**, marked by Terl's glyph. On the
+**Trmx key**:
+A key of Trmx's own that no app ever receives, the default **leader**, marked by Trmx's glyph. On the
 launcher keyboard it is a north-east swipe on Ctrl (a plain tap is still Ctrl): swiping and letting go
 makes the next key a chord, swiping and holding slides out the hint card of the current bindings. A
 hardware keyboard has none; there Ctrl+Alt plays its part.
@@ -1307,7 +1312,7 @@ _Avoid_: Super, Meta, Windows key (Android takes those from hardware keyboards; 
 The text form of every setting, `~/.config/terl/terl.conf`, one `id = value` per line with comments
 allowed, using the **settings registry**'s ids. Saving it applies it once, all of it or none: a line
 that cannot be read, or a setting that refuses its value, shows a notice and changes nothing. The
-settings themselves are the truth (ADR 0041): an unchanged file never applies again, and Terl never
+settings themselves are the truth (ADR 0041): an unchanged file never applies again, and Trmx never
 writes into the file by itself. A setting the file leaves out keeps its value; `follow` puts a
 surface back on **Global** and `default` resets any setting. Every Settings row and **edit mode**
 control offers Copy as config, Export writes the whole file, and launcherctl reads and writes the

@@ -8,7 +8,7 @@ import com.termux.app.dock.DockReorderPolicy;
 
 import org.junit.Test;
 
-/** An icon carried over Terl's App deck: the gap, the page spill and where a release lands. */
+/** An icon carried over Trmx's App deck: the gap, the page spill and where a release lands. */
 public class DeckDropModelTest {
 
     private static final float SLOT = 10f;

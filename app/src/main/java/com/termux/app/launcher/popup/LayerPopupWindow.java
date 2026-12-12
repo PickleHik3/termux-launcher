@@ -29,7 +29,7 @@ import com.termux.R;
 import com.termux.app.window.WindowLayers;
 
 /**
- * A {@link PopupWindow} that is not a window: under Terl a launcher popup stands in the
+ * A {@link PopupWindow} that is not a window: under Trmx a launcher popup stands in the
  * {@link PopupGlassPolicy#LAYER} host of the launcher's own window, so the glass recorder reaches
  * what is beneath it (windows, the Dock, icons) and its glass is Live ({@link PopupGlass}). Every
  * caller keeps the {@code PopupWindow} it already drives (show, update, dismiss, the dismiss

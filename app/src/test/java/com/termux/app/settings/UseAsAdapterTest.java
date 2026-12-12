@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Use Terl as through the registry: every door writes it the way Settings' own row does. */
+/** Use Trmx as through the registry: every door writes it the way Settings' own row does. */
 public class UseAsAdapterTest {
 
     private final List<String> writes = new ArrayList<>();

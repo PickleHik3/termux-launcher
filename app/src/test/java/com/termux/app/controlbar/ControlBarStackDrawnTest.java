@@ -115,7 +115,7 @@ public class ControlBarStackDrawnTest {
         azHost.addView(azRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ROWS));
         rows.addView(azHost, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
-        // The Terminal's keys host, empty: Terl's extra keys off.
+        // The Terminal's keys host, empty: Trmx's extra keys off.
         rows.addView(new FrameLayout(activity), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0));
         stack.addView(rows, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -290,7 +290,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Review P3, 11-28: a row stack with genuinely nothing in it (Terl's extra keys off, Home's
+     * Review P3, 11-28: a row stack with genuinely nothing in it (Trmx's extra keys off, Home's
      * letters in the bar) takes no room in the stack, and the bar stands on the keyboard.
      */
     @Test public void aGenuinelyEmptyRowStackTakesNoRoom() {
@@ -471,7 +471,7 @@ public class ControlBarStackDrawnTest {
     }
 
     /**
-     * Home's A–Z at the bottom joins the bar's card under Terl (terl-bar-search): the stack's own
+     * Home's A–Z at the bottom joins the bar's card under Trmx (terl-bar-search): the stack's own
      * row is put away, the bar grows by the letters' row on Home only. On Home and on a Workspace,
      * keyboard up and down, the bar's drawn bottom stands its margin over what is drawn (the
      * keyboard, else the screen's bottom, where a Workspace's bar also keeps the keyboard pill's band), at its thickness for the place: no gap, no overlap.

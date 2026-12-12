@@ -126,12 +126,12 @@ public class PaneLookTest {
 
     /** A collaborator under a named Tint whose mix adds {@code bits} to the ground (and 0 at amount 0). */
     private static PaneGroundTint tintedBy(int bits) {
-        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+        com.termux.app.look.TrmxLookStore store = new com.termux.app.look.StoredTrmxLookStore(
             new com.termux.app.look.MemoryLookStore());
-        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
-        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
-        com.termux.app.look.TerlGlass.Worn worn = com.termux.app.look.TerlGlass.resolve(
-            com.termux.app.look.TerlSurface.WINDOWS, store);
+        store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
+        store.setTint(com.termux.app.look.TrmxLookStore.TINT_PRIMARY);
+        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
+            com.termux.app.look.TrmxSurface.WINDOWS, store);
         return new PaneGroundTint(() -> worn,
             (hue, amount, background) -> amount == 0 ? background : background + bits);
     }
@@ -155,20 +155,20 @@ public class PaneLookTest {
      * shell again), when the fingerprint moves: the Tint colour and amount must move it.
      */
     @Test public void theLiveLooksFingerprintMovesWithTheTintColourAndAmount() {
-        com.termux.app.look.TerlLookStore store = new com.termux.app.look.StoredTerlLookStore(
+        com.termux.app.look.TrmxLookStore store = new com.termux.app.look.StoredTrmxLookStore(
             new com.termux.app.look.MemoryLookStore());
-        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
+        store.pick(com.termux.app.look.TrmxLooks.FROSTED, true);
         PaneLookSettings settings = new PaneLookSettings(null, store, null, id -> "");
         String before = settings.tintKey();
-        store.setTint(com.termux.app.look.TerlLookStore.TINT_SECONDARY);
+        store.setTint(com.termux.app.look.TrmxLookStore.TINT_SECONDARY);
         String coloured = settings.tintKey();
         org.junit.Assert.assertNotEquals(before, coloured);
-        store.setTint(com.termux.app.look.TerlLookStore.TINT_PRIMARY);
+        store.setTint(com.termux.app.look.TrmxLookStore.TINT_PRIMARY);
         org.junit.Assert.assertNotEquals(coloured, settings.tintKey());
-        store.pick(com.termux.app.look.TerlLooks.TINTED, true);
+        store.pick(com.termux.app.look.TrmxLooks.TINTED, true);
         String amount = settings.tintKey();
         store.setCustomTint(60);
-        store.pick(com.termux.app.look.TerlLookStore.CUSTOM, true);
+        store.pick(com.termux.app.look.TrmxLookStore.CUSTOM, true);
         org.junit.Assert.assertNotEquals(amount, settings.tintKey());
     }
 
@@ -209,7 +209,7 @@ public class PaneLookTest {
         assertEquals(0.46f, spec.tintAlpha, 1e-6f);
         assertEquals(false, spec.rim);
         // The grain is the Blur stop's, not Global's (#498).
-        assertEquals(com.termux.app.look.TerlBlurStops.grainPercent(20), spec.grainPercent);
+        assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(20), spec.grainPercent);
         assertEquals(spec, PaneLook.groundSpec(global, 20, 46));
         // A shell's ground leaves the tint to its pane: none here.
         assertEquals(0f, PaneLook.groundSpec(global, 20, 0).tintAlpha, 0f);

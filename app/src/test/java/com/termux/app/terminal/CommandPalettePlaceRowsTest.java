@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * The palette's rows for the place in front (CommandPalettePlaceRows): Home's while Home is in
- * front, v1's wall rows only off Terl, a jump row per open window, and the typed-key door.
+ * front, v1's wall rows only off Trmx, a jump row per open window, and the typed-key door.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -32,7 +32,7 @@ public class CommandPalettePlaceRowsTest {
     private final Context context = RuntimeEnvironment.getApplication();
 
     /** A host that answers what the rows read and records what they run. */
-    private static final class Host implements CommandPaletteTerlHost {
+    private static final class Host implements CommandPaletteTrmxHost {
         boolean desktop;
         boolean home;
         List<Window> windows = new ArrayList<>();
@@ -67,12 +67,12 @@ public class CommandPalettePlaceRowsTest {
     }
 
     @Test
-    public void underTerlHomeOffersOnlyAddWidgetAndAJumpRowPerWindow() {
+    public void underTrmxHomeOffersOnlyAddWidgetAndAJumpRowPerWindow() {
         Host host = new Host();
         host.desktop = true;
         host.home = true;
-        host.windows = Arrays.asList(new CommandPaletteTerlHost.Window(7L, "htop", 1, false),
-            new CommandPaletteTerlHost.Window(9L, "Display", 2, true));
+        host.windows = Arrays.asList(new CommandPaletteTrmxHost.Window(7L, "htop", 1, false),
+            new CommandPaletteTrmxHost.Window(9L, "Display", 2, true));
         List<CommandPaletteFilter.Entry> rows = CommandPalettePlaceRows.rows(context, host);
         assertEquals(Arrays.asList(CommandPalettePlaceRows.TOOL_ADD_WIDGET,
                 CommandPalettePlaceRows.TOOL_FOCUS_WINDOW, CommandPalettePlaceRows.TOOL_FOCUS_WINDOW),
@@ -87,10 +87,10 @@ public class CommandPalettePlaceRowsTest {
         Host host = new Host();
         host.home = true;
         host.windows = Arrays.asList(
-            CommandPaletteTerlHost.Window.ofSession(3L, "build", 1, true, 0),
-            CommandPaletteTerlHost.Window.ofSession(4L, "Window 2", 2, false, 1),
-            CommandPaletteTerlHost.Window.ofHomeFloat(8L, "notes", 1),
-            CommandPaletteTerlHost.Window.ofHomeFloat(9L, "scratch", -1));
+            CommandPaletteTrmxHost.Window.ofSession(3L, "build", 1, true, 0),
+            CommandPaletteTrmxHost.Window.ofSession(4L, "Window 2", 2, false, 1),
+            CommandPaletteTrmxHost.Window.ofHomeFloat(8L, "notes", 1),
+            CommandPaletteTrmxHost.Window.ofHomeFloat(9L, "scratch", -1));
         List<CommandPaletteFilter.Entry> rows = CommandPalettePlaceRows.rows(context, host);
         assertEquals(Arrays.asList("window.select", "window.select",
                 CommandPalettePlaceRows.TOOL_RESTORE_FLOAT, CommandPalettePlaceRows.TOOL_RESTORE_FLOAT),
@@ -122,7 +122,7 @@ public class CommandPalettePlaceRowsTest {
     public void eachRowRunsThroughTheHostAndOtherRowsAreHandedOn() {
         Host host = new Host();
         host.home = true;
-        host.windows = Arrays.asList(new CommandPaletteTerlHost.Window(7L, "htop", 1, false));
+        host.windows = Arrays.asList(new CommandPaletteTrmxHost.Window(7L, "htop", 1, false));
         for (CommandPaletteFilter.Entry row : CommandPalettePlaceRows.rows(context, host))
             assertTrue(row.toolName, CommandPalettePlaceRows.runHostRow(row, host));
         assertEquals(Arrays.asList("here", "terminal", "minimise", "restore", "widget", "focus 7"),
@@ -144,9 +144,9 @@ public class CommandPalettePlaceRowsTest {
         assertFalse("a space is the caller's", CommandPalettePlaceRows.typingOpens(true, true, false, false, " "));
         assertFalse("a control character", CommandPalettePlaceRows.typingOpens(true, true, false, false, "\t"));
         assertFalse(CommandPalettePlaceRows.typingOpens(true, true, false, false, null));
-        assertTrue("under Terl Home types without always on",
+        assertTrue("under Trmx Home types without always on",
             CommandPalettePlaceRows.typingOpens(true, true, false, false, false, "f"));
-        assertFalse("under Terl, still only on Home",
+        assertFalse("under Trmx, still only on Home",
             CommandPalettePlaceRows.typingOpens(true, false, false, false, false, "f"));
     }
 }

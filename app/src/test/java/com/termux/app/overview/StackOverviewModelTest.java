@@ -17,7 +17,7 @@ import org.junit.Test;
 
 import java.util.List;
 
-/** Overview's rows under the Terl switch (#430): the stack as rows, and what a drop does. */
+/** Overview's rows under the Trmx switch (#430): the stack as rows, and what a drop does. */
 public class StackOverviewModelTest {
 
     private static final PaneSpec SHELL = PaneSpec.shell("/home");

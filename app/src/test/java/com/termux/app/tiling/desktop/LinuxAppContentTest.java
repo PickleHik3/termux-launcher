@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Which Linux window on the Terl desktop holds the keys: the typing claim reads it, so the
+ * Which Linux window on the Trmx desktop holds the keys: the typing claim reads it, so the
  * launcher's keyboard and a hardware keyboard type into the focused Linux window.
  */
 public class LinuxAppContentTest {

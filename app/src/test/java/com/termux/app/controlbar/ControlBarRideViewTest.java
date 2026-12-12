@@ -38,7 +38,7 @@ import java.util.List;
  * host over the accessory stack, the bar's drawn bottom stands its margin above the keyboard's
  * drawn top at the keyboard's rest up, at its rest down, and on a frame between; a Workspace
  * terminal's keyboard folds it to one row. Round 1 saw it stand a keyboard's height too high in a
- * v1 pane, which Terl no longer shows; this pins the Terl path off-device.
+ * v1 pane, which Trmx no longer shows; this pins the Trmx path off-device.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")

@@ -15,7 +15,7 @@ public final class HomeExitPolicy {
         /** A surface holds unsaved changes: it asks, and nothing else moves meanwhile. */
         ASK,
         /**
-         * Close everything open; the wall stays on the page underneath. Under Terl with Start in =
+         * Close everything open; the wall stays on the page underneath. Under Trmx with Start in =
          * Workspace the desktop goes on to Workspace 1 ({@code HomePlacePolicy.homeAfterClose}).
          */
         CLOSE_STAY,

@@ -6,7 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.surfaces.EditorCard;
 
 /**
- * Where a door that opens the Appearance editor leads while the Terl desktop is on: edit mode, on
+ * Where a door that opens the Appearance editor leads while the Trmx desktop is on: edit mode, on
  * the card that holds what the Appearance card held. Anything without a counterpart opens Global.
  */
 public final class AppearanceDoorMap {

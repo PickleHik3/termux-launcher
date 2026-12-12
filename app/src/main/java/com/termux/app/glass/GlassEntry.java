@@ -15,7 +15,7 @@ import com.termux.app.window.WindowLayer;
 public final class GlassEntry {
 
     /**
-     * Budget order, best first: the dock and the panels, then the floating panes, then Terl's
+     * Budget order, best first: the dock and the panels, then the floating panes, then Trmx's
      * tiled panes (live pane residency: Floats are panes too and keep theirs), then the
      * widgets.
      */

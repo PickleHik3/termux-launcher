@@ -29,12 +29,12 @@ public final class BarReadingSwitches {
     @NonNull
     public static String keyOf(@NonNull ReadingKind kind) {
         switch (kind) {
-            case CPU: return TERMUX_APP.KEY_TERL_BAR_SHOW_CPU;
-            case RAM: return TERMUX_APP.KEY_TERL_BAR_SHOW_RAM;
-            case WEATHER: return TERMUX_APP.KEY_TERL_BAR_SHOW_WEATHER;
-            case MEDIA: return TERMUX_APP.KEY_TERL_BAR_SHOW_MEDIA;
+            case CPU: return TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU;
+            case RAM: return TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM;
+            case WEATHER: return TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER;
+            case MEDIA: return TERMUX_APP.KEY_TRMX_BAR_SHOW_MEDIA;
             case BATTERY:
-            default: return TERMUX_APP.KEY_TERL_BAR_SHOW_BATTERY;
+            default: return TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY;
         }
     }
 

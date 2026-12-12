@@ -15,7 +15,7 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
  * Keeps the binding table typed under the leader in force (ADR 0042): read once when the launcher
- * starts, and again whenever {@code keys.leader}, {@code keys.leader_chord} or the Terl desktop
+ * starts, and again whenever {@code keys.leader}, {@code keys.leader_chord} or the Trmx desktop
  * switch is saved, from whichever door saved it (the Settings row, terl.conf, launcherctl). With
  * the switch off the leader is v1's Ctrl+Alt whatever is stored; the stored choice waits for it.
  * On the first start a v1 user whose bindings file is customised gets Ctrl+Alt stored as their
@@ -50,7 +50,7 @@ public final class LeaderSetting {
     }
 
     /**
-     * The token of the activity whose tiling desktop is running (built at launch), or null; Terl's
+     * The token of the activity whose tiling desktop is running (built at launch), or null; Trmx's
      * table follows it. A token the activity owns, never the activity itself.
      */
     @Nullable private static Owner sDesktopOwner;
@@ -64,7 +64,7 @@ public final class LeaderSetting {
     private static volatile SharedPreferences sPrefs;
 
     /**
-     * Terl's default bindings go with the running desktop, not the switch alone: the desktop is
+     * Trmx's default bindings go with the running desktop, not the switch alone: the desktop is
      * built at launch, so a flip of the switch takes effect with the next one (#439).
      *
      * <p>{@code owner} is an identity token the reporting activity owns (a plain object, so this
@@ -84,7 +84,7 @@ public final class LeaderSetting {
         if (sPrefs != null) apply(sPrefs);
     }
 
-    /** Whether a desktop is running, as Terl's table follows it. */
+    /** Whether a desktop is running, as Trmx's table follows it. */
     public static synchronized boolean isDesktopRunning() {
         return sDesktopRunning;
     }

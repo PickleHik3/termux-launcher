@@ -68,7 +68,7 @@ public final class KeyboardCardRules {
     public static boolean wearsBarLook(@Nullable Object dockForm, @Nullable KeyboardForm worn) {
         return com.termux.app.controlbar.DockedSheet.keyboardLook(
             EditSession.Keyed.DOCK_DOCKED.equals(dockForm), worn == KeyboardForm.FLOATING)
-            == com.termux.app.look.TerlSurface.CONTROL_BAR;
+            == com.termux.app.look.TrmxSurface.CONTROL_BAR;
     }
 
     /** Split gap stands only for the Split form. */

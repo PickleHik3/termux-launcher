@@ -693,11 +693,11 @@ class FakeTerminalHost implements TerminalHost {
     /** The one tool the tiling desktop takes, or null while it is off. */
     @Nullable String tilingTakes;
 
-    /** The stack's windows the window routes read under Terl; null for v1's row. */
-    @Nullable TerlPanes terlPanes;
+    /** The stack's windows the window routes read under Trmx; null for v1's row. */
+    @Nullable TrmxPanes trmxPanes;
 
-    @Override @Nullable public TerlPanes terlPanes() {
-        return terlPanes;
+    @Override @Nullable public TrmxPanes trmxPanes() {
+        return trmxPanes;
     }
 
     /** Tools the tiling desktop takes besides {@link #tilingTakes}. */

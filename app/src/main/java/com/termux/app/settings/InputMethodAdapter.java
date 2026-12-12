@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The keyboard Terl types with: the launcher's own, the phone's (the system IME), or none. v1's
+ * The keyboard Trmx types with: the launcher's own, the phone's (the system IME), or none. v1's
  * Keyboard page keeps it as two switches (the in-app keyboard, the soft keyboard), so it answers
- * through an adapter that reads and writes both, as that page's row does; Terl's Settings row,
+ * through an adapter that reads and writes both, as that page's row does; Trmx's Settings row,
  * launcherctl and terl.conf then get the same effect.
  */
 public final class InputMethodAdapter implements SettingAdapter {
@@ -44,7 +44,7 @@ public final class InputMethodAdapter implements SettingAdapter {
         SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_IN_APP_KEYBOARD_ENABLED,
         Arrays.asList(BUILT_IN, ANDROID, OFF), Arrays.asList(BUILT_IN, ANDROID, OFF), BUILT_IN,
         false, SettingRefresh.RESTYLE).described("Keyboard",
-        "Type with Terl's own keyboard, your phone's keyboard, or neither.")
+        "Type with Trmx's own keyboard, your phone's keyboard, or neither.")
         .saidAs("use my phone's keyboard", "use Gboard", "I want the normal Android keyboard",
             "bring back the launcher keyboard", "turn off the on-screen keyboard")
         .notOffered();

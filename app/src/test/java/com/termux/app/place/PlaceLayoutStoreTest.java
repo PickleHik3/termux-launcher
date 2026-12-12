@@ -1687,13 +1687,13 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Under Terl every layout wears Home's form, but the move to one layout compares what each
+     * Under Trmx every layout wears Home's form, but the move to one layout compares what each
      * stores: Home Floating against the Terminal's Docked still keeps Home's own.
      */
     @Test
-    public void anUpgradeUnderTerlWhoseHomeKeyboardFormDiffersStillCounts() {
+    public void anUpgradeUnderTrmxWhoseHomeKeyboardFormDiffersStillCounts() {
         version8WithHomeAsTheTerminal()
-            .putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true)
+            .putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true)
             .putBoolean("layout.home.keyboard_shown", true)
             .putString("layout.home.landscape.keyboard_form", "floating")
             .putString("layout.landscape.keyboard_form", "docked")
@@ -1804,7 +1804,7 @@ public class PlaceLayoutStoreTest {
         assertFalse("the terminal keeps its own", store.wasKeyboardOpen(PageKind.TERMINAL));
     }
 
-    /** The Terl control bar hides v1's bars where they are drawn; the extra keys by Terl's switch (#424). */
+    /** The Trmx control bar hides v1's bars where they are drawn; the extra keys by Trmx's switch (#424). */
     @Test
     public void theControlBarHidesV1sBarsAndTheExtraKeysByDefault() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
@@ -1878,11 +1878,11 @@ public class PlaceLayoutStoreTest {
     }
 
     /**
-     * Under Terl Home's A–Z is Terl's own: off whatever v1's layout stores, and along the side the
+     * Under Trmx Home's A–Z is Trmx's own: off whatever v1's layout stores, and along the side the
      * Dock layout names when it names one.
      */
     @Test
-    public void underTerlHomesAzIsTerlsOwnAndOffByDefault() {
+    public void underTrmxHomesAzIsTerlsOwnAndOffByDefault() {
         PlaceLayoutStore store = new PlaceLayoutStore(launcher);
         PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
         home.setAzBarEdge(PlaceOrientation.PORTRAIT, PlaceLayout.Edge.BOTTOM);
@@ -1891,7 +1891,7 @@ public class PlaceLayoutStoreTest {
 
         PlaceLayout off = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
             .underControlBar(false, null).layout();
-        assertTrue("v1's stored letters are not Terl's", off.slot(Element.AZ).hidden);
+        assertTrue("v1's stored letters are not Trmx's", off.slot(Element.AZ).hidden);
 
         home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
         PlaceLayout right = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)

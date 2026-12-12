@@ -383,7 +383,7 @@ public class KeyboardLayoutEditorFragment extends Fragment
                 KeyboardLayoutFiles.writeAtomically(file, toWrite);
                 // The launcher layout saved here is the one in use from now on.
                 if (LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id))
-                    com.termux.app.terminal.inappkeyboard.TerlKeyboardLayout.useCustom(appContext);
+                    com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.useCustom(appContext);
             } catch (Exception e) {
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }

@@ -467,7 +467,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     @NonNull
     private java.util.List<PaneWallLayout.Cell> cells(boolean hasWindow) {
         boolean homeShown = mFacts.useAs() == UseAs.HOME;
-        // Under Terl the wall is Home's pages alone: the rest are windows of the stack.
+        // Under Trmx the wall is Home's pages alone: the rest are windows of the stack.
         boolean homeOnly = mFacts.homePagesOnly();
         WallPages pages = mFacts.wallPages();
         java.util.List<PaneWallLayout.Cell> out = new java.util.ArrayList<>();
@@ -480,14 +480,14 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             // layout: the wall's pages keep the order v1 gave them.
             if (aiPageLaidOut()) {
                 WallPages.Page assistant = pages.assistant();
-                out.add(new PaneWallLayout.Cell(TerlWall.aiPageId(pages), PageKind.ASSISTANT,
+                out.add(new PaneWallLayout.Cell(TrmxWall.aiPageId(pages), PageKind.ASSISTANT,
                     assistant == null ? null : pages.displayName(assistant, null)));
                 hasDisplay = true;
             }
             for (WallPages.Page page : pages.pages()) {
                 PageKind kind = page.kind;
                 if (kind == PageKind.HOME && !homeShown) continue;
-                if (!TerlWall.laysOut(kind, homeOnly)) continue;
+                if (!TrmxWall.laysOut(kind, homeOnly)) continue;
                 if (kind == PageKind.HOME && hasTerminal) homeAfterTerminal = true;
                 hasHome |= kind == PageKind.HOME;
                 hasTerminal |= kind == PageKind.TERMINAL;
@@ -504,7 +504,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             mDefaultOrder = true;
             mHasDisplayPage = false;
             out.clear();
-            // The Terminal page is on the row whether or not it has a window; under Terl Home
+            // The Terminal page is on the row whether or not it has a window; under Trmx Home
             // alone is (the stack covers the wall where there is no Home).
             java.util.List<PageKind> kinds = homeOnly && homeShown
                 ? java.util.Collections.singletonList(PageKind.HOME) : mFacts.useAs().rowPages();
@@ -571,7 +571,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         return goToPage(pageId, animate);
     }
 
-    /** Whether the wall lays an Assistant page out now: v1's stored page, or under Terl the AI page while it shows. */
+    /** Whether the wall lays an Assistant page out now: v1's stored page, or under Trmx the AI page while it shows. */
     public boolean laysOutAssistant() {
         return assistantCellId() != PaneWallLayout.NO_PAGE;
     }
@@ -583,7 +583,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
-     * Under Terl, whether the AI page stands on the wall: it is on, and Home is shown (ADR 0043).
+     * Under Trmx, whether the AI page stands on the wall: it is on, and Home is shown (ADR 0043).
      */
     private boolean aiPageLaidOut() {
         return mFacts.homePagesOnly() && mFacts.useAs() == UseAs.HOME && mFacts.aiPage();
@@ -591,14 +591,14 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The id of the Assistant page's cell, or {@link PaneWallLayout#NO_PAGE} while the wall lays
-     * none out: v1's Assistant page; under Terl the AI page while it is on ({@link TerlWall#aiPageId}),
+     * none out: v1's Assistant page; under Trmx the AI page while it is on ({@link TrmxWall#aiPageId}),
      * which the wall's pages need not hold.
      */
     private int assistantCellId() {
         WallPages pages = mKnownPages;
         if (pages == null) return PaneWallLayout.NO_PAGE;
         if (mFacts.homePagesOnly())
-            return aiPageLaidOut() ? TerlWall.aiPageId(pages) : PaneWallLayout.NO_PAGE;
+            return aiPageLaidOut() ? TrmxWall.aiPageId(pages) : PaneWallLayout.NO_PAGE;
         WallPages.Page page = pages.assistant();
         return page == null ? PaneWallLayout.NO_PAGE : page.id;
     }
@@ -1221,8 +1221,8 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * page, in the order of the cells, so the pan reads the wall the user arranged.
      */
     public int rowCount() {
-        // Under Terl the row is the laid-out cells: the AI page while on, then Home's pages.
-        if (mFacts.homePagesOnly()) return TerlWall.rowCount(rowHomeCount(), aiPageLaidOut());
+        // Under Trmx the row is the laid-out cells: the AI page while on, then Home's pages.
+        if (mFacts.homePagesOnly()) return TrmxWall.rowCount(rowHomeCount(), aiPageLaidOut());
         if ((!mDefaultOrder || mHasDisplayPage) && mKnownPages != null) {
             return WallParallax.rowCount(mKnownPages, rowWindowCount());
         }
@@ -1300,7 +1300,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     private int rowIndexOf(@NonNull PageKind kind, int index, int pageId, int homes,
                            int windows) {
         if (mFacts.homePagesOnly()) {
-            return TerlWall.rowIndex(kind, index, homes, aiPageLaidOut());
+            return TrmxWall.rowIndex(kind, index, homes, aiPageLaidOut());
         }
         WallPages pages = mKnownPages;
         if ((mDefaultOrder && !mHasDisplayPage) || pages == null) {
@@ -1374,7 +1374,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
                 int id = homeKeyPage(pages, current);
                 return id != PaneWallLayout.NO_PAGE && goToHomeBound(id, true);
             }
-            // Under Terl the Display and the terminals are windows of the stack, not pages here.
+            // Under Trmx the Display and the terminals are windows of the stack, not pages here.
             case "display": target = homeOnly ? null : pages.displayTarget(current, mLastDisplayPageId); break;
             case "workspace":
             case "terminal": target = homeOnly ? null : pages.terminalTarget(); break;
@@ -1385,7 +1385,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /**
      * The id of the page beside {@code current} on the {@code left} or right among the pages the
-     * wall lays out, or {@link PaneWallLayout#NO_PAGE}: under Terl in the layout's order (the AI
+     * wall lays out, or {@link PaneWallLayout#NO_PAGE}: under Trmx in the layout's order (the AI
      * page first, the Terminal's and a Display's passed over).
      */
     @Nullable
@@ -1394,7 +1394,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
             WallPages.Page page = left ? pages.leftOf(current) : pages.rightOf(current);
             return page == null ? PaneWallLayout.NO_PAGE : page.id;
         }
-        java.util.List<Integer> ids = TerlWall.laidOutIds(pages, aiPageLaidOut());
+        java.util.List<Integer> ids = TrmxWall.laidOutIds(pages, aiPageLaidOut());
         int at = ids.indexOf(current);
         int to = at + (left ? -1 : 1);
         return at < 0 || to < 0 || to >= ids.size() ? PaneWallLayout.NO_PAGE : ids.get(to);

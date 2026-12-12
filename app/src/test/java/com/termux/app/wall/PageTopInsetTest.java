@@ -22,9 +22,9 @@ public class PageTopInsetTest {
         assertEquals(0, PageTopInset.pageTopInsetPx(HOME, 0, -5));
     }
 
-    /** Under Terl the AI page is a page of Home: it starts where Home 1 does, for every inset. */
+    /** Under Trmx the AI page is a page of Home: it starts where Home 1 does, for every inset. */
     @Test
-    public void underTerlTheAiPageStartsWhereHomeDoes() {
+    public void underTrmxTheAiPageStartsWhereHomeDoes() {
         int[][] insets = { {0, 0}, {BAR, 0}, {0, BAR}, {BAR, 30}, {30, BAR}, {-5, -5} };
         for (int[] in : insets) {
             assertEquals("terminal " + in[0] + ", home " + in[1],
@@ -33,9 +33,9 @@ public class PageTopInsetTest {
         }
     }
 
-    /** With Terl off v1's Assistant page is a Workspace page (ADR 0025): the Terminal's inset. */
+    /** With Trmx off v1's Assistant page is a Workspace page (ADR 0025): the Terminal's inset. */
     @Test
-    public void withTerlOffTheAssistantPageStartsWhereTheTerminalDoes() {
+    public void withTrmxOffTheAssistantPageStartsWhereTheTerminalDoes() {
         assertEquals(BAR, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, BAR, 0, false));
         assertEquals(0, PageTopInset.pageTopInsetPx(PageKind.ASSISTANT, 0, BAR, false));
         assertEquals("a window page never follows Home", BAR,

@@ -518,9 +518,9 @@ a Linux app.
   for `desc="Voice typing"` before tapping. The AI GPU probe's cache is `files/tai/gpu-probe.json`
   (written by `:tai_runtime`); delete it with `run-as` to make the card or the Model Centre probe again.
 
-## Terl on the emulator (2026-12-02, tl16b, 1080×2400 at 420 dpi)
+## Trmx on the emulator (2026-12-02, tl16b, 1080×2400 at 420 dpi)
 
-- Terl is the only desktop; no preference turns it on. Look keys in `com.termux_preferences.xml`:
+- Trmx is the only desktop; no preference turns it on. Look keys in `com.termux_preferences.xml`:
   `terl.look.id` (Clear `minimal`, Frosted `frost`, Tinted `stock`, Solid `solid`, Liquid `liquid`),
   `terl.look.tint`, `terl.look.corners`.
 - A fresh install shows "Use as your home screen?" (Skip 613,2254), then "Appearance was reset"

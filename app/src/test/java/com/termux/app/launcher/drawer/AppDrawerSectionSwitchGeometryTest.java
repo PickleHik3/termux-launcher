@@ -91,7 +91,7 @@ public class AppDrawerSectionSwitchGeometryTest {
         assertTrue(l.labelWidth[0] >= 0f && l.labelWidth[1] >= 0f);
     }
 
-    /** In Terl's capsule: 44dp tall, the lit segment 3dp inside, 14dp either side of a label. */
+    /** In Trmx's capsule: 44dp tall, the lit segment 3dp inside, 14dp either side of a label. */
     @Test public void theCapsuleSwitchIsTheBoardsSize() {
         AppDrawerSectionSwitchGeometry.Layout l = new AppDrawerSectionSwitchGeometry.Layout();
         AppDrawerSectionSwitchGeometry.compute(l, 40f, 80f, 2f, 0f, false, true);

@@ -9,7 +9,7 @@ import android.content.Context;
 import android.os.Build;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -29,7 +29,7 @@ public class PaneLookSettingsTest {
     private TermuxAppSharedPreferences prefs;
     private X11AppSettingsStore apps;
     private PaneLookSettings look;
-    private StoredTerlLookStore looks;
+    private StoredTrmxLookStore looks;
 
     @Before
     public void setUp() {
@@ -38,7 +38,7 @@ public class PaneLookSettingsTest {
             Context.MODE_PRIVATE).edit().clear().commit();
         prefs = TermuxAppSharedPreferences.build(context);
         apps = new X11AppSettingsStore(context);
-        looks = new StoredTerlLookStore(new MemoryLookStore());
+        looks = new StoredTrmxLookStore(new MemoryLookStore());
         look = new PaneLookSettings(prefs, looks, apps, id -> "app");
     }
 
@@ -57,7 +57,7 @@ public class PaneLookSettingsTest {
      * a tile, which stands on the wallpaper, wears the Look's (Prism: its least frost).
      */
     @Test public void aFloatsGlassIsBuiltAtTheRaisedBlurATilesAtTheLooks() {
-        looks.pick(com.termux.app.look.TerlLooks.PRISM, true);
+        looks.pick(com.termux.app.look.TrmxLooks.PRISM, true);
         java.util.List<Integer> asked = new java.util.ArrayList<>();
         look.setGlass((radiusPx, anchor, blurDp, tintPercent, paneId, floating) -> {
             asked.add(blurDp);
@@ -66,20 +66,20 @@ public class PaneLookSettingsTest {
         android.view.View anchor = new android.view.View(context);
         int prismBlur = com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM);
         assertEquals(prismBlur, look.glassBlurDp());
-        assertEquals(com.termux.app.look.TerlGlass.RAISED_BLUR_DP, look.floatGlassBlurDp());
+        assertEquals(com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, look.floatGlassBlurDp());
         look.glass(10f, anchor, 0, 1L, false);
         look.glass(10f, anchor, 0, 2L, true);
-        assertEquals(java.util.Arrays.asList(prismBlur, com.termux.app.look.TerlGlass.RAISED_BLUR_DP), asked);
+        assertEquals(java.util.Arrays.asList(prismBlur, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP), asked);
         // An own Windows Blur of 0 takes both down: the tiles' from Prism's and the Float's from 12.
         String raised = PaneLook.fingerprint(look);
-        looks.setOwn(com.termux.app.look.TerlSurface.WINDOWS, com.termux.app.look.TerlProperty.BLUR, 0);
+        looks.setOwn(com.termux.app.look.TrmxSurface.WINDOWS, com.termux.app.look.TrmxProperty.BLUR, 0);
         assertEquals(0, look.glassBlurDp());
         assertEquals(0, look.floatGlassBlurDp());
         assertFalse("a Float's Blur restyles the windows", raised.equals(PaneLook.fingerprint(look)));
     }
 
     @Test public void anAppsOwnOpacityBeatsTheGlobalOne() {
-        prefs.setTerlLinuxOpacity(70);
+        prefs.setTrmxLinuxOpacity(70);
         assertEquals(70, look.linuxOpacity("firefox"));
         apps.setOpacity("firefox", 40);
         assertEquals(40, look.linuxOpacity("firefox"));
@@ -87,26 +87,26 @@ public class PaneLookSettingsTest {
     }
 
     @Test public void aPaneWithNoKnownAppFollowsTheGlobalOpacity() {
-        prefs.setTerlLinuxOpacity(55);
+        prefs.setTrmxLinuxOpacity(55);
         apps.setOpacity("firefox", 40);
         assertEquals(55, look.linuxOpacity(""));
     }
 
     /** Edit mode's Workspaces toggle writes the one word Settings reads; anything else is Below. */
     @Test public void theWorkspacesPlaceKeepsOnlyItsTwoWords() {
-        prefs.setTerlWorkspacesPlace("beside");
-        assertEquals("beside", prefs.getTerlWorkspacesPlace());
-        prefs.setTerlWorkspacesPlace("sideways");
-        assertEquals("below", prefs.getTerlWorkspacesPlace());
+        prefs.setTrmxWorkspacesPlace("beside");
+        assertEquals("beside", prefs.getTrmxWorkspacesPlace());
+        prefs.setTrmxWorkspacesPlace("sideways");
+        assertEquals("below", prefs.getTrmxWorkspacesPlace());
     }
 
     @Test public void theNumbersAreClamped() {
-        prefs.setTerlLinuxOpacity(1);
-        assertEquals(20, prefs.getTerlLinuxOpacity());
-        prefs.setTerlWindowsUnfocusedDim(99);
-        assertEquals(60, prefs.getTerlWindowsUnfocusedDim());
-        prefs.setTerlMarginDp(99);
-        assertEquals(24, prefs.getTerlMarginDp());
+        prefs.setTrmxLinuxOpacity(1);
+        assertEquals(20, prefs.getTrmxLinuxOpacity());
+        prefs.setTrmxWindowsUnfocusedDim(99);
+        assertEquals(60, prefs.getTrmxWindowsUnfocusedDim());
+        prefs.setTrmxMarginDp(99);
+        assertEquals(24, prefs.getTrmxMarginDp());
     }
 
     /**
@@ -117,10 +117,10 @@ public class PaneLookSettingsTest {
     @Test public void anUpgradeKeepsTheGapAsTheOneMargin() {
         context.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
             Context.MODE_PRIVATE).edit()
-            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_WINDOWS_GAP, 8)
-            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_BAR_MARGIN, 14)
+            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP, 8)
+            .putInt(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_BAR_MARGIN, 14)
             .commit();
-        assertEquals(8, prefs.getTerlMarginDp());
+        assertEquals(8, prefs.getTrmxMarginDp());
         assertEquals("the dock keeps the Margin; the windows' gap is its own", 4, look.gapDp());
         assertEquals("the dock's gap from the screen's edge",
             8, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
@@ -128,30 +128,30 @@ public class PaneLookSettingsTest {
 
     /** The Margin is the dock's edge air only; the panes' gap is a key of its own. */
     @Test public void theMarginIsTheEdgeGapOnly() {
-        prefs.setTerlMarginDp(3);
+        prefs.setTrmxMarginDp(3);
         assertEquals(4, look.gapDp());
-        prefs.setTerlWindowsTileGapDp(6);
+        prefs.setTrmxWindowsTileGapDp(6);
         assertEquals(6, look.gapDp());
-        assertEquals(3, prefs.getTerlMarginDp());
-        prefs.setTerlWindowsTileGapDp(99);
+        assertEquals(3, prefs.getTrmxMarginDp());
+        prefs.setTrmxWindowsTileGapDp(99);
         assertEquals(24, look.gapDp());
         assertEquals(3, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
         assertEquals("a fresh install's Margin is the Gap's default",
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
             com.termux.app.controlbar.ControlBarPlacement.marginDp(null));
     }
 
     @Test public void thePanesOwnCornersIgnoreGlobalsAndTheTitleBarSideIsStored() {
-        look = new PaneLookSettings(prefs, new StoredTerlLookStore(new MemoryLookStore()), apps, id -> "app");
-        prefs.setTerlWindowsCornersDp(9);
+        look = new PaneLookSettings(prefs, new StoredTrmxLookStore(new MemoryLookStore()), apps, id -> "app");
+        prefs.setTrmxWindowsCornersDp(9);
         assertEquals(9, look.cornerDp());
-        prefs.setTerlWindowsCornersDp(-3);
+        prefs.setTrmxWindowsCornersDp(-3);
         assertEquals("no negative radius", 0, look.cornerDp());
-        prefs.setTerlWindowsCornersDp(99);
+        prefs.setTrmxWindowsCornersDp(99);
         assertEquals(48, look.cornerDp());
-        prefs.setTerlWindowsTitleBar("bottom");
+        prefs.setTrmxWindowsTitleBar("bottom");
         assertTrue(look.titleBarAtBottom());
-        prefs.setTerlWindowsTitleBar("junk");
+        prefs.setTrmxWindowsTitleBar("junk");
         assertFalse(look.titleBarAtBottom());
         assertTrue(PaneLook.fingerprint(look).contains("/false/"));
     }
@@ -162,14 +162,14 @@ public class PaneLookSettingsTest {
         assertEquals(4, look.gapDp());
         assertEquals(4, look.cornerDp());
         assertFalse(look.titleBarAtBottom());
-        assertEquals("the dock does not move", 8, prefs.getTerlMarginDp());
+        assertEquals("the dock does not move", 8, prefs.getTrmxMarginDp());
 
         raw.edit().clear().putInt("terl.look.corners", 20).putBoolean("used", true).commit();
         PaneLookPin.run(raw, false);
         assertEquals("the stored Global corners", 20, look.cornerDp());
         assertEquals("the old Gap", 8, look.gapDp());
-        assertEquals(8, prefs.getTerlMarginDp());
-        prefs.setTerlWindowsCornersDp(6);
+        assertEquals(8, prefs.getTrmxMarginDp());
+        prefs.setTrmxWindowsCornersDp(6);
         PaneLookPin.run(raw, false);
         assertEquals("the pin runs once", 6, look.cornerDp());
     }
@@ -179,8 +179,8 @@ public class PaneLookSettingsTest {
         raw.edit().clear().putInt("terl_windows_gap", 12).putBoolean("used", true).commit();
         PaneLookPin.run(raw, false);
         assertEquals("the tile gap takes the stored Margin", 12, look.gapDp());
-        assertEquals(12, prefs.getTerlMarginDp());
-        assertEquals(StoredTerlLookStore.DEFAULT_CORNER_DP, look.cornerDp());
+        assertEquals(12, prefs.getTrmxMarginDp());
+        assertEquals(StoredTrmxLookStore.DEFAULT_CORNER_DP, look.cornerDp());
     }
 
     @Test public void onlyThePanesKeysAreRead() {

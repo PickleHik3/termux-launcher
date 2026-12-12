@@ -109,13 +109,13 @@ public class TerminalViewVisibilityReportsTest {
     @Test
     public void twoInputsChangingTogetherGiveOneReport() {
         mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, true);
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, true);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, true);
         mView.setWallPageOffScreen(true);
         dwell(1000);
         assertEquals(HIDDEN, written());
         mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_OVERVIEW, false);
         assertEquals("another input still hides it", "", written());
-        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TERL_COLUMN, false);
+        mView.setPaneHiddenBy(TerminalView.HIDDEN_BY_TRMX_COLUMN, false);
         mView.setWallPageOffScreen(false);
         assertEquals(VISIBLE, written());
     }

@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The three gestures the first Home teaches under the Terl desktop (#443), in the order the hints
+ * The three gestures the first Home teaches under the Trmx desktop (#443), in the order the hints
  * come: one at a time, so only one card ever stands over the bar. Then the two hints of a
  * situation (round 3, as the prototype): full screen and navigation mode, each shown the first
  * time its situation comes and never again.

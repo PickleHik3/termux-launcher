@@ -2,7 +2,7 @@ package com.termux.app.tiling.desktop;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.look.TerlGlass;
+import com.termux.app.look.TrmxGlass;
 import com.termux.terminal.TerminalColors;
 import com.termux.terminal.TextStyle;
 
@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  */
 public final class PaneGroundTint {
 
-    @NonNull private final Supplier<TerlGlass.Worn> mPanes;
+    @NonNull private final Supplier<TrmxGlass.Worn> mPanes;
     @NonNull private final Mix mMix;
 
     /**
@@ -24,20 +24,20 @@ public final class PaneGroundTint {
      * surface's numbers (null while the chrome is not up, then every ground is left as it was),
      * {@code mix} is the glass factory's Tint mix.
      */
-    public PaneGroundTint(@NonNull Supplier<TerlGlass.Worn> panes, @NonNull Mix mix) {
+    public PaneGroundTint(@NonNull Supplier<TrmxGlass.Worn> panes, @NonNull Mix mix) {
         mPanes = panes;
         mMix = mix;
     }
 
     /** A shell's ground under the live Tint. */
     public int shell(int background) {
-        TerlGlass.Worn panes = mPanes.get();
+        TrmxGlass.Worn panes = mPanes.get();
         return panes == null ? background : shell(panes, mMix, background);
     }
 
     /** A flat card's ground under the live Tint. */
     public int flat(int surface) {
-        TerlGlass.Worn panes = mPanes.get();
+        TrmxGlass.Worn panes = mPanes.get();
         return panes == null ? surface : flat(panes, mMix, surface);
     }
 
@@ -47,7 +47,7 @@ public final class PaneGroundTint {
     }
 
     /** Whether the Tint changes a ground at all. */
-    public static boolean tints(@NonNull TerlGlass.Worn panes) {
+    public static boolean tints(@NonNull TrmxGlass.Worn panes) {
         return panes.tintHue != null && panes.tintAmountPercent > 0;
     }
 
@@ -55,7 +55,7 @@ public final class PaneGroundTint {
      * A shell's ground: the palette's background moved by what the Tint adds to the glass's own
      * ink, so the foreground colours are never touched.
      */
-    public static int shell(@NonNull TerlGlass.Worn panes, @NonNull Mix mix, int background) {
+    public static int shell(@NonNull TrmxGlass.Worn panes, @NonNull Mix mix, int background) {
         if (!tints(panes)) return background;
         return PaneLook.withTintShift(background,
             mix.tintBase(panes.tintHue, 0, background),
@@ -63,7 +63,7 @@ public final class PaneGroundTint {
     }
 
     /** A flat card's ground: the surface colour with the Tint mixed in. */
-    public static int flat(@NonNull TerlGlass.Worn panes, @NonNull Mix mix, int surface) {
+    public static int flat(@NonNull TrmxGlass.Worn panes, @NonNull Mix mix, int surface) {
         if (!tints(panes)) return surface;
         return mix.tintBase(panes.tintHue, panes.tintAmountPercent, surface);
     }

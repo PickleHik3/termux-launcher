@@ -21,7 +21,7 @@ public final class LiveBlurPolicy {
     private LiveBlurPolicy() {}
 
     /** Live blur is on by default with more than this much RAM (round 2). */
-    static final long TERL_DEFAULT_ABOVE_RAM_BYTES = 6L * 1024L * 1024L * 1024L;
+    static final long TRMX_DEFAULT_ABOVE_RAM_BYTES = 6L * 1024L * 1024L * 1024L;
 
     /**
      * Whether the Live blur switch is on: the user's own choice when they made one
@@ -31,7 +31,7 @@ public final class LiveBlurPolicy {
      */
     public static boolean switchOn(Boolean stored, long totalMemBytes, boolean lowRamDevice) {
         if (stored != null) return stored;
-        return !lowRamDevice && totalMemBytes > TERL_DEFAULT_ABOVE_RAM_BYTES;
+        return !lowRamDevice && totalMemBytes > TRMX_DEFAULT_ABOVE_RAM_BYTES;
     }
 
     /** Whether the settings page shows the switch at all. */

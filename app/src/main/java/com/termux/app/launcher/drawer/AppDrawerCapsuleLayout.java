@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.ConcentricCorner;
 
 /**
- * Terl's drawer sheet's one capsule, pure: the search field on the left and, on the right, the
+ * Trmx's drawer sheet's one capsule, pure: the search field on the left and, on the right, the
  * section switch (Default only) or, while a query shows, the round clear button. The
  * capsule stands {@link #EDGE_DP} in from the sheet's sides and bottom, or {@link #EDGE_DP} above
  * the keyboard's top when that is higher. The list runs from the sheet's top down to its floor

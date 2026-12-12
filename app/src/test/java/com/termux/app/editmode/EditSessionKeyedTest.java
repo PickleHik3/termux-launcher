@@ -8,10 +8,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -38,7 +38,7 @@ public class EditSessionKeyedTest {
         @Override public void set(@NonNull String key, @NonNull Object value) { values.put(key, value); }
     }
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
     private final Fake fake = new Fake();
 
     private EditSession begin() {
@@ -125,10 +125,10 @@ public class EditSessionKeyedTest {
     @Test
     public void thePanesOpacityAndBlurAreTheirOwnWithFollowGlobal() {
         EditSession session = begin();
-        assertFalse(store.holdsOwn(TerlSurface.WINDOWS, TerlProperty.OPACITY));
-        session.set(TerlSurface.WINDOWS, TerlProperty.OPACITY, 40);
-        assertEquals(40, store.value(TerlSurface.WINDOWS, TerlProperty.OPACITY));
-        session.followGlobal(TerlSurface.WINDOWS, TerlProperty.OPACITY);
-        assertFalse(store.holdsOwn(TerlSurface.WINDOWS, TerlProperty.OPACITY));
+        assertFalse(store.holdsOwn(TrmxSurface.WINDOWS, TrmxProperty.OPACITY));
+        session.set(TrmxSurface.WINDOWS, TrmxProperty.OPACITY, 40);
+        assertEquals(40, store.value(TrmxSurface.WINDOWS, TrmxProperty.OPACITY));
+        session.followGlobal(TrmxSurface.WINDOWS, TrmxProperty.OPACITY);
+        assertFalse(store.holdsOwn(TrmxSurface.WINDOWS, TrmxProperty.OPACITY));
     }
 }

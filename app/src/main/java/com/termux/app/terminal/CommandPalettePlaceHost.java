@@ -9,7 +9,7 @@ import java.util.List;
  * What the palette's place rows ({@link CommandPalettePlaceRows}) ask of the place in front: whether
  * Home is in front, Home's actions, the open windows the jump rows name, and the place's own rows
  * the palette stands clear of. Every method defaults
- * to doing nothing; {@link CommandPaletteTerlHost} carries it with the rest of the palette's host.
+ * to doing nothing; {@link CommandPaletteTrmxHost} carries it with the rest of the palette's host.
  */
 public interface CommandPalettePlaceHost {
 
@@ -33,7 +33,7 @@ public interface CommandPalettePlaceHost {
     /** Starts adding a widget to the Home page in view. */
     default void addWidget() { }
 
-    /** The open windows, for the jump rows: the desktop's under Terl, the current session's on v1's wall. */
+    /** The open windows, for the jump rows: the desktop's under Trmx, the current session's on v1's wall. */
     @NonNull
     default List<Window> windows() {
         return Collections.emptyList();
@@ -47,8 +47,8 @@ public interface CommandPalettePlaceHost {
 
     /** One open window as its jump row names it. */
     final class Window {
-        /** A Terl window, a v1 window, or a v1 Home float: what the jump row runs. */
-        enum Kind { TERL, SESSION, HOME_FLOAT }
+        /** A Trmx window, a v1 window, or a v1 Home float: what the jump row runs. */
+        enum Kind { TRMX, SESSION, HOME_FLOAT }
 
         public final long id;
         @NonNull public final String title;
@@ -61,7 +61,7 @@ public interface CommandPalettePlaceHost {
         final int place;
 
         public Window(long id, @NonNull String title, int workspace, boolean focused) {
-            this(Kind.TERL, id, title, workspace, focused, -1);
+            this(Kind.TRMX, id, title, workspace, focused, -1);
         }
 
         private Window(@NonNull Kind kind, long id, @NonNull String title, int workspace,

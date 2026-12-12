@@ -4232,7 +4232,7 @@ public final class PaneWallLayout extends ViewGroup
     }
 
     /**
-     * Whether the AI page starts where Home 1 does ({@link #mHomeTopInsetPx}): under Terl, where
+     * Whether the AI page starts where Home 1 does ({@link #mHomeTopInsetPx}): under Trmx, where
      * it is a page of Home under the same top row. Off, it starts at the Terminal's inset.
      */
     private boolean mAiPageFollowsHomeTop;

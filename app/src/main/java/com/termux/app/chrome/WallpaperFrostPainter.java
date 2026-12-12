@@ -209,7 +209,7 @@ public final class WallpaperFrostPainter {
     }
 
     /**
-     * {@link #applyCommandPalette(ImageView)} at {@code radiusDp}: under Terl the palette's
+     * {@link #applyCommandPalette(ImageView)} at {@code radiusDp}: under Trmx the palette's
      * stored frame is blurred at Global's blur, the same the glass service's panel opens at.
      */
     public boolean applyCommandPalette(@NonNull ImageView frost, int radiusDp) {
@@ -220,7 +220,7 @@ public final class WallpaperFrostPainter {
     }
 
     /**
-     * Wallpaper frost for the sheet plane's glass: the palette's material and radius (under Terl
+     * Wallpaper frost for the sheet plane's glass: the palette's material and radius (under Trmx
      * the sheets' Look, {@code terminalSheetBlurRadiusDp}), since a sheet is a prompt in the same kit, aimed for the whole plane rather than the glass. The
      * glass is inset above the keyboard and clips the frost, which keeps the plane's full height
      * so the wallpaper stays in register. Its own rect entry, because the two planes are different
@@ -236,7 +236,7 @@ public final class WallpaperFrostPainter {
 
     /**
      * Wallpaper frost for the app drawer plane's glass, as the palette's. It takes the drawer's blur radius from the surfaces
-     * ({@code drawerBlurRadiusDp}): the sheets' Look under Terl, the dock's effective radius off it,
+     * ({@code drawerBlurRadiusDp}): the sheets' Look under Trmx, the dock's effective radius off it,
      * so the plane and its section switch read as one material. Returns true when a frost was
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */

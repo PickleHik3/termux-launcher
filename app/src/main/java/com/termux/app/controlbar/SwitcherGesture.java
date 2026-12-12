@@ -3,7 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * The Switcher's one continuous gesture (Terl spec B), pure. The finger that opened the Switcher
+ * The Switcher's one continuous gesture (Trmx spec B), pure. The finger that opened the Switcher
  * keeps going: each {@link #STEP_DP} of vertical travel from where it opened picks the place above
  * or below; sideways picks a pane in the picked place's row, but only once a vertical step has
  * been taken (or the opening swipe itself travelled a step past the slop), so the opening swipe's

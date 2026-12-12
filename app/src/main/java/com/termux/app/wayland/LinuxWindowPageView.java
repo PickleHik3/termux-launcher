@@ -116,7 +116,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
      * rim like any pane, and the page keeps its glass. Set once, before it shows.
      */
     /**
-     * Under the Terl desktop the window frame wears the glass: this page stands bare, so a
+     * Under the Trmx desktop the window frame wears the glass: this page stands bare, so a
      * see-through app shows the frame's glass and nothing of v1's pane dress.
      */
     public void setBare(boolean bare) {
@@ -239,7 +239,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
         cornerMask.setCornerMaskFallbackColor(s.wallBehindColor());
     }
 
-    /** True under the Terl desktop: the tile's frame dresses and rounds this page. */
+    /** True under the Trmx desktop: the tile's frame dresses and rounds this page. */
     boolean isBare() {
         return bare;
     }

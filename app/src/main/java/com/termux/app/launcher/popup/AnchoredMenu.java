@@ -301,7 +301,7 @@ public final class AnchoredMenu {
         return path;
     }
 
-    // ------------------------------------------------------------------ Terl glass
+    // ------------------------------------------------------------------ Trmx glass
 
     /** Whether a popup opened now stands in the launcher's window layer ({@link PopupGlassPolicy}). */
     private boolean hostedInLayer() {
@@ -331,20 +331,20 @@ public final class AnchoredMenu {
     }
 
     /**
-     * The sheets' glass of the Terl Look a popup wears: the theme's numbers when it carries Terl's
+     * The sheets' glass of the Trmx Look a popup wears: the theme's numbers when it carries Trmx's
      * (its corners set), else the Look read afresh; {@code minimumOpacityPercent} floors it.
      */
     @NonNull
     private PopupGlass.Look popupLook(int tintBase, int minimumOpacityPercent) {
         float corner = theme.cornerRadiusPx();
         if (corner < 0f) {
-            PopupGlass.Look terl = PopupGlass.terlLook(host.getContext(), tintBase);
-            if (terl != null) {
+            PopupGlass.Look trmx = PopupGlass.trmxLook(host.getContext(), tintBase);
+            if (trmx != null) {
                 // The menu's own minimum lifts it as far as the worn Look lets its floors.
                 return new PopupGlass.Look(AnchoredMenuGeometry.clamp(
-                    com.termux.app.look.TerlGlass.lift(terl.opacityPercent, minimumOpacityPercent,
-                        PopupGlass.terlFloorShare(host.getContext())), 0, 100),
-                    terl.blurDp, terl.grainPercent, terl.cornerRadiusPx, terl.tintRgb);
+                    com.termux.app.look.TrmxGlass.lift(trmx.opacityPercent, minimumOpacityPercent,
+                        PopupGlass.trmxFloorShare(host.getContext())), 0, 100),
+                    trmx.blurDp, trmx.grainPercent, trmx.cornerRadiusPx, trmx.tintRgb);
             }
             corner = 0f;
         }

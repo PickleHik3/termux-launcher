@@ -33,14 +33,14 @@ public class SettingAliasesTest {
 
     @Test
     public void onAFreshInstallTheAliasFollowsTheOldSwitchAndLandsOnTop() {
-        store.putBoolean(TERMUX_APP.KEY_TERL_BAR_READING, false);
+        store.putBoolean(TERMUX_APP.KEY_TRMX_BAR_READING, false);
         assertEquals("false", registry.get("bar.reading"));
         registry.set("bar.reading", "true");
         assertEquals("top", registry.get("bar.status_place"));
     }
 
     @Test
-    public void aTerlConfLineAndConfigListStillReadIt() {
+    public void aTrmxConfLineAndConfigListStillReadIt() {
         SettingsFile.Applied applied = SettingsFile.apply("bar.reading = false", registry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("hidden", registry.get("bar.status_place"));
@@ -50,7 +50,7 @@ public class SettingAliasesTest {
     }
 
     @Test
-    public void anOldTerlConfWithBarMarginAppliesAndSetsTheMargin() {
+    public void anOldTrmxConfWithBarMarginAppliesAndSetsTheMargin() {
         SettingsFile.Applied applied = SettingsFile.apply("bar.margin = 14\ntext.size = 120", registry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("14", registry.get("windows.gap"));
@@ -63,7 +63,7 @@ public class SettingAliasesTest {
     }
 
     @Test
-    public void anOldTerlConfWithCarouselAppliesAsSlide() {
+    public void anOldTrmxConfWithCarouselAppliesAsSlide() {
         SettingsFile.Applied applied = SettingsFile.apply("motion.page_transition = carousel\ntext.size = 120", registry);
         assertTrue(applied.errors.toString(), applied.ok);
         assertEquals("slide", registry.get("motion.page_transition"));

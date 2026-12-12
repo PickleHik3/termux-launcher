@@ -288,7 +288,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
 
-        /** {@link WallpaperParallax#offsetYPx()} now: Terl's stack pan. */
+        /** {@link WallpaperParallax#offsetYPx()} now: Trmx's stack pan. */
         default float parallaxOffsetYPx() {
             return 0f;
         }
@@ -453,7 +453,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     /**
      * The rank of a glass entry's {@code GlassEntry.PRIORITY_*}: the dock's is the chrome's; a
-     * Terl tile on the effect route is a pane, ranked with the Floats (the registry orders the
+     * Trmx tile on the effect route is a pane, ranked with the Floats (the registry orders the
      * two).
      */
     public static int rankOf(int glassPriority) {

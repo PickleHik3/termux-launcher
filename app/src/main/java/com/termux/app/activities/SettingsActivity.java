@@ -36,9 +36,9 @@ import com.termux.app.fragments.settings.SettingsRowRing;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.fragments.settings.SettingsUnsavedChanges;
-import com.termux.app.fragments.settings.terl.TerlSettings;
-import com.termux.app.fragments.settings.terl.TerlSettingsRoot;
-import com.termux.app.fragments.settings.terl.TerlSettingsSearchFragment;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
+import com.termux.app.fragments.settings.trmx.TrmxSettingsRoot;
+import com.termux.app.fragments.settings.trmx.TrmxSettingsSearchFragment;
 import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
@@ -146,8 +146,8 @@ public class SettingsActivity extends AppCompatActivity implements
     /** Settings opened on its search with {@code query} typed in. */
     @NonNull
     static Intent searchIntent(@NonNull Context context, @NonNull String query) {
-        Intent intent = createFragmentIntent(context, TerlSettingsSearchFragment.class,
-            R.string.terl_settings_search_hint);
+        Intent intent = createFragmentIntent(context, TrmxSettingsSearchFragment.class,
+            R.string.trmx_settings_search_hint);
         intent.putExtra(EXTRA_SEARCH_QUERY, query);
         return intent;
     }
@@ -207,7 +207,7 @@ public class SettingsActivity extends AppCompatActivity implements
         applySettingsSystemBars();
         // Settings is one page at a time on every screen: a wide screen's list pane stays shut.
         View list = findViewById(R.id.settings_list);
-        if (list != null && list.getVisibility() == View.VISIBLE) TerlSettings.keepOnePane(list);
+        if (list != null && list.getVisibility() == View.VISIBLE) TrmxSettings.keepOnePane(list);
         if (savedInstanceState == null) {
             // QA deep-link entry path:
             // adb shell am start -n com.termux/.app.activities.SettingsActivity --ez open_tai_settings true
@@ -345,7 +345,7 @@ public class SettingsActivity extends AppCompatActivity implements
             // The search screen is a moment, not a place: a reopen lands where it was opened from.
             List<SettingsBackStackState.Entry> kept = new ArrayList<>();
             for (SettingsBackStackState.Entry entry : mPushedScreens) {
-                if (!TerlSettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
+                if (!TrmxSettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
             }
             SettingsBackStackState state = new SettingsBackStackState(kept, stoppedAtEpochMs);
             getSettingsBackStackPreferences().edit()
@@ -474,7 +474,7 @@ public class SettingsActivity extends AppCompatActivity implements
     boolean showsSearchAction() {
         FragmentManager fm = getSupportFragmentManager();
         Fragment shown = fm.findFragmentById(R.id.settings);
-        if (shown == null || shown instanceof RootPreferencesFragment || shown instanceof TerlSettingsSearchFragment)
+        if (shown == null || shown instanceof RootPreferencesFragment || shown instanceof TrmxSettingsSearchFragment)
             return false;
         // An editor is a task of its own; a search from it would jump away from its edits.
         SettingsTree.Screen screen = SettingsTree.find(shown.getClass().getName());
@@ -501,7 +501,7 @@ public class SettingsActivity extends AppCompatActivity implements
     /** Opens the search screen, its placeholder naming the section on screen. */
     void openSearch() {
         Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
-        pushScreen(TerlSettingsSearchFragment.class, R.string.terl_settings_search_hint, null, null,
+        pushScreen(TrmxSettingsSearchFragment.class, R.string.trmx_settings_search_hint, null, null,
             SettingsMotionPolicy.Move.JUMP, null, shown);
     }
 
@@ -845,14 +845,14 @@ public class SettingsActivity extends AppCompatActivity implements
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
 
-        /** The root's rows, built from Terl's settings tree. */
-        @Nullable private TerlSettingsRoot mTerl;
+        /** The root's rows, built from Trmx's settings tree. */
+        @Nullable private TrmxSettingsRoot mTrmx;
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             if (getContext() == null)
                 return;
-            mTerl = TerlSettingsRoot.build(this);
+            mTrmx = TrmxSettingsRoot.build(this);
         }
 
         @Override
@@ -860,12 +860,12 @@ public class SettingsActivity extends AppCompatActivity implements
             super.onResume();
             if (getActivity() instanceof SettingsActivity)
                 getActivity().setTitle(R.string.title_activity_termux_settings);
-            if (mTerl != null) mTerl.refresh();
+            if (mTrmx != null) mTrmx.refresh();
         }
 
         @Override
         public void onDestroyView() {
-            if (mTerl != null) mTerl.onViewDestroyed();
+            if (mTrmx != null) mTrmx.onViewDestroyed();
             super.onDestroyView();
         }
     }

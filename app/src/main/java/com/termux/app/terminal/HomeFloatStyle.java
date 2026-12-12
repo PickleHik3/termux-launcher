@@ -12,20 +12,20 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.GlassRefraction;
 import com.termux.app.chrome.LookGlassStyle;
 import com.termux.app.chrome.WallpaperParallax;
-import com.termux.app.look.TerlGlass;
+import com.termux.app.look.TrmxGlass;
 
 /**
- * The style a Home float is dressed with under Terl: {@code base} (the terminal's) with the gate,
+ * The style a Home float is dressed with under Trmx: {@code base} (the terminal's) with the gate,
  * the stored blur frame, the tint, the grain and the crossfade taken from the Windows surface
  * ({@link HomeFloatGlass}), so a float looks like a Workspace pane on the stored route as the
  * Live route does. Its corners are the windows' Corners; everything else is the base's. Read live, never cached.
  */
 public final class HomeFloatStyle implements PaneSurfaceStyle {
 
-    /** What the activity answers for a float: the Terl state and the shared frame cache. */
+    /** What the activity answers for a float: the Trmx state and the shared frame cache. */
     public interface Source {
-        /** The Windows surface's numbers under Terl; null with Terl off (then the base answers). */
-        @Nullable TerlGlass.Worn windows();
+        /** The Windows surface's numbers under Trmx; null with Trmx off (then the base answers). */
+        @Nullable TrmxGlass.Worn windows();
         /** The panes' own corner radius in dp (the setting Workspace panes wear); below 0 for none, then the base's. */
         default int cornerDp() { return -1; }
         /** Whether the wall shows the wallpaper (the stored frame and the slab need it). */
@@ -34,9 +34,9 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
         @Nullable Bitmap frame(int blurDp);
         boolean crossfade(int blurDp);
         /** The tint a float's glass wears above Blur 0: the glass's own mix of the Tint over the surface at the Windows Opacity. */
-        int glassTint(@NonNull TerlGlass.Worn windows);
+        int glassTint(@NonNull TrmxGlass.Worn windows);
         /** The ground a float wears at Blur 0 or Solid: the rule a window's flat ground uses, so Auto leaves the surface plain. */
-        int flatTint(@NonNull TerlGlass.Worn windows);
+        int flatTint(@NonNull TrmxGlass.Worn windows);
         @Nullable Drawable grainLayer(int percent);
         /**
          * The clearer frame a float's bent edge shows at {@code blurDp} (the Windows Blur), or
@@ -62,25 +62,25 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
             mSource.wallpaperMode());
     }
 
-    /** Under Terl off the wallpaper a float wears no glass, so no frame is asked for (or baked and kept). */
+    /** Under Trmx off the wallpaper a float wears no glass, so no frame is asked for (or baked and kept). */
     @Nullable @Override public Bitmap paneGlassBlurFrame() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassBlurFrame();
         return mSource.wallpaperMode() ? mSource.frame(HomeFloatGlass.blurDp(w, 0)) : null;
     }
 
     @Override public boolean paneGlassCrossfade() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassCrossfade();
         return mSource.wallpaperMode() && mSource.crossfade(HomeFloatGlass.blurDp(w, 0));
     }
 
     @Override public int paneGlassTintColor() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         return w == null ? mBase.paneGlassTintColor() : tintColour(w);
     }
 
-    private int tintColour(@NonNull TerlGlass.Worn w) {
+    private int tintColour(@NonNull TrmxGlass.Worn w) {
         return HomeFloatGlass.blurDp(w, 0) > 0 ? mSource.glassTint(w) : mSource.flatTint(w);
     }
 
@@ -89,7 +89,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     }
 
     @Nullable @Override public Drawable paneGlassGrainLayer() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         return w == null ? mBase.paneGlassGrainLayer() : mSource.grainLayer(HomeFloatGlass.grainPercent(w, 0));
     }
 
@@ -99,18 +99,18 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public boolean paneBorderEnabled() { return mBase.paneBorderEnabled(); }
     @NonNull @Override public Rect paneGlassBlurFrameRect() { return mBase.paneGlassBlurFrameRect(); }
     @Nullable @Override public ColorFilter paneGlassFrostFilter() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         return w == null ? mBase.paneGlassFrostFilter()
             : com.termux.app.chrome.GlassFilters.frost(w.opacityPercent);
     }
     @Override public int paneGlassVeil(@NonNull Rect r) { return paneGlassVeil(r, new Rect(r)); }
     @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         return w == null || !mSource.wallpaperMode() ? mBase.paneGlassVeil(r, key)
             : mSource.veil(r, tintColour(w), w.opacityPercent);
     }
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r) { return paneGlassEvenOut(r, new Rect(r)); }
-    /** Under Terl the matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
+    /** Under Trmx the matrix solved with the Windows Opacity (by {@link #paneGlassVeil}, asked just before). */
     @Nullable @Override public ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
         return mSource.windows() == null || !mSource.wallpaperMode() ? mBase.paneGlassEvenOut(r, key)
             : mSource.evenOut(r);
@@ -125,7 +125,7 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public boolean paneAttentionPulses() { return mBase.paneAttentionPulses(); }
     @Override public boolean paneGlassRimWanted() { return mBase.paneGlassRimWanted(); }
     @Override public float paneGlassCornerRadiusPx() { return mBase.paneGlassCornerRadiusPx(); }
-    /** Under Terl a float wears the panes' Corners; Home's and the dock's radius is the base's. */
+    /** Under Trmx a float wears the panes' Corners; Home's and the dock's radius is the base's. */
     @Override public int paneCornerRadiusDp() {
         int windows = mSource.windows() == null ? -1 : mSource.cornerDp();
         return windows >= 0 ? windows : mBase.paneCornerRadiusDp();
@@ -135,9 +135,9 @@ public final class HomeFloatStyle implements PaneSurfaceStyle {
     @Override public int wallBehindColor() { return mBase.wallBehindColor(); }
     @Nullable @Override public WallpaperParallax wallpaperParallax() { return mBase.wallpaperParallax(); }
     @Nullable @Override public GlassRefraction.Look paneGlassRefraction() { return mBase.paneGlassRefraction(); }
-    /** Under Terl the clearer edge frame at the Windows Blur, not the terminal's. */
+    /** Under Trmx the clearer edge frame at the Windows Blur, not the terminal's. */
     @Nullable @Override public Bitmap paneGlassClearFrame() {
-        TerlGlass.Worn w = mSource.windows();
+        TrmxGlass.Worn w = mSource.windows();
         if (w == null) return mBase.paneGlassClearFrame();
         return mSource.wallpaperMode() ? mSource.clearFrame(HomeFloatGlass.blurDp(w, 0)) : null;
     }

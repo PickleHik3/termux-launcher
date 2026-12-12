@@ -427,7 +427,7 @@ public class SheetsControllerTest {
     }
 
     private static final class FakeHost implements SheetsController.Host {
-        @Override public android.graphics.drawable.Drawable terlSheetSurface(float cornerRadiusPx) { return null; }
+        @Override public android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx) { return null; }
         final Activity activity;
         int systemImeRequests;
         int typingKeyboardAsks;
@@ -488,8 +488,8 @@ public class SheetsControllerTest {
         @NonNull @Override public com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() {
             return proxy(com.termux.app.terminal.TerminalCommandPaletteController.Host.class);
         }
-        @NonNull @Override public com.termux.app.terminal.CommandPaletteTerlHost newPaletteTerlHost() {
-            return new com.termux.app.terminal.CommandPaletteTerlHost() {
+        @NonNull @Override public com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
+            return new com.termux.app.terminal.CommandPaletteTrmxHost() {
                 // Raised, so the palette waits a frame for it and needs no views here.
                 @Override public boolean raiseKeyboard() { barKeyboardRaises++; return true; }
             };

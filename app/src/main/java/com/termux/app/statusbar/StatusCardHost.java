@@ -193,7 +193,7 @@ public final class StatusCardHost {
         boolean layered = com.termux.app.launcher.popup.PopupGlassPolicy.hostedInLayer(
             com.termux.app.window.WindowLayers.layerOf(anchor));
         com.termux.app.launcher.popup.PopupGlass.Look look =
-            com.termux.app.launcher.popup.PopupGlass.terlLook(context,
+            com.termux.app.launcher.popup.PopupGlass.trmxLook(context,
                 com.google.android.material.color.MaterialColors.getColor(context,
                     com.google.android.material.R.attr.colorSurface, 0));
         final float radius = look != null ? look.cornerRadiusPx : style.cornerRadiusPx();

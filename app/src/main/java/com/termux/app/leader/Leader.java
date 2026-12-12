@@ -4,29 +4,29 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * What starts every desktop binding (ADR 0042): the Terl key (the default), Ctrl+Alt, or a Custom
+ * What starts every desktop binding (ADR 0042): the Trmx key (the default), Ctrl+Alt, or a Custom
  * {@link LeaderChord}. Bindings are written against the leader, so changing it keeps every one.
  *
  * <p>Bindings are stored as they always were, with Ctrl+Alt standing for the leader: a stroke that
  * starts with {@code ctrl+alt+} is leader-relative, so a v1 bindings file keeps its meaning and
  * reads the same. {@link #physicalSequence} spells such a stroke as the active leader is typed on
- * a hardware keyboard. The Terl key and Ctrl+Alt spell it the same way: a hardware keyboard has no
- * Terl key, so Ctrl+Alt plays its part there; the Terl key itself never reaches the resolver as a
+ * a hardware keyboard. The Trmx key and Ctrl+Alt spell it the same way: a hardware keyboard has no
+ * Trmx key, so Ctrl+Alt plays its part there; the Trmx key itself never reaches the resolver as a
  * stroke, it asks for the leader-relative binding directly.
  */
 public final class Leader {
 
-    public enum Kind { TERL_KEY, CTRL_ALT, CUSTOM }
+    public enum Kind { TRMX_KEY, CTRL_ALT, CUSTOM }
 
     /** The stored names of the three choices, as {@code keys.leader} holds them. */
-    public static final String TERL_KEY_NAME = "terl";
+    public static final String TRMX_KEY_NAME = "terl";
     public static final String CTRL_ALT_NAME = "ctrl+alt";
     public static final String CUSTOM_NAME = "custom";
 
     /** How leader-relative bindings are stored: Ctrl+Alt stands for the leader. */
     public static final String CANONICAL_PREFIX = "ctrl+alt+";
 
-    public static final Leader TERL_KEY = new Leader(Kind.TERL_KEY, null);
+    public static final Leader TRMX_KEY = new Leader(Kind.TRMX_KEY, null);
     public static final Leader CTRL_ALT = new Leader(Kind.CTRL_ALT, null);
 
     @NonNull public final Kind kind;
@@ -46,7 +46,7 @@ public final class Leader {
 
     /**
      * The leader the two settings name. Custom with no usable chord, or a name it does not know,
-     * is the Terl key: the leader must always be something that works.
+     * is the Trmx key: the leader must always be something that works.
      */
     @NonNull
     public static Leader of(@Nullable String choice, @Nullable String customChord) {
@@ -55,16 +55,16 @@ public final class Leader {
             LeaderChord.Check check = LeaderChord.parse(customChord);
             if (check.chord != null) return custom(check.chord);
         }
-        return TERL_KEY;
+        return TRMX_KEY;
     }
 
     /**
-     * The leader in force: {@code stored} with the Terl desktop on, and v1's Ctrl+Alt with it off,
+     * The leader in force: {@code stored} with the Trmx desktop on, and v1's Ctrl+Alt with it off,
      * whatever is stored (the stored choice waits for the switch).
      */
     @NonNull
-    public static Leader effective(@NonNull Leader stored, boolean terlDesktop) {
-        return terlDesktop ? stored : CTRL_ALT;
+    public static Leader effective(@NonNull Leader stored, boolean trmxDesktop) {
+        return trmxDesktop ? stored : CTRL_ALT;
     }
 
     /**
@@ -95,7 +95,7 @@ public final class Leader {
 
     /**
      * The upgrade from v1 (spec "Keys"): a user who customised their bindings file keeps those
-     * bindings with Ctrl+Alt as the leader; everyone else starts on the Terl key. Answers the
+     * bindings with Ctrl+Alt as the leader; everyone else starts on the Trmx key. Answers the
      * choice to store, or null when nothing is to be written (a choice is already stored, or the
      * default is right).
      */
@@ -169,7 +169,7 @@ public final class Leader {
         switch (kind) {
             case CTRL_ALT: return CTRL_ALT_NAME;
             case CUSTOM: return CUSTOM_NAME;
-            default: return TERL_KEY_NAME;
+            default: return TRMX_KEY_NAME;
         }
     }
 

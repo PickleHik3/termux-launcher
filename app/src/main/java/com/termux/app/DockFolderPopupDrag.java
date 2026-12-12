@@ -20,7 +20,7 @@ import com.termux.app.launcher.widget.HomeFolderPolicy;
 import java.util.List;
 
 /**
- * An app dragged in a dock folder's popup opened from Terl's App deck. Inside the popup it follows
+ * An app dragged in a dock folder's popup opened from Trmx's App deck. Inside the popup it follows
  * the finger and the others slide out of the slot under it ({@link FolderDragOrder}); let go there,
  * that is the folder's order. Dragged past the popup's edge, the popup closes and the app carries
  * on as a drag on the deck ({@link DockFolderDeck#liftOut}), the finger's stream still coming

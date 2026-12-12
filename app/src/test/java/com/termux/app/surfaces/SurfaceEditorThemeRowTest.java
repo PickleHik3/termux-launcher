@@ -5,7 +5,7 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 /**
- * Review P2: v1's Appearance editor (Terl off) lists Black beside System, Light and Dark, so a
+ * Review P2: v1's Appearance editor (Trmx off) lists Black beside System, Light and Dark, so a
  * Black set elsewhere shows as Black there and can be picked back after another theme.
  */
 public class SurfaceEditorThemeRowTest {

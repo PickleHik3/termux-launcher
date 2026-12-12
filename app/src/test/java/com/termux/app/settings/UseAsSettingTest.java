@@ -42,7 +42,7 @@ public class UseAsSettingTest {
     public void explicitWorkspaceSurvivesSettingsRoundTrip() {
         Context context = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        prefs.getSharedPreferences().edit().putBoolean(TERMUX_APP.KEY_TERL_DESKTOP, true).commit();
+        prefs.getSharedPreferences().edit().putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true).commit();
         UseAsSetting.write(context, UseAs.HOME);
         // The user's own choice in Settings › Home › Start in.
         prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);

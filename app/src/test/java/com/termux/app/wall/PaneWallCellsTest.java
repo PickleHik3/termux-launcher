@@ -230,9 +230,9 @@ public class PaneWallCellsTest {
         assertTrue(wall.isLive(1));
     }
 
-    // ---- under Terl: Home's pages alone -----------------------------------------------------
+    // ---- under Trmx: Home's pages alone -----------------------------------------------------
 
-    @Test public void underTerlTheWallIsHomesPagesAloneAndNoKeyReachesATerminalPage() {
+    @Test public void underTrmxTheWallIsHomesPagesAloneAndNoKeyReachesATerminalPage() {
         host.homeOnly = true;
         WallPages pages = homeTerminalDisplay();
         pages = pages.add(PageKind.HOME, 1, null).pages;
@@ -248,7 +248,7 @@ public class PaneWallCellsTest {
         assertEquals(PageKind.HOME, controller.currentPage());
     }
 
-    @Test public void underTerlASwipePastHomesLastPageStartsNoShell() {
+    @Test public void underTrmxASwipePastHomesLastPageStartsNoShell() {
         host.homeOnly = true;
         host.hasWindow = false;
         host.canStart = true;
@@ -260,7 +260,7 @@ public class PaneWallCellsTest {
         assertEquals(Arrays.asList(1), cellIds());
     }
 
-    @Test public void underTerlWallLeftAndRightStepOverTheHiddenTerminalPage() {
+    @Test public void underTrmxWallLeftAndRightStepOverTheHiddenTerminalPage() {
         host.homeOnly = true;
         // A saved order of Home A, the Terminal, Home B.
         WallPages pages = homeTerminal().add(PageKind.HOME, 2, null).pages;
@@ -278,9 +278,9 @@ public class PaneWallCellsTest {
         assertFalse(controller.goTo("left"));
     }
 
-    // ---- under Terl: the AI page (ADR 0043) -------------------------------------------------
+    // ---- under Trmx: the AI page (ADR 0043) -------------------------------------------------
 
-    @Test public void underTerlTheAiPageStandsLeftOfHome1AndTheWallsPagesStayV1s() {
+    @Test public void underTrmxTheAiPageStandsLeftOfHome1AndTheWallsPagesStayV1s() {
         host.homeOnly = true;
         host.aiPage = true;
         // A v1 wall: Home A, the Terminal, Home B, the Assistant page last.
@@ -309,14 +309,14 @@ public class PaneWallCellsTest {
         for (WallPages.Page page : host.pages.pages()) after.add(page.id);
         assertEquals(v1Order, after);
 
-        // Terl off: v1's wall lays its pages out as before, the Assistant page last.
+        // Trmx off: v1's wall lays its pages out as before, the Assistant page last.
         host.homeOnly = false;
         host.aiPage = false;
         start(pages);
         assertEquals(v1Order, cellIds());
     }
 
-    @Test public void underTerlTheAiPageNeedsNoAssistantPageOnTheWall() {
+    @Test public void underTrmxTheAiPageNeedsNoAssistantPageOnTheWall() {
         host.homeOnly = true;
         host.aiPage = true;
         WallPages pages = homeTerminal();

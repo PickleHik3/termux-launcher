@@ -170,7 +170,7 @@ later release.
 
 - 2.0 reaches `dev` by merging `v2-redesign` whole, after the developer has run a pre-release drop
   on pong. It is not cherry-picked line by line, so the promotion steps below do not apply to it.
-- Terl replaces Classic with no off switch. This is an exception to P7: the old desktop is removed,
+- Trmx replaces Classic with no off switch. This is an exception to P7: the old desktop is removed,
   and an install coming from v1 gets a one-time upgrade at start-up (ADR 0037).
 
 - **Stays on `pre`** when any check fails, when it depends on another item that stays (promote both

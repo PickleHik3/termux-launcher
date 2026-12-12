@@ -445,49 +445,49 @@ public final class SettingDeclarations {
             "I want to feel the keys");
 
     /**
-     * Under the Terl desktop, the extra-keys row above the keyboard; off by default (#424). Not
+     * Under the Trmx desktop, the extra-keys row above the keyboard; off by default (#424). Not
      * offered by the Assistant.
      */
     @NonNull
-    public static final SettingDeclaration TERL_EXTRA_KEYS = SettingDeclaration.bool(
-        "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_EXTRA_KEYS,
-        TERMUX_APP.DEFAULT_VALUE_TERL_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
-        "The old extra-keys strip. With the Terl desktop on it never shows: its keys are Dock buttons, arranged in the Dock editor.")
+    public static final SettingDeclaration TRMX_EXTRA_KEYS = SettingDeclaration.bool(
+        "terl.extra_keys", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_EXTRA_KEYS,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_EXTRA_KEYS, SettingRefresh.RESTYLE).described("Extra keys row",
+        "The old extra-keys strip. It never shows: its keys are Dock buttons, arranged in the Dock editor.")
         .saidAs("show the extra keys", "bring back the key row above the keyboard").notOffered();
 
     /**
-     * Under the Terl desktop, the control bar's Drawer item in Home's row; on by default (#436).
+     * Under the Trmx desktop, the control bar's Drawer item in Home's row; on by default (#436).
      * Not offered by the Assistant.
      */
     @NonNull
-    public static final SettingDeclaration TERL_DRAWER_TOOL = SettingDeclaration.bool(
-        "terl.drawer_tool", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_DRAWER_TOOL,
-        TERMUX_APP.DEFAULT_VALUE_TERL_DRAWER_TOOL, SettingRefresh.RESTYLE).described("Drawer item",
+    public static final SettingDeclaration TRMX_DRAWER_TOOL = SettingDeclaration.bool(
+        "terl.drawer_tool", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_DRAWER_TOOL,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DRAWER_TOOL, SettingRefresh.RESTYLE).described("Drawer item",
         "Shows the drawer's button in Home's bottom row.")
         .saidAs("show the drawer button", "hide the drawer button").notOffered();
 
     /**
-     * Under the Terl desktop, the side the control bar's rail stands down in landscape (#427). Its
+     * Under the Trmx desktop, the side the control bar's rail stands down in landscape (#427). Its
      * row comes with the Control bar card (#452); it is not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration BAR_RAIL_SIDE = SettingDeclaration.choice(
         "bar.rail_side", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
-        Arrays.asList(TERMUX_APP.TERL_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TERL_BAR_RAIL_SIDE_LEFT),
+        TERMUX_APP.KEY_TRMX_BAR_RAIL_SIDE, Arrays.asList("right", "left"),
+        Arrays.asList(TERMUX_APP.TRMX_BAR_RAIL_SIDE_RIGHT, TERMUX_APP.TRMX_BAR_RAIL_SIDE_LEFT),
         "right", false, SettingRefresh.RESTYLE).described("Dock side in landscape",
         "Which side of the screen the Dock stands on when the phone is turned sideways.")
         .saidAs("move the dock to the left in landscape", "put the dock on the other side")
         .notOffered();
 
     /**
-     * Under the Terl desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
-     * off by default. Its row is Terl Settings › Home; not offered by the Assistant.
+     * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR 0043),
+     * off by default. Its row is Trmx Settings › Home; not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration HOME_AI_PAGE = SettingDeclaration.bool(
-        "home.ai_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_AI_PAGE,
-        TERMUX_APP.DEFAULT_VALUE_TERL_AI_PAGE, SettingRefresh.LISTENER).described("AI page",
+        "home.ai_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_AI_PAGE,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_AI_PAGE, SettingRefresh.LISTENER).described("AI page",
         "Adds the Assistant as a page to the left of your first Home page.")
         .saidAs("where is the assistant", "add the AI page", "I want to chat with the assistant",
             "remove the assistant page").notOffered();
@@ -559,7 +559,7 @@ public final class SettingDeclarations {
     // ---- Keys: the leader every desktop binding starts from ----
 
     /**
-     * The leader (ADR 0042): the Terl key, Ctrl+Alt, or a Custom chord ({@code keys.leader_chord},
+     * The leader (ADR 0042): the Trmx key, Ctrl+Alt, or a Custom chord ({@code keys.leader_chord},
      * which the app's adapter judges). The launcher's preference listener re-reads it.
      */
     @NonNull
@@ -567,14 +567,14 @@ public final class SettingDeclarations {
         SettingDeclaration.Store.APP_PREFERENCES, "keys_leader",
         Arrays.asList("terl", "ctrl+alt", "custom"), Arrays.asList("terl", "ctrl+alt", "custom"),
         "terl", false, SettingRefresh.LISTENER).described("Leader",
-        "What starts every shortcut: the Terl key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, "
+        "What starts every shortcut: the Trmx key (Ctrl+Alt on a hardware keyboard), Ctrl+Alt, "
             + "or keys you choose.")
         .saidAs("my shortcuts clash with an app", "Ctrl+Alt shortcuts get in the way",
             "change the shortcut key", "use a different key for shortcuts");
 
     /**
-     * The launcher keyboard's layout under Terl. Custom is the user's own layout.xml; the app's
-     * TerlKeyboardLayout holds the same names.
+     * The launcher keyboard's layout under Trmx. Custom is the user's own layout.xml; the app's
+     * TrmxKeyboardLayout holds the same names.
      */
     @NonNull
     public static final SettingDeclaration KEYBOARD_LAYOUT = SettingDeclaration.choice(
@@ -595,8 +595,8 @@ public final class SettingDeclarations {
      */
     @NonNull
     public static final SettingDeclaration BAR_READING = SettingDeclaration.bool(
-        "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_READING,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING, SettingRefresh.RESTYLE).described("Status shown",
+        "bar.reading", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_READING,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING, SettingRefresh.RESTYLE).described("Status shown",
         "Shows status where it last stood, or hides it. Status says where.")
         .saidAs("show the battery on the bar", "hide the reading on the bar").notOffered();
 
@@ -607,7 +607,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration BAR_READING_KIND = SettingDeclaration.choice(
         "bar.reading_kind", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_READING_KIND,
+        TERMUX_APP.KEY_TRMX_BAR_READING_KIND,
         Arrays.asList("cpu", "ram", "battery", "weather", "media"),
         Arrays.asList("cpu", "ram", "battery", "weather", "media"),
         "battery", false, SettingRefresh.RESTYLE).described("Reading shown",
@@ -621,10 +621,10 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration BAR_READING_DETAIL = SettingDeclaration.choice(
         "bar.reading_detail", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_READING_DETAIL,
-        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
-        Arrays.asList(TERMUX_APP.TERL_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TERL_BAR_READING_DETAIL_VALUES),
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
+        TERMUX_APP.KEY_TRMX_BAR_READING_DETAIL,
+        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
+        Arrays.asList(TERMUX_APP.TRMX_BAR_READING_DETAIL_GLYPHS, TERMUX_APP.TRMX_BAR_READING_DETAIL_VALUES),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_READING_DETAIL, false, SettingRefresh.RESTYLE).described("Indicators",
         "Shows the processor, memory and battery as glyphs, or with their percentage beside them.")
         .saidAs("show the battery percentage in the dock", "show numbers beside the dock's glyphs")
         .notOffered();
@@ -637,41 +637,41 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration BAR_STATUS_STYLE = SettingDeclaration.choice(
         "bar.status_style", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_STATUS_STYLE,
-        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM, TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE),
-        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_STYLE_CALM, TERMUX_APP.TERL_BAR_STATUS_STYLE_EXPRESSIVE),
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_STYLE, false, SettingRefresh.RESTYLE).described("Status style",
+        TERMUX_APP.KEY_TRMX_BAR_STATUS_STYLE,
+        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM, TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE),
+        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_STYLE_CALM, TERMUX_APP.TRMX_BAR_STATUS_STYLE_EXPRESSIVE),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_STYLE, false, SettingRefresh.RESTYLE).described("Status style",
         "Calm shows quiet meters in one colour; Expressive shows coloured glyphs.")
         .saidAs("make the dock's status quieter", "show coloured glyphs in the dock").notOffered();
 
     /** The processor reading in the dock's status, on by default. The Dock card's Readings row writes it. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_CPU = barReading("bar.show_processor",
-        TERMUX_APP.KEY_TERL_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_CPU, "Processor", "Shows how busy the processor is in the dock's status.",
         "hide the processor in the dock");
 
     /** The memory reading in the dock's status, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_RAM = barReading("bar.show_memory",
-        TERMUX_APP.KEY_TERL_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_RAM, "Memory", "Shows how much memory is in use in the dock's status.",
         "hide the memory in the dock");
 
     /** The battery reading in the dock's status, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_BATTERY = barReading("bar.show_battery",
-        TERMUX_APP.KEY_TERL_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_BATTERY, "Battery", "Shows the battery's charge in the dock's status.",
         "hide the battery in the dock");
 
     /** The weather reading in the dock's status, on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_WEATHER = barReading("bar.show_weather",
-        TERMUX_APP.KEY_TERL_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_WEATHER, "Weather", "Shows the weather and temperature in the dock's status.",
         "hide the weather in the dock");
 
     /** What is playing, in the weather's place while something plays; on by default. */
     @NonNull
     public static final SettingDeclaration BAR_SHOW_MEDIA = barReading("bar.show_media",
-        TERMUX_APP.KEY_TERL_BAR_SHOW_MEDIA, "Now playing",
+        TERMUX_APP.KEY_TRMX_BAR_SHOW_MEDIA, "Now playing",
         "Shows what is playing in the dock's status, in the weather's place.",
         "hide the music in the dock");
 
@@ -679,7 +679,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration DOCK_SWIPE_NAVIGATES = SettingDeclaration.bool(
         "gestures.dock_swipe", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_SWIPE_NAVIGATES,
+        TERMUX_APP.KEY_TRMX_DOCK_SWIPE_NAVIGATES, TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES,
         SettingRefresh.LISTENER).described("Swipe on the Dock to move",
             "Swipe anywhere on the Dock, apart from your apps, to move to the next pane, window or Workspace.")
         .saidAs("I want to swipe on the dock to switch windows", "move between windows from the dock");
@@ -688,7 +688,7 @@ public final class SettingDeclarations {
     private static SettingDeclaration barReading(@NonNull String id, @NonNull String key, @NonNull String title,
                                                  @NonNull String description, @NonNull String said) {
         return SettingDeclaration.bool(id, SettingDeclaration.Store.APP_PREFERENCES, key,
-            TERMUX_APP.DEFAULT_VALUE_TERL_BAR_SHOW_READING, SettingRefresh.RESTYLE).described(title, description)
+            TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_SHOW_READING, SettingRefresh.RESTYLE).described(title, description)
             .saidAs(said).notOffered();
     }
 
@@ -698,9 +698,9 @@ public final class SettingDeclarations {
      */
     @NonNull
     public static final SettingDeclaration BAR_APPS_PER_PAGE = SettingDeclaration.integer(
-        "bar.apps_per_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_BAR_APPS_PER_PAGE,
-        TERMUX_APP.MIN_TERL_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TERL_BAR_APPS_PER_PAGE, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
+        "bar.apps_per_page", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_BAR_APPS_PER_PAGE,
+        TERMUX_APP.MIN_TRMX_BAR_APPS_PER_PAGE, TERMUX_APP.MAX_TRMX_BAR_APPS_PER_PAGE, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE, SettingRefresh.RESTYLE).described("Apps per page",
         "How many apps each page of the dock holds; 0 fits as many as the dock has room for.")
         .saidAs("fewer apps in the dock", "show five apps in the dock").notOffered();
 
@@ -711,24 +711,24 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration BAR_STATUS_PLACE = SettingDeclaration.choice(
         "bar.status_place", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_BAR_STATUS_PLACE,
-        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
-        Arrays.asList(TERMUX_APP.TERL_BAR_STATUS_DOCK, TERMUX_APP.TERL_BAR_STATUS_TOP, TERMUX_APP.TERL_BAR_STATUS_HIDDEN),
-        TERMUX_APP.DEFAULT_VALUE_TERL_BAR_STATUS_PLACE, false, SettingRefresh.RESTYLE).described("Status",
+        TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE,
+        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_DOCK, TERMUX_APP.TRMX_BAR_STATUS_TOP, TERMUX_APP.TRMX_BAR_STATUS_HIDDEN),
+        Arrays.asList(TERMUX_APP.TRMX_BAR_STATUS_DOCK, TERMUX_APP.TRMX_BAR_STATUS_TOP, TERMUX_APP.TRMX_BAR_STATUS_HIDDEN),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE, false, SettingRefresh.RESTYLE).described("Status",
         "Shows the indicators and weather in the dock, in a bar at the top, or not at all.")
         .saidAs("move the status to the top", "hide the status bar in the dock").notOffered();
 
 
     /**
-     * Under the Terl desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
+     * Under the Trmx desktop, the one Margin in dp (#499; the windows' Gap of #423, whose id and key
      * it keeps): the air between windows and between the control bar and the screen's edges; 0
      * stands the bar flush. Not offered by the Assistant.
      */
     @NonNull
     public static final SettingDeclaration WINDOWS_GAP = SettingDeclaration.integer(
-        "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
-        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "windows.gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
+        TERMUX_APP.MIN_TRMX_WINDOWS_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
         "The air around the dock at the screen's edges, in dp. 0 stands the dock flush.")
         .saidAs("make the bar flush",
             "the bar floats too far from the edge").notOffered();
@@ -740,16 +740,16 @@ public final class SettingDeclarations {
      */
     @NonNull
     public static final SettingDeclaration BAR_MARGIN = SettingDeclaration.integer(
-        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_GAP,
-        TERMUX_APP.MIN_TERL_WINDOWS_GAP, TERMUX_APP.MAX_TERL_WINDOWS_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
+        "bar.margin", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_GAP,
+        TERMUX_APP.MIN_TRMX_WINDOWS_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, SettingRefresh.RESTYLE).described("Margin",
         "The same Margin as windows.gap.").notOffered();
 
     /** Whether the focused window wears a rim (#423). */
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM = SettingDeclaration.bool(
-        "windows.rim", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_RIM,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM, SettingRefresh.RESTYLE).described("Rim",
+        "windows.rim", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_RIM,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM, SettingRefresh.RESTYLE).described("Rim",
         "A line round the window that has the keys.").saidAs("I can't tell which window is focused")
         .notOffered();
 
@@ -761,7 +761,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WINDOWS_RIM_COLOUR = SettingDeclaration.choice(
         "windows.rim_colour", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR,
+        TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR,
         Arrays.asList("primary", "secondary", "tertiary"),
         Arrays.asList("primary", "secondary", "tertiary"),
         "primary", false, SettingRefresh.RESTYLE).orFreeform(SettingDeclarations::rimColourStored)
@@ -795,9 +795,9 @@ public final class SettingDeclarations {
     /** The gap between windows in dp: desktop tiles, apart from the Margin the dock keeps. */
     @NonNull
     public static final SettingDeclaration WINDOWS_TILE_GAP = SettingDeclaration.integer(
-        "windows.tile_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_TILE_GAP,
-        TERMUX_APP.MIN_TERL_WINDOWS_TILE_GAP, TERMUX_APP.MAX_TERL_WINDOWS_TILE_GAP, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TILE_GAP, SettingRefresh.RESTYLE).described("Gap",
+        "windows.tile_gap", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP,
+        TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP, TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP, SettingRefresh.RESTYLE).described("Gap",
         "The air between windows, in dp.")
         .saidAs("windows are too close together", "put more space between the windows").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -805,9 +805,9 @@ public final class SettingDeclarations {
     /** The windows' own corner radius in dp: desktop tiles, apart from Global's Corners. */
     @NonNull
     public static final SettingDeclaration WINDOWS_CORNERS = SettingDeclaration.integer(
-        "windows.corners", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_CORNERS,
-        TERMUX_APP.MIN_TERL_WINDOWS_CORNERS, TERMUX_APP.MAX_TERL_WINDOWS_CORNERS, 1,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
+        "windows.corners", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
+        TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, 1,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
         "How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners.")
         .saidAs("make the windows square", "the windows are too round").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -815,10 +815,10 @@ public final class SettingDeclarations {
     /** Which edge of its window the titlebar sits on. */
     @NonNull
     public static final SettingDeclaration WINDOWS_TITLE_BAR = SettingDeclaration.choice(
-        "windows.title_bar", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_TITLE_BAR,
+        "windows.title_bar", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
         Arrays.asList("top", "bottom"),
-        Arrays.asList(TERMUX_APP.TERL_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TERL_WINDOWS_TITLE_BAR_BOTTOM),
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
+        Arrays.asList(TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
         .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge.")
         .saidAs("put the window title bar at the bottom", "move the window title bars").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
@@ -827,18 +827,18 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WINDOWS_UNFOCUSED_DIM = SettingDeclaration.integer(
         "windows.unfocused_dim", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TERL_WINDOWS_UNFOCUSED_DIM,
-        TERMUX_APP.MAX_TERL_WINDOWS_UNFOCUSED_DIM, 5,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
+        TERMUX_APP.KEY_TRMX_WINDOWS_UNFOCUSED_DIM, TERMUX_APP.MIN_TRMX_WINDOWS_UNFOCUSED_DIM,
+        TERMUX_APP.MAX_TRMX_WINDOWS_UNFOCUSED_DIM, 5,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM, SettingRefresh.RESTYLE)
         .described("Dim other windows", "How much the windows you are not typing in are darkened, in percent.")
         .saidAs("dim the windows I'm not typing in").notOffered();
 
     /** A Linux window's opacity in percent (#423); an app may have its own. */
     @NonNull
     public static final SettingDeclaration LINUX_OPACITY = SettingDeclaration.integer(
-        "linux.opacity", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_LINUX_OPACITY,
-        TERMUX_APP.MIN_TERL_LINUX_OPACITY, TERMUX_APP.MAX_TERL_LINUX_OPACITY, 5,
-        TERMUX_APP.DEFAULT_VALUE_TERL_LINUX_OPACITY, SettingRefresh.RESTYLE).described("Opacity",
+        "linux.opacity", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_LINUX_OPACITY,
+        TERMUX_APP.MIN_TRMX_LINUX_OPACITY, TERMUX_APP.MAX_TRMX_LINUX_OPACITY, 5,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_LINUX_OPACITY, SettingRefresh.RESTYLE).described("Opacity",
         "How see-through Linux windows are, in percent. An app's own page can set its own.")
         .saidAs("make Linux windows see-through").notOffered();
 
@@ -849,8 +849,8 @@ public final class SettingDeclarations {
      */
     @NonNull
     public static final SettingDeclaration WINDOWS_KEYBOARD = SettingDeclaration.bool(
-        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TERL_WINDOWS_FOLD_TABS,
-        TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
+        "windows.keyboard", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS, SettingRefresh.RESTYLE)
         .described("Fold windows into tabs",
             "With the keyboard up, the window you're in takes the room and the others wait as tabs in the bar.")
         .saidAs("the keyboard squashes my windows", "windows get too small when I type",
@@ -860,10 +860,10 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WORKSPACES_PLACE = SettingDeclaration.choice(
         "workspaces.place", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_WORKSPACES_PLACE,
-        Arrays.asList(TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW, TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE),
-        Arrays.asList(TERMUX_APP.TERL_WORKSPACES_PLACE_BELOW, TERMUX_APP.TERL_WORKSPACES_PLACE_BESIDE),
-        TERMUX_APP.DEFAULT_VALUE_TERL_WORKSPACES_PLACE, false, SettingRefresh.LISTENER)
+        TERMUX_APP.KEY_TRMX_WORKSPACES_PLACE,
+        Arrays.asList(TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW, TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE),
+        Arrays.asList(TERMUX_APP.TRMX_WORKSPACES_PLACE_BELOW, TERMUX_APP.TRMX_WORKSPACES_PLACE_BESIDE),
+        TERMUX_APP.DEFAULT_VALUE_TRMX_WORKSPACES_PLACE, false, SettingRefresh.LISTENER)
         .described("Workspaces",
             "Whether Workspaces stand below Home's pages, or beside them on one sideways row.")
         .saidAs("put the workspaces next to home", "swipe sideways between workspaces",
@@ -873,8 +873,8 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration DOCK_CLOCK_FACE = SettingDeclaration.choice(
         "dock.clock_face", SettingDeclaration.Store.APP_PREFERENCES,
-        TERMUX_APP.KEY_TERL_DOCK_CLOCK_FACE, TERMUX_APP.TERL_DOCK_CLOCK_FACES, TERMUX_APP.TERL_DOCK_CLOCK_FACES,
-        TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE, false, SettingRefresh.LISTENER)
+        TERMUX_APP.KEY_TRMX_DOCK_CLOCK_FACE, TERMUX_APP.TRMX_DOCK_CLOCK_FACES, TERMUX_APP.TRMX_DOCK_CLOCK_FACES,
+        TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE, false, SettingRefresh.LISTENER)
         .described("Dock clock face",
             "The face the clock in the dock wears when it is two or three rows tall.")
         .saidAs("change the dock clock", "analog clock in the dock");
@@ -892,7 +892,7 @@ public final class SettingDeclarations {
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
-            TERL_EXTRA_KEYS, TERL_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
+            TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_STATUS_STYLE, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
             WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,

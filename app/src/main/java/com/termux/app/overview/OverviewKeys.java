@@ -5,7 +5,7 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 
 /**
- * What a key does while the Terl Overview is up, as pure decisions: {@link #decide} turns a key
+ * What a key does while the Trmx Overview is up, as pure decisions: {@link #decide} turns a key
  * into an {@link Action}, {@link #step} moves the selection over the cards' grid. The view applies
  * the answer; the on-screen keyboard and a hardware keyboard share both.
  */

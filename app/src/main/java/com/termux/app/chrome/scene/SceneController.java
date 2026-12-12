@@ -489,7 +489,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     /**
-     * Terl's stack position, for the scene's own drift down ({@link #stackDriftPx}): a shader's
+     * Trmx's stack position, for the scene's own drift down ({@link #stackDriftPx}): a shader's
      * {@code tlViewOffset.y} and a framed video's drop. The reach comes from the scene on screen,
      * never from the managed still (an app-only scene installs none), so it is kept here and
      * applied again when a layer arrives. {@code driftOn} false (Drift off, landscape, reduced

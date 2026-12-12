@@ -12,7 +12,7 @@ import com.termux.app.glass.LegibilityStore;
 
 /**
  * The control bar's legibility correction (ADR 0029 section 9): the bar is the dock's glass entry
- * under Terl, so it keeps the dock band's correction, one per page, measured at the page's rest
+ * under Trmx, so it keeps the dock band's correction, one per page, measured at the page's rest
  * and never in a crossing; its ink is chosen on that face as v1's dock band chooses the extra
  * keys' ({@link GlassInk#faceInk}), not the theme's colour as it is.
  */

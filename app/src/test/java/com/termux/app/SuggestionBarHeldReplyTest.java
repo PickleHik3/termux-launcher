@@ -39,7 +39,7 @@ import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.util.ReflectionHelpers;
 
 /**
- * #458 (Terl decisions 2026-11-28): Reply on a notification in the held-icon card types in the card
+ * #458 (Trmx decisions 2026-11-28): Reply on a notification in the held-icon card types in the card
  * itself. Pressed through the real card: the reply field has the focus in the card's own window,
  * the launcher took the system keyboard's hold first, and the notification stack never opened.
  */

@@ -84,15 +84,15 @@ public class DockItemFormTest {
     /** The clock card offers the faces that read in the Dock; Numerals and Tape went, and the default is one of them. */
     @Test public void theDockClockOffersTheFacesThatRead() {
         java.util.List<String> keys = com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
-            .TERMUX_APP.TERL_DOCK_CLOCK_FACES;
+            .TERMUX_APP.TRMX_DOCK_CLOCK_FACES;
         assertEquals(java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"), keys);
         for (String key : keys) {
             org.junit.Assert.assertNotNull(key, com.termux.app.launcher.widget.builtin.ClockFace.fromKey(key));
         }
         assertTrue(keys.contains(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
-            .TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE));
+            .TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE));
         assertEquals(com.termux.app.launcher.widget.builtin.ClockWidgetSettings.FALLBACK_FACE.key,
-            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TERL_DOCK_CLOCK_FACE);
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
     }
 
     @Test public void nowPlayingBySize() {

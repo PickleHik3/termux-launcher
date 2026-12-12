@@ -32,9 +32,9 @@ public class ActionBindingsTest {
     }
 
     @Test
-    public void aBindingReadsUnderTheTerlKey() {
-        assertEquals("Terl key + P", ActionBindings.display(Leader.TERL_KEY, "ctrl+alt+p"));
-        assertEquals("Terl key + Shift+P", ActionBindings.display(Leader.TERL_KEY, "ctrl+alt+shift+p"));
+    public void aBindingReadsUnderTheTrmxKey() {
+        assertEquals("Trmx key + P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+p"));
+        assertEquals("Trmx key + Shift+P", ActionBindings.display(Leader.TRMX_KEY, "ctrl+alt+shift+p"));
     }
 
     @Test
@@ -46,7 +46,7 @@ public class ActionBindingsTest {
 
     @Test
     public void aStrokeOutsideTheLeaderReadsAsItself() {
-        assertEquals("Ctrl+Z", ActionBindings.display(Leader.TERL_KEY, "ctrl+z"));
+        assertEquals("Ctrl+Z", ActionBindings.display(Leader.TRMX_KEY, "ctrl+z"));
     }
 
     @Test
@@ -62,19 +62,19 @@ public class ActionBindingsTest {
     @Test
     public void aFreeKeyIsFree() {
         assertEquals(ActionBindings.Decision.Kind.FREE,
-            ActionBindings.decide(Leader.TERL_KEY, "ctrl+alt+p", "a.tool", NONE, NONE).kind);
+            ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p", "a.tool", NONE, NONE).kind);
     }
 
     @Test
     public void theActionsOwnKeyIsNoChange() {
         assertEquals(ActionBindings.Decision.Kind.UNCHANGED,
-            ActionBindings.decide(Leader.TERL_KEY, "ctrl+alt+p", "a.tool",
+            ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p", "a.tool",
                 held("ctrl+alt+p", "a.tool", null), NONE).kind);
     }
 
     @Test
     public void anotherActionsKeyIsAClashNamingIt() {
-        ActionBindings.Decision decision = ActionBindings.decide(Leader.TERL_KEY, "ctrl+alt+p",
+        ActionBindings.Decision decision = ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+p",
             "a.tool", held("ctrl+alt+p", "b.tool", null), NONE);
         assertEquals(ActionBindings.Decision.Kind.CLASH, decision.kind);
         assertEquals("b.tool", decision.holder.toolName);
@@ -83,7 +83,7 @@ public class ActionBindingsTest {
     @Test
     public void aLabelledBindingOfTheSameToolIsAClash() {
         // app.launch bound to an app is not the action "Launch app" with nothing to launch.
-        assertEquals(ActionBindings.Decision.Kind.CLASH, ActionBindings.decide(Leader.TERL_KEY,
+        assertEquals(ActionBindings.Decision.Kind.CLASH, ActionBindings.decide(Leader.TRMX_KEY,
             "ctrl+alt+p", "a.tool", held("ctrl+alt+p", "a.tool", "Notes"), NONE).kind);
     }
 
@@ -101,7 +101,7 @@ public class ActionBindingsTest {
         assertEquals(ActionBindings.Decision.Kind.FREE, ActionBindings.decide(Leader.CTRL_ALT,
             "ctrl+alt+tab", "a.tool", NONE, NONE).kind);
         assertTrue(com.termux.app.leader.LeaderChord.reservationOfTyped("alt+tab").contains("Alt+Tab"));
-        assertEquals(ActionBindings.Decision.Kind.REFUSED, ActionBindings.decide(Leader.TERL_KEY,
+        assertEquals(ActionBindings.Decision.Kind.REFUSED, ActionBindings.decide(Leader.TRMX_KEY,
             "ctrl+alt+space", "a.tool", NONE, NONE).kind);
         // Under a prefix leader the key is typed bare, so Space is fine.
         assertEquals(ActionBindings.Decision.Kind.FREE, ActionBindings.decide(custom("ctrl+b"),
@@ -127,7 +127,7 @@ public class ActionBindingsTest {
     public void movingAnActionFreesItsOtherChords() {
         Map<String, Hint> byStored = new LinkedHashMap<>();
         byStored.put("ctrl+alt+v", new Hint("pane.split_vertical", null));
-        ActionBindings.Decision decision = ActionBindings.decide(Leader.TERL_KEY, "ctrl+alt+q",
+        ActionBindings.Decision decision = ActionBindings.decide(Leader.TRMX_KEY, "ctrl+alt+q",
             "pane.split_vertical", byStored, NONE);
         assertEquals(Collections.singletonList("ctrl+alt+v"), ActionBindings.strokesToFree(
             "pane.split_vertical", "ctrl+alt+q", decision, byStored));

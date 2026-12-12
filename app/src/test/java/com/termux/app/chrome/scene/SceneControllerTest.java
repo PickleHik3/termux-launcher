@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 import com.termux.app.wall.WallCanvas;
 import org.junit.Test;
 
-/** The scene's own drift down through Terl's stack, which never reads the managed still. */
+/** The scene's own drift down through Trmx's stack, which never reads the managed still. */
 public class SceneControllerTest {
 
     private static final int HEIGHT = 2400;

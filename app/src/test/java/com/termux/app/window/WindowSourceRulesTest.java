@@ -255,7 +255,7 @@ public class WindowSourceRulesTest {
         "app/launcher/popup/AnchoredMenu.java:4",
         // elevation for a shadow or lift: classify when its layer moves
         "app/launcher/popup/AppMenuCard.java:3",
-        // the rows' shadows cleared where the card stands on its Terl glass slab
+        // the rows' shadows cleared where the card stands on its Trmx glass slab
         "app/launcher/popup/AppMenuCardView.java:1",
         // the panel's shadow, and a held app's lift shadow (it draws over the others by child order)
         "app/launcher/widget/HomeFolderPopup.java:4",

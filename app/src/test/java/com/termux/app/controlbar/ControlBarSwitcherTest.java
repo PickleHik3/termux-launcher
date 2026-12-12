@@ -36,7 +36,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher by touch (Terl spec B; it replaced the Workspace list, #429): a finger sliding up on
+ * The Switcher by touch (Trmx spec B; it replaced the Workspace list, #429): a finger sliding up on
  * the real bar opens the real Switcher in the window, and each way in has its way out. Driven through
  * the bar's view with motion events, as a finger is.
  */

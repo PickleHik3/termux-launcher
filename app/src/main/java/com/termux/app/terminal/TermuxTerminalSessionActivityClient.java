@@ -1567,12 +1567,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
         com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
-        return TerminalSurfacePolicy.terlWindowInk(isNightTheme(), decided);
+        return TerminalSurfacePolicy.trmxWindowInk(isNightTheme(), decided);
     }
 
     /**
      * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or the
-     * dark theme's windows ({@link TerminalSurfacePolicy#terlWindowInk}), which the
+     * dark theme's windows ({@link TerminalSurfacePolicy#trmxWindowInk}), which the
      * ground must not weigh over again.
      */
     private boolean inkIsDecided(@Nullable com.termux.app.chrome.ChromeInk.Polarity band) {

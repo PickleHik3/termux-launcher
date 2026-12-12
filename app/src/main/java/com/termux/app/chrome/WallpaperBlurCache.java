@@ -219,7 +219,7 @@ public final class WallpaperBlurCache implements CompositionSink {
      * logs the figure once per source; the budget does not grow, so the frames nobody asks for are
      * still the first to go. The most recent frame always stays, and the radius count cap holds.
      *
-     * <p>Under Terl every frame also holds the reach below the home view the stack pans into
+     * <p>Under Trmx every frame also holds the reach below the home view the stack pans into
      * ({@link com.termux.app.wall.WallCanvas#STANDARD_REACH_BELOW}, an eighth of a screen), so
      * it is that share taller: the 72 MB the set was sized for grows by the same share, to 81 MB
      * (2026-12-04).</p>

@@ -7,21 +7,21 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.PrefsLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlGlass;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxGlass;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxSurface;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.util.Collections;
 
 /**
  * The glass the drawer and the held app's menu (the sheets) and Home's widgets wear. Each is built
- * from {@link TerlGlass#resolve} over the Terl look, so a Look, Custom, the Tint and Corners move
+ * from {@link TrmxGlass#resolve} over the Trmx look, so a Look, Custom, the Tint and Corners move
  * them as they move the bar; with no look store the caller's own answer comes back untouched.
  *
- * <p>The Terl look is a view over the main preferences ({@link #terlLook}), so every read is
+ * <p>The Trmx look is a view over the main preferences ({@link #trmxLook}), so every read is
  * live and a preview draft is honoured; the pure functions below take it as an argument.</p>
  */
 public final class SheetLook {
@@ -34,9 +34,9 @@ public final class SheetLook {
         public final int blurDp;
         public final int grainPercent;
         public final int tintPercent;
-        /** Terl's Corners, dp; null with no look store, where the surface keeps its own corners. */
+        /** Trmx's Corners, dp; null with no look store, where the surface keeps its own corners. */
         @Nullable public final Integer cornersDp;
-        /** Terl's Tint colour hue name, or null for Auto and with no look store (the base look's hue stands). */
+        /** Trmx's Tint colour hue name, or null for Auto and with no look store (the base look's hue stands). */
         @Nullable public final String tintHue;
 
         Look(int opacityPercent, int blurDp, int grainPercent, int tintPercent,
@@ -51,7 +51,7 @@ public final class SheetLook {
 
         /**
          * {@code base} as this look wears it: with no look store, {@code base} untouched; else
-         * the Tint colour's hue (Auto keeps {@code base}'s) at Terl's Tint amount.
+         * the Tint colour's hue (Auto keeps {@code base}'s) at Trmx's Tint amount.
          */
         @NonNull
         public GlassLook glassLook(@NonNull GlassLook base) {
@@ -70,100 +70,100 @@ public final class SheetLook {
             return opacityPercent / 100f;
         }
 
-        /** {@link #cornersDp} when Terl set it, else {@code v1Dp}. */
+        /** {@link #cornersDp} when Trmx set it, else {@code v1Dp}. */
         public int cornersDp(int v1Dp) {
             return cornersDp != null ? cornersDp : v1Dp;
         }
     }
 
     @Nullable private static SharedPreferences sCachedFor;
-    @Nullable private static TerlLookStore sCached;
+    @Nullable private static TrmxLookStore sCached;
 
     /**
-     * The Terl look over {@code preferences}, or null when there is no store. One store is kept
+     * The Trmx look over {@code preferences}, or null when there is no store. One store is kept
      * per preferences file, so a per-open or per-pass ask builds nothing.
      */
     @Nullable
-    public static synchronized TerlLookStore terlLook(@Nullable TermuxAppSharedPreferences preferences) {
+    public static synchronized TrmxLookStore trmxLook(@Nullable TermuxAppSharedPreferences preferences) {
         if (preferences == null) return null;
         SharedPreferences backing = preferences.getSharedPreferences();
         if (backing == null) return null;
         if (sCached == null || sCachedFor != backing) {
-            sCached = new StoredTerlLookStore(new PrefsLookStore(backing),
-                Collections.singletonList(TerlLooks.shipped()),
-                StoredTerlLookStore.physicalOver(preferences));
+            sCached = new StoredTrmxLookStore(new PrefsLookStore(backing),
+                Collections.singletonList(TrmxLooks.shipped()),
+                StoredTrmxLookStore.physicalOver(preferences));
             sCachedFor = backing;
         }
         return sCached;
     }
 
     /**
-     * A sheet's glass: SHEETS of the Terl look, else {@code v1} (the sheets' floor already in it). With
+     * A sheet's glass: SHEETS of the Trmx look, else {@code v1} (the sheets' floor already in it). With
      * neither, the floor and the shipped grain, as {@link SheetGlass} wears with no store.
      */
     @NonNull
-    public static Look sheets(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
-        if (terl == null && v1 != null) {
+    public static Look sheets(@Nullable TrmxLookStore trmx, @Nullable ElementGlass v1) {
+        if (trmx == null && v1 != null) {
             return new Look(v1.opacityPercent, v1.blurDp, v1.grainPercent, v1.tintPercent, null, null);
         }
-        if (terl == null) {
+        if (trmx == null) {
             return new Look(SheetGlass.OPACITY_FLOOR_PERCENT, 0,
                 com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                     .DEFAULT_VALUE_DOCK_GLASS_GRAIN, 0, null, null);
         }
-        TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.SHEETS, terl);
+        TrmxGlass.Worn worn = TrmxGlass.resolve(TrmxSurface.SHEETS, trmx);
         return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
     }
 
     /**
-     * The drawer's glass: {@link #sheets(TerlLookStore, ElementGlass)}, floored
-     * ({@link TerlGlass#resolveFloored}) so a notice or a terminal behind it never reads through.
+     * The drawer's glass: {@link #sheets(TrmxLookStore, ElementGlass)}, floored
+     * ({@link TrmxGlass#resolveFloored}) so a notice or a terminal behind it never reads through.
      * With no look store, the sheets' as they are.
      */
     @NonNull
-    public static Look drawer(@Nullable TerlLookStore terl, @Nullable ElementGlass v1) {
-        if (terl == null) return sheets(null, v1);
-        TerlGlass.Worn worn = TerlGlass.resolveFloored(terl);
+    public static Look drawer(@Nullable TrmxLookStore trmx, @Nullable ElementGlass v1) {
+        if (trmx == null) return sheets(null, v1);
+        TrmxGlass.Worn worn = TrmxGlass.resolveFloored(trmx);
         return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
     }
 
-    /** {@link #drawer(TerlLookStore, ElementGlass)} over the live preferences. */
+    /** {@link #drawer(TrmxLookStore, ElementGlass)} over the live preferences. */
     @NonNull
     public static Look drawer(@Nullable TermuxAppSharedPreferences preferences) {
-        TerlLookStore terl = terlLook(preferences);
-        return drawer(terl, terl != null ? null : SheetGlass.of(preferences));
+        TrmxLookStore trmx = trmxLook(preferences);
+        return drawer(trmx, trmx != null ? null : SheetGlass.of(preferences));
     }
 
-    /** {@link #sheets(TerlLookStore, ElementGlass)} over the live preferences. */
+    /** {@link #sheets(TrmxLookStore, ElementGlass)} over the live preferences. */
     @NonNull
     public static Look sheets(@Nullable TermuxAppSharedPreferences preferences) {
-        TerlLookStore terl = terlLook(preferences);
-        // The stored sheet glass is only read when there is no Terl look store.
-        return sheets(terl, terl != null ? null : SheetGlass.of(preferences));
+        TrmxLookStore trmx = trmxLook(preferences);
+        // The stored sheet glass is only read when there is no Trmx look store.
+        return sheets(trmx, trmx != null ? null : SheetGlass.of(preferences));
     }
 
     /**
-     * What Home's widgets wear: HOME_WIDGETS of the Terl look (the Look's Opacity with no floor, its
+     * What Home's widgets wear: HOME_WIDGETS of the Trmx look (the Look's Opacity with no floor, its
      * Blur and grain, Tint, Corners), else {@code v1} as it is.
      */
     @NonNull
-    public static LookGlassSpec widgets(@Nullable TerlLookStore terl, @NonNull LookGlassSpec v1) {
-        if (terl == null) return v1;
-        TerlGlass.Worn worn = TerlGlass.resolve(TerlSurface.HOME_WIDGETS, terl);
+    public static LookGlassSpec widgets(@Nullable TrmxLookStore trmx, @NonNull LookGlassSpec v1) {
+        if (trmx == null) return v1;
+        TrmxGlass.Worn worn = TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, trmx);
         return LookGlassSpec.of(v1.wallpaper, worn.blurDp, worn.opacityPercent, worn.grainPercent,
             worn.tintAmountPercent, worn.cornersDp);
     }
 
     /**
-     * {@code base} wearing the Tint colour of Home's widgets: Terl's hue (Global's, one for every
+     * {@code base} wearing the Tint colour of Home's widgets: Trmx's hue (Global's, one for every
      * surface) when it names one, else {@code base}. With no look store, {@code base}.
      */
     @NonNull
-    public static GlassLook widgetLook(@Nullable TerlLookStore terl, @NonNull GlassLook base) {
-        if (terl == null) return base;
-        return withHue(base, TerlGlass.resolve(TerlSurface.HOME_WIDGETS, terl).tintHue);
+    public static GlassLook widgetLook(@Nullable TrmxLookStore trmx, @NonNull GlassLook base) {
+        if (trmx == null) return base;
+        return withHue(base, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, trmx).tintHue);
     }
 
     @NonNull
@@ -171,9 +171,9 @@ public final class SheetLook {
         return hue == null ? base : base.withHue(GlassLook.Hue.of(hue));
     }
 
-    /** A widget card's Corners, dp: Terl's Corners, else the widget Look's. */
+    /** A widget card's Corners, dp: Trmx's Corners, else the widget Look's. */
     public static int widgetCornersDp(@Nullable TermuxAppSharedPreferences preferences) {
-        TerlLookStore terl = terlLook(preferences);
-        return terl != null ? terl.cornerRadiusDp() : LookGlassSpec.cornerRadiusDp(preferences);
+        TrmxLookStore trmx = trmxLook(preferences);
+        return trmx != null ? trmx.cornerRadiusDp() : LookGlassSpec.cornerRadiusDp(preferences);
     }
 }

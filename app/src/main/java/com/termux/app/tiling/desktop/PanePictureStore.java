@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The pane pictures' bounded store (Terl spec B, "Memory and performance"): one still per pane,
+ * The pane pictures' bounded store (Trmx spec B, "Memory and performance"): one still per pane,
  * taken when focus leaves it, read by the Switcher's and Overview's cards. Its cost is counted from
  * each picture's own bytes ({@link Bytes}, a bitmap's {@code getAllocationByteCount}), never the
  * pane's size, against {@link #budgetFor}; at most {@link #MAX_PICTURES} either way.

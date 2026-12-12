@@ -204,7 +204,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
         }
     }
 
-    /** Whether the stack's Overview (the Terl one) is up. */
+    /** Whether the stack's Overview (the Trmx one) is up. */
     public boolean isStackOpen() {
         return mStack != null && mStack.isOpen();
     }
@@ -385,7 +385,7 @@ public final class OverviewController implements OverlayRegistry.Overlay {
     }
 
     /**
-     * Opens v1's wall Overview, with its add, reorder and remove controls, also under the Terl
+     * Opens v1's wall Overview, with its add, reorder and remove controls, also under the Trmx
      * switch: the Home-page editing doors (a pinch on Home, Home's sheet, Settings › Home) edit the
      * Home pages here. The stack's Overview, if up, goes first.
      */

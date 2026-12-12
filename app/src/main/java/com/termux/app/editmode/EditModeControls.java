@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.look.TerlLookIds;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.TrmxLookIds;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,7 +55,7 @@ public final class EditModeControls {
         EditModeController.Card bar = EditModeController.Card.BAR;
         EditModeController.Card win = EditModeController.Card.WINDOWS;
         // Own Opacity and Blur of the three surfaces that may hold them.
-        own(list, TerlSurface.KEYBOARD, kb, R.string.edit_mode_keyboard_opacity, R.string.edit_mode_keyboard_blur);
+        own(list, TrmxSurface.KEYBOARD, kb, R.string.edit_mode_keyboard_opacity, R.string.edit_mode_keyboard_blur);
         // The keyboard's sizes and its extra-keys row. Height has no config line: it is the layout's,
         // one per orientation.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_HEIGHT), kb,
@@ -72,24 +72,24 @@ public final class EditModeControls {
             null, R.string.appearance_row_keyboard_float_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_SPLIT_GAP), kb,
             null, R.string.appearance_row_keyboard_split_gap));
-        own(list, TerlSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
+        own(list, TrmxSurface.CONTROL_BAR, bar, R.string.edit_mode_bar_opacity, R.string.edit_mode_bar_blur);
         // On Docked the keyboard wears the bar's Opacity and Blur, and its card shows the bar's rows.
         list.get(list.size() - 2).alsoOn = kb;
         list.get(list.size() - 1).alsoOn = kb;
-        own(list, TerlSurface.WINDOWS, win, R.string.edit_mode_windows_opacity, R.string.edit_mode_windows_blur);
+        own(list, TrmxSurface.WINDOWS, win, R.string.edit_mode_windows_opacity, R.string.edit_mode_windows_blur);
         // Global.
-        list.add(new Control(EditSession.Setting.LOOK, global, TerlLookIds.LOOK, R.string.edit_mode_look));
-        list.add(new Control(EditSession.Setting.custom(TerlProperty.OPACITY), global,
-            TerlLookIds.ofCustom(TerlProperty.OPACITY), R.string.edit_mode_custom_opacity));
-        list.add(new Control(EditSession.Setting.custom(TerlProperty.BLUR), global,
-            TerlLookIds.ofCustom(TerlProperty.BLUR), R.string.edit_mode_custom_blur));
-        list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TerlLookIds.CUSTOM_TINT,
+        list.add(new Control(EditSession.Setting.LOOK, global, TrmxLookIds.LOOK, R.string.edit_mode_look));
+        list.add(new Control(EditSession.Setting.custom(TrmxProperty.OPACITY), global,
+            TrmxLookIds.ofCustom(TrmxProperty.OPACITY), R.string.edit_mode_custom_opacity));
+        list.add(new Control(EditSession.Setting.custom(TrmxProperty.BLUR), global,
+            TrmxLookIds.ofCustom(TrmxProperty.BLUR), R.string.edit_mode_custom_blur));
+        list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TrmxLookIds.CUSTOM_TINT,
             R.string.edit_mode_custom_tint));
-        list.add(new Control(EditSession.Setting.CORNERS, global, TerlLookIds.CORNERS, R.string.edit_mode_corners));
+        list.add(new Control(EditSession.Setting.CORNERS, global, TrmxLookIds.CORNERS, R.string.edit_mode_corners));
         // The one Margin (#499): the edge gap and the gap between panes, under Shape.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
             "windows.gap", R.string.edit_mode_margin));
-        list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
+        list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
         list.add(new Control(EditSession.Setting.EDGE_WIDTH, global, "look.edge_width", R.string.edit_mode_edge_width));
@@ -97,7 +97,7 @@ public final class EditModeControls {
         // Reading (#500): Contrast, the one reading control for every surface.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CONTRAST), global,
             "terminal.contrast", R.string.edit_mode_contrast));
-        // Reading: Adaptive legibility and Display scaling (the one text size, Terl's own), after Contrast.
+        // Reading: Adaptive legibility and Display scaling (the one text size, Trmx's own), after Contrast.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.ADAPTIVE_LEGIBILITY), global,
             "terminal.adaptive_legibility", R.string.edit_mode_adaptive_legibility));
         list.add(new Control(EditSession.Setting.TEXT_SIZE, global, "text.size", R.string.edit_mode_text_size));
@@ -168,12 +168,12 @@ public final class EditModeControls {
         return Collections.unmodifiableList(list);
     }
 
-    private static void own(@NonNull List<Control> list, @NonNull TerlSurface surface,
+    private static void own(@NonNull List<Control> list, @NonNull TrmxSurface surface,
                             @NonNull EditModeController.Card card, int opacityTitle, int blurTitle) {
-        list.add(new Control(EditSession.Setting.own(surface, TerlProperty.OPACITY), card,
-            TerlLookIds.of(surface, TerlProperty.OPACITY), opacityTitle));
-        list.add(new Control(EditSession.Setting.own(surface, TerlProperty.BLUR), card,
-            TerlLookIds.of(surface, TerlProperty.BLUR), blurTitle));
+        list.add(new Control(EditSession.Setting.own(surface, TrmxProperty.OPACITY), card,
+            TrmxLookIds.of(surface, TrmxProperty.OPACITY), opacityTitle));
+        list.add(new Control(EditSession.Setting.own(surface, TrmxProperty.BLUR), card,
+            TrmxLookIds.of(surface, TrmxProperty.BLUR), blurTitle));
     }
 
     /** Every control edit mode holds. */

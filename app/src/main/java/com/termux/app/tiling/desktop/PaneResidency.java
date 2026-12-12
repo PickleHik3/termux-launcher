@@ -3,7 +3,7 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 import com.termux.app.chrome.LiveBackdrop;
-import com.termux.app.chrome.TerlGlassWear;
+import com.termux.app.chrome.TrmxGlassWear;
 import com.termux.app.glass.GlassRegistry;
 import com.termux.app.glass.GlassResidency;
 import com.termux.app.glass.GlassRoute;
@@ -175,7 +175,7 @@ final class PaneResidency {
                 rerender = true;
                 ring = GlassResidency.Ring.WARM;
             }
-            routes.put(TerlGlassWear.paneElement(id), routing(seen, ring == GlassResidency.Ring.HOT));
+            routes.put(TrmxGlassWear.paneElement(id), routing(seen, ring == GlassResidency.Ring.HOT));
         }
         return new Commit(routes, LiveBackdrop.effectAreaBudgetPx(mTier, screenWidthPx, screenHeightPx), rerender,
             Math.min(mPanes.nextChangeMs(), mLevels.nextChangeMs()));
@@ -190,7 +190,7 @@ final class PaneResidency {
     Map<String, GlassRegistry.Routing> provisional(@NonNull Map<String, GlassRegistry.Routing> held) {
         Map<String, GlassRegistry.Routing> routes = new HashMap<>(held);
         for (Map.Entry<Long, Seen> entry : mSeen.entrySet()) {
-            String element = TerlGlassWear.paneElement(entry.getKey());
+            String element = TrmxGlassWear.paneElement(entry.getKey());
             if (!entry.getValue().built || routes.containsKey(element)) continue;
             routes.put(element, routing(entry.getValue(), false));
         }

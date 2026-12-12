@@ -162,7 +162,7 @@ public class TermuxApplication extends Application {
             // install. After the wall and page steps, which it keeps; never throws.
             // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
             // steps below then run as on a new install. After the wall's pages, which it reads.
-            final boolean fromV1 = com.termux.app.upgrade.TerlUpgrade.runOnce(context, freshInstall);
+            final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
             final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
                 context, surfacePreferences, freshInstall) || freshInstall || fromV1;
             // Every look value moves into the one grid (ADR 0017), once, before the glass
@@ -175,9 +175,9 @@ public class TermuxApplication extends Application {
             surfacePreferences.migrateLookGrid(lookPageIds, lookFresh);
             // The Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
             // grid hold the glass's numbers.
-            com.termux.app.look.StoredTerlLookStore.adoptLooks(
+            com.termux.app.look.StoredTrmxLookStore.adoptLooks(
                 new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
-                com.termux.app.look.StoredTerlLookStore.physicalOver(surfacePreferences), lookFresh);
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(surfacePreferences), lookFresh);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
             com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
@@ -225,8 +225,8 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
-        // terl.conf: one watch, and a check for a file changed while Terl was off.
-        com.termux.app.settings.TerlConfWatcher.start(context,
+        // terl.conf: one watch, and a check for a file changed while Trmx was off.
+        com.termux.app.settings.TrmxConfWatcher.start(context,
             () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);

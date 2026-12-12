@@ -481,7 +481,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         applyVisibility();
     }
 
-    /** Home came or went (Use Terl as): without Home the view stands over the wallpaper at rest. */
+    /** Home came or went (Use Trmx as): without Home the view stands over the wallpaper at rest. */
     void setHasHome(boolean hasHome) {
         if (mHasHome == hasHome) return;
         mHasHome = hasHome;
@@ -1191,7 +1191,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mTap.cancel();
     }
 
-    // ---- Workspace Trackpad mode (Terl spec C, ADR 0046) -----------------------------------------
+    // ---- Workspace Trackpad mode (Trmx spec C, ADR 0046) -----------------------------------------
 
     /** The mode's cursor and hands, made when the mode first goes on. */
     @Nullable private WorkspaceTrackpad mTrackpad;

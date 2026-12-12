@@ -70,9 +70,9 @@ public final class AzBarHostGeometry {
     }
 
     /**
-     * Each letter's slot along a grouped column, in dp: under Terl a side column's letters are
+     * Each letter's slot along a grouped column, in dp: under Trmx a side column's letters are
      * grouped toward the bottom of the screen, a compact column ending above the control bar,
-     * rather than spread over its full height (Terl decisions 2026-11-28).
+     * rather than spread over its full height (Trmx decisions 2026-11-28).
      */
     public static final float GROUPED_SLOT_DP = 18f;
 

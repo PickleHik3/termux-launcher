@@ -177,8 +177,8 @@ public final class TermuxInAppKeyboard {
     private KeyboardData mGreekMathKeyboardData;
     /** Parsed bundled text layouts, keyed by catalogue id. Dropped whenever extra keys move. */
     private final Map<String, KeyboardData> mTextLayoutCache = new HashMap<>();
-    /** {@link #terlLayoutStamp} when the layouts were last built. */
-    private String mTerlLayoutStamp = "";
+    /** {@link #trmxLayoutStamp} when the layouts were last built. */
+    private String mTrmxLayoutStamp = "";
     /** One-entry memo of the parted layout: what it was parted from, by how much, and the result. */
     @Nullable private KeyboardData mPartedSource;
     @Nullable private KeyboardData mPartedResult;
@@ -302,7 +302,7 @@ public final class TermuxInAppKeyboard {
             updatePasteOffer();
         });
         mExtraKeysStoredValue = mPreferences.getInAppKeyboardExtraKeys();
-        mTerlLayoutStamp = terlLayoutStamp(context);
+        mTrmxLayoutStamp = trmxLayoutStamp(context);
         mLayoutOptions = buildLayoutOptions(mExtraKeysStoredValue);
         if (layoutFile == null) {
             mLayoutLoader = new TermuxInAppKeyboardLayoutLoader(
@@ -623,11 +623,11 @@ public final class TermuxInAppKeyboard {
             if (mKeyPopup != null)
                 mKeyPopup.setEnabled(mPreferences.isInAppKeyboardKeyPopupEnabled());
             String extraKeys = mPreferences.getInAppKeyboardExtraKeys();
-            // Terl's layout choice re-reads the launcher layout like extra keys do.
-            String terlLayout = terlLayoutStamp(requireContainer().getContext());
-            boolean terlLayoutChanged = !Objects.equals(mTerlLayoutStamp, terlLayout);
-            mTerlLayoutStamp = terlLayout;
-            if (terlLayoutChanged || !Objects.equals(mExtraKeysStoredValue, extraKeys)) {
+            // Trmx's layout choice re-reads the launcher layout like extra keys do.
+            String trmxLayout = trmxLayoutStamp(requireContainer().getContext());
+            boolean trmxLayoutChanged = !Objects.equals(mTrmxLayoutStamp, trmxLayout);
+            mTrmxLayoutStamp = trmxLayout;
+            if (trmxLayoutChanged || !Objects.equals(mExtraKeysStoredValue, extraKeys)) {
                 mExtraKeysStoredValue = extraKeys;
                 onExtraKeysChanged();
             }
@@ -1956,8 +1956,8 @@ public final class TermuxInAppKeyboard {
      * the loader at the new options, and re-render the current layout.
      */
     /** The layout choice as stored now, to tell when it moved. */
-    private static String terlLayoutStamp(android.content.Context context) {
-        return TerlKeyboardLayout.choice(context) + "/" + TerlKeyboardLayout.base(context);
+    private static String trmxLayoutStamp(android.content.Context context) {
+        return TrmxKeyboardLayout.choice(context) + "/" + TrmxKeyboardLayout.base(context);
     }
 
     private void onExtraKeysChanged() {
@@ -2095,7 +2095,7 @@ public final class TermuxInAppKeyboard {
 
     @Nullable private TintHue mTintHue;
 
-    /** Has the keyboard's glass take its tint accent from {@code hue} (Terl's Tint colour); null keeps the stored one. */
+    /** Has the keyboard's glass take its tint accent from {@code hue} (Trmx's Tint colour); null keeps the stored one. */
     public void setTintHue(@Nullable TintHue hue) {
         mTintHue = hue;
     }
@@ -2105,7 +2105,7 @@ public final class TermuxInAppKeyboard {
         float radiusDp(float stored);
 
         /**
-         * Whether the keys wear a radius of their own now (Terl's, from the look) rather than the
+         * Whether the keys wear a radius of their own now (Trmx's, from the look) rather than the
          * stored one: then the stored value is never written over with it.
          */
         boolean worn();
@@ -2768,7 +2768,7 @@ public final class TermuxInAppKeyboard {
     private KeyboardData loadBundledLayout(int resourceId) {
         KeyboardData keyboard = InAppKeyboardLayoutSource.loadBundled(
             requireContainer().getResources(),
-            TerlKeyboardLayout.forTerl(resourceId, requireContainer().getContext()),
+            TrmxKeyboardLayout.forTrmx(resourceId, requireContainer().getContext()),
             mLayoutOptions);
         if (keyboard == null)
             mHost.debugLog("Failed to load bundled in-app keyboard layout " + resourceId);

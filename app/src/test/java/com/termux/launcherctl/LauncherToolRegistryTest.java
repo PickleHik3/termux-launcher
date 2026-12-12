@@ -58,9 +58,9 @@ public class LauncherToolRegistryTest {
             assertTrue(name, tool.hasUiMetadata());
         }
         // The action set of action-set-2026-12-08.md: the Workspace, window and pane actions the
-        // classic wall and Terl share, plus the launcher's own, are listed with the switch off;
-        // the Terl-only pane actions join them with it on. No retired id is in either list.
-        LauncherToolRegistry.setTerlDesktop(false);
+        // classic wall and Trmx share, plus the launcher's own, are listed with the switch off;
+        // the Trmx-only pane actions join them with it on. No retired id is in either list.
+        LauncherToolRegistry.setTrmxDesktop(false);
         assertEquals(69, registry.getUiTools().size());
         assertEquals(135, registry.getUiTools(true).size());
         // A retired id is in no list, yet it still resolves by name, to its successor.
@@ -68,18 +68,18 @@ public class LauncherToolRegistryTest {
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools(true))
             assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         for (LauncherToolRegistry.ToolMetadata tool : registry.getUiTools())
-            assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
+            assertFalse(tool.name, LauncherToolRegistry.isTrmxOnlyTool(tool.name));
         for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
             for (LauncherToolRegistry.ToolMetadata tool : group)
-                assertFalse(tool.name, LauncherToolRegistry.isTerlOnlyTool(tool.name));
-        LauncherToolRegistry.setTerlDesktop(true);
+                assertFalse(tool.name, LauncherToolRegistry.isTrmxOnlyTool(tool.name));
+        LauncherToolRegistry.setTrmxDesktop(true);
         try {
             assertEquals(135, registry.getUiTools().size());
             for (java.util.List<LauncherToolRegistry.ToolMetadata> group : registry.getUiToolsByCategory().values())
                 for (LauncherToolRegistry.ToolMetadata tool : group)
                     assertFalse(tool.name, com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
         } finally {
-            LauncherToolRegistry.setTerlDesktop(false);
+            LauncherToolRegistry.setTrmxDesktop(false);
         }
     }
 

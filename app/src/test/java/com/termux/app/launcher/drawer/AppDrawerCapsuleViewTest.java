@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
 /**
- * Terl's drawer sheet: one capsule at the bottom holds the search and the Apps / Categories
+ * Trmx's drawer sheet: one capsule at the bottom holds the search and the Apps / Categories
  * switch; a query swaps the switch for the round clear button; the keyboard is its floor.
  */
 @RunWith(RobolectricTestRunner.class)

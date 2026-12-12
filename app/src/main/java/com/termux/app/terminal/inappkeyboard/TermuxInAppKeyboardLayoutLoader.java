@@ -58,7 +58,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
     private volatile KeyboardData mLastKnownGood;
     private int mGeneration;
     private boolean mClosed;
-    /** For the Terl desktop switch, read as the bundled layout loads ({@link TerlKeyboardLayout}). */
+    /** For the Trmx desktop switch, read as the bundled layout loads ({@link TrmxKeyboardLayout}). */
     private final Context mContext;
 
     /**
@@ -121,12 +121,12 @@ public final class TermuxInAppKeyboardLayoutLoader {
     }
 
     /**
-     * The file as it is now; as a missing file while Terl shows a layout of its own, since the
-     * launcher layout's file is the layout only when Custom is chosen ({@link TerlKeyboardLayout}).
+     * The file as it is now; as a missing file while Trmx shows a layout of its own, since the
+     * launcher layout's file is the layout only when Custom is chosen ({@link TrmxKeyboardLayout}).
      */
     private Signature currentSignature() {
-        if (mFallbackResId == TerlKeyboardLayout.LAUNCHER
-            && TerlKeyboardLayout.ignoresMainFile(mContext))
+        if (mFallbackResId == TrmxKeyboardLayout.LAUNCHER
+            && TrmxKeyboardLayout.ignoresMainFile(mContext))
             return new Signature(mLayoutFile.getAbsolutePath(), false, false, -1L, -1L);
         return Signature.read(mLayoutFile);
     }
@@ -215,7 +215,7 @@ public final class TermuxInAppKeyboardLayoutLoader {
 
     private KeyboardData loadBundled() {
         KeyboardData bundled = KeyboardData.load(mResources,
-            TerlKeyboardLayout.forTerl(mFallbackResId, mContext));
+            TrmxKeyboardLayout.forTrmx(mFallbackResId, mContext));
         if (bundled == null)
             throw new IllegalStateException("Bundled layout could not be parsed");
         return LayoutModifier.modify(bundled, mLayoutOptions, mResources);

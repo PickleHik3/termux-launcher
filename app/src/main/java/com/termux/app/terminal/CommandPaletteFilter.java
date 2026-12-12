@@ -78,7 +78,7 @@ public final class CommandPaletteFilter {
         @Nullable public final String iconKey;
         /**
          * What a tap on the row does, in words for the row's end ("Open", "New window"), or null
-         * for the ledger's own column. Set by the Terl rows ({@link CommandPaletteTerlSet}).
+         * for the ledger's own column. Set by the Trmx rows ({@link CommandPaletteTrmxSet}).
          */
         @Nullable public final String hint;
 
@@ -212,7 +212,7 @@ public final class CommandPaletteFilter {
          */
         @NonNull
         public String shortcutLabel() {
-            // A Terl row says what its tap does; one with nothing to say shows its chord, if any.
+            // A Trmx row says what its tap does; one with nothing to say shows its chord, if any.
             if (hint != null && !hint.isEmpty()) return hint;
             if (isSubmenu()) return "›";
             if (isArgumentPrompt()) return "args";
@@ -226,8 +226,8 @@ public final class CommandPaletteFilter {
             // Both are compile-time constants, so this loads nothing Android.
             return LauncherToolRegistry.CATEGORY_APPS.equals(category)
                 || TerminalCommandPalette.CATEGORY_LINUX_APPS.equals(category)
-                || CommandPaletteTerlSet.CATEGORY_TERMINAL.equals(category)
-                || CommandPaletteTerlSet.CATEGORY_ANDROID_APPS.equals(category);
+                || CommandPaletteTrmxSet.CATEGORY_TERMINAL.equals(category)
+                || CommandPaletteTrmxSet.CATEGORY_ANDROID_APPS.equals(category);
         }
     }
 

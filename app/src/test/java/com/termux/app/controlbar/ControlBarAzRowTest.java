@@ -29,7 +29,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Home's A–Z under Terl (Terl decisions 2026-11-28): at the bottom the letters are a row of the
+ * Home's A–Z under Trmx (Trmx decisions 2026-11-28): at the bottom the letters are a row of the
  * control bar's card, one glass with it, on Home only and never on a rail; on a side they are a
  * compact column grouped toward the bottom, ending above the bar.
  */

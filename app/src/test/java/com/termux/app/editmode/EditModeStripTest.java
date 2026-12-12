@@ -22,8 +22,8 @@ import androidx.annotation.Nullable;
 import com.termux.app.editmode.EditModeController.Card;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.things.ThingIds;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -48,14 +48,14 @@ public class EditModeStripTest {
     private EditModeController controller;
     private FrameLayout layer;
 
-    private TerlLookStore lookStore;
+    private TrmxLookStore lookStore;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         layer = new FrameLayout(activity);
         activity.setContentView(layer);
-        TerlLookStore looks = new StoredTerlLookStore(new MemoryLookStore());
+        TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore());
         lookStore = looks;
         controller = new EditModeController(new TestHost() {
             @Override public void copyAsConfig(@NonNull String id) { copied.add(id); }
@@ -63,7 +63,7 @@ public class EditModeStripTest {
             @Override public void openKeyboardStyle() { opened.add("style"); }
             @NonNull @Override public Context context() { return activity; }
             @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TerlLookStore looks() { return looks; }
+            @NonNull @Override public TrmxLookStore looks() { return looks; }
             @Nullable @Override public View keyboardView() { return keyboardUp ? keys : null; }
             @Override public boolean isKeyboardShown() { return keyboardUp; }
             @Override public boolean showKeyboard() { return false; }
@@ -454,7 +454,7 @@ public class EditModeStripTest {
         assertTrue(head.performLongClick());
         android.widget.PopupMenu menu = controller.copyMenu();
         assertNotNull(menu);
-        assertEquals(label(com.termux.R.string.terl_settings_copy_as_config),
+        assertEquals(label(com.termux.R.string.trmx_settings_copy_as_config),
             menu.getMenu().getItem(0).getTitle().toString());
         assertTrue(menu.getMenu().performIdentifierAction(menu.getMenu().getItem(0).getItemId(), 0));
         assertEquals(java.util.Collections.singletonList("windows.gap"), copied);
@@ -707,8 +707,8 @@ public class EditModeStripTest {
         });
         EditSession session = controller.session();
         assertNotNull(session);
-        com.termux.app.look.TerlSurface keyboard = com.termux.app.look.TerlSurface.KEYBOARD;
-        com.termux.app.look.TerlProperty opacity = com.termux.app.look.TerlProperty.OPACITY;
+        com.termux.app.look.TrmxSurface keyboard = com.termux.app.look.TrmxSurface.KEYBOARD;
+        com.termux.app.look.TrmxProperty opacity = com.termux.app.look.TrmxProperty.OPACITY;
         session.dragStarted(keyboard, opacity);
         session.set(keyboard, opacity, value);
         session.dragEnded(keyboard, opacity);
@@ -720,7 +720,7 @@ public class EditModeStripTest {
     }
 
     private int keyboardOpacity() {
-        return lookStore.value(com.termux.app.look.TerlSurface.KEYBOARD, com.termux.app.look.TerlProperty.OPACITY);
+        return lookStore.value(com.termux.app.look.TrmxSurface.KEYBOARD, com.termux.app.look.TrmxProperty.OPACITY);
     }
 
     @Test public void backWithChangesAsksAndKeepLeavesWithThem() {

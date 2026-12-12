@@ -86,7 +86,7 @@ final class AppDrawerKeyboardSeparation {
 
     /**
      * {@link #dockedCardRestFrame(float, float, float, float, float)} with the sides
-     * {@code sidePx} in (Terl's {@link SheetSideGap}) and Margin above and below.
+     * {@code sidePx} in (Trmx's {@link SheetSideGap}) and Margin above and below.
      */
     static AppDrawerTransitionGeometry.Frame dockedCardRestFrame(float hostWidthPx,
             float hostHeightPx, float statusInsetPx, float bottomBandPx, float marginPx,

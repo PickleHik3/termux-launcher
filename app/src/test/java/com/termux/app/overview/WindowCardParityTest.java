@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** One card renderer (Terl spec B): Overview builds its pane cards through {@link WindowCard}; the Switcher draws pills, never a card. */
+/** One card renderer (Trmx spec B): Overview builds its pane cards through {@link WindowCard}; the Switcher draws pills, never a card. */
 public class WindowCardParityTest {
 
     private static String source(String path) throws Exception {

@@ -105,7 +105,7 @@ public class PaneButtonsTest {
         androidx.test.core.app.ApplicationProvider.getApplicationContext();
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(activity, false)
             .getSharedPreferences().edit().putBoolean(
-                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_DESKTOP,
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_DESKTOP,
                 true).commit();
         FrameLayout root = new FrameLayout(activity);
         root.setId(R.id.window_layers_root);
@@ -225,7 +225,7 @@ public class PaneButtonsTest {
     }
 
     @Test
-    public void plainPopupStillShowsAndDismissesWithoutTerl() throws Exception {
+    public void plainPopupStillShowsAndDismissesWithoutTrmx() throws Exception {
         activity = Robolectric.buildActivity(Activity.class).setup().get();
         FrameLayout root = new FrameLayout(activity);
         View plainOwner = new View(activity);

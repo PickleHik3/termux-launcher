@@ -13,7 +13,7 @@ import com.termux.app.window.WindowLayer;
 /**
  * Keeps the panes' glass aimed where the panes are (ADR 0029 section 10), the one owner of it,
  * as {@code SlabAim} is for a pane slab. A window's glass reads its place on screen only when the
- * pane is drawn, and Terl's pages and strips move panes by a transform alone (a slide in
+ * pane is drawn, and Trmx's pages and strips move panes by a transform alone (a slide in
  * navigation mode, its settle, a focus that scrolls the strip, the move through places), which
  * draws nothing. Registered with the pane's glass service while the desktop is attached, the
  * glass commit (the frame table's last step, on every frame that draws) asks the desktop to draw

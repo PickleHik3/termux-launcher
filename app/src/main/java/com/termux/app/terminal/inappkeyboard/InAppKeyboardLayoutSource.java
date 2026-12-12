@@ -82,7 +82,7 @@ public final class InAppKeyboardLayoutSource {
                                     @Nullable String id,
                                     @NonNull LayoutModifier.LayoutOptions options) {
         return load(context.getResources(), home, id, options, true,
-            TerlKeyboardLayout.choice(context), TerlKeyboardLayout.base(context));
+            TrmxKeyboardLayout.choice(context), TrmxKeyboardLayout.base(context));
     }
 
     /** {@link #load(Context, File, String, LayoutModifier.LayoutOptions)} with today's layout. */
@@ -93,26 +93,26 @@ public final class InAppKeyboardLayoutSource {
         return load(resources, home, id, options, false);
     }
 
-    /** As above, with Terl's launcher layout in place of today's when {@code terl}. */
+    /** As above, with Trmx's launcher layout in place of today's when {@code trmx}. */
     @Nullable
     public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
                                     @Nullable String id,
-                                    @NonNull LayoutModifier.LayoutOptions options, boolean terl) {
-        return load(resources, home, id, options, terl, TerlKeyboardLayout.QWERTY,
-            TerlKeyboardLayout.QWERTY);
+                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx) {
+        return load(resources, home, id, options, trmx, TrmxKeyboardLayout.QWERTY,
+            TrmxKeyboardLayout.QWERTY);
     }
 
     /**
-     * As above, in the Terl layout {@code choice} (with {@code base} behind Custom). Under Terl
+     * As above, in the Trmx layout {@code choice} (with {@code base} behind Custom). Under Trmx
      * the user's {@code layout.xml} is the launcher layout only when Custom is chosen.
      */
     @Nullable
     public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
                                     @Nullable String id,
-                                    @NonNull LayoutModifier.LayoutOptions options, boolean terl,
+                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx,
                                     @Nullable String choice, @Nullable String base) {
-        boolean skipFile = terl && LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
-            && !TerlKeyboardLayout.CUSTOM.equals(TerlKeyboardLayout.normalize(choice));
+        boolean skipFile = trmx && LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
+            && !TrmxKeyboardLayout.CUSTOM.equals(TrmxKeyboardLayout.normalize(choice));
         File file = skipFile ? null : KeyboardLayoutFiles.overrideFile(home, id);
         if (file != null && file.isFile()
             && file.length() <= TermuxInAppKeyboardLayoutLoader.MAX_LAYOUT_BYTES) {
@@ -124,6 +124,6 @@ public final class InAppKeyboardLayoutSource {
             }
         }
         return loadBundled(resources,
-            TerlKeyboardLayout.forTerl(bundledResId(resources, id), terl, choice, base), options);
+            TrmxKeyboardLayout.forTrmx(bundledResId(resources, id), trmx, choice, base), options);
     }
 }

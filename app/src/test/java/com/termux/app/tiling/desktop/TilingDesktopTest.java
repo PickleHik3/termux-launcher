@@ -559,7 +559,7 @@ public class TilingDesktopTest {
     }
 
     /** Panes that wear a swapping glass, which the test then swaps itself; {@code worn} collects them. */
-    @NonNull private static PaneLook.Source swappingLook(@NonNull List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn) {
+    @NonNull private static PaneLook.Source swappingLook(@NonNull List<com.termux.app.chrome.TrmxGlassWear.SwappingGlass> worn) {
         final PaneLook.Source base = glassLook(true);
         return new PaneLook.Source() {
             @Override public int gapDp() { return base.gapDp(); }
@@ -568,7 +568,7 @@ public class TilingDesktopTest {
             @Override public int glassBlurDp() { return base.glassBlurDp(); }
             @Override public android.graphics.drawable.Drawable glass(float radiusPx,
                     @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
-                com.termux.app.chrome.TerlGlassWear.SwappingGlass glass = new com.termux.app.chrome.TerlGlassWear.SwappingGlass();
+                com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass = new com.termux.app.chrome.TrmxGlassWear.SwappingGlass();
                 worn.add(glass);
                 return glass;
             }
@@ -832,7 +832,7 @@ public class TilingDesktopTest {
     @Test public void theRimFollowsTheGlassWhenItsPictureIsSwapped() {
         TilingDesktop desktop = start();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        List<com.termux.app.chrome.TrmxGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
@@ -842,12 +842,12 @@ public class TilingDesktopTest {
         assertEquals(2, frames.size());
         TilingDesktopView.PaneFrame focused = null;
         for (TilingDesktopView.PaneFrame f : frames) {
-            if (f.getBackground() instanceof com.termux.app.chrome.TerlGlassWear.SwappingGlass
+            if (f.getBackground() instanceof com.termux.app.chrome.TrmxGlassWear.SwappingGlass
                 && f.underLightNow() > 0f) focused = f;
         }
         assertNotNull(focused);
-        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
-            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TrmxGlassWear.SwappingGlass) focused.getBackground();
         assertEquals("nothing landed yet: the rim stands in", 1f, focused.rimCueNow(), 0f);
         glass.show(new LitGlass());
         assertEquals("a glass that lands lit takes the rim away", 0f, focused.rimCueNow(), 0f);
@@ -898,7 +898,7 @@ public class TilingDesktopTest {
     @Test public void depthToggleSwitchesTheCue() {
         TilingDesktop desktop = start();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        List<com.termux.app.chrome.TrmxGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
@@ -909,8 +909,8 @@ public class TilingDesktopTest {
             if (f.underLightNow() > 0f) focused = f;
         }
         assertNotNull(focused);
-        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
-            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TrmxGlassWear.SwappingGlass) focused.getBackground();
         DepthGlass depth = new DepthGlass();
         glass.show(depth);
         assertEquals("lens zone present: the lamp, no rim", 0f, focused.rimCueNow(), 0f);
@@ -970,7 +970,7 @@ public class TilingDesktopTest {
     @Test public void dragRimFollowsGlassSwaps() {
         TilingDesktop desktop = start();
         TilingDesktopView view = (TilingDesktopView) desktop.view();
-        List<com.termux.app.chrome.TerlGlassWear.SwappingGlass> worn = new ArrayList<>();
+        List<com.termux.app.chrome.TrmxGlassWear.SwappingGlass> worn = new ArrayList<>();
         view.setLook(swappingLook(worn));
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
@@ -981,8 +981,8 @@ public class TilingDesktopTest {
             if (f.underLightNow() > 0f) focused = f;
         }
         assertNotNull(focused);
-        com.termux.app.chrome.TerlGlassWear.SwappingGlass glass =
-            (com.termux.app.chrome.TerlGlassWear.SwappingGlass) focused.getBackground();
+        com.termux.app.chrome.TrmxGlassWear.SwappingGlass glass =
+            (com.termux.app.chrome.TrmxGlassWear.SwappingGlass) focused.getBackground();
         focused.prepareDragBox(0);
         focused.setDragBox(0f, 0f, focused.getWidth(), focused.getHeight() - 20f);
         assertEquals("unlit at the start of the drag: the preview wears the rim", 1f, focused.dragRimCueNow(), 0f);
@@ -3235,7 +3235,7 @@ public class TilingDesktopTest {
     /**
      * Review P2 (terl-integration-5): a drag toward Home that is let go back shows Home on the way
      * but commits nothing, so the Workspace keeps its keyboard; a slide that settles on Home
-     * commits Home, where the launcher puts the keyboard down (TerlKeyboardRest).
+     * commits Home, where the launcher puts the keyboard down (TrmxKeyboardRest).
      */
     @Test public void aDragTowardHomeLetGoBackCommitsNothingAndASettledOneCommitsHome() {
         TilingDesktop desktop = start();
@@ -5335,7 +5335,7 @@ public class TilingDesktopTest {
         desktop.toggleFrontFloat();
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
         service.register(new com.termux.app.glass.GlassEntry(
-            com.termux.app.chrome.TerlGlassWear.paneElement(2), frame(desktop, 2),
+            com.termux.app.chrome.TrmxGlassWear.paneElement(2), frame(desktop, 2),
             com.termux.app.glass.GlassKind.LIVE, com.termux.app.glass.GlassEntry.PRIORITY_FLOAT), null);
         assertTrue("the Float in front holds its area", service.effectAreaPx() > 0L);
         return desktop;

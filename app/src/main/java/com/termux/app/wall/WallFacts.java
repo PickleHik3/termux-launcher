@@ -30,7 +30,7 @@ public interface WallFacts {
     @NonNull default UseAs useAs() { return UseAs.HOME; }
 
     /**
-     * Whether the wall holds Home's pages alone ({@link TerlWall}): under Terl a terminal and the
+     * Whether the wall holds Home's pages alone ({@link TrmxWall}): under Trmx a terminal and the
      * Display are windows of the Workspace stack, never pages of the wall; the Assistant is the AI
      * page ({@link #aiPage}).
      */
@@ -38,7 +38,7 @@ public interface WallFacts {
 
     /**
      * A swipe past the wall's last page ({@code steps} +1: to the right) wants to go on: true when
-     * the host takes it (Terl's Workspaces beside Home go on to Workspace 1); the wall springs back.
+     * the host takes it (Trmx's Workspaces beside Home go on to Workspace 1); the wall springs back.
      */
     default boolean passPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) { return false; }
 
@@ -50,7 +50,7 @@ public interface WallFacts {
     default boolean canPassPastEnd(@NonNull com.termux.app.page.PageKind page, int steps) { return false; }
 
     /**
-     * Under Terl ({@link #homePagesOnly}), whether the AI page is on: the wall then lays out its
+     * Under Trmx ({@link #homePagesOnly}), whether the AI page is on: the wall then lays out its
      * Assistant page left of Home 1 too (ADR 0043).
      */
     default boolean aiPage() { return false; }

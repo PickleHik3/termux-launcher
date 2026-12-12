@@ -293,10 +293,10 @@ public final class KeyboardLayoutFiles {
         File file = overrideFile(home, LauncherKeyboardLayouts.LAYOUT_MAIN);
         // A layout file is the one on screen only when Custom is chosen; else the editor starts
         // from the layout shown.
-        if (file != null && file.isFile() && !TerlKeyboardLayout.ignoresMainFile(context))
+        if (file != null && file.isFile() && !TrmxKeyboardLayout.ignoresMainFile(context))
             return read(file);
-        return bundledSource(context.getResources(), TerlKeyboardLayout.resFor(
-            TerlKeyboardLayout.choice(context), TerlKeyboardLayout.base(context)));
+        return bundledSource(context.getResources(), TrmxKeyboardLayout.resFor(
+            TrmxKeyboardLayout.choice(context), TrmxKeyboardLayout.base(context)));
     }
 
     /**

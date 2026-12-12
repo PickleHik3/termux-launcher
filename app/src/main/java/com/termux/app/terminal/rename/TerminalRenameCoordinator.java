@@ -78,7 +78,7 @@ public final class TerminalRenameCoordinator implements InlineRenameController.H
     }
 
     /**
-     * A rename the caller owns rather than the host: a Terl window named from its Dock mark. The
+     * A rename the caller owns rather than the host: a Trmx window named from its Dock mark. The
      * chip stands just above {@link #anchorInWindow} (below it when there is no room above), starts
      * from {@link #current} and hands the committed name to {@link #named}; nothing of the host's
      * name or anchor is read. The anchor is read again after every layout and when the keyboard

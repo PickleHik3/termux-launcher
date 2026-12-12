@@ -8,7 +8,7 @@ import android.view.KeyEvent;
 import org.junit.Test;
 
 /**
- * Super under Terl (ADR 0042, review of terl-hints-nav): a tap opens the search, a hold shows the
+ * Super under Trmx (ADR 0042, review of terl-hints-nav): a tap opens the search, a hold shows the
  * hint card, its keys fire chords only while the card shows, and Super never stays latched.
  */
 public class SuperKeysTest {
@@ -18,7 +18,7 @@ public class SuperKeysTest {
     private static final int META = KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON;
     private static final int SUPER = KeyEvent.KEYCODE_META_LEFT;
 
-    /** The card as TerlHintCardPresenter answers it, with the hold's delay played by hand. */
+    /** The card as TrmxHintCardPresenter answers it, with the hold's delay played by hand. */
     private static final class FakeCard implements SuperKeys.Card {
         boolean held;
         boolean visible;
@@ -72,7 +72,7 @@ public class SuperKeysTest {
         SuperKeys keys = new SuperKeys();
         FakeCard card = new FakeCard();
         keys.onKey(SUPER, DOWN, 0, META, false, card);
-        // A quick Super+Q, before the card: nothing of Terl's; Q goes on.
+        // A quick Super+Q, before the card: nothing of Trmx's; Q goes on.
         SuperKeys.Step quick = keys.onKey(KeyEvent.KEYCODE_Q, DOWN, 0, META, false, card);
         assertFalse(quick.fire);
         assertFalse(quick.take);

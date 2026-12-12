@@ -22,25 +22,25 @@ public final class PaneRimFold {
     static final int ACCENT_FALLBACK = 0xFF8AB4F8;
 
     public static void run(@NonNull SharedPreferences prefs, boolean freshInstall) {
-        if (prefs.getBoolean(TERMUX_APP.KEY_TERL_WINDOWS_RIM_FOLDED, false)) return;
+        if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_RIM_FOLDED, false)) return;
         SharedPreferences.Editor editor = prefs.edit();
         if (!freshInstall) {
             boolean on;
             try {
-                on = prefs.getBoolean(TERMUX_APP.KEY_TERL_WINDOWS_RIM, TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM);
+                on = prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_RIM, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM);
             } catch (ClassCastException e) {
-                on = TERMUX_APP.DEFAULT_VALUE_TERL_WINDOWS_RIM;
+                on = TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_RIM;
             }
             String stored;
             try {
-                stored = prefs.getString(TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR, null);
+                stored = prefs.getString(TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR, null);
             } catch (ClassCastException e) {
                 stored = null;
             }
             String folded = RimColour.migrate(on, stored, ACCENT_FALLBACK);
             // Nothing stored and the rim on is the default: leave the store as it is.
-            if (stored != null || !on) editor.putString(TERMUX_APP.KEY_TERL_WINDOWS_RIM_COLOUR, folded);
+            if (stored != null || !on) editor.putString(TERMUX_APP.KEY_TRMX_WINDOWS_RIM_COLOUR, folded);
         }
-        editor.putBoolean(TERMUX_APP.KEY_TERL_WINDOWS_RIM_FOLDED, true).commit();
+        editor.putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_RIM_FOLDED, true).commit();
     }
 }

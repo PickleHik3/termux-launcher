@@ -8,7 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A place a carried {@link Payload} can be put down (spec section 4.2): the dock (Terl's deck, or
+ * A place a carried {@link Payload} can be put down (spec section 4.2): the dock (Trmx's deck, or
  * v1's row through an adapter that takes apps only). It replaces {@code DockDrop}.
  *
  * <p>A drag hovers ({@link #hover}) while it moves and ends in

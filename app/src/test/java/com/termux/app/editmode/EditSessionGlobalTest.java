@@ -7,20 +7,20 @@ import static org.junit.Assert.assertTrue;
 import androidx.annotation.NonNull;
 
 import com.termux.app.look.MemoryLookStore;
-import com.termux.app.look.StoredTerlLookStore;
-import com.termux.app.look.TerlLookStore;
-import com.termux.app.look.TerlLooks;
-import com.termux.app.look.TerlProperty;
-import com.termux.app.look.TerlSurface;
+import com.termux.app.look.StoredTrmxLookStore;
+import com.termux.app.look.TrmxLookStore;
+import com.termux.app.look.TrmxLooks;
+import com.termux.app.look.TrmxProperty;
+import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
 /** The Global card's history: a Look pick, Custom, Corners, Tint colour, text size and icon pack. */
 public class EditSessionGlobalTest {
 
-    private static final TerlSurface KEYBOARD = TerlSurface.KEYBOARD;
-    private static final TerlProperty OPACITY = TerlProperty.OPACITY;
-    private static final TerlProperty BLUR = TerlProperty.BLUR;
+    private static final TrmxSurface KEYBOARD = TrmxSurface.KEYBOARD;
+    private static final TrmxProperty OPACITY = TrmxProperty.OPACITY;
+    private static final TrmxProperty BLUR = TrmxProperty.BLUR;
 
     /** The launcher's text size and icon pack, as the activity keeps them; clamped the same way. */
     private static final class FakeLauncher implements EditSession.Launcher {
@@ -44,7 +44,7 @@ public class EditSessionGlobalTest {
         }
     }
 
-    private final TerlLookStore store = new StoredTerlLookStore(new MemoryLookStore());
+    private final TrmxLookStore store = new StoredTrmxLookStore(new MemoryLookStore());
     private final FakeLauncher launcher = new FakeLauncher();
 
     private EditSession begin() {
@@ -64,10 +64,10 @@ public class EditSessionGlobalTest {
         EditSession session = begin();
         String before = store.look();
 
-        TerlLookStore.Pick pick = session.pick(TerlLooks.SOLID, false);
+        TrmxLookStore.Pick pick = session.pick(TrmxLooks.SOLID, false);
 
         assertTrue(pick.applied);
-        assertEquals(TerlLooks.SOLID, store.look());
+        assertEquals(TrmxLooks.SOLID, store.look());
         assertEquals("the Look, and its preset's Depth and Shine", 3, session.changeCount());
         session.undo();
         assertEquals(before, store.look());
@@ -80,7 +80,7 @@ public class EditSessionGlobalTest {
         EditSession session = begin();
         String before = store.look();
 
-        TerlLookStore.Pick pick = session.pick(TerlLooks.SOLID, false);
+        TrmxLookStore.Pick pick = session.pick(TrmxLooks.SOLID, false);
 
         assertFalse(pick.applied);
         assertEquals(1, pick.clears.size());
@@ -92,22 +92,22 @@ public class EditSessionGlobalTest {
 
     @Test
     public void undoAfterAConfirmedPickRestoresTheOldLookAndEveryOwnValueItCleared() {
-        store.pick(TerlLooks.FROSTED, true);
+        store.pick(TrmxLooks.FROSTED, true);
         store.setOwn(KEYBOARD, OPACITY, 33);
-        store.setOwn(TerlSurface.WINDOWS, BLUR, 7);
+        store.setOwn(TrmxSurface.WINDOWS, BLUR, 7);
         EditSession session = begin();
 
-        TerlLookStore.Pick pick = session.pick(TerlLooks.SOLID, true);
+        TrmxLookStore.Pick pick = session.pick(TrmxLooks.SOLID, true);
         assertTrue(pick.applied);
         assertEquals(2, pick.clears.size());
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
-        assertEquals(TerlLooks.SOLID, store.look());
+        assertEquals(TrmxLooks.SOLID, store.look());
 
         session.undo();
 
-        assertEquals(TerlLooks.FROSTED, store.look());
+        assertEquals(TrmxLooks.FROSTED, store.look());
         assertEquals(33, store.value(KEYBOARD, OPACITY));
-        assertEquals(7, store.value(TerlSurface.WINDOWS, BLUR));
+        assertEquals(7, store.value(TrmxSurface.WINDOWS, BLUR));
         assertFalse(session.canUndo());
         assertEquals(0, session.changeCount());
     }
@@ -116,11 +116,11 @@ public class EditSessionGlobalTest {
     public void picksAreAStepEach() {
         String before = store.look();
         EditSession session = begin();
-        session.pick(TerlLooks.SOLID, false);
-        session.pick(TerlLookStore.CUSTOM, false);
+        session.pick(TrmxLooks.SOLID, false);
+        session.pick(TrmxLookStore.CUSTOM, false);
 
         session.undo();
-        assertEquals(TerlLooks.SOLID, store.look());
+        assertEquals(TrmxLooks.SOLID, store.look());
         session.undo();
         assertEquals(before, store.look());
     }
@@ -143,7 +143,7 @@ public class EditSessionGlobalTest {
     public void undoAfterADragThenAPickGoesBackOneAtATime() {
         EditSession session = begin();
         session.set(KEYBOARD, BLUR, 12);
-        session.pick(TerlLooks.SOLID, true);
+        session.pick(TrmxLooks.SOLID, true);
 
         session.undo();
         assertEquals(12, store.value(KEYBOARD, BLUR));
@@ -157,7 +157,7 @@ public class EditSessionGlobalTest {
         String before = store.look();
         store.setOwn(KEYBOARD, OPACITY, 40);
         EditSession session = begin();
-        session.pick(TerlLooks.PRISM, true);
+        session.pick(TrmxLooks.PRISM, true);
 
         session.revert();
 
@@ -165,7 +165,7 @@ public class EditSessionGlobalTest {
         assertEquals(40, store.value(KEYBOARD, OPACITY));
         assertEquals(0, session.changeCount());
         session.undo();
-        assertEquals(TerlLooks.PRISM, store.look());
+        assertEquals(TrmxLooks.PRISM, store.look());
         assertFalse(store.holdsOwn(KEYBOARD, OPACITY));
     }
 
@@ -173,12 +173,12 @@ public class EditSessionGlobalTest {
     public void aLookPickedFromOutsideAfterIsTheOutsidesAndUndoStillGivesOwnValuesBack() {
         store.setOwn(KEYBOARD, OPACITY, 40);
         EditSession session = begin();
-        session.pick(TerlLooks.SOLID, true);
-        store.wear(TerlLooks.CLEAR); // terl.conf
+        session.pick(TrmxLooks.SOLID, true);
+        store.wear(TrmxLooks.CLEAR); // terl.conf
 
         session.undo();
 
-        assertEquals(TerlLooks.CLEAR, store.look());
+        assertEquals(TrmxLooks.CLEAR, store.look());
         assertEquals(40, store.value(KEYBOARD, OPACITY));
         assertEquals(1, session.keptElsewhereCount());
     }
@@ -187,7 +187,7 @@ public class EditSessionGlobalTest {
 
     @Test
     public void aCustomDragIsOneStepAndLeavesTheLookAlone() {
-        store.pick(TerlLookStore.CUSTOM, true);
+        store.pick(TrmxLookStore.CUSTOM, true);
         EditSession session = begin();
         int before = store.customValue(OPACITY);
 
@@ -195,7 +195,7 @@ public class EditSessionGlobalTest {
 
         assertEquals(44, store.customValue(OPACITY));
         assertEquals(44, store.global(OPACITY));
-        assertEquals(TerlLookStore.CUSTOM, store.look());
+        assertEquals(TrmxLookStore.CUSTOM, store.look());
         assertEquals(1, session.changeCount());
         session.undo();
         assertEquals(before, store.customValue(OPACITY));
@@ -205,17 +205,17 @@ public class EditSessionGlobalTest {
     @Test
     public void customKeepsItsValuesWhileOtherLooksAreTried() {
         EditSession session = begin();
-        session.pick(TerlLookStore.CUSTOM, false);
+        session.pick(TrmxLookStore.CUSTOM, false);
         drag(session, EditSession.Setting.custom(BLUR), 25);
-        session.pick(TerlLooks.SOLID, false);
-        session.pick(TerlLookStore.CUSTOM, false);
+        session.pick(TrmxLooks.SOLID, false);
+        session.pick(TrmxLookStore.CUSTOM, false);
         assertEquals(25, store.global(BLUR));
     }
 
     /** #497: Custom's Tint is a drag of its own, one step, and Undo and Revert cover it. */
     @Test
     public void aCustomTintDragIsOneStepAndUndoAndRevertCoverIt() {
-        store.pick(TerlLookStore.CUSTOM, true);
+        store.pick(TrmxLookStore.CUSTOM, true);
         int before = store.customTint();
         EditSession session = begin();
 
@@ -235,13 +235,13 @@ public class EditSessionGlobalTest {
     @Test
     public void customComesBackWholeThroughPicks() {
         EditSession session = begin();
-        session.pick(TerlLookStore.CUSTOM, false);
+        session.pick(TrmxLookStore.CUSTOM, false);
         drag(session, EditSession.Setting.custom(OPACITY), 34);
         drag(session, EditSession.Setting.custom(BLUR), 25);
         drag(session, EditSession.Setting.CUSTOM_TINT, 35);
         int blur = store.customValue(BLUR);
         for (String id : store.lookIds()) session.pick(id, true);
-        session.pick(TerlLookStore.CUSTOM, true);
+        session.pick(TrmxLookStore.CUSTOM, true);
         assertEquals(34, store.global(OPACITY));
         assertEquals(blur, store.global(BLUR));
         assertEquals(35, store.customTint());
@@ -261,11 +261,11 @@ public class EditSessionGlobalTest {
     @Test
     public void aTintIsOneStep() {
         EditSession session = begin();
-        session.setTint(TerlLookStore.TINT_TERTIARY);
-        assertEquals(TerlLookStore.TINT_TERTIARY, store.tint());
+        session.setTint(TrmxLookStore.TINT_TERTIARY);
+        assertEquals(TrmxLookStore.TINT_TERTIARY, store.tint());
         assertEquals(1, session.changeCount());
         session.undo();
-        assertEquals(TerlLookStore.TINT_AUTO, store.tint());
+        assertEquals(TrmxLookStore.TINT_AUTO, store.tint());
     }
 
     /** A Look pick's Depth and Shine are part of its one step: Undo puts them back with the Look. */
@@ -274,7 +274,7 @@ public class EditSessionGlobalTest {
         EditSession session = begin();
         int depth = store.depth();
         int shine = store.shine();
-        session.pick(com.termux.app.look.TerlLooks.PRISM, true);
+        session.pick(com.termux.app.look.TrmxLooks.PRISM, true);
         assertEquals(99, store.depth());
         assertEquals(100, store.shine());
         session.undo();
@@ -341,9 +341,9 @@ public class EditSessionGlobalTest {
         String look = store.look();
         int corners = store.cornerRadiusDp();
         EditSession session = begin();
-        session.pick(TerlLooks.SOLID, true);
+        session.pick(TrmxLooks.SOLID, true);
         drag(session, EditSession.Setting.CORNERS, 4);
-        session.setTint(TerlLookStore.TINT_SECONDARY);
+        session.setTint(TrmxLookStore.TINT_SECONDARY);
         drag(session, EditSession.Setting.TEXT_SIZE, 130);
         session.setIconPack("org.example.pack");
         assertEquals("Solid's Depth and Shine count with it", 7, session.changeCount());
@@ -353,7 +353,7 @@ public class EditSessionGlobalTest {
         assertEquals(look, store.look());
         assertEquals(corners, store.cornerRadiusDp());
         assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.SHINE_DEFAULT, store.shine());
-        assertEquals(TerlLookStore.TINT_AUTO, store.tint());
+        assertEquals(TrmxLookStore.TINT_AUTO, store.tint());
         assertEquals(100, launcher.textSize);
         assertEquals("", launcher.iconPack);
         assertEquals(0, session.changeCount());
@@ -370,25 +370,25 @@ public class EditSessionGlobalTest {
     /** Moving Opacity under a shipped Look makes Custom of that Look and wears it; Undo twice puts the Look back. */
     @Test
     public void movingOpacityUnderAShippedLookWearsCustomFromItsValues() {
-        store.pick(com.termux.app.look.TerlLooks.FROSTED, true);
-        int blur = store.global(com.termux.app.look.TerlProperty.BLUR);
-        int opacity = store.global(com.termux.app.look.TerlProperty.OPACITY);
+        store.pick(com.termux.app.look.TrmxLooks.FROSTED, true);
+        int blur = store.global(com.termux.app.look.TrmxProperty.BLUR);
+        int opacity = store.global(com.termux.app.look.TrmxProperty.OPACITY);
         EditSession session = begin();
-        EditSession.Setting row = EditSession.Setting.custom(com.termux.app.look.TerlProperty.OPACITY);
+        EditSession.Setting row = EditSession.Setting.custom(com.termux.app.look.TrmxProperty.OPACITY);
         // A touch that leaves the number where it is switches nothing.
         session.set(row, opacity);
-        assertEquals(com.termux.app.look.TerlLooks.FROSTED, store.look());
+        assertEquals(com.termux.app.look.TrmxLooks.FROSTED, store.look());
         session.dragStarted(row);
         session.set(row, 30);
         session.set(row, 20);
         session.dragEnded(row);
-        assertEquals(TerlLookStore.CUSTOM, store.look());
-        assertEquals(20, store.global(com.termux.app.look.TerlProperty.OPACITY));
-        assertEquals("Blur is the Look's", blur, store.global(com.termux.app.look.TerlProperty.BLUR));
+        assertEquals(TrmxLookStore.CUSTOM, store.look());
+        assertEquals(20, store.global(com.termux.app.look.TrmxProperty.OPACITY));
+        assertEquals("Blur is the Look's", blur, store.global(com.termux.app.look.TrmxProperty.BLUR));
         session.undo();
         assertEquals("the drag is undone, Custom still as Frosted", opacity,
-            store.global(com.termux.app.look.TerlProperty.OPACITY));
+            store.global(com.termux.app.look.TrmxProperty.OPACITY));
         session.undo();
-        assertEquals(com.termux.app.look.TerlLooks.FROSTED, store.look());
+        assertEquals(com.termux.app.look.TrmxLooks.FROSTED, store.look());
     }
 }

@@ -20,8 +20,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * Bindings are leader-relative (ADR 0042): the same table answers under the Terl key, Ctrl+Alt
- * and a Custom leader, typed as that leader is typed, and the Terl key asks for it directly.
+ * Bindings are leader-relative (ADR 0042): the same table answers under the Trmx key, Ctrl+Alt
+ * and a Custom leader, typed as that leader is typed, and the Trmx key asks for it directly.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -71,7 +71,7 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
-    public void theTerlKeyLeavesHardwareOnCtrlAlt() {
+    public void theTrmxKeyLeavesHardwareOnCtrlAlt() {
         TerminalKeyBindingResolver resolver = under("terl", null);
         assertEquals("pane.float", tool(resolver, KeyEvent.KEYCODE_V, CTRL_ALT));
         assertTrue(resolver.isLeaderStroke(key(KeyEvent.KEYCODE_V, CTRL_ALT)));
@@ -105,14 +105,14 @@ public class TerminalKeyBindingLeaderTest {
 
     @Test
     public void changingTheLeaderKeepsEveryBinding() {
-        TerminalKeyBindingResolver terl = under("terl", null);
-        int count = terl.getBindings().size();
+        TerminalKeyBindingResolver trmx = under("terl", null);
+        int count = trmx.getBindings().size();
         TerminalKeyBindingResolver prefix = under("custom", "ctrl+b");
-        assertEquals(terl.getConflicts(), prefix.getConflicts());
+        assertEquals(trmx.getConflicts(), prefix.getConflicts());
         assertEquals(count, prefix.getBindings().size());
-        for (String stroke : terl.getBindings().keySet()) {
+        for (String stroke : trmx.getBindings().keySet()) {
             String typed = prefix.leader().physicalSequence(stroke);
-            assertEquals(stroke, terl.getBindings().get(stroke).get(0).toolName,
+            assertEquals(stroke, trmx.getBindings().get(stroke).get(0).toolName,
                 prefix.getBindings().get(typed).get(0).toolName);
         }
         assertEquals(count, under("ctrl+alt", null).getBindings().size());
@@ -120,7 +120,7 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
-    public void theTerlKeyFiresTheLeaderBindingUnderAnyLeader() {
+    public void theTrmxKeyFiresTheLeaderBindingUnderAnyLeader() {
         for (String chord : new String[] {null, "ctrl+shift", "ctrl+b"}) {
             TerminalKeyBindingResolver resolver = under(chord == null ? "terl" : "custom", chord);
             TerminalKeyBindingResolver.Step step =
@@ -133,9 +133,9 @@ public class TerminalKeyBindingLeaderTest {
         }
     }
 
-    /** ADR 0042: "Terl takes a leader chord only when it is bound". */
+    /** ADR 0042: "Trmx takes a leader chord only when it is bound". */
     @Test
-    public void anUnboundTerlKeyChordIsNotTerls() {
+    public void anUnboundTrmxKeyChordIsNotTerls() {
         TerminalKeyBindingResolver resolver = under("terl", null);
         assertEquals(TerminalKeyBindingResolver.Step.Kind.NONE,
             resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_F12, 0), SPLITS_ON).kind);
@@ -143,7 +143,7 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
-    public void withTheTerlDesktopOffTheLeaderIsV1sCtrlAlt() {
+    public void withTheTrmxDesktopOffTheLeaderIsV1sCtrlAlt() {
         TerminalKeyBindingResolver.getInstance();
         TerminalKeyBindingResolver.setLeader(Leader.of("custom", "ctrl+b"), false);
         TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
@@ -161,15 +161,15 @@ public class TerminalKeyBindingLeaderTest {
         String unshifted = TerminalKeyBindingResolver.getInstance().leader()
             .physicalSequence("ctrl+alt+left");
         assertEquals("ctrl+shift+left", unshifted);
-        TerminalKeyBindingResolver terl = under("terl", null);
-        String expected = terl.getBindings().get("ctrl+alt+left").get(0).toolName;
+        TerminalKeyBindingResolver trmx = under("terl", null);
+        String expected = trmx.getBindings().get("ctrl+alt+left").get(0).toolName;
         resolver = under("custom", "ctrl+shift");
         assertEquals(expected, resolver.getBindings().get("ctrl+shift+left").get(0).toolName);
         assertTrue(resolver.getConflicts().containsKey("ctrl+shift+left"));
     }
 
     @Test
-    public void aModesLeaderBindingsFollowTheLeaderAndTheTerlKey() {
+    public void aModesLeaderBindingsFollowTheLeaderAndTheTrmxKey() {
         TerminalKeyBindingResolver resolver = install(
             "map --new-mode panes ctrl+alt+g\nmap --mode panes ctrl+alt+z send-text zz\n",
             "ctrl+b");
@@ -185,10 +185,10 @@ public class TerminalKeyBindingLeaderTest {
         assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, typed.kind);
         assertEquals("zz", typed.match.actions.get(0).value);
 
-        TerminalKeyBindingResolver.Step terl =
+        TerminalKeyBindingResolver.Step trmx =
             resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_Z, 0), SPLITS_ON);
-        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, terl.kind);
-        assertEquals("panes", terl.match.mode);
+        assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, trmx.kind);
+        assertEquals("panes", trmx.match.mode);
     }
 
     @Test
@@ -223,11 +223,11 @@ public class TerminalKeyBindingLeaderTest {
     }
 
     @Test
-    public void theTerlKeyContinuesASequenceUnderTheLeader() {
+    public void theTrmxKeyContinuesASequenceUnderTheLeader() {
         TerminalKeyBindingResolver resolver = under("terl", null);
         TerminalKeyBindingResolver.Step first =
             resolver.advanceLeaderKey(key(KeyEvent.KEYCODE_SPACE, 0), SPLITS_ON);
-        // Terl's table owns leader+Space (search, #439), so the old space>p prefix is gone.
+        // Trmx's table owns leader+Space (search, #439), so the old space>p prefix is gone.
         assertEquals(TerminalKeyBindingResolver.Step.Kind.MATCH, first.kind);
         assertEquals("bar.search", first.match.toolName);
     }

@@ -7,7 +7,7 @@ import androidx.annotation.ColorInt;
 import com.termux.app.chrome.OnGlass;
 
 /**
- * The contrast floor of a shell pane's ground. Where Terl forces pale ink on the panes (the
+ * The contrast floor of a shell pane's ground. Where Trmx forces pale ink on the panes (the
  * dark theme, {@code TerminalSurfacePolicy#holdsPaleInk}), the Windows Opacity can leave the ground
  * too light over a bright wallpaper for that ink to read. The ground then darkens, in its own
  * colour, just enough for the palette's foreground to reach the body-text target
@@ -26,7 +26,7 @@ public final class PaneInkFloor {
     /**
      * The alpha (0 to 255) a shell pane's ground wears.
      *
-     * @param paleInkForced whether Terl holds the panes to pale ink
+     * @param paleInkForced whether Trmx holds the panes to pale ink
      * @param lookAlpha the ground's alpha from the Windows Opacity ({@link PaneLook#glassAlpha})
      * @param backdrop the opaque wallpaper under the pane, under the launcher's dim;
      *     {@link Color#TRANSPARENT} while nothing can be read, which leaves {@code lookAlpha}
@@ -36,19 +36,19 @@ public final class PaneInkFloor {
     public static int groundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,
                                   @ColorInt int ground, @ColorInt int foreground) {
         return groundAlpha(paleInkForced, lookAlpha, backdrop, ground, foreground,
-            com.termux.app.look.TerlGlass.FULL_FLOOR);
+            com.termux.app.look.TrmxGlass.FULL_FLOOR);
     }
 
     /**
      * {@link #groundAlpha(boolean, int, int, int, int)} with the floor lifting the ground only
      * {@code floorShare} percent of the way, as the worn Look owns it
-     * ({@link com.termux.app.look.TerlLookStore#floorShare}): 0 leaves {@code lookAlpha}.
+     * ({@link com.termux.app.look.TrmxLookStore#floorShare}): 0 leaves {@code lookAlpha}.
      */
     public static int groundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,
                                   @ColorInt int ground, @ColorInt int foreground, int floorShare) {
         if (floorShare <= 0) return lookAlpha;
         int floored = fullGroundAlpha(paleInkForced, lookAlpha, backdrop, ground, foreground);
-        return com.termux.app.look.TerlGlass.lift(lookAlpha, floored, floorShare);
+        return com.termux.app.look.TrmxGlass.lift(lookAlpha, floored, floorShare);
     }
 
     private static int fullGroundAlpha(boolean paleInkForced, int lookAlpha, @ColorInt int backdrop,

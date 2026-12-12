@@ -14,7 +14,7 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.R;
 
 /**
- * The round clear button in Terl's drawer capsule: a faint wash circle with a cross, standing
+ * The round clear button in Trmx's drawer capsule: a faint wash circle with a cross, standing
  * where the section switch stands while a query shows. A view of its own so it has its
  * own spoken label ("Clear search") and its own click; it draws in the capsule's ink.
  */

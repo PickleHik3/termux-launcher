@@ -114,7 +114,7 @@ public class UnderLightTest {
     }
 
     @Test public void aWindowsGlassKeepsItsLightWhenItIsDressedAgain() {
-        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        TrmxGlassWear.SwappingGlass worn = new TrmxGlassWear.SwappingGlass();
         Bitmap frame = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
         SharedFrameDrawable first = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
             out -> { out[0] = 0; out[1] = 0; });
@@ -135,7 +135,7 @@ public class UnderLightTest {
         assertEquals("a part answers by whether its program runs", plain.refracts(), UnderLight.apply(stack, ACCENT, 1f));
         assertEquals(false, UnderLight.apply(new ColorDrawable(0x40000000), ACCENT, 1f));
         assertEquals(false, UnderLight.apply(null, ACCENT, 1f));
-        TerlGlassWear.SwappingGlass empty = new TerlGlassWear.SwappingGlass();
+        TrmxGlassWear.SwappingGlass empty = new TrmxGlassWear.SwappingGlass();
         assertEquals("nothing worn yet", false, UnderLight.apply(empty, ACCENT, 1f));
     }
 
@@ -146,7 +146,7 @@ public class UnderLightTest {
     }
 
     @Test public void aSwapThatChangesWhetherTheGlassLightsTellsItsOwnerOnce() {
-        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        TrmxGlassWear.SwappingGlass worn = new TrmxGlassWear.SwappingGlass();
         int[] calls = {0};
         UnderLight.watch(worn, () -> calls[0]++);
         worn.setUnderLight(ACCENT, 1f);
@@ -178,7 +178,7 @@ public class UnderLightTest {
         SharedFrameDrawable shared = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
             out -> { out[0] = 0; out[1] = 0; });
         shared.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 8f, 0);
-        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        TrmxGlassWear.SwappingGlass worn = new TrmxGlassWear.SwappingGlass();
         worn.show(shared);
         int[] calls = {0};
         UnderLight.watch(worn, () -> calls[0]++);
@@ -200,7 +200,7 @@ public class UnderLightTest {
         SharedFrameDrawable first = new SharedFrameDrawable(frame, new Rect(0, 0, 10, 10), null,
             out -> { out[0] = 0; out[1] = 0; });
         first.setRefraction(new GlassRefraction.Look(9, 3, 40), 1f, 20f, 0);
-        TerlGlassWear.SwappingGlass worn = new TerlGlassWear.SwappingGlass();
+        TrmxGlassWear.SwappingGlass worn = new TrmxGlassWear.SwappingGlass();
         worn.show(first);
         GlassCorner.apply(new LayerDrawable(new Drawable[] {worn}), 5f);
         assertEquals(5f, first.refractionRadiusPx(), 0f);

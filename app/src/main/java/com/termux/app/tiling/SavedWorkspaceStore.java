@@ -22,7 +22,7 @@ import java.util.Locale;
  * The saved Workspaces on disk (#431): one file each, {@code <name>.json}, in a folder of their own
  * under v1's saved sessions ({@code ~/.termux/workspaces/terl}). v1's sessions are the user's
  * files and stay where they are: v1 lists every {@code .json} in {@code workspaces} itself, so a
- * Terl file beside them would show there as a session it cannot open. Names follow v1's rule: a
+ * Trmx file beside them would show there as a session it cannot open. Names follow v1's rule: a
  * letter or digit first, then letters, digits, spaces, {@code _ - .}, at most
  * {@link #MAX_NAME_CODE_POINTS}.
  *

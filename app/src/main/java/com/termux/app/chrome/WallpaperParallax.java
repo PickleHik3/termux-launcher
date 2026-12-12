@@ -14,7 +14,7 @@ package com.termux.app.chrome;
  * landscape, reduce motion, the switch off — which leaves every surface drawing exactly as it did
  * before the wallpaper could move.</p>
  *
- * <p>Under Terl the stack moves the picture down as well ({@code WallCanvas#stackPanPx}): the
+ * <p>Under Trmx the stack moves the picture down as well ({@code WallCanvas#stackPanPx}): the
  * offset's y is how far below the home view the screen's top edge lies, and a surface at screen y
  * samples the frame at y + that. Every reader takes both, so the glass on a Workspace stays on
  * the picture behind it as the stack slides.</p>
@@ -29,7 +29,7 @@ public final class WallpaperParallax {
         return mOffsetPx;
     }
 
-    /** How far below the home view the screen's top edge lies, in px: Terl's stack pan. */
+    /** How far below the home view the screen's top edge lies, in px: Trmx's stack pan. */
     public float offsetYPx() {
         return mOffsetYPx;
     }

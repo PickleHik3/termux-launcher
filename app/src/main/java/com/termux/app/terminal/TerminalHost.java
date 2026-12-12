@@ -506,14 +506,14 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /**
      * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
-     * not); null when no tiling window shows it. Every Terl window is a hosted float to the pane
+     * not); null when no tiling window shows it. Every Trmx window is a hosted float to the pane
      * controller, so its own float mark says nothing of the pane's.
      */
     @Nullable
     default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
-    /** Terl's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
-    @Nullable default TerlPanes terlPanes() { return null; }
+    /** Trmx's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
+    @Nullable default TrmxPanes trmxPanes() { return null; }
 
     /**
      * A new terminal asked for while Home is in front opens as a Home float on the page in view,

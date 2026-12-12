@@ -7,7 +7,7 @@ import com.termux.app.launcher.widget.HomeFolderDensity;
 
 import org.junit.Test;
 
-/** Terl's dock folder popup lays its apps out as Home's folder popup does. */
+/** Trmx's dock folder popup lays its apps out as Home's folder popup does. */
 public class DockFolderPopupGridTest {
 
     @Test public void twoAppsSitSideBySideInAPopupAsWideAsHomes() {

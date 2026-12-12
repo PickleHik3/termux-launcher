@@ -40,7 +40,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
     @NonNull private final LookGrid mGrid;
     @NonNull private final LookCommand.TerminalBackground mBackground;
     @NonNull private final Runnable mOnChanged;
-    /** Ids another adapter answers for first (Terl's look under Terl): left out of the listing. */
+    /** Ids another adapter answers for first (Trmx's look under Trmx): left out of the listing. */
     @NonNull private final java.util.function.Predicate<String> mShadowed;
 
     LookSettingsAdapter(@NonNull LookGrid grid, @NonNull LookCommand.TerminalBackground background,

@@ -103,7 +103,7 @@ public class TerminalPreferencesFragmentTest {
     }
 
     @Test
-    public void theTerminalEngineRowStaysOnCompatibilityForTerlOff() {
+    public void theTerminalEngineRowStaysOnCompatibilityForTrmxOff() {
         TerminalClipboardPreferencesFragment fragment = launch(TerminalClipboardPreferencesFragment.class);
         assertNotNull(fragment.findPreference("terminal_engine"));
     }

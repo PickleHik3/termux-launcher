@@ -43,7 +43,7 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     boolean frostLays;
     /** v1's frost asked for, at its own radius. */
     int v1FrostCalls;
-    /** The stored frame asked for at a given blur (Terl's), in order. */
+    /** The stored frame asked for at a given blur (Trmx's), in order. */
     final List<Integer> frostBlursDp = new ArrayList<>();
     final List<Intent> startedActivities = new ArrayList<>();
 

@@ -14,7 +14,7 @@
     <string name="dock_item_into_folder">Added to folder</string>
     <!-- An Undo whose icon was moved or changed since: nothing is put back. -->
     <string name="item_undo_moved_since">Can’t undo: it has moved since</string>
-    <!-- A screen reader's actions on an app or folder on Terl's App deck: the moves a drag makes. -->
+    <!-- A screen reader's actions on an app or folder on Trmx's App deck: the moves a drag makes. -->
     <string name="deck_pin_move_left">Move left</string>
     <string name="deck_pin_move_right">Move right</string>
     <string name="deck_pin_move_home">Move to Home</string>

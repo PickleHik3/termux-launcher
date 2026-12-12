@@ -87,7 +87,7 @@ final class ShaderFrontView extends View {
         if (mFollowsPan.getAsBoolean() && hasContent()) invalidate();
     }
 
-    /** Terl's stack pan down in pixels; applied only while the shader follows the pan. */
+    /** Trmx's stack pan down in pixels; applied only while the shader follows the pan. */
     void setPanDownPx(float panPx) {
         if (panPx == mPanDownPx) return;
         mPanDownPx = panPx;

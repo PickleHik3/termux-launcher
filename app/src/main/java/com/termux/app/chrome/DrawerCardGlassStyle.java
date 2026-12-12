@@ -174,12 +174,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     @Override public int paneGlassTintColor() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         int base = mHost.glassBaseColor();
-        // Terl off: the base is the host's own; nothing to mix.
-        if (preferences != null && SheetLook.terlLook(preferences) != null) {
+        // Trmx off: the base is the host's own; nothing to mix.
+        if (preferences != null && SheetLook.trmxLook(preferences) != null) {
             int accent = com.google.android.material.color.MaterialColors.getColor(mContext,
                 androidx.appcompat.R.attr.colorPrimary,
                 androidx.core.content.ContextCompat.getColor(mContext, com.termux.R.color.termux_primary));
-            // Under Terl the base also carries the Tint colour, as the plane's does.
+            // Under Trmx the base also carries the Tint colour, as the plane's does.
             base = sheets().tinted(mContext, GlassLook.of(preferences), base, accent);
         }
         return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), base, opacity());

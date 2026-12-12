@@ -24,23 +24,23 @@ public final class SheetGlass {
      * The floor on a sheet's opacity, in percent: the one place it is set, read by every sheet.
      * PROVISIONAL: the developer picks the real number on pong.
      */
-    public static final int OPACITY_FLOOR_PERCENT = com.termux.app.look.TerlGlass.SHEETS_OPACITY_FLOOR_PERCENT;
+    public static final int OPACITY_FLOOR_PERCENT = com.termux.app.look.TrmxGlass.SHEETS_OPACITY_FLOOR_PERCENT;
 
     private SheetGlass() {}
 
     /**
-     * A Terl sheet's or hint's opacity ({@code lookPercent} the Look's): the sheets' floor
-     * ({@link #OPACITY_FLOOR_PERCENT}, ADR 0031 section 2), as v1's sheets wear it. A Terl sheet
+     * A Trmx sheet's or hint's opacity ({@code lookPercent} the Look's): the sheets' floor
+     * ({@link #OPACITY_FLOOR_PERCENT}, ADR 0031 section 2), as v1's sheets wear it. A Trmx sheet
      * records what is beneath it, windows included, and blurs it (ADR 0021, 0029; the glass
-     * service through {@link TerlGlassWear}), so their text does not read through at that floor.
+     * service through {@link TrmxGlassWear}), so their text does not read through at that floor.
      */
-    public static int terlSheetOpacityPercent(int lookPercent) {
-        return com.termux.app.look.TerlGlass.sheetOpacityPercent(lookPercent);
+    public static int trmxSheetOpacityPercent(int lookPercent) {
+        return com.termux.app.look.TrmxGlass.sheetOpacityPercent(lookPercent);
     }
 
     /**
      * Whether a glass at {@code blurDp} and {@code opacityPercent} samples the wallpaper's blur:
-     * only when it blurs and its tint lets some of it through. An opaque Terl sheet shows none of
+     * only when it blurs and its tint lets some of it through. An opaque Trmx sheet shows none of
      * it, so none is sampled or held (round 5 review P3-1).
      */
     public static boolean samplesBackdrop(int blurDp, int opacityPercent) {
@@ -48,17 +48,17 @@ public final class SheetGlass {
     }
 
     /**
-     * Terl's glass spec for a surface (the activity's {@code terlGlass}): Global's material at the
+     * Trmx's glass spec for a surface (the activity's {@code trmxGlass}): Global's material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
-     * {@link #terlSheetOpacityPercent}), the material rim the Terl look says ({@code TerlGlass.Worn.rim}), cut to its own outline. The grain is the
-     * Blur stop's ({@link com.termux.app.look.TerlBlurStops}): it moves with Blur.
+     * {@link #trmxSheetOpacityPercent}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline. The grain is the
+     * Blur stop's ({@link com.termux.app.look.TrmxBlurStops}): it moves with Blur.
      */
     @NonNull
-    public static GlassStack.Spec terlSpec(@NonNull ElementGlass global, float radiusPx,
+    public static GlassStack.Spec trmxSpec(@NonNull ElementGlass global, float radiusPx,
                                            @Nullable GlassRefraction.Look fancier, int blurDp,
                                            int opacityPercent, boolean rim) {
         return global.spec(radiusPx, fancier).withBlur(blurDp).withTintAlpha(opacityPercent / 100f)
-            .withGrain(com.termux.app.look.TerlBlurStops.grainPercent(blurDp))
+            .withGrain(com.termux.app.look.TrmxBlurStops.grainPercent(blurDp))
             .withRim(rim).withOwnOutline(true);
     }
 

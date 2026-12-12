@@ -3,7 +3,7 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 
 /**
- * Where the palette stands when the Terl control bar's search opens it: in what the bar and the
+ * Where the palette stands when the Trmx control bar's search opens it: in what the bar and the
  * keyboards leave free. Above a bar in a row (and above the keyboard and the extra keys when they
  * stand over it); beside a rail, on the side it does not take. The glass grows up from just above
  * them with its keycap strip under it, no wider than the sheets' measure and centred in the room.
@@ -84,7 +84,7 @@ final class CommandPaletteBarRoom {
     }
 
     /**
-     * The glass's side gap: under Terl ({@code marginPx} not NaN) the drawer's and the palette's
+     * The glass's side gap: under Trmx ({@code marginPx} not NaN) the drawer's and the palette's
      * one {@link com.termux.app.launcher.drawer.SheetSideGap} (Margin, never less than the Dock's
      * air beside the bar at {@code barLeft}..{@code barRight}); else {@code fallbackPx}.
      */

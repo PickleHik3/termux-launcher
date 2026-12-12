@@ -25,7 +25,7 @@ APP_CONTRACTS=(
     com.termux.app.window.LayeredGlassSourceRulesTest
     com.termux.app.place.layout.LayoutSourceRulesTest
     com.termux.app.chrome.OverlayExitStatedTest
-    com.termux.app.chrome.TerlBackOrderSourceTest
+    com.termux.app.chrome.TrmxBackOrderSourceTest
     com.termux.app.look.OneLookSourceTest
     com.termux.app.activities.SettingsDoorSourceTest
     com.termux.app.wall.WallDisplaySeamSourceTest
@@ -36,7 +36,7 @@ APP_CONTRACTS=(
     com.termux.app.settings.ListenerSettingsHaveAReaderTest
     com.termux.app.fragments.settings.MigratedKeysReachTheRegistryTest
     com.termux.app.fragments.settings.SettingsRegistryScreensTest
-    com.termux.app.upgrade.TerlUpgradeFatesTest
+    com.termux.app.upgrade.TrmxUpgradeFatesTest
     com.termux.app.terminal.io.ExtraKeyEligibilityTest
     com.termux.launcherctl.LauncherToolRegistryTest
 )

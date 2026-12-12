@@ -4,7 +4,7 @@ import com.termux.app.dock.DockDropPolicy;
 import com.termux.app.dock.DockReorderPolicy;
 
 /**
- * An app icon carried over Home's App deck under Terl: one carried in from Home or the app drawer,
+ * An app icon carried over Home's App deck under Trmx: one carried in from Home or the app drawer,
  * or one of the deck's own pins lifted off it. It answers where the icons on the page in view
  * stand while the gap is open, which way a rest at either end turns the page, and where in the
  * pin list the icon lands when it is let go. The timing and the parting are v1's dock row's

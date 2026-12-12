@@ -34,13 +34,13 @@ public class FrameGlassPolicyTest {
     }
 
     /**
-     * The developer, 11-28: under Terl v1's Docked frame glass is not drawn at all (the wall's dim
+     * The developer, 11-28: under Trmx v1's Docked frame glass is not drawn at all (the wall's dim
      * is the page's Wallpaper dim, ADR 0031 section 4), keyboard up or down, joined card or not;
-     * nothing stands down on it, so the keyboard keeps its own glass. Round 5's Terl and Docked
+     * nothing stands down on it, so the keyboard keeps its own glass. Round 5's Trmx and Docked
      * gate drew it.
      */
     @Test
-    public void underTerlTheFrameGlassIsNeverDrawnAndTheKeyboardKeepsItsOwn() {
+    public void underTrmxTheFrameGlassIsNeverDrawnAndTheKeyboardKeepsItsOwn() {
         for (boolean joined : new boolean[] {true, false}) {
             assertFalse("joined " + joined, FrameGlassPolicy.glassShows(true, true, joined));
             assertFalse("the keyboard keeps its own glass, joined " + joined,
@@ -49,7 +49,7 @@ public class FrameGlassPolicyTest {
     }
 
     @Test
-    public void withoutTerlTheShapeModelDecides() {
+    public void withoutTrmxTheShapeModelDecides() {
         assertTrue(FrameGlassPolicy.glassShows(true, false, true));
         assertFalse(FrameGlassPolicy.glassShows(true, false, false));
         assertFalse("no pane glass, no frame glass", FrameGlassPolicy.glassShows(false, false, true));
@@ -58,7 +58,7 @@ public class FrameGlassPolicyTest {
     /**
      * The activity goes through the gate with what it measures (review P2-4): both frame-glass
      * calls ask {@code frameGlassShows}, which hands the gate the control bar's presence and the
-     * shape's own card; the sheets' stand-down reads the bar too; the shape's card reads no Terl
+     * shape's own card; the sheets' stand-down reads the bar too; the shape's card reads no Trmx
      * override.
      */
     @Test
@@ -73,10 +73,10 @@ public class FrameGlassPolicyTest {
         assertTrue(gate, gate.contains("FrameGlassPolicy.glassShows(paneGlassActive, mControlBar != null,")
             && gate.contains("hasDockedFrameCard())") && !gate.contains("isFloatingStyle"));
         String card = body(activity, "private boolean hasDockedFrameCard()");
-        assertFalse("the shape's card reads no Terl override: " + card,
+        assertFalse("the shape's card reads no Trmx override: " + card,
             card.contains("mControlBar") || card.contains("FrameGlassPolicy"));
         String standDown = body(activity, "private boolean frameStandsDown()");
-        assertTrue("the stand-down reads the bar too: under Terl nothing stands down: " + standDown,
+        assertTrue("the stand-down reads the bar too: under Trmx nothing stands down: " + standDown,
             standDown.contains("hasDockedFrameCard()") && standDown.contains("mControlBar != null"));
     }
 

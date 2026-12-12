@@ -3,7 +3,7 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 /**
- * A Terl pane's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
+ * A Trmx pane's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
  * with the pane's top edge, or its bottom edge when the bar is set to the bottom; the name or a
  * tab group's tabs on its left, the pane pill on its right; the pill's four buttons and a tab's
  * Close pill float just off the bar, under it (over it when the bar is at the bottom). Pure: the

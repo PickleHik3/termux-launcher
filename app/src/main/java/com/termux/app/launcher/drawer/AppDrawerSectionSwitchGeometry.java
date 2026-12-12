@@ -28,7 +28,7 @@ public final class AppDrawerSectionSwitchGeometry {
     public static final float COMPACT_PADDING_DP = 4f;
 
     /**
-     * Terl's capsule's switch: 44dp tall with the lit segment 3dp inside, 14dp either side of a
+     * Trmx's capsule's switch: 44dp tall with the lit segment 3dp inside, 14dp either side of a
      * label, as the drawer board draws it.
      */
     public static final float CAPSULE_HEIGHT_DP = AppDrawerCapsuleLayout.CONTROL_DP;

@@ -31,10 +31,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The command palette as the Terl control bar's search opens it (Terl decisions 2026-11-28),
+ * The command palette as the Trmx control bar's search opens it (Trmx decisions 2026-11-28),
  * driven through its hosts alone: it opens on its list with All apps first, pairs with the keyboard
- * it raised, wears the glass the Terl host gives it, keeps one height while typing, and its rows
- * run through the Terl host.
+ * it raised, wears the glass the Trmx host gives it, keeps one height while typing, and its rows
+ * run through the Trmx host.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w411dp-h891dp")
@@ -45,23 +45,23 @@ public class CommandPaletteControlBarTest {
     public void theBarsSearchOpensOnItsListWithAllAppsFirst() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
 
         assertTrue(palette.isOpen());
         List<CommandPaletteFilter.Entry> entries = rowEntries(palette);
         CommandPaletteFilter.Entry first = firstEntry(entries);
-        assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, first.toolName);
+        assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, first.toolName);
         assertEquals("Open the drawer", first.shortcutLabel());
         assertEquals("the focus starts on All apps", entries.indexOf(first), (int) focus(palette));
 
-        // Enter on it opens the drawer through the Terl host, and the palette goes.
+        // Enter on it opens the drawer through the Trmx host, and the palette goes.
         assertTrue(palette.handleHardwareKey(KeyEvent.KEYCODE_ENTER,
             new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)));
         assertFalse(palette.isOpen());
-        assertEquals(1, terl.drawers);
+        assertEquals(1, trmx.drawers);
     }
 
     /** Up walks away from the best match on the bottom edge, Down back to it; the ends hold. */
@@ -69,7 +69,7 @@ public class CommandPaletteControlBarTest {
     public void upAndDownWalkTheResultsFromTheBestMatch() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        palette.setTerlHost(new RecordingTerlHost());
+        palette.setTrmxHost(new RecordingTrmxHost());
         palette.toggle();
         // The actions, which this host has more than one of.
         palette.handleSoftKeyboardCodePoint('>', false);
@@ -96,46 +96,46 @@ public class CommandPaletteControlBarTest {
     public void aSecondTapPutsItAwayAndTheKeyboardItRaisedGoesWithIt() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.raises = true;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.raises = true;
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
         assertFalse("it waits a frame for the keyboard it raised", palette.isOpen());
-        terl.raises = false;
+        trmx.raises = false;
         palette.toggle();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertTrue(palette.isOpen());
-        assertEquals(0, terl.lowers);
+        assertEquals(0, trmx.lowers);
 
         palette.toggle();
 
         assertFalse(palette.isOpen());
-        assertEquals(1, terl.lowers);
+        assertEquals(1, trmx.lowers);
         palette.dismissImmediately();
-        assertEquals("lowered once", 1, terl.lowers);
+        assertEquals("lowered once", 1, trmx.lowers);
     }
 
     @Test
     public void aKeyboardAlreadyUpStaysUp() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
         palette.collapse();
 
-        assertEquals(0, terl.lowers);
+        assertEquals(0, trmx.lowers);
     }
 
     @Test
-    public void itWearsTheTerlHostsGlassAndV1sPaletteKeepsTheKeyboards() {
+    public void itWearsTheTrmxHostsGlassAndV1sPaletteKeepsTheKeyboards() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.material = new CommandPaletteTerlHost.Material(0xFF102030, 200, 12, 30f);
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.material = new CommandPaletteTrmxHost.Material(0xFF102030, 200, 12, 30f);
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
         CommandPaletteView view = ReflectionHelpers.getField(palette, "mView");
@@ -146,15 +146,15 @@ public class CommandPaletteControlBarTest {
         assertEquals("v1's Corners are not read from the bar", 0, host.cornersReads);
         palette.dismissImmediately();
 
-        // Off Terl the same host has no material: the palette stands on its own glass.
-        terl.material = null;
+        // Off Trmx the same host has no material: the palette stands on its own glass.
+        trmx.material = null;
         palette.show();
         assertEquals(CommandPaletteView.DEFAULT_GLASS_ALPHA,
             (int) ReflectionHelpers.<Integer>getField(view, "mGlassAlpha"));
     }
 
     /**
-     * Review P2: under Terl the glass is the glass service's panel whatever it is granted; v1's
+     * Review P2: under Trmx the glass is the glass service's panel whatever it is granted; v1's
      * frost (its own radius) is never asked for, and the stored frame stands beneath at Global's
      * blur without putting the panel's surface away.
      */
@@ -166,20 +166,20 @@ public class CommandPaletteControlBarTest {
         ((FrameLayout) host.viewRoot.findViewById(R.id.command_palette_host)).addView(frost, 0);
         host.frostLays = true;
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.material = new CommandPaletteTerlHost.Material(0xFF102030, 200, 12, 30f);
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.material = new CommandPaletteTrmxHost.Material(0xFF102030, 200, 12, 30f);
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
 
-        assertEquals("v1's frost is not the Terl palette's", 0, host.v1FrostCalls);
+        assertEquals("v1's frost is not the Trmx palette's", 0, host.v1FrostCalls);
         assertEquals(java.util.Collections.singletonList(12), host.frostBlursDp);
         assertEquals("the panel's surface stays up over the stored frame", android.view.View.VISIBLE,
             host.viewRoot.findViewById(R.id.command_palette_blur).getVisibility());
         palette.dismissImmediately();
 
-        // v1's palette (no material off Terl) keeps v1's frost.
-        terl.material = null;
+        // v1's palette (no material off Trmx) keeps v1's frost.
+        trmx.material = null;
         palette.show();
         assertEquals(1, host.v1FrostCalls);
     }
@@ -188,13 +188,13 @@ public class CommandPaletteControlBarTest {
     public void itStandsAboveTheBarAndGrowsWithItsResults() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
         FrameLayout paletteHost = host.viewRoot.findViewById(R.id.command_palette_host);
         int[] at = new int[2];
         paletteHost.getLocationOnScreen(at);
         int barTop = at[1] + paletteHost.getHeight() - 300;
-        terl.bar = new Rect(at[0], barTop, at[0] + paletteHost.getWidth(), barTop + 200);
-        palette.setTerlHost(terl);
+        trmx.bar = new Rect(at[0], barTop, at[0] + paletteHost.getWidth(), barTop + 200);
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
 
@@ -210,19 +210,19 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void underTerlTheSpaceBarSwipeOpensTheBarsPaletteAndASecondOnePutsItAway() {
+    public void underTrmxTheSpaceBarSwipeOpensTheBarsPaletteAndASecondOnePutsItAway() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.desktop = true;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.desktop = true;
+        palette.setTrmxHost(trmx);
 
         // The space-bar swipe, the chords and the context menu all come through here
         // (TerminalActionDispatcher's app.command_palette).
         palette.toggle();
 
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
+        assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
 
         palette.toggle();
         assertFalse(palette.isOpen());
@@ -230,12 +230,12 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void underTerlTheDoorsThatTypeOpenThePaletteWithWhatWasTyped() {
+    public void underTrmxTheDoorsThatTypeOpenThePaletteWithWhatWasTyped() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.desktop = true;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.desktop = true;
+        palette.setTrmxHost(trmx);
 
         palette.open("fi");
         assertTrue(palette.isOpen());
@@ -255,11 +255,11 @@ public class CommandPaletteControlBarTest {
     public void aKeyTypedOnTerlsHomeOpensThePaletteWithIt() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.desktop = true;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.desktop = true;
+        palette.setTrmxHost(trmx);
 
-        // Emulator, 094beada9: a printable key on Terl's Home (keyboard not "always on", a v1
+        // Emulator, 094beada9: a printable key on Trmx's Home (keyboard not "always on", a v1
         // setting) went past the palette into the hidden shell.
         assertTrue(CommandPaletteHomeTyping.offer('g', false, true, true, false, false, palette));
         assertTrue(palette.isOpen());
@@ -278,10 +278,10 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void offTerlTypingOnHomeOpensThePaletteOnlyWithItsKeyboardAlwaysOn() {
+    public void offTrmxTypingOnHomeOpensThePaletteOnlyWithItsKeyboardAlwaysOn() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        palette.setTerlHost(new RecordingTerlHost());
+        palette.setTrmxHost(new RecordingTrmxHost());
 
         assertFalse(CommandPaletteHomeTyping.offer('g', false, false, true, false, false, palette));
         assertFalse(palette.isOpen());
@@ -291,15 +291,15 @@ public class CommandPaletteControlBarTest {
     }
 
     @Test
-    public void offTerlTheDoorsOpenTheSamePaletteOnItsOwnGlass() {
+    public void offTrmxTheDoorsOpenTheSamePaletteOnItsOwnGlass() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        palette.setTerlHost(new RecordingTerlHost());
+        palette.setTrmxHost(new RecordingTrmxHost());
 
         palette.toggle();
 
         assertTrue(palette.isOpen());
-        assertEquals(CommandPaletteTerlSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
+        assertEquals(CommandPaletteTrmxSet.TOOL_ALL_APPS, firstEntry(rowEntries(palette)).toolName);
         assertFalse("no bar to stand in: its own glass",
             (Boolean) ReflectionHelpers.getField(palette, "mBarGlass"));
         palette.dismissImmediately();
@@ -309,11 +309,11 @@ public class CommandPaletteControlBarTest {
     public void overTheDisplayTheSpaceBarSwipeOpensTheBarsPaletteAndAnUnmatchedEnterWritesNothing() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.desktop = true;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.desktop = true;
+        palette.setTrmxHost(trmx);
 
-        terl.front = CommandPaletteDoor.Front.DISPLAY;
+        trmx.front = CommandPaletteDoor.Front.DISPLAY;
         // The space-bar swipe's tool, as the in-app keyboard over the Display hands it on.
         palette.toggle();
         assertTrue(palette.isOpen());
@@ -322,7 +322,7 @@ public class CommandPaletteControlBarTest {
         assertEquals("no shell is asked for, so nothing is written behind the Display", 0,
             host.sessionAsks);
 
-        terl.front = CommandPaletteDoor.Front.TERMINAL;
+        trmx.front = CommandPaletteDoor.Front.TERMINAL;
         palette.toggle();
         typeAndEnter(palette, "zqxjvwq");
         assertEquals("over a terminal pane the query goes to its shell", 1, host.sessionAsks);
@@ -338,17 +338,17 @@ public class CommandPaletteControlBarTest {
     public void overATerminalTheTerminalsRowsAreListedAndOverTheDisplayTheyAreNot() {
         FakeCommandPaletteHost host = hostWithViews();
         TerminalCommandPaletteController palette = new TerminalCommandPaletteController(host, () -> "");
-        RecordingTerlHost terl = new RecordingTerlHost();
-        terl.desktop = true;
-        terl.front = CommandPaletteDoor.Front.TERMINAL;
-        palette.setTerlHost(terl);
+        RecordingTrmxHost trmx = new RecordingTrmxHost();
+        trmx.desktop = true;
+        trmx.front = CommandPaletteDoor.Front.TERMINAL;
+        palette.setTrmxHost(trmx);
 
         palette.toggle();
         assertTrue("a terminal pane in front lists the terminal's own actions",
             terminalOnlyRows(palette) > 0);
         palette.dismissImmediately();
 
-        terl.front = CommandPaletteDoor.Front.DISPLAY;
+        trmx.front = CommandPaletteDoor.Front.DISPLAY;
         palette.toggle();
         assertTrue(palette.isOpen());
         assertEquals("nothing over the Display acts on the hidden terminal", 0,
@@ -386,7 +386,7 @@ public class CommandPaletteControlBarTest {
         throw new AssertionError("no rows");
     }
 
-    private static final class RecordingTerlHost implements CommandPaletteTerlHost {
+    private static final class RecordingTrmxHost implements CommandPaletteTrmxHost {
         boolean desktop;
         CommandPaletteDoor.Front front = CommandPaletteDoor.Front.OTHER;
         boolean raises;
