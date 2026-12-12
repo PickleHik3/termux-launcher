@@ -10,6 +10,9 @@ Seen items are **deleted**, never ticked; the commit or a bug is the record. Bef
 cut the developer works this list or accepts what is left (recorded as in
 `docs/agents/releasing.md`, "Cutting a stable release").
 
+## Agents inside a proot-distro guest (2026-12-12, feat/upstream-refresh)
+- 2026-12-12 · feat/upstream-refresh · In a proot-distro guest run one of Gemini CLI, Cursor, Cline, Copilot CLI, Droid or Kiro. The window chip shows the agent's dot at all (the guest program is recognised by name), Working during a turn, Needs you on an approval prompt, Idle at rest. The rules for these six were written from herdr's manifests, not from the agents' real screens, so a wrong reading here is a rule to correct, not a surprise.
+
 ## Frame timing (2026-12-06)
 - 2026-12-06 · fix/settle-frame-cost (the window's IME flags written only when they differ; nested trace sections under Accessory.geometry.*, Place.toolbar, Bar.refresh and Keyboard.suppressSystemIme) · A staging build on pong, `terl.desktop` on, the same Workspaces as ~/reports/pong-interactions-2026-12-06. Re-run `capture.sh` and `capture-accessory.sh` there, then `analyze.py`, and compare against staging b365de812: `Settle.arrangement` (15–20 ms), `Keyboard.showInternal` (26–29 ms) and the first-Back traversal (about 30 ms). Passes when none is worse, the new sections (`Geometry.*`, `Toolbar.*`, `Bar.hidden.*`, `Bar.lazyClock`, `Keyboard.measure`, `Keyboard.suppress.*`) show where the untraced time goes, and the keyboard still keeps the phone's keyboard away in a terminal and hands it to a Home widget's text field. Not measured: the saving is reasoned from the code · pong, Perfetto.
 

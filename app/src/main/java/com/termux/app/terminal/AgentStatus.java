@@ -36,6 +36,12 @@ public final class AgentStatus {
     public static final String AGENT_QWEN = "qwen";
     public static final String AGENT_GROK = "grok";
     public static final String AGENT_HERMES = "hermes";
+    public static final String AGENT_GEMINI = "gemini";
+    public static final String AGENT_CURSOR = "cursor-agent";
+    public static final String AGENT_CLINE = "cline";
+    public static final String AGENT_COPILOT = "copilot";
+    public static final String AGENT_DROID = "droid";
+    public static final String AGENT_KIRO = "kiro";
 
     /**
      * The agent binaries whose panes carry a status. One with neither title rules
@@ -44,7 +50,8 @@ public final class AgentStatus {
      */
     private static final String[] KNOWN_AGENTS = {
         AGENT_CLAUDE, AGENT_CODEX, AGENT_OPENCODE, AGENT_PI, AGENT_AMP, AGENT_QWEN, AGENT_GROK,
-        AGENT_HERMES, "gemini", "aider", "cursor-agent", "copilot", "aichat", "crush", "vibe",
+        AGENT_HERMES, AGENT_GEMINI, AGENT_CURSOR, AGENT_CLINE, AGENT_COPILOT, AGENT_DROID,
+        AGENT_KIRO, "aider", "aichat", "crush", "vibe",
     };
 
     /**
@@ -95,8 +102,7 @@ public final class AgentStatus {
 
     /** Whether {@code agent} has screen rules of its own, rather than only the CPU fallback. */
     public static boolean hasScreenRules(@Nullable String agent) {
-        return AGENT_CLAUDE.equals(agent) || AGENT_CODEX.equals(agent)
-            || AGENT_PI.equals(agent) || AGENT_OPENCODE.equals(agent);
+        return AgentScreenRules.hasRules(agent);
     }
 
     /**
@@ -150,6 +156,9 @@ public final class AgentStatus {
         if (value.isEmpty()) return null;
         // The npm package name, which is what an npx-launched Claude Code shows as its script.
         if (value.equals("claude-code")) return AGENT_CLAUDE;
+        // Other names the same agents are installed under.
+        if (value.equals("kiro-cli")) return AGENT_KIRO;
+        if (value.equals("github-copilot")) return AGENT_COPILOT;
         for (String known : KNOWN_AGENTS) {
             if (value.equals(known)) return known;
         }

@@ -343,7 +343,7 @@ for the client to handle.
 ## MNN-LLM Backend
 
 MNN models are installed as a directory containing `config.json` and referenced sidecar files
-(current bundled MNN version 3.6.1). The load path must point to `config.json`. MNN has no
+(current bundled MNN version 3.6.2). The load path must point to `config.json`. MNN has no
 image or audio input path.
 
 On-device AI validates these sidecars before loading:

@@ -48,6 +48,7 @@ Send these and they work. Details and limits are in
 | OSC 133 A/C/D | Prompt marks; the window chip shows whether the foreground is a command or an idle prompt |
 | OSC 7 `file:///path` | New panes opened from this one start in that folder |
 | OSC 9;4;state;pct | Progress ring on the window chip (ConEmu style) |
+| OSC 9;9;path | The working directory, as OSC 7 reports it (ConEmu style). The other numbered ConEmu reports, 9;1 to 9;12, are ignored |
 | OSC 9 / OSC 777 / OSC 99 | Notifications. 9 and 777 are one-line in-app notices; 99 is kitty's, in the phone's shade: title, body, urgency, chunked, buttons that report back by number, tap returns to the pane |
 | OSC 22 | Pointer shape for a hardware mouse |
 | Private mode 2026 | Synchronized output: hold redraws, paint once |

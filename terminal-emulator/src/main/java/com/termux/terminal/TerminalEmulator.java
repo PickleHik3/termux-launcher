@@ -1257,6 +1257,29 @@ public final class TerminalEmulator {
     }
 
     /**
+     * Take the directory from an OSC 9;9 report: a plain path, which some shells put in double
+     * quotes. Only an absolute path is a place a pane can open in.
+     */
+    private void setReportedWorkingDirectoryFromPath(String path) {
+        if (path.length() > 1 && path.charAt(0) == '"' && path.charAt(path.length() - 1) == '"')
+            path = path.substring(1, path.length() - 1);
+        if (path.startsWith("/")) mReportedWorkingDirectory = path;
+    }
+
+    /** Whether an OSC 9 payload opens with one of ConEmu's report numbers, 1 to 12. */
+    static boolean isConEmuReport(String parameter) {
+        int end = parameter.indexOf(';');
+        String number = end < 0 ? parameter : parameter.substring(0, end);
+        if (number.isEmpty() || number.length() > 2) return false;
+        for (int i = 0; i < number.length(); i++) {
+            char c = number.charAt(i);
+            if (c < '0' || c > '9') return false;
+        }
+        if (number.charAt(0) == '0') return false;
+        return Integer.parseInt(number) <= 12;
+    }
+
+    /**
      * Percent-decode a URI path into a file path. Unlike URLDecoder this leaves "+" alone, which in
      * a path is a plus sign and not a space, and it rejects a malformed escape rather than guessing.
      */
@@ -4850,8 +4873,14 @@ public final class TerminalEmulator {
                 // ConEmu-style shell reports: the progress report (9;4;…), and otherwise the
                 // iTerm2 notification (9;message) — agents ring it when a turn ends or an approval
                 // is needed, and it is what lets a window say so without a bell.
+                // ConEmu's other numbered reports (9;1 to 9;12) are not messages: 9;9 names the
+                // working directory, as OSC 7 does, and the rest mean nothing here.
                 if (textParameter.startsWith("4;") || textParameter.equals("4")) {
                     doOscProgress(textParameter);
+                } else if (textParameter.startsWith("9;")) {
+                    setReportedWorkingDirectoryFromPath(textParameter.substring(2));
+                } else if (isConEmuReport(textParameter)) {
+                    Logger.logWarn(mClient, LOG_TAG, "Ignoring a ConEmu OSC 9 report");
                 } else if (!textParameter.isEmpty()) {
                     mSession.onNotification(null, textParameter);
                 }

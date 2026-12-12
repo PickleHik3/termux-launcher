@@ -557,7 +557,108 @@ final class KittyGraphicsProtocol {
         return path.startsWith(prefix);
     }
 
+    /** The actions a feature query may name, which are all of them. */
+    private static final String QUERYABLE_ACTIONS = "tTqfpdac";
+    /** The delete forms this terminal runs, in lower case; the upper-case forms free as well. */
+    private static final String DELETE_FORMS = "aincfpqxyz";
+
+    /**
+     * A feature query: {@code a=q} with {@code e=} naming an action. The other keys are read as
+     * that action reads them, and the answer repeats each one this terminal honours there, after
+     * {@code e} itself. A client learns from it what it would otherwise guess from the terminal's
+     * name: {@code e=T,U=1} asks whether pictures can be placed through placeholder cells.
+     *
+     * <p>Nothing is transmitted or changed, so a chunked upload in flight carries on. An action
+     * this terminal does not know, or a value that is not one character, is answered with a bare
+     * OK, which is also what a terminal without feature queries says.
+     */
+    private void handleFeatureQuery(Command command) {
+        if (command.quiet >= 1 || command.imageId == 0) return;
+        StringBuilder response = new StringBuilder("\033_Gi=")
+            .append(Long.toUnsignedString(command.imageId));
+        // Read here, not through Command.character: that throws on a value that is not one
+        // character, and nothing between this call and the terminal's output loop would catch it.
+        String named = command.values.get('e');
+        char action = named != null && named.length() == 1 ? named.charAt(0) : 0;
+        if (action != 0 && QUERYABLE_ACTIONS.indexOf(action) >= 0) {
+            response.append(",e=").append(action);
+            appendSupportedKeys(response, command, action);
+        }
+        output.write(response.append(";OK\033\\").toString());
+    }
+
+    private static void appendSupportedKeys(StringBuilder out, Command command, char action) {
+        switch (action) {
+            case 't': case 'T': case 'q': case 'f':
+                if (command.values.containsKey('t') && isSupportedMedium(command.medium))
+                    out.append(",t=").append(command.medium);
+                if (command.compression == 'z') out.append(",o=z");
+                if (command.values.containsKey('f')
+                    && (command.format == 24 || command.format == 32 || command.format == 100))
+                    out.append(",f=").append(command.format);
+                echoNonZero(out, command, "svSO");
+                if (action == 'f') {
+                    // x, y place the frame's rectangle; c and r name the frame it starts from and
+                    // the one it edits; z is the gap, X=1 replaces, Y is the background colour.
+                    echoNonZero(out, command, "xycrzY");
+                    echoOne(out, command, 'X');
+                }
+                if (action != 'T') break;
+                // A display transmission also takes everything a placement does.
+            case 'p':
+                echoNonZero(out, command, "pxywhXYcrz");
+                echoOne(out, command, 'C');
+                echoOne(out, command, 'U');
+                break;
+            case 'd':
+                if (command.values.containsKey('d')
+                    && DELETE_FORMS.indexOf(Character.toLowerCase(command.deleteMode)) >= 0)
+                    out.append(",d=").append(command.deleteMode);
+                echoNonZero(out, command, "pxyz");
+                break;
+            case 'a': {
+                int state = command.width;
+                if (state >= 1 && state <= 3) out.append(",s=").append(state);
+                echoNonZero(out, command, "vrcz");
+                break;
+            }
+            case 'c':
+                echoNonZero(out, command, "rcxywhXY");
+                echoOne(out, command, 'C');
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Repeat each of {@code keys} the query set to something other than zero, as it was sent. */
+    private static void echoNonZero(StringBuilder out, Command command, String keys) {
+        for (int i = 0; i < keys.length(); i++) {
+            char key = keys.charAt(i);
+            String value = command.values.get(key);
+            if (value == null || isZero(value)) continue;
+            out.append(',').append(key).append('=').append(value);
+        }
+    }
+
+    /** Repeat {@code key} when the query set it to 1, the only value such a switch has. */
+    private static void echoOne(StringBuilder out, Command command, char key) {
+        if ("1".equals(command.values.get(key))) out.append(',').append(key).append("=1");
+    }
+
+    private static boolean isZero(String value) {
+        try {
+            return Long.parseLong(value) == 0;
+        } catch (NumberFormatException e) {
+            return true;
+        }
+    }
+
     private void handleQuery(Command command, String payload) {
+        if (command.values.containsKey('e')) {
+            handleFeatureQuery(command);
+            return;
+        }
         if (!isSupportedMedium(command.medium)) {
             reply(command, "ENOSYS:unsupported transmission medium", true, true);
             return;

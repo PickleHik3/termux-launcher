@@ -100,6 +100,9 @@ public final class AgentTitleRules {
         rules.add(regex(AgentStatus.AGENT_HERMES, AgentStatus.State.IDLE,
             "^\\u2713[\\uFE0E\\uFE0F]?(?:\\s|$)"));
 
+        rules.add(regex(AgentStatus.AGENT_KIRO, AgentStatus.State.WORKING,
+            "(?i)^[\\u25D0\\u25D3\\u25D1\\u25D2/|\\\\-]\\s+kiro:"));
+
         return Collections.unmodifiableList(rules);
     }
 

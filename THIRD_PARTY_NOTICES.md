@@ -32,14 +32,17 @@ and in the source files' own headers. The same texts are in the app's
   (its pixiedust mode) to a CPU particle model; the graphics animation handling in
   `terminal-emulator/.../KittyImageStore.java` also follows kitty's `graphics.c`. These are
   adaptations shipped inside the APK, separate from the external `kitten` tool below. The cursor
-  trail files were ported from, and last checked against, kitty `master` at commit
+  trail files were ported from kitty `master` at commit
   `ce459fb1a44b72a2e40a223b74c7aa078d7df5f1` (`kitty/cursor_trail.c`, `kitty/shaders/trail.slang`
-  and `kitty/shaders/custom/cursor-trail-*`); the Java files document local changes.
+  and `kitty/shaders/custom/cursor-trail-*`), and `KittyCursorTrail.java` was last checked against
+  `kitty/cursor_trail.c` at `226b6156ed73479ea1eee03b1416101138062515`; the Java files document local changes.
 - **[herdr](https://github.com/herdrdev/herdr)** — Apache-2.0 — herdr contributors.
   `AgentTitleRules.java` and `AgentScreenRules.java` adapt the agent-detection manifests recorded
-  on 2026-09-11 into ordered Java rules. The original work is credited here separately from the
-  independently written herdr colour template. The exact manifest revision was not recorded;
-  the upstream v0.9.0 distribution carries Apache-2.0.
+  on 2026-09-11 into ordered Java rules, refreshed on 2026-12-12 from
+  `distribution/agent-detection/` at commit `fc0f99a5c54e40e60270c4f91c20ebaef03bb924`. The
+  original work is credited here separately from the independently written herdr colour template.
+  The first snapshot's exact revision was not recorded; the upstream v0.9.0 distribution carries
+  Apache-2.0.
 - **[Google AI Edge LiteRT samples](https://github.com/google-ai-edge/litert-samples)** —
   Apache-2.0 — Copyright 2026 Google LLC; Copyright 2026 The Google AI Edge Authors.
   `TaiG2p.java`, `TaiTtsChunker.java`, and `ParakeetTdtDecoder.java` adapt the samples'
@@ -176,7 +179,7 @@ The Android application also uses these independently maintained libraries:
 - Apache Commons IO — Apache-2.0
 - Google Guava — Apache-2.0
 - Google Gson — Apache-2.0 — through LiteRT-LM
-- Google LiteRT 1.4.2 and LiteRT-LM 0.19.0 — Apache-2.0
+- Google LiteRT 2.3.2 and LiteRT-LM 0.19.0 — Apache-2.0
 - Kotlin standard library, kotlin-reflect and kotlinx.coroutines — Apache-2.0 — through LiteRT-LM
   and AndroidX
 - HiddenApiBypass — Apache-2.0
