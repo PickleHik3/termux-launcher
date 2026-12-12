@@ -16600,7 +16600,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 () -> mControlBar != null ? mControlBar.frontLayoutKind()
                     : com.termux.app.controlbar.dock.DockLayoutKind.HOME,
                 () -> mControlBar != null && mControlBar.typing(),
-                this::onSystemImeRequested,
                 this::shouldAcceptSystemImeLayout,
                 () -> mControlBar != null && mControlBar.form().isRail(),
                 () -> mPreferences != null && mPreferences.isTerlExtraKeysRowShown(),
@@ -38166,8 +38165,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @NonNull @Override public com.termux.app.tiling.TilingStack stack() { return mDesktop.snapshot(); }
-        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place) {
-            return mDesktop.moveWindow(windowId, place);
+        @Override public boolean moveWindow(long windowId, @NonNull com.termux.app.tiling.Place place, boolean whole) {
+            return whole ? mDesktop.moveBay(windowId, place) : mDesktop.moveWindow(windowId, place);
         }
         @Override public boolean joinTab(long windowId, long targetId) { return mDesktop.joinTab(windowId, targetId); }
         @Override public boolean focusWindow(long windowId) { return mDesktop.focusWindow(windowId); }
@@ -44034,8 +44033,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             close.run();
             return;
         }
-        String title = session.getTitle();
-        confirmCloseRunning(title == null || title.isEmpty()
+        String title = com.termux.app.statusbar.WindowControlRouter.closeAskName(glyphProcessFor(info),
+            session.getTitle());
+        confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)
             : getString(R.string.session_browser_close_title, title), close);
     }

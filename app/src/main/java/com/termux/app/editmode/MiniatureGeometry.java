@@ -206,13 +206,14 @@ public final class MiniatureGeometry {
          * for none): with the keyboard up, a card that can stand whole above it does, rising past
          * the sheet's top, so its other rows and its last action are not left out of sight (the
          * Dock's New text card, pong 2026-12-11), never under the edit bar. A card too tall to stand
-         * whole there scrolls as before.
+         * whole there takes all the room under the bar and scrolls, so the field typed into stays in
+         * sight (the Layout table's search, pong 2026-12-12).
          */
         public int cardTop(@NonNull Room room, int imePx, int wholePx) {
             int bottom = cardBottom(room, imePx);
             int least = room.dp(MIN_CARD_DP);
             int underBar = barTop + room.barHeight + room.dp(GAP_DP);
-            if (imePx > 0 && wholePx > least && wholePx <= bottom - underBar) least = wholePx;
+            if (imePx > 0 && wholePx > least) least = Math.max(least, Math.min(wholePx, bottom - underBar));
             return bottom - sheetTop >= least ? sheetTop : Math.max(room.topInset, bottom - least);
         }
 

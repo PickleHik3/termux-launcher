@@ -92,6 +92,15 @@ final class StackOverviewView extends FrameLayout {
         void onDrop(long windowId, int row, long onCard);
         /** What a drop there would do, for the mark under the finger. */
         @NonNull OverviewDropPolicy.StackDrop judge(long windowId, int row, long onCard);
+        /**
+         * The whole window holding pane {@code pane} (taken by its title bar) let go over row
+         * {@code row} (-1 for none); TalkBack's "Move to" on a window's card asks the same.
+         */
+        default void onDropWindow(long pane, int row) {}
+        /** What dropping the whole window holding {@code pane} on row {@code row} would do. */
+        @NonNull default OverviewDropPolicy.StackDrop judgeWindow(long pane, int row) {
+            return OverviewDropPolicy.StackDrop.NOTHING;
+        }
         /** A Linux app's own icon by its app id; null draws its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
         /** Window {@code windowId}'s picture from the store; null shows its schematic card. */
@@ -142,9 +151,11 @@ final class StackOverviewView extends FrameLayout {
     @NonNull private int[] mSizes = new int[0];
     @NonNull private final int[] mStepped = new int[2];
 
-    // The held card.
+    // The held card: the view the finger holds, the card it dims, and whether it carries a whole window.
     @Nullable private View mHeld;
+    @Nullable private View mHeldItem;
     private long mHeldId = TilingStack.NO_WINDOW;
+    private boolean mHeldWhole;
     @Nullable private View mGhost;
     private float mGrabX;
     private float mGrabY;
@@ -155,6 +166,9 @@ final class StackOverviewView extends FrameLayout {
     // A touch on a card before its hold: where it went down, and the hold waiting for it.
     @Nullable private View mPressed;
     private long mPressedId = TilingStack.NO_WINDOW;
+    private boolean mPressedWhole;
+    /** The pane the last touch on a window's split went down on: its tap focuses that pane. */
+    private long mTapPane = TilingStack.NO_WINDOW;
     private float mDownX;
     private float mDownY;
     private final int mTouchSlop;
@@ -790,18 +804,22 @@ final class StackOverviewView extends FrameLayout {
             item.setFocusable(true);
             item.setContentDescription(context.getString(R.string.overview_stack_card, name, rowLabel));
             item.setOnClickListener(v -> mListener.onCard(card.windowId));
-            // The hold is the touch's own (no long-click), so TalkBack never starts a drag.
-            item.setTag(card.windowId);
-            item.setOnTouchListener(this::onCardTouch);
-            // TalkBack cannot drag: each other place that takes windows is an action of its own.
+            if (card.bay == null) {
+                // The hold is the touch's own (no long-click), so TalkBack never starts a drag.
+                item.setTag(card.windowId);
+                item.setOnTouchListener(this::onCardTouch);
+            }
+            // TalkBack cannot drag: each other place that takes windows is an action of its own. A
+            // window's card moves the whole window, and only to a Workspace.
             for (int r = 0; r < model.rows().size(); r++) {
                 StackOverviewModel.Row to = model.rows().get(r);
-                if (to == row || !to.takesWindows) continue;
+                if (to == row || !to.takesWindows || (card.bay != null && to.place.isHome())) continue;
                 final int target = r;
                 ViewCompat.addAccessibilityAction(item,
                     context.getString(R.string.overview_stack_move_to, rowLabel(context, to)),
                     (AccessibilityViewCommand) (v, arguments) -> {
-                        mListener.onDrop(card.windowId, target, TilingStack.NO_WINDOW);
+                        if (card.bay != null) mListener.onDropWindow(card.windowId, target);
+                        else mListener.onDrop(card.windowId, target, TilingStack.NO_WINDOW);
                         return true;
                     });
             }
@@ -812,13 +830,28 @@ final class StackOverviewView extends FrameLayout {
         Drawable own = card.appId != null && card.kind == WindowKind.LINUX_APP
             ? mListener.appIcon(card.appId) : null;
         tile.bind(card.kind, own, name, card.facts, card.front);
-        if (card.panes.length > 1) {
-            // A window of several panes shows its split, not one pane's picture.
-            tile.setSplit(card.facts);
+        if (card.bay != null) {
+            // A window: a title bar to take the whole window by, over its panes as its split stands
+            // (each pane taken on its own), or its one pane's picture.
+            View bar = tile.setTitleBar(name);
+            if (card.bay.ids.length > 1) {
+                tile.setShape(card.bay, card.windowId);
+            } else {
+                tile.setPicture(mListener.picture(card.windowId));
+                tile.setMarkShown(false);
+            }
+            if (into != null) {
+                bar.setTag(new WholeWindow(card.windowId));
+                bar.setOnTouchListener(this::onCardTouch);
+                bar.setOnClickListener(v -> mListener.onCard(card.windowId));
+                tile.setTag(card.windowId);
+                tile.setOnTouchListener(this::onCardTouch);
+                tile.setOnClickListener(v -> mListener.onCard(
+                    mTapPane != TilingStack.NO_WINDOW ? mTapPane : card.windowId));
+            }
         } else {
             tile.setPicture(mListener.picture(card.windowId));
-            // A window's own card is the window: no mark of its place in the layout.
-            tile.setMarkShown(card.bay == null);
+            tile.setMarkShown(true);
         }
         item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             res(R.dimen.overview_stack_picture_height)));
@@ -1052,32 +1085,75 @@ final class StackOverviewView extends FrameLayout {
     // ---- the held card ---------------------------------------------------------------------------
 
     /** A hold on a card: it lifts, and a copy follows the finger until it lets go. */
-    private boolean beginDrag(@NonNull View card, long windowId) {
+    private boolean beginDrag(@NonNull View touched, long windowId, boolean whole) {
         StackOverviewModel model = mModel;
         StackOverviewModel.Card held = model == null ? null : model.card(windowId);
         if (held == null || mHeld != null) return false;
         int row = model.rowOf(windowId);
-        mHeld = card;
+        View card = itemOf(touched);
+        mHeld = touched;
+        mHeldItem = card;
         mHeldId = windowId;
+        mHeldWhole = whole;
         // Neither the rows' scrollers nor the column's may take the stream back from it now.
-        if (card.getParent() != null) card.getParent().requestDisallowInterceptTouchEvent(true);
-        card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (touched.getParent() != null) touched.getParent().requestDisallowInterceptTouchEvent(true);
+        touched.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         card.setAlpha(0.35f);
-        // The copy stands in this screen, over every row, at the card's place and size.
-        View ghost = buildCard(model, model.rows().get(row), "", held, null);
-        ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        addView(ghost, new LayoutParams(card.getWidth(), card.getHeight(), Gravity.TOP | Gravity.START));
-        card.getLocationOnScreen(mAt);
-        int cardX = mAt[0];
-        int cardY = mAt[1];
         getLocationOnScreen(mAt);
-        ghost.setTranslationX(cardX - mAt[0]);
-        ghost.setTranslationY(cardY - mAt[1]);
+        int hereX = mAt[0];
+        int hereY = mAt[1];
+        View ghost;
+        if (!whole && touched instanceof WindowCard && ((WindowCard) touched).showsSplit()) {
+            // One pane of a window's split: a small card of that pane, centred under the finger.
+            WindowCard pane = new WindowCard(getContext(), mLook.onSurface, mLook.accent, false);
+            pane.bind(held.kind, null, null, null, true);
+            pane.setMarkShown(false);
+            pane.setPicture(mListener.picture(windowId));
+            int w = Math.round(touched.getWidth() * PANE_GHOST_SCALE);
+            int h = Math.round(touched.getHeight() * PANE_GHOST_SCALE);
+            addView(pane, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
+            mGrabX = w / 2f;
+            mGrabY = h / 2f;
+            pane.setTranslationX(mDownX - hereX - mGrabX);
+            pane.setTranslationY(mDownY - hereY - mGrabY);
+            ghost = pane;
+        } else {
+            // The copy stands in this screen, over every row, at the card's place and size.
+            ghost = buildCard(model, model.rows().get(row), "", held, null);
+            addView(ghost, new LayoutParams(card.getWidth(), card.getHeight(), Gravity.TOP | Gravity.START));
+            card.getLocationOnScreen(mAt);
+            ghost.setTranslationX(mAt[0] - hereX);
+            ghost.setTranslationY(mAt[1] - hereY);
+            mGrabX = -1f;
+        }
+        ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         ghost.setScaleX(1.06f);
         ghost.setScaleY(1.06f);
         mGhost = ghost;
-        mGrabX = -1f;
         return true;
+    }
+
+    /** A pane's lifted copy, against its window's card. */
+    private static final float PANE_GHOST_SCALE = 0.6f;
+
+    /** What a window's title bar carries: the whole window holding this pane. */
+    private static final class WholeWindow {
+        final long pane;
+
+        WholeWindow(long pane) {
+            this.pane = pane;
+        }
+    }
+
+    /** The card (as a row holds it) that {@code view} is part of; the view itself when none is. */
+    @NonNull
+    private View itemOf(@NonNull View view) {
+        View at = view;
+        while (at != null) {
+            for (RowViews views : mRows) if (views.cards.contains(at)) return at;
+            at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        }
+        return view;
     }
 
     private boolean onCardTouch(@NonNull View v, @NonNull MotionEvent ev) {
@@ -1090,10 +1166,20 @@ final class StackOverviewView extends FrameLayout {
                 case MotionEvent.ACTION_DOWN:
                     removeCallbacks(mHold);
                     mPressed = v;
-                    mPressedId = v.getTag() instanceof Long ? (Long) v.getTag() : TilingStack.NO_WINDOW;
+                    Object tag = v.getTag();
+                    mPressedWhole = tag instanceof WholeWindow;
+                    if (mPressedWhole) {
+                        mPressedId = ((WholeWindow) tag).pane;
+                    } else if (v instanceof WindowCard && ((WindowCard) v).showsSplit()) {
+                        // A pane of the window's split: the one under the finger (none past three panes).
+                        mPressedId = ((WindowCard) v).paneAt(x, y);
+                    } else {
+                        mPressedId = tag instanceof Long ? (Long) tag : TilingStack.NO_WINDOW;
+                    }
+                    mTapPane = mPressedWhole ? TilingStack.NO_WINDOW : mPressedId;
                     mDownX = x;
                     mDownY = y;
-                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                    if (mPressedId != TilingStack.NO_WINDOW) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                     break;
                 case MotionEvent.ACTION_MOVE:
                     if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) unpress();
@@ -1114,10 +1200,12 @@ final class StackOverviewView extends FrameLayout {
             case MotionEvent.ACTION_UP: {
                 follow(x, y);
                 long held = mHeldId;
+                boolean whole = mHeldWhole;
                 int row = mTargetRow;
                 long onCard = mTargetCard;
                 cancelDrag();
-                mListener.onDrop(held, row, onCard);
+                if (whole) mListener.onDropWindow(held, row);
+                else mListener.onDrop(held, row, onCard);
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
@@ -1132,14 +1220,16 @@ final class StackOverviewView extends FrameLayout {
         removeCallbacks(mHold);
         mPressed = null;
         mPressedId = TilingStack.NO_WINDOW;
+        mPressedWhole = false;
     }
 
     /** The finger stayed still on a card: it lifts, and the tap that would follow is spent. */
     private void holdPressed() {
         View card = mPressed;
         long id = mPressedId;
+        boolean whole = mPressedWhole;
         unpress();
-        if (card == null || !beginDrag(card, id)) return;
+        if (card == null || !beginDrag(card, id, whole)) return;
         card.setPressed(false);
         mFingerX = mDownX;
         mFingerY = mDownY;
@@ -1178,7 +1268,8 @@ final class StackOverviewView extends FrameLayout {
             if (!contains(views.block, rawX, rawY)) continue;
             row = r;
             boolean inCards = views.scroller == null || contains(views.scroller, rawX, rawY);
-            for (int i = 0; inCards && i < views.cards.size(); i++) {
+            // A whole window lands on a place, never on another window's card.
+            for (int i = 0; inCards && !mHeldWhole && i < views.cards.size(); i++) {
                 if (contains(views.cards.get(i), rawX, rawY)) onCard = views.models.get(i).windowId;
             }
             break;
@@ -1187,7 +1278,8 @@ final class StackOverviewView extends FrameLayout {
         mark(false);
         mTargetRow = row;
         mTargetCard = onCard;
-        mTargetType = mListener.judge(mHeldId, row, onCard).type;
+        mTargetType = (mHeldWhole ? mListener.judgeWindow(mHeldId, row)
+            : mListener.judge(mHeldId, row, onCard)).type;
         mark(true);
     }
 
@@ -1255,9 +1347,11 @@ final class StackOverviewView extends FrameLayout {
         mTargetType = OverviewDropPolicy.StackDrop.Type.NONE;
         if (mGhost != null) removeView(mGhost);
         mGhost = null;
-        if (mHeld != null) mHeld.setAlpha(1f);
+        if (mHeldItem != null) mHeldItem.setAlpha(1f);
         mHeld = null;
+        mHeldItem = null;
         mHeldId = TilingStack.NO_WINDOW;
+        mHeldWhole = false;
     }
 
     private boolean contains(@NonNull View view, float rawX, float rawY) {

@@ -121,4 +121,14 @@ public class WindowControlRouterTest {
         assertEquals(Arrays.asList(Control.MINIMISE, Control.MAXIMISE, Control.MOVE, Control.CLOSE),
             Arrays.asList(MarkControls.controlsFor(PageKind.LINUX, router.scales(of(PageKind.LINUX)))));
     }
+
+    /** A pane's close question names its program, not the shell's title with its folder (pong 2026-12-12). */
+    @Test
+    public void aPanesCloseAsksAboutItsProgram() {
+        org.junit.Assert.assertEquals("sleep", WindowControlRouter.closeAskName("sleep", "sleep 600 ~"));
+        org.junit.Assert.assertEquals("htop", WindowControlRouter.closeAskName(null, "htop"));
+        org.junit.Assert.assertEquals("htop", WindowControlRouter.closeAskName("", "htop"));
+        org.junit.Assert.assertNull(WindowControlRouter.closeAskName(null, ""));
+        org.junit.Assert.assertNull(WindowControlRouter.closeAskName(null, null));
+    }
 }

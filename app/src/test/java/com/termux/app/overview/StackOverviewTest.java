@@ -113,8 +113,8 @@ public class StackOverviewTest {
                 return true;
             }
             @Nullable @Override public String pageName(int page) { return mPageNames.get(page); }
-            @Override public boolean moveWindow(long windowId, @NonNull Place place) {
-                mAsked.add("move " + windowId + " " + place);
+            @Override public boolean moveWindow(long windowId, @NonNull Place place, boolean whole) {
+                mAsked.add((whole ? "move window " : "move ") + windowId + " " + place);
                 return mStack.moveWindow(windowId, place);
             }
             @Override public boolean joinTab(long windowId, long targetId) {
@@ -550,6 +550,18 @@ public class StackOverviewTest {
             bays = com.termux.app.tiling.Bays.sync(tiles, bays, id == b ? com.termux.app.tiling.Bays.NONE : id, room);
         }
         mStack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+        // Workspace 2: one window of four panes, past what Overview draws pane by pane.
+        long c = mThird;
+        List<long[]> four = new ArrayList<>();
+        four.add(new long[] {c});
+        com.termux.app.tiling.Bays.State two = com.termux.app.tiling.Bays.sync(four, null, c, room);
+        long last = c;
+        for (int i = 0; i < 3; i++) {
+            long more = mStack.openIn(Place.workspace(2), WindowSpec.shell("/m" + i), false);
+            two = com.termux.app.tiling.Bays.split(two, last, more, i % 2 == 0, room);
+            last = more;
+        }
+        mStack.setLayoutState(2, com.termux.app.tiling.Bays.encode(two));
         mStack.goTo(Place.workspace(1));
         java.io.File dir = new java.io.File("build/reports/overview");
         dir.mkdirs();
@@ -791,6 +803,74 @@ public class StackOverviewTest {
         assertEquals(Place.workspace(1), mStack.placeOf(mThird));
     }
 
+    /** Workspace 1's two terminals made one window, split top and bottom. */
+    private void splitWorkspaceOne() {
+        com.termux.app.tiling.Bays.Metrics room = new com.termux.app.tiling.Bays.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        List<long[]> tiles = new ArrayList<>();
+        tiles.add(new long[] {mFirst});
+        com.termux.app.tiling.Bays.State bays = com.termux.app.tiling.Bays.sync(tiles, null, mFirst, room);
+        bays = com.termux.app.tiling.Bays.split(bays, mFirst, mSecond, false, room);
+        mStack.setLayoutState(1, com.termux.app.tiling.Bays.encode(bays));
+    }
+
+    /** The window card of Workspace 1 showing its split. */
+    @NonNull
+    private WindowCard windowCardOfWorkspaceOne() {
+        List<View> found = new ArrayList<>();
+        collect(mSheets, v -> v instanceof WindowCard && ((WindowCard) v).showsSplit(), found);
+        assertEquals("one split window", 1, found.size());
+        return (WindowCard) found.get(0);
+    }
+
+    @Test public void aWindowsTitleBarCarriesTheWholeWindow() {
+        splitWorkspaceOne();
+        mController.open();
+        idle();
+        View bar = windowCardOfWorkspaceOne().titleBar();
+        assertNotNull("a window's card has a title bar", bar);
+
+        drag(bar, (View) side("Workspace 2").getParent(), side("Workspace 2"));
+
+        assertEquals("the whole window, by its pane in front",
+            Collections.singletonList("move window " + mSecond + " Workspace 2"), mAsked);
+    }
+
+    @Test public void aWindowIsNotCarriedToHome() {
+        splitWorkspaceOne();
+        mController.open();
+        idle();
+
+        drag(windowCardOfWorkspaceOne().titleBar(), (View) side("Home").getParent(), side("Home"));
+
+        assertEquals(Collections.emptyList(), mAsked);
+    }
+
+    @Test public void aPaneOfAWindowsSplitIsCarriedOnItsOwn() {
+        splitWorkspaceOne();
+        mController.open();
+        idle();
+        WindowCard card = windowCardOfWorkspaceOne();
+        int[] at = new int[2];
+        card.getLocationOnScreen(at);
+        // Find a point on the first pane as the card draws it.
+        float x = -1f;
+        float y = -1f;
+        for (int dy = 0; dy < card.getHeight() && x < 0f; dy++) {
+            for (int dx = 0; dx < card.getWidth(); dx++) {
+                if (card.paneAt(at[0] + dx, at[1] + dy) == mFirst) {
+                    x = at[0] + dx;
+                    y = at[1] + dy;
+                    break;
+                }
+            }
+        }
+        assertTrue("the first pane is drawn", x >= 0f);
+
+        dragAt(card, x, y, side("Workspace 2"));
+
+        assertEquals(Collections.singletonList("move " + mFirst + " Workspace 2"), mAsked);
+    }
+
     @Test public void draggingACardOntoHomesRowMakesItAFloatOfTheHomePageInFront() {
         mController.open();
         idle();
@@ -915,18 +995,21 @@ public class StackOverviewTest {
     private void drag(@NonNull View card, @NonNull View over, @NonNull View finger) {
         int[] from = new int[2];
         card.getLocationOnScreen(from);
+        dragAt(card, from[0] + 10f, from[1] + 10f, finger);
+    }
+
+    /** A hold at screen point ({@code downX}, {@code downY}) on {@code card}, then a drag to {@code finger}'s centre. */
+    private void dragAt(@NonNull View card, float downX, float downY, @NonNull View finger) {
         int[] to = new int[2];
         finger.getLocationOnScreen(to);
         float x = to[0] + Math.max(1, finger.getWidth()) / 2f;
         float y = to[1] + Math.max(1, finger.getHeight()) / 2f;
         long t = SystemClock.uptimeMillis();
-        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN,
-            from[0] + 10f, from[1] + 10f, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
         org.robolectric.shadows.ShadowLooper.idleMainLooper(
             android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertEquals("the hold lifted a copy of the card", 2, ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
-        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE,
-            from[0] + 10f, from[1] + 10f, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
         card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y, 0));
         card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
         idle();

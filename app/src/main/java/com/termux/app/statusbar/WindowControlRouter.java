@@ -121,6 +121,17 @@ public final class WindowControlRouter implements MarksLineView.WindowControls {
     }
 
     /**
+     * The name a pane's close question asks about: the program running in it, as the window chips
+     * name it ("Close sleep?"), else the shell's title; null with neither. The title is the shell's
+     * own line, which carries the folder after the command ("sleep 600 ~", pong 2026-12-12).
+     */
+    @Nullable
+    public static String closeAskName(@Nullable String program, @Nullable String title) {
+        if (program != null && !program.isEmpty()) return program;
+        return title == null || title.isEmpty() ? null : title;
+    }
+
+    /**
      * Whether closing a Terminal window asks first: some pane runs something other than its shell.
      * Per pane, whether it is idle at its shell prompt; null is unknown, read as idle, so a window
      * whose processes cannot be read closes at once.

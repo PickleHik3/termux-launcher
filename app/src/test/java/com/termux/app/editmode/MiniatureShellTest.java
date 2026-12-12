@@ -675,6 +675,76 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
+    /**
+     * The Layout table's search typed into: the sheet takes the room under the edit bar and the
+     * search stands whole above the keyboard (pong 2026-12-12: the sheet kept its tabs and Status
+     * look and left the search out of sight).
+     */
+    @Test public void theLayoutTablesSearchStandsAboveTheKeyboard() {
+        arrange();
+        android.widget.ScrollView scroll = controller.shelfScroll();
+        assertNotNull(scroll);
+        ViewGroup table = (ViewGroup) scroll.getChildAt(0);
+        // A row over the table as the Status look stands on a phone with the bar's settings.
+        ViewGroup column = (ViewGroup) scroll.getParent();
+        float density = scroll.getResources().getDisplayMetrics().density;
+        column.addView(new View(scroll.getContext()), column.indexOfChild(scroll),
+            new android.widget.LinearLayout.LayoutParams(-1, Math.round(100 * density)));
+        android.widget.EditText search = new android.widget.EditText(scroll.getContext());
+        table.addView(search, 0, new android.widget.LinearLayout.LayoutParams(-1, 60));
+        for (int i = 0; i < 30; i++) {
+            table.addView(new View(scroll.getContext()), new android.widget.LinearLayout.LayoutParams(-1, 80));
+        }
+        ShadowLooper.idleMainLooper();
+        assertTrue(search.requestFocus());
+        int windowHeight = search.getRootView().getHeight();
+        // The keyboard's top just under the sheet's: the least card is all the room there is.
+        int ime = windowHeight - controller.pose().sheetTop - 20;
+        controller.onImeMoved(ime);
+        ShadowLooper.idleMainLooper();
+        android.graphics.Rect seen = new android.graphics.Rect();
+        assertTrue("the search shows", search.getGlobalVisibleRect(seen));
+        assertEquals("the search shows whole", search.getHeight(), seen.height());
+        assertTrue("above the keyboard's top: " + seen.bottom, seen.bottom <= windowHeight - ime);
+        controller.leave();
+    }
+
+    /**
+     * A field of the selected item's form in the strip over the table is no search: the sheet
+     * stands only as tall as it needs, never up to the edit bar over the board (review 12-12).
+     */
+    @Test public void anItemFormsFieldOverTheTableDoesNotTakeTheWholeRoom() {
+        arrange();
+        android.widget.ScrollView shelf = controller.shelfScroll();
+        assertNotNull(shelf);
+        ViewGroup column = (ViewGroup) shelf.getParent();
+        android.widget.ScrollView strip = null;
+        for (int i = 0; i < column.getChildCount(); i++) {
+            if (column.getChildAt(i) instanceof android.widget.ScrollView && column.getChildAt(i) != shelf) {
+                strip = (android.widget.ScrollView) column.getChildAt(i);
+            }
+        }
+        assertNotNull(strip);
+        strip.setVisibility(View.VISIBLE);
+        ViewGroup holder = (ViewGroup) strip.getChildAt(0);
+        android.widget.EditText label = new android.widget.EditText(strip.getContext());
+        holder.addView(label, new android.widget.FrameLayout.LayoutParams(-1, 60));
+        ShadowLooper.idleMainLooper();
+        assertTrue(label.requestFocus());
+        int ime = label.getRootView().getHeight() / 4;
+        controller.onImeMoved(ime);
+        ShadowLooper.idleMainLooper();
+        int[] at = new int[2];
+        column.getLocationInWindow(at);
+        MiniatureGeometry.Pose pose = controller.pose();
+        int whole = pose.cardTop(controller.room(), ime, Integer.MAX_VALUE);
+        int[] overlay = new int[2];
+        ((View) column.getParent()).getLocationInWindow(overlay);
+        assertTrue("the sheet stands lower than the whole room's top: " + (at[1] - overlay[1]) + " vs " + whole,
+            at[1] - overlay[1] > whole);
+        controller.leave();
+    }
+
     @Test public void theHeadsKeyboardButtonShowsTheTypingRowsOnTheBoard() {
         FakeBoard board = arrange();
         View typing = controller.layoutTypingButton();

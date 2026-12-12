@@ -609,12 +609,11 @@ public final class AzScrubRowView extends AppCompatTextView {
         for (int i = 0; i < visibleLetters.length; i++) {
             float along = fold.dotAlong(i);
             if (Float.isNaN(along)) continue;
-            float offset = fold.indexOf(along) - fingerSlot;
-            float alpha = touching ? 1f - com.termux.app.launcher.az.AzFold.reveal(offset) * fanGain : 1f;
+            float alpha = 1f;
             if (touching) {
-                // The dots move with the standing letters through the same lens, and leave the
-                // item's ends with them.
-                alpha *= fold.dotFade(i, fingerSlot, readPitch, fanGain);
+                // The dots move with the standing letters through the same lens, give way to the
+                // letters they stand for, and leave the item's ends with them.
+                alpha = fold.dotShown(i, fingerSlot, readPitch, fanGain);
                 along = fold.fannedAt(along, fingerSlot, readPitch, fanGain);
             }
             if (alpha <= 0.02f) continue;

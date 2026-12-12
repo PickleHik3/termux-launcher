@@ -255,6 +255,63 @@ public class AzFoldTest {
         }
     }
 
+    /**
+     * Every glyph drawn at all, fading ones included, stands clear of the next one drawn: a
+     * letter fading in never touches its neighbour (pong 2026-12-12: at A, a fading E was drawn
+     * into F).
+     */
+    @Test
+    public void aFadingLetterNeverTouchesTheNextOneDrawn() {
+        for (int cells = 3; cells <= 7; cells++) {
+            float track = cells * 40f;
+            AzFold.Plan plan = AzFold.plan(track, COUNT, 1, PITCH);
+            if (!plan.folded()) continue;
+            for (float finger = 0f; finger <= track; finger += 0.5f) {
+                float t = plan.indexOf(finger);
+                int held = plan.pickIndex(finger);
+                float last = Float.NaN;
+                for (int i = 0; i < COUNT; i++) {
+                    float at = plan.fannedPosOf(i, t, PITCH, 1f);
+                    boolean drawn = (i == held || plan.shown(i, t, PITCH, 1f) > 0.02f)
+                        && AzFold.edgeFade(at, track, PITCH) > 0.02f;
+                    if (!drawn) continue;
+                    if (!Float.isNaN(last)) {
+                        assertTrue("clear before " + i + ", finger " + finger + ", " + cells + " cells: "
+                            + (at - last) / PITCH, at - last >= AzFold.UNPARTED * PITCH - 0.01f);
+                    }
+                    last = at;
+                }
+            }
+        }
+    }
+
+    /**
+     * A dot stands for the hidden letters after its standing one, so it is never drawn while any
+     * of them shows (pong 2026-12-12: a faint dot between C and D with the thumb on A).
+     */
+    @Test
+    public void aDotGivesWayToTheLettersItStandsFor() {
+        for (int cells = 3; cells <= 7; cells++) {
+            AzFold.Plan plan = plan(cells);
+            if (!plan.folded()) continue;
+            for (float finger = 0f; finger <= COUNT - 1; finger += 0.25f) {
+                for (int i = 0; i < COUNT; i++) {
+                    if (Float.isNaN(plan.dotAlong(i))) continue;
+                    float dot = plan.dotShown(i, finger, PITCH, 1f);
+                    assertTrue(dot <= plan.dotFade(i, finger, PITCH, 1f) + 0.001f);
+                    for (int j = i + 1; j < COUNT && !plan.stands(j); j++) {
+                        assertTrue(cells + " cells, finger " + finger + ", dot " + i + " beside " + j,
+                            dot <= 1f - plan.shown(j, finger, PITCH, 1f) + 0.001f);
+                    }
+                }
+            }
+            // At rest nothing is fanned: every dot stands whole away from the ends.
+            for (int i = 0; i < COUNT; i++) {
+                if (!Float.isNaN(plan.dotAlong(i))) assertEquals(1f, plan.dotShown(i, 0f, PITCH, 0f), 0.001f);
+            }
+        }
+    }
+
     @Test
     public void theLensKeepsOrderAndMagnifiesOnlyNearTheFinger() {
         for (float gain = 1f; gain <= AzFold.MAX_FAN_GAIN; gain += 0.25f) {

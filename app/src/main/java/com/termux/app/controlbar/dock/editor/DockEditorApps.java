@@ -37,10 +37,11 @@ public interface DockEditorApps {
     @NonNull List<App> allApps();
 
     /**
-     * A field of the editor is about to show the system keyboard: the launcher takes its
-     * system-ime Hold first ({@code TermuxActivity.onSystemImeRequested()}).
+     * A text field of an editor card took the focus ({@code focused}): the system keyboard comes
+     * up for it through the launcher's one hand-off, the in-app keyboard stepping aside. Lost: the
+     * keyboard goes back once no text field holds the focus.
      */
-    void onSystemImeRequested();
+    void fieldFocus(@NonNull android.view.View field, boolean focused);
 
     /** Whether the launcher owns the system keyboard's insets now: only then do they move the editor. */
     boolean systemImeOwned();
