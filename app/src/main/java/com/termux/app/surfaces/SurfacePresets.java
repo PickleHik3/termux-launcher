@@ -40,7 +40,7 @@ import java.util.Set;
  * instead of failing.
  *
  * <p>The Global blur/opacity/grain triple of a preset is computed from its material point via
- * {@link SurfaceMaterials}, so a freshly applied preset shows its material selected rather than
+ * the surface materials, so a freshly applied preset shows its material selected rather than
  * "Custom". A preset whose look sits off every curve (Mist) names its triple in its extras, which
  * win over the computed one.
  *
