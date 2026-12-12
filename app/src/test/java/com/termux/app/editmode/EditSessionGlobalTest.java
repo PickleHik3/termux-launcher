@@ -294,10 +294,10 @@ public class EditSessionGlobalTest {
     public void aCornersWriteFromOutsideIsTheOutsides() {
         EditSession session = begin();
         drag(session, EditSession.Setting.CORNERS, 10);
-        store.setCornerRadiusDp(30);
+        store.setCornerRadiusDp(20);
         assertEquals(1, session.keptElsewhereCount());
         session.undo();
-        assertEquals(30, store.cornerRadiusDp());
+        assertEquals(20, store.cornerRadiusDp());
     }
 
     // ---------------------------------------------------------------- outside the look store

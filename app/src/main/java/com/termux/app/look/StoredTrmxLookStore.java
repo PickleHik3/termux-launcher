@@ -36,8 +36,12 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
     static final int OLD_CLEAR_BEND_DP = GlassMaterial.REALISTIC_BEND_DP;
     static final int OLD_CLEAR_SHINE = GlassMaterial.SHINE_DEFAULT;
 
-    public static final int DEFAULT_CORNER_DP = 26;
-    public static final int MAX_CORNER_DP = 48;
+    /**
+     * Global's Corners, dp. The most is what a Dock item one cell wide can still follow: past it the
+     * card's arc outgrows the items standing in its corners (ConcentricCorner).
+     */
+    public static final int DEFAULT_CORNER_DP = 24;
+    public static final int MAX_CORNER_DP = 24;
 
     private final LookStore store;
     private final List<TrmxLookSource> sources;

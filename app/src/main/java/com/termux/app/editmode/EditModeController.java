@@ -402,7 +402,7 @@ public final class EditModeController {
     private static final int DOT_DP = 28;
     /** The Global card's tallest, as a share of the screen: past it the card scrolls. */
     private static final float GLOBAL_CARD_MAX_SHARE = 0.55f;
-    private static final int CORNERS_MAX_DP = 48;
+    private static final int CORNERS_MAX_DP = com.termux.app.look.StoredTrmxLookStore.MAX_CORNER_DP;
     /** The end column a row's switch or glyph stands in, so they line up down a card. */
     private static final int END_COLUMN_DP = 56;
     /** The Keyboard card's Height range, in percent of the standard height. */
