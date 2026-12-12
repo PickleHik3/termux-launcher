@@ -187,7 +187,10 @@ The terminal supports:
 - placements with source cropping, cell scaling, sub-cell offsets, and z-index;
 - Unicode placeholder virtual placements (`U=1`), including row/column diacritics, 32-bit image
   IDs, placement IDs in underline colour, and left-cell inheritance;
-- acknowledgements, quiet modes, and delete forms; and
+- acknowledgements, quiet modes, and delete forms;
+- feature queries (`a=q` with `e=`), so a program can ask what is supported instead of guessing
+  from the terminal's name: `ESC _ G a=q,i=31,e=T,U=1 ESC \` is answered `i=31,e=T,U=1;OK` (Standard
+  engine; the Fast engine answers a plain `OK` until its library adds them); and
 - text-safe negative-z placement: text remains visible while the image occupies surrounding blanks.
 
 Examples that work without extra launcher configuration include:

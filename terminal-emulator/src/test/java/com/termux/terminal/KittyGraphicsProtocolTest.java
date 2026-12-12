@@ -19,6 +19,45 @@ public class KittyGraphicsProtocolTest extends TerminalTestCase {
             "\033_Gi=31;OK\033\\");
     }
 
+    /** A feature query repeats the keys this terminal honours for the action {@code e} names. */
+    public void testFeatureQueryRepeatsSupportedKeys() {
+        // kitty's own two examples: placeholders with the cursor policy, and frame editing.
+        assertEnteringStringGivesResponse("\033_Ga=q,i=31,e=T,U=1,C=1\033\\",
+            "\033_Gi=31,e=T,C=1,U=1;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=31,e=f,r=1,X=1\033\\",
+            "\033_Gi=31,e=f,r=1,X=1;OK\033\\");
+        // Shared memory, indexed colour and relative placement are left out of the answer.
+        assertEnteringStringGivesResponse("\033_Ga=q,i=5,e=t,t=s,f=8,o=z\033\\",
+            "\033_Gi=5,e=t,o=z;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=5,e=p,P=3,Q=1,z=-2,c=4\033\\",
+            "\033_Gi=5,e=p,c=4,z=-2;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=5,e=t,t=f,f=100\033\\",
+            "\033_Gi=5,e=t,t=f,f=100;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=6,e=d,d=Z,z=3\033\\",
+            "\033_Gi=6,e=d,d=Z,z=3;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=6,e=d,d=r\033\\",
+            "\033_Gi=6,e=d;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=7,e=a,s=3,v=1\033\\",
+            "\033_Gi=7,e=a,s=3,v=1;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=8,e=c,r=1,c=2,C=1\033\\",
+            "\033_Gi=8,e=c,r=1,c=2,C=1;OK\033\\");
+        // An action nobody has: OK without e, which is what "not supported" looks like.
+        assertEnteringStringGivesResponse("\033_Ga=q,i=9,e=Z,U=1\033\\", "\033_Gi=9;OK\033\\");
+    }
+
+    /**
+     * A feature query changes nothing: a chunked upload around it carries on. The upload here is a
+     * byte short on purpose, because that verdict is given the moment the last chunk arrives, and
+     * it names the upload the query might have dropped.
+     */
+    public void testFeatureQueryLeavesAChunkedUploadAlone() {
+        enterString("\033_Gi=4,s=1,v=1,f=24,m=1;AA\033\\");
+        assertEnteringStringGivesResponse("\033_Ga=q,i=31,e=T,U=1\033\\",
+            "\033_Gi=31,e=T,U=1;OK\033\\");
+        assertEnteringStringGivesResponse("\033_Gm=0;AA\033\\",
+            "\033_Gi=4;EINVAL:pixel data does not match s and v\033\\");
+    }
+
     public void testQueryRejectsBadLengthFormatAndMedium() {
         assertEnteringStringGivesResponse("\033_Gi=1,s=2,v=1,a=q,t=d,f=24;AAAA\033\\",
             "\033_Gi=1;EINVAL:invalid image data\033\\");
