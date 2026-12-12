@@ -99,6 +99,8 @@
     <string name="dock_item_memory">Memory</string>
     <string name="dock_item_gpu">GPU</string>
     <string name="dock_item_battery">Battery</string>
+    <string name="dock_battery_full_in_hours">Full in %1$d h %2$d min</string>
+    <string name="dock_battery_full_in_minutes">Full in %1$d min</string>
     <string name="dock_item_weather">Weather</string>
     <string name="dock_item_notifications">Notifications</string>
     <string name="dock_item_text_size">Text size</string>

@@ -893,6 +893,8 @@ public final class ControlBarView extends View {
         mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
             icon(R.drawable.ic_ms_speed),
             context.getString(R.string.control_bar_minimal_gpu));
+        mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
+            context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
         mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
             icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
         mDeckDrawer = new DeckDrawer(mKit);
@@ -1950,7 +1952,7 @@ public final class ControlBarView extends View {
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale);
-                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
                 if (item.block().isStatus()) {
                     // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
@@ -2033,7 +2035,7 @@ public final class ControlBarView extends View {
                     default:
                         placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
                         if (StatusItemCells.holds(item.block())) {
-                            mStatusItems.sizeLast(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height());
+                            mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                         }
                         break;
                 }
@@ -4380,7 +4382,7 @@ public final class ControlBarView extends View {
             mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
             for (int i = 0; i < items; i++) {
                 StatusItemCells.Cell cell = mStatusItems.get(i);
-                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.cells, cell.lines, mGlyphs, time,
+                mReadingDrawer.drawItem(canvas, cell.block, cell.rect, cell.widthDp, cell.lines, mGlyphs, time,
                     mDotPackages.size(), cell.paired ? cell.line : null);
                 if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
             }
@@ -4414,9 +4416,9 @@ public final class ControlBarView extends View {
     private void tickMedia(@NonNull StatusItemCells.Cell cell) {
         removeCallbacks(mMediaTick);
         com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
-        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.cells, cell.lines) || !isAttachedToWindow()) return;
+        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.widthDp, cell.lines) || !isAttachedToWindow()) return;
         long delay = DockMediaProgress.nextTickMs(state,
-            mReadingDrawer.mediaProgressPx(cell.rect, cell.cells, cell.lines), android.os.SystemClock.elapsedRealtime());
+            mReadingDrawer.mediaProgressPx(cell.rect, cell.widthDp, cell.lines), android.os.SystemClock.elapsedRealtime());
         if (delay <= 0L) return;
         int top = Math.round(contentTopPx());
         mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),
@@ -5145,9 +5147,9 @@ public final class ControlBarView extends View {
         com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
         ReadingKind kind = StatusItemCells.kindOf(item.block);
         if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
-            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.cells, item.lines, x, y), playing);
+            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.widthDp, item.lines, x, y), playing);
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
-            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.cells, item.lines, x, y));
+            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
         } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
             mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
         } else if (kind != null) {

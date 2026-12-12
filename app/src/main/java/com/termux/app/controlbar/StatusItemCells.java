@@ -21,8 +21,8 @@ final class StatusItemCells {
     static final class Cell {
         @NonNull DockBlock block = DockBlock.CPU;
         @NonNull final RectF rect = new RectF();
-        /** The item's size in the Dock's grid, which picks its form ({@link DockItemForm}). */
-        int cells = 1;
+        /** The item's width in dp and its height in lines, which pick its form ({@link DockItemForm}). */
+        float widthDp;
         int lines = 1;
         /** The size the item's line shares, when it draws a glyph-and-number line ({@link ReadingDrawer#fitLines}). */
         @NonNull final GlyphLineFit.Line line = new GlyphLineFit.Line();
@@ -53,16 +53,16 @@ final class StatusItemCells {
         Cell cell = mCells.get(mCount++);
         cell.block = block;
         cell.rect.set(left, top, right, bottom);
-        cell.cells = 1;
+        cell.widthDp = 0f;
         cell.lines = 1;
     }
 
-    /** The last cell added stands {@code cells} wide and {@code lines} tall in the grid, when it holds {@code block}. */
-    void sizeLast(@NonNull DockBlock block, int cells, int lines) {
+    /** The last cell added stands {@code lines} tall and as wide as it was placed, when it holds {@code block}; {@code density} is px per dp. */
+    void sizeLast(@NonNull DockBlock block, float density, int lines) {
         if (mCount == 0) return;
         Cell cell = mCells.get(mCount - 1);
         if (cell.block != block) return;
-        cell.cells = Math.max(1, cells);
+        cell.widthDp = density <= 0f ? 0f : cell.rect.width() / density;
         cell.lines = Math.max(1, lines);
     }
 

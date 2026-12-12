@@ -9,8 +9,9 @@ import java.util.List;
 
 /**
  * Where a Notifications item's parts stand in its cells (spec dock-items-by-size-2026-12-09,
- * "Notifications"): the waiting apps' icons in a row, the last slot a "+n" when they do not all
- * fit, or the newest notifications one per line. Pure: the drawer draws these rectangles and a
+ * "Notifications", and dock-item-sizes-and-forms-2026-12-12): the waiting apps' icons in a row
+ * from the item's start, the last slot a "+n" when they do not all fit, or the newest
+ * notifications in tight rows, as many as the item is tall. Pure: the drawer draws these rectangles and a
  * tap reads them. Lengths are px; {@code density} is px per dp.
  */
 final class DockNotesLayout {
@@ -21,8 +22,12 @@ final class DockNotesLayout {
     static final float GAP_DP = 3f;
     /** An app icon in the row is never larger than this, dp: three to two cells. */
     static final float MOST_ICON_DP = 18f;
-    /** A line's icon is never larger than this, dp. */
-    static final float MOST_LINE_ICON_DP = 20f;
+    /** A row of the list, dp: tight, and not tied to the Dock's lines. */
+    static final float ROW_DP = 22f;
+    /** A row's icon, dp. */
+    static final float LIST_ICON_DP = 14f;
+    /** Room at the start and end of the icon row and of the list's rows, dp. */
+    static final float EDGE_DP = 8f;
 
     /** The apps' icons shown, in order, each a square; the rectangles are kept and reused. */
     @NonNull final List<RectF> icons = new ArrayList<>();
@@ -55,11 +60,13 @@ final class DockNotesLayout {
                 if (apps <= 0) break;
                 float side = Math.max(0f, Math.min(cell.height() - 2f * pad, MOST_ICON_DP * density));
                 if (side <= 0f) break;
-                int fit = Math.max(1, (int) Math.floor((cell.width() - 2f * pad + gap) / (side + gap)));
+                // From the item's start, as many as fit: the row is the part that takes spare width.
+                float edge = EDGE_DP * density;
+                float room = cell.width() - 2f * edge;
+                int fit = Math.max(1, (int) Math.floor((room + gap) / (side + gap)));
                 int shown = apps <= fit ? apps : fit - 1;
-                int slots = apps <= fit ? apps : fit;
-                float length = slots * side + (slots - 1) * gap;
-                float left = cell.centerX() - length / 2f;
+                // A cell too narrow for the edges holds its one icon in the middle.
+                float left = room < side ? cell.centerX() - side / 2f : cell.left + edge;
                 float top = cell.centerY() - side / 2f;
                 for (int i = 0; i < shown; i++) {
                     float x = left + i * (side + gap);
@@ -72,21 +79,20 @@ final class DockNotesLayout {
                 }
                 break;
             }
-            case NOTE_TWO:
-            case NOTE_THREE: {
-                int count = Math.min(notes, form == DockItemForm.Form.NOTE_TWO ? 2 : 3);
-                int rows = form == DockItemForm.Form.NOTE_TWO ? 2 : 3;
-                float height = (cell.height() - 2f * pad) / rows;
-                float side = Math.max(0f, Math.min(height * 0.8f, MOST_LINE_ICON_DP * density));
-                // The lines shown stand together in the middle of the item.
-                float top = cell.centerY() - count * height / 2f;
+            case NOTE_LIST: {
+                // Tight rows from the top, as many as the item is tall: not one per Dock line.
+                float height = ROW_DP * density;
+                int count = Math.min(notes, (int) Math.floor((cell.height() - 2f * pad) / height));
+                float side = LIST_ICON_DP * density;
+                float edge = EDGE_DP * density;
+                float top = cell.top + (cell.height() - Math.max(1, (int) Math.floor((cell.height() - 2f * pad) / height)) * height) / 2f;
                 for (int i = 0; i < count; i++) {
                     float y = top + i * height;
                     lines.add(rect(mLinePool, 3 * i).set4(cell.left, y, cell.right, y + height));
-                    float iconLeft = cell.left + pad;
+                    float iconLeft = cell.left + edge;
                     lineIcons.add(rect(mLinePool, 3 * i + 1).set4(iconLeft, y + (height - side) / 2f, iconLeft + side,
                         y + (height + side) / 2f));
-                    lineWords.add(rect(mLinePool, 3 * i + 2).set4(iconLeft + side + gap, y, cell.right - pad, y + height));
+                    lineWords.add(rect(mLinePool, 3 * i + 2).set4(iconLeft + side + 2f * gap, y, cell.right - edge, y + height));
                 }
                 break;
             }

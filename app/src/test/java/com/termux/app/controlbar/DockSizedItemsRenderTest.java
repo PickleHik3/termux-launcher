@@ -97,7 +97,7 @@ public class DockSizedItemsRenderTest {
     /** Each item knows its width in shipped keys and the lines it stands in, which pick its form. */
     @Test public void anItemCarriesItsGridSize() {
         StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
-        assertEquals(4, cell.cells);
+        assertEquals("its width in dp, less the row's edges", 164f, cell.widthDp, 12f);
         assertEquals(2, cell.lines);
         assertTrue("two lines stand taller than one", cell.rect.height() > show(DockBlock.CPU, 1, 1).rect.height() * 1.5f);
     }
@@ -362,11 +362,15 @@ public class DockSizedItemsRenderTest {
         view.setDockNotes(notes());
         StatusItemCells.Cell cell = show(DockBlock.NOTIFICATIONS, 5, 3);
         org.junit.Assert.assertNotNull(cell);
-        float third = cell.rect.height() / 3f;
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 2.5f);
+        // The list's rows are tight and start at the top: the first and the third by their own height.
+        float row = DockNotesLayout.ROW_DP * activity.getResources().getDisplayMetrics().density;
+        float rows = (float) Math.floor((cell.rect.height() - 2f * DockNotesLayout.PAD_DP
+            * activity.getResources().getDisplayMetrics().density) / row);
+        float top = cell.rect.top + (cell.rect.height() - rows * row) / 2f;
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 0.5f);
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 2.5f);
         view.setDockNotes(DockNotes.EMPTY);
-        tap(cell.rect.left + cell.rect.width() / 2f, cell.rect.top + third * 0.5f);
+        tap(cell.rect.left + cell.rect.width() / 2f, top + row * 0.5f);
         assertEquals(java.util.Arrays.asList("k1", "k3", "null"), opened);
     }
 

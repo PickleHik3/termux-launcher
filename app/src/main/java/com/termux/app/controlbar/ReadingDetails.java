@@ -23,6 +23,8 @@ public final class ReadingDetails {
     /** The battery's temperature in tenths of a degree Celsius, -1 when the phone gives none. */
     public int batteryTenths = -1;
     public boolean batteryCharging;
+    /** How long until the battery is full, as words ("Full in 1 h 20 min"); empty while it does not charge or the phone gives no figure. */
+    @NonNull public String batteryUntilFull = "";
     public boolean batteryFull;
     /** Whether the battery's broadcast has answered at all. */
     public boolean batteryRead;

@@ -1511,8 +1511,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     for (DockItem item : page) {
                         if (!item.isBlock()) continue;
                         dock.add(item.block());
-                        richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
-                        richHardware |= DockItemForm.readsHardware(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), item.height(), mCalm);
+                        richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item), item.height(), mCalm);
+                        richHardware |= DockItemForm.readsHardware(item.block(), itemDp(item), item.height(), mCalm);
                     }
                 }
             }
@@ -1533,7 +1533,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             placed.add(item.block());
             topReadings |= item.block().isReading();
             // The top row is one line: a wide reading there still draws its bars.
-            richHistory |= DockItemForm.readsHistory(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), 1, mCalm);
+            richHistory |= DockItemForm.readsHistory(item.block(), itemDp(item), 1, mCalm);
         }
         syncNotes(front, top);
         boolean dockReadings = false;
@@ -3110,10 +3110,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /** Whether {@code item}, {@code lines} tall, is a Notifications item that shows the apps or the notifications. */
-    private static boolean listsNotes(@NonNull DockItem item, int lines) {
-        if (!item.isBlock() || item.block() != com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) return false;
-        DockItemForm.Form form = DockItemForm.of(item.block(), com.termux.app.controlbar.dock.DockCellLayouts.cellsOf(item.width()), lines, false);
-        return form != DockItemForm.Form.PLAIN && form != DockItemForm.Form.STACK;
+    private boolean listsNotes(@NonNull DockItem item, int lines) {
+        return item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS
+            && DockItemForm.listsNotes(itemDp(item), lines);
+    }
+
+    /**
+     * The most room {@code item} can stand in, dp: its share of a line as wide as the screen. The
+     * view picks an item's form from the room it really placed it in, which margins only make
+     * smaller; so a source this starts is one the drawn form may read, never one it lacks.
+     */
+    private float itemDp(@NonNull DockItem item) {
+        return DockItemForm.widthDp(item.width(), mView.getResources().getConfiguration().screenWidthDp);
     }
 
     @Override
