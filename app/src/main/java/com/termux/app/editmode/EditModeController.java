@@ -417,11 +417,22 @@ public final class EditModeController {
     }
 
     /** One slider row of a card. */
+    /** A row whose value may be its own or Global's: what its marker reads and does. */
+    private interface Follow {
+        /** Whether the row holds its own value (a filled marker that a tap clears). */
+        boolean holdsOwn();
+
+        /** Clears the own value, as one step: the row follows Global again. */
+        void followGlobal();
+    }
+
     private static final class RowViews {
         final EditSession.Setting setting;
-        /** The surface and property of an own value, which shows the Follow Global marker; else null. */
+        /** The surface and property of an own value; else null. */
         @Nullable final TrmxSurface surface;
         @Nullable final TrmxProperty property;
+        /** What the Follow Global marker reads and does; null for a row without one. */
+        @Nullable final Follow follow;
         final int min;
         final int step;
         final int valueText;
@@ -437,11 +448,13 @@ public final class EditModeController {
         @Nullable Boolean shownOwn;
 
         RowViews(EditSession.Setting setting, @Nullable TrmxSurface surface,
-                 @Nullable TrmxProperty property, int min, int step, int valueText, Reader reader,
-                 SeekBar slider, TextView value, @Nullable View marker, @Nullable View markerTarget) {
+                 @Nullable TrmxProperty property, @Nullable Follow follow, int min, int step,
+                 int valueText, Reader reader, SeekBar slider, TextView value, @Nullable View marker,
+                 @Nullable View markerTarget) {
             this.setting = setting;
             this.surface = surface;
             this.property = property;
+            this.follow = follow;
             this.min = min;
             this.step = step;
             this.valueText = valueText;
@@ -2625,6 +2638,23 @@ public final class EditModeController {
                                   @Nullable TrmxSurface surface, @Nullable TrmxProperty property,
                                   int min, int max, int step, int valueText, int labelRes,
                                   @NonNull Reader reader) {
+        Follow follow = surface == null || property == null ? null : new Follow() {
+            @Override public boolean holdsOwn() {
+                return mHost.looks().holdsOwn(surface, property);
+            }
+            @Override public void followGlobal() {
+                if (mSession != null) mSession.followGlobal(surface, property);
+            }
+        };
+        return addSliderRow(context, card, setting, surface, property, follow, min, max, step,
+            valueText, labelRes, reader);
+    }
+
+    private RowViews addSliderRow(@NonNull Context context, @NonNull LinearLayout card,
+                                  @NonNull EditSession.Setting setting,
+                                  @Nullable TrmxSurface surface, @Nullable TrmxProperty property,
+                                  @Nullable Follow follow, int min, int max, int step, int valueText,
+                                  int labelRes, @NonNull Reader reader) {
         LinearLayout head = new LinearLayout(context);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -2649,7 +2679,7 @@ public final class EditModeController {
         // Only an own value has a marker: it offers Follow Global.
         FrameLayout target = null;
         View marker = null;
-        if (surface != null && property != null) {
+        if (follow != null) {
             target = new FrameLayout(context);
             marker = new View(context);
             target.addView(marker, new FrameLayout.LayoutParams(dp(MARKER_DP), dp(MARKER_DP),
@@ -2685,7 +2715,7 @@ public final class EditModeController {
         slider.setThumbTintList(ColorStateList.valueOf(accent));
         slider.setContentDescription(context.getString(labelRes));
 
-        RowViews row = new RowViews(setting, surface, property, min, step, valueText, reader,
+        RowViews row = new RowViews(setting, surface, property, follow, min, step, valueText, reader,
             slider, value, marker, target);
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onStartTrackingTouch(SeekBar seekBar) {
@@ -2736,8 +2766,8 @@ public final class EditModeController {
         });
         if (target != null) {
             target.setOnClickListener(view -> {
-                if (mSession == null || !mHost.looks().holdsOwn(surface, property)) return;
-                mSession.followGlobal(surface, property);
+                if (mSession == null || !follow.holdsOwn()) return;
+                follow.followGlobal();
                 refresh();
             });
         }
@@ -4433,9 +4463,8 @@ public final class EditModeController {
             } else {
                 setText(row.value, context.getString(row.valueText, value));
             }
-            if (row.marker == null || row.markerTarget == null || row.surface == null
-                || row.property == null) continue;
-            boolean own = looks.holdsOwn(row.surface, row.property);
+            if (row.marker == null || row.markerTarget == null || row.follow == null) continue;
+            boolean own = row.follow.holdsOwn();
             if (row.shownOwn != null && row.shownOwn == own) continue;
             row.shownOwn = own;
             GradientDrawable dot = new GradientDrawable();
@@ -5533,10 +5562,22 @@ public final class EditModeController {
         mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
         addRimColourRow(context, pane);
-        mRows.add(addSliderRow(context, pane,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS), null, null, 0,
+        // The windows' Corners follow Global's until moved; the marker puts them back.
+        EditSession.Setting paneCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS);
+        Follow paneCornersFollow = new Follow() {
+            @Override public boolean holdsOwn() {
+                return keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS) >= 0;
+            }
+            @Override public void followGlobal() {
+                if (mSession != null) mSession.set(paneCorners,
+                    com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                        .TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL);
+            }
+        };
+        mRows.add(addSliderRow(context, pane, paneCorners, null, null, paneCornersFollow, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
-            () -> keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS)));
+            () -> com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
+                keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS), mHost.looks())));
         mRows.add(addSliderRow(context, pane,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP,

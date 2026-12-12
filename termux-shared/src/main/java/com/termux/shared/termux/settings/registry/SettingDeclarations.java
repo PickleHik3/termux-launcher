@@ -800,13 +800,13 @@ public final class SettingDeclarations {
         .saidAs("windows are too close together", "put more space between the windows").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
-    /** The windows' own corner radius in dp: desktop tiles, apart from Global's Corners. */
+    /** The windows' corner radius in dp: Global's Corners (-1) until they take their own. */
     @NonNull
     public static final SettingDeclaration WINDOWS_CORNERS = SettingDeclaration.integer(
         "windows.corners", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS,
-        TERMUX_APP.MIN_TRMX_WINDOWS_CORNERS, TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, 1,
+        TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, TERMUX_APP.MAX_TRMX_WINDOWS_CORNERS, 1,
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_CORNERS, SettingRefresh.RESTYLE).described("Corners",
-        "How round the windows' corners are, in dp. Home, the dock and the cards keep Global's Corners.")
+        "How round the windows' corners are, in dp; -1 follows Global's Corners.")
         .saidAs("make the windows square", "the windows are too round").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 

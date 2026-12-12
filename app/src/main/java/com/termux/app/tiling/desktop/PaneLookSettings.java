@@ -63,7 +63,12 @@ public final class PaneLookSettings implements PaneLook.Source {
     /** The panes' own gap; the Margin (#499) stays the control bar's air at the screen's edges. */
     @Override public int gapDp() { return mPreferences.getTrmxWindowsTileGapDp(); }
 
-    @Override public int cornerDp() { return mPreferences.getTrmxWindowsCornersDp(); }
+    @Override public int cornerDp() { return cornersDp(mPreferences.getTrmxWindowsCornersDp(), mLooks); }
+
+    /** The windows' corners, dp: their own value {@code ownDp}, or Global's Corners while it is negative. */
+    public static int cornersDp(int ownDp, @NonNull TrmxLookStore looks) {
+        return ownDp >= 0 ? ownDp : looks.cornerRadiusDp();
+    }
 
     @Override public boolean titleBarAtBottom() { return mPreferences.isTrmxWindowsTitleBarAtBottom(); }
 

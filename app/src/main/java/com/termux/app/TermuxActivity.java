@@ -4932,7 +4932,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return homeFloatPanesLook();
                 }
                 @Override public int cornerDp() {
-                    return mPreferences == null ? -1 : mPreferences.getTrmxWindowsCornersDp();
+                    return mPreferences == null ? -1 : com.termux.app.tiling.desktop.PaneLookSettings
+                        .cornersDp(mPreferences.getTrmxWindowsCornersDp(), trmxLooks());
                 }
                 @Override public boolean wallpaperMode() { return shouldUseWallpaperPassthroughMode(); }
                 @Nullable @Override public Bitmap frame(int blurDp) {
@@ -18347,6 +18348,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (corners != mTrmxCornersWorn) {
                     mTrmxCornersWorn = corners;
                     if (mInAppKeyboard != null) mInAppKeyboard.onKeyCornersChanged();
+                    // Home floats following Global's Corners take the new ones too.
+                    if (mPaneController != null && mPreferences != null
+                        && mPreferences.getTrmxWindowsCornersDp() < 0) {
+                        mPaneController.onWindowCornersChanged();
+                    }
                 }
                 // As the Appearance editor's glass preview: the keyboard's crop at its new blur,
                 // then its material, before the next frame.

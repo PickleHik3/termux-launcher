@@ -1699,14 +1699,16 @@ public final class TermuxPreferenceConstants {
         public static final int MAX_TRMX_WINDOWS_TILE_GAP = 24;
         public static final int DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP = 4;
         /**
-         * The windows' own corner radius in dp (desktop tiles): windows and Home floats only;
-         * Home, the dock, the keyboard and the cards keep Global's Corners. A new install opens
-         * at 4; an existing one is pinned to the Global Corners it wore ({@code WindowLookPin}).
+         * The windows' corner radius in dp (desktop tiles and Home floats): {@link
+         * #TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL} while they follow Global's Corners, else their own
+         * value. Absent reads as following.
          */
         public static final String KEY_TRMX_WINDOWS_CORNERS = "terl_windows_corners";
+        public static final int TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL = -1;
         public static final int MIN_TRMX_WINDOWS_CORNERS = 0;
-        public static final int MAX_TRMX_WINDOWS_CORNERS = 48;
-        public static final int DEFAULT_VALUE_TRMX_WINDOWS_CORNERS = 4;
+        /** As Global's Corners' most ({@code StoredTrmxLookStore.MAX_CORNER_DP}). */
+        public static final int MAX_TRMX_WINDOWS_CORNERS = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_CORNERS = TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL;
         /** Which edge of its window the titlebar sits on: {@code top} (the default) or {@code bottom}. */
         public static final String KEY_TRMX_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
         public static final String TRMX_WINDOWS_TITLE_BAR_TOP = "top";
