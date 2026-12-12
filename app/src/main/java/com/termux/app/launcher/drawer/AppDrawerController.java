@@ -281,7 +281,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
          * The built-in keyboard was scrolled (or dragged) away from under the open drawer: the
          * drawer only slid it out of sight. Under the control bar the keyboard goes down for real
          * here, so the bar and the drawer's own band take the room back and a close does not bring
-         * it up again (pong, 11-28). v1 keeps it as it was. Told once the slide has carried it all
+         * it up again (pong, 11-28). Told once the slide has carried it all
          * the way out (or the drawer closes first), never while it is still on screen.
          */
         default void keyboardScrolledAway() {}
@@ -297,7 +297,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         /**
          * Whether a scroll down the list puts the built-in keyboard down even when it was up before
          * the drawer opened (which the drawer otherwise leaves where it is): under the control bar
-         * the scroll puts it down, Docked and Floating alike (pong, 11-28). v1 keeps it.
+         * the scroll puts it down, Docked and Floating alike (pong, 11-28).
          */
         default boolean scrollPutsKeyboardDown() { return false; }
 
@@ -1908,8 +1908,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) return view;
         View dock = mHost.findView(R.id.accessory_surface_host);
         if (dock != null && dock.getWidth() > 0 && dock.getHeight() > 0) return dock;
-        // Under Terl v1's dock stands down: the sheet grows from the control bar, which it leaves
-        // where it is ({@link #isControlBarSeed}).
+        // The sheet grows from the control bar, which it leaves where it is
+        // ({@link #isControlBarSeed}).
         View bar = mHost.findView(R.id.control_bar);
         return bar != null && bar.getWidth() > 0 && bar.getHeight() > 0 ? bar : dock;
     }

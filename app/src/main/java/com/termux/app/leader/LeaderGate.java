@@ -11,9 +11,6 @@ import java.util.Set;
  * key itself never reaches an app. The activity asks it once, early in its key dispatch, and the
  * in-app keyboard asks it for the Terl key, so a terminal, Home, a Linux window, the X11 Display,
  * the Assistant, search and the drawer all answer alike.
- *
- * <p>With the Terl desktop switch off nothing here is Terl's: the verdict is always
- * {@link Verdict#PASS} and each screen keeps v1's own handling.
  */
 public final class LeaderGate {
 

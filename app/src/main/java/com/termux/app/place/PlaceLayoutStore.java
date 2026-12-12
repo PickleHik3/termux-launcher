@@ -872,8 +872,8 @@ public final class PlaceLayoutStore {
      * are linked ({@link #LINKED_KEYS}), so they are no difference.
      */
     private boolean keyboardFormsDiffer(@NonNull LayoutVariant a, @NonNull LayoutVariant b) {
-        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): under Terl
-        // every layout wears Home's, which would hide the difference the migration keeps.
+        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): every
+        // layout wears Home's, which would hide the difference the migration keeps.
         PlaceLayoutStore first = forVariant(a);
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {

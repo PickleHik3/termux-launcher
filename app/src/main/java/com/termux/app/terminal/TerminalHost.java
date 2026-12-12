@@ -499,9 +499,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     void createNewWindow();
 
     /**
-     * The tiling desktop (#418, behind the Terl switch) runs window and session tools itself while
-     * it is on: true when it took {@code toolName}, which then goes no further. Always false while
-     * the switch is off.
+     * The tiling desktop (#418) runs window and session tools itself: true when it took
+     * {@code toolName}, which then goes no further. False where there is no desktop (a test host).
      */
     default boolean tilingDesktopRunsTool(@NonNull String toolName) { return false; }
 

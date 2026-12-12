@@ -30,7 +30,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The control bar (#424, ADR 0038, behind the Terl switch): one glass card at the bottom of every
+ * The control bar (#424, ADR 0038): one glass card at the bottom of every
  * place. It reads the place in front from the tiling desktop ({@link TilingDesktop.FrontListener})
  * and Home's pages from the activity, turns them into rows ({@link ControlBarRows}) and hands them
  * to its view; a touch on the view comes back here and goes to the desktop or the activity.

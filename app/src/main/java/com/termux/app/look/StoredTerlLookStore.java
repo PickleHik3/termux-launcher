@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * {@link TerlLookStore} over a {@link LookStore} key-value adapter: {@link PrefsLookStore} in the
- * app, {@link MemoryLookStore} in tests. Every key starts with {@code terl.look.}, which no v1 look
+ * app, {@link MemoryLookStore} in tests. Every key starts with {@code terl.look.}, which no older look
  * key does, so the two models share a preferences file without touching each other.
  */
 public final class StoredTerlLookStore implements TerlLookStore {
@@ -118,7 +118,7 @@ public final class StoredTerlLookStore implements TerlLookStore {
     }
 
     /**
-     * Depth and Shine where the renderer reads them: v1's app-wide glass values in the look grid
+     * Depth and Shine where the renderer reads them: the app-wide glass values in the look grid
      * ({@code GlassRefraction.Look.of}), which the Appearance editor writes too.
      */
     @NonNull

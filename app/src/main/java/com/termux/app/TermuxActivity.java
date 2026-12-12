@@ -2306,8 +2306,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String DOCK_GLASS = com.termux.app.chrome.TerlGlassWear.BAR_ELEMENT;
 
     /**
-     * v1's dock lets go of its picture and of the dock's entry, if it is the one holding it: under
-     * Terl the control bar holds the entry, and v1's teardown must never take it from the bar.
+     * The old dock surface lets go of its picture and of the dock's entry, if it is the one
+     * holding it: the control bar holds the entry, and this teardown must never take it from it.
      */
     private void releaseV1DockGlass(@NonNull View backdrop) {
         if (mLiveBackdrop != null) mLiveBackdrop.detach(backdrop);
@@ -3057,7 +3057,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         handleRerunSetupIntent(intent);
         handleShowSetupCardsIntent(intent);
         handleShellNotificationIntent(intent);
-        // A warm New session shortcut under Terl: a terminal window of the stack (v1 ignores it).
+        // A warm New session shortcut: a terminal window of the stack.
         if (mTilingDesktop != null && intent != null && asksForSession(intent)) openTerlTerminal();
         if (isLauncherHomeIntent(intent)) {
             mLastLaunchWasLauncherEntry = true;
@@ -5463,7 +5463,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private android.graphics.drawable.Drawable liveDockPicture(@NonNull ImageView backdrop,
                                                                int blurRadiusDp) {
-        // The control bar is the dock's entry; v1's dock stands down and holds none.
+        // The control bar is the dock's entry; the old dock surface holds none.
         if (mControlBar != null) {
             releaseV1DockGlass(backdrop);
             return null;
@@ -13352,8 +13352,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onServiceConnected(ComponentName componentName, IBinder service) {
         Logger.logDebug(LOG_TAG, "onServiceConnected");
         mTermuxService = ((TermuxService.LocalBinder) service).service;
-        // The tiling desktop's running shells come back into their windows before v1 adopts any
-        // shell it finds unshown.
+        // The tiling desktop's running shells come back into their windows before the
+        // session client adopts any shell it finds unshown.
         if (mTilingDesktop != null) mTilingDesktop.onServiceConnected();
         // Anything the Linux app runner owed while no activity could run scripts (a desktop that
         // ended mid-relaunch wants its window manager back) runs now that this one can.
@@ -13399,7 +13399,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
                 // Android 7.1 app shortcut from res/xml/shortcuts.xml.
                 boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                // Under Terl it is a terminal window of the stack: no v1 shell behind the removed page.
+                // It is a terminal window of the stack; no shell starts behind a page of its own.
                 if (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null, true)
                         == com.termux.app.tiling.desktop.TerlShellStart.Start.TERL_PANE) {
                     openTerlTerminal();
@@ -13440,7 +13440,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean installing = TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
             // Graphics for Linux apps: armed only by a start that installed the bootstrap (first
-            // setup), whatever the Terl switch; a later start only finishes a step still pending.
+            // setup); a later start only finishes a step still pending.
             com.termux.app.setup.MesaSetupRun.start(this, bootstrapReturned[0]);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
@@ -13465,8 +13465,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 com.termux.app.terminal.TerminalWorkspace rebuild = mPendingArrangementRebuild;
                 mPendingArrangementRebuild = null;
-                // Under Terl no v1 shell starts behind the removed Terminal page: a New session
-                // opens a pane of the stack, whose shell starts once the start settles below.
+                // No shell starts behind a page of its own: a New session opens a pane of the
+                // stack, whose shell starts once the start settles below.
                 switch (com.termux.app.tiling.desktop.TerlShellStart.of(mTilingDesktop != null,
                         asksForSession(intent) && !mIsActivityRecreated)) {
                     case TERL_PANE:
@@ -13831,8 +13831,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onOpenWidgets(
                     @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
                 if (mWidgetPaneController == null) return;
-                // Under Terl Home is the desktop's place, brought forward over any Workspace (the
-                // picker would open hidden behind it); on v1 it is the wall's Home page.
+                // Home is the desktop's place, brought forward over any Workspace (the picker
+                // would open hidden behind it); without the desktop it is the wall's Home page.
                 if (mTilingDesktop != null) mTilingDesktop.home();
                 else if (mPaneWallController != null) mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
                 else return;
@@ -15458,8 +15458,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the store refuses it.
      */
     private void recordDockLegibility(@androidx.annotation.ColorInt int face) {
-        // Under Terl the dock band's correction is the control bar's (the dock's glass entry);
-        // v1's dock stands down and keeps none, or two rects would each make the other stale.
+        // The dock band's correction is the control bar's (the dock's glass entry); the old dock
+        // surface keeps none, or two rects would each make the other stale.
         if (mControlBar != null) return;
         syncLegibilityCrossing();
         com.termux.app.glass.LegibilityStore store = mGlass.legibility();
@@ -18392,7 +18392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mControlBar != null) mControlBar.restyle();
                 if (mTilingDesktop != null) applyPaneLook();
                 if (mChrome == null) return;
-                // A new Tint colour rebuilds the keys' palette too, as v1's tint change does;
+                // A new Tint colour rebuilds the keys' palette too, as any other tint change does;
                 // only then, as an Opacity drag tick leaves the palette as it is.
                 String tint = mTerlLooks.tint();
                 if (!tint.equals(mTerlTintWorn)) {
@@ -18801,7 +18801,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void onKeyboardModifiersChanged(com.termux.app.terminal.inappkeyboard.TerminalModifiers modifiers) {
             // Over the display the modifiers are X's; the terminal's hint strip stays down.
             if (isDisplayWindowInFront()) return;
-            // Under Terl the hint card answers the held leader or Ctrl+Alt; v1's strip is retired.
+            // The hint card answers the held leader or Ctrl+Alt.
             com.termux.app.terminal.keybind.TerlHintCardPresenter terlCard = terlHintCard();
             if (terlCard != null) {
                 terlCard.setOnScreenCtrlAltHeld(modifiers.isCtrl() && modifiers.isAlt());
@@ -19583,14 +19583,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * {@code arrangement} as drawn: with the control bar installed (#424) it stands in for v1's
-     * bars ({@link ResolvedArrangement#underControlBar}). Only what is drawn; the store is never
-     * told, so a v1 layout editor never writes the hidden bars back.
+     * {@code arrangement} as drawn: with the control bar installed (#424) it stands in for the
+     * old bars ({@link ResolvedArrangement#underControlBar}). Only what is drawn; the store is
+     * never told, so no editor writes the hidden bars back.
      */
     @NonNull
     private ResolvedArrangement underControlBar(@NonNull ResolvedArrangement arrangement) {
         if (mControlBar == null || mPreferences == null) return arrangement;
-        // Home's A–Z is the Dock layout's, never v1's stored alphabets: an item of the bar's card
+        // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
         return arrangement.underControlBar(false, terlAzJoinsBar() ? null : azEdge(azPlace()));
@@ -24049,7 +24049,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from v1's dock. */
+    /** A pinned app lifted off Terl's App deck: Home takes it as it takes one from the dock. */
     private final com.termux.app.controlbar.DeckHost mDeckHost = new com.termux.app.controlbar.DeckHost() {
         @Nullable @Override
         public com.termux.app.launcher.widget.HomeAppDrop.Target homeAppDropTarget() {
@@ -26228,7 +26228,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The frame of the Linux window focused on the Terl desktop ({@link
      * com.termux.app.tiling.desktop.LinuxAppContent#focusedLinuxId}), which types like a page;
-     * null while Terl is off or no Linux window has its focus.
+     * null while no Linux window has its focus.
      */
     @Nullable
     private com.termux.app.terminal.inappkeyboard.TypingPage terlLinuxTypingPage() {
@@ -33190,7 +33190,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The leader gate for a hardware key, the one owner of the leader's chords under Terl (the table, so a user's unmap or remap counts): every screen
      * asks the binding table first, so a bound leader chord runs wherever the keys are going (a
      * terminal, Home, a Linux window, the Display, a text field) and an unbound one goes on to
-     * them unchanged. Off with the Terl switch: v1's per-screen handling stays as it is.
+     * them unchanged.
      */
     private boolean offerLeaderGate(@NonNull KeyEvent event) {
         if (com.termux.app.terminal.TerminalKeyBindingResolver.swallowsUnboundLeaderChords()
@@ -33487,11 +33487,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** {@link #openHomeFloatHere()} with its shell named {@code sessionName} (null: unnamed). */
     boolean openHomeFloatHere(@Nullable String sessionName) {
-        // Under Terl it is a Float of the stack's place in front (#421), never a v1 pane.
+        // It is a Float of the stack's place in front (#421).
         if (mTilingDesktop != null) {
             closeAppDrawerForLinuxLaunch();
             mTilingDesktop.newFloatHere();
-            // Focused with the keyboard up to type into it, as a v1 Home float opens.
+            // Focused with the keyboard up to type into it, as a Home float opens.
             raiseKeyboardForNewFloat();
             return true;
         }
@@ -37371,7 +37371,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Overview under the Terl switch (#430): the stack's rows, read from and acted on through the tiling desktop. */
+    /** Overview (#430): the stack's rows, read from and acted on through the tiling desktop. */
     private final class StackOverviewHost implements com.termux.app.overview.StackOverview.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
         @NonNull private final com.termux.app.tiling.desktop.SavedWorkspaces mSaved;
