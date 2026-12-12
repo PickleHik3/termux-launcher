@@ -473,7 +473,7 @@ public class ControlBarEditorStageTest {
         @NonNull @Override public ReadingKind remembered() { return ReadingKind.CPU; }
         @Override public void remember(@NonNull ReadingKind kind) { }
         @Override public boolean fahrenheit() { return false; }
-        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card) { }
+        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card, boolean processes) { }
         @Override public void weatherWanted() { }
     }
 

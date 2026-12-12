@@ -5,7 +5,6 @@ import static org.junit.Assert.assertNull;
 
 import com.termux.app.controlbar.StatusPopoverPage.Label;
 import com.termux.app.controlbar.StatusPopoverPage.Missing;
-import com.termux.app.controlbar.StatusPopoverPage.Span;
 import com.termux.app.controlbar.StatusPopoverPage.Word;
 import com.termux.app.statusbar.HardwareStats;
 import com.termux.app.statusbar.StatusStatNeedsPolicy;
@@ -78,16 +77,15 @@ public class StatusPopoverPageTest {
         d.onStats(stats(), 4000L);
         d.onStats(stats(), 6000L);
         StatusPopoverPage p = page(ReadingKind.CPU, d);
+        assertEquals(Label.CPU_IN_USE, p.first.label);
         assertEquals("23%", p.first.value);
         assertEquals(Label.TEMPERATURE, p.second.label);
         assertEquals("38°C", p.second.value);
         assertEquals("8", p.foot[0].value);
         assertEquals("3.00 GHz", p.foot[1].value);
         assertEquals(2, p.lineCount);
-        assertEquals(Span.PAST, p.span);
         assertEquals(6000L, p.spanMs);
-        assertEquals(0f, p.lineLow, 0f);
-        assertEquals(100f, p.lineHigh, 0f);
+        assertEquals(true, StatusPopoverPage.hasProcesses(ReadingKind.CPU));
     }
 
     @Test public void aReadingThePhoneDoesNotExposeIsADashWithItsReason() {
@@ -109,41 +107,93 @@ public class StatusPopoverPageTest {
         assertEquals(0, p.lineCount);
     }
 
-    @Test public void ramShowsUseFreeUsedAndTotal() {
+    @Test public void memoryShowsUsedLargeItsShareTheAllocationAndItsLastMinute() {
         ReadingDetails d = new ReadingDetails();
         d.onStats(stats(), 1000L);
         StatusPopoverPage p = page(ReadingKind.RAM, d);
-        assertEquals("75%", p.first.value);
-        assertEquals("2.0 GB", p.second.value);
+        assertEquals(Label.MEMORY_USED, p.first.label);
+        assertEquals("6.0 GB", p.first.value);
+        assertEquals("75%", p.second.value);
+        assertEquals(Label.USED, p.foot[0].label);
         assertEquals("6.0 GB", p.foot[0].value);
-        assertEquals("8.0 GB", p.foot[1].value);
+        assertEquals("2.0 GB", p.foot[1].value);
+        assertEquals("8.0 GB", p.extra.value);
+        assertEquals(0.75f, p.share, 0.001f);
         assertEquals(75f, p.line[0], 0f);
+        assertEquals(true, StatusPopoverPage.hasProcesses(ReadingKind.RAM));
+        assertEquals(false, StatusPopoverPage.hasProcesses(ReadingKind.BATTERY));
     }
 
-    @Test public void batteryShowsChargeTemperatureAndStatus() {
+    @Test public void batteryShowsChargeStatusTemperatureAndWhatFeedsIt() {
         ReadingDetails d = new ReadingDetails();
         d.onBattery(51, 312, true, false);
-        d.onStats(stats(), 1000L);
+        d.batteryPlugged = 2;
         StatusPopoverPage p = page(ReadingKind.BATTERY, d);
         assertEquals("51%", p.first.value);
-        assertEquals("31°C", p.second.value);
-        assertEquals(Word.CHARGING, p.foot[0].word);
-        assertEquals(1, p.lineCount);
-        assertEquals(51f, p.line[0], 0f);
+        assertEquals(Word.CHARGING, p.note.word);
+        assertEquals("31°C", p.foot[1].value);
+        assertEquals(Word.USB, p.source.word);
+        assertEquals(0.51f, p.share, 0.001f);
+        assertEquals(true, p.charging);
+        assertEquals(Label.UNTIL_FULL, p.extra.label);
+        assertEquals(Label.CHARGE_RATE, p.foot[0].label);
+    }
+
+    @Test public void onBatteryTheEstimateComesFromTheCurrentAndTheChargeLeft() {
+        ReadingDetails d = new ReadingDetails();
+        d.onBattery(50, 300, false, false);
+        assertEquals("no current read yet", Missing.NOT_YET, page(ReadingKind.BATTERY, d).extra.missing);
+        // 2,000 mAh left at half: a 4,000 mAh battery, drained at 500 mA.
+        d.batteryFlow.offer(-500_000, 2_000_000, 50);
+        StatusPopoverPage p = page(ReadingKind.BATTERY, d);
+        assertEquals(Label.REMAINING, p.extra.label);
+        assertEquals("≈ 4 h", p.extra.value);
+        assertEquals(Label.DRAIN_RATE, p.foot[0].label);
+        assertEquals("13% / h", p.foot[0].value);
+        assertEquals(Word.UNPLUGGED, p.source.word);
+    }
+
+    @Test public void whileChargingThePhonesOwnTimeToFullWins() {
+        ReadingDetails d = new ReadingDetails();
+        d.onBattery(80, 300, true, false);
+        d.batteryFlow.offer(1_000_000, 3_200_000, 80);
+        d.batteryFullInMs = 50L * 60_000L;
+        assertEquals("≈ 50 min", page(ReadingKind.BATTERY, d).extra.value);
+    }
+
+    @Test public void onAChargerThatHoldsTheBatteryThereIsNoEstimateOrRate() {
+        ReadingDetails d = new ReadingDetails();
+        d.onBattery(80, 300, false, false);
+        d.batteryPlugged = 1;
+        d.batteryFlow.offer(5_000, 3_200_000, 80);
+        StatusPopoverPage p = page(ReadingKind.BATTERY, d);
+        assertNull(p.extra.value);
+        assertNull(p.foot[0].value);
+        assertEquals(Word.CHARGER, p.source.word);
+    }
+
+    @Test public void aFullBatteryHasNoEstimate() {
+        ReadingDetails d = new ReadingDetails();
+        d.onBattery(100, 300, false, true);
+        d.batteryPlugged = 1;
+        StatusPopoverPage p = page(ReadingKind.BATTERY, d);
+        assertNull(p.extra.value);
+        assertEquals(Word.FULL, p.note.word);
+        assertEquals(Word.CHARGER, p.source.word);
     }
 
     @Test public void aBatteryWithNoTemperatureSaysThePhoneDoesNotGiveIt() {
         ReadingDetails d = new ReadingDetails();
         d.onBattery(51, -1, false, false);
         StatusPopoverPage p = page(ReadingKind.BATTERY, d);
-        assertEquals(Missing.NOT_EXPOSED, p.second.missing);
-        assertEquals(Word.ON_BATTERY, p.foot[0].word);
+        assertEquals(Missing.NOT_EXPOSED, p.foot[1].missing);
+        assertEquals(Word.ON_BATTERY, p.note.word);
     }
 
     @Test public void fahrenheitIsFollowed() {
         ReadingDetails d = new ReadingDetails();
         d.onBattery(51, 300, false, false);
-        assertEquals("86°F", StatusPopoverPage.of(ReadingKind.BATTERY, d, true, HOUR, 0L).second.value);
+        assertEquals("86°F", StatusPopoverPage.of(ReadingKind.BATTERY, d, true, HOUR, 0L).foot[1].value);
     }
 
     @Test public void weatherShowsNowFeelsLikeAndTheNextHoursFromThisOne() throws Exception {
@@ -159,18 +209,43 @@ public class StatusPopoverPageTest {
         d.weather = w;
         StatusPopoverPage p = page(ReadingKind.WEATHER, d);
         assertEquals("23°", p.first.value);
+        assertEquals(Label.HIGH_LOW, p.second.label);
         assertEquals(Missing.NOT_EXPOSED, p.second.missing);
-        assertEquals("61%", p.foot[0].value);
-        assertEquals("Salmiya", p.foot[1].value);
-        assertEquals(Span.FORECAST, p.span);
-        assertEquals(2, p.lineCount);
-        assertEquals(24f, p.line[0], 0f);
+        assertEquals(Missing.NOT_EXPOSED, p.foot[0].missing);
+        assertEquals("61%", p.foot[1].value);
+        assertEquals("Salmiya", p.extra.value);
+        assertEquals(2, p.hours.length);
+        assertEquals("15:00", p.hours[0].time);
+        assertEquals("24°", p.hours[0].temperature);
+        assertEquals(-1f, p.share, 0f);
+    }
+
+    @Test public void weatherShowsTodaysHighAndLowAndWhereNowStandsInThem() {
+        WeatherController.Weather w = new WeatherController.Weather();
+        w.valid = true;
+        w.currentC = 15;
+        w.daily.add(new WeatherController.Daily("2026-11-30", 30, 20, 0));
+        w.daily.add(new WeatherController.Daily("2026-12-01", 19, 11, 3));
+        ReadingDetails d = new ReadingDetails();
+        d.weather = w;
+        StatusPopoverPage p = page(ReadingKind.WEATHER, d);
+        assertEquals("19° / 11°", p.second.value);
+        assertEquals(0.5f, p.share, 0.001f);
     }
 
     @Test public void noWeatherYetIsWaiting() {
         StatusPopoverPage p = page(ReadingKind.WEATHER, new ReadingDetails());
         assertEquals(Missing.NOT_YET, p.first.missing);
-        assertEquals(0, p.lineCount);
+        assertEquals(0, p.hours.length);
+    }
+
+    @Test public void aHeroValuesUnitIsFoundAfterItsNumber() {
+        assertEquals(2, StatusPopoverPage.unitStart("10%"));
+        assertEquals(3, StatusPopoverPage.unitStart("5.2 GB"));
+        assertEquals(2, StatusPopoverPage.unitStart("17°"));
+        assertEquals(2, StatusPopoverPage.unitStart("-4°"));
+        assertEquals(0, StatusPopoverPage.unitStart("–"));
+        assertEquals(1, StatusPopoverPage.unitStart("8"));
     }
 
     private static WeatherController.Hourly hourly(String iso, double c) throws Exception {

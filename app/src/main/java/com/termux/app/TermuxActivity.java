@@ -41585,14 +41585,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mPreferences != null && mPreferences.isStatusWidgetWeatherFahrenheit();
         }
 
-        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card) {
+        @Override public void samplerWanted(boolean wanted, boolean hardware, boolean card,
+                                            boolean processes) {
             // The hardware wish is the slot's own, kept whoever restarts the sampler (the status bar's
             // refresh asks for its own and cannot switch it off).
             ensureStatsController().setSlotHardware(wanted && hardware);
             if (wanted) {
                 // The one sampler, at the bar's cadence (the card's while it is open); never a second.
+                // The process list is read only while the popover's More page is open.
                 ensureStatsController().start(statsInterval(card
-                    ? STATS_CARD_INTERVAL_MS : STATS_BAR_INTERVAL_MS), false, hardware);
+                    ? STATS_CARD_INTERVAL_MS : STATS_BAR_INTERVAL_MS), processes, hardware);
                 syncStatsConsumer();
             } else if (mStatsController != null) {
                 syncStatsConsumer();
