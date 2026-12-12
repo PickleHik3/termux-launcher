@@ -690,9 +690,10 @@ public final class ControlBarView extends View {
     /** Pins picked into Home's carry, by key, and the deck's mask of them by index (grown, never shrunk). */
     @NonNull private final java.util.Set<String> mPickedPins = new java.util.HashSet<>();
     @NonNull private boolean[] mPickedMask = new boolean[0];
-    /** Each pin's sideways shift around the gap, in px: now, and the slide's ends. Grown, never shrunk. */
-    /** The lines of the item whose blocks are being placed: a tall Pinned apps holds a row of icons a line. */
-    private int mPlacingAppsLines = 1;
+    /**
+     * Each pin's shift around the gap, in px, two numbers a pin (across at 2i, down to another row
+     * at 2i+1): now, and the slide's ends. Grown, never shrunk.
+     */
     @NonNull private float[] mShift = new float[0];
     @NonNull private float[] mShiftFrom = new float[0];
     @NonNull private float[] mShiftTo = new float[0];
@@ -765,7 +766,7 @@ public final class ControlBarView extends View {
     private static final int TOUCH_PINNED = 3;
     private static final int TOUCH_READING = 4;
     /** What a tap on the Text size item runs. */
-    private static final String TEXT_SIZE_ACTION = "terminal.font_size_toggle_compact";
+    private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
     /** The readings card page of the status item touched; null for an item with none (#494). */
     @Nullable private ReadingKind mReadingGlyph;
     private static final int TOUCH_BADGE = 5;
@@ -1915,7 +1916,7 @@ public final class ControlBarView extends View {
                 // The terminal's app search matches stand in its band, across every cell; the Dock
                 // keeps its height, so nothing above it moves.
                 placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
-                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density));
+                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density), 1);
                 y = bottom;
                 if (!row.holdsOnlyAz()) pressEnd = y;
                 continue;
@@ -1952,7 +1953,6 @@ public final class ControlBarView extends View {
                     continue;
                 }
                 float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
-                mPlacingAppsLines = item.height();
                 // The marks stand by their content, one gap apart, after what came before
                 // (StatusRun); the badge and the chip stand from their span's start.
                 boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
@@ -1970,12 +1970,12 @@ public final class ControlBarView extends View {
                     float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
                     float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
-                        cardPad, tool, capsule, scale);
+                        cardPad, tool, capsule, scale, item.height());
                     // Group plates stand the line's full height (their air is at their sides only).
                     matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
                 } else {
                     placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
-                        capsule, scale);
+                        capsule, scale, item.height());
                     if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
                 if (item.block().isStatus()) {
@@ -2057,7 +2057,7 @@ public final class ControlBarView extends View {
                         mAzItem.set(x, span.from, right, span.to);
                         break;
                     default:
-                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f);
+                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f, 1);
                         if (StatusItemCells.holds(item.block())) {
                             mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                         }
@@ -2102,7 +2102,7 @@ public final class ControlBarView extends View {
      */
     private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
                             float from, float to, float top, float bottom, float cardPad, float tool,
-                            boolean capsule, float appsScale) {
+                            boolean capsule, float appsScale, int appsLines) {
         float centre = (top + bottom) / 2f;
         float room = Math.max(0f, to - from);
         // At most its line's room: the line stands its air in from each neighbour.
@@ -2176,11 +2176,12 @@ public final class ControlBarView extends View {
                 // On the top row the deck is one line of icons, as many as fit, on one page: in the
                 // top spot, and on the editor's board, which stands the top row in this view.
                 mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
+                // A carry hides the Most-used page: its page mark's band stays, so the icons hold their line.
+                mDeck.railHeld = carryHoldsDeck() && !mDeck.oneLine && mPinned.size() > mPinCount;
                 mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
                     mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
                     carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale,
-                    mPlacingAppsLines);
-                mPlacingAppsLines = 1;
+                    appsLines);
                 followDeckPage(onMostUsed);
                 followDeckCorner();
                 if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
@@ -5780,8 +5781,8 @@ public final class ControlBarView extends View {
         for (int i = 0; i < n; i++) {
             int by = mDrop.shift(i);
             int slot = mDeck.slotOf(i);
-            float across = by == 0 ? 0f : mDeck.slotLeft(slot + by) - mDeck.slotLeft(slot);
-            float down = by == 0 ? 0f : mDeck.slotCentreY(slot + by) - mDeck.slotCentreY(slot);
+            float across = mDeck.shiftAcross(slot, by);
+            float down = mDeck.shiftDown(slot, by);
             if (across != mShiftTo[2 * i] || down != mShiftTo[2 * i + 1]) moved = true;
             mShiftTo[2 * i] = across;
             mShiftTo[2 * i + 1] = down;
@@ -5852,6 +5853,11 @@ public final class ControlBarView extends View {
         applyShifts(false);
         com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
         postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
+    }
+
+    /** Pin {@code index}'s shift down to another row now, in px, for tests. */
+    float deckShiftDown(int index) {
+        return index >= 0 && 2 * index + 1 < mShift.length ? mShift[2 * index + 1] : 0f;
     }
 
     /** Pin {@code index}'s shift around the gap now, in px, for tests. */

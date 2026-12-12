@@ -168,6 +168,41 @@ public class AppDeckLayoutTest {
         assertEquals(1, AppDeckLayout.rowsFor(0, 128f));
     }
 
+    /**
+     * A pin parted off a row's end goes to the next row's start: back across the row and one row
+     * down; one parted off the page's last slot stands after it, in its row.
+     */
+    @Test
+    public void aPinPartedAtARowsEndMovesToTheNextRowsStart() {
+        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
+        g.place(0f, 240f, 0f, 112f, 40f, 6f, 0, 0, 40, 1f, 0, 0, 1f, 2);
+        int perRow = g.perRow;
+        assertEquals(-(perRow - 1) * g.targetPx, g.shiftAcross(perRow - 1, 1), EPS);
+        assertEquals(g.rowPx, g.shiftDown(perRow - 1, 1), EPS);
+        assertEquals("inside a row a parting is one target across", g.targetPx, g.shiftAcross(0, 1), EPS);
+        assertEquals(0f, g.shiftDown(0, 1), EPS);
+        assertEquals(g.targetPx, g.shiftAcross(g.perPage - 1, 1), EPS);
+        assertEquals(0f, g.shiftDown(g.perPage - 1, 1), EPS);
+        assertEquals(0f, g.shiftAcross(3, 0), EPS);
+    }
+
+    /**
+     * A carry hides the Most-used page, which may leave one page: the page marks' band is held,
+     * so the icons keep the line they stood on before the carry (review 2026-12-12).
+     */
+    @Test
+    public void aCarryKeepsTheIconsLine() {
+        AppDeckLayout.Geometry rest = new AppDeckLayout.Geometry();
+        rest.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 2, 1f, 1);
+        assertEquals("the pins' page and the Most-used page", 2, rest.pages);
+        AppDeckLayout.Geometry carried = new AppDeckLayout.Geometry();
+        carried.railHeld = true;
+        carried.place(0f, 240f, 0f, 68f, 40f, 6f, 0, 0, 3, 1f, 0, 0, 1f, 1);
+        assertEquals(1, carried.pages);
+        assertEquals(rest.iconCentreY, carried.iconCentreY, EPS);
+        assertEquals(rest.slotCentreY(0), carried.slotCentreY(0), EPS);
+    }
+
     /** One page has no page marks to stand above: its icons sit in the middle of the item. */
     @Test
     public void onePageOfAppsStandsInTheMiddle() {
