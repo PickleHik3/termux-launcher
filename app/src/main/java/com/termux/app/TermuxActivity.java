@@ -22161,11 +22161,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return lift + ChromePolicy.bottomEdgeGapPx(floats, mDock.appliedDockLayout().capsuleBottomGapPx);
     }
 
-    // Kept for test compatibility and to preserve existing RelativeLayout params in-place.
-    private void updateExtraKeysBackgroundHeight(View view, int height) {
-        updateAccessoryStackContainerHeight(view, height);
-    }
-
     /**
      * True when the height was not already this. Every writer here answers the same question,
      * because what a geometry pass moved is what decides whether the chrome has to be applied and
@@ -32696,20 +32691,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         closeAppDrawerForLinuxLaunch();
-        if (mTilingDesktop != null) {
-            // Every kind is a tile (#419): the display opens as a window, not a wall page.
-            mTilingDesktop.openDisplay();
-            return true;
-        }
-        // A Linux app can be launched (via launcherctl) while this Activity is stopped. Animating
-        // a wall transition nobody can see would just spend real frames on an invisible window
-        // (the same reasoning as TerminalWindowBar's animateSelectionSlide); animate only when
-        // visible, otherwise land on the window directly so it is simply where the user finds it.
-        bringDisplayWindowInFront(isVisible(), pageId);
-        if (isDisplayUp() != mDisplayUpOnRow) {
-            mDisplayUpOnRow = isDisplayUp();
-            onWallPlacesChanged();
-        }
+        if (mTilingDesktop == null) return false;
+        // Every kind is a tile (#419): the display opens as a window, not a wall page.
+        mTilingDesktop.openDisplay();
         return true;
     }
 
@@ -33394,28 +33378,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             closeAppDrawerForLinuxLaunch();
             return true;
         }
-        if (mTilingDesktop != null) {
-            // The tiling desktop (#419) has no Display pages: the app opens on the display,
-            // whose window the runner's show-display step opens.
-            mLinuxApps.run(app, newWindow);
-            return true;
-        }
-        // A3c: the app opens on its Display page: the one bound to it, else the first unbound
-        // one, else a new temporary page after the current one, which goes with its display.
-        // The runner's show-display step shows that page; the landing there leaves the app to
-        // the runner.
-        com.termux.app.wall.WallPages.Route route =
-            wallPages().routeLinuxApp(app.id, linuxRouteFromPageId());
-        int routedPage = route.pageId;
-        if (route.needsNewPage()) {
-            com.termux.app.wall.WallPages.Result added =
-                wallPagesStore().edit(route::addTo);
-            routedPage = added.ok() && added.page != null ? added.page.id : -1;
-            mTemporaryDisplaySawApp = false;
-            mTemporaryDisplayStartedByLaunch = !mDisplayServer.isRunning();
-        }
-        mDisplayLanding.routeTo(routedPage);
-        mAddedLinuxPage = route.needsNewPage() ? routedPage : -1;
+        if (mTilingDesktop == null) return false;
+        // The tiling desktop (#419) has no Display pages: the app opens on the display,
+        // whose window the runner's show-display step opens.
         mLinuxApps.run(app, newWindow);
         return true;
     }
@@ -33439,16 +33404,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return true;
                 }
                 if (!com.termux.app.launcher.LauncherEntries.TERMINAL.equals(entryId)) return false;
-                // Under Terl the entry opens a terminal pane in the stack, wherever it is tapped.
-                if (openTerlTerminal()) return true;
-                // Into an empty Terminal from Home, the tap launches a terminal: a Home float.
-                if (launchesAsHomeFloat(com.termux.app.terminal.HomeFloatPolicy.Launch.ENTRY_TAP))
-                    return openHomeFloatHere();
-                return openTerminalEntry(false);
+                // The entry opens a terminal pane in the stack, wherever it is tapped.
+                return openTerlTerminal();
             }
             @Override public boolean openAlternate(@NonNull String entryId) {
                 return com.termux.app.launcher.LauncherEntries.TERMINAL.equals(entryId)
-                    && openTerminalEntry(true);
+                    && openTerlTerminal();
             }
             @Override public boolean openHomeFloat(@NonNull String entryId) {
                 return com.termux.app.launcher.LauncherEntries.TERMINAL.equals(entryId)
@@ -33473,30 +33434,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTilingDesktop == null) return false;
         closeAppDrawerForLinuxLaunch();
         mTilingDesktop.newTerminalHere();
-        return true;
-    }
-
-    /**
-     * The Terminal entry: the Terminal at the window last shown, or a new window when there is
-     * none or one was asked for ({@code newWindow}, the long press). A new window lands right
-     * after the current one.
-     */
-    private boolean openTerminalEntry(boolean newWindow) {
-        if (openTerlTerminal()) return true;
-        if (mPaneWallController == null) return false;
-        closeAppDrawerForLinuxLaunch();
-        if (!isTerminalOnRow()) {
-            // An empty Terminal: one fresh shell, its session's only window (any mode).
-            if (getTermuxTerminalSessionClient() != null)
-                getTermuxTerminalSessionClient().addNewSession(false, null);
-        } else if (newWindow) {
-            createRowWindow();
-        } else {
-            // The Terminal entry shows a terminal, not the display window in front of one.
-            bringTerminalWindowInFront();
-        }
-        mPaneWallController.refreshPages();
-        mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
         return true;
     }
 
@@ -33529,27 +33466,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return openHomeFloatHere(null);
     }
 
-    /** {@link #openHomeFloatHere()} with its shell named {@code sessionName} (null: unnamed). */
+    /** False while the desktop is not built. */
     boolean openHomeFloatHere(@Nullable String sessionName) {
-        // Under Terl it is a Float of the stack's place in front (#421), never a v1 pane.
-        if (mTilingDesktop != null) {
-            closeAppDrawerForLinuxLaunch();
-            mTilingDesktop.newFloatHere();
-            // Focused with the keyboard up to type into it, as a v1 Home float opens.
-            raiseKeyboardForNewFloat();
-            return true;
-        }
-        if (!canOpenHomeFloat()) return false;
+        if (mTilingDesktop == null) return false;
+        // A Float of the stack's place in front (#421).
         closeAppDrawerForLinuxLaunch();
-        TerminalSession current = getCurrentSession();
-        TerminalSession shell = createShellForCwd(current != null ? current.getCwd() : null,
-            sessionName);
-        if (shell == null) return false;
-        int page = mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
-        if (mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
-            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, isVisible());
-        syncHomeFloatObstructions();
-        mSheets.runWithoutNotices(() -> mPaneController.openHomeFloat(shell, page));
+        mTilingDesktop.newFloatHere();
+        // Focused with the keyboard up to type into it.
         raiseKeyboardForNewFloat();
         return true;
     }
@@ -33573,16 +33496,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return false;
         attachHomeFloatLayer();
         return mPaneController.homeFloatLayer() != null;
-    }
-
-    /**
-     * Whether a terminal asked for by {@code launch} opens as a Home float on the page in view
-     * rather than in the Terminal's row ({@link com.termux.app.terminal.HomeFloatPolicy#launchesAsFloat}).
-     */
-    private boolean launchesAsHomeFloat(@NonNull com.termux.app.terminal.HomeFloatPolicy.Launch launch) {
-        return com.termux.app.terminal.HomeFloatPolicy.launchesAsFloat(launch,
-            currentWallPage() == com.termux.app.page.PageKind.HOME, isTerminalOnRow(),
-            canOpenHomeFloat());
     }
 
     /** Home's long-press sheet, built on the first long press and laid over everything. */
@@ -34239,50 +34152,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // wall follows it to the Terminal — after the run, since with no window yet
                 // there is no Terminal on the row to go to before it.
                 closeAppDrawerForLinuxLaunch();
-                if (mTilingDesktop != null) {
-                    // Terl: a pane after the focused one in the Workspace in front, running the app.
-                    mTilingDesktop.newTerminalRunning(java.util.Arrays.asList("sh", "-c", app.command()), app.name);
-                    return true;
-                }
-                // No WindowForegroundResolver here: it needs the privileged backend only because
-                // it scans every process on the system, not because reading this app's own pane
-                // shell needs one, and it is async/cache-only besides. LinuxTerminalAppRunner
-                // reads /proc/<pid>/stat for this exact pid directly instead — see its class doc.
-                boolean ran = com.termux.app.x11.LinuxTerminalAppRunner.run(app);
-                if (ran && mPaneWallController != null) {
-                    mPaneWallController.refreshPages();
-                    mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-                }
-                return ran;
+                if (mTilingDesktop == null) return false;
+                // A pane after the focused one in the Workspace in front, running the app.
+                mTilingDesktop.newTerminalRunning(java.util.Arrays.asList("sh", "-c", app.command()), app.name);
+                return true;
             }
         };
         com.termux.app.launcher.LauncherAppLauncher.setTerminalAppRunner(mTerminalAppRunnerHook);
     }
 
-    /**
-     * The Linux app an entry's id names, re-read from the live catalogue (nothing is cached or
-     * watched, so an app installed a moment ago is simply there). Null once the app is gone.
-     */
-    /**
-     * The answer {@code LauncherAppLauncher}'s {@code handles} just read for this launch, so the
-     * runner it hands the entry to does not scan every root again a moment later: one scan per
-     * tap instead of two. Valid only for the same entry, on the same thread, within
-     * {@link #LINUX_APP_RESOLUTION_REUSE_MS}, and used once.
-     */
     @Nullable private com.termux.app.launcher.model.LauncherAppEntry mResolvedLinuxEntry;
-    /**
-     * The page a Linux app's new Display page goes after: on Home the Home page in front (the
-     * wall's current slot is the first page of the Home run), else the page the wall is on.
-     */
-    private int linuxRouteFromPageId() {
-        if (mPaneWallController == null) return -1;
-        if (mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME) {
-            int home = mHomeSeam.pageInFront();
-            if (home >= 0) return home;
-        }
-        return mPaneWallController.currentPageId();
-    }
-
     @Nullable private com.termux.app.x11.LinuxAppCatalog.LinuxApp mResolvedLinuxApp;
     @Nullable private Thread mResolvedLinuxThread;
     private long mResolvedLinuxAtMs;
@@ -39723,13 +39602,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * a new pane tree, or a Home float when Home is in front.
      */
     void createNewWindow() {
-        if (openTerlTerminal()) return;
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        if (launchesAsHomeFloat(com.termux.app.terminal.HomeFloatPolicy.Launch.NEW_TERMINAL)) {
-            openHomeFloatHere();
-            return;
-        }
-        createRowWindow();
+        openTerlTerminal();
     }
 
     /**
@@ -39760,56 +39633,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return at;
     }
 
-    /** A fresh shell as a new window of the row, wherever the wall is (the entry's New window). */
+    /** A fresh terminal window of the stack, wherever the wall is (the entry's New window). */
     private void createRowWindow() {
-        if (openTerlTerminal()) return;
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        // The session the bar's box shows as current takes the window, also when none is current
-        // (the row emptied under Home) or the current one is no longer among the sessions; only
-        // with no session at all does the window start one (NewWindowSessionPolicy).
-        int target = com.termux.app.terminal.NewWindowSessionPolicy.sessionFor(
-            mCurrentWSession == null ? -1 : mWSessions.indexOf(mCurrentWSession),
-            mWSessions.size());
-        if (target == com.termux.app.terminal.NewWindowSessionPolicy.NEW_SESSION) {
-            getTermuxTerminalSessionClient().addNewSession(false, null);
-            return;
-        }
-        WSession joined = mWSessions.get(target);
-        if (joined != mCurrentWSession) {
-            mCurrentWSession = joined;
-            com.termux.app.terminal.TerminalPaneController.Window shown = joined.currentWindow();
-            if (shown != null) mPaneController.showWindow(shown);
-        }
-        TerminalSession cur = getCurrentSession();
-        TerminalSession shell = createShellForCwd(cur != null ? cur.getCwd() : null);
-        if (shell == null) return;
-        mSheets.runWithoutNotices(() -> {
-            com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.newWindow(shell);
-            // Right after the window in front, the display window's included, so related windows
-            // sit together (ADR 0008).
-            int fromRow = rowCurrentIndex();
-            int at = insertRowWindow(w);
-            mCurrentWSession.current = at;
-            mCurrentWSession.row.clearFront();
-            if (isDisplayWindowInFront()) {
-                // Off the display window: its frame goes off as the new window comes in.
-                mPaneController.showWindow(w);
-                setDisplayInFront(false, 1, 0f, fromRow);
-                returnKeysToTerminal();
-                return;
-            }
-            // niri's language: a new window on a full screen scrolls the strip sideways to make
-            // room, so creation rides the same wall pan as navigation — placed after the current
-            // one, it enters from the trailing edge while the old window slides out the other side.
-            captureTerminalDeparture();
-            mPaneController.showWindow(w);
-            animateTerminalWindowLifecycleArrival(1);
-            // Showing a window names its pane active but hands it no keys (a tap does that for a
-            // pane): a window opened from the keyboard would otherwise type into nothing until
-            // tapped. The keys go to the new pane, retried after layout if it is not in yet.
-            returnKeysToTerminal();
-        });
-        rebuildDrawerSessions();
+        openTerlTerminal();
     }
 
     /** Close the current window (Ctrl+Alt+X): kill its panes; if it was the session's last window,
@@ -42206,7 +42032,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void openTerminalHere() { openHomeFloatHere(); }
 
-        @Override public void goToTerminal() { openTerminalEntry(false); }
+        @Override public void goToTerminal() { openTerlTerminal(); }
 
         @Override public void minimiseAllFloats() {
             if (mPaneController != null) mPaneController.minimiseAllHomeFloats();
@@ -44203,13 +44029,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean openNewTerminalOnHome(@Nullable String sessionName) {
             // The tiling desktop opens it as a pane of its own (#418).
-            if (mTilingDesktop != null) return mTilingDesktop.run(
+            return mTilingDesktop != null && mTilingDesktop.run(
                 com.termux.app.tiling.TilingInput.Command.NEW_PANE);
-            if (!launchesAsHomeFloat(com.termux.app.terminal.HomeFloatPolicy.Launch.NEW_TERMINAL))
-                return false;
-            // Answered even when no shell could be made: that refusal has its notice already.
-            openHomeFloatHere(sessionName);
-            return true;
         }
 
 

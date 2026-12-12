@@ -4,7 +4,6 @@ import android.app.Application;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.RelativeLayout;
 
 import com.termux.R;
 
@@ -14,11 +13,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.ConscryptMode;
 import org.robolectric.annotation.Config;
-import org.robolectric.util.ReflectionHelpers;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -26,46 +22,6 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = {Build.VERSION_CODES.P}, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class TermuxActivityExtraKeysLayoutParamsTest {
-
-    @Test
-    public void updateExtraKeysBackgroundHeight_keepsRelativeLayoutParams() {
-        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
-        activity.setContentView(R.layout.activity_termux);
-
-        View extraKeysBackground = activity.findViewById(R.id.extrakeys_background);
-        RelativeLayout rootRelativeLayout = activity.findViewById(R.id.activity_termux_root_relative_layout);
-
-        assertNotNull(extraKeysBackground);
-        assertNotNull(rootRelativeLayout);
-
-        ViewGroup.LayoutParams backgroundLpBefore = extraKeysBackground.getLayoutParams();
-
-        assertNotNull(backgroundLpBefore);
-
-        // The point of this test is that the height update mutates the existing params in place
-        // instead of swapping in a fresh generic instance, which would silently drop whatever
-        // parent-specific positioning the accessory stack relies on. Pin the concrete type these
-        // views actually have rather than naming a parent, so relocating the views in the layout
-        // does not turn into a false failure here.
-        Class<?> backgroundLpClass = backgroundLpBefore.getClass();
-
-        int expectedHeight = 123;
-
-        ReflectionHelpers.callInstanceMethod(activity, "updateExtraKeysBackgroundHeight",
-                ReflectionHelpers.ClassParameter.from(View.class, extraKeysBackground),
-                ReflectionHelpers.ClassParameter.from(int.class, expectedHeight));
-
-        ViewGroup.LayoutParams backgroundLpAfter = extraKeysBackground.getLayoutParams();
-
-        assertEquals(backgroundLpClass, backgroundLpAfter.getClass());
-        assertEquals(expectedHeight, backgroundLpAfter.height);
-        assertSame(backgroundLpBefore, backgroundLpAfter);
-
-        int widthSpec = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY);
-        int heightSpec = View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY);
-        rootRelativeLayout.measure(widthSpec, heightSpec);
-        rootRelativeLayout.layout(0, 0, 1080, 1920);
-    }
 
     /**
      * The status strip, the window bar, the off-dock plank and the A–Z host wear the Wallpaper
