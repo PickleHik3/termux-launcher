@@ -10,7 +10,7 @@ import com.termux.R;
 
 /**
  * What floats off the keyboard's handle on a long press ({@link KeyboardHandle#popupActions}):
- * pills in one glass capsule ({@link PillCapsule}), styled as the window title bar's buttons (real popup glass, Live in
+ * pills in one glass capsule ({@link PillCapsule}), styled as the pane title bar's buttons (real popup glass, Live in
  * the launcher window's layer host, the solid card where there is no Live picture): <b>Close</b>
  * (the keyboard away for now) and the other style, <b>Floating</b> while docked, <b>Docked</b>
  * while floating. It stands above the handle (below it where there is no room above) and goes on a

@@ -26,13 +26,13 @@ import java.util.List;
 /**
  * The Workspace cursor on the chrome: a left press there is a finger's touch handed to the desktop
  * (down, moves, up; a cancel when the mode goes off), a right click does a long press's work at
- * once, a sideways scroll pans the columns, and a press on a window's body still goes to the window.
+ * once, a sideways scroll pans the columns, and a press on a pane's body still goes to the pane.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class WorkspaceTrackpadTest {
 
-    /** Window 1 at 0..400 × 0..1000 with its pill at its top middle, a gap's strip at 400..424, window 2 beyond. */
+    /** Pane 1 at 0..400 × 0..1000 with its pill at its top middle, a gap's strip at 400..424, pane 2 beyond. */
     private static final float GAP_X = 412f;
     private static final float GAP_Y = 500f;
     private static final float PILL_X = 200f;

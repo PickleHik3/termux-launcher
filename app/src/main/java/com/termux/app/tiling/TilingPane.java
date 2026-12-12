@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * One window of the tiling desktop. Its id is unique within the stack and grows with each window
+ * One pane of the tiling desktop. Its id is unique within the stack and grows with each pane
  * opened, so a smaller id has been open longer. The stack owns every change to it.
  */
 public final class TilingPane {
@@ -40,7 +40,7 @@ public final class TilingPane {
         return kind;
     }
 
-    /** The window's short name, or null to show the kind's own. */
+    /** The pane's short name, or null to show the kind's own. */
     @Nullable
     public String name() {
         return name;
@@ -80,13 +80,13 @@ public final class TilingPane {
         return minimised;
     }
 
-    /** Maximised (#425): while it is its Workspace's focused window it fills the Workspace's room. */
+    /** Maximised (#425): while it is its Workspace's focused pane it fills the Workspace's room. */
     public boolean isMaximised() {
         return maximised;
     }
 
     /**
-     * Where the window stands as a Float, in its room ({@link FloatGeometry}); null until it is
+     * Where the pane stands as a Float, in its room ({@link FloatGeometry}); null until it is
      * first given one. A tile keeps the box it had, so floating it again puts it back there.
      */
     @Nullable
@@ -94,7 +94,7 @@ public final class TilingPane {
         return floatBox;
     }
 
-    /** Whether the window takes the whole room of its Workspace (#426); kept with it and saved. */
+    /** Whether the pane takes the whole room of its Workspace (#426); kept with it and saved. */
     public boolean isFullScreen() {
         return fullScreen;
     }

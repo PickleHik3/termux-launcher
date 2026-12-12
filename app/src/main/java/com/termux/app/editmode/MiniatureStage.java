@@ -67,7 +67,7 @@ final class MiniatureStage extends View {
     void setBacking(@Nullable Bitmap frame, float shellLeft, float shellTop, float shellRight, float shellBottom,
                     boolean board) {
         boolean has = frame != null && !frame.isRecycled();
-        // With no frame cached yet the edges are the stage's own ground, never the window showing.
+        // With no frame cached yet the edges are the stage's own ground, never the pane showing.
         if (frame == mBacking && board == mHasShell && mShell.left == shellLeft && mShell.top == shellTop
             && mShell.right == shellRight && mShell.bottom == shellBottom) return;
         mBacking = has ? frame : null;

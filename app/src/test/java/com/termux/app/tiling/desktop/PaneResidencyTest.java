@@ -21,8 +21,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's live window residency: which places and windows hold views across renders,
- * and the route, area and place every window's glass is handed.
+ * The tiling desktop's live pane residency: which places and panes hold views across renders,
+ * and the route, area and place every pane's glass is handed.
  */
 public class PaneResidencyTest {
 
@@ -166,7 +166,7 @@ public class PaneResidencyTest {
     }
 
     /**
-     * Review P2-1: the windows of a place waiting out its dwell (Dwindle tiles, Floats, full-screen
+     * Review P2-1: the panes of a place waiting out its dwell (Dwindle tiles, Floats, full-screen
      * and Linux windows) count against the warm cap like columns do: the small tier keeps four.
      */
     @Test

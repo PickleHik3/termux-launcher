@@ -35,7 +35,7 @@ import static org.robolectric.Shadows.shadowOf;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class LivePictureReachTest {
 
-    /** A window frame, as the tiling desktop's: drawn up to {@code reach} past its bounds while a gap drags. */
+    /** A pane frame, as the tiling desktop's: drawn up to {@code reach} past its bounds while a gap drags. */
     static final class Growing extends View implements LivePicture.Reach {
         int reach;
 

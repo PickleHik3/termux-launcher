@@ -14,14 +14,14 @@ import com.termux.view.TerminalView;
 
 /**
  * Workspace Trackpad mode's hands (ADR 0046): turns the fingers the desktop hands it into one
- * cursor over every window. The pure parts decide ({@link TrackpadGesture}, {@link CursorTarget},
+ * cursor over every pane. The pure parts decide ({@link TrackpadGesture}, {@link CursorTarget},
  * {@link CursorShapePolicy}); this applies them. A terminal under the cursor gets
- * {@link TerminalView#workspacePointer}; any other window's content gets mouse events, the path a
- * real mouse takes (a Linux window's pointer, the Display's cursor). A hold on a window's top bar
+ * {@link TerminalView#workspacePointer}; any other pane's content gets mouse events, the path a
+ * real mouse takes (a Linux window's pointer, the Display's cursor). A hold on a pane's top bar
  * lifts it through the desktop's own carry.
  *
  * <p>On the Workspace's chrome (a pill or tab bar, a gap, a Float's strip, edges or corner, the
- * air round the windows) the left button is a finger: its press opens a pointer touch
+ * air round the panes) the left button is a finger: its press opens a pointer touch
  * ({@link Desk#pointerTouch}) that the desktop hands through its own views, so every surface keeps
  * its own handling and timers; the cursor's moves are its moves and the release its lift. A right
  * click there does at once what a long press does: a pill or tab is picked up (and put down by the
@@ -33,16 +33,16 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
 
     /** What it needs of the desktop view. Positions are in the desktop's px. */
     interface Desk {
-        /** The windows on screen now, and the gaps between them. */
+        /** The panes on screen now, and the gaps between them. */
         void fillScene(@NonNull CursorTarget.Scene scene);
 
         /** The area the cursor stays in: the Workspace above the bar and the keyboard, as {l, t, r, b}. */
         void cursorArea(@NonNull float[] out);
 
-        /** Window {@code windowId}'s content view (a terminal's {@link TerminalView} or another kind's), or null. */
+        /** Pane {@code paneId}'s content view (a terminal's {@link TerminalView} or another kind's), or null. */
         @Nullable View contentOf(long paneId);
 
-        /** What a press at window-local x on window {@code windowId}'s top bar lands on ({@link TabStripLayout#ON_TAB} …). */
+        /** What a press at pane-local x on pane {@code paneId}'s top bar lands on ({@link TabStripLayout#ON_TAB} …). */
         int headerPartAt(long paneId, float localX);
 
         /**
@@ -52,7 +52,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
          */
         void pointerTouch(int action, float x, float y, long time);
 
-        /** Whether a press on a window's body is the desktop's (edit mode's tap) rather than its content's. */
+        /** Whether a press on a pane's body is the desktop's (edit mode's tap) rather than its content's. */
         boolean panesTakeTaps();
 
         /** A right click on a gap or the air at ({@code x}, {@code y}): what a hold there does, at once. */
@@ -64,10 +64,10 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         /** The scroll that panned the columns ended: they settle as a released pan does. */
         void panColumnsEnded(long time);
 
-        /** Whether the desktop carries a window (a carry a pointer touch started included). */
+        /** Whether the desktop carries a pane (a carry a pointer touch started included). */
         boolean carrying();
 
-        /** Lifts window {@code windowId} by its top bar at window-local x, the cursor at ({@code x}, {@code y}); true when carried. */
+        /** Lifts pane {@code paneId} by its top bar at pane-local x, the cursor at ({@code x}, {@code y}); true when carried. */
         boolean pickUp(long paneId, float localX, float x, float y);
 
         void carryMoved(float x, float y);
@@ -75,16 +75,16 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         /** The carry ends: dropped by the cursor's rule, or put back. */
         void carryEnded(boolean drop, float x, float y);
 
-        /** A click on window {@code windowId}: it takes focus. */
+        /** A click on pane {@code paneId}: it takes focus. */
         void pressPane(long paneId);
 
-        /** The desktop's on-window offset into {@code out}, for content views' own offsets. */
+        /** The desktop's on-pane offset into {@code out}, for content views' own offsets. */
         void locationInWindow(@NonNull int[] out);
 
-        /** Whether window {@code windowId} shows a terminal. */
+        /** Whether pane {@code paneId} shows a terminal. */
         boolean isTerminal(long paneId);
 
-        /** Whether window {@code windowId} is a Linux app's. */
+        /** Whether pane {@code paneId} is a Linux app's. */
         boolean isLinux(long paneId);
     }
 
@@ -103,7 +103,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
     @NonNull private final MotionEvent.PointerCoords[] mCoords = {new MotionEvent.PointerCoords()};
     private final Runnable mHold = this::holdDue;
     private boolean mActive;
-    /** The window the cursor last hovered, for leave and enter; and the one a press went to. */
+    /** The pane the cursor last hovered, for leave and enter; and the one a press went to. */
     private long mHovered = CursorTarget.NO_PANE;
     private long mPressedOn = CursorTarget.NO_PANE;
     private int mPressedButton;
@@ -255,7 +255,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         CursorTarget.at(mScene, x, y, mTarget);
         if (mTarget.paneId != mHovered) leaveHovered(time);
         if (mPressedOn != CursorTarget.NO_PANE) {
-            // A held button drags in the window it went down in, wherever the cursor goes.
+            // A held button drags in the pane it went down in, wherever the cursor goes.
             send(mPressedOn, TerminalView.POINTER_MOVE, mPressedButton, x, y, time);
         } else if (mTarget.part == CursorTarget.Part.BODY) {
             mHovered = mTarget.paneId;
@@ -270,7 +270,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         float y = mGesture.y();
         if (down) {
             if (mClickCarry) {
-                // A window picked up by a right click: any click puts it down at the cursor.
+                // A pane picked up by a right click: any click puts it down at the cursor.
                 endCarry(true);
                 return;
             }
@@ -311,7 +311,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         } else if (button == TrackpadGesture.RIGHT && !mDesk.panesTakeTaps()) {
             switch (mTarget.part) {
                 case HEADER:
-                    // A pill's or a tab's long press lifts its window: the cursor carries it to the next click.
+                    // A pill's or a tab's long press lifts its pane: the cursor carries it to the next click.
                     if (grabbable()) {
                         mCarrying = mDesk.pickUp(mTarget.paneId, mTarget.localX, x, y);
                         mClickCarry = mCarrying;
@@ -445,7 +445,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         mCursor.setShape(CursorShapePolicy.choose(part, grabbable, content, link, null, carrying, pressed));
     }
 
-    /** The cursor left the window it hovered: a window that is not a terminal hears a leave. */
+    /** The cursor left the pane it hovered: a pane that is not a terminal hears a leave. */
     private void leaveHovered(long time) {
         long id = mHovered;
         mHovered = CursorTarget.NO_PANE;
@@ -457,7 +457,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
         }
     }
 
-    /** One pointer event to window {@code id}'s content at desktop point ({@code x}, {@code y}). */
+    /** One pointer event to pane {@code id}'s content at desktop point ({@code x}, {@code y}). */
     private void send(long id, int action, int button, float x, float y, long time) {
         View view = mDesk.contentOf(id);
         if (view == null) return;
@@ -479,7 +479,7 @@ final class WorkspaceTrackpad implements TrackpadGesture.Sink {
             }
             return;
         }
-        // Any other event for a window comes after the motion that preceded it.
+        // Any other event for a pane comes after the motion that preceded it.
         flushMove();
         switch (action) {
             case TerminalView.POINTER_DOWN:

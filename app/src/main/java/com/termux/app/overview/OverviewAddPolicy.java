@@ -49,14 +49,14 @@ public final class OverviewAddPolicy {
         return focusPageId >= 0 ? focusPageId : END;
     }
 
-    /** One card's identity across two readings of the wall: its wall page and window place. */
+    /** One card's identity across two readings of the wall: its wall page and pane place. */
     public static long key(int pageId, int index) {
         return ((long) pageId << 32) | (index & 0xFFFFFFFFL);
     }
 
     /**
      * The index in {@code after} of the card that was not in {@code before}, where the strip
-     * scrolls to; with more than one new, the last (a Workspace's windows land after the ones
+     * scrolls to; with more than one new, the last (a Workspace's panes land after the ones
      * before). -1 when nothing new stands.
      */
     public static int addedIndex(@NonNull long[] before, @NonNull long[] after) {

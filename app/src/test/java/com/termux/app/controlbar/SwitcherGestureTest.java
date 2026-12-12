@@ -10,7 +10,7 @@ public class SwitcherGestureTest {
 
     private static final float STEP = 32f;
 
-    /** Home (no windows), Workspace 1 (three windows, the second focused), 2 (one), waiting (none). */
+    /** Home (no panes), Workspace 1 (three panes, the second focused), 2 (one), waiting (none). */
     private static SwitcherGesture opened(int start) {
         SwitcherGesture g = new SwitcherGesture(STEP, new int[] {0, 3, 1, 0}, new int[] {-1, 1, 0, -1}, start);
         g.begin(500f, 1000f, false);

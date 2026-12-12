@@ -27,7 +27,7 @@ import com.termux.app.launcher.popup.PopupGlassPolicy;
 import com.termux.app.window.WindowLayers;
 
 /**
- * What floats off a window's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
+ * What floats off a pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
  * the pill's four buttons (minimise, maximise, float, close) or a tab's Close pill. Real popup glass
  * ({@link PopupGlass}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
  * the solid Tint card where there is no Live picture. One slab carries every button, so it takes
@@ -193,7 +193,7 @@ final class PaneButtons {
         mRow = row;
         mClosing = false;
         // The slab stays inside the host that places it: the layer host (window coordinates) for a
-        // layer popup, else the window on the screen (a plain popup places in screen coordinates).
+        // layer popup, else the pane on the screen (a plain popup places in screen coordinates).
         ViewGroup host = layered
             ? WindowLayers.host(mOwner.getRootView()::findViewById, PopupGlassPolicy.LAYER) : null;
         int viewportLeft;

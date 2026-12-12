@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Which window of a loaded Workspace a relaunched Linux app's window goes into (#431). */
+/** Which pane of a loaded Workspace a relaunched Linux app's window goes into (#431). */
 public class LinuxRelaunchTest {
 
     @Test

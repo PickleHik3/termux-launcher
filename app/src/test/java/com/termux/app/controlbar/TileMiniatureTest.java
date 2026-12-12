@@ -18,7 +18,7 @@ public class TileMiniatureTest {
 
     private static final float EPS = 1e-4f;
 
-    /** A bay of three: one window on top, two below (the bay's fill order). */
+    /** A window of three: one window on top, two below (the window's fill order). */
     private static Windows.Shape three(long top, long bottomLeft, long bottomRight) {
         return new Windows.Shape(new long[] {top, bottomLeft, bottomRight}, new float[] {
             0f, 0f, 1f, 0.5f,

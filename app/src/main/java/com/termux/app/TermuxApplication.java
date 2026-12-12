@@ -308,7 +308,7 @@ public class TermuxApplication extends Application {
                     R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
-            // Terl's windows wear pale ink in the dark theme, as the activity's own build has them.
+            // Terl's panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level,
                 terl);
         }, palettes -> new Handler(Looper.getMainLooper()).post(

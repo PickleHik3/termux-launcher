@@ -274,7 +274,7 @@ public class AppearanceResetTest {
 
     /**
      * The Workspace's tile look (gap, corners, title bar side) is the Appearance editor's: an
-     * upgrade pinned to the old look (WindowLookPin, run before the reset) ends at a new
+     * upgrade pinned to the old look (PaneLookPin, run before the reset) ends at a new
      * install's 4, 4 and Top, and the pin's marker survives so it never pins again.
      */
     @Test

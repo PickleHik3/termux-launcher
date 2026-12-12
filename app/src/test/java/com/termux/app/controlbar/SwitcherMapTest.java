@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /**
  * The navigator's map of the launcher (#495): places run up and down (Home, each Workspace, New),
- * each place's pages or windows left and right of its pill. The Assistant is a page of Home, left
+ * each place's pages or panes left and right of its pill. The Assistant is a page of Home, left
  * of Home 1. At density 1 on a 412 x 919 dp phone, so every number is a dp.
  */
 public class SwitcherMapTest {

@@ -5,9 +5,9 @@ import androidx.annotation.NonNull;
 import java.util.Arrays;
 
 /**
- * Which window and which part of it lie under the Workspace cursor (Workspace Trackpad mode), in
+ * Which pane and which part of it lie under the Workspace cursor (Workspace Trackpad mode), in
  * the order a finger's press finds them: Floats first (the last added is drawn on top) with their
- * strip, edges and corner, then the tiles' pills and tab bars, then the gaps between windows, then
+ * strip, edges and corner, then the tiles' pills and tab bars, then the gaps between panes, then
  * the tiles. The view fills a {@link Scene} with what is on screen, in its own px, from the same
  * rules its touch uses (a Float's {@link #floatPartAt}, a tab strip's touch rectangles, the edges'
  * strips); the press and the cursor's shape both read the answer from here. Nothing is allocated
@@ -18,15 +18,15 @@ final class CursorTarget {
     static final long NO_PANE = -1L;
 
     enum Part {
-        /** Nothing: the air round the windows, the ground between them. */
+        /** Nothing: the air round the panes, the ground between them. */
         NONE,
-        /** A window's content. */
+        /** A pane's content. */
         BODY,
-        /** A window's pill or tab bar, where its tab strip takes the press. */
+        /** A pane's pill or tab bar, where its tab strip takes the press. */
         HEADER,
-        /** A gap between side-by-side windows: dragging it resizes sideways. */
+        /** A gap between side-by-side panes: dragging it resizes sideways. */
         GAP_EW,
-        /** A gap between stacked windows: dragging it resizes up and down. */
+        /** A gap between stacked panes: dragging it resizes up and down. */
         GAP_NS,
         /** A Float's name strip or edge band: dragging it moves the Float. */
         FLOAT_EDGE,
@@ -48,7 +48,7 @@ final class CursorTarget {
         int headers;
         long[] headerIds = new long[8];
         float[] headerRects = new float[32];
-        /** Each header rectangle's window's top-left corner, for the window-local answer. */
+        /** Each header rectangle's pane's top-left corner, for the pane-local answer. */
         float[] headerOrigins = new float[16];
         int gaps;
         float[] gapRects = new float[16];
@@ -89,7 +89,7 @@ final class CursorTarget {
             put(floatRects, i, l, t, r, b);
         }
 
-        /** Where window {@code id}'s tab strip takes a press, its frame's top-left at ({@code ox}, {@code oy}). */
+        /** Where pane {@code id}'s tab strip takes a press, its frame's top-left at ({@code ox}, {@code oy}). */
         void addHeader(long id, float l, float t, float r, float b, float ox, float oy) {
             if (headers == headerIds.length) {
                 headerIds = Arrays.copyOf(headerIds, headers * 2);
@@ -103,7 +103,7 @@ final class CursorTarget {
             headerOrigins[i * 2 + 1] = oy;
         }
 
-        /** A gap's strip; {@code sideways} for a gap between side-by-side windows. */
+        /** A gap's strip; {@code sideways} for a gap between side-by-side panes. */
         void addGap(float l, float t, float r, float b, boolean sideways) {
             if (gaps == gapSideways.length) {
                 gapRects = Arrays.copyOf(gapRects, gapRects.length * 2);
@@ -135,7 +135,7 @@ final class CursorTarget {
     static final class Result {
         long paneId = NO_PANE;
         @NonNull Part part = Part.NONE;
-        /** The cursor in the window's own px (from its frame's top-left; a Float's body from its content's). */
+        /** The cursor in the pane's own px (from its frame's top-left; a Float's body from its content's). */
         float localX;
         float localY;
 
@@ -149,7 +149,7 @@ final class CursorTarget {
 
     private CursorTarget() {}
 
-    /** Whether a press on {@code part} lands on the Workspace's chrome rather than a window's content. */
+    /** Whether a press on {@code part} lands on the Workspace's chrome rather than a pane's content. */
     static boolean isChrome(@NonNull Part part) {
         return part != Part.BODY;
     }

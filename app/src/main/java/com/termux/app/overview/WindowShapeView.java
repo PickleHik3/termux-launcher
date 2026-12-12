@@ -61,7 +61,7 @@ final class WindowShapeView extends View {
         invalidate();
     }
 
-    /** The pane at ({@code x}, {@code y}) in this view; {@link com.termux.app.tiling.TilingStack#NO_WINDOW} for none. */
+    /** The pane at ({@code x}, {@code y}) in this view; {@link com.termux.app.tiling.TilingStack#NO_PANE} for none. */
     long paneAt(float x, float y) {
         Windows.Shape shape = mShape;
         return shape == null ? com.termux.app.tiling.TilingStack.NO_PANE

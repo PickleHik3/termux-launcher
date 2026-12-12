@@ -13,13 +13,13 @@ public enum ControlBarTool {
     KEYBOARD,
     /** A new terminal stacked below the focused one. */
     SPLIT,
-    /** A new terminal after the focused window. */
+    /** A new terminal after the focused pane. */
     NEW_TERMINAL,
-    /** The focused window's menu. */
+    /** The focused pane's menu. */
     WINDOW_MENU,
     /** Touchpad or direct touch, for a Linux app. */
     MOUSE_MODE,
-    /** Navigation mode: windows take no input and one finger moves over the whole stack. */
+    /** Navigation mode: panes take no input and one finger moves over the whole stack. */
     NAVIGATION,
     /** Search: terminals, Linux apps and Android apps. */
     SEARCH

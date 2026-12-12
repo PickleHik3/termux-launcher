@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** One card renderer (Terl spec B): Overview builds its window cards through {@link WindowCard}; the Switcher draws pills, never a card. */
+/** One card renderer (Terl spec B): Overview builds its pane cards through {@link WindowCard}; the Switcher draws pills, never a card. */
 public class WindowCardParityTest {
 
     private static String source(String path) throws Exception {
@@ -23,7 +23,7 @@ public class WindowCardParityTest {
         String overview = source("overview/StackOverviewView.java");
         String switcher = source("controlbar/SwitcherView.java");
         assertTrue(overview.contains("new WindowCard("));
-        // The Switcher's window pills are pills, not cards (thumb switcher, 11-29): never a second card renderer.
+        // The Switcher's pane pills are pills, not cards (thumb switcher, 11-29): never a second card renderer.
         assertFalse("the Switcher draws no card of its own", switcher.contains("new CardView("));
         assertFalse("Overview's window tile is not built by hand", overview.contains("CardView mark = new CardView("));
     }

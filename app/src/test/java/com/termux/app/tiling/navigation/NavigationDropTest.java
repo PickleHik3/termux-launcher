@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Where a window carried in navigation mode lands (#433): a half, the centre, or a gap. */
+/** Where a pane carried in navigation mode lands (#433): a half, the centre, or a gap. */
 public class NavigationDropTest {
 
     private static final long NONE = NavigationDrop.NO_PANE;
@@ -20,7 +20,7 @@ public class NavigationDropTest {
         return new NavigationDrop.Tile(id, column, l, t, r, b);
     }
 
-    /** Three half-width Scrolling columns, the middle one holding two stacked windows. */
+    /** Three half-width Scrolling columns, the middle one holding two stacked panes. */
     private static final List<NavigationDrop.Tile> COLUMNS = Arrays.asList(
         tile(1L, 0, 0f, 0f, 490f, 2000f),
         tile(2L, 1, 510f, 0f, 1000f, 990f),
@@ -40,12 +40,12 @@ public class NavigationDropTest {
 
     @Test
     public void theCentreZoneEndsWhereTheEdgeBandBegins() {
-        // Window 1 is 490 wide, its middle at 245: the centre is 0.4 of the half-width, 98px each way.
+        // Pane 1 is 490 wide, its middle at 245: the centre is 0.4 of the half-width, 98px each way.
         assertEquals(NavigationDrop.Type.TAB, scrolling(4L, 245f + 96f, 1000f).type);
         NavigationDrop.Drop edge = scrolling(4L, 245f + 100f, 1000f);
         assertEquals(NavigationDrop.Type.SIDE, edge.type);
         assertEquals(NavigationDrop.Side.RIGHT, edge.side);
-        // The lit band is a third of the window, along its right edge.
+        // The lit band is a third of the pane, along its right edge.
         assertEquals(490f - 490f * NavigationDrop.EDGE_BAND, edge.left, 0.01f);
         assertEquals(490f, edge.right, 0.01f);
     }
@@ -56,7 +56,7 @@ public class NavigationDropTest {
         assertEquals(NavigationDrop.Type.SIDE, top.type);
         assertEquals(NavigationDrop.Side.TOP, top.side);
         assertEquals(1L, top.targetId);
-        // What it lights: a band along the top, a third of the window deep.
+        // What it lights: a band along the top, a third of the pane deep.
         assertEquals(0f, top.top, 0.01f);
         assertEquals(2000f / 3f, top.bottom, 0.01f);
 
@@ -67,7 +67,7 @@ public class NavigationDropTest {
 
     @Test
     public void aPanesLeftOrRightHalfGoesBesideItWithABandAThirdDeepLit() {
-        // One window filling the room: its left and right halves; the glow a third of it deep.
+        // One pane filling the room: its left and right halves; the glow a third of it deep.
         List<NavigationDrop.Tile> one = Collections.singletonList(tile(1L, 0, 0f, 0f, 1000f, 2000f));
         NavigationDrop.Drop left = NavigationDrop.at(one, 9L, 120f, 1000f, CATCH, SPAN);
         assertEquals(NavigationDrop.Type.SIDE, left.type);
@@ -92,8 +92,8 @@ public class NavigationDropTest {
 
     @Test
     public void aGapBesideItsOwnStackIsNamedByThePaneItLeaves() {
-        // Window 2, the top of the middle stack, into the gap on its right: a column of its own
-        // after window 3, never "right of itself".
+        // Pane 2, the top of the middle stack, into the gap on its right: a column of its own
+        // after pane 3, never "right of itself".
         NavigationDrop.Drop right = scrolling(2L, 1010f, 400f);
         assertEquals(NavigationDrop.Type.COLUMN, right.type);
         assertEquals(3L, right.targetId);
@@ -113,7 +113,7 @@ public class NavigationDropTest {
     public void aGapBetweenColumnsMakesItsOwnColumnThere() {
         NavigationDrop.Drop drop = scrolling(4L, 500f, 400f);
         assertEquals(NavigationDrop.Type.COLUMN, drop.type);
-        // After window 1's column.
+        // After pane 1's column.
         assertEquals(1L, drop.targetId);
         assertEquals(NavigationDrop.Side.RIGHT, drop.side);
         // A band centred on the gap, the room's height.
@@ -160,10 +160,10 @@ public class NavigationDropTest {
 
     @Test
     public void theGapsBesideAWindowAloneInItsColumnChangeNothing() {
-        // Window 4 stands alone in the last column: the gap before it and the end are its own slot.
+        // Pane 4 stands alone in the last column: the gap before it and the end are its own slot.
         assertEquals(NavigationDrop.Type.NONE, scrolling(4L, 1010f, 400f).type);
         assertEquals(NavigationDrop.Type.NONE, scrolling(4L, 1600f, 400f).type);
-        // Window 1 alone in the first column: the start is its own slot too.
+        // Pane 1 alone in the first column: the start is its own slot too.
         assertEquals(NavigationDrop.Type.NONE, scrolling(1L, 5f, 400f).type);
     }
 
@@ -180,7 +180,7 @@ public class NavigationDropTest {
         assertEquals(2L, drop.targetId);
         assertEquals(NavigationDrop.Side.RIGHT, drop.side);
         assertEquals(820f, drop.right, 0f);
-        // Already alone in the last bay: nothing would change.
+        // Already alone in the last window: nothing would change.
         assertEquals(NavigationDrop.Type.NONE, NavigationDrop.pastEnd(tiles, 2L, true, 30f, span).type);
     }
 

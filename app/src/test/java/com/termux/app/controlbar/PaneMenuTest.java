@@ -18,7 +18,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** What a window's card holds (#496), from the stack as it stands: its states, actions and Send to chips. */
+/** What a pane's card holds (#496), from the stack as it stands: its states, actions and Send to chips. */
 public class PaneMenuTest {
 
     private static final PaneSpec SHELL = PaneSpec.shell("/home");
@@ -139,7 +139,7 @@ public class PaneMenuTest {
             PaneMenu.stepsTo(State.MAXIMISED, false, true, false, false));
         assertEquals(Collections.singletonList(Action.FLOAT),
             PaneMenu.stepsTo(State.FLOATING, false, false, true, false));
-        // A minimised window is shown first.
+        // A minimised pane is shown first.
         assertEquals(Arrays.asList(Action.RESTORE, Action.FLOAT),
             PaneMenu.stepsTo(State.FLOATING, true, false, false, false));
         assertEquals(Collections.singletonList(Action.RESTORE),

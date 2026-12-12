@@ -75,7 +75,7 @@ public class BoardPoseTest {
 
     @Test
     public void aDockTooTallForTheRoomScalesSoTheShelfKeepsItsLeastCard() {
-        // Four tall rows in a short window: the board gives way to the shelf's least card.
+        // Four tall rows in a short pane: the board gives way to the shelf's least card.
         MiniatureGeometry.Room shortRoom = new MiniatureGeometry.Room(1080, 1200, 63, 63, 0, 63, 1080, 1074,
             dp(56), dp(64), DENSITY);
         MiniatureGeometry.Pose pose = MiniatureGeometry.board(shortRoom, 0, 300, 1080, 1074, HEAD);

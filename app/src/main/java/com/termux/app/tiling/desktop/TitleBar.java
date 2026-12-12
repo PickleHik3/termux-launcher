@@ -3,9 +3,9 @@ package com.termux.app.tiling.desktop;
 import androidx.annotation.NonNull;
 
 /**
- * A Terl window's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
- * with the window's top edge, or its bottom edge when the bar is set to the bottom; the name or a
- * tab group's tabs on its left, the window pill on its right; the pill's four buttons and a tab's
+ * A Terl pane's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
+ * with the pane's top edge, or its bottom edge when the bar is set to the bottom; the name or a
+ * tab group's tabs on its left, the pane pill on its right; the pill's four buttons and a tab's
  * Close pill float just off the bar, under it (over it when the bar is at the bottom). Pure: the
  * frame draws the answer and asks again only when its size or the look changes.
  *
@@ -19,12 +19,12 @@ final class TitleBar {
     static final float SEAM_FADE_DP = 6f;
     /** The largest the font scale grows the bar and its labels. */
     static final float TEXT_SCALE_CAP = 1.3f;
-    /** The window pill, in dp: a short capsule centred in the bar's height. */
+    /** The pane pill, in dp: a short capsule centred in the bar's height. */
     static final float PILL_WIDTH_DP = 24f;
     static final float PILL_HEIGHT_DP = 6f;
     /** How far a press beside the pill still takes it, in dp. */
     static final float PILL_REACH_DP = 8f;
-    /** The room the name (or the first tab) keeps from the window's side, in dp. */
+    /** The room the name (or the first tab) keeps from the pane's side, in dp. */
     static final float NAME_PAD_DP = 8f;
     /** The room between the tabs and the pill's reach, in dp. */
     static final float ROOM_GAP_DP = 4f;
@@ -96,7 +96,7 @@ final class TitleBar {
         return atBottom ? new Box(0f, h - b, w, h) : new Box(0f, 0f, w, b);
     }
 
-    /** The bar's edge facing the window's content, px. */
+    /** The bar's edge facing the pane's content, px. */
     static float contentEdgeY(@NonNull Box bar, boolean atBottom) {
         return atBottom ? bar.top : bar.bottom;
     }
@@ -116,7 +116,7 @@ final class TitleBar {
 
     /**
      * The pill's room from the bar's right inner edge, px: the name's room from the left
-     * ({@link #NAME_PAD_DP}), counted from where the window's corner of radius {@code cornerPx}
+     * ({@link #NAME_PAD_DP}), counted from where the pane's corner of radius {@code cornerPx}
      * curves in at the pill's top, so a round corner never crowds it.
      */
     static float pillPadPx(float barPx, float cornerPx, float density) {
@@ -124,7 +124,7 @@ final class TitleBar {
         return NameStripPolicy.leadPx(cornerPx, pillTop, 0f) + NAME_PAD_DP * density;
     }
 
-    /** The window pill of a frame {@code width} wide whose bar is {@code bar}. */
+    /** The pane pill of a frame {@code width} wide whose bar is {@code bar}. */
     @NonNull
     static Box pill(float width, @NonNull Box bar, float cornerPx, float density) {
         float right = Math.max(0f, width) - pillPadPx(bar.height(), cornerPx, density);
@@ -140,7 +140,7 @@ final class TitleBar {
         return new Box(Math.max(0f, pill.left - PILL_REACH_DP * density), bar.top, Math.max(0f, width), bar.bottom);
     }
 
-    /** Where the name or the first tab starts, px from the frame's left: clear of the window's corner. */
+    /** Where the name or the first tab starts, px from the frame's left: clear of the pane's corner. */
     static float leadPx(float barPx, float cornerPx, float iconPx, float density) {
         float iconTop = Math.max(0f, (barPx - iconPx) / 2f);
         return NameStripPolicy.leadPx(cornerPx, iconTop, NAME_PAD_DP * density);
@@ -171,7 +171,7 @@ final class TitleBar {
         return buttons(width, bar, pill, density, atBottom, BUTTONS);
     }
 
-    /** The {@code count} buttons a window offers, placed as {@link #buttons(float, Box, Box, float, boolean)}. */
+    /** The {@code count} buttons a pane offers, placed as {@link #buttons(float, Box, Box, float, boolean)}. */
     @NonNull
     static Box buttons(float width, @NonNull Box bar, @NonNull Box pill, float density, boolean atBottom,
                        int count) {
@@ -208,7 +208,7 @@ final class TitleBar {
     }
 
     /**
-     * The room the last tab of a tab group keeps at its trailing end for the window pill, px: from
+     * The room the last tab of a tab group keeps at its trailing end for the pane pill, px: from
      * the pill's reach to the frame's right, and the gap before it. The pill sits inside that tab.
      */
     static float pillReservePx(float width, @NonNull Box pillTouch, float density) {
@@ -216,7 +216,7 @@ final class TitleBar {
     }
 
     /**
-     * The lit tab's corner radius, px: the window's own corner ({@code cornerPx}), so the tab's
+     * The lit tab's corner radius, px: the pane's own corner ({@code cornerPx}), so the tab's
      * corners match the frame's, capped only by half the tab's {@code height}.
      */
     static float litRadiusPx(float cornerPx, float height) {

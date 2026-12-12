@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried window let go (#433, ADR 0045 §2 with ADR 0048's bays): what the drop does to a stack
- * and to the bays each of its Workspaces was last laid out with ({@code book}). The desktop runs it
- * on its own stack; {@link LandingPlan} runs it on a copy to show where the window will land, so
+ * A carried pane let go (#433, ADR 0045 §2 with ADR 0048's windows): what the drop does to a stack
+ * and to the windows each of its Workspaces was last laid out with ({@code book}). The desktop runs it
+ * on its own stack; {@link LandingPlan} runs it on a copy to show where the pane will land, so
  * the preview and the drop cannot disagree.
  *
  * <p>Pure: no Android views.
@@ -22,7 +22,7 @@ public final class PaneDrop {
     private PaneDrop() {}
 
     /**
-     * The bays of {@code workspace}: as last laid out ({@code book}), else read from its saved
+     * The windows of {@code workspace}: as last laid out ({@code book}), else read from its saved
      * state, brought up to the stack's tiles now.
      */
     @NonNull
@@ -33,13 +33,13 @@ public final class PaneDrop {
         return Windows.sync(Windows.tilesOf(workspace), before, focusedTileOf(workspace), metrics, workspace.autoTile());
     }
 
-    /** The focused tiled window of {@code workspace}, or {@link Bays#NONE}. */
+    /** The focused tiled pane of {@code workspace}, or {@link Windows#NONE}. */
     public static long focusedTileOf(@NonNull TilingWorkspace workspace) {
         TilingPane focused = workspace.focusedPane();
         return focused != null && !focused.isFloat() && !focused.isMinimised() ? focused.id() : Windows.NONE;
     }
 
-    /** The index of the tile group of {@code workspace} holding {@code windowId}, or -1. */
+    /** The index of the tile group of {@code workspace} holding {@code paneId}, or -1. */
     public static int groupIndexOf(@NonNull TilingWorkspace workspace, long paneId) {
         List<TileGroup> groups = workspace.groups();
         for (int i = 0; i < groups.size(); i++)
@@ -47,7 +47,7 @@ public final class PaneDrop {
         return -1;
     }
 
-    /** The windows of {@code windowId}'s tile group, in order; empty for a Float or a window on Home. */
+    /** The panes of {@code paneId}'s tile group, in order; empty for a Float or a pane on Home. */
     @NonNull
     public static List<TilingPane> groupOf(@NonNull TilingStack stack, long paneId) {
         TilingWorkspace workspace = workspaceOf(stack, paneId);
@@ -56,7 +56,7 @@ public final class PaneDrop {
             : new java.util.ArrayList<>(workspace.groups().get(index).panes());
     }
 
-    /** The tab shown in {@code windowId}'s tile group; NO_WINDOW for a Float or a window on Home. */
+    /** The tab shown in {@code paneId}'s tile group; NO_PANE for a Float or a pane on Home. */
     public static long shownTabOf(@NonNull TilingStack stack, long paneId) {
         TilingWorkspace workspace = workspaceOf(stack, paneId);
         int index = workspace == null ? -1 : groupIndexOf(workspace, paneId);
@@ -70,7 +70,7 @@ public final class PaneDrop {
     }
 
     /**
-     * Window {@code windowId} let go on the page of Workspace {@code level} as {@code drop} says.
+     * Pane {@code paneId} let go on the page of Workspace {@code level} as {@code drop} says.
      * The caller focuses it afterwards. False when nothing changed.
      */
     public static boolean dropPane(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Windows.State> book,
@@ -94,9 +94,9 @@ public final class PaneDrop {
     }
 
     /**
-     * Window {@code windowId} takes {@code side} of {@code targetId}, moving to its Workspace first:
-     * {@code targetId}'s pane splits with it on that side ({@link Bays#placeBeside}); or, dropped in
-     * the gap between bays ({@code newBay}), it becomes a bay of its own beside {@code targetId}'s.
+     * Pane {@code paneId} takes {@code side} of {@code targetId}, moving to its Workspace first:
+     * {@code targetId}'s pane splits with it on that side ({@link Windows#placeBeside}); or, dropped in
+     * the gap between windows ({@code newWindow}), it becomes a window of its own beside {@code targetId}'s.
      */
     private static boolean placeDropped(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Windows.State> book,
                                         @NonNull Windows.Metrics metrics, long paneId, long targetId,
@@ -106,7 +106,7 @@ public final class PaneDrop {
         TilingWorkspace workspace = stack.workspace(place.workspaceNumber());
         if (workspace == null) return false;
         if (!place.equals(stack.placeOf(paneId)) && !stack.movePane(paneId, place)) return false;
-        // A window that shared a tile leaves it first: it lands as a window of its own.
+        // A pane that shared a tile leaves it first: it lands as a pane of its own.
         int group = groupIndexOf(workspace, paneId);
         boolean shared = group >= 0 && workspace.groups().get(group).panes().size() > 1;
         if (paneId == targetId && !shared) return false;
@@ -134,10 +134,10 @@ public final class PaneDrop {
     }
 
     /**
-     * A tab ({@code windowId}) or a whole window (its group, {@code wholeGroup}) let go from a
+     * A tab ({@code paneId}) or a whole pane (its group, {@code wholeGroup}) let go from a
      * header on the page of Workspace {@code level}: a tab drop goes in before tab {@code slot}
-     * of the target's group (its count, or -1, appends), any other drop as {@link #dropWindow}.
-     * A whole window lands as its first tab does and its other tabs join it, in order. It focuses
+     * of the target's group (its count, or -1, appends), any other drop as {@link #dropPane}.
+     * A whole pane lands as its first tab does and its other tabs join it, in order. It focuses
      * where the spec puts the focus. False when nothing changed.
      */
     public static boolean dropFromHeader(@NonNull TilingStack stack, @NonNull Map<TilingWorkspace, Windows.State> book,
@@ -166,8 +166,8 @@ public final class PaneDrop {
             changed = stack.joinTab(first, anchor, before);
         } else {
             changed = dropPane(stack, book, metrics, first, level, drop);
-            // One tab dragged out of its group and let go on empty space is a window of its own there
-            // (a whole window keeps where it was).
+            // One tab dragged out of its group and let go on empty space is a pane of its own there
+            // (a whole pane keeps where it was).
             if (!changed && !wholeGroup && drop.type == NavigationDrop.Type.COLUMN
                 && drop.targetId == NavigationDrop.NO_PANE) {
                 changed = stack.moveWithin(first, Integer.MAX_VALUE);

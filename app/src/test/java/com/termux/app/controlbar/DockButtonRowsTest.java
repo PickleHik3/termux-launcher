@@ -173,9 +173,9 @@ public class DockButtonRowsTest {
     }
 
     /**
-     * Review P2: keys dim exactly when no window would take a key, apart from which layout shows.
+     * Review P2: keys dim exactly when no pane would take a key, apart from which layout shows.
      * Home with a focused floating terminal takes keys (its layout is still Home's); Home without
-     * one, an empty Workspace and one whose windows are all minimised do not.
+     * one, an empty Workspace and one whose panes are all minimised do not.
      */
     @Test
     public void keysFollowAvailableInputTarget() {

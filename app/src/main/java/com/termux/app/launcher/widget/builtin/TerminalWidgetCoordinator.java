@@ -56,7 +56,7 @@ public final class TerminalWidgetCoordinator {
         @Nullable Boolean isShellIdle(@NonNull TerminalSession shell);
         /**
          * Whether another owner keeps {@code shell} with no view while it is off screen (the
-         * tiling desktop's parked windows, #418): like a widget's, it is never adopted as a window
+         * tiling desktop's parked panes, #418): like a widget's, it is never adopted as a pane
          * of the Terminal.
          */
         default boolean claimedElsewhere(@NonNull TerminalSession shell) { return false; }
@@ -128,7 +128,7 @@ public final class TerminalWidgetCoordinator {
         if (hosting.isEmpty()) return;
         Map<Integer, Bundle> live = host.terminalWidgets();
         for (Integer id : TerminalWidgetPolicy.gone(hosting, live.keySet())) {
-            // A tiling desktop window's shell is drawn the same way but no widget's (#418).
+            // A tiling desktop pane's shell is drawn the same way but no widget's (#418).
             if (com.termux.app.tiling.TilingHostedIds.isTilingPane(id)) continue;
             mOnScreen.remove(id);
             TerminalPaneController.Window window = panes.hostedFloatFor(id);

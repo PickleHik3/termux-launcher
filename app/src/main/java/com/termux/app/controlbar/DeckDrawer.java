@@ -29,7 +29,7 @@ import com.termux.app.launcher.notifications.NotificationDots;
  * out.
  *
  * <p>From Android 10 the icons are recorded once into display lists of their own: a node per icon
- * (so a press scales one), on a strip node (so a page swipe translates it), inside a window node
+ * (so a press scales one), on a strip node (so a page swipe translates it), inside a pane node
  * clipped to the deck's rounded plane (so reflections never leave the deck). A swipe or a press
  * then changes only a node's translation or scale; the icons are recorded again only after
  * {@link #invalidateContent} (new icons, pages, beads or art). Below 10 the same routine draws
@@ -65,7 +65,7 @@ final class DeckDrawer {
     @NonNull private final Path mClip = new Path();
     @NonNull private final float[] mDotXY = new float[2];
     /**
-     * The deck's display lists (Android 10 on): the window, its strip and a node per icon. Typed
+     * The deck's display lists (Android 10 on): the pane, its strip and a node per icon. Typed
      * as Object so the class still loads where RenderNode is not.
      */
     @Nullable private Object mWindowNode;
@@ -126,14 +126,14 @@ final class DeckDrawer {
         if (mPlaced.samePlace(g)) return;
         mPlaced.set(g);
         mClip.reset();
-        // The apps' window: the plane's rounded end, and a straight edge where the leading cells
+        // The apps' pane: the plane's rounded end, and a straight edge where the leading cells
         // (the drawer) stand, so a page sliding out never passes under them.
         mRect.set(g.deckLeft - leadingOverhang(g), g.deckTop, g.deckRight, g.deckBottom);
         mClip.addRoundRect(mRect, g.radiusPx, g.radiusPx, Path.Direction.CW);
         mDirty = true;
     }
 
-    /** How far the apps' rounded window reaches left of them: its radius when leading cells stand there. */
+    /** How far the apps' rounded pane reaches left of them: its radius when leading cells stand there. */
     private static float leadingOverhang(@NonNull AppDeckLayout.Geometry g) {
         return g.deckLeft > g.plateLeft ? g.radiusPx : 0f;
     }
@@ -252,7 +252,7 @@ final class DeckDrawer {
         mNodesShifted = shifts != null || mPicked != null;
     }
 
-    /** Records every icon into its node, the nodes into the strip and the strip into the window. */
+    /** Records every icon into its node, the nodes into the strip and the strip into the pane. */
     @RequiresApi(api = Build.VERSION_CODES.Q)
     private void record(@NonNull RenderNode pane, @NonNull RenderNode strip,
                         @NonNull AppDeckLayout.Geometry g, @NonNull Source source) {
@@ -263,7 +263,7 @@ final class DeckDrawer {
         int top = Math.round(g.deckTop);
         pane.setPosition(left, top, left + deckW, top + deckH);
         Outline outline = new Outline();
-        // Past the window's left when leading cells stand there: its bounds square that edge.
+        // Past the pane's left when leading cells stand there: its bounds square that edge.
         outline.setRoundRect(-Math.round(leadingOverhang(g)), 0, deckW, deckH, g.radiusPx);
         pane.setOutline(outline);
         int count = source.appCount();

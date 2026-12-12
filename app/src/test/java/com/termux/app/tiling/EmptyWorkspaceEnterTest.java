@@ -118,7 +118,7 @@ public class EmptyWorkspaceEnterTest {
     @Test public void freshPressDoesNotInheritLostRelease() {
         EmptyWorkspaceEnter e = new EmptyWorkspaceEnter();
         assertEquals(EmptyWorkspaceEnter.Step.OPEN, plain(e));
-        // The release never came; a fresh press on a workspace that holds windows now passes.
+        // The release never came; a fresh press on a workspace that holds panes now passes.
         assertEquals(EmptyWorkspaceEnter.Step.PASS, down(e, KeyEvent.KEYCODE_ENTER, 0, 0,
             true, false, false, false));
         assertEquals(EmptyWorkspaceEnter.Step.PASS, e.onKey(0, KeyEvent.ACTION_UP,

@@ -25,7 +25,7 @@ public final class SheetTouchFrame extends FrameLayout {
         /** Whether {@code child} of this frame is a card standing in the sheet. */
         boolean isSheetCard(@NonNull View child);
 
-        /** Whether the sheet has two heights now (none in a wide window or on the Dock's Layout tab). */
+        /** Whether the sheet has two heights now (none in a wide pane or on the Dock's Layout tab). */
         boolean twoHeights();
 
         /** Whether the sheet stands raised. */
@@ -120,7 +120,7 @@ public final class SheetTouchFrame extends FrameLayout {
             View child = getChildAt(i);
             if (child.getVisibility() != VISIBLE || child.getAlpha() <= 0f) continue;
             if (!hits(child, x, y)) continue;
-            // A full-window view that takes no touch (the stage, the ring, the touch owner) is under
+            // A full-pane view that takes no touch (the stage, the ring, the touch owner) is under
             // the cards; any other view in front of the point has it.
             if (sheet.isSheetCard(child)) return child;
             if (!passesThrough(child)) return null;

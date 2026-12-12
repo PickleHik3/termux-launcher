@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * The window routes under Terl (terl-integration-1): {@code window list} (pane.list) lists the
  * stack's windows by their ids, and {@code window focus} takes such an id, or the id of the pane in
- * it, and focuses that window of the stack.
+ * it, and focuses that pane of the stack.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)

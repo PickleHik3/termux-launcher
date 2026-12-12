@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * The wall as Overview shows it (spec overview-2026-11-24): one card per wall stop, in wall order,
- * the Terminal page as one card per window of the current session, and the card of the page
+ * the Terminal page as one card per pane of the current session, and the card of the page
  * Overview was opened from marked; under the wall, a row for each Workspace whose place holds more
  * than one session (#357). Pure: it reads the page bar's model, which already holds the wall's
  * order and where each stop goes, so the two cannot disagree; the view only applies it.
@@ -28,7 +28,7 @@ public final class OverviewModel {
         public final boolean origin;
         /** Where a tap goes; the origin's closes Overview and nothing else. */
         @NonNull public final PageBarModel.Target target;
-        /** The number a Home page or window carries, from 1; 0 for the rest. */
+        /** The number a Home page or pane carries, from 1; 0 for the rest. */
         public final int number;
         /** The page set as home: a Home page or the Assistant page that opens first. */
         public final boolean home;
@@ -132,7 +132,7 @@ public final class OverviewModel {
         List<PageBarModel.Entry> entries = wall.entries();
         int origin = wall.currentIndex();
         if (origin < 0) {
-            // The wall is on a page the strip does not hold: the window to return to stands in.
+            // The wall is on a page the strip does not hold: the pane to return to stands in.
             for (int i = 0; i < entries.size(); i++) {
                 if (entries.get(i).returnTo) {
                     origin = i;
@@ -157,7 +157,7 @@ public final class OverviewModel {
             }
             rows.add(new Row(i, e.label, row));
         }
-        // The minimised windows wait after the wall's stops; a tap brings one back to its place.
+        // The minimised panes wait after the wall's stops; a tap brings one back to its place.
         for (PageBarModel.Entry e : wall.minimised()) {
             cards.add(new Card(e.kind, e.label, false, e.target, e.number, false));
         }

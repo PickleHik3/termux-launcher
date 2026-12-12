@@ -8,8 +8,8 @@ import androidx.annotation.Nullable;
  * down as a short column of pills (Home, each Workspace, New), the picked one larger. Each place's
  * stops run left and right of its pill: Home's are its pages, the Assistant first, left of Home 1
  * (ADR 0043; Home 1 is the pill itself), then Home 2 onward to the right; the picked Workspace's
- * are its windows (one per bay, ADR 0048), the first half left of its pill and the rest right, in
- * mark order. Home's row always shows its pages; a Workspace's row shows its windows only while it
+ * are its panes (one per window, ADR 0048), the first half left of its pill and the rest right, in
+ * mark order. Home's row always shows its pages; a Workspace's row shows its panes only while it
  * is picked. The column shows at most {@link #MAX_PLACES} places and each side at most
  * {@link #MAX_TILES_SIDE} tiles (fewer when the room is small), the picked ones always among them.
  * The map shifts as one to stay inside the free room.
@@ -25,7 +25,7 @@ public final class SwitcherMap {
     public static final float PILL_MAX_W_DP = 148f;
     /** How much larger the picked pill's glyph and name stand (the board's 14 over 13). */
     public static final float PICKED_SCALE = 14f / 13f;
-    /** A page or window tile, in dp. */
+    /** A page or pane tile, in dp. */
     public static final float TILE_W_DP = 56f;
     public static final float TILE_H_DP = 40f;
     /** The gap between pills and tiles, in dp. */
@@ -45,7 +45,7 @@ public final class SwitcherMap {
     public static final class Row {
         /** The pill's glyph and name at rest, px. */
         public final float contentPx;
-        /** The stops along the row: Home's pages (the Assistant first while it is on), a Workspace's windows. */
+        /** The stops along the row: Home's pages (the Assistant first while it is on), a Workspace's panes. */
         public final int stops;
         /** The stop the pill itself stands for (Home 1); -1 when the pill is not a stop (a Workspace). */
         public final int pillStop;
@@ -65,7 +65,7 @@ public final class SwitcherMap {
             return new Row(contentPx, Math.max(1, pages) + offset, offset, true);
         }
 
-        /** A Workspace (or the waiting New one) with {@code windows} window tiles. */
+        /** A Workspace (or the waiting New one) with {@code panes} pane tiles. */
         @NonNull
         public static Row workspace(float contentPx, int panes) {
             return new Row(contentPx, panes, -1, false);
@@ -125,7 +125,7 @@ public final class SwitcherMap {
         }
     }
 
-    /** One page or window tile beside a place's pill. */
+    /** One page or pane tile beside a place's pill. */
     public static final class Tile {
         public final int place;
         public final int stop;
@@ -278,7 +278,7 @@ public final class SwitcherMap {
             rightFrom = right[0];
             rightTo = right[1];
         } else {
-            // A Workspace: the shown windows around the picked one, the first half on the left.
+            // A Workspace: the shown panes around the picked one, the first half on the left.
             int shown = Math.min(row.stops, 2 * perSide);
             int around = focus < 0 ? 0 : Math.min(focus, row.stops - 1);
             int start = clamp(around - shown / 2, 0, row.stops - shown);

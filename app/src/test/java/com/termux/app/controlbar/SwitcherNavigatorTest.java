@@ -38,7 +38,7 @@ import java.util.List;
 
 /**
  * The navigator as a map of the launcher (#495): Home's row reads Assistant, Home, 2; the
- * Assistant is a page of Home, not a place above it; the current Workspace's row shows its windows
+ * Assistant is a page of Home, not a place above it; the current Workspace's row shows its panes
  * with the showing one lit; taps and flicks go where the map says; dismissing changes
  * nothing.
  */

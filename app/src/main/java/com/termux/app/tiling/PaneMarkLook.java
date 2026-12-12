@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.WindowStateMark;
 
 /**
- * How a window's state mark (#488) looks and where its badge stands, pure: the board's
+ * How a pane's state mark (#488) looks and where its badge stands, pure: the board's
  * "Workspace · keyboard up" ({@code .pst} badges, {@code .st} pip marks). Needs attention is a bell
  * on amber, finished a tick on green; on a pip, a solid amber dot and a green ring. The two differ
  * in shape (bell or tick, dot or ring) as well as in colour. Sizes are in dp.
@@ -20,7 +20,7 @@ public final class PaneMarkLook {
     public static final float GLYPH_DP = 13f;
     /** The glyph's stroke, in its 24-unit drawing's own units. */
     public static final float GLYPH_STROKE = 2.2f;
-    /** On a window's frame: from its top (below any band along the top) and from its right. */
+    /** On a pane's frame: from its top (below any band along the top) and from its right. */
     public static final float FRAME_TOP_DP = 8f;
     public static final float FRAME_RIGHT_DP = 10f;
     /** On a folded tab: the room between its label and the badge, and the least room above and below. */

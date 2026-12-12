@@ -8,8 +8,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The window card's geometry (#496, board "Window card · from the pill"), pure: a 312 dp card,
- * 14 dp in, its zones 12 dp apart. The header is the window's kind, its name, Rename beside the name
+ * The pane card's geometry (#496, board "Pane card · from the pill"), pure: a 312 dp card,
+ * 14 dp in, its zones 12 dp apart. The header is the pane's kind, its name, Rename beside the name
  * and a round Close at the far end; the state tiles share one row; the actions stand two to a row;
  * Send to's chips follow its label and scroll sideways when there are more than the row holds. The
  * view applies the answers; sizes are dp unless a name says px.
@@ -81,7 +81,7 @@ final class PaneCardLayout {
     static final int ON_DARK_ACCENT = 0xFFFFFFFF;
 
     /**
-     * The widest the window's name may be in a card {@code innerPx} wide inside its padding: what the
+     * The widest the pane's name may be in a card {@code innerPx} wide inside its padding: what the
      * kind glyph, Rename, the gaps and Close leave, never below 0.
      */
     static int nameRoomPx(int innerPx, float density) {

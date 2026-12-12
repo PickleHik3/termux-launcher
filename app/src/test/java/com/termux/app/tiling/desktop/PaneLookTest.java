@@ -151,7 +151,7 @@ public class PaneLookTest {
     }
 
     /**
-     * Open windows restyle, and re-dress their shells' ground (the render attaches each hosted
+     * Open panes restyle, and re-dress their shells' ground (the render attaches each hosted
      * shell again), when the fingerprint moves: the Tint colour and amount must move it.
      */
     @Test public void theLiveLooksFingerprintMovesWithTheTintColourAndAmount() {
@@ -186,9 +186,9 @@ public class PaneLookTest {
         };
     }
 
-    /** Round 3: navigation mode dims the windows (the prototype's brightness .82), not the screen. */
+    /** Round 3: navigation mode dims the panes (the prototype's brightness .82), not the screen. */
     @org.junit.Test public void navigationModeDimsEveryPaneTheFocusedOneToo() {
-        // Review of round 3: the prototype darkens every window, the focused one too.
+        // Review of round 3: the prototype darkens every pane, the focused one too.
         assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(true, 40, true));
         assertEquals(Math.round(0.18f * 255f), PaneLook.veilAlpha(false, 0, true));
         assertEquals("on top of the unfocused dim", Math.round((1f - (1f - 102 / 255f) * 0.82f) * 255f),
@@ -197,7 +197,7 @@ public class PaneLookTest {
     }
 
     /**
-     * The cheap-tile parity (live window residency): a tile over the ground and a window over
+     * The cheap-tile parity (live pane residency): a tile over the ground and a pane over
      * moving content wear one material at the Windows Blur and Opacity, so the parity route and
      * the effect route draw at the same strength.
      */

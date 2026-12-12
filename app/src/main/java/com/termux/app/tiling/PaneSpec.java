@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-/** What to open: a window's kind and what it is restored from. */
+/** What to open: a pane's kind and what it is restored from. */
 public final class PaneSpec {
 
     @NonNull final PaneKind kind;

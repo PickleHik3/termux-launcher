@@ -98,7 +98,7 @@ public class ControlBarRowsTest {
 
     @Test
     public void aTerminalInFrontHasNewPaneOnly() {
-        // Spec "The tiling wall": the keyboard, split and the window's menu moved to the pills.
+        // Spec "The tiling wall": the keyboard, split and the pane's menu moved to the pills.
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
             panes(win(1, PaneKind.SHELL)), 1));
         assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
@@ -122,12 +122,12 @@ public class ControlBarRowsTest {
     }
 
     /**
-     * A mark per window, the code's bay (the developer, 2026-12-12): each draws its own split with
-     * its pane in front lit, panes get no mark each, and a pane outside the bays none here.
+     * A mark per window (the developer, 2026-12-12): each draws its own split with
+     * its pane in front lit, panes get no mark each, and a pane outside the windows none here.
      */
     @Test
     public void aWorkspacesMarksAreItsWindowsEachWithItsOwnSplit() {
-        // Bay A: 2 over 1; bay B: 4 alone; 3 minimised; 1 focused; B's lead 4.
+        // Window A: 2 over 1; window B: 4 alone; 3 minimised; 1 focused; B's lead 4.
         com.termux.app.tiling.Windows.Shape a = new com.termux.app.tiling.Windows.Shape(new long[] {2, 1},
             new float[] {0f, 0f, 1f, 0.5f, 0f, 0.5f, 1f, 1f}, 0.5f, 2);
         com.termux.app.tiling.Windows.Shape b = new com.termux.app.tiling.Windows.Shape(new long[] {4},
@@ -257,7 +257,7 @@ public class ControlBarRowsTest {
             ControlBarRows.of(ControlBarFront.home(1, 0), false));
     }
 
-    /** Round 4: in full screen the window's menu stays first, so one row keeps it. */
+    /** Round 4: in full screen the pane's menu stays first, so one row keeps it. */
     @Test
     public void aFullScreenPanesMenuStandsFirstAmongTheTools() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,

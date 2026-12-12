@@ -143,7 +143,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         }
     }
 
-    /** The Dock's stand-in for Arrange: two rows of cells at the bottom of the window, where the Desktop draws the Dock. */
+    /** The Dock's stand-in for Arrange: two rows of cells at the bottom of the pane, where the Desktop draws the Dock. */
     private static final class DockStage implements com.termux.app.controlbar.dock.editor.DockEditorStage {
         @Nullable private Listener mListener;
         @NonNull private Geometry mGeometry = Geometry.EMPTY;
@@ -159,7 +159,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         @Override public void setListener(@Nullable Listener listener) { mListener = listener; }
         @Override public void setFrontListener(@Nullable Runnable listener) { }
 
-        /** Lays the layout being edited out over {@link #card} (the window's px), a row per line. */
+        /** Lays the layout being edited out over {@link #card} (the pane's px), a row per line. */
         void land(@NonNull android.app.Activity activity) {
             // The stored layout: the shot edits nothing.
             com.termux.app.controlbar.dock.DockLayout layout = com.termux.app.controlbar.dock.DockLayoutStore
@@ -603,7 +603,7 @@ public class EditModeScreenRenderTest extends SweepBase {
         shootArrange("landscape");
     }
 
-    /** No wallpaper frame cached yet: the panel's edges still hold the stage's ground, never the window. */
+    /** No wallpaper frame cached yet: the panel's edges still hold the stage's ground, never the pane. */
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
     @Test public void arrangeLandscapeColdFrame() throws IOException {
         ArrangeRig rig = new ArrangeRig();

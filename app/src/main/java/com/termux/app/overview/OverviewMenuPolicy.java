@@ -15,7 +15,7 @@ import java.util.List;
  * What a held card of Overview offers and how its removal goes (spec overview-2026-11-24,
  * "Cards"). Pure. A Home page and the Assistant page ask {@link PageCardMenuPolicy} for their rows
  * and {@link PageOverviewPolicy} for the removal rule, the rules Edit pages already keeps; a
- * Workspace card is one window, which the page-level policies do not know, so its two rows and its
+ * Workspace card is one pane, which the page-level policies do not know, so its two rows and its
  * rule are here. The rows the spec adds later (New session, Save) go in {@link #rows} beside them.
  */
 public final class OverviewMenuPolicy {
@@ -39,7 +39,7 @@ public final class OverviewMenuPolicy {
     /**
      * The rows for a card of {@code kind}, top to bottom. {@code isHome} is whether it is the home
      * page already, {@code homePages} how many Home pages the wall has, {@code hasWindow} whether a
-     * Workspace card stands for a window (an empty Terminal page has none to hold).
+     * Workspace card stands for a pane (an empty Terminal page has none to hold).
      */
     @NonNull
     public static List<Row> rows(@NonNull PageKind kind, boolean isHome, int homePages,

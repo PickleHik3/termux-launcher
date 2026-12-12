@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 
 /**
- * The liquid-glass look of a window that needs attention, pure: its arrival (amber light swelling
+ * The liquid-glass look of a pane that needs attention, pure: its arrival (amber light swelling
  * from the badge's side across the pill's glass while a short beam runs round the rounded outline,
  * then fading) and the rest it settles into (an amber wash and a thin lit rim, brightest along the
  * top). Arc-length parameterised round a rounded box, so a beam stays continuous through the

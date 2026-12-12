@@ -15,23 +15,23 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The tiling desktop's side of live window residency (live-window-residency-2026-11-28.md): the
- * rings of its places and windows, and the route and area of every window's glass, worked out
+ * The tiling desktop's side of live pane residency (live-pane-residency-2026-11-28.md): the
+ * rings of its places and panes, and the route and area of every pane's glass, worked out
  * once per {@code render()} and handed to the glass service at rest. Pure: no views; the desktop
  * feeds it distances and sizes.
  *
  * <p>A render runs in two steps. While it lays the places out it asks {@link #holdLevels} and
- * {@link #holdsWindow} (the latter changes nothing) and {@link #note}s every window of a held
- * place; at its end, at rest, {@link #commit} moves the windows' rings, applies the tier's warm
- * cap to every window beyond the adjacent ring (columns, Dwindle tiles, Floats, full-screen and
- * Linux windows alike) and gives the routes. A window the cap let go after the render built it is
+ * {@link #holdsPane} (the latter changes nothing) and {@link #note}s every pane of a held
+ * place; at its end, at rest, {@link #commit} moves the panes' rings, applies the tier's warm
+ * cap to every pane beyond the adjacent ring (columns, Dwindle tiles, Floats, full-screen and
+ * Linux windows alike) and gives the routes. A pane the cap let go after the render built it is
  * reported ({@link Commit#rerender}), so a second render drops its views; that one converges.
- * While a gesture runs nothing is committed: {@link #provisional} routes only the windows the
+ * While a gesture runs nothing is committed: {@link #provisional} routes only the panes the
  * render built anew, and grants already given stay as they were (ADR 0029 section 4).</p>
  */
 final class PaneResidency {
 
-    /** One window seen by the render. */
+    /** One pane seen by the render. */
     private static final class Seen {
         final float distance;
         final boolean landing;
@@ -54,13 +54,13 @@ final class PaneResidency {
 
     /** What a render's end hands the glass service. */
     static final class Commit {
-        /** Window glass element to its routing. */
+        /** Pane glass element to its routing. */
         @NonNull final Map<String, GlassRegistry.Routing> routes;
         /** The effect layers' area at most, in px (the tier's, {@link LiveBackdrop#effectAreaBudgetPx}). */
         final long effectAreaBudgetPx;
-        /** The warm cap let go of a window this render built: render again. */
+        /** The warm cap let go of a pane this render built: render again. */
         final boolean rerender;
-        /** When a dwell runs out and a rest render could let a window go; MAX_VALUE for none. */
+        /** When a dwell runs out and a rest render could let a pane go; MAX_VALUE for none. */
         final long nextChangeMs;
 
         Commit(@NonNull Map<String, GlassRegistry.Routing> routes, long effectAreaBudgetPx, boolean rerender,
@@ -129,7 +129,7 @@ final class PaneResidency {
     }
 
     /**
-     * Whether window {@code windowId} holds views at {@code distance} screens from the screen
+     * Whether pane {@code paneId} holds views at {@code distance} screens from the screen
      * (the larger of its place's distance and its column's), without moving anything.
      */
     boolean holdsPane(long paneId, float distance, boolean landing) {
@@ -137,7 +137,7 @@ final class PaneResidency {
     }
 
     /**
-     * Window {@code windowId} of a held place, at {@code distance}, as {@code surface}, its glass's
+     * Pane {@code paneId} of a held place, at {@code distance}, as {@code surface}, its glass's
      * effect layer {@code effectAreaPx} if it took the effect route, on {@code level}
      * ({@link #PINNED_LEVEL} for a pinned Float); {@code built} when the render built its views.
      */
@@ -148,8 +148,8 @@ final class PaneResidency {
     }
 
     /**
-     * The render's end, at rest: the windows' rings move (with the tier's warm cap, halved after a
-     * trim), and each held window's glass gets its route and area, grouped by its place so the
+     * The render's end, at rest: the panes' rings move (with the tier's warm cap, halved after a
+     * trim), and each held pane's glass gets its route and area, grouped by its place so the
      * registry checks a neighbour against what the place in front leaves.
      * {@code screenWidthPx} by {@code screenHeightPx} is the device's screen.
      */
@@ -183,7 +183,7 @@ final class PaneResidency {
 
     /**
      * While a gesture runs (a slide, a navigation pan): {@code held}, the routes given at the last
-     * rest, unchanged, with the windows the render built anew added off screen, so they register on
+     * rest, unchanged, with the panes the render built anew added off screen, so they register on
      * their route and no grant moves until rest. Moves no ring.
      */
     @NonNull
@@ -224,7 +224,7 @@ final class PaneResidency {
         return trimmed;
     }
 
-    /** The effect layer's area of a window {@code widthPx} by {@code heightPx} at {@code marginPx} of blur. */
+    /** The effect layer's area of a pane {@code widthPx} by {@code heightPx} at {@code marginPx} of blur. */
     static long effectAreaPx(float widthPx, float heightPx, int marginPx) {
         return LiveBackdrop.effectAreaPx(Math.round(widthPx), Math.round(heightPx), marginPx);
     }

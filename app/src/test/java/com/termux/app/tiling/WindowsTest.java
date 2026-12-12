@@ -13,8 +13,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A Workspace is a row of bays (spec "The tiling wall", ADR 0048, ADR 0050): new windows split the
- * focused one along its longer side up to the bay's cap, then a new bay; Auto tile off; closing, wide views, push
+ * A Workspace is a row of windows (spec "The tiling wall", ADR 0048, ADR 0050): new windows split the
+ * focused one along its longer side up to the window's cap, then a new window; Auto tile off; closing, wide views, push
  * resize with its anchor and home, navigation by the layout's shape, and the saved form.
  */
 public class WindowsTest {
@@ -82,7 +82,7 @@ public class WindowsTest {
         Windows.State state = open(1, 2, 3, 4, 5);
         assertEquals(2, state.windows.size());
         Windows.Arranged a = Windows.arrange(state, PHONE);
-        // The view rests on the new bay.
+        // The view rests on the new window.
         assertEquals(W + GAP, a.scroll, EPS);
         assertRect(at(a, 4), W + GAP, 0, 2 * W + GAP, 396);
         assertRect(at(a, 5), W + GAP, 404, 2 * W + GAP, H);
@@ -90,7 +90,7 @@ public class WindowsTest {
 
     @Test
     public void aNewPaneSplitsTheFocusedOneWhereverItIs() {
-        // Window 1 (the top) keeps focus while two more open: the second goes under it, the third
+        // Pane 1 (the top) keeps focus while two more open: the second goes under it, the third
         // splits the top row, the wider of its sides.
         Windows.State state = Windows.sync(tiles(1), null, 1, PHONE);
         state = Windows.sync(tiles(1, 2), state, 1, PHONE);
@@ -113,7 +113,7 @@ public class WindowsTest {
         }
         Windows.Arranged a = Windows.arrange(state, wide);
         // Left and right first, then the right one (taller than wide) splits top and bottom, then
-        // the bottom right (wider than tall) side by side; the fifth is a new bay.
+        // the bottom right (wider than tall) side by side; the fifth is a new window.
         assertRect(at(a, 1), 0, 0, 396, 400);
         assertRect(at(a, 2), 404, 0, 800, 196);
         assertRect(at(a, 3), 404, 204, 598, 400);
@@ -124,8 +124,8 @@ public class WindowsTest {
 
     @Test
     public void everySplitIsTheOnePlacementNamedAndTheCapOpensTheNextWindow() {
-        // Parity with BayPlacement: each new window lands as the policy said for the focused
-        // window's box at home, beside or below it, until the cap opens a new bay.
+        // Parity with WindowPlacement: each new window lands as the policy said for the focused
+        // pane's box at home, beside or below it, until the cap opens a new window.
         Windows.Metrics[] rooms = {PHONE, new Windows.Metrics(800f, 400f, GAP, 1f, 0f, 0f)};
         for (Windows.Metrics room : rooms) {
             boolean wide = room.width / Windows.windowsShown(room.width, room.density, room.gap) > room.height;
@@ -202,7 +202,7 @@ public class WindowsTest {
         state = Windows.sync(tiles(1, 2), state, 2, PHONE, false);
         state = Windows.sync(tiles(1, 2, 3), Windows.focus(state, 1), 3, PHONE, false);
         assertEquals(3, state.windows.size());
-        // Right of the bay in front (window 1's), so before window 2's.
+        // Right of the window in front (pane 1's), so before pane 2's.
         assertEquals(3, state.windows.get(1).panes()[0]);
         assertEquals(2, state.windows.get(2).panes()[0]);
     }
@@ -212,7 +212,7 @@ public class WindowsTest {
         Windows.Metrics tight = PHONE.withMinimum(200f, 0f);
         Windows.State state = Windows.sync(tiles(1), null, 1, tight);
         state = Windows.sync(tiles(1, 2), state, 2, tight);
-        // Window 2 is 400 x 396, wider than tall: side by side would leave 196 wide, under 200.
+        // Pane 2 is 400 x 396, wider than tall: side by side would leave 196 wide, under 200.
         state = Windows.sync(tiles(1, 2, 3), state, 3, tight);
         assertEquals(2, state.windows.size());
     }
@@ -231,10 +231,10 @@ public class WindowsTest {
     public void closingTheTopLetsTheBottomRowGrowUpwardAndTheNextPaneSplitsTheFocusedOne() {
         Windows.State state = Windows.sync(tiles(2, 3), open(1, 2, 3), 2, PHONE);
         Windows.Arranged a = Windows.arrange(state, PHONE);
-        // A bay of two can be two columns.
+        // A window of two can be two columns.
         assertRect(at(a, 2), 0, 0, 196, H);
         assertRect(at(a, 3), 204, 0, W, H);
-        // The next window splits the focused one, the left column, top and bottom.
+        // The next pane splits the focused one, the left column, top and bottom.
         state = Windows.sync(tiles(2, 3, 4), state, 4, PHONE);
         a = Windows.arrange(state, PHONE);
         assertRect(at(a, 2), 0, 0, 196, 396);
@@ -249,7 +249,7 @@ public class WindowsTest {
         assertEquals(1, state.windows.size());
     }
 
-    // ---- where focus lands when a bay's last window goes ---------------------------------------------
+    // ---- where focus lands when a window's last pane goes ---------------------------------------------
 
     private static Windows.State threeWindows() {
         return Windows.newWindow(Windows.newWindow(open(1), 2), 3);
@@ -297,27 +297,27 @@ public class WindowsTest {
 
     @Test
     public void aWindowKeepsItsPlaceInTheTrailWhenItsMarkerPaneGoesThroughSync() {
-        // Bays: [1 2] [3] [4]; visit the first bay (2 last), then 4, then 3.
+        // Windows: [1 2] [3] [4]; visit the first window (2 last), then 4, then 3.
         Windows.State state = open(1, 2);
         state = Windows.newWindow(state, 3);
         state = Windows.newWindow(state, 4);
         state = Windows.focus(Windows.focus(state, 2), 3);
         assertEquals(2, Windows.landingAfterClose(state, 3));
-        // Window 2, the first bay's marker, exits in the background; window 1 stays in that bay.
+        // Pane 2, the first window's marker, exits in the background; pane 1 stays in that window.
         Windows.State synced = Windows.sync(tiles(1, 3, 4), state, 3, PHONE);
         assertEquals("the bay visited last still is the bay left", 1, Windows.landingAfterClose(synced, 3));
     }
 
     @Test
     public void tabMergeKeepsTheSurvivingWindowsVisit() {
-        // Bays: [1 2] [3 4] [5]; visit 3, then 5.
+        // Windows: [1 2] [3 4] [5]; visit 3, then 5.
         Windows.State state = open(1, 2);
         state = Windows.newWindow(state, 3);
         state = Windows.split(state, 3, 4, false, PHONE);
         state = Windows.newWindow(state, 5);
         state = Windows.focus(Windows.focus(state, 3), 5);
         assertEquals(3, Windows.landingAfterClose(state, 5));
-        // Window 3 joins 1's tab group: its leaf is in the first bay; window 4 stays in the second.
+        // Pane 3 joins 1's tab group: its leaf is in the first window; pane 4 stays in the second.
         java.util.List<long[]> tiles = new java.util.ArrayList<>();
         tiles.add(new long[] {1, 3});
         tiles.add(new long[] {2});
@@ -331,7 +331,7 @@ public class WindowsTest {
     public void theTrailMovesWithASwapAcrossWindows() {
         Windows.State state = threeWindows();
         state = Windows.focus(Windows.focus(state, 3), 1);
-        // The focused window 1 trades places with 2: it stands in the middle bay now.
+        // The focused pane 1 trades places with 2: it stands in the middle window now.
         state = Windows.swap(state, 1, 2);
         assertEquals("the bay it left, visited just before", 2, Windows.landingAfterClose(state, 1));
         assertEquals(1, state.windowOf(1));
@@ -388,7 +388,7 @@ public class WindowsTest {
         Windows.State pushed = drag.to(60f);
         Windows.Arranged a = Windows.arrange(pushed, PHONE);
         assertRect(at(a, 2), 0, 404, 256, H);
-        // Bottom right keeps its size, slides right and is clipped at the bay's edge.
+        // Bottom right keeps its size, slides right and is clipped at the window's edge.
         assertRect(at(a, 3), 264, 404, 460, H);
         assertEquals(W, a.windows.get(0).right, EPS);
         // Back to home undoes it.
@@ -417,7 +417,7 @@ public class WindowsTest {
         Windows.Arranged a = Windows.arrange(drag.to(-60f), PHONE);
         assertRect(at(a, 3), 144, 404, W, H);
         assertRect(at(a, 2), -60, 404, 136, H);
-        // Coming back right past home makes bottom right smaller: still the same window.
+        // Coming back right past home makes bottom right smaller: still the same pane.
         Windows.Arranged past = Windows.arrange(drag.to(40f), PHONE);
         assertRect(at(past, 3), 244, 404, W, H);
         assertRect(at(past, 2), 0, 404, 236, H);
@@ -432,12 +432,12 @@ public class WindowsTest {
     private static void assertContinues(Windows.State lifted, long a, long b, boolean horizontalEdge) {
         Windows.Arranged base = Windows.arrange(lifted, PHONE);
         Windows.Edge edge = Windows.edgeBetween(lifted, a, b, PHONE);
-        // Whichever way the finger first moves, the pushed window is the one that changes.
+        // Whichever way the finger first moves, the pushed pane is the one that changes.
         for (int firstMove : new int[] {-1, 1}) {
             Windows.Drag drag = Windows.beginDrag(lifted, edge, firstMove, PHONE);
             float home = drag.homeTravel();
             assertTrue(Math.abs(home) > 10f);
-            // Part way back: the push is reduced, the other window keeps its size.
+            // Part way back: the push is reduced, the other pane keeps its size.
             Windows.Arranged part = Windows.arrange(drag.to(home / 2f), PHONE);
             assertEquals(size(at(base, b), horizontalEdge), size(at(part, b), horizontalEdge), EPS);
             assertTrue(size(at(part, a), horizontalEdge) < size(at(base, a), horizontalEdge));
@@ -445,7 +445,7 @@ public class WindowsTest {
             // Exactly home: both at their shares, nothing pushed.
             Windows.Arranged atHome = Windows.arrange(drag.to(home), PHONE);
             for (Windows.Edge e : atHome.edges) if (e.path.length == edge.path.length) assertTrue(e.atHome);
-            // Past home: the pushed window is smaller than its share, the other larger, both whole.
+            // Past home: the pushed pane is smaller than its share, the other larger, both whole.
             Windows.Arranged past = Windows.arrange(drag.to(home + Math.signum(home) * 40f), PHONE);
             assertTrue(size(at(past, a), horizontalEdge) < size(at(atHome, a), horizontalEdge) - 1f);
             assertTrue(size(at(past, b), horizontalEdge) > size(at(atHome, b), horizontalEdge) + 1f);
@@ -535,7 +535,7 @@ public class WindowsTest {
 
     @Test
     public void aRowSwipeLandsOnTheNextWindowsLastFocusedPane() {
-        // Bay 0 holds 1, 2, 3 (portrait cap); bay 1 holds 4 and 5.
+        // Window 0 holds 1, 2, 3 (portrait cap); window 1 holds 4 and 5.
         Windows.State state = open(1, 2, 3, 4, 5);
         assertEquals(0, state.windowOf(3));
         assertEquals(1, state.windowOf(5));
@@ -625,12 +625,12 @@ public class WindowsTest {
     @Test
     public void enteringABayFromTheSideGoesToTheOneFocusedLastElseTheTop() {
         Windows.State state = open(1, 2, 3, 4, 5, 6);
-        // Bay 1's right side holds the top and bottom right; bottom right was focused last.
+        // Window 1's right side holds the top and bottom right; bottom right was focused last.
         assertEquals(3, Windows.neighbour(Windows.focus(state, 4), 4, Windows.LEFT, PHONE));
         // The saved form keeps the visits.
         Windows.State back = Windows.sync(tiles(1, 2, 3, 4, 5, 6), Windows.decode(Windows.encode(state)), 4, PHONE);
         assertEquals(3, Windows.neighbour(back, 4, Windows.LEFT, PHONE));
-        // From the columns form no window has been visited: the top one.
+        // From the columns form no pane has been visited: the top one.
         Windows.State cold = Windows.sync(tiles(1, 2, 3, 4), Windows.decode(
             "{\"columns\":[{\"windows\":[1,2]},{\"windows\":[3]},{\"windows\":[4]}]}"), 4, PHONE);
         assertEquals(3, Windows.neighbour(cold, 4, Windows.LEFT, PHONE));
@@ -694,7 +694,7 @@ public class WindowsTest {
         assertEquals(2, a.placed.size());
     }
 
-    // ---- keys and the window menu ----------------------------------------------------------------
+    // ---- keys and the pane menu ----------------------------------------------------------------
 
     @Test
     public void removingAWindowLetsItsNeighbourTakeItsSpace() {
@@ -726,16 +726,16 @@ public class WindowsTest {
         assertRect(at(wider, 2), 0, 404, 236, H);
         Windows.Arranged narrower = Windows.arrange(Windows.nudge(state, 3, true, -40f, PHONE), PHONE);
         assertRect(at(narrower, 3), 244, 404, W, H);
-        // A window with no edge that way is left as it is.
+        // A pane with no edge that way is left as it is.
         assertTrue(Windows.nudge(state, 1, true, 40f, PHONE) == state);
     }
 
-    // ---- drops (ADR 0045 §2 on bays) ---------------------------------------------------------------
+    // ---- drops (ADR 0045 §2 on windows) ---------------------------------------------------------------
 
     @Test
     public void aPaneDroppedOnAnotherSideSplitsThatPane() {
         Windows.State state = open(1, 2, 3, 4);
-        // Window 4 dropped on the left of the top window: the top row splits, 4 on its left.
+        // Pane 4 dropped on the left of the top pane: the top row splits, 4 on its left.
         Windows.State dropped = Windows.placeBeside(state, 1, 4, Windows.SIDE_LEFT, PHONE);
         assertEquals("its bay went with it", 1, dropped.windows.size());
         Windows.Arranged a = Windows.arrange(dropped, PHONE);
@@ -775,7 +775,7 @@ public class WindowsTest {
 
     // ---- a Float tiled again returns to its place ------------------------------------------------
 
-    /** The state as a window floats away and the rest tile on, then comes back as a new tile at the end. */
+    /** The state as a pane floats away and the rest tile on, then comes back as a new tile at the end. */
     private static Windows.State floatedAndBack(Windows.State state, long id, long focusAfter, long... rest) {
         Windows.State away = Windows.sync(tiles(rest), state, focusAfter, PHONE);
         long[] all = Arrays.copyOf(rest, rest.length + 1);
@@ -789,7 +789,7 @@ public class WindowsTest {
         assertEquals(2, state.windows.size());
         Windows.Slot slot = Windows.slotOf(state, 1, PHONE);
         Windows.State back = floatedAndBack(state, 1, 2, 2);
-        // Without the slot it comes back after the window that stayed.
+        // Without the slot it comes back after the pane that stayed.
         assertEquals(2L, back.windows.get(0).panes()[0]);
         Windows.State restored = Windows.restore(back, 1, slot, PHONE);
         assertEquals(1L, restored.windows.get(0).panes()[0]);
@@ -809,7 +809,7 @@ public class WindowsTest {
     public void aChangedLayoutLeavesTheReturningTileWhereItLanded() {
         Windows.State state = Windows.newWindow(open(1), 2);
         Windows.Slot slot = Windows.slotOf(state, 1, PHONE);
-        // A third window opened a bay while 1 was a Float: the row has another bay now.
+        // A third pane opened a window while 1 was a Float: the row has another window now.
         Windows.State away = Windows.newWindow(Windows.sync(tiles(2), state, 2, PHONE), 3);
         Windows.State back = Windows.sync(tiles(2, 3, 1), away, 1, PHONE);
         assertEquals(Arrays.toString(back.panes()), Arrays.toString(Windows.restore(back, 1, slot, PHONE).panes()));
@@ -817,7 +817,7 @@ public class WindowsTest {
 
     @Test
     public void aTileBesideAPaneOfTwoReturnsBesideTheWholePane() {
-        // One bay: 1 beside a pane of 2 and 3 stacked; 1 floats and tiles again.
+        // One window: 1 beside a pane of 2 and 3 stacked; 1 floats and tiles again.
         Windows.State window = Windows.split(Windows.split(open(1), 1, 2, true, PHONE), 2, 3, false, PHONE);
         Windows.Slot slot = Windows.slotOf(window, 1, PHONE);
         Windows.Arranged before = Windows.arrange(window, PHONE);

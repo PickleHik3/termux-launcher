@@ -14,8 +14,8 @@ import com.termux.R;
 /**
  * The Workspace's menu (#420), opened by a hold on the control bar's place badge: the Auto tile
  * row first (ADR 0050), a tick row showing and flipping the Workspace's switch, then Save Workspace
- * (#431) when it has windows. It always opens on a Workspace. There is no Layout row: Auto is the
- * one layout (ADR 0045). The Workspace list (#429) and the window menu (#425) add their rows here.
+ * (#431) when it has panes. It always opens on a Workspace. There is no Layout row: Auto is the
+ * one layout (ADR 0045). The Workspace list (#429) and the pane menu (#425) add their rows here.
  */
 final class WorkspaceMenu {
 
@@ -35,7 +35,7 @@ final class WorkspaceMenu {
 
     /**
      * Shows the menu over {@code anchor}: the Auto tile switch first, showing {@code autoTile}
-     * (ADR 0050), then Save Workspace when {@code canSave} (it has windows). {@code onDismiss}
+     * (ADR 0050), then Save Workspace when {@code canSave} (it has panes). {@code onDismiss}
      * runs as it goes (and is the only signal that the menu closed).
      */
     static void show(@NonNull View anchor, boolean canSave, boolean autoTile, @NonNull Choice choice,

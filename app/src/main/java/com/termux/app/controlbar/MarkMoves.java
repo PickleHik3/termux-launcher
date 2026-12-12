@@ -9,13 +9,13 @@ import com.termux.R;
 import com.termux.app.tiling.desktop.PaneMove;
 
 /**
- * A mark's screen-reader actions beside its window menu's rows (grill 12-02): which window moves
+ * A mark's screen-reader actions beside its pane menu's rows (grill 12-02): which pane moves
  * the menu already holds, and what is said once a menu row ran.
  */
 final class MarkMoves {
     private MarkMoves() {}
 
-    /** Whether the window menu already offers {@code kind}: its state tiles float and tile, its Send to chips move. */
+    /** Whether the pane menu already offers {@code kind}: its state tiles float and tile, its Send to chips move. */
     static boolean inMenu(@NonNull PaneMove.Kind kind) {
         return kind == PaneMove.Kind.FLOAT || kind == PaneMove.Kind.TILE || kind == PaneMove.Kind.TO_WORKSPACE;
     }

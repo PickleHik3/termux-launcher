@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** The window menu card's place across the screen: centred under its pill, kept clear of the sides. */
+/** The pane menu card's place across the screen: centred under its pill, kept clear of the sides. */
 public class PaneMenuPlaceTest {
 
     @Test public void theCardIsCentredUnderItsAnchor() {

@@ -11,7 +11,7 @@ import com.google.android.material.color.MaterialColors;
 import java.util.Locale;
 
 /**
- * The focused window's rim colour as the setting stores it: one text, either a Material role
+ * The focused pane's rim colour as the setting stores it: one text, either a Material role
  * ({@link #PRIMARY}, {@link #SECONDARY}, {@link #TERTIARY}: the theme's colours, so light, dark and
  * the launcher's scheme all follow) or a custom colour {@code #RRGGBBAA}. The alpha is the rim's
  * opacity: {@code 00} draws nothing. The rim is always drawn; there is no switch.

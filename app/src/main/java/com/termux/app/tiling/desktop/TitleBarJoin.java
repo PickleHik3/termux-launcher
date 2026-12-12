@@ -6,10 +6,10 @@ import androidx.core.graphics.ColorUtils;
 import com.termux.app.tiling.PaneKind;
 
 /**
- * How a window's titlebar meets the content beside it (spec {@code terl-title-bar-2026-12-02.md},
+ * How a pane's titlebar meets the content beside it (spec {@code terl-title-bar-2026-12-02.md},
  * "2026-12-07: the bar meets the content"). A shell, or a Linux window, whose row facing the bar is one
  * solid colour (a full-screen app's bar, a GTK or Qt header) gives the bar that colour and no fade;
- * with no such row a Linux window and a Display end the bar in a straight edge on the window tint,
+ * with no such row a Linux window and a Display end the bar in a straight edge on the pane tint,
  * and everything else keeps the tint and its fade. A Display never wears a row. Pure: the strip asks
  * again when the kind, the sampled row or the look changes, and applies the answer.
  */
@@ -26,12 +26,12 @@ final class TitleBarJoin {
         return (rowColour >>> 24) != 0;
     }
 
-    /** Whether a {@code kind} window's content can tell the bar its facing row's colour: a terminal's, or a Linux app's pixels. */
+    /** Whether a {@code kind} pane's content can tell the bar its facing row's colour: a terminal's, or a Linux app's pixels. */
     static boolean readsRow(@NonNull PaneKind kind) {
         return kind == PaneKind.SHELL || kind == PaneKind.LINUX_APP;
     }
 
-    /** Whether the bar of a {@code kind} window wears the colour of the row facing it. */
+    /** Whether the bar of a {@code kind} pane wears the colour of the row facing it. */
     static boolean wearsRow(@NonNull PaneKind kind, int rowColour) {
         return readsRow(kind) && hasRow(rowColour);
     }
@@ -42,7 +42,7 @@ final class TitleBarJoin {
     }
 
     /**
-     * {@link #barColour(WindowKind, int, int)} for a window whose Linux body is drawn at
+     * {@link #barColour(PaneKind, int, int)} for a pane whose Linux body is drawn at
      * {@code linuxOpacityPercent}: a worn Linux row takes that alpha, so bar and body match; a
      * shell's terminal cells are drawn opaque, so its row stays as sampled.
      */

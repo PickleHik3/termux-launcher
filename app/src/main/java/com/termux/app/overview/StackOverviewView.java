@@ -41,7 +41,7 @@ import java.util.List;
  * glass the Workspace list wears), "Overview" and an Edit pill along its top, then the rows of a
  * {@link StackOverviewModel} top to bottom, each place a rounded row (Home's pinned over the rest,
  * which scroll), then the Saved row. Each
- * window is a small tile: its icon (its kind's glyph, a Linux app's own), its name (a terminal's
+ * pane is a small tile: its icon (its kind's glyph, a Linux app's own), its name (a terminal's
  * title) and, in its corner, its Workspace's layout with its own tile lit ({@link CardView}). A tap on a card or a row's title goes there; a touch held still on
  * a card lifts it, a copy then follows under the finger (the rows and a row's cards scroll when it
  * nears their edge), and letting go asks {@link Listener#onDrop}. TalkBack moves a card by its
@@ -53,7 +53,7 @@ final class StackOverviewView extends FrameLayout {
 
     /** What the screen reports. */
     interface Listener {
-        /** A tap on window {@code windowId}'s card. */
+        /** A tap on pane {@code paneId}'s card. */
         void onCard(long paneId);
         /** A tap on a row's title. */
         void onPlace(@NonNull Place place);
@@ -86,8 +86,8 @@ final class StackOverviewView extends FrameLayout {
         /** "Set as home" was chosen for {@code place} (TalkBack's action on the row). */
         default void onSetHome(@NonNull Place place) {}
         /**
-         * Window {@code windowId}'s card let go over row {@code row} (-1 for none) and over window
-         * {@code onCard}'s card ({@link TilingStack#NO_WINDOW} for none).
+         * Pane {@code paneId}'s card let go over row {@code row} (-1 for none) and over pane
+         * {@code onCard}'s card ({@link TilingStack#NO_PANE} for none).
          */
         void onDrop(long paneId, int row, long onCard);
         /** What a drop there would do, for the mark under the finger. */
@@ -103,7 +103,7 @@ final class StackOverviewView extends FrameLayout {
         }
         /** A Linux app's own icon by its app id; null draws its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
-        /** Window {@code windowId}'s picture from the store; null shows its schematic card. */
+        /** Pane {@code paneId}'s picture from the store; null shows its schematic card. */
         @Nullable default android.graphics.Bitmap picture(long paneId) { return null; }
         /**
          * The camera's keep-out on an edge where Android's cutout reaches {@code cutoutPx} in,
@@ -116,7 +116,7 @@ final class StackOverviewView extends FrameLayout {
     private static final class RowViews {
         @NonNull final View block;
         @NonNull final List<View> cards = new ArrayList<>();
-        /** The row's cards a key can select, in order: Home's pages, then its windows. */
+        /** The row's cards a key can select, in order: Home's pages, then its panes. */
         @NonNull final List<View> nav = new ArrayList<>();
         /** The index in {@link #nav} of the card in front; -1 for none. */
         int frontNav = -1;
@@ -773,7 +773,7 @@ final class StackOverviewView extends FrameLayout {
         return title;
     }
 
-    /** The waiting row's body: a card-high slot saying a window dragged here starts a Workspace. */
+    /** The waiting row's body: a card-high slot saying a pane dragged here starts a Workspace. */
     @NonNull
     private View buildDropHere() {
         TextView slot = new TextView(getContext());
@@ -825,7 +825,7 @@ final class StackOverviewView extends FrameLayout {
             }
         }
 
-        // The tile: one window card, as the Switcher's (its picture once it has one).
+        // The tile: one pane card, as the Switcher's (its picture once it has one).
         WindowCard tile = new WindowCard(context, mLook.onSurface, mLook.accent, false);
         Drawable own = card.appId != null && card.kind == PaneKind.LINUX_APP
             ? mListener.appIcon(card.appId) : null;
@@ -865,7 +865,7 @@ final class StackOverviewView extends FrameLayout {
 
     /**
      * One of Home's pages as a card of Home's row: Home's glyph and "Page N", schematic as a
-     * window's card is; a tap goes to that page. Lit when it is the page in front.
+     * pane's card is; a tap goes to that page. Lit when it is the page in front.
      */
     @NonNull
     private View buildAiCard(boolean front) {
@@ -1374,7 +1374,7 @@ final class StackOverviewView extends FrameLayout {
         return getResources().getDimension(dimen);
     }
 
-    /** A row under the finger is a predicted landing (live window residency); the touch goes on as before. */
+    /** A row under the finger is a predicted landing (live pane residency); the touch goes on as before. */
     private boolean touchedRow(@NonNull Place place, @NonNull MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

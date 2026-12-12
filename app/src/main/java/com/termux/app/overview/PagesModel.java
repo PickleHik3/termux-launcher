@@ -27,7 +27,7 @@ public final class PagesModel {
         @Nullable public final String name;
         /** The place in front is this one (for Home, this page when Home is in front). */
         public final boolean front;
-        /** A Workspace's windows; 0 for a Home page. */
+        /** A Workspace's panes; 0 for a Home page. */
         public final int panes;
         /** A Workspace's layout as a small picture; null for none and for Home. */
         @Nullable public final CardFacts.Workspace facts;

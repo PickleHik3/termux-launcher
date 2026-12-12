@@ -332,7 +332,7 @@ public abstract class SweepBase {
         @Override public boolean raiseBar() { return false; }
         @Override public void lowerBar() { }
         @Override public void onBarTap(@Nullable Runnable tap) { barTap = tap; }
-        // WindowsHost
+        // PanesHost
         @Nullable @Override public EditSession.Keyed panes() { return keyed; }
         @Override public void onPaneTap(@Nullable Runnable tap) { paneTap = tap; }
         @NonNull @Override public List<String[]> installedFonts() {
@@ -358,7 +358,7 @@ public abstract class SweepBase {
 
         /**
          * The window is rebuilt under the visit (a theme change recreates it), as the activity does
-         * it: the old window's edit mode is carried and leaves, and the new window's, over the same
+         * it: the old pane's edit mode is carried and leaves, and the new window's, over the same
          * stores, registers its providers and opens again from the carry.
          */
         public void rebuild() {

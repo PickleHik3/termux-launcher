@@ -93,7 +93,7 @@ public class MiniatureGeometryTest {
 
     @Test
     public void shortPaneKeepsControlsReachable() {
-        // A tall window that is short (a narrow split-screen half): at the floor the miniature
+        // A tall pane that is short (a narrow split-screen half): at the floor the miniature
         // would leave the card nothing, so it gives way below the floor and the card keeps its
         // least height in both heights.
         MiniatureGeometry.Room room = new MiniatureGeometry.Room(1080, 1100, 63, 63, 0, 63, 1080, 974,

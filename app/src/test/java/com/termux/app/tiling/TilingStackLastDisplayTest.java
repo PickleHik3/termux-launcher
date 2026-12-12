@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** Where Go to Display goes when there is no Display place: the display window visited last, or none. */
+/** Where Go to Display goes when there is no Display place: the display pane visited last, or none. */
 public class TilingStackLastDisplayTest {
 
     private static final PaneSpec SHELL = PaneSpec.shell("/home");

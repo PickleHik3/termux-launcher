@@ -9,9 +9,9 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Which tiled windows wear a header of their own, one tab (#422, the window header of 2026-11-29):
+ * Which tiled panes wear a header of their own, one tab (#422, the pane header of 2026-11-29):
  * those on screen that no tab group's header names. Full screen shows none; the caller passes no
- * windows then. Also where a header or a Float's title clears the window's corner.
+ * panes then. Also where a header or a Float's title clears the pane's corner.
  */
 final class NameStripPolicy {
     private NameStripPolicy() {}
@@ -35,9 +35,9 @@ final class NameStripPolicy {
     }
 
     /**
-     * Where the strip's icon starts, in px from the window's left: {@code padPx}, or further in
-     * where the window's corner of radius {@code cornerPx} would clip an icon whose top is
-     * {@code iconTopPx} below the window's top.
+     * Where the strip's icon starts, in px from the pane's left: {@code padPx}, or further in
+     * where the pane's corner of radius {@code cornerPx} would clip an icon whose top is
+     * {@code iconTopPx} below the pane's top.
      */
     static float leadPx(float cornerPx, float iconTopPx, float padPx) {
         if (cornerPx <= 0f || iconTopPx >= cornerPx) return padPx;

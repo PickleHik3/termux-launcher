@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The window card on screen (#496): its header, state tiles, actions and Send to chips, and where it stands. */
+/** The pane card on screen (#496): its header, state tiles, actions and Send to chips, and where it stands. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class PaneMenuViewTest {

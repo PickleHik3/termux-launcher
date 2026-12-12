@@ -21,11 +21,11 @@ import com.termux.R;
 import com.termux.app.tiling.PaneKind;
 
 /**
- * One window's card, the only one (Terl spec B): Overview's window tiles and the Switcher's chips
- * both build their cards here. A face of the ink, then the window's picture when the store has one
+ * One pane's card, the only one (Terl spec B): Overview's pane tiles and the Switcher's chips
+ * both build their cards here. A face of the ink, then the pane's picture when the store has one
  * ({@link CardView#setPicture}), else the schematic card: its icon and name, with its place in the
  * layout marked in the corner. A compact card (the Switcher's) shows only the icon or the picture.
- * Its border is the face's rim: the accent when lit (the focused window, or the one under the
+ * Its border is the face's rim: the accent when lit (the focused pane, or the one under the
  * finger), otherwise a hairline.
  */
 public final class WindowCard extends FrameLayout {
@@ -84,7 +84,7 @@ public final class WindowCard extends FrameLayout {
             addView(mIcon, new LayoutParams(glyph, glyph, Gravity.CENTER));
             return;
         }
-        // The tile: the window's icon and its name, its place in the layout marked in the corner.
+        // The tile: the pane's icon and its name, its place in the layout marked in the corner.
         mMark = new CardView(context, ink, accent);
         mMark.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         LayoutParams markParams = new LayoutParams(
@@ -117,7 +117,7 @@ public final class WindowCard extends FrameLayout {
     }
 
     /**
-     * Dresses the card for a window of {@code kind}: its own icon {@code ownIcon} (a Linux app's)
+     * Dresses the card for a pane of {@code kind}: its own icon {@code ownIcon} (a Linux app's)
      * or its kind's glyph, its name, its Workspace's layout with its tile lit ({@code facts}), and
      * whether it is lit now.
      */
@@ -191,7 +191,7 @@ public final class WindowCard extends FrameLayout {
 
     /**
      * The pane drawn at screen point ({@code rawX}, {@code rawY}), for a card showing a window's split;
-     * {@link com.termux.app.tiling.TilingStack#NO_WINDOW} off its panes, past three panes, or with no split.
+     * {@link com.termux.app.tiling.TilingStack#NO_PANE} off its panes, past three panes, or with no split.
      */
     public long paneAt(float rawX, float rawY) {
         WindowShapeView shape = mShape;
@@ -219,7 +219,7 @@ public final class WindowCard extends FrameLayout {
         if (mMark != null) mMark.setVisibility(shown ? VISIBLE : GONE);
     }
 
-    /** The window's picture, or null for the schematic card; a picture never blocks the card. */
+    /** The pane's picture, or null for the schematic card; a picture never blocks the card. */
     public void setPicture(@Nullable Bitmap picture) {
         boolean has = picture != null && !picture.isRecycled();
         mPicture.setPicture(has ? picture : null);
@@ -245,7 +245,7 @@ public final class WindowCard extends FrameLayout {
         return mLit;
     }
 
-    /** A window kind's glyph. */
+    /** A pane kind's glyph. */
     public static int kindIcon(@NonNull PaneKind kind) {
         switch (kind) {
             case LINUX_APP: return R.drawable.ic_distro_linux;

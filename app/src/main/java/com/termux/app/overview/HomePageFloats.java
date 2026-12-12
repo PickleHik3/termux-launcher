@@ -9,12 +9,12 @@ import com.termux.app.tiling.TilingPane;
 import java.util.List;
 
 /**
- * The floating windows of a Home page that is removed and put back by Undo: removing the page
- * moves them to the last page left, so Undo moves the same windows back to the page it returns.
+ * The floating panes of a Home page that is removed and put back by Undo: removing the page
+ * moves them to the last page left, so Undo moves the same panes back to the page it returns.
  */
 public final class HomePageFloats {
 
-    /** What moves a window to a place and hides it ({@code TilingDesktop#moveWindow}, {@code #setWindowMinimised}). */
+    /** What moves a pane to a place and hides it ({@code TilingDesktop#movePane}, {@code #setPaneMinimised}). */
     public interface Mover {
         boolean movePane(long paneId, @NonNull Place place);
 
@@ -25,7 +25,7 @@ public final class HomePageFloats {
 
     private HomePageFloats() {}
 
-    /** The ids of the floating windows on Home page {@code page} of {@code stack}, in order. */
+    /** The ids of the floating panes on Home page {@code page} of {@code stack}, in order. */
     @NonNull
     public static long[] on(@NonNull TilingStack stack, int page) {
         List<TilingPane> floats = stack.homeFloats(page);
@@ -35,7 +35,7 @@ public final class HomePageFloats {
         return ids;
     }
 
-    /** The ids of the minimised floating windows on Home page {@code page}, a subset of {@link #on}. */
+    /** The ids of the minimised floating panes on Home page {@code page}, a subset of {@link #on}. */
     @NonNull
     public static long[] hiddenOn(@NonNull TilingStack stack, int page) {
         List<TilingPane> floats = stack.homeFloats(page);
@@ -50,7 +50,7 @@ public final class HomePageFloats {
 
     /**
      * Moves each of {@code ids} that is still a float on another Home page back onto page
-     * {@code page}, hiding again those of {@code hidden} that were; a window closed or sent to a
+     * {@code page}, hiding again those of {@code hidden} that were; a pane closed or sent to a
      * Workspace since stays where it is. {@code stack} is read after the page is back.
      */
     public static void putBack(@NonNull TilingStack stack, @NonNull Mover mover, @NonNull long[] ids,

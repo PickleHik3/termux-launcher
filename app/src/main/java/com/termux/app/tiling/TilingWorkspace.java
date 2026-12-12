@@ -17,7 +17,7 @@ public final class TilingWorkspace {
     final List<TilingPane> floats = new ArrayList<>();
     @NonNull WorkspaceLayout layout = WorkspaceLayout.AUTO;
     @Nullable String layoutState;
-    /** Whether new windows tile where the user is (ADR 0050); off, each opens a bay of its own. */
+    /** Whether new windows tile where the user is (ADR 0050); off, each opens a window of its own. */
     boolean autoTile = true;
     @Nullable String name;
     /** The saved Workspace it was saved as or loaded from (#431), by its id; null for none. */
@@ -27,7 +27,7 @@ public final class TilingWorkspace {
     /**
      * Whether this is the Display place (ADR 0055): a stop of its own that stands among the
      * Workspaces, moves like one and is named Display, never numbered. The stack keeps it while it
-     * is empty and opens no window into it.
+     * is empty and opens no pane into it.
      */
     boolean display;
     /** Who it is across renumbering and copies of the stack; never 0. See {@link #uid()}. */
@@ -49,7 +49,7 @@ public final class TilingWorkspace {
 
     /**
      * Who this Workspace is: unlike its number it does not change as Workspaces above it come, go
-     * or move, nor with the windows it holds; it survives a copy of the stack ({@link
+     * or move, nor with the panes it holds; it survives a copy of the stack ({@link
      * TilingStack#toJson}) and a restart. A Workspace loaded from a saved one is a new one.
      */
     public long uid() {
@@ -92,7 +92,7 @@ public final class TilingWorkspace {
         return autoTile;
     }
 
-    /** The window it last had focused, tile or Float; null when it has none. */
+    /** The pane it last had focused, tile or Float; null when it has none. */
     @Nullable
     public TilingPane focusedPane() {
         return focused;
@@ -117,7 +117,7 @@ public final class TilingWorkspace {
         return Collections.unmodifiableList(floats);
     }
 
-    /** Its tiled windows in order, group by group. */
+    /** Its tiled panes in order, group by group. */
     @NonNull
     public List<TilingPane> tiledPanes() {
         List<TilingPane> all = new ArrayList<>();
@@ -125,7 +125,7 @@ public final class TilingWorkspace {
         return all;
     }
 
-    /** Every window it owns: the tiles in order, then the Floats. */
+    /** Every pane it owns: the tiles in order, then the Floats. */
     @NonNull
     public List<TilingPane> panes() {
         List<TilingPane> all = tiledPanes();
@@ -134,7 +134,7 @@ public final class TilingWorkspace {
     }
 
     /**
-     * The window whose icon stands for it: the biggest, and among equals the one open longest.
+     * The pane whose icon stands for it: the biggest, and among equals the one open longest.
      * Null for an empty Workspace.
      */
     @Nullable

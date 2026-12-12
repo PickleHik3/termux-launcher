@@ -83,7 +83,7 @@ public class OverviewModelTest {
     }
 
     @Test public void noCurrentPageRingsTheNearestTerminalPaneNotTheFirstCard() {
-        // The wall on a page the strip does not hold: the window to return to, the nearest terminal.
+        // The wall on a page the strip does not hold: the pane to return to, the nearest terminal.
         PageBarModel.Input in = wall("HHT", "a", "b", "c");
         in.currentPageId = -1;
         in.currentWindow = 2;
@@ -150,7 +150,7 @@ public class OverviewModelTest {
     }
 
     @Test public void eachWorkspaceWithSessionsHasARowInWallOrder() {
-        // Window places 0 and 2 hold waiting sessions; place 1 holds one session.
+        // Pane places 0 and 2 hold waiting sessions; place 1 holds one session.
         OverviewModel.Sessions sessions = place -> place == 0
             ? Arrays.asList(new OverviewModel.Waiting("logs", 2), new OverviewModel.Waiting(" ", 3))
             : place == 2 ? java.util.Collections.singletonList(new OverviewModel.Waiting(null, 1))

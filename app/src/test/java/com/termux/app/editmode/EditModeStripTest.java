@@ -99,10 +99,10 @@ public class EditModeStripTest {
         });
     }
 
-    /** The windows the host reports on screen (screen px), and Home's page when it is in front. */
+    /** The panes the host reports on screen (screen px), and Home's page when it is in front. */
     @NonNull private List<EditOutlines.Pane> onScreen = Collections.emptyList();
     @Nullable private EditOutlines.Box homeOnScreen;
-    /** What edit mode asked to hear when the windows come to rest. */
+    /** What edit mode asked to hear when the panes come to rest. */
     @Nullable private Runnable panesAtRest;
 
     /** The launcher keyboard's view, on screen at the layer's bottom while {@link #keyboardUp}. */
@@ -520,7 +520,7 @@ public class EditModeStripTest {
         return null;
     }
 
-    /** A window at {@code left..right, top..bottom} of the layer, reported in screen px. */
+    /** A pane at {@code left..right, top..bottom} of the layer, reported in screen px. */
     @NonNull
     private EditOutlines.Pane paneAt(int left, int top, int right, int bottom, @NonNull String name) {
         int[] at = new int[2];
@@ -568,12 +568,12 @@ public class EditModeStripTest {
         EditOutlinesView view = outlinesView(layer);
         assertNotNull(view);
         assertNotNull("edit mode listens for the windows at rest", panesAtRest);
-        // The columns scrolled: the window stands elsewhere, and nothing is laid out.
+        // The columns scrolled: the pane stands elsewhere, and nothing is laid out.
         onScreen = java.util.Arrays.asList(paneAt(120, 100, 300, 700, "fish"));
         panesAtRest.run();
         EditOutlines.Outline fish = outline(view, EditOutlines.Surface.PANE);
         assertNotNull(fish);
-        // No shell here: the mapper is the identity, the box the window's own grown by the ring's
+        // No shell here: the mapper is the identity, the box the pane's own grown by the ring's
         // gap and half its stroke, clipped to the miniature's frame.
         MiniatureGeometry.Pose pose = controller.pose();
         assertNotNull(pose);

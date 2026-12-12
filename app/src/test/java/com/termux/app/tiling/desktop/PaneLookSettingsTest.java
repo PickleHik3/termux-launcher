@@ -110,9 +110,9 @@ public class PaneLookSettingsTest {
     }
 
     /**
-     * #499: one Margin for the edge gap and the gap between windows. An install that had the
-     * dock's own margin and the windows' Gap set differently keeps its Gap as the one Margin, so
-     * nothing moves between its windows; the dock's old margin is no longer read.
+     * #499: one Margin for the edge gap and the gap between panes. An install that had the
+     * dock's own margin and the panes' Gap set differently keeps its Gap as the one Margin, so
+     * nothing moves between its panes; the dock's old margin is no longer read.
      */
     @Test public void anUpgradeKeepsTheGapAsTheOneMargin() {
         context.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
@@ -126,7 +126,7 @@ public class PaneLookSettingsTest {
             8, com.termux.app.controlbar.ControlBarPlacement.marginDp(prefs));
     }
 
-    /** The Margin is the dock's edge air only; the windows' gap is a key of its own. */
+    /** The Margin is the dock's edge air only; the panes' gap is a key of its own. */
     @Test public void theMarginIsTheEdgeGapOnly() {
         prefs.setTerlMarginDp(3);
         assertEquals(4, look.gapDp());

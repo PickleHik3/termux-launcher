@@ -9,7 +9,7 @@ import com.termux.terminal.TextStyle;
 import java.util.function.Supplier;
 
 /**
- * How the Windows Tint reaches a flat window ground (Blur 0, Solid), as it reaches the glass:
+ * How the Windows Tint reaches a flat pane ground (Blur 0, Solid), as it reaches the glass:
  * a shell's palette background moves by what the Tint adds, a card's surface takes the Tint's mix.
  * Auto (no hue) or an amount of 0 leaves a ground as it was. The activity supplies the glass's own
  * mix through {@link Mix}; the rule is here.
@@ -20,7 +20,7 @@ public final class PaneGroundTint {
     @NonNull private final Mix mMix;
 
     /**
-     * The one collaborator the windows and the Home floats ask: {@code windows} gives the Windows
+     * The one collaborator the panes and the Home floats ask: {@code panes} gives the Panes
      * surface's numbers (null while the chrome is not up, then every ground is left as it was),
      * {@code mix} is the glass factory's Tint mix.
      */

@@ -151,7 +151,7 @@ public class SavedWorkspaceTest {
         List<TilingPane> panes = withDisplay.workspace(loaded.number).panes();
         assertEquals(1, panes.size());
         assertFalse(loaded.ids.containsKey(display));
-        // The Assistant is the AI page now (ADR 0043), never a window of a Workspace.
+        // The Assistant is the AI page now (ADR 0043), never a pane of a Workspace.
         assertFalse(loaded.ids.containsKey(assistant));
         assertNull(withDisplay.firstOfKind(PaneKind.ASSISTANT));
     }

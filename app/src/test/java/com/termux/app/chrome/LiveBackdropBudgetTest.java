@@ -117,7 +117,7 @@ public class LiveBackdropBudgetTest {
         long barArea = LiveBackdrop.effectAreaPx(1080, 315, 53);
         long halfTile = LiveBackdrop.effectAreaPx(508, 1900, 53);
         assertTrue(floatArea + barArea <= budget);
-        // Every window on the effect route in a crossing: 12 Dwindle sixths, 5 Floats and the bar.
+        // Every pane on the effect route in a crossing: 12 Dwindle sixths, 5 Floats and the bar.
         long worst = 12L * LiveBackdrop.effectAreaPx(508, 620, 53)
             + 5L * LiveBackdrop.effectAreaPx(700, 900, 53) + barArea;
         assertTrue(worst > budget);

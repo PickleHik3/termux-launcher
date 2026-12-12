@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Where a pan in navigation mode comes to rest (#433): the window nearest the view's centre. */
+/** Where a pan in navigation mode comes to rest (#433): the pane nearest the view's centre. */
 public class NavigationSettleTest {
 
     private static final long NONE = NavigationSettle.NO_PANE;
@@ -44,7 +44,7 @@ public class NavigationSettleTest {
 
     @Test
     public void acrossPlacesTheNearestPlaceWins() {
-        // Workspace 1 slid most of the way up: Workspace 2's window holds the centre.
+        // Workspace 1 slid most of the way up: Workspace 2's pane holds the centre.
         List<NavigationSettle.Candidate> all = Arrays.asList(
             pane(1, 10L, 0f, -700f, 1000f, 300f),
             pane(2, 20L, 0f, 340f, 1000f, 1340f));
@@ -55,9 +55,9 @@ public class NavigationSettleTest {
 
     @Test
     public void besideSlowReleaseIgnoresClippedNeighbourWindow() {
-        // Workspace 2's viewport is 1000..2000; its own scroll leaves a bay at 450..1050, mostly
-        // outside it. Uncut, that bay holds the centre; cut, only 1000..1050 shows, so the
-        // Workspace 1 window nearest the centre wins.
+        // Workspace 2's viewport is 1000..2000; its own scroll leaves a window at 450..1050, mostly
+        // outside it. Uncut, that window holds the centre; cut, only 1000..1050 shows, so the
+        // Workspace 1 pane nearest the centre wins.
         NavigationSettle.Candidate here = pane(1, 10L, 0f, 0f, 440f, 1000f);
         NavigationSettle.Candidate stray = pane(2, 20L, 450f, 0f, 1050f, 1000f);
         assertEquals(20L, NavigationSettle.nearest(Arrays.asList(here, stray), 500f, 500f).paneId);

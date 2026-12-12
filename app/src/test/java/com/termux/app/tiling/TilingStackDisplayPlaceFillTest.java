@@ -8,9 +8,9 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * The Display place holding its one window (ADR 0055 §2-3, spec display-place slices 2 and 3): the
+ * The Display place holding its one pane (ADR 0055 §2-3, spec display-place slices 2 and 3): the
  * X11 display or the first Linux app opened fills it; nothing else enters it; removing it keeps
- * the window.
+ * the pane.
  */
 public class TilingStackDisplayPlaceFillTest {
 

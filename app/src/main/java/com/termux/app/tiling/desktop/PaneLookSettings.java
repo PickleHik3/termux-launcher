@@ -12,16 +12,16 @@ import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import java.util.function.LongFunction;
 
 /**
- * {@link WindowLook.Source} read from the settings (#423): the Windows surface's Opacity
- * from the Terl look, the windows' own Corners and title bar side, the gap, rim, dim, Linux opacity and what the keyboard
- * does to the windows from their declarations, an app's own Opacity from its page. Read fresh on every call.
+ * {@link PaneLook.Source} read from the settings (#423): the Windows surface's Opacity
+ * from the Terl look, the panes' own Corners and title bar side, the gap, rim, dim, Linux opacity and what the keyboard
+ * does to the panes from their declarations, an app's own Opacity from its page. Read fresh on every call.
  */
 public final class PaneLookSettings implements PaneLook.Source {
 
-    /** The settings' keys the windows' look reads start with this (and an app's own opacity's prefix). */
+    /** The settings' keys the panes' look reads start with this (and an app's own opacity's prefix). */
     public static final String PREF_PREFIX = "terl_windows_";
 
-    /** Whether a changed preference {@code key} is one the windows wear. */
+    /** Whether a changed preference {@code key} is one the panes wear. */
     public static boolean readsKey(@Nullable String key) {
         return key != null && (key.startsWith(PREF_PREFIX)
             || key.equals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERL_LINUX_OPACITY)
@@ -30,7 +30,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     /**
      * The live look: one object for the activity to hold. {@code chipAppClass} gives a Linux
-     * window's class by its id; {@code onResolved} runs on a worker thread when a class has found its app.
+     * pane's class by its id; {@code onResolved} runs on a worker thread when a class has found its app.
      */
     @NonNull
     public static PaneLookSettings live(@NonNull android.content.Context context,
@@ -60,7 +60,7 @@ public final class PaneLookSettings implements PaneLook.Source {
         mAppIdOf = appIdOf;
     }
 
-    /** The windows' own gap; the Margin (#499) stays the control bar's air at the screen's edges. */
+    /** The panes' own gap; the Margin (#499) stays the control bar's air at the screen's edges. */
     @Override public int gapDp() { return mPreferences.getTerlWindowsTileGapDp(); }
 
     @Override public int cornerDp() { return mPreferences.getTerlWindowsCornersDp(); }
@@ -69,7 +69,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public int glassOpacity() { return mLooks.value(TerlSurface.WINDOWS, TerlProperty.OPACITY); }
 
-    /** Builds a window's glass over the shared blurred wallpaper; the activity gives it. */
+    /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */
     public interface GlassFactory {
         @Nullable android.graphics.drawable.Drawable build(float radiusPx, @NonNull android.view.View anchor,
                                                            int blurDp, int tintPercent, long paneId,
@@ -89,7 +89,7 @@ public final class PaneLookSettings implements PaneLook.Source {
     @Nullable @Override
     public android.graphics.drawable.Drawable glass(float radiusPx, @NonNull android.view.View anchor,
                                                     int tintPercent, long paneId, boolean floating) {
-        // Asked at no blur too, so the factory lets go of a glass the window wore before.
+        // Asked at no blur too, so the factory lets go of a glass the pane wore before.
         return mGlass == null ? null
             : mGlass.build(radiusPx, anchor, Math.max(0, floating ? floatGlassBlurDp() : glassBlurDp()),
                 tintPercent, paneId, floating);
@@ -97,7 +97,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Nullable private PaneGroundTint mGroundTint;
 
-    /** The Tint's rule for window grounds; the activity gives its glass factory's mix to it. */
+    /** The Tint's rule for pane grounds; the activity gives its glass factory's mix to it. */
     public void setGroundTint(@Nullable PaneGroundTint tint) {
         mGroundTint = tint;
     }
@@ -106,7 +106,7 @@ public final class PaneLookSettings implements PaneLook.Source {
         return mGroundTint == null ? background : mGroundTint.shell(background);
     }
 
-    /** The contrast floor of a shell window's ground; the activity gives it ({@link WindowInkFloor}). */
+    /** The contrast floor of a shell pane's ground; the activity gives it ({@link PaneInkFloor}). */
     public interface InkFloor {
         int groundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground, int foreground);
     }
@@ -119,7 +119,7 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Nullable private java.util.function.IntSupplier mFloorGeneration;
 
-    /** What the floor was measured on moving ({@link WindowLook.Source#floorGeneration}); the activity gives it. */
+    /** What the floor was measured on moving ({@link PaneLook.Source#floorGeneration}); the activity gives it. */
     public void setFloorGeneration(@Nullable java.util.function.IntSupplier generation) {
         mFloorGeneration = generation;
     }

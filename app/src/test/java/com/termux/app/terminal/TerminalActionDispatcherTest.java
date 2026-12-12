@@ -461,7 +461,7 @@ public class TerminalActionDispatcherTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
-    /** Round 3: under Terl every window is a hosted float; a tile is reported as no Float. */
+    /** Round 3: under Terl every pane is a hosted float; a tile is reported as no Float. */
     @Test
     public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
         FakeTerminalHost host = attach();

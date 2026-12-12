@@ -69,7 +69,7 @@ public final class EditModeController {
         @NonNull
         Context context();
 
-        /** The editor layer's host ({@code WindowLayers}), or null when the window has none. */
+        /** The editor layer's host ({@code WindowLayers}), or null when the pane has none. */
         @Nullable
         ViewGroup editorLayer();
 
@@ -117,7 +117,7 @@ public final class EditModeController {
         EditSession.Home home();
 
         /**
-         * Calls {@code tap} when a finger taps empty Workspaces' air (not a drag, not a window); null
+         * Calls {@code tap} when a finger taps empty Workspaces' air (not a drag, not a pane); null
          * stops. A tap on empty Home is {@link EditSession.Home#onEmptyTap}.
          * The desktop's own gestures are never held up by it.
          */
@@ -193,16 +193,16 @@ public final class EditModeController {
 
     /**
      * What edit mode needs besides {@link BarHost} for the Workspace card, one card for every
-     * window kind (#451, shown as the Windows card until #482; a sub-interface: Host
-     * stands at its method cap). A host that is not a WindowsHost has no Workspace card.
+     * pane kind (#451, shown as the Windows card until #482; a sub-interface: Host
+     * stands at its method cap). A host that is not a PanesHost has no Workspace card.
      */
     public interface PanesHost extends BarHost {
-        /** The window gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
+        /** The pane gap, rim colour, unfocused dim and the terminals' text look, or null when they cannot change here. */
         @Nullable
         EditSession.Keyed panes();
 
         /**
-         * Calls {@code tap} when a finger taps any window (its body acts on nothing meanwhile);
+         * Calls {@code tap} when a finger taps any pane (its body acts on nothing meanwhile);
          * null stops.
          */
         void onPaneTap(@Nullable Runnable tap);
@@ -240,7 +240,7 @@ public final class EditModeController {
 
     /**
      * What edit mode needs besides {@link Host} for the Keyboard card's links (a sub-interface: Host
-     * stands at its method cap). Its sizes and extra-keys row are {@link WindowsHost#windows}'s.
+     * stands at its method cap). Its sizes and extra-keys row are {@link PanesHost#panes}'s.
      */
     public interface KeyboardHost extends Host {
         /** Opens Settings' extra-keys editor. */
@@ -256,7 +256,7 @@ public final class EditModeController {
      * the keyboard's outlines and no others.
      */
     public interface OutlineHost extends Host {
-        /** The place in front's windows as they stand on screen (screen px); none on Home. */
+        /** The place in front's panes as they stand on screen (screen px); none on Home. */
         @NonNull
         List<EditOutlines.Pane> panesOnScreen();
 
@@ -265,7 +265,7 @@ public final class EditModeController {
         EditOutlines.Box homeOnScreen();
 
         /**
-         * Calls {@code atRest} once each time the windows come to rest after moving without a
+         * Calls {@code atRest} once each time the panes come to rest after moving without a
          * layout (a Workspace's columns scrolled, a move between places); null stops.
          */
         void onPanesAtRest(@Nullable Runnable atRest);
@@ -321,7 +321,7 @@ public final class EditModeController {
         /** How many Workspaces there are, the waiting one included. */
         int workspaceCount();
 
-        /** Whether Workspace {@code number} holds a window; with {@code terminal}, a terminal window. */
+        /** Whether Workspace {@code number} holds a pane; with {@code terminal}, a terminal pane. */
         boolean workspaceHolds(int number, boolean terminal);
 
         /** Brings {@code place} to the front; false when it is not there. */
@@ -625,7 +625,7 @@ public final class EditModeController {
         refresh();
     };
     /**
-     * Keeps the outline on the keyboard and the card above it after any layout of the window (the
+     * Keeps the outline on the keyboard and the card above it after any layout of the pane (the
      * keyboard coming up or going down). Only compares positions; it moves a view only when the
      * keyboard moved.
      */
@@ -652,7 +652,7 @@ public final class EditModeController {
      */
     @Nullable
     public String carry() {
-        // The activity is going (a recreate): the Copy as config menu's window goes with it.
+        // The activity is going (a recreate): the Copy as config menu's pane goes with it.
         dismissCopyMenu();
         EditSession session = mSession;
         if (!isOpen() || session == null) return null;
@@ -1249,7 +1249,7 @@ public final class EditModeController {
         }
     }
 
-    /** The shell back at full size, read by accessibility and free to promote its windows again; safe from any state. */
+    /** The shell back at full size, read by accessibility and free to promote its panes again; safe from any state. */
     private void restoreMiniature() {
         Miniature miniature = mMiniature;
         if (miniature != null) miniature.restore();
@@ -1259,7 +1259,7 @@ public final class EditModeController {
     /**
      * Holds the desktop for the miniature, or lets it go: its own views are hidden from accessibility
      * (they report full-size bounds; {@link MiniatureTargetsView} names the surfaces where they are
-     * drawn) and the host keeps its windows drawable by the transform.
+     * drawn) and the host keeps its panes drawable by the transform.
      */
     private void holdDesktop(boolean held) {
         if (held == mDesktopHeld || !(mHost instanceof MiniatureHost)) return;
@@ -1318,7 +1318,7 @@ public final class EditModeController {
         return mTargetsView;
     }
 
-    /** The overlay leaving the window by any road (not only {@link #leave}) puts the shell back. */
+    /** The overlay leaving the pane by any road (not only {@link #leave}) puts the shell back. */
     private final View.OnAttachStateChangeListener mOverlayAttach = new View.OnAttachStateChangeListener() {
         @Override public void onViewAttachedToWindow(View view) { }
         @Override public void onViewDetachedFromWindow(View view) {
@@ -1367,8 +1367,8 @@ public final class EditModeController {
             return insets;
         });
 
-        // The window's bars are known already: the overlay stands inside them from its first layout,
-        // so the bar's lift (and the windows' one resize) is the settled one at once, never a
+        // The pane's bars are known already: the overlay stands inside them from its first layout,
+        // so the bar's lift (and the panes' one resize) is the settled one at once, never a
         // second when the insets are dispatched (review P3).
         WindowInsetsCompat known = ViewCompat.getRootWindowInsets(layer);
         if (known != null) {
@@ -1391,7 +1391,7 @@ public final class EditModeController {
             context.getString(R.string.edit_mode_card_control_bar),
             context.getString(R.string.edit_mode_card_keyboard),
             context.getString(R.string.edit_mode_card_status));
-        // Windows that scroll or move with no layout after them: the ring follows at rest.
+        // Panes that scroll or move with no layout after them: the ring follows at rest.
         if (mHost instanceof OutlineHost) ((OutlineHost) mHost).onPanesAtRest(this::place);
         overlay.addView(mOutlines, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1487,7 +1487,7 @@ public final class EditModeController {
         look().syncAll();
         mHost.looks().addListener(mLookListener);
         // Taps the desktop under edit mode reports: empty space clears the selection (with nothing
-        // selected it is the bare wallpaper's), the Dock and a window select their things.
+        // selected it is the bare wallpaper's), the Dock and a pane select their things.
         mHost.onWallpaperTap(() -> emptyTapOn(ThingIds.WALLPAPER));
         EditSession.Home home = mHost.home();
         if (home != null) home.onEmptyTap(() -> emptyTapOn(ThingIds.HOME));
@@ -1497,7 +1497,7 @@ public final class EditModeController {
         }
         // The outlines follow the bar wherever its translation is written (a ride, the lift).
         if (mHost instanceof BarHost) ((BarHost) mHost).onBarDrawnMoved(this::postOutlines);
-        // A tap on any window selects the Workspace; a window's body acts on nothing meanwhile.
+        // A tap on any pane selects the Workspace; a pane's body acts on nothing meanwhile.
         if (mHost instanceof PanesHost && paneSettings() != null) {
             ((PanesHost) mHost).onPaneTap(() -> tapThing(ThingIds.WORKSPACE));
         }
@@ -3094,7 +3094,7 @@ public final class EditModeController {
         emptyTapOn(home ? ThingIds.HOME : ThingIds.WALLPAPER);
     }
 
-    /** A tap on a thing whose touch the screen under edit mode reports (the Dock, a window, the keyboard). */
+    /** A tap on a thing whose touch the screen under edit mode reports (the Dock, a pane, the keyboard). */
     private void tapThing(@NonNull String id) {
         selectThing(id, false, false);
     }
@@ -4749,7 +4749,7 @@ public final class EditModeController {
         // only, in step with the shell (stand(), one pose for the picture, the views and the input).
         int gap = dp(GAP_DP);
         if (mNavBand != null) {
-            // Across the window under a tall sheet; under the sheet's own width beside the miniature.
+            // Across the pane under a tall sheet; under the sheet's own width beside the miniature.
             setVisible(mNavBand, room.bottomInset > 0);
             if (room.bottomInset > 0) {
                 setFrame(mNavBand, room.width > room.height ? pose.paneLeft : 0,
@@ -4776,7 +4776,7 @@ public final class EditModeController {
             setFrame(mThingStrip, pose.paneLeft, pose.stripTop, gap, ViewGroup.LayoutParams.WRAP_CONTENT);
         }
         if (mHandle != null) {
-            // A wide window has one sheet height: no handle.
+            // A wide pane has one sheet height: no handle.
             setVisible(mHandle, pose.handleHeight > 0);
             setFrame(mHandle, pose.paneLeft, pose.handleTop, gap, Math.max(1, pose.handleHeight));
         }
@@ -5531,9 +5531,9 @@ public final class EditModeController {
     // ---------------------------------------------------------------- the Workspace card
 
     /**
-     * The Workspace card (#451, the Windows card until #482), one card for every window kind.
-     * Window tab: Opacity and Blur (the
-     * windows' own, with Follow Global), Gap and Corners (the windows' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every window at
+     * The Workspace card (#451, the Windows card until #482), one card for every pane kind.
+     * Pane tab: Opacity and Blur (the
+     * panes' own, with Follow Global), Gap and Corners (the panes' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every pane at
      * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
      * written where Settings writes them, so every terminal wears them as the card changes.
      */

@@ -72,16 +72,16 @@ public final class StackOverview {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
 
-        /** Window {@code windowId}'s shell title now; null for none and for other kinds. */
+        /** Pane {@code paneId}'s shell title now; null for none and for other kinds. */
         @Nullable String titleOf(long paneId);
         /**
-         * Pane {@code windowId} moves to {@code place}, last in it; with {@code whole}, the whole
+         * Pane {@code paneId} moves to {@code place}, last in it; with {@code whole}, the whole
          * window holding it, its split and name kept. False when nothing moved.
          */
         boolean movePane(long paneId, @NonNull Place place, boolean whole);
-        /** Window {@code windowId} joins {@code targetId}'s tile as a tab; false when nothing changed. */
+        /** Pane {@code paneId} joins {@code targetId}'s tile as a tab; false when nothing changed. */
         boolean joinTab(long paneId, long targetId);
-        /** Focuses window {@code windowId}, going to its place. */
+        /** Focuses pane {@code paneId}, going to its place. */
         boolean focusPane(long paneId);
         /** Goes to {@code place}. */
         boolean goTo(@NonNull Place place);
@@ -117,13 +117,13 @@ public final class StackOverview {
         mHost = host;
     }
 
-    /** The window pictures (Terl spec B): a window's still, or null for its schematic card. */
+    /** The pane pictures (Terl spec B): a pane's still, or null for its schematic card. */
     @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
 
-    /** Asks for fresh pictures of the windows on screen as Overview opens. */
+    /** Asks for fresh pictures of the panes on screen as Overview opens. */
     @NonNull private Runnable mTakeOnOpen = () -> {};
 
-    /** Gives the cards their window pictures, and the call that takes fresh ones as Overview opens. */
+    /** Gives the cards their pane pictures, and the call that takes fresh ones as Overview opens. */
     public void setPictures(@NonNull java.util.function.LongFunction<android.graphics.Bitmap> pictures,
                             @NonNull Runnable takeOnOpen) {
         mPictures = pictures;
@@ -238,7 +238,7 @@ public final class StackOverview {
     /** Opens Overview over the place in front; nothing when it is up. */
     public void open() {
         if (mView != null) return;
-        // Before the sheet covers them: the windows on screen are photographed as they stand.
+        // Before the sheet covers them: the panes on screen are photographed as they stand.
         mTakeOnOpen.run();
         StackOverviewView view = new StackOverviewView(mActivity, mHost.look(), mListener);
         // The sheet stands clear of the bar: above a row, beside a rail.
@@ -255,7 +255,7 @@ public final class StackOverview {
             return;
         }
         mView = view;
-        // The pages stay drawn under the sheet, the windows and the bar among them, as the
+        // The pages stay drawn under the sheet, the panes and the bar among them, as the
         // prototype shows them; Overview writes no alpha there, so the desktop's own fade stays the
         // one writer of its alpha (ADR 0028). The chrome layer goes under it as before.
         mUnder.hide(null, WindowLayers.host(mActivity, WindowLayer.CHROME));
@@ -430,7 +430,7 @@ public final class StackOverview {
     /** Removes the screen and shows the layers under it again. */
     /**
      * Who is told when a finger has rested on a row for {@link #LANDING_REST_MS}: that place is
-     * made ready ahead of the go (live window residency); told null when the sheet closes. Null
+     * made ready ahead of the go (live pane residency); told null when the sheet closes. Null
      * for none.
      */
     public void setLandingListener(@Nullable java.util.function.Consumer<Place> listener) {
@@ -494,7 +494,7 @@ public final class StackOverview {
         }
 
         @Override public void onCard(long paneId) {
-            // Closed first, so the layers are back when the desktop moves to the window.
+            // Closed first, so the layers are back when the desktop moves to the pane.
             close();
             mHost.focusPane(paneId);
         }

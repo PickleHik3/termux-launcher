@@ -1,13 +1,13 @@
 package com.termux.app.tiling;
 
 /**
- * Whether a window that a push slid partly past its bay's left or right edge is cut there, pure.
- * The frame draws a feather and a chevron over each cut side ({@code WindowFrame.drawPushedEdge});
- * a window that merely ends at the edge, or lies inside its bay, is not cut and gets nothing.
+ * Whether a pane that a push slid partly past its window's left or right edge is cut there, pure.
+ * The frame draws a feather and a chevron over each cut side ({@code PaneFrame.drawPushedEdge});
+ * a pane that merely ends at the edge, or lies inside its window, is not cut and gets nothing.
  */
 public final class PushedEdge {
 
-    /** Slack in px: a window a pixel past the edge from rounding is not cut. */
+    /** Slack in px: a pane a pixel past the edge from rounding is not cut. */
     public static final float EPS = 1f;
     /** The feather's reach into the visible part, in dp. */
     public static final float FEATHER_DP = 14f;
@@ -20,9 +20,9 @@ public final class PushedEdge {
     private PushedEdge() {}
 
     /**
-     * The sides of the window {@code left} to {@code right} cut by its bay {@code bayLeft} to
-     * {@code bayRight} (any one coordinate space, px): {@link #LEFT} when part of it lies left of
-     * the bay, {@link #RIGHT} when part lies right of it, both for a window wider than its bay.
+     * The sides of the pane {@code left} to {@code right} cut by its window {@code windowLeft} to
+     * {@code windowRight} (any one coordinate space, px): {@link #LEFT} when part of it lies left of
+     * the window, {@link #RIGHT} when part lies right of it, both for a pane wider than its window.
      */
     public static int sides(float left, float right, float windowLeft, float windowRight) {
         int out = NONE;

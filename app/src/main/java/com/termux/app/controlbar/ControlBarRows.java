@@ -30,7 +30,7 @@ public final class ControlBarRows {
         Arrays.asList(ControlBarTool.DRAWER, ControlBarTool.PINNED_APPS));
     /**
      * A Workspace's tools (spec "The tiling wall", The Workspace bar): New window, and Mouse mode
-     * while a Linux window has focus. The keyboard has its own pill, the window its pill and menu.
+     * while a Linux window has focus. The keyboard has its own pill, the pane its pill and menu.
      */
     private static final List<ControlBarTool> TERMINAL_TOOLS =
         Collections.singletonList(ControlBarTool.NEW_TERMINAL);
@@ -55,9 +55,9 @@ public final class ControlBarRows {
 
     /** One part of the bar, as a rail column or a Workspace's capsule places it. */
     public enum Zone {
-        /** The place badge: Home, or the Workspace's number and its main window's icon. */
+        /** The place badge: Home, or the Workspace's number and its main pane's icon. */
         PLACE,
-        /** A mark per window, a Workspace's bay (a dot per Home page on Home). */
+        /** A mark per window, a Workspace's window (a dot per Home page on Home). */
         MARKS,
         /** The tools for what is in front ({@link #tools}); on Home the pinned apps. */
         TOOLS,
@@ -71,8 +71,8 @@ public final class ControlBarRows {
     public static final long ASSISTANT = -2L;
 
     /**
-     * One mark of the top row. On a Workspace with bays a mark stands for a window (in user words;
-     * the code's bay): it goes to the pane focused there last, and draws the window's own split
+     * One mark of the top row. On a Workspace with windows a mark stands for a window: it
+     * goes to the pane focused there last, and draws the window's own split
      * with that pane lit (the developer, 2026-12-12: the panes are on the screen, no mark each).
      */
     public static final class Mark {
@@ -87,15 +87,15 @@ public final class ControlBarRows {
         public final boolean lit;
         /** The name of {@link #target}'s pane, for the spoken label; null for a dot or a pane with none. */
         @Nullable public final String name;
-        /** A minimised pane's mark, drawn dimmed (#425); only on a Workspace without bays. */
+        /** A minimised pane's mark, drawn dimmed (#425); only on a Workspace without windows. */
         public final boolean dim;
-        /** The window's own split, which the mark draws; null for a dot, a window of one pane, or a front without bays. */
+        /** The window's own split, which the mark draws; null for a dot, a window of one pane, or a front without windows. */
         @Nullable public final TileMiniature picture;
         /** {@link #target}'s tile in {@link #picture}, drawn filled; -1 with no picture. */
         public final int tile;
-        /** The window's place among the Workspace's windows (the code's bay index); -1 for a dot or a front without bays. */
+        /** The window's place among the Workspace's windows; -1 for a dot or a front without windows. */
         public final int window;
-        /** The window's state (#488), drawn on its pip's top right; none for a Home page's dot. */
+        /** The pane's state (#488), drawn on its pip's top right; none for a Home page's dot. */
         @NonNull public final WindowStateMark state;
         /**
          * What the mark's tab reads beside its picture: the name the user gave the window, else its
@@ -165,7 +165,7 @@ public final class ControlBarRows {
     public final boolean home;
     /** The Workspace's number; 0 on Home. */
     public final int workspaceNumber;
-    /** The kind of the Workspace's main window, whose icon the badge wears; null on Home or empty. */
+    /** The kind of the Workspace's main pane, whose icon the badge wears; null on Home or empty. */
     @Nullable public final PaneKind badgeKind;
     /**
      * The Workspace's own name, which its badge reads beside its number in two rows; null on Home
@@ -175,15 +175,15 @@ public final class ControlBarRows {
     @NonNull public final List<Mark> marks;
     /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
     @NonNull public final List<ControlBarFront.Workspace> workspaces;
-    /** The first window whose pip shows ({@link WorkspaceCapsule#firstPip}); 0 on Home. */
+    /** The first pane whose pip shows ({@link WorkspaceCapsule#firstPip}); 0 on Home. */
     public final int pipFirst;
     /** How many pips show (at most {@link WorkspaceCapsule#MOST_PIPS}); every mark on Home. */
     public final int pipCount;
-    /** The windows the "+n" counts; 0 for none. */
+    /** The panes the "+n" counts; 0 for none. */
     public final int hiddenPips;
-    /** The most urgent state among the windows the "+n" counts (#488). */
+    /** The most urgent state among the panes the "+n" counts (#488). */
     @NonNull public final WindowStateMark hiddenState;
-    /** The folded windows' tabs (#487); empty while nothing is folded and on Home. */
+    /** The folded panes' tabs (#487); empty while nothing is folded and on Home. */
     @NonNull public final List<ControlBarFront.FoldTab> foldTabs;
     /** The Display place's level (ADR 0055), 0 for none or on Home. */
     public final int displayLevel;
@@ -246,7 +246,7 @@ public final class ControlBarRows {
 
     /**
      * These rows with {@code tool} first among the tools (added when absent): a full-screen
-     * window's menu stays in reach even in a form whose row drops the tools that do not fit, as
+     * pane's menu stays in reach even in a form whose row drops the tools that do not fit, as
      * one row with the keyboard up does (round 4: no way out of full screen but Overview).
      */
     @NonNull
@@ -309,9 +309,9 @@ public final class ControlBarRows {
                     null, -1, pane.state, -1, String.valueOf(marks.size() + 1)));
             }
         } else {
-            // A mark per window, the code's bay, left to right (the developer, 2026-12-12): each
+            // A mark per window, left to right (the developer, 2026-12-12): each
             // draws its own split with its pane in front lit. Panes get no mark of their own, and
-            // a pane outside the bays (minimised, floating) none here: Overview and the Switcher
+            // a pane outside the windows (minimised, floating) none here: Overview and the Switcher
             // reach those.
             java.util.Map<Long, ControlBarFront.Pane> byId = new java.util.HashMap<>();
             for (ControlBarFront.Pane pane : front.panes) byId.put(pane.id, pane);
@@ -338,15 +338,15 @@ public final class ControlBarRows {
                     shape.name != null && !shape.name.trim().isEmpty() ? shape.name.trim() : String.valueOf(b + 1)));
             }
         }
-        // With no window focused the first one's tools stand, as focus falls there.
+        // With no pane focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.panes.isEmpty()) focusedKind = front.panes.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
             marks, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
     }
 
     /**
-     * The tools for a window of {@code kind} in front: New window, and Mouse mode for a Linux
-     * window, in a stored order where there is one ({@link ControlBarToolOrder}); New window always
+     * The tools for a pane of {@code kind} in front: New window, and Mouse mode for a Linux
+     * pane, in a stored order where there is one ({@link ControlBarToolOrder}); New window always
      * stays.
      */
     @NonNull
@@ -370,7 +370,7 @@ public final class ControlBarRows {
         return n;
     }
 
-    /** Whether the Workspace's windows are folded into tabs (#487): its row holds the tabs alone. */
+    /** Whether the Workspace's panes are folded into tabs (#487): its row holds the tabs alone. */
     public boolean folded() {
         return !home && !foldTabs.isEmpty();
     }

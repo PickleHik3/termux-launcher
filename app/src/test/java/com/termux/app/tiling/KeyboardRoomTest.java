@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Keyboard up (spec "The tiling wall", The keyboard): windows keep their places and only the
+ * Keyboard up (spec "The tiling wall", The keyboard): panes keep their places and only the
  * focused one changes its real size. The others are covered: a strip along the top or bottom, or
  * a sliver on their own side, each shown by moving and clipping its frame, never by resizing it.
  */
@@ -95,7 +95,7 @@ public class KeyboardRoomTest {
         assertBounds(focused, 0, STRIP + GAP, W - SLIVER - GAP, V);
         KeyboardRoom.Shown sliver = find(shown, 3);
         assertBounds(sliver, 204, 504, W, H);
-        // Its far side shows, level with the focused window.
+        // Its far side shows, level with the focused pane.
         assertEquals(W - 204f - SLIVER, sliver.clipLeft, EPS);
         assertEquals(W - 204f, sliver.clipRight, EPS);
         assertEquals(STRIP + GAP - 504f, sliver.dy, EPS);
@@ -122,7 +122,7 @@ public class KeyboardRoomTest {
 
     @Test
     public void panesOffTheViewAreLeftAlone() {
-        // A window scrolled off to the right is not a neighbour and is not touched.
+        // A pane scrolled off to the right is not a neighbour and is not touched.
         List<KeyboardRoom.Shown> shown = arrange(1, win(1, 0, 0, W, H), win(2, W + GAP, 0, 2 * W + GAP, H));
         assertBounds(find(shown, 1), 0, 0, W, V);
         KeyboardRoom.Shown off = find(shown, 2);

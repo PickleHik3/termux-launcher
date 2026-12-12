@@ -31,7 +31,7 @@ public final class WindowPips {
         }
     }
 
-    /** The marks of {@code windows} windows, {@code lit} in front (-1 for none), in {@code roomPx} at {@code cellPx} each, {@code gapPx} apart. */
+    /** The marks of {@code panes} windows, {@code lit} in front (-1 for none), in {@code roomPx} at {@code cellPx} each, {@code gapPx} apart. */
     public static Fold fold(int panes, int lit, float roomPx, float cellPx, float gapPx) {
         if (panes <= 0) return new Fold(0, 0, 0);
         int fit = cellPx <= 0f ? panes : Math.max(1, (int) Math.floor((roomPx + gapPx) / (cellPx + gapPx)));

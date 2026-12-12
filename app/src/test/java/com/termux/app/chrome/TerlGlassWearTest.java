@@ -499,7 +499,7 @@ public class TerlGlassWearTest {
     }
 
     /**
-     * Pong 11-28 (no frost under Terl's terminal windows): a window dressed before the stored frame
+     * Pong 11-28 (no frost under Terl's terminal panes): a pane dressed before the stored frame
      * of its Windows Blur has baked (the cache answers null while its worker bakes) is dressed
      * again when the frame lands ({@link TerlGlassWear#refreshStored}, run by the chrome's
      * frame-ready pass). Before, a shell's frame dressed then kept no glass at all.

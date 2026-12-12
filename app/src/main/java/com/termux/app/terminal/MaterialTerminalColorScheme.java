@@ -490,7 +490,7 @@ public final class MaterialTerminalColorScheme {
 
     /**
      * {@link #createPaletteSetOnLastGround(Context, TerminalContrastLevel)} under Terl
-     * ({@code terl}): in the dark theme of {@code context} Terl's windows wear pale ink whatever
+     * ({@code terl}): in the dark theme of {@code context} Terl's panes wear pale ink whatever
      * ink was recorded ({@link TerminalSurfacePolicy#terlWindowInk}), as the activity's own build
      * does. Round 6 (emulator, 50): the day/night flip's export built on the ink the light theme
      * had recorded and pushed near-black text into every shell of the dark theme's windows.

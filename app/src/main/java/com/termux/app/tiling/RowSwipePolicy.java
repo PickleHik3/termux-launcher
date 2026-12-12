@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.TerminalBodySwipe;
 
 /**
- * The row swipe (spec terl-tiling-rework decision 5): a sideways swipe on a terminal window's
- * text moves the Workspace's row one bay and focuses the window that lands ({@link Bays#bayStep}).
+ * The row swipe (spec terl-tiling-rework decision 5): a sideways swipe on a terminal pane's
+ * text moves the Workspace's row one window and focuses the pane that lands ({@link Windows#windowStep}).
  * Terminals only; a Linux app's window keeps its own swipes.
  *
  * <p>Two questions, both pure. {@link #start} is asked on every move until it decides: whether the
@@ -14,10 +14,10 @@ import com.termux.app.terminal.TerminalBodySwipe;
  * is asked as the claimed finger lifts: which way the row steps, or not at all. The terminal keeps
  * everything else: a tap, a vertical scroll (the angle), the long press and the selection it
  * starts (a still finger past the long-press time), a pinch (a second finger), and every drag while
- * the program tracks the mouse or asks for touch reports, or the window is in mouse mode (the
+ * the program tracks the mouse or asks for touch reports, or the pane is in mouse mode (the
  * caller asks {@link TerminalBodySwipe#yieldsSideways} as the finger lands and again at the claim).
- * The window's edge bands and gaps are the border hold's and never reach here, and Android's back
- * gesture takes its own edge before the window sees it.
+ * The pane's edge bands and gaps are the border hold's and never reach here, and Android's back
+ * gesture takes its own edge before the pane sees it.
  */
 public final class RowSwipePolicy {
 
@@ -63,9 +63,9 @@ public final class RowSwipePolicy {
     }
 
     /**
-     * The bay step a claimed swipe makes as it lifts, having travelled {@code dx} px across and
-     * moving {@code vx} px/s across at the lift: 1 (the bay to the right, the finger having gone
-     * left), -1 (the bay to the left) or 0. A fast lift ({@code flingPx} px/s or more) steps the
+     * The window step a claimed swipe makes as it lifts, having travelled {@code dx} px across and
+     * moving {@code vx} px/s across at the lift: 1 (the window to the right, the finger having gone
+     * left), -1 (the window to the left) or 0. A fast lift ({@code flingPx} px/s or more) steps the
      * way the travel went only when it still moves that way; a slow one steps once the travel
      * reaches {@code commitPx}.
      */
@@ -76,7 +76,7 @@ public final class RowSwipePolicy {
         return Math.abs(dx) >= commitPx ? step : 0;
     }
 
-    /** Past the first or last bay the row follows this share of the finger's travel. */
+    /** Past the first or last window the row follows this share of the finger's travel. */
     public static final float EDGE_RESISTANCE = 1f / 3f;
 
     /**
@@ -90,7 +90,7 @@ public final class RowSwipePolicy {
     }
 
     /**
-     * {@link #follow(float, float, float)} bounded to {@code lowScroll..highScroll}, the bays that
+     * {@link #follow(float, float, float)} bounded to {@code lowScroll..highScroll}, the windows that
      * hold views (the neighbour each side of the one in front): past either end the row gives
      * {@link #EDGE_RESISTANCE} of the travel. A bound the row already stands beyond moves out to it.
      */
@@ -98,7 +98,7 @@ public final class RowSwipePolicy {
         return follow(startScroll, dx, lowScroll, highScroll, Float.MAX_VALUE);
     }
 
-    /** The most, in dp, the row shows beyond the neighbouring bay's stop, whatever the finger does. */
+    /** The most, in dp, the row shows beyond the neighbouring window's stop, whatever the finger does. */
     public static final float OVERSCROLL_DP = 32f;
 
     /**
@@ -118,7 +118,7 @@ public final class RowSwipePolicy {
 
     /**
      * How long the row's remaining {@code remainingPx} takes to settle, on the focus scroll's
-     * {@code fullMs} over {@code fullPx} (one bay's travel): the same speed, never under a frame
+     * {@code fullMs} over {@code fullPx} (one window's travel): the same speed, never under a frame
      * (16 ms) nor over the full time.
      */
     public static long settleMs(float remainingPx, float fullPx, long fullMs) {
@@ -134,7 +134,7 @@ public final class RowSwipePolicy {
     public static final float FOLDED_MAX_DP = 48f;
 
     /**
-     * The row's offset while a folded row (the other bays hidden behind the one in front) follows
+     * The row's offset while a folded row (the other windows hidden behind the one in front) follows
      * a finger that has travelled {@code dx} px: {@link #FOLDED_RESISTANCE} of it, at most
      * {@code maxShiftPx} either way from {@code restScroll}. Never into hidden content.
      */
@@ -152,8 +152,8 @@ public final class RowSwipePolicy {
     }
 
     /**
-     * The least scroll the drag shows: the scroll of the nearest bay left of {@code restScroll}
-     * ({@code bayLefts}, the bays' left edges in strip coordinates, ascending, from the bay boxes
+     * The least scroll the drag shows: the scroll of the nearest window left of {@code restScroll}
+     * ({@code windowLefts}, the windows' left edges in strip coordinates, ascending, from the window boxes
      * settling uses, never a tile's own edge), clamped to {@code 0..maxScroll}; the rest itself when none.
      */
     public static float lowBound(float restScroll, @NonNull float[] windowLefts, float maxScroll) {
@@ -168,7 +168,7 @@ public final class RowSwipePolicy {
         return found ? Math.max(0f, Math.min(Math.max(0f, maxScroll), best)) : restScroll;
     }
 
-    /** The most scroll the drag shows: the nearest bay right of {@code restScroll}, as {@link #lowBound}. */
+    /** The most scroll the drag shows: the nearest window right of {@code restScroll}, as {@link #lowBound}. */
     public static float highBound(float restScroll, @NonNull float[] windowLefts, float maxScroll) {
         float best = restScroll;
         boolean found = false;

@@ -179,7 +179,7 @@ public class PaneButtonsTest {
 
     @Test
     public void titlebarButtonsFitOnPartiallyVisibleTile() throws Exception {
-        // The tile's bay is scrolled 300 px off the left edge: the slab still stands inside the window.
+        // The tile's window is scrolled 300 px off the left edge: the slab still stands inside the pane.
         layered(-300, 300);
         float density = activity.getResources().getDisplayMetrics().density;
         TitleBar.Box bar = new TitleBar.Box(0f, 0f, 500f, 24f * density);

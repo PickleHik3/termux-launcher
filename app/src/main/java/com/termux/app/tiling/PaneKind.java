@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-/** The four kinds of tiling-desktop window (ADR 0037): each is one tile of the same sort. */
+/** The four kinds of tiling-desktop pane (ADR 0037): each is one tile of the same sort. */
 public enum PaneKind {
     /** One shell; restored in its working directory. */
     SHELL("shell"),

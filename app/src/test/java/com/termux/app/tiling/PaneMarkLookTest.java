@@ -8,7 +8,7 @@ import com.termux.app.terminal.WindowStateMark;
 
 import org.junit.Test;
 
-/** Where and how a window's state badge (#488) stands: the board's sizes, the two marks apart. */
+/** Where and how a pane's state badge (#488) stands: the board's sizes, the two marks apart. */
 public class PaneMarkLookTest {
 
     private static final float EPS = 1e-3f;

@@ -117,7 +117,7 @@ public class EditModeControlsTest {
         assertPlaces(body(source, "buildPanesCard"), EditModeController.Card.WINDOWS);
     }
 
-    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Window tab's and the Keyboard card's new rows. */
+    /** Round 2 (terl-decisions 2026-11-28): the Text tab's, the Pane tab's and the Keyboard card's new rows. */
     @Test
     public void theRoundTwoRowsLiveOnTheirCards() {
         EditModeController.Card win = EditModeController.Card.WINDOWS;

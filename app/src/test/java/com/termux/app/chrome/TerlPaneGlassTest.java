@@ -31,9 +31,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A Terl window's glass (review P3-1, pong 11-28 "no frost under terminal windows"): the window
+ * A Terl pane's glass (review P3-1, pong 11-28 "no frost under terminal panes"): the pane
  * wears its glass even while the stored frame of its Windows Blur is still baking, and the frame
- * that lands reaches that same drawable. The old window glass answered null while the frame baked,
+ * that lands reaches that same drawable. The old pane glass answered null while the frame baked,
  * so a shell's frame wore nothing and nothing ever dressed it again.
  */
 @RunWith(RobolectricTestRunner.class)

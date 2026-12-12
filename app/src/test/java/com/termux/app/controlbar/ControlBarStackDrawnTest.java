@@ -153,7 +153,7 @@ public class ControlBarStackDrawnTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, W, H);
-        // As a window's pass ends: the bar rides once the whole pass has landed.
+        // As a pane's pass ends: the bar rides once the whole pass has landed.
         host.getViewTreeObserver().dispatchOnGlobalLayout();
     }
 

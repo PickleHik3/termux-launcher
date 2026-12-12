@@ -8,8 +8,8 @@ import com.termux.app.look.StoredTerlLookStore;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
- * One-time: an existing install keeps the windows' look it saw before desktop tiles shipped. Its
- * window Corners start at the Global Corners it wore (the windows used to follow them) and its
+ * One-time: an existing install keeps the panes' look it saw before desktop tiles shipped. Its
+ * pane Corners start at the Global Corners it wore (the panes used to follow them) and its
  * Gap at the Margin it had (8 when never stored), for each key it never stored. A new install stores nothing and
  * reads the tiles' defaults (4 dp corners, 4 dp gap). Carries its own marker; start-up calls it
  * with the freshness decided before any migration writes a bookkeeping key.

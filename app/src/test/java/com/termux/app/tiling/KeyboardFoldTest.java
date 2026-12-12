@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * When the keyboard opens (#487): Stay in place covers the other windows as {@link KeyboardRoom}
- * does; Fold into tabs gives the focused window the room and folds every other window into a tab
+ * When the keyboard opens (#487): Stay in place covers the other panes as {@link KeyboardRoom}
+ * does; Fold into tabs gives the focused pane the room and folds every other pane into a tab
  * in a row above the dock. Keyboard down, the layout shows as laid out: nothing is kept.
  */
 public class KeyboardFoldTest {
@@ -39,7 +39,7 @@ public class KeyboardFoldTest {
         return new ScrollingLayoutPolicy.Layout(new ArrayList<>(Arrays.asList(placements)), width);
     }
 
-    /** The board's Workspace: one window across the top, two side by side under it. */
+    /** The board's Workspace: one pane across the top, two side by side under it. */
     private static ScrollingLayoutPolicy.Layout three() {
         return layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, 196, H), at(3, 1, 1, 204, 504, W, H));
     }
@@ -101,7 +101,7 @@ public class KeyboardFoldTest {
 
     @Test
     public void tappingATabSwapsItInAndThePaneThatWasShownFoldsInItsPlace() {
-        // A tap focuses the tab's window: the fold is worked out again for the new focus.
+        // A tap focuses the tab's pane: the fold is worked out again for the new focus.
         KeyboardFold.Arranged swapped = fold(three(), 3);
         assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(swapped)));
         assertBounds(placed(swapped, 3), 0, 0, W, V);
@@ -133,7 +133,7 @@ public class KeyboardFoldTest {
             GAP, 1f);
         assertNotNull(arranged);
         assertBounds(placed(arranged, 2), W + GAP, 0, 2 * W + GAP, V);
-        // A window off the view folds too: every other window is a tab.
+        // A pane off the view folds too: every other pane is a tab.
         assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
     }
 

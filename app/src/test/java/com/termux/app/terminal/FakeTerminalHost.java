@@ -42,7 +42,7 @@ import java.util.Map;
  * exercised on its refusal path instead.
  */
 class FakeTerminalHost implements TerminalHost {
-    /** What the tiling desktop says of a shell's window ({@link #tilingWindowFloats}); null for none. */
+    /** What the tiling desktop says of a shell's pane ({@link #tilingPaneFloats}); null for none. */
     @androidx.annotation.Nullable Boolean tilingFloats;
 
     @androidx.annotation.Nullable @Override

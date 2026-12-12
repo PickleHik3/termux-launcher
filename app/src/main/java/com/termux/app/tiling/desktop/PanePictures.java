@@ -16,11 +16,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
 /**
- * Takes the window pictures (Terl spec B) into a {@link WindowPictureStore}: a window is queued
+ * Takes the pane pictures (Terl spec B) into a {@link PanePictureStore}: a pane is queued
  * when focus leaves it, or when the Switcher or Overview opens over it, and taken at the next rest
- * ({@link #REST_DELAY_MS} after the move, never while the desktop is moving), one window per frame.
+ * ({@link #REST_DELAY_MS} after the move, never while the desktop is moving), one pane per frame.
  * A terminal is drawn from its frame into a bitmap at the store's scale; a Linux window is read
- * back from its {@link TextureView} at that scale. A retaken window reuses its own bitmap when the
+ * back from its {@link TextureView} at that scale. A retaken pane reuses its own bitmap when the
  * size still fits, and the one {@link Canvas} is reused for every draw.
  */
 public final class PanePictures {
@@ -30,7 +30,7 @@ public final class PanePictures {
     /** The wait between two pictures: about a frame, so at most one is taken per frame. */
     static final long NEXT_MS = 16L;
 
-    /** The window's frame, as laid out on the desktop; null when it has none now. */
+    /** The pane's frame, as laid out on the desktop; null when it has none now. */
     public interface Frames {
         @Nullable View frameOf(long paneId);
     }
@@ -87,20 +87,20 @@ public final class PanePictures {
         mFront = front;
     }
 
-    /** Window {@code windowId}'s picture, or null. */
+    /** Pane {@code paneId}'s picture, or null. */
     @Nullable
     public Bitmap get(long paneId) {
         return mStore.get(paneId);
     }
 
-    /** Focus left window {@code windowId} of place {@code place}: it is taken at the next rest. */
+    /** Focus left pane {@code paneId} of place {@code place}: it is taken at the next rest. */
     public void left(long paneId, int place) {
         if (!queue(paneId, place)) return;
         post(REST_DELAY_MS);
     }
 
     /**
-     * Window {@code windowId} of place {@code place} goes off screen with the place change itself:
+     * Pane {@code paneId} of place {@code place} goes off screen with the place change itself:
      * taken now, while its frame is still laid out and its content still drawn. Waiting for a rest
      * finds the page parked and its frame empty, a blank card; if it cannot be taken now it is
      * queued as {@link #left} does.
@@ -111,7 +111,7 @@ public final class PanePictures {
         if (!take(paneId, place)) left(paneId, place);
     }
 
-    /** Window {@code windowId} of place {@code place} is on screen as the Switcher or Overview opens: taken next frame. */
+    /** Pane {@code paneId} of place {@code place} is on screen as the Switcher or Overview opens: taken next frame. */
     public void visible(long paneId, int place) {
         if (!queue(paneId, place)) return;
         post(0L);
@@ -132,7 +132,7 @@ public final class PanePictures {
         mHost.postDelayed(mDrain, Math.max(NEXT_MS, delayMs));
     }
 
-    /** Window {@code windowId} closed: its picture goes at once. */
+    /** Pane {@code paneId} closed: its picture goes at once. */
     public void drop(long paneId) {
         mStore.drop(paneId);
         mQueue.removeIf(q -> q[0] == paneId);

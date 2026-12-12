@@ -413,7 +413,7 @@ public class StackOverviewModelTest {
         StackOverviewModel opened = StackOverviewModel.of(stack);
         assertEquals(Place.workspace(3), opened.rows().get(3).place);
 
-        // Workspace 1's last window exits while Overview is up: 2 and 3 become 1 and 2.
+        // Workspace 1's last pane exits while Overview is up: 2 and 3 become 1 and 2.
         stack.close(first);
         StackOverviewModel now = StackOverviewModel.of(stack);
 
@@ -476,7 +476,7 @@ public class StackOverviewModelTest {
         org.junit.Assert.assertEquals(0, model.rows().get(1).homePages);
     }
 
-    /** Round 5: a Workspace's row carries its layout's picture, nothing lit, and its front window's kind. */
+    /** Round 5: a Workspace's row carries its layout's picture, nothing lit, and its front pane's kind. */
     @Test
     public void aWorkspacesRowCarriesItsLayoutsPictureAndItsFrontKind() {
         TilingStack stack = TilingStack.firstStart(1, "/home");
@@ -493,7 +493,7 @@ public class StackOverviewModelTest {
 
     @Test
     public void aWorkspacesCardDrawsItsWindowsInTheirRealShape() {
-        // ADR 0048: a T and a lone window in the next bay, as laid out and kept in the stack.
+        // ADR 0048: a T and a lone pane in the next window, as laid out and kept in the stack.
         TilingStack stack = TilingStack.empty(0);
         long a = stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
         long b = stack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);

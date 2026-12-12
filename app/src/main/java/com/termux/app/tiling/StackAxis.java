@@ -7,15 +7,15 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 /**
  * Where Terl's Workspaces stand against Home, the one owner of the axis the stack moves along.
- * One rule either way (the developer, 2026-12-12, spec windows-and-workspaces; {@link PlaceMap}):
- * a Workspace's windows go across and Workspaces go down, one under another. {@link #BELOW} (the
+ * One rule either way (the developer, 2026-12-12, spec panes-and-workspaces; {@link PlaceMap}):
+ * a Workspace's panes go across and Workspaces go down, one under another. {@link #BELOW} (the
  * default) puts Workspace 1 under Home, so the whole stack moves up and down. {@link #BESIDE} puts
  * Workspace 1 at the end of Home's line, right of its last page: the one step between Home and
  * Workspace 1 runs sideways, and every step between Workspaces runs down as Below.
  *
  * <p>Everything that depends on the axis asks here: where a place stands ({@link #offsetXPx},
  * {@link #offsetYPx}), how a throw moves the stack ({@link #placeVelocity}), what a focus direction does at a Workspace's edge ({@link #stepOf}, read by
- * {@link Bays#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
+ * {@link Windows#neighbour}), where Home goes as the stack leaves it, and whether the wallpaper
  * drifts down ({@link #wallpaperDriftsDown}). Pure: no Android views.
  */
 public enum StackAxis {
@@ -86,7 +86,7 @@ public enum StackAxis {
 
     /**
      * The step through the stack (-1 previous, 1 next, 0 none) a focus {@code direction}
-     * ({@link Bays#LEFT} to {@link Bays#DOWN}) takes past the edge of the place at {@code level}:
+     * ({@link Windows#LEFT} to {@link Windows#DOWN}) takes past the edge of the place at {@code level}:
      * up and down between Workspaces (and Below, Home); Beside, left from Workspace 1 to Home and
      * right from Home to Workspace 1.
      */

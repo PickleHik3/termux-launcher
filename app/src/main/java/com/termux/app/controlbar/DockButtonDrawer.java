@@ -347,7 +347,7 @@ final class DockButtonDrawer {
     /**
      * The button rows' buttons as placed ({@link #drawPills} drew their pills): each button in {@code cells} in the
      * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
-     * a window and no window would take it ({@code keyTarget} false); the button at {@code pressed}
+     * a pane and no pane would take it ({@code keyTarget} false); the button at {@code pressed}
      * (-1 for none) under the finger; Go to Display dims while {@code displayOpen} is false. App buttons draw the icon {@code appArt} holds, or their
      * label when it did not fit its budget.
      */

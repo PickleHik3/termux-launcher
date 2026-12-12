@@ -1820,7 +1820,7 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
         record.put("window", window == null ? JSONObject.NULL : window.id);
-        // A Terl window is a hosted float to the controller: the tiling desktop says what it is (round 3).
+        // A Terl pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
         Boolean tiling = host.tilingPaneFloats(session);
         record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
         int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
@@ -1979,7 +1979,7 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    // ---- Terl's windows on the window routes (terl-integration-1) ----
+    // ---- Terl's panes on the window routes (terl-integration-1) ----
 
     /** {@code pane.list} (and {@code window list}) under Terl: the stack's windows, each with its shell. */
     @NonNull
@@ -1998,7 +1998,7 @@ public final class TerminalActionDispatcher {
             .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
     }
 
-    /** Window {@code index} of {@code all} as the window routes report one under Terl. */
+    /** Pane {@code index} of {@code all} as the window routes report one under Terl. */
     @NonNull
     private static JSONObject terlPaneRecord(@NonNull TerminalHost host, @NonNull List<TerlPanes.Pane> all,
                                                int index) throws JSONException {

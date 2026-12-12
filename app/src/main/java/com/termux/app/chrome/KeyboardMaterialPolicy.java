@@ -18,7 +18,7 @@ import com.termux.app.place.PlaceLayout.KeyboardForm;
  * and the parting shows that material.
  *
  * <p>The floating card is the other exception: it is glass on every place, like the docked
- * keyboard, so under Terl the card over the windows wears the glass the docked keyboard wears
+ * keyboard, so under Terl the card over the panes wears the glass the docked keyboard wears
  * (the host paints it on the card's frame, handle row included, anchored at the card's place).
  *
  * <p>Home is the exception to the overlay rule. Its keyboard lies over the page too, but what it

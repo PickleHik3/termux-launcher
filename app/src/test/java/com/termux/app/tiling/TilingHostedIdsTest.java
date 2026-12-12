@@ -9,7 +9,7 @@ import com.termux.app.terminal.TerminalPaneController;
 
 import org.junit.Test;
 
-/** The seam between the stack's long window ids and the pane controller's int hosted ids (#418). */
+/** The seam between the stack's long pane ids and the pane controller's int hosted ids (#418). */
 public class TilingHostedIdsTest {
 
     @Test

@@ -20,16 +20,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Holds and draws the folded windows' tabs (#487) in the bar's row ({@link FoldTabs}): each a
- * capsule in the bar's capsule glass, so the tabs wear the bar's glass, with its window's kind
- * glyph, its "number · name" label and, after it, the window's state badge (#488). Labels are cut
+ * Holds and draws the folded panes' tabs (#487) in the bar's row ({@link FoldTabs}): each a
+ * capsule in the bar's capsule glass, so the tabs wear the bar's glass, with its pane's kind
+ * glyph, its "number · name" label and, after it, the pane's state badge (#488). Labels are cut
  * when the tabs are placed; nothing is allocated per frame.
  */
 final class FoldTabDrawer {
     @NonNull private final BarDrawKit mKit;
     @NonNull private final android.view.View mHost;
     @NonNull private final AttentionGlassPainter mGlass = new AttentionGlassPainter();
-    /** Each window's last seen state, and when its attention arrival began (uptime ms; 0 for none). */
+    /** Each pane's last seen state, and when its attention arrival began (uptime ms; 0 for none). */
     @NonNull private final Map<Long, WindowStateMark> mSeen = new HashMap<>();
     @NonNull private final Map<Long, Long> mArrivedAt = new HashMap<>();
     private long mArrivalMs = AttentionGlass.DURATION_MS;
@@ -138,9 +138,9 @@ final class FoldTabDrawer {
     }
 
     /**
-     * Starts an arrival for each tab whose window just began needing attention, after being seen
+     * Starts an arrival for each tab whose pane just began needing attention, after being seen
      * in another state (a tab first shown already marked rests without one), when motion is
-     * allowed; forgets windows no longer here.
+     * allowed; forgets panes no longer here.
      */
     private void noteStates(@NonNull List<ControlBarFront.FoldTab> tabs) {
         mSeen.keySet().retainAll(idsOf(tabs));
@@ -253,7 +253,7 @@ final class FoldTabDrawer {
             (int) Math.ceil(cell.right + grow), (int) Math.ceil(cell.bottom + grow));
     }
 
-    /** What tab {@code index} is spoken as: its label whole, and its window's state. */
+    /** What tab {@code index} is spoken as: its label whole, and its pane's state. */
     @NonNull
     String spoken(@NonNull android.content.Context context, int index) {
         ControlBarFront.FoldTab tab = mTabs.get(index);

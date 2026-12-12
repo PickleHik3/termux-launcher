@@ -71,7 +71,7 @@ public class ControlBarAzRowTest {
         assertEquals("the layout hears the bar grow", 1, relayouts);
     }
 
-    /** Measures and lays the bar out as the window would, so the grid places its cells. */
+    /** Measures and lays the bar out as the pane would, so the grid places its cells. */
     private void lay() {
         ControlBarView view = (ControlBarView) bar.view();
         int height = Math.max(0, view.morphBoundsPx());

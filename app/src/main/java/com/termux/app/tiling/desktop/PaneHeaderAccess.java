@@ -15,10 +15,10 @@ import com.termux.app.tiling.PaneKind;
 import java.util.List;
 
 /**
- * A window header's parts for a screen reader (spec section 07): the header is drawn, so each tab,
+ * A pane header's parts for a screen reader (spec section 07): the header is drawn, so each tab,
  * the grip and each button is a virtual view. A tab reads as "Terminal 2 of 3, ~/src", selected or
  * not, with its full folder; it is clicked to show it, and offers Move tab left, Move tab right
- * and Move to its own window, so grouping needs no drag.
+ * and Move to its own pane, so grouping needs no drag.
  */
 final class PaneHeaderAccess extends ExploreByTouchHelper {
 
@@ -32,7 +32,7 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
     private static final int ACTION_LEFT = R.id.tiling_header_action_move_left;
     private static final int ACTION_RIGHT = R.id.tiling_header_action_move_right;
     private static final int ACTION_DETACH = R.id.tiling_header_action_detach;
-    /** The window's moves ({@link WindowMove}), one action id each from here, clear of the framework's ids. */
+    /** The pane's moves ({@link PaneMove}), one action id each from here, clear of the framework's ids. */
     static final int ACTION_MOVE_BASE = 0x01000400;
     static final int ACTION_MOVE_MAX = 64;
 
@@ -146,8 +146,8 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
     }
 
     /**
-     * The window's moves a gesture makes (drag the pill, a gap handle, a Float), each an action of
-     * its own, offered only where it acts ({@link TilingDesktop#windowMoves}).
+     * The pane's moves a gesture makes (drag the pill, a gap handle, a Float), each an action of
+     * its own, offered only where it acts ({@link TilingDesktop#paneMoves}).
      */
     private void addMoves(@NonNull AccessibilityNodeInfoCompat node, @NonNull TilingTabStrip header, long pane) {
         List<PaneMove> moves = header.listener().paneMoves(pane);
@@ -157,7 +157,7 @@ final class PaneHeaderAccess extends ExploreByTouchHelper {
         }
     }
 
-    /** Runs move {@code index} of the window's list as offered, and says what it did. */
+    /** Runs move {@code index} of the pane's list as offered, and says what it did. */
     @SuppressWarnings("deprecation")
     private boolean runMove(@NonNull TilingTabStrip header, long pane, int index) {
         List<PaneMove> moves = header.listener().paneMoves(pane);

@@ -151,7 +151,7 @@ public final class TerminalSurfacePolicy {
     }
 
     /**
-     * The ink a Terl window's default text takes (round 5): under Terl ({@code terl}) with the app
+     * The ink a Terl pane's default text takes (round 5): under Terl ({@code terl}) with the app
      * in its dark theme ({@code nightTheme}) the windows are dark glass with pale text, as the
      * prototype's are, whatever the wallpaper's brightness voted ({@code decided}). The vote made
      * a bright wallpaper give light windows with dark text in the dark theme. Off Terl, and in the

@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Navigation mode's one finger (#433): a pan, a tap or a long press that picks a window up. */
+/** Navigation mode's one finger (#433): a pan, a tap or a long press that picks a pane up. */
 public class NavigationGestureTest {
 
     private static final float SLOP = 10f;

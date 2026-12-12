@@ -32,7 +32,7 @@ public final class TrackpadMode {
 
     /**
      * Whether a layer is up over the desktop: a registered overlay is open, or the sheets layer
-     * holds a visible view (a window menu, quick reply, the Switcher: none is an overlay).
+     * holds a visible view (a pane menu, quick reply, the Switcher: none is an overlay).
      */
     public static boolean sheetUp(boolean overlayOpen, int visibleSheetChildren) {
         return overlayOpen || visibleSheetChildren > 0;

@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 /**
  * The three Dock layouts (ADR 0051): Home, Terminal, and Linux apps (the Display and full desktops
- * included). The Dock shows the layout of the window in front; {@link #id()} names it in stored
+ * included). The Dock shows the layout of the pane in front; {@link #id()} names it in stored
  * text ({@code bar.<id>.row.1}).
  */
 public enum DockLayoutKind {
@@ -36,7 +36,7 @@ public enum DockLayoutKind {
     /**
      * The layout for what is in front: the Home page always gives Home (a floating terminal on it
      * included); otherwise a Linux app, the Display or a desktop gives Linux apps, and a terminal or
-     * an Assistant window gives Terminal. Linux apps' own arrangement may be linked to Terminal's:
+     * an Assistant pane gives Terminal. Linux apps' own arrangement may be linked to Terminal's:
      * ask {@link DockLayouts#of(DockLayoutKind)} for the arrangement itself.
      */
     @NonNull

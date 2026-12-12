@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The surfaces of Terl's look model. Only the control bar, the keyboard and windows may hold an
+ * The surfaces of Terl's look model. Only the control bar, the keyboard and panes may hold an
  * own value; the sheets (search, drawer, Workspace list, Overview, menus, notices) and the Home
  * widgets always wear the Look.
  */

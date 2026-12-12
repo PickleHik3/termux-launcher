@@ -108,7 +108,7 @@ public class DockGridTest {
     @Test
     public void whenTheGlyphsAloneDoNotFitTheyShareTheRailAndNothingGives() {
         // The Terminal only row: the place chip (one glyph across two cells), marks that give, New
-        // window and the pill, in 150 px: the 200 px of glyph room is scaled to fit, the marks get none.
+        // pane and the pill, in 150 px: the 200 px of glyph room is scaled to fit, the marks get none.
         float[] min = {20f, 20f, 0f, 0f, 0f, 0f, 40f, 40f, 40f, 40f};
         DockGrid grid = DockGrid.squeezed(0f, 150f, 0f, min);
         assertEquals(30f, grid.span(0, 2).length(), 0.001f);

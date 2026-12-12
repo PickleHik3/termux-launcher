@@ -178,7 +178,7 @@ public class PagesSheetTest {
         long other = host.stack.openIn(Place.workspace(2), PaneSpec.shell("/b"), false);
         PagesSheet.Removal removal = sheet.removalOf(workspace(1));
         assertNotNull(removal);
-        // While the question stands, the window that first stood for Workspace 1 goes to Workspace 2.
+        // While the question stands, the pane that first stood for Workspace 1 goes to Workspace 2.
         assertTrue(host.stack.movePane(first, Place.workspace(2)));
 
         removal.confirm();

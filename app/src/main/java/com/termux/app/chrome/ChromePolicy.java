@@ -264,7 +264,7 @@ public final class ChromePolicy {
     }
 
     /**
-     * Whether a trim level reaches the window pictures (Terl spec B): real pressure, RUNNING_LOW
+     * Whether a trim level reaches the pane pictures (Terl spec B): real pressure, RUNNING_LOW
      * and above, but not UI_HIDDEN, which arrives on every ordinary departure from the home
      * screen, with the pictures still wanted on the way back.
      */

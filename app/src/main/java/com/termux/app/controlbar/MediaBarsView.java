@@ -97,7 +97,7 @@ final class MediaBarsView extends View {
         sync();
     }
 
-    /** Captures exactly while live, attached and shown in a visible window. */
+    /** Captures exactly while live, attached and shown in a visible pane. */
     private void sync() {
         boolean want = MediaBars.captures(mLive, isAttachedToWindow(), getWindowVisibility() == VISIBLE,
             isShown());

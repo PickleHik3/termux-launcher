@@ -50,7 +50,7 @@ public class OverviewDropPolicyTest {
         assertEquals(OverviewDropPolicy.NONE, OverviewDropPolicy.landing(WALL, 1, 2));
         assertEquals(OverviewDropPolicy.NONE, OverviewDropPolicy.landing(WALL, 6, 6));
         assertEquals(OverviewDropPolicy.NONE, OverviewDropPolicy.landing(WALL, 6, 7));
-        // Snapped to the end beside itself: Home 2 dropped inside the windows next to it.
+        // Snapped to the end beside itself: Home 2 dropped inside the panes next to it.
         assertEquals(OverviewDropPolicy.NONE, OverviewDropPolicy.landing(WALL, 1, 3));
     }
 

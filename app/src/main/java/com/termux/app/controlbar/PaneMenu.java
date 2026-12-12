@@ -15,23 +15,23 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The window card a window's pill or its held mark opens (#496), pure. Under the window's name
- * (with Rename and Close beside it) it holds three zones: the four states the window can take, of
+ * The pane card a pane's pill or its held mark opens (#496), pure. Under the pane's name
+ * (with Rename and Close beside it) it holds three zones: the four states the pane can take, of
  * which exactly one is lit (Tiled, Maximised, Floating, Full screen); four actions (Split beside,
  * Split below, Minimise, Pin to all); and Send to, a chip per Workspace plus New, the one the
- * window is in dimmed. A Linux app that takes a scale of its own keeps Scale as a fifth action.
+ * pane is in dimmed. A Linux app that takes a scale of its own keeps Scale as a fifth action.
  *
  * <p>Sizing a tile (a third, a half, two thirds) is left to the gaps' handles and the width keys;
  * tabbing and stacking to the pill's drag. Nothing here opens a list.
  */
 public final class PaneMenu {
 
-    /** What the window is: the state tiles, in the card's order. */
+    /** What the pane is: the state tiles, in the card's order. */
     public enum State { TILED, MAXIMISED, FLOATING, FULL_SCREEN }
 
-    /** What a part of the card does to the window it was opened for. */
+    /** What a part of the card does to the pane it was opened for. */
     public enum Action {
-        /** A state tile: the window takes {@link Row#state} ({@link Subject#stepsTo}). */
+        /** A state tile: the pane takes {@link Row#state} ({@link Subject#stepsTo}). */
         STATE,
         // The steps a state tile is made of.
         FLOAT, TILE, MAXIMISE, UNMAXIMISE, FULL_SCREEN, LEAVE_FULL_SCREEN,
@@ -46,9 +46,9 @@ public final class PaneMenu {
         PIN, UNPIN,
         /** A Linux app's own scale. */
         SCALE,
-        /** Names the window: its tab, its card and its miniature say it. */
+        /** Names the pane: its tab, its card and its miniature say it. */
         RENAME,
-        /** A Send to chip: the window moves to {@link Row#place}. */
+        /** A Send to chip: the pane moves to {@link Row#place}. */
         MOVE,
         CLOSE
     }
@@ -64,9 +64,9 @@ public final class PaneMenu {
         @Nullable public final String name;
         /** On a chip: the waiting Workspace, a new one at the end. */
         public final boolean newWorkspace;
-        /** On a chip: the place the window is in, dimmed. */
+        /** On a chip: the place the pane is in, dimmed. */
         public final boolean here;
-        /** Lit with the accent: the window's state tile, or Pin to all while it is pinned. */
+        /** Lit with the accent: the pane's state tile, or Pin to all while it is pinned. */
         public final boolean lit;
         /** Whether a tap does anything; a part that cannot act is drawn quiet and takes no tap. */
         public final boolean enabled;
@@ -147,17 +147,17 @@ public final class PaneMenu {
         }
     }
 
-    /** The window a card is for and every part it holds, read once when it opens. */
+    /** The pane a card is for and every part it holds, read once when it opens. */
     public static final class Subject {
         public final long pane;
         @NonNull public final PaneKind kind;
-        /** The window's state: the one lit tile. */
+        /** The pane's state: the one lit tile. */
         @NonNull public final State state;
         /** The four state tiles, in {@link State} order, exactly one lit. */
         @NonNull public final List<Row> states;
         /** Split beside, Split below, Minimise (Restore), Pin to all; Scale after them for a Linux app. */
         @NonNull public final List<Row> actions;
-        /** Send to: a chip per Workspace (the window's own dimmed), Home while it is elsewhere, New. */
+        /** Send to: a chip per Workspace (the pane's own dimmed), Home while it is elsewhere, New. */
         @NonNull public final List<Row> sendTo;
         private final boolean mMinimised;
         private final boolean mFloating;
@@ -185,7 +185,7 @@ public final class PaneMenu {
                 && states.equals(other.states) && actions.equals(other.actions) && sendTo.equals(other.sendTo);
         }
 
-        /** The steps that take the window from where it stands to {@code target}, in order. */
+        /** The steps that take the pane from where it stands to {@code target}, in order. */
         @NonNull
         public List<Action> stepsTo(@NonNull State target) {
             return PaneMenu.stepsTo(target, mMinimised, mFloating, mMaximised, mFullScreen);
@@ -193,7 +193,7 @@ public final class PaneMenu {
 
         /**
          * Every part that acts, in the card's order: what a screen reader offers. Rename, the
-         * states the window is not in, the actions, the chips it can go to, Close.
+         * states the pane is not in, the actions, the chips it can go to, Close.
          */
         @NonNull
         public List<Row> flat() {
@@ -209,7 +209,7 @@ public final class PaneMenu {
 
     private PaneMenu() {}
 
-    /** The tile lit for a window: full screen over floating over maximised; else it is tiled. */
+    /** The tile lit for a pane: full screen over floating over maximised; else it is tiled. */
     @NonNull
     static State stateOf(boolean floating, boolean maximised, boolean fullScreen) {
         if (fullScreen) return State.FULL_SCREEN;
@@ -219,7 +219,7 @@ public final class PaneMenu {
     }
 
     /**
-     * The steps from a window standing so to {@code target}: a minimised one is shown first, full
+     * The steps from a pane standing so to {@code target}: a minimised one is shown first, full
      * screen is left before any other state, a Float tiles before it maximises (floating drops
      * Maximised by itself). None when it is there already.
      */
@@ -251,8 +251,8 @@ public final class PaneMenu {
     }
 
     /**
-     * The card of window {@code windowId} in {@code stack}; {@code scales} whether its content takes
-     * a scale of its own. Null when the stack has no such window.
+     * The card of pane {@code paneId} in {@code stack}; {@code scales} whether its content takes
+     * a scale of its own. Null when the stack has no such pane.
      */
     @Nullable
     public static Subject subjectOf(@NonNull TilingStack stack, long paneId, boolean scales) {
@@ -266,11 +266,11 @@ public final class PaneMenu {
         boolean maximised = pane.isMaximised();
         boolean fullScreen = pane.isFullScreen();
         State state = stateOf(floating, maximised, fullScreen);
-        // The Display place's window fills it (ADR 0055): it is neither split, floated, put away nor
+        // The Display place's pane fills it (ADR 0055): it is neither split, floated, put away nor
         // maximised; full screen still is.
         boolean inPlace = workspace != null && workspace.isDisplayPlace();
 
-        // A Home page's windows are all Floats: the other states need a Workspace.
+        // A Home page's panes are all Floats: the other states need a Workspace.
         List<Row> states = new ArrayList<>();
         for (State each : State.values())
             states.add(Row.state(each, each == state, inPlace ? each == State.TILED || each == State.FULL_SCREEN
@@ -292,9 +292,9 @@ public final class PaneMenu {
     }
 
     /**
-     * Send to: every Workspace with windows (the window's own one {@link Row#here}), Home's page in
-     * front when there is Home and the window is not on it, and New, the waiting Workspace (which
-     * does nothing for a window alone in its Workspace, and is dimmed for it).
+     * Send to: every Workspace with panes (the pane's own one {@link Row#here}), Home's page in
+     * front when there is Home and the pane is not on it, and New, the waiting Workspace (which
+     * does nothing for a pane alone in its Workspace, and is dimmed for it).
      */
     @NonNull
     private static List<Row> sendTo(@NonNull TilingStack stack, @NonNull Place place, @Nullable TilingWorkspace own) {
@@ -302,14 +302,14 @@ public final class PaneMenu {
         int count = stack.workspaceCount();
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = stack.workspace(number);
-            // Only the place's own window goes to the Display place (ADR 0055).
+            // Only the place's own pane goes to the Display place (ADR 0055).
             if (workspace == null || number == count && workspace.isEmpty() || workspace.isDisplayPlace()) continue;
             chips.add(Row.move(Place.workspace(number), workspace.name(), false, workspace == own, true,
                 stack.shownNumber(number)));
         }
         if (stack.homePageCount() > 0 && !place.isHome())
             chips.add(Row.move(Place.home(stack.homePage()), null, false, false, true));
-        // New does nothing for a window alone in its Workspace; the Display place's window it takes out.
+        // New does nothing for a pane alone in its Workspace; the Display place's pane it takes out.
         boolean alone = own != null && own.panes().size() <= 1 && !own.isDisplayPlace();
         chips.add(Row.move(Place.workspace(Math.max(1, count)), null, true, false, !alone,
             stack.shownNumber(Math.max(1, count))));

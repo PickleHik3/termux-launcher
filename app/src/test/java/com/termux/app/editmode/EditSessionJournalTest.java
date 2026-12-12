@@ -197,7 +197,7 @@ public class EditSessionJournalTest {
         assertNotNull(rebuilt);
         rebuilt.attachJournal(rebuiltJournal);
 
-        // The Dock's in-memory step is gone with the window; the looks' two stay, in order.
+        // The Dock's in-memory step is gone with the pane; the looks' two stay, in order.
         assertEquals(2, rebuiltJournal.size());
         assertTrue(rebuiltJournal.undo());
         assertFalse(store.holdsOwn(KEYBOARD, BLUR));

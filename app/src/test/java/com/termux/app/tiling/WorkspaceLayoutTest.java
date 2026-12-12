@@ -105,7 +105,7 @@ public class WorkspaceLayoutTest {
         for (int i = 0; i < tabbed.layout.placements.size(); i++) {
             ScrollingLayoutPolicy.Placement p = tabbed.layout.placements.get(i);
             ScrollingLayoutPolicy.Placement before = layout.placements.get(i);
-            // One shape: the window keeps its place, and the strip is the top of its frame.
+            // One shape: the pane keeps its place, and the strip is the top of its frame.
             assertEquals(before.top, p.top, 0.01f);
             assertEquals(before.bottom, p.bottom, 0.01f);
             if (p.paneId != shown) continue;

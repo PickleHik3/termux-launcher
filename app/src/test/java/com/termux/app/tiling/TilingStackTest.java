@@ -129,7 +129,7 @@ public class TilingStackTest {
         assertEquals(b, stack.focusedPaneId());
     }
 
-    // ---- windows ---------------------------------------------------------------------------------
+    // ---- panes ---------------------------------------------------------------------------------
 
     @Test
     public void eachPaneHasAKindAndOneOwningPlace() {
@@ -389,7 +389,7 @@ public class TilingStackTest {
 
     @Test
     public void aTabMovedWithinItsGroupLandsAtItsSlotAndTheShownTabStays() {
-        // The window header's reorder (spec section 05): join before or after a tab of the same
+        // The pane header's reorder (spec section 05): join before or after a tab of the same
         // group, then the shown tab takes the focus back.
         TilingStack stack = TilingStack.empty(1);
         stack.goTo(Place.workspace(1));
@@ -951,7 +951,7 @@ public class TilingStackTest {
         assertEquals(id, stack.focusedPaneId());
     }
 
-    // ---- the front window's kind (#419) ----------------------------------------------------------
+    // ---- the front pane's kind (#419) ----------------------------------------------------------
 
     @Test
     public void theFrontKindIsTheFocusedPanesOfThePlaceInFront() {
@@ -1304,7 +1304,7 @@ public class TilingStackTest {
         }
     }
 
-    // ---- the leader's window moves (#439) -------------------------------------------------------
+    // ---- the leader's pane moves (#439) -------------------------------------------------------
 
     @Test
     public void reorderSwapsATileWithItsNeighbourInTheRow() {
@@ -1367,7 +1367,7 @@ public class TilingStackTest {
 
     @Test
     public void aPaneStackedAboveAnotherStandsOverItInItsColumn() {
-        // #433: a carried window dropped on another's top half.
+        // #433: a carried pane dropped on another's top half.
         TilingStack stack = TilingStack.empty(1);
         long a = stack.openIn(Place.workspace(1), SHELL, false);
         long b = stack.openIn(Place.workspace(1), SHELL, false);
@@ -1405,7 +1405,7 @@ public class TilingStackTest {
 
     @Test
     public void moveSidewaysOnAStackedPaneJoinsTheColumnBesideItWhenThatHasRoom() {
-        // Decision 7: at its column's edge a stacked window joins the neighbour's column.
+        // Decision 7: at its column's edge a stacked pane joins the neighbour's column.
         TilingStack stack = TilingStack.empty(0);
         long one = stack.open(SHELL);
         long two = stack.open(SHELL);
@@ -1588,7 +1588,7 @@ public class TilingStackTest {
         assertTrue(uidA != uidB);
         assertEquals(1, stack.numberOfUid(uidA));
 
-        // A's first window goes to B: A is still A, now by its second.
+        // A's first pane goes to B: A is still A, now by its second.
         assertTrue(stack.movePane(a1, Place.workspace(2)));
         assertEquals(1, stack.numberOfUid(uidA));
         assertEquals(Place.workspace(1), stack.placeOf(a2));

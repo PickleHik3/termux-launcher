@@ -232,7 +232,7 @@ public final class KeyboardHandleTouch {
         ev.offsetLocation(-dx, -dy);
     }
 
-    /** Lets the velocity tracker go: the view left the window. */
+    /** Lets the velocity tracker go: the view left the pane. */
     public void release() {
         cancelLongPress();
         if (mVelocity != null) {

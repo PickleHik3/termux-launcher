@@ -59,7 +59,7 @@ public final class DockButton {
     }
 
     /**
-     * Whether the button acts on the window in front, so it is dimmed in its place when no terminal
+     * Whether the button acts on the pane in front, so it is dimmed in its place when no terminal
      * is in front: a key, a modifier, text or the Text field.
      */
     public boolean needsTerminal() {

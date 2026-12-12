@@ -513,7 +513,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /**
      * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
      * not); null when no tiling window shows it. Every Terl window is a hosted float to the pane
-     * controller, so its own float mark says nothing of the window's.
+     * controller, so its own float mark says nothing of the pane's.
      */
     @Nullable
     default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }

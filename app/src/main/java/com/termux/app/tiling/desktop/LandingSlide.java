@@ -15,12 +15,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A carried window let go on a landing place (spec landing-frame "Letting go"): on the page it
+ * A carried pane let go on a landing place (spec landing-frame "Letting go"): on the page it
  * lands on, its frame opens out of the pill at the finger into the landing frame and the other
- * windows slide to their new frames; on the page it left, the windows that close its old slot
+ * panes slide to their new frames; on the page it left, the panes that close its old slot
  * slide there. Each frame keeps its laid-out bounds for the slide and is shown moved and cut (or
- * grown) by its drag box ({@link TilingDesktopView.WindowFrame#setDragBox}), so no content is laid
- * out or scaled and a growing window shows its own ground; the new layout is applied once, at the
+ * grown) by its drag box ({@link TilingDesktopView.PaneFrame#setDragBox}), so no content is laid
+ * out or scaled and a growing pane shows its own ground; the new layout is applied once, at the
  * end, and what waits on the layout (the terminals' sizes) runs after every slide has ended.
  *
  * <p>Armed before the drop renders ({@link #take} records each frame the renders place on the
@@ -35,7 +35,7 @@ final class LandingSlide {
 
     /** What the slide needs of the view. */
     interface Host {
-        /** The slide ended: the bays it held back are on. */
+        /** The slide ended: the windows it held back are on. */
         void slideEnded(@NonNull LandingSlide slide);
     }
 
@@ -50,12 +50,12 @@ final class LandingSlide {
     /** Per frame: from and to (left, top, width, height) and where it is laid out (left, top). */
     @NonNull private final List<float[]> mRects = new ArrayList<>();
 
-    /** The bays the page was given while the slide ran; applied when it ends. */
+    /** The windows the page was given while the slide ran; applied when it ends. */
     @Nullable private List<Windows.Box> mBoxes;
     @Nullable private Map<Long, Integer> mWindowOf;
     @Nullable private List<Windows.Edge> mEdges;
     @Nullable private ValueAnimator mAnimator;
-    /** The carried window's frame among {@link #mFrames}, once a render placed it. */
+    /** The carried pane's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
     /** The backstop's callback, kept so a normal end can take it off the page. */
     @NonNull private final Runnable mBackstop = this::finish;
@@ -83,9 +83,9 @@ final class LandingSlide {
     }
 
     /**
-     * The render places {@code frame} (window {@code id}) at {@code target}; {@code created} when the
+     * The render places {@code frame} (pane {@code id}) at {@code target}; {@code created} when the
      * frame is new, which stands at its place at once. A frame that keeps its place, or a new one
-     * that is not the carried window, is placed as usual.
+     * that is not the carried pane, is placed as usual.
      */
     void take(@NonNull TilingDesktopView.PaneFrame frame, long id, @NonNull ScrollingLayoutPolicy.Placement target,
               boolean created) {
@@ -110,7 +110,7 @@ final class LandingSlide {
         }
         android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) lp;
         float[] r = new float[10];
-        // The carried window starts where it is laid out until start() gives it the pill.
+        // The carried pane starts where it is laid out until start() gives it the pill.
         r[0] = params.leftMargin;
         r[1] = params.topMargin;
         r[2] = params.width;
@@ -155,7 +155,7 @@ final class LandingSlide {
         else frame.clearDragBox();
     }
 
-    /** The page's bays as the render set them; held back so a frame on its way is not cut by its new bay. */
+    /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
     void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf, @NonNull List<Windows.Edge> edges) {
         mBoxes = boxes;
         mWindowOf = windowOf;
@@ -163,7 +163,7 @@ final class LandingSlide {
     }
 
     /**
-     * The renders are done: the frames slide, the carried window's from {@code pill} (strip
+     * The renders are done: the frames slide, the carried pane's from {@code pill} (strip
      * coordinates, left, top, right, bottom; null keeps where it was laid out), and the layout is
      * applied at the end.
      */
@@ -205,7 +205,7 @@ final class LandingSlide {
         page.postDelayed(mBackstop, BACKSTOP_MS);
     }
 
-    /** Ends the slide where it is going: every frame laid out at its new place, the bays and handles back. */
+    /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */
     void finish() {
         if (mEnded) return;
         mEnded = true;
@@ -231,7 +231,7 @@ final class LandingSlide {
         mHost.slideEnded(this);
     }
 
-    /** The carried window's frame on its way, strip coordinates (left, top, right, bottom), into {@code out}; for tests. */
+    /** The carried pane's frame on its way, strip coordinates (left, top, right, bottom), into {@code out}; for tests. */
     boolean carriedBox(@NonNull float[] out, float t) {
         for (int i = 0; i < mFrames.size(); i++) {
             if (mFrames.get(i) != mCarriedFrame) continue;

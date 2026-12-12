@@ -8,14 +8,14 @@ import androidx.annotation.StringRes;
 import com.termux.R;
 
 /**
- * A move a window gesture makes, offered to a screen reader or Switch Access as an action of its
+ * A move a pane gesture makes, offered to a screen reader or Switch Access as an action of its
  * own (grill 12-02: every gesture can also be done without one). The desktop offers a move only
- * where it would change something ({@link TilingDesktop#windowMoves}) and runs it through the call
- * the gesture ends in ({@link TilingDesktop#runWindowMove}); the view speaks {@link #done} after.
+ * where it would change something ({@link TilingDesktop#paneMoves}) and runs it through the call
+ * the gesture ends in ({@link TilingDesktop#runPaneMove}); the view speaks {@link #done} after.
  */
 public final class PaneMove {
 
-    /** What the move does. A Float's moves and sizes step its box; a tile's go through the bays. */
+    /** What the move does. A Float's moves and sizes step its box; a tile's go through the windows. */
     public enum Kind {
         /** A tile: one slot along the tile order, as a mark dragged onto its neighbour. A Float: its box steps that way. */
         MOVE_LEFT, MOVE_RIGHT,
@@ -25,9 +25,9 @@ public final class PaneMove {
         SWAP_LEFT, SWAP_RIGHT, SWAP_UP, SWAP_DOWN,
         /** A step of the edge a gap handle drags, or of a Float's corner. */
         WIDER, NARROWER, TALLER, SHORTER,
-        /** The window floats above the tiles, or goes back among them. */
+        /** The pane floats above the tiles, or goes back among them. */
         FLOAT, TILE,
-        /** The window goes to Workspace {@link #workspace}. */
+        /** The pane goes to Workspace {@link #workspace}. */
         TO_WORKSPACE
     }
 

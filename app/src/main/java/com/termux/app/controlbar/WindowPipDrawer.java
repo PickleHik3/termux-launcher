@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * Draws a Workspace's window marks in the control bar on the Workspaces capsule's lit plate
- * ({@link WorkspaceCapsule}): a round pip per window (the code's bay) shown, from the rows' {@code pipFirst}.
+ * ({@link WorkspaceCapsule}): a round pip per window shown, from the rows' {@code pipFirst}.
  * On one line with room a window is a tab: its pip, then its name or number; on a taller item a
  * card, its miniature over those words ({@link WindowPips#form}).
  * A pip draws its window's split small ({@link ControlBarRows.Mark#picture}) with the pane in front

@@ -7,14 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Where windows stand while the keyboard is up (spec "The tiling wall", The keyboard; ADR 0048
- * §6): they keep their places and only resize. The focused window takes the room above the
- * keyboard; a window above it becomes a strip along the top, one below a strip along the bottom
+ * Where panes stand while the keyboard is up (spec "The tiling wall", The keyboard; ADR 0048
+ * §6): they keep their places and only resize. The focused pane takes the room above the
+ * keyboard; a pane above it becomes a strip along the top, one below a strip along the bottom
  * just above the keyboard, and one beside it a sliver on its own side, level with it. Only the
- * focused window changes its real size: the others are moved and clipped, covered rather than
+ * focused pane changes its real size: the others are moved and clipped, covered rather than
  * resized, so nothing in them redraws. Pure; the desktop applies the answer to its frames.
  *
- * <p>Coordinates are the page's: windows as the layout placed them for the room with the keyboard
+ * <p>Coordinates are the page's: panes as the layout placed them for the room with the keyboard
  * down, x along the strip, y from the room's top (0).
  */
 public final class KeyboardRoom {
@@ -24,7 +24,7 @@ public final class KeyboardRoom {
     /** A sliver at the side, in dp (Proposed, from the mock). */
     public static final float SLIVER_DP = 44f;
 
-    /** A window as laid out with the keyboard down. */
+    /** A pane as laid out with the keyboard down. */
     public static final class Pane {
         public final long id;
         public final float left;
@@ -42,7 +42,7 @@ public final class KeyboardRoom {
     }
 
     /**
-     * A window as it stands with the keyboard up: its real bounds, moved by ({@code dx}, {@code dy})
+     * A pane as it stands with the keyboard up: its real bounds, moved by ({@code dx}, {@code dy})
      * and, when covered, clipped to the clip box (in its own coordinates, before the move).
      */
     public static final class Shown {
@@ -73,7 +73,7 @@ public final class KeyboardRoom {
             this.clipBottom = clipBottom;
         }
 
-        /** Whether the window shows only part of itself (a strip or a sliver). */
+        /** Whether the pane shows only part of itself (a strip or a sliver). */
         public boolean covered() {
             return !Float.isNaN(clipLeft);
         }
@@ -88,17 +88,17 @@ public final class KeyboardRoom {
     private KeyboardRoom() {}
 
     /**
-     * Whether the keyboard takes room from the windows: a docked in-app keyboard or the system IME
-     * does; a floating in-app keyboard lies over the windows and takes none.
+     * Whether the keyboard takes room from the panes: a docked in-app keyboard or the system IME
+     * does; a floating in-app keyboard lies over the panes and takes none.
      */
     public static boolean takesRoom(boolean inAppShown, boolean inAppFloating, boolean imeVisible) {
         return (inAppShown && !inAppFloating) || imeVisible;
     }
 
     /**
-     * The windows of {@code windows} as they stand with the keyboard up, the room ending at
-     * {@code visibleBottom}; the view shows x from {@code viewLeft} to {@code viewRight}. Windows
-     * off the view are left as they are. Null when the keyboard leaves every window whole (it is
+     * The panes of {@code panes} as they stand with the keyboard up, the room ending at
+     * {@code visibleBottom}; the view shows x from {@code viewLeft} to {@code viewRight}. Panes
+     * off the view are left as they are. Null when the keyboard leaves every pane whole (it is
      * down) or {@code focused} is not among them.
      */
     @Nullable
@@ -108,7 +108,7 @@ public final class KeyboardRoom {
     }
 
     /**
-     * As above; with {@code barAtBottom} the strip a window above or below shows is its bottom edge,
+     * As above; with {@code barAtBottom} the strip a pane above or below shows is its bottom edge,
      * where the titlebar is, standing where its top strip would.
      */
     @Nullable
@@ -152,7 +152,7 @@ public final class KeyboardRoom {
             } else if (!onView(w, viewLeft, viewRight)) {
                 out.add(Shown.as(w));
             } else if (w == leftOf || w == rightOf) {
-                // A sliver of its far side, level with the focused window.
+                // A sliver of its far side, level with the focused pane.
                 float shownLeft = w == leftOf ? Math.max(w.left, viewLeft) : Math.min(w.right, viewRight) - sliver;
                 float clipLeft = shownLeft - w.left;
                 out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, top - w.top,
@@ -166,17 +166,17 @@ public final class KeyboardRoom {
                 out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, visibleBottom - strip - (w.top + from),
                     0f, from, w.right - w.left, from + strip));
             } else {
-                // Beside, past the nearest neighbour: under the focused window, out of sight.
+                // Beside, past the nearest neighbour: under the focused pane, out of sight.
                 out.add(new Shown(w.id, w.left, w.top, w.right, w.bottom, 0f, 0f, 0f, 0f, 0f, 0f));
             }
         }
         return out;
     }
 
-    /** A layout as {@link #over} leaves it: the focused window's new bounds, and how the others are covered. */
+    /** A layout as {@link #over} leaves it: the focused pane's new bounds, and how the others are covered. */
     public static final class Covered {
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
-        /** Each covered window's move and clip, by its id. */
+        /** Each covered pane's move and clip, by its id. */
         @NonNull public final java.util.Map<Long, Shown> covers;
 
         Covered(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull java.util.Map<Long, Shown> covers) {
@@ -187,8 +187,8 @@ public final class KeyboardRoom {
 
     /**
      * {@link #arrange} over a page's layout scrolled by {@code scroll}, the view {@code viewWidth}
-     * wide: the focused window's placement takes its new bounds, the others keep theirs and are
-     * listed with their cover. Null when the keyboard leaves every window whole.
+     * wide: the focused pane's placement takes its new bounds, the others keep theirs and are
+     * listed with their cover. Null when the keyboard leaves every pane whole.
      */
     @Nullable
     public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
@@ -196,7 +196,7 @@ public final class KeyboardRoom {
         return over(layout, focused, scroll, viewWidth, visibleBottom, gap, density, false);
     }
 
-    /** As above, the covered windows' strips taken from their titlebar edge ({@code barAtBottom}: the bottom). */
+    /** As above, the covered panes' strips taken from their titlebar edge ({@code barAtBottom}: the bottom). */
     @Nullable
     public static Covered over(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
                                float viewWidth, float visibleBottom, float gap, float density, boolean barAtBottom) {

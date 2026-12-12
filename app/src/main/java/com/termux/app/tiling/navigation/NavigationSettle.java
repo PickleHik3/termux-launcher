@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Where a pan in navigation mode comes to rest (#433; spec "Moving around": letting go settles on
- * the nearest window). The view lists every window it can show, and every place with no window
+ * the nearest pane). The view lists every pane it can show, and every place with no pane
  * (Home, an empty Workspace) as a whole, each where it stands on screen at the lift; the nearest
  * to the view's centre wins, across places: the one holding the centre, else the one with the
  * nearest edge, and between two that hold it the one whose middle is nearer.
@@ -18,14 +18,14 @@ public final class NavigationSettle {
 
     private NavigationSettle() {}
 
-    /** A candidate that is a place, not a window. */
+    /** A candidate that is a place, not a pane. */
     public static final long NO_PANE = -1L;
 
-    /** A window, or a place with none, where it stands on screen, in px. */
+    /** A pane, or a place with none, where it stands on screen, in px. */
     public static final class Candidate {
         /** Its place's level: Home 0, Workspace n n. */
         public final int level;
-        /** The window, or {@link #NO_WINDOW} for the place itself. */
+        /** The pane, or {@link #NO_PANE} for the place itself. */
         public final long paneId;
         public final float left;
         public final float top;
@@ -44,7 +44,7 @@ public final class NavigationSettle {
         /**
          * This candidate cut to the sideways span {@code viewLeft}..{@code viewRight} its place
          * shows through (a Workspace's viewport), or null when none of it shows. Beside, a
-         * neighbour Workspace scrolled on its own leaves bays standing outside its viewport, which
+         * neighbour Workspace scrolled on its own leaves windows standing outside its viewport, which
          * must not count as on screen.
          */
         @androidx.annotation.Nullable
@@ -55,7 +55,7 @@ public final class NavigationSettle {
         }
     }
 
-    /** Where the view settles: a place, and the window in it to focus ({@link #NO_WINDOW} for none). */
+    /** Where the view settles: a place, and the pane in it to focus ({@link #NO_PANE} for none). */
     public static final class Target {
         public final int level;
         public final long paneId;

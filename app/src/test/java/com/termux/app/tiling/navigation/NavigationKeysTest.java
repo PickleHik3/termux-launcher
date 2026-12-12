@@ -5,7 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Where a hardware key goes while navigation mode is on (#433): no window takes it. */
+/** Where a hardware key goes while navigation mode is on (#433): no pane takes it. */
 public class NavigationKeysTest {
 
     @Test

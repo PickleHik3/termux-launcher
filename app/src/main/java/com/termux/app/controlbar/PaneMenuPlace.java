@@ -1,6 +1,6 @@
 package com.termux.app.controlbar;
 
-/** Where the window card stands across its host, pure: centred under what opened it, kept on screen. */
+/** Where the pane card stands across its host, pure: centred under what opened it, kept on screen. */
 final class PaneMenuPlace {
 
     private PaneMenuPlace() {}

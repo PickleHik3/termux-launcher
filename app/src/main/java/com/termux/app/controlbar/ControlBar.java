@@ -41,10 +41,10 @@ import java.util.List;
  * <p>A hold on the place badge opens the Workspace's menu ({@link WorkspaceMenu}, #420); a hold
  * anywhere else that has no hold of its own opens Overview (#430).
  *
- * <p>A held mark opens that window's menu ({@link WindowMenu}, {@link WindowMenuView}, #425), as
- * the Window menu tool does for the focused window; the window is focused first, so the menu is
- * about the window in front. Dragging a held mark sideways reorders the windows; dragging it up
- * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the window there.
+ * <p>A held mark opens that pane's menu ({@link PaneMenu}, {@link PaneMenuView}, #425), as
+ * the Pane menu tool does for the focused pane; the pane is focused first, so the menu is
+ * about the pane in front. Dragging a held mark sideways reorders the panes; dragging it up
+ * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the pane there.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -64,13 +64,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         long frontFocusedPaneId();
 
-        /** The bays of the Workspace in front, as its miniatures draw them; empty on Home. */
+        /** The windows of the Workspace in front, as its miniatures draw them; empty on Home. */
         @NonNull default List<com.termux.app.tiling.Windows.Shape> frontWindows() {
             return java.util.Collections.emptyList();
         }
 
         /**
-         * Names the window (the code's bay) of the Workspace in front that holds pane {@code pane},
+         * Names the window of the Workspace in front that holds pane {@code pane},
          * blank to clear; false when no window holds it any more.
          */
         default boolean renameFrontWindow(long pane, @Nullable String name) {
@@ -92,14 +92,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return null;
         }
 
-        /** Window {@code windowId}'s state (#488), which its pip wears. */
+        /** Pane {@code paneId}'s state (#488), which its pip wears. */
         @NonNull default com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
             return com.termux.app.terminal.WindowStateMark.NONE;
         }
 
         /**
          * Every Workspace that exists, the one in front included, in number order, each with the
-         * most urgent state its windows wear: the Workspaces capsule's numbers. Empty for none.
+         * most urgent state its panes wear: the Workspaces capsule's numbers. Empty for none.
          */
         @NonNull default List<ControlBarFront.Workspace> workspaces() {
             return java.util.Collections.emptyList();
@@ -111,7 +111,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         /**
-         * The folded windows' tabs (#487) of the Workspace in front while the keyboard is up with
+         * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with
          * Fold into tabs; empty otherwise.
          */
         @NonNull default List<ControlBarFront.FoldTab> frontFoldTabs() {
@@ -124,16 +124,16 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
         void newTerminal();
 
-        /** The window in front's own keyboard; false when it has none (a shell, Home). */
+        /** The pane in front's own keyboard; false when it has none (a shell, Home). */
         boolean toggleFrontKeyboard();
 
-        /** The window in front's mouse mode; false when it has none. */
+        /** The pane in front's mouse mode; false when it has none. */
         boolean toggleFrontMouseMode();
 
-        /** Whether the window in focus of the Workspace in front is full screen (#426). */
+        /** Whether the pane in focus of the Workspace in front is full screen (#426). */
         boolean frontFullScreen();
 
-        /** Ends or starts full screen for the window in focus of the Workspace in front; false when nothing changed. */
+        /** Ends or starts full screen for the pane in focus of the Workspace in front; false when nothing changed. */
         boolean setFrontFullScreen(boolean fullScreen);
 
         /** Whether the Workspace in front tiles automatically (ADR 0050); true on Home. */
@@ -150,7 +150,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         default void saveFront() {
         }
 
-        /** What a held mark's window menu does to a window (#425); null for none. */
+        /** What a held mark's pane menu does to a pane (#425); null for none. */
         @Nullable
         default PaneActions paneActions() {
             return null;
@@ -201,59 +201,59 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
-    /** What a held mark's window menu and drag do to window {@code windowId} (#425). */
+    /** What a held mark's pane menu and drag do to pane {@code paneId} (#425). */
     public interface PaneActions {
-        /** The window's menu as the stack stands; null when there is no such window. */
+        /** The pane's menu as the stack stands; null when there is no such pane. */
         @Nullable PaneMenu.Subject menuOf(long paneId);
 
-        /** Floats a tile or tiles a Float (the window is focused first). */
+        /** Floats a tile or tiles a Float (the pane is focused first). */
         boolean toggleFloat(long paneId);
 
-        /** Pins a Float to every Workspace, or unpins it (the window is focused first). */
+        /** Pins a Float to every Workspace, or unpins it (the pane is focused first). */
         boolean togglePin(long paneId);
 
-        /** Full screen for the window (focused first), or back. */
+        /** Full screen for the pane (focused first), or back. */
         boolean setFullScreen(long paneId, boolean fullScreen);
 
         boolean setMinimised(long paneId, boolean minimised);
 
         boolean toggleMaximised(long paneId);
 
-        /** Puts out the window's Scale control. */
+        /** Puts out the pane's Scale control. */
         boolean showScale(long paneId);
 
         boolean moveTo(long paneId, @NonNull Place place);
 
-        /** Closes the window as the Close key does, asking first when its shell runs a program. */
+        /** Closes the pane as the Close key does, asking first when its shell runs a program. */
         void close(long paneId);
 
-        /** The window takes {@code targetId}'s slot in its Workspace (a mark dragged onto another's). */
+        /** The pane takes {@code targetId}'s slot in its Workspace (a mark dragged onto another's). */
         boolean reorder(long paneId, long targetId);
 
-        /** Splits the window with a new terminal, side by side or stacked (the window is focused first). */
+        /** Splits the pane with a new terminal, side by side or stacked (the pane is focused first). */
         default boolean split(long paneId, boolean beside) {
             return false;
         }
 
-        /** Asks for the window's name and gives it. */
+        /** Asks for the pane's name and gives it. */
         default void rename(long paneId) {}
 
-        /** Window {@code windowId}'s card opened ({@code open}) or closed: its pill wears the accent while it is open. */
+        /** Pane {@code paneId}'s card opened ({@code open}) or closed: its pill wears the accent while it is open. */
         default void cardShown(long paneId, boolean open) {}
 
-        /** The moves a drag makes for window {@code windowId}, each only where it acts ({@link TilingDesktop#windowMoves}). */
+        /** The moves a drag makes for pane {@code paneId}, each only where it acts ({@link TilingDesktop#paneMoves}). */
         @NonNull
         default List<com.termux.app.tiling.desktop.PaneMove> moves(long paneId) {
             return java.util.Collections.emptyList();
         }
 
-        /** Runs {@code move} on window {@code windowId} ({@link TilingDesktop#runWindowMove}); true when it acted. */
+        /** Runs {@code move} on pane {@code paneId} ({@link TilingDesktop#runPaneMove}); true when it acted. */
         default boolean runMove(long paneId, @NonNull com.termux.app.tiling.desktop.PaneMove move) {
             return false;
         }
     }
 
-    /** The tiling desktop's own answers for a window's card. */
+    /** The tiling desktop's own answers for a pane's card. */
     @NonNull
     public static PaneActions paneActionsOf(@NonNull TilingDesktop desktop) {
         return new PaneActions() {
@@ -383,8 +383,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Every Workspace of {@code desktop} that holds a window, and the one in front, in number order,
-     * each with the most urgent state its windows wear (#488).
+     * Every Workspace of {@code desktop} that holds a pane, and the one in front, in number order,
+     * each with the most urgent state its panes wear (#488).
      */
     @NonNull
     static List<ControlBarFront.Workspace> workspacesOf(@NonNull TilingDesktop desktop) {
@@ -484,7 +484,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * The keyboard key's own toggle (the terminal's: the launcher's keyboard, or the phone's own
-     * when that is chosen), for the Dock's Keyboard when the window in front does not take it.
+     * when that is chosen), for the Dock's Keyboard when the pane in front does not take it.
      * Null: such a tap does nothing.
      */
     @Nullable private Runnable mKeyboardToggle;
@@ -520,7 +520,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The place in front, or the pages, changed. */
         void onFrontChanged();
 
-        /** A sheet of the bar (quick reply, Switcher, a window's menu, a reading's card) came up. */
+        /** A sheet of the bar (quick reply, Switcher, a pane's menu, a reading's card) came up. */
         default void onSheetOpened() {
         }
     }
@@ -597,7 +597,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private ControlBarRows.StoredTools mStoredTools;
     /** Whether the bar is out of sight (full screen, #426) and whether edit mode brought it up. */
     private boolean mFlush;
-    /** Full screen (#426): the bar, a handle, or the bar raised over the window. */
+    /** Full screen (#426): the bar, a handle, or the bar raised over the pane. */
     @NonNull private final FullScreenBar mFull = new FullScreenBar();
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
     private boolean mRaised;
@@ -655,14 +655,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mSlotShown;
     @Nullable private Switcher mSwitcher;
     @Nullable private QuickReply mQuickReply;
-    /** The mark last held, whose window a carry up moves; -1 for none. */
+    /** The mark last held, whose pane a carry up moves; -1 for none. */
     private int mHeldMark = -1;
     @Nullable private PaneMenuView mPaneMenu;
     /** A window's card (Rename, Close), from a hold on its Dock mark. */
     @NonNull private final PillCapsule mWindowCard = new PillCapsule();
-    /** The window the open menu is for, or -1. */
+    /** The pane the open menu is for, or -1. */
     private long mMenuPane = -1L;
-    /** A carried mark raised the Switcher (#425): a drop there moves its window. */
+    /** A carried mark raised the Switcher (#425): a drop there moves its pane. */
     private boolean mCarryingToList;
     @Nullable private com.termux.app.azrail.AzRail mAzRail;
 
@@ -1233,7 +1233,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Where a Dock key goes on Home (ADR 0051): whether a floating terminal holds the focus there.
-     * A Workspace's target is its focused window, which the desktop already tells.
+     * A Workspace's target is its focused pane, which the desktop already tells.
      */
     public interface HomeKeyTarget {
         boolean floatFocused();
@@ -1337,7 +1337,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 // Drawn, not yet used: nothing is sent.
                 return;
             default: {
-                // Keys and text: only to a window that takes them, each key in turn.
+                // Keys and text: only to a pane that takes them, each key in turn.
                 if (sender == null || !keysHaveTarget()) return;
                 java.util.List<com.termux.shared.termux.extrakeys.ExtraKeyButton> keys = DockKeys.of(act);
                 for (int i = 0; i < keys.size(); i++) sender.sendKey(keys.get(i));
@@ -1362,7 +1362,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return front != null && DockButtonRows.keysHaveTarget(front, homeFloatFocused());
     }
 
-    /** Whether the keys' window differs between {@code before} and {@code now}: place or focus. */
+    /** Whether the keys' pane differs between {@code before} and {@code now}: place or focus. */
     static boolean keyTargetMoved(@Nullable ControlBarFront before, @NonNull ControlBarFront now) {
         return before != null && (before.home != now.home || before.workspaceNumber != now.workspaceNumber
             || before.focusedId != now.focusedId);
@@ -1383,7 +1383,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** The Dock layouts as last fed; null until the store is read (no Dock stands). */
     @Nullable private DockLayouts mDockLayouts;
-    /** Which layout the window in front takes. */
+    /** Which layout the pane in front takes. */
     @NonNull private DockLayoutKind mDockKind = DockLayoutKind.HOME;
     /** The modifiers' shared state the button rows draw (read only). */
     @Nullable private ExtraKeyModifiers mModifiers;
@@ -1525,7 +1525,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
         }
         // The top bar draws the top row of the layout in front: Home's over Home, a Workspace's over
-        // its windows.
+        // its panes.
         List<DockItem> top = com.termux.app.controlbar.dock.StatusItems.top(front);
         java.util.Set<com.termux.app.controlbar.dock.DockBlock> placed = java.util.EnumSet.copyOf(dock);
         boolean topReadings = false;
@@ -1542,7 +1542,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDockReadings = dockReadings;
         mTopReadings = topReadings;
         boolean topHeld = !com.termux.app.controlbar.dock.StatusItems.top(home).isEmpty();
-        // A Workspace's windows start under its bar: the layout in front off Home, else Terminal's.
+        // A Workspace's panes start under its bar: the layout in front off Home, else Terminal's.
         DockLayout workspace = mDockKind == DockLayoutKind.HOME ? dockLayout(DockLayoutKind.TERMINAL) : front;
         boolean workspaceHeld = !com.termux.app.controlbar.dock.StatusItems.top(workspace).isEmpty();
         float homeDp = StatusPlacement.topBarDp(com.termux.app.controlbar.dock.StatusItems.top(home));
@@ -1636,7 +1636,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return DockActionFace.valueName(context, listed, chosen);
     }
 
-    /** The layout kind of the window in front ({@link DockButtonRows#kindOf}). */
+    /** The layout kind of the pane in front ({@link DockButtonRows#kindOf}). */
     @NonNull
     public DockLayoutKind frontLayoutKind() {
         return mDockKind;
@@ -1658,7 +1658,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         syncAzRow();
     }
 
-    /** Back to the layout of the window in front, its page, touch and nodes; nothing when not staged. */
+    /** Back to the layout of the pane in front, its page, touch and nodes; nothing when not staged. */
     private void clearStage() {
         if (mStageKind == null) return;
         mStageKind = null;
@@ -1693,7 +1693,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * The place whose blocks {@code kind}'s layout draws when that place is not in front: Home's
      * own rows (its chip, its pages' marks) for Home's layout on a Workspace page; for a Terminal
      * or Linux apps layout on Home, the first Workspace the desktop lists (else Workspace 1) with
-     * no windows, so its capsule lists the real Workspaces and no pips. Null: the front's own.
+     * no panes, so its capsule lists the real Workspaces and no pips. Null: the front's own.
      */
     @Nullable
     private ControlBarRows stageRows(@NonNull DockLayoutKind kind) {
@@ -1866,7 +1866,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         setFullScreen(hidden);
     }
 
-    /** Whether the window in front is full screen: the bar is a handle or raised over it. */
+    /** Whether the pane in front is full screen: the bar is a handle or raised over it. */
     public boolean isFullScreen() {
         return mFull.fullScreen();
     }
@@ -1878,7 +1878,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * The window in front went full screen, or came back: the bar goes down to the handle, or is
+     * The pane in front went full screen, or came back: the bar goes down to the handle, or is
      * in its place again.
      */
     void setFullScreen(boolean fullScreen) {
@@ -1890,7 +1890,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mFullScreenHost != null) mFullScreenHost.onFullScreenChanged(mFull.fullScreen());
     }
 
-    /** Back: ends full screen; false when no window is full screen. */
+    /** Back: ends full screen; false when no pane is full screen. */
     public boolean leaveFullScreen() {
         return mFull.fullScreen() && mDesktop.setFrontFullScreen(false);
     }
@@ -1907,7 +1907,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return FullScreenHandle.bandContains(rawX - at[0], rawY - at[1], mHandle.getWidth(), mHandle.getHeight());
     }
 
-    /** A slide up on the handle: the bar rises over the window and drops back after use or idle time. */
+    /** A slide up on the handle: the bar rises over the pane and drops back after use or idle time. */
     private void onHandleRaise() {
         if (!mFull.slideUp()) return;
         showForState();
@@ -1926,7 +1926,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Whether a finger down at screen point ({@code rawX}, {@code rawY}) lands on the raised bar:
-     * that stream is the bar's whole, ahead of the window's own claims and the terminal under it.
+     * that stream is the bar's whole, ahead of the pane's own claims and the terminal under it.
      */
     public boolean raisedBarClaims(float rawX, float rawY) {
         return mFull.claimsTouch(onBar(rawX, rawY));
@@ -1935,8 +1935,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private final RaisedBarStream mRaisedStream = new RaisedBarStream();
 
     /**
-     * Whether this window touch event belongs to the raised bar's stream: decided on the down, held
-     * to the lift. Asked first by the window, ahead of every other claim.
+     * Whether this pane touch event belongs to the raised bar's stream: decided on the down, held
+     * to the lift. Asked first by the pane, ahead of every other claim.
      */
     public boolean raisedBarStream(@NonNull android.view.MotionEvent ev) {
         int action = ev.getActionMasked();
@@ -2097,7 +2097,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
     }
 
-    /** The place in front, its windows or Home's page may have changed: the rows are read again. */
+    /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
         boolean wasFull = mFull.fullScreen();
@@ -2108,10 +2108,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.litTool.refresh();
         ControlBarFront front = front();
         ControlBarRows rows = ControlBarRows.of(front, mHost.drawerToolShown(), mStoredTools);
-        // Full screen: the window's menu (with Leave full screen) first, whatever the form keeps.
+        // Full screen: the pane's menu (with Leave full screen) first, whatever the form keeps.
         if (mFull.fullScreen()) rows = rows.withToolFirst(ControlBarTool.WINDOW_MENU);
         DockLayoutKind kind = DockButtonRows.kindOf(front);
-        // Another layout in front, or another window taking the keys: a press under way ends.
+        // Another layout in front, or another pane taking the keys: a press under way ends.
         if (kind != mDockKind || keyTargetMoved(mKeyFront, front)) mView.cancelButtonPress();
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
@@ -2131,7 +2131,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             }
             return;
         }
-        // The open menu's window left the Workspace in front (moved, closed, or another place came
+        // The open menu's pane left the Workspace in front (moved, closed, or another place came
         // in front): its card goes.
         if (isPaneMenuOpen() && !hasMark(rows, mMenuPane)) closePaneMenu();
         boolean homeChanged = mRows == null || mRows.home != rows.home;
@@ -2356,7 +2356,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mDesktop.goToWorkspace(number);
     }
 
-    /** A folded window's tab in the bar was tapped (#487): its window swaps in. */
+    /** A folded pane's tab in the bar was tapped (#487): its pane swaps in. */
     @Override
     public void onFoldTab(long paneId) {
         mDesktop.focusPane(paneId);
@@ -2393,7 +2393,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Override
     public void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
         runTool(from, tool);
-        // A tool that opened a card (the window's menu) keeps a raised bar up under it, as a touch
+        // A tool that opened a card (the pane's menu) keeps a raised bar up under it, as a touch
         // outside does; the idle time drops it once the card is closed (pong round 4).
         if (tool == ControlBarTool.WINDOW_MENU && isPaneMenuOpen()) {
             if (mFull.mode() == FullScreenBar.Mode.RAISED) scheduleIdle();
@@ -2426,7 +2426,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 mHost.openDrawer();
                 break;
             case WINDOW_MENU: {
-                // The focused window's menu, over the tool's own cell.
+                // The focused pane's menu, over the tool's own cell.
                 long focused = mDesktop.frontFocusedPaneId();
                 android.graphics.Rect cell = from.toolCell(ControlBarTool.WINDOW_MENU);
                 if (focused >= 0 && cell != null) openPaneMenu(from, focused, cell);
@@ -2777,7 +2777,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * How tall the top bar stands over Home's pages ({@code home}) or a Workspace's windows, dp
+     * How tall the top bar stands over Home's pages ({@code home}) or a Workspace's panes, dp
      * ({@link StatusPlacement#topBarDp}).
      */
     public float topBarDp(boolean home) {
@@ -2785,8 +2785,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether a Workspace's windows start under the top bar: its top row holds anything. The bar
-     * stays while typing, so the windows' top never moves with the keyboard.
+     * Whether a Workspace's panes start under the top bar: its top row holds anything. The bar
+     * stays while typing, so the panes' top never moves with the keyboard.
      */
     public boolean workspaceTopHeld() {
         return mWorkspaceTopHeld;
@@ -3137,9 +3137,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         openNotifications(key);
     }
 
-    // ---- the held mark's window menu and drag (#425) --------------------------------------------
+    // ---- the held mark's pane menu and drag (#425) --------------------------------------------
 
-    /** Whether a sheet of the bar is open: the card of every reading or a window's menu. */
+    /** Whether a sheet of the bar is open: the card of every reading or a pane's menu. */
     public boolean isSheetOpen() {
         return isReadingCardOpen() || isPaneMenuOpen();
     }
@@ -3150,12 +3150,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return closeReadingCard() || menu;
     }
 
-    /** Whether a window's menu is open. */
+    /** Whether a pane's menu is open. */
     public boolean isPaneMenuOpen() {
         return mPaneMenu != null && mPaneMenu.isOpen();
     }
 
-    /** Closes the window menu; false when it was not open. */
+    /** Closes the pane menu; false when it was not open. */
     public boolean closePaneMenu() {
         long pane = mMenuPane;
         mMenuPane = -1L;
@@ -3165,13 +3165,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return true;
     }
 
-    /** Tells the desktop window {@code window}'s card opened or closed: its pill wears the accent while open. */
+    /** Tells the desktop pane {@code pane}'s card opened or closed: its pill wears the accent while open. */
     private void cardShown(long pane, boolean open) {
         PaneActions actions = mDesktop.paneActions();
         if (actions != null) actions.cardShown(pane, open);
     }
 
-    /** The window (the code's bay) a Workspace's mark stands for, or -1 for a pane's mark, a dot or no mark. */
+    /** The window a Workspace's mark stands for, or -1 for a pane's mark, a dot or no mark. */
     private int windowOfMark(int index) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home || index < 0 || index >= rows.marks.size()) return -1;
@@ -3185,7 +3185,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return cell.isEmpty() ? new android.graphics.Rect(0, 0, mView.getWidth(), mView.getHeight()) : cell;
     }
 
-    /** The window a mark stands for, or -1 for a Home page's dot or no mark. */
+    /** The pane a mark stands for, or -1 for a Home page's dot or no mark. */
     private long paneOfMark(int index) {
         ControlBarRows rows = mRows;
         if (rows == null || rows.home || index < 0 || index >= rows.marks.size()) return -1L;
@@ -3212,7 +3212,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         long pane = paneOfMark(index);
         if (pane < 0) return;
         mHeldMark = index;
-        // The menu is about the window in front: the held one comes in front first. A minimised
+        // The menu is about the pane in front: the held one comes in front first. A minimised
         // one stays minimised (focusing it would show it); its menu offers Restore.
         ControlBarRows rows = mRows;
         if (rows != null && !rows.marks.get(index).dim) mDesktop.focusPane(pane);
@@ -3220,7 +3220,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * A window's card (the code's bay), from a hold on its Dock mark: two pills just above the mark,
+     * A window's card, from a hold on its Dock mark: two pills just above the mark,
      * Rename and Close (the developer, 2026-12-12). Rename types into the launcher's own field with
      * the in-app keyboard, above the mark; Close closes the window's panes, each asking first when a
      * program runs.
@@ -3237,7 +3237,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mWindowCard.show(from, cell.left, cell.top, cell.width(), cell.height(), pills);
     }
 
-    /** Window {@code bay}'s lead pane, or -1 when the front Workspace has no such window. */
+    /** Window {@code window}'s lead pane, or -1 when the front Workspace has no such window. */
     private long leadOfWindow(int window) {
         List<com.termux.app.tiling.Windows.Shape> windows = mDesktop.frontWindows();
         return window < 0 || window >= windows.size() ? -1 : windows.get(window).lead;
@@ -3263,17 +3263,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (asker != null) asker.ask(shape.name, inWindow, name -> mDesktop.renameFrontWindow(pane, name));
     }
 
-    /** Opens window {@code window}'s menu just below {@code screen}, a rect on screen (a window header's ⋯). */
+    /** Opens pane {@code pane}'s menu just below {@code screen}, a rect on screen (a pane header's ⋯). */
     public void openPaneMenuOnScreen(long pane, @NonNull android.graphics.Rect screen) {
         openPaneMenu(mView, pane, screen, true);
     }
 
-    /** Opens window {@code window}'s menu over {@code cell} (bar coordinates). */
+    /** Opens pane {@code pane}'s menu over {@code cell} (bar coordinates). */
     void openPaneMenu(@NonNull ControlBarView from, long pane, @NonNull android.graphics.Rect cell) {
         openPaneMenu(from, pane, cell, false);
     }
 
-    /** Opens window {@code window}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
+    /** Opens pane {@code pane}'s menu over {@code rect}: a held mark's cell, or with {@code below} a rect on screen it hangs under. */
     private void openPaneMenu(@NonNull ControlBarView from, long pane, @NonNull android.graphics.Rect rect,
                                 boolean below) {
         PaneActions actions = mDesktop.paneActions();
@@ -3322,7 +3322,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return PaneMenuView.paneName(mView.getContext(), null, null);
     }
 
-    /** Where a sheet the bar opens over the windows (a held mark's menu) takes its glass. */
+    /** Where a sheet the bar opens over the panes (a held mark's menu) takes its glass. */
     public interface SheetGlass {
         /** The sheets' glass at {@code radiusPx}, cut for {@code anchor}; null for the plain fill. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
@@ -3330,7 +3330,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     @Nullable private SheetGlass mSheetGlass;
 
-    /** The sheets' glass (the Look's, legible over windows) for the window menu; null keeps the bar's. */
+    /** The sheets' glass (the Look's, legible over panes) for the pane menu; null keeps the bar's. */
     public void setSheetGlass(@Nullable SheetGlass glass) {
         mSheetGlass = glass;
     }
@@ -3363,7 +3363,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Row {@code row} was chosen on a card showing {@code shown} for window {@code window}. When the
+     * Row {@code row} was chosen on a card showing {@code shown} for pane {@code pane}. When the
      * stack has changed under the card (a Workspace came or went, so its numbers are not true), the
      * card is drawn again from the stack as it is and the tap is spent: false. Else the row runs and
      * the card closes: true.
@@ -3390,12 +3390,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return false;
     }
 
-    /** Part {@code row} of window {@code window}'s card was chosen (from the card or a screen reader). */
+    /** Part {@code row} of pane {@code pane}'s card was chosen (from the card or a screen reader). */
     void onPaneMenuRow(long pane, @NonNull PaneMenu.Row row) {
         PaneActions actions = mDesktop.paneActions();
         if (actions == null) return;
         if (row.action == PaneMenu.Action.STATE) {
-            // A state tile: the steps from where the window stands now, each as its own part.
+            // A state tile: the steps from where the pane stands now, each as its own part.
             PaneMenu.Subject now = row.state == null ? null : actions.menuOf(pane);
             if (now == null) return;
             for (PaneMenu.Action step : now.stepsTo(row.state)) runStep(actions, pane, step, row);
@@ -3435,7 +3435,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 actions.setMinimised(pane, true);
                 break;
             case RESTORE:
-                // As a tap on its mark: the window is shown, focused and scrolled into view.
+                // As a tap on its mark: the pane is shown, focused and scrolled into view.
                 mDesktop.focusPane(pane);
                 break;
             case MAXIMISE:
@@ -3457,11 +3457,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
     }
 
-    /** The rows a screen reader offers on mark {@code index} (its window's menu, lists flattened). */
+    /** The rows a screen reader offers on mark {@code index} (its pane's menu, lists flattened). */
     @NonNull
     @Override
     public List<PaneMenu.Row> markActions(int index) {
-        // A window's mark (the code's bay) offers its card's two: Rename and Close.
+        // A window's mark offers its card's two: Rename and Close.
         if (windowOfMark(index) >= 0) return java.util.Arrays.asList(PaneMenu.Row.of(PaneMenu.Action.RENAME),
             PaneMenu.Row.of(PaneMenu.Action.CLOSE));
         long pane = paneOfMark(index);
@@ -3484,7 +3484,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (pane >= 0) onPaneMenuRow(pane, row);
     }
 
-    /** The window's moves the menu does not already hold (Float and Send to are its rows). */
+    /** The pane's moves the menu does not already hold (Float and Send to are its rows). */
     @NonNull
     @Override
     public List<com.termux.app.tiling.desktop.PaneMove> markMoves(int index) {
@@ -3575,7 +3575,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         Switcher switcher = mSwitcher;
         if (switcher == null) return;
         if (!mCarryingToList) {
-            // The Switcher opens in carry mode for the carried window: steps pick a place.
+            // The Switcher opens in carry mode for the carried pane: steps pick a place.
             closePaneMenu();
             switcher.raiseToCarry(mView, mView.form().isRail(), rawX, rawY, paneOfMark(mHeldMark));
             mCarryingToList = switcher.isOpen();
@@ -3594,7 +3594,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         PaneActions actions = mDesktop.paneActions();
         if (drop == null || pane < 0 || actions == null) return;
         actions.moveTo(pane, drop.place);
-        // After the picked window: the window takes the slot that followed it.
+        // After the picked pane: the pane takes the slot that followed it.
         if (drop.before != TilingStack.NO_PANE && drop.before != pane) actions.reorder(pane, drop.before);
     }
 

@@ -198,7 +198,7 @@ public class WorkspaceCapsuleTest {
         assertEquals(0, rows.pipFirst);
         assertEquals(4, rows.pipCount);
         assertEquals(2, rows.hiddenPips);
-        // Every window keeps its mark: a slide or a step still reaches the hidden ones.
+        // Every pane keeps its mark: a slide or a step still reaches the hidden ones.
         assertEquals(6, rows.marks.size());
     }
 

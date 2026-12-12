@@ -24,7 +24,7 @@ public enum DockBlock {
         .tallAsRows()),
     /** The A-Z letters: an item like any other; a row holding only this is a thin band, not counted toward the row limit. */
     AZ("az", com.termux.app.launcher.az.AzFold.MIN_CELLS, new Kind("A-Z letters", R.string.dock_editor_block_az, R.drawable.ic_ms_sort_by_alpha)),
-    /** The place chip: the Workspace number with its window dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
+    /** The place chip: the Workspace number with its pane dots; on Home, the Home mark. Alone in the Dock it is the Workspaces reel: one cell and one line at least, two lines tall at most. */
     PLACE("chip", 1, new Kind("place chip", R.string.dock_editor_block_place, R.drawable.ic_rl_home)
         .tallAsRows().status()),
     /** The window marks (a dot per Home page on Home). */

@@ -438,7 +438,7 @@ public class DockThingsIntegrationTest {
         int topNow = com.termux.app.controlbar.dock.StatusItems.topIndex(controller().layout());
         assertTrue(controller().move(spot, new DockEditorGestures.Drop(topNow, 0, 0)));
         assertEquals(2, com.termux.app.controlbar.dock.StatusItems.top(controller().layout()).size());
-        // A Workspace holds its own top row, last, over its windows.
+        // A Workspace holds its own top row, last, over its panes.
         controller().chooseKind(DockLayoutKind.TERMINAL);
         DockLayout terminal = controller().layout();
         assertEquals(terminal.rows().size() - 1, com.termux.app.controlbar.dock.StatusItems.topIndex(terminal));

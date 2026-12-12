@@ -35,7 +35,7 @@ public final class StackMotion {
     /**
      * The motion of one move from {@code fromPosition} to {@code toLevel} when moves look like
      * {@code kind}: a jump across several places (more than one level away) is a short fade to the
-     * destination, so the places in between are never shown and stay cold (live window residency,
+     * destination, so the places in between are never shown and stay cold (live pane residency,
      * the developer's round 2). A move to a neighbour keeps {@code kind}.
      */
     public static Kind kindForMove(Kind kind, float fromPosition, int toLevel) {

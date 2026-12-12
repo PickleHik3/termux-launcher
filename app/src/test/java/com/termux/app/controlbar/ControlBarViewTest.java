@@ -90,7 +90,7 @@ public class ControlBarViewTest {
             @Override public void onMarkDragStart(int index) { heard.add("carry " + index); }
             @Override public void onMarkReorder(int index, int onto) {
                 heard.add("reorder " + index + " onto " + onto);
-                // The controller moves the window: the rows come back in the new order.
+                // The controller moves the pane: the rows come back in the new order.
                 List<ControlBarFront.Pane> panes = new ArrayList<>(order);
                 ControlBarFront.Pane moved = panes.remove(index);
                 panes.add(onto, moved);
@@ -257,7 +257,7 @@ public class ControlBarViewTest {
     }
 
     /**
-     * Developer decision, pong round 4: a sideways swipe on the marks' row goes one window along
+     * Developer decision, pong round 4: a sideways swipe on the marks' row goes one pane along
      * from the focused one (window 1 here), through the bar's real touch path, and a slide up from
      * it raises nothing (the Switcher lives on the four-arrow button). The windows' tabs take the
      * item's spare width (spec dock-item-sizes-and-forms-2026-12-12), so the swipe is one that
@@ -281,7 +281,7 @@ public class ControlBarViewTest {
     /**
      * Developer, 12-11: with "Swipe on the Dock to move" on, the marks' empty room is the Dock's,
      * as every item's empty room is: a swipe there moves, as the four-arrow button's flick does,
-     * and steps no window.
+     * and steps no pane.
      */
     @Test public void withDockSwipingTheMarksEmptyRoomMoves() {
         view.setSwipeNavigates(true);
@@ -293,7 +293,7 @@ public class ControlBarViewTest {
         assertEquals(Arrays.asList("flick UP"), heard);
     }
 
-    /** A swipe from the last mark outward reaches no mark, and still goes one window along. */
+    /** A swipe from the last mark outward reaches no mark, and still goes one pane along. */
     @Test public void aSwipeFromTheLastMarkOutwardStillSteps() {
         swipe(markX(2), 26f, markX(2) + 50f, 26f);
         assertEquals(Arrays.asList("mark 1"), heard);
@@ -714,7 +714,7 @@ public class ControlBarViewTest {
         View first = mine.pills().get(0);
         long t = SystemClock.uptimeMillis();
         first.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
-        // Window 2 closes between down and up: the slot now holds window 3.
+        // Pane 2 closes between down and up: the slot now holds pane 3.
         mine.setTabs(Arrays.asList(a.get(1)), 28f, 4f);
         mine.rebuild();
         // The release's click (a detached view posts it, so it is performed here).
@@ -785,7 +785,7 @@ public class ControlBarViewTest {
         assertEquals(2, cuts[0]);
     }
 
-    /** A Workspace of two landscape bays (2:1), a window each, the second focused, down a 52 x 400 rail. */
+    /** A Workspace of two landscape windows (2:1), a pane each, the second focused, down a 52 x 400 rail. */
     private void railOfTwoLandscapeWindows() {
         java.util.List<com.termux.app.tiling.Windows.Shape> windows = Arrays.asList(
             new com.termux.app.tiling.Windows.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 2f),
@@ -806,7 +806,7 @@ public class ControlBarViewTest {
         tap(26f, first.centerY());
         assertEquals(Arrays.asList("mark 0"), heard);
         heard.clear();
-        // A slide down the miniatures goes to the bay it reaches.
+        // A slide down the miniatures goes to the window it reaches.
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, first.centerY(), 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 26f, second.exactCenterY(), 0));
@@ -814,7 +814,7 @@ public class ControlBarViewTest {
         assertTrue(heard.toString(), heard.contains("mark 1"));
         assertTrue("no quick reply from the strip's own slide", !heard.contains("reply"));
         heard.clear();
-        // The hold's timer runs only in a window.
+        // The hold's timer runs only in a pane.
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(52, 400));
         view.layout(0, 0, 52, 400);
         hold(26f, second.exactCenterY());
@@ -847,7 +847,7 @@ public class ControlBarViewTest {
         view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertTrue(!badge.isEmpty());
-        // The front's number on its plate (its pips hold for their windows).
+        // The front's number on its plate (its pips hold for their panes).
         hold(frontNumberX(), badge.centerY());
         assertEquals(Arrays.asList("place held"), heard);
 

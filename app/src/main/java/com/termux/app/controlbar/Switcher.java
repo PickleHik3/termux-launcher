@@ -33,11 +33,11 @@ import java.util.List;
 /**
  * The Switcher (Terl spec B; it replaces the Workspace list), worked from the bar's four-arrow
  * button as a thumb switcher. A quick flick on the button steps at once ({@link #flick}: up and
- * down a place, left and right a window or, on Home, a page), with a tick and a short hint that
+ * down a place, left and right a pane or, on Home, a page), with a tick and a short hint that
  * fades on its own; the button's hold is the bar's, Overview. A mark dragged up off the bar opens
  * the navigator's map (#495, {@link SwitcherView} placed by {@link SwitcherMap}) in carry mode: the
  * places up and down, Home's pages (the Assistant left of Home 1, ADR 0043) and the picked
- * Workspace's windows left and right, stepped by the finger's travel ({@link SwitcherGesture}). A
+ * Workspace's panes left and right, stepped by the finger's travel ({@link SwitcherGesture}). A
  * tap on the place badge opens the same pills for a tap. Lifting without a step, lifting back on
  * the bar (carry), Back, Esc and a tap outside all close it without going.
  */
@@ -67,19 +67,19 @@ public final class Switcher {
             return goTo(Place.home(page));
         }
 
-        /** Focuses window {@code windowId}, going to its place. */
+        /** Focuses pane {@code paneId}, going to its place. */
         boolean focusPane(long paneId);
 
         /**
          * Moves the focus one pane {@code dir}, as the keys' pane focus does: to the pane beside it,
-         * on to the next window, and past the Workspace's edge to the next place along the
+         * on to the next pane, and past the Workspace's edge to the next place along the
          * Workspaces' line. It never opens a Workspace. False when the host has no such move.
          */
         default boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
             return false;
         }
 
-        /** Window {@code windowId}'s shell title now; null for none. */
+        /** Pane {@code paneId}'s shell title now; null for none. */
         @Nullable default String titleOf(long paneId) {
             return null;
         }
@@ -89,7 +89,7 @@ public final class Switcher {
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
 
-        /** The picked place, as a predicted landing (live window residency); null when none. */
+        /** The picked place, as a predicted landing (live pane residency); null when none. */
         default void expectLanding(@Nullable Place place) {}
 
         /** The AI page: a page of Home, left of Home 1, while it shows. */
@@ -102,12 +102,12 @@ public final class Switcher {
     /** How the Switcher was opened. */
     private enum Mode { CARRY, HELD }
 
-    /** Where a carried window was let go. */
+    /** Where a carried pane was let go. */
     public static final class Drop {
         @NonNull public final Place place;
-        /** The window it lands after; {@link TilingStack#NO_WINDOW} for none. */
+        /** The pane it lands after; {@link TilingStack#NO_PANE} for none. */
         public final long after;
-        /** The window in the slot after {@link #after}; {@link TilingStack#NO_WINDOW} for none (the window goes last). */
+        /** The pane in the slot after {@link #after}; {@link TilingStack#NO_PANE} for none (the pane goes last). */
         public final long before;
 
         Drop(@NonNull Place place, long after, long before) {
@@ -131,7 +131,7 @@ public final class Switcher {
     @Nullable private SwitcherView mView;
     @Nullable private SwitcherGesture mGesture;
     @NonNull private List<StackOverviewModel.Row> mRows = Collections.emptyList();
-    /** The places as the map reads them, one per row: Home's pages, a Workspace's windows. */
+    /** The places as the map reads them, one per row: Home's pages, a Workspace's panes. */
     @NonNull private SwitcherMap.Row[] mMapRows = new SwitcherMap.Row[0];
     @NonNull private Mode mMode = Mode.HELD;
     /** The bar's box on screen at the opening, for the cancel band. */
@@ -163,7 +163,7 @@ public final class Switcher {
 
     @Nullable private Runnable mOnOpenChanged;
 
-    /** A held mark of window {@code windowId} was carried up off {@code bar}: carry mode. */
+    /** A held mark of pane {@code paneId} was carried up off {@code bar}: carry mode. */
     public void raiseToCarry(@NonNull View bar, boolean rail, float rawX, float rawY, long paneId) {
         if (!open(bar, rail, rawX, rawY, Mode.CARRY) || mGesture == null) return;
         mGesture.begin(rawX, rawY, false);
@@ -278,7 +278,7 @@ public final class Switcher {
             else freeLeft = Math.max(freeLeft, barLeft + mBarW + gap);
             freeBottom = Math.min(floor, barTop + mBarH) - gutter;
         } else {
-            // Whole pills stand a gutter clear of the bar's gap, never flush with the window's foot.
+            // Whole pills stand a gutter clear of the bar's gap, never flush with the pane's foot.
             freeBottom = Math.min(floor, barTop) - gap - gutter;
         }
         mRoom[0] = freeLeft;
@@ -303,7 +303,7 @@ public final class Switcher {
         return top;
     }
 
-    /** The index of {@code row}'s focused window among its cards; -1 for none. */
+    /** The index of {@code row}'s focused pane among its cards; -1 for none. */
     private static int focusedIndex(@NonNull TilingStack stack, @NonNull StackOverviewModel.Row row) {
         long id = TilingStack.NO_PANE;
         if (row.isHome()) {
@@ -317,7 +317,7 @@ public final class Switcher {
         return -1;
     }
 
-    /** The bays of each Workspace row as the map draws them, by the window each one's card stands for. */
+    /** The windows of each Workspace row as the map draws them, by the pane each one's card stands for. */
     @NonNull private final java.util.Map<Long, com.termux.app.tiling.Windows.Shape> mWindowOfCard = new java.util.HashMap<>();
 
     /**
@@ -334,11 +334,11 @@ public final class Switcher {
         return rows;
     }
 
-    /** A phone's room, one bay wide: the map's tiles take only their shapes' fractions from it. */
+    /** A phone's room, one window wide: the map's tiles take only their shapes' fractions from it. */
     private static final com.termux.app.tiling.Windows.Metrics MAP_ROOM =
         new com.termux.app.tiling.Windows.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
 
-    /** {@code workspace}'s bays as its saved layout keeps them (the stack copy carries the live ones). */
+    /** {@code workspace}'s windows as its saved layout keeps them (the stack copy carries the live ones). */
     @NonNull
     static List<com.termux.app.tiling.Windows.Shape> windowsOf(@NonNull TilingWorkspace workspace) {
         com.termux.app.tiling.Windows.State saved = com.termux.app.tiling.Windows.decode(workspace.layoutState());
@@ -529,8 +529,8 @@ public final class Switcher {
     }
 
     /**
-     * The carried window was let go at ({@code rawX}, {@code rawY}): the Switcher goes, and where
-     * the window lands is returned; null when lifted on the bar or with no step.
+     * The carried pane was let go at ({@code rawX}, {@code rawY}): the Switcher goes, and where
+     * the pane lands is returned; null when lifted on the bar or with no step.
      */
     @Nullable
     public Drop drop(float rawX, float rawY) {
@@ -543,7 +543,7 @@ public final class Switcher {
         if (!go || place < 0 || place >= mRows.size()) return null;
         StackOverviewModel.Row picked = mRows.get(place);
         if (picked.isHome()) {
-            // Home's stops are pages: the window floats on the picked one; the AI page takes no window.
+            // Home's stops are pages: the pane floats on the picked one; the AI page takes no pane.
             int page = mMapRows[place].pageOf(pane);
             return page == ThumbHome.AI ? null
                 : new Drop(Place.home(page), TilingStack.NO_PANE, TilingStack.NO_PANE);
@@ -558,7 +558,7 @@ public final class Switcher {
     /** What a deliberate pick does. */
     enum Pick { GO, NEW_WORKSPACE }
 
-    /** The waiting row (it has no windows) opens a new Workspace; anything else goes. */
+    /** The waiting row (it has no panes) opens a new Workspace; anything else goes. */
     static Pick pickOf(@NonNull StackOverviewModel.Row row, int stop) {
         return row.waiting && !row.isHome() ? Pick.NEW_WORKSPACE : Pick.GO;
     }
@@ -571,7 +571,7 @@ public final class Switcher {
 
     /**
      * Goes to stop {@code stop} of place {@code place}: on Home a page (the pill, -1, is Home 1;
-     * the Assistant is the AI page), on a Workspace a window (-1 for the place itself).
+     * the Assistant is the AI page), on a Workspace a pane (-1 for the place itself).
      */
     private void goTo(int place, int stop) {
         if (place < 0 || place >= mRows.size()) return;
@@ -592,7 +592,7 @@ public final class Switcher {
         mHost.goTo(picked.place);
     }
 
-    /** Where picking stop {@code stop} of place {@code place} lands, for live window residency. */
+    /** Where picking stop {@code stop} of place {@code place} lands, for live pane residency. */
     @Nullable
     private Place landing(int place, int stop) {
         if (place < 0 || place >= mRows.size()) return null;

@@ -130,7 +130,7 @@ final class DockFeed {
     });
     final Slot<Art> art = slot((view, a) -> view.setButtonArtSource(a.source, a.catalogue));
     final Slot<Boolean> keyTarget;
-    /** Whether Go to Display has somewhere to go: the Display place, or a display window open. */
+    /** Whether Go to Display has somewhere to go: the Display place, or a display pane open. */
     final Slot<Boolean> displayOpen = slot(ControlBarView::setDisplayOpen);
     final Slot<ControlBarTool> litTool;
     final Slot<Boolean> listEnabled = slot(ControlBarView::setListEnabled);
@@ -150,7 +150,7 @@ final class DockFeed {
     /**
      * {@code inkSource}, {@code tintSource}, {@code keyTargetSource} and {@code litToolSource} are
      * read afresh by a view that attaches and by {@link Slot#refresh}: their values are the
-     * host's and the window's to say, not ones a setter keeps.
+     * host's and the pane's to say, not ones a setter keeps.
      */
     DockFeed(@NonNull Supplier<Inks> inkSource, @NonNull Supplier<Integer> tintSource,
              @NonNull Supplier<Boolean> keyTargetSource, @NonNull Supplier<ControlBarTool> litToolSource) {

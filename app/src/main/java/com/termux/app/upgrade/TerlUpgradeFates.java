@@ -159,7 +159,7 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.HOME_FOLDERS.id, Fate.CARRY);
         // The numerals start at Terl's default as the widgets' looks do (their key is the look's).
         m.put(SettingDeclarations.HOME_NUMERALS.id, Fate.FRESH);
-        // Window looks (#423) are look values: fresh with the Terl look.
+        // Pane looks (#423) are look values: fresh with the Terl look.
         m.put(SettingDeclarations.WINDOWS_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TILE_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
@@ -168,7 +168,7 @@ public final class TerlUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_UNFOCUSED_DIM.id, Fate.FRESH);
         m.put(SettingDeclarations.LINUX_OPACITY.id, Fate.FRESH);
-        // What the keyboard does to the windows (#487) is Terl's own behaviour, as the AI page is.
+        // What the keyboard does to the panes (#487) is Terl's own behaviour, as the AI page is.
         m.put(SettingDeclarations.WINDOWS_KEYBOARD.id, Fate.CARRY);
         // Where the Workspaces stand against Home is Terl's own behaviour.
         m.put(SettingDeclarations.WORKSPACES_PLACE.id, Fate.FRESH);

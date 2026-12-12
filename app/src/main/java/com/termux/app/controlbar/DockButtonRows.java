@@ -232,8 +232,8 @@ public final class DockButtonRows {
     }
 
     /**
-     * The layout of the window in front: Home's on the Home page; Linux apps' when the focused
-     * window (else the first, as the tools take it) is a Linux app or the Display; else Terminal's.
+     * The layout of the pane in front: Home's on the Home page; Linux apps' when the focused
+     * pane (else the first, as the tools take it) is a Linux app or the Display; else Terminal's.
      */
     @NonNull
     public static DockLayoutKind kindOf(@NonNull ControlBarFront front) {
@@ -245,10 +245,10 @@ public final class DockButtonRows {
     }
 
     /**
-     * Whether a key has a window to go to, kept apart from which layout shows ({@link #kindOf}):
+     * Whether a key has a pane to go to, kept apart from which layout shows ({@link #kindOf}):
      * on Home a floating terminal holding the focus there ({@code homeFloatFocused}); in a Workspace
-     * its focused window, unless that is minimised. Keys dim exactly when this is false, and a key
-     * sent goes to the same window.
+     * its focused pane, unless that is minimised. Keys dim exactly when this is false, and a key
+     * sent goes to the same pane.
      */
     public static boolean keysHaveTarget(@NonNull ControlBarFront front, boolean homeFloatFocused) {
         if (front.home) return homeFloatFocused;

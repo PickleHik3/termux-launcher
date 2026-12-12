@@ -12,7 +12,7 @@ import com.termux.app.tiling.TilingWorkspace;
 import java.util.List;
 
 /**
- * Where each {@link WindowMove} takes a window, worked out without touching anything, so the
+ * Where each {@link PaneMove} takes a pane, worked out without touching anything, so the
  * desktop offers a move only where its answer differs from now and runs exactly that answer. Pure.
  */
 final class PaneMoves {
@@ -24,9 +24,9 @@ final class PaneMoves {
     private PaneMoves() {}
 
     /**
-     * The window a tile's move {@code step} (-1 left, 1 right) is dropped onto: the active window of
-     * the tile group beside {@code windowId}'s, as a mark dragged onto its neighbour's
-     * ({@link TilingDesktop#reorderWindow}); {@link TilingStack#NO_WINDOW} at either end or for a Float.
+     * The pane a tile's move {@code step} (-1 left, 1 right) is dropped onto: the active pane of
+     * the tile group beside {@code paneId}'s, as a mark dragged onto its neighbour's
+     * ({@link TilingDesktop#reorderPane}); {@link TilingStack#NO_PANE} at either end or for a Float.
      */
     static long reorderTarget(@NonNull TilingWorkspace workspace, long paneId, int step) {
         List<TileGroup> groups = workspace.groups();
@@ -40,7 +40,7 @@ final class PaneMoves {
         return target == null ? TilingStack.NO_PANE : target.id();
     }
 
-    /** {@code state} with {@code windowId} traded for its neighbour {@code direction} ({@link Bays#LEFT} …); {@code state} itself where there is none. */
+    /** {@code state} with {@code paneId} traded for its neighbour {@code direction} ({@link Windows#LEFT} …); {@code state} itself where there is none. */
     @NonNull
     static Windows.State swapped(@NonNull Windows.State state, long paneId, int direction, @NonNull Windows.Metrics metrics) {
         long other = Windows.neighbour(state, paneId, direction, metrics);
@@ -48,8 +48,8 @@ final class PaneMoves {
     }
 
     /**
-     * {@code state} with {@code windowId}'s own edge moved one step for {@code kind} (WIDER …
-     * SHORTER), {@code acrossPx} or {@code downPx}: the drag a gap handle makes ({@link Bays#nudge});
+     * {@code state} with {@code paneId}'s own edge moved one step for {@code kind} (WIDER …
+     * SHORTER), {@code acrossPx} or {@code downPx}: the drag a gap handle makes ({@link Windows#nudge});
      * {@code state} itself where the edge cannot move.
      */
     @NonNull
@@ -64,7 +64,7 @@ final class PaneMoves {
         }
     }
 
-    /** The bays' direction a swap goes, or -1 for a move that is no swap. */
+    /** The windows' direction a swap goes, or -1 for a move that is no swap. */
     static int swapDirection(@NonNull PaneMove.Kind kind) {
         switch (kind) {
             case SWAP_LEFT: return Windows.LEFT;

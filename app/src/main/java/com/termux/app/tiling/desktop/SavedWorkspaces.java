@@ -29,7 +29,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Saved Workspaces under Terl (#431; spec "Windows and places", glossary "Overview"): Save from a
+ * Saved Workspaces under Terl (#431; spec "Panes and places", glossary "Overview"): Save from a
  * Workspace's menu asks for a name and keeps the Workspace in front in {@link SavedWorkspaceStore};
  * Overview's Saved row lists them, loads one with a tap, and renames, deletes or marks one Open at
  * start from a hold. A saved Workspace loads as a new Workspace of the same name

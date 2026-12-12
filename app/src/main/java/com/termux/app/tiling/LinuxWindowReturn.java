@@ -27,7 +27,7 @@ public final class LinuxWindowReturn {
 
     /** A saved Linux window waiting for its app. */
     public static final class Saved {
-        /** The tiling window's id. */
+        /** The pane's id. */
         public final long paneId;
         /** The app id it was saved with. */
         @NonNull public final String appId;

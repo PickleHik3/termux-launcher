@@ -20,7 +20,7 @@ import java.util.EnumMap;
 
 /**
  * Workspace Trackpad mode's one cursor (ADR 0046): a still view in the desktop's overlay, above
- * every window, moved by translation only and redrawn only when its shape or a busy frame changes.
+ * every pane, moved by translation only and redrawn only when its shape or a busy frame changes.
  * Its hotspot ({@link CursorShape}) stands at the cursor's point. The set's accent placeholder
  * (pure magenta) takes the launcher's accent through one colour matrix that leaves black, white and
  * grey as they are; the set reads on light and dark alike.

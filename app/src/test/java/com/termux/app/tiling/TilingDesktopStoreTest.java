@@ -50,7 +50,7 @@ public class TilingDesktopStoreTest {
         assertEquals(shells, saved.shells);
     }
 
-    /** The Assistant is the AI page now (ADR 0043): a saved form from before drops its window. */
+    /** The Assistant is the AI page now (ADR 0043): a saved form from before drops its pane. */
     @Test
     public void anAssistantPaneSavedBeforeTheAiPageIsDropped() {
         TilingStack stack = TilingStack.firstStart(1, "/home/a");

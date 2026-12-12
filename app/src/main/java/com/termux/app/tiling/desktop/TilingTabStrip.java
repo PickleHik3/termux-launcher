@@ -32,12 +32,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A Terl window's titlebar (spec {@code terl-title-bar-2026-12-02.md}): one thin glass bar flush
- * with the window's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
- * window's name, or a tab group's tabs ({@link TabStripLayout}); on its right the window pill.
+ * A Terl pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}): one thin glass bar flush
+ * with the pane's top edge (or its bottom), geometry from {@link TitleBar}. On its left a sole
+ * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *
- * <p>Dragging the pill (or a sole window's name, or a group's free bar) carries the window at once,
- * a group whole. A tap on the pill floats its four buttons off the bar ({@link WindowButtons}). A
+ * <p>Dragging the pill (or a sole pane's name, or a group's free bar) carries the pane at once,
+ * a group whole. A tap on the pill floats its four buttons off the bar ({@link PaneButtons}). A
  * tap on another tab shows it, a tap on the shown tab floats its Close pill; a long press on a name
  * renames it. Dragging a tab slides it along the row, holding to the row's line, to reorder; pulled
  * further across the row it tears away into a carry. Nothing draws per frame: the frame draws the
@@ -45,51 +45,51 @@ import java.util.Objects;
  */
 final class TilingTabStrip {
 
-    /** What the bar asks of its window: the pill's buttons, a tab's Close, and Rename. */
+    /** What the bar asks of its pane: the pill's buttons, a tab's Close, and Rename. */
     enum Button { MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
 
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
-        /** A tap on a tab: its window shows. */
+        /** A tap on a tab: its pane shows. */
         void onTabPressed(long paneId);
 
-        /** A tab pulled off its row: that window alone is carried, the finger at ({@code rawX}, {@code rawY}) on screen. */
+        /** A tab pulled off its row: that pane alone is carried, the finger at ({@code rawX}, {@code rawY}) on screen. */
         void onTabHeld(long paneId, float rawX, float rawY);
 
         /**
          * The finger of a carry that began from the shown tab's Move button, which lives in a popup
-         * window: its moves, lift or cancel, for the desktop to carry on with ({@link #onTabHeld}).
+         * pane: its moves, lift or cancel, for the desktop to carry on with ({@link #onTabHeld}).
          */
         default void onCarryTouch(@NonNull MotionEvent ev) {}
 
-        /** A drag on the pill or the bar: the whole window ({@code shownId}'s group, every tab) is carried. */
+        /** A drag on the pill or the bar: the whole pane ({@code shownId}'s group, every tab) is carried. */
         void onGripHeld(long shownId, float rawX, float rawY);
 
-        /** A button of the bar was used on {@code windowId}; {@code anchor} is the pill (or the tab) on screen. */
+        /** A button of the bar was used on {@code paneId}; {@code anchor} is the pill (or the tab) on screen. */
         void onButton(long paneId, @NonNull Button button, @NonNull Rect anchor);
 
-        /** A screen reader asked to move {@code windowId} one tab {@code step} (-1 left, 1 right) in its group. */
+        /** A screen reader asked to move {@code paneId} one tab {@code step} (-1 left, 1 right) in its group. */
         void onTabMove(long paneId, int step);
 
-        /** A tab slid along its row: {@code windowId} goes beside {@code besideId}, before it or after it. */
+        /** A tab slid along its row: {@code paneId} goes beside {@code besideId}, before it or after it. */
         default void onTabSlid(long paneId, long besideId, boolean before) {}
 
-        /** A screen reader asked to take {@code windowId} out of its group into a window of its own. */
+        /** A screen reader asked to take {@code paneId} out of its group into a pane of its own. */
         void onTabDetach(long paneId);
 
-        /** The moves a screen reader offers for {@code windowId} ({@link TilingDesktop#windowMoves}). */
+        /** The moves a screen reader offers for {@code paneId} ({@link TilingDesktop#paneMoves}). */
         @NonNull
         default List<PaneMove> paneMoves(long paneId) {
             return java.util.Collections.emptyList();
         }
 
-        /** A screen reader ran {@code move} on {@code windowId}; true when it acted. */
+        /** A screen reader ran {@code move} on {@code paneId}; true when it acted. */
         default boolean onPaneMove(long paneId, @NonNull PaneMove move) {
             return false;
         }
     }
 
-    /** One tab: its window, kind, label, full path (a terminal's folder; null otherwise) and own icon. */
+    /** One tab: its pane, kind, label, full path (a terminal's folder; null otherwise) and own icon. */
     static final class Tab {
         final long paneId;
         @NonNull final PaneKind kind;
@@ -129,7 +129,7 @@ final class TilingTabStrip {
     /** A Home float's: it cannot be tiled or maximised either. */
     private static final Button[] HOME_FLOAT_BUTTONS = {Button.MINIMISE, Button.CLOSE};
 
-    /** The buttons a window's pill offers: only those that run ({@link TilingStack}'s rules). */
+    /** The buttons a pane's pill offers: only those that run ({@link TilingStack}'s rules). */
     @NonNull
     static Button[] actionsFor(boolean floating, boolean home) {
         if (!floating) return PILL_BUTTONS;
@@ -152,16 +152,16 @@ final class TilingTabStrip {
     static final float LIT_INSET_DP = 2f;
     /** The insertion marker's width, in dp. */
     static final float MARKER_DP = 2f;
-    /** How much more tint the bar wears than its window's ground, an alpha step (0..255). */
+    /** How much more tint the bar wears than its pane's ground, an alpha step (0..255). */
     static final int BAR_TINT_STEP = 0x40;
     /** Another tab's label, as an alpha of the ink. */
     static final int QUIET_INK_ALPHA = 0xB3;
-    /** The resting pill's glass: an alpha of the accent on the focused window, of the ink on the others. */
+    /** The resting pill's glass: an alpha of the accent on the focused pane, of the ink on the others. */
     static final int PILL_GLASS_ALPHA = 0x4D;
     static final int DIM_PILL_GLASS_ALPHA = 0x33;
 
     /**
-     * The resting pill's glass, which the shown tab wears too: the accent on the focused window, the
+     * The resting pill's glass, which the shown tab wears too: the accent on the focused pane, the
      * bar's ink (light or dark for a worn row) on the others.
      */
     static int restingGlass(boolean focused, int accent, int ink) {
@@ -169,7 +169,7 @@ final class TilingTabStrip {
             : ColorUtils.setAlphaComponent(ink, DIM_PILL_GLASS_ALPHA);
     }
 
-    /** The bar's alpha for a window glass of {@code windowsOpacityPercent}: a step more than the window's own. */
+    /** The bar's alpha for a pane glass of {@code panesOpacityPercent}: a step more than the pane's own. */
     static int barAlpha(int panesOpacityPercent) {
         return Math.min(255, PaneLook.glassAlpha(panesOpacityPercent) + BAR_TINT_STEP);
     }
@@ -200,31 +200,31 @@ final class TilingTabStrip {
     private long mShown = Long.MIN_VALUE;
     private int mShownIndex;
     private boolean mMaximised;
-    /** Whether the window wearing this has focus: the pill takes the focus colour. */
+    /** Whether the pane wearing this has focus: the pill takes the focus colour. */
     private boolean mFocused;
-    /** Whether this window's card is open: the pill wears the accent. */
+    /** Whether this pane's card is open: the pill wears the accent. */
     private boolean mCardOpen;
-    /** Whether the bar lies along the window's bottom edge. */
+    /** Whether the bar lies along the pane's bottom edge. */
     private boolean mAtBottom;
     /** What the pill offers: a tile's four by default, fewer for a Float. */
     @NonNull private Button[] mActions = PILL_BUTTONS;
-    /** Whether the window is a pinned Float: a small pin follows its name. */
+    /** Whether the pane is a pinned Float: a small pin follows its name. */
     private boolean mPinned;
     @Nullable private Drawable mPinMark;
     private float mNameWidth;
     @NonNull private TitleBar.Box mPinBox = new TitleBar.Box(0f, 0f, 0f, 0f);
     private boolean mPinShown;
 
-    // The look: the window's corner, px, and the bar's tint with its alpha.
+    // The look: the pane's corner, px, and the bar's tint with its alpha.
     private float mCornerPx;
     private int mBarColour = ColorUtils.setAlphaComponent(0xFF202124, barAlpha(100));
-    /** The bar's tint at the window's opacity: {@link #mBarColour} unless it wears the row facing it. */
+    /** The bar's tint at the pane's opacity: {@link #mBarColour} unless it wears the row facing it. */
     private int mTintColour = mBarColour;
     /** The colour of the content row facing the bar when it is one solid colour, else 0 ({@link #setTopRow}). */
     private int mTopRow;
-    /** The window's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
+    /** The pane's Linux Opacity, percent: a worn Linux row is drawn at it ({@link #setLinuxOpacity}). */
     private int mLinuxOpacity = 100;
-    /** The window the row in {@link #mTopRow} was read from, so a row never outlives it. */
+    /** The pane the row in {@link #mTopRow} was read from, so a row never outlives it. */
     private long mTopRowPane = -1;
     @Nullable private PaneKind mTopRowKind;
     /** Whether the tint eases out into the body ({@link TitleBarJoin#fades}). */
@@ -247,7 +247,7 @@ final class TilingTabStrip {
     private float mLead;
     private float mRoom;
     @Nullable private TabStripLayout.Tabs mFit;
-    /** A sole window's name as the bar shows it; null when there is no room for a letter. */
+    /** A sole pane's name as the bar shows it; null when there is no room for a letter. */
     @Nullable private String mName;
     /** Each tab's label (null for an icon alone) and that label's width. */
     @NonNull private String[] mTexts = new String[0];
@@ -271,7 +271,7 @@ final class TilingTabStrip {
     private boolean mSliding;
     private float mSlideDx;
     private float mSlideDy;
-    /** The window the touch went down on, so a change of the tabs under the finger finds it again. */
+    /** The pane the touch went down on, so a change of the tabs under the finger finds it again. */
     private long mDownPane = TilingStack.NO_PANE;
     /** The row's scroll as the touch went down, and the finger's frame x now: a scrolled row carries the tab. */
     private float mDownScroll;
@@ -306,7 +306,7 @@ final class TilingTabStrip {
         return mTabs.size() <= 1;
     }
 
-    /** The bar's height, px: the rows it takes from its window. */
+    /** The bar's height, px: the rows it takes from its pane. */
     float heightPx() {
         return TitleBar.barPx(mDensity, mFontScale);
     }
@@ -316,12 +316,12 @@ final class TilingTabStrip {
         return TitleBar.barPx(density, fontScale);
     }
 
-    /** Whether the bar lies along the window's bottom edge. */
+    /** Whether the bar lies along the pane's bottom edge. */
     boolean atBottom() {
         return mAtBottom;
     }
 
-    /** The bar goes to the window's bottom edge ({@code true}) or its top; true when it moved. */
+    /** The bar goes to the pane's bottom edge ({@code true}) or its top; true when it moved. */
     boolean setAtBottom(boolean atBottom) {
         if (atBottom == mAtBottom) return false;
         mAtBottom = atBottom;
@@ -360,7 +360,7 @@ final class TilingTabStrip {
         mShown = shown;
         mShownIndex = 0;
         for (int i = 0; i < mTabs.size(); i++) if (mTabs.get(i).paneId == shown) mShownIndex = i;
-        // The row was the previous window's: it is read again for this one, never worn meanwhile.
+        // The row was the previous pane's: it is read again for this one, never worn meanwhile.
         PaneKind kind = shownKind();
         if (mTopRowKind != kind || mTopRowPane != shown) {
             mTopRow = 0;
@@ -373,7 +373,7 @@ final class TilingTabStrip {
         return true;
     }
 
-    /** Whether {@code a} and {@code b} hold the same windows, in any order. */
+    /** Whether {@code a} and {@code b} hold the same panes, in any order. */
     private static boolean samePanes(@NonNull List<Tab> a, @NonNull List<Tab> b) {
         if (a.size() != b.size()) return false;
         outer:
@@ -386,7 +386,7 @@ final class TilingTabStrip {
 
     /**
      * The tabs are about to become {@code next} under a finger that went down on a tab: the touch
-     * follows its window to its new index, or ends where the window left (nothing is carried, slid
+     * follows its pane to its new index, or ends where the pane left (nothing is carried, slid
      * or pressed for the rest of that touch).
      */
     private void followGestureInto(@NonNull List<Tab> next) {
@@ -406,7 +406,7 @@ final class TilingTabStrip {
         mDownPane = TilingStack.NO_PANE;
     }
 
-    /** The window is a Float ({@code floating}) of Home or not: its pill offers what runs. True when it changed. */
+    /** The pane is a Float ({@code floating}) of Home or not: its pill offers what runs. True when it changed. */
     boolean setActions(boolean floating, boolean home) {
         Button[] actions = actionsFor(floating, home);
         if (actions == mActions) return false;
@@ -414,7 +414,7 @@ final class TilingTabStrip {
         return true;
     }
 
-    /** The window is pinned: a pin mark follows its name; true when that changed. */
+    /** The pane is pinned: a pin mark follows its name; true when that changed. */
     boolean setPinned(boolean pinned) {
         if (pinned == mPinned) return false;
         mPinned = pinned;
@@ -437,7 +437,7 @@ final class TilingTabStrip {
         return mPinMark != null;
     }
 
-    /** The pin mark's box in the frame, px; null when the window is not pinned or the name leaves no room. */
+    /** The pin mark's box in the frame, px; null when the pane is not pinned or the name leaves no room. */
     @Nullable
     TitleBar.Box pinBox() {
         ensureLaidOut();
@@ -451,7 +451,7 @@ final class TilingTabStrip {
         return true;
     }
 
-    /** The window's card opened or closed: the pill wears the accent while it is open. True when it changed. */
+    /** The pane's card opened or closed: the pill wears the accent while it is open. True when it changed. */
     boolean setCardOpen(boolean open) {
         if (open == mCardOpen) return false;
         mCardOpen = open;
@@ -464,7 +464,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * Takes the window look the bar follows: the window's corner (px), its Windows Opacity and the
+     * Takes the pane look the bar follows: the pane's corner (px), its Windows Opacity and the
      * colour its glass is tinted with ({@code tint}, alpha ignored). True when anything changed.
      */
     boolean setLook(float paneCornerPx, int panesOpacityPercent, int tint) {
@@ -480,7 +480,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * The Linux Opacity the window body is drawn at, percent; a worn Linux row takes it
+     * The Linux Opacity the pane body is drawn at, percent; a worn Linux row takes it
      * ({@link TitleBarJoin#barColour}). True when anything drawn changed.
      */
     boolean setLinuxOpacity(int percent) {
@@ -489,7 +489,7 @@ final class TilingTabStrip {
         return rejoin();
     }
 
-    /** The kind of the shown window; a bar with no tabs reads as a shell's. */
+    /** The kind of the shown pane; a bar with no tabs reads as a shell's. */
     @NonNull
     private PaneKind shownKind() {
         return mShownIndex < mTabs.size() ? mTabs.get(mShownIndex).kind : PaneKind.SHELL;
@@ -497,7 +497,7 @@ final class TilingTabStrip {
 
     /**
      * The content row facing the bar is one solid colour {@code rowColour} (0 when it is not, or the
-     * shown window shows none): the bar of a shell or a Linux window then wears it ({@link TitleBarJoin}).
+     * shown pane shows none): the bar of a shell or a Linux window then wears it ({@link TitleBarJoin}).
      * True when anything drawn changed.
      */
     boolean setTopRow(int rowColour) {
@@ -506,7 +506,7 @@ final class TilingTabStrip {
         return rejoin();
     }
 
-    /** The kind of the shown window, for the frame that finds the row facing the bar. */
+    /** The kind of the shown pane, for the frame that finds the row facing the bar. */
     @NonNull
     PaneKind shown() {
         return shownKind();
@@ -545,7 +545,7 @@ final class TilingTabStrip {
         }
     }
 
-    /** The bar's colour now (its tint at a step more than the window's), for tests. */
+    /** The bar's colour now (its tint at a step more than the pane's), for tests. */
     int barColour() {
         return mBarColour;
     }
@@ -577,7 +577,7 @@ final class TilingTabStrip {
     }
 
     private int mLayoutCount;
-    /** The room the last tab of a group keeps for the pill, px (0 for a sole window). */
+    /** The room the last tab of a group keeps for the pill, px (0 for a sole pane). */
     private float mReserve;
 
     /**
@@ -603,7 +603,7 @@ final class TilingTabStrip {
     }
 
     /**
-     * The ground the window's body lays over its glass beside the bar ({@code colour}, 0 for none):
+     * The ground the pane's body lays over its glass beside the bar ({@code colour}, 0 for none):
      * a shell's tint, which its terminal wears below the bar. The bar's fade ends on it, so only the
      * bar's own step of tint eases out and nothing shows through at the seam. True when it changed.
      */
@@ -640,7 +640,7 @@ final class TilingTabStrip {
             return;
         }
         mName = null;
-        // A group's tabs run the bar's whole width, flush with the window's sides; the pill sits
+        // A group's tabs run the bar's whole width, flush with the pane's sides; the pill sits
         // inside the last tab, which keeps its room.
         mLead = 0f;
         mRoom = width;
@@ -699,7 +699,7 @@ final class TilingTabStrip {
         return TabStripLayout.clampScroll(fit, room, s);
     }
 
-    /** A sole window's name: its icon and as much of its name as fits before the pill. */
+    /** A sole pane's name: its icon and as much of its name as fits before the pill. */
     private void layOutName() {
         mName = null;
         mPinShown = false;
@@ -749,7 +749,7 @@ final class TilingTabStrip {
     void draw(@NonNull Canvas canvas) {
         if (mTabs.isEmpty()) return;
         TitleBar.Box bar = mBar;
-        // The window's own glass is under it: the bar lays a step more tint over it.
+        // The pane's own glass is under it: the bar lays a step more tint over it.
         // Beside the content it eases out (TitleBar.seamFade), so bar and body meet as one slab.
         TitleBar.Box fade = mSeamBox;
         mFill.setColor(mBarColour);
@@ -795,7 +795,7 @@ final class TilingTabStrip {
     private void drawTabs(@NonNull Canvas canvas) {
         TabStripLayout.Tabs fit = mFit;
         if (fit == null) return;
-        // The lit tab fills the bar's band and takes the window's own corner, so at the row's ends
+        // The lit tab fills the bar's band and takes the pane's own corner, so at the row's ends
         // its corners are the frame's.
         float top = mBar.top;
         float bottom = mBar.bottom;
@@ -885,13 +885,13 @@ final class TilingTabStrip {
         }
     }
 
-    /** Whether the pill is in use: pressed or carried, its buttons out, or its window's card open. */
+    /** Whether the pill is in use: pressed or carried, its buttons out, or its pane's card open. */
     private boolean pillLit() {
         return mDownOn == ON_PILL || mCardOpen || (mButtons != null && mButtons.isShowing());
     }
 
     /**
-     * The window pill: at rest a capsule of tinted glass (accent-tinted on the focused window, ink
+     * The pane pill: at rest a capsule of tinted glass (accent-tinted on the focused pane, ink
      * on the others) with its rim and lit top edge; while in use it rises (its contact shadow) in
      * the solid accent.
      */
@@ -1140,7 +1140,7 @@ final class TilingTabStrip {
         return on == ON_PILL ? ON_GRIP : on;
     }
 
-    /** The window a cursor hold at frame x lifts: the tab's, or on the pill or the grip the shown one. */
+    /** The pane a cursor hold at frame x lifts: the tab's, or on the pill or the grip the shown one. */
     long holdTargetAt(float frameX) {
         int on = partAt(frameX, mCursorHit);
         int i = mCursorHit[0];
@@ -1149,7 +1149,7 @@ final class TilingTabStrip {
         return TilingStack.NO_PANE;
     }
 
-    /** A long press: a name (a tab's or a sole window's) is renamed. */
+    /** A long press: a name (a tab's or a sole pane's) is renamed. */
     private void onHold() {
         if (mHeld || mMoved) return;
         if (mDownOn == ON_PILL) {
@@ -1198,7 +1198,7 @@ final class TilingTabStrip {
                     mMoved = true;
                     mHost.removeCallbacks(mHold);
                     if (mDownOn != ON_TAB) {
-                        // The pill, a sole window's name or a group's free bar: the window comes up at once.
+                        // The pill, a sole pane's name or a group's free bar: the pane comes up at once.
                         mHeld = true;
                         mListener.onGripHeld(mShown, ev.getRawX(), ev.getRawY());
                         mHost.invalidate();
@@ -1363,7 +1363,7 @@ final class TilingTabStrip {
         return mButtons;
     }
 
-    /** Presses {@code button} on {@code window}, anchored at {@code box} of the frame. */
+    /** Presses {@code button} on {@code pane}, anchored at {@code box} of the frame. */
     private void press(long pane, @NonNull Button button, @NonNull TitleBar.Box box) {
         Rect anchor = new Rect(Math.round(box.left), Math.round(box.top), Math.round(box.right),
             Math.round(box.bottom));
@@ -1372,7 +1372,7 @@ final class TilingTabStrip {
         mListener.onButton(pane, button, anchor);
     }
 
-    /** A screen reader pressed control {@code k}, which is {@code button}, of the shown window. */
+    /** A screen reader pressed control {@code k}, which is {@code button}, of the shown pane. */
     void press(@NonNull Button button, int k) {
         ensureLaidOut();
         press(mShown, button, mPill);
@@ -1397,7 +1397,7 @@ final class TilingTabStrip {
         return mTabs.size();
     }
 
-    /** Whether window {@code windowId} is one of this bar's tabs. */
+    /** Whether pane {@code paneId} is one of this bar's tabs. */
     boolean holds(long paneId) {
         for (Tab tab : mTabs) if (tab.paneId == paneId) return true;
         return false;
@@ -1435,7 +1435,7 @@ final class TilingTabStrip {
         return mActions[Math.max(0, Math.min(mActions.length - 1, k))];
     }
 
-    /** Tab {@code i}'s target in the frame: a sole window's name, or its tab clipped to the bar. */
+    /** Tab {@code i}'s target in the frame: a sole pane's name, or its tab clipped to the bar. */
     void tabBounds(int i, @NonNull Rect out) {
         ensureLaidOut();
         out.setEmpty();

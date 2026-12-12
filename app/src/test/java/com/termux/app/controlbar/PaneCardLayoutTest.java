@@ -8,7 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The window card's geometry (#496): the room its name and chips get, its action rows, its ink on the accent. */
+/** The pane card's geometry (#496): the room its name and chips get, its action rows, its ink on the accent. */
 public class PaneCardLayoutTest {
 
     private static final float D = 2f;

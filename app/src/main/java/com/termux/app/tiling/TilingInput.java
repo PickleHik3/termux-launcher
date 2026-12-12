@@ -17,9 +17,9 @@ import java.util.List;
  *       swipes, an extra key, the palette, launcherctl);</li>
  *   <li>on Home, a two-finger swipe up while that gesture is set to nothing, or any Home gesture
  *       set to the Terminal, goes down to the Workspace below;</li>
- *   <li>a still finger on an edge band of a Workspace or on an edge between the windows
- *       of a bay ({@link #edgeZoneAt}), the border hold; a finger that drags on such an edge
- *       pushes it ({@link Bays}).</li>
+ *   <li>a still finger on an edge band of a Workspace or on an edge between the panes
+ *       of a window ({@link #edgeZoneAt}), the border hold; a finger that drags on such an edge
+ *       pushes it ({@link Windows}).</li>
  * </ul>
  *
  * <p>Pure: no Android views.
@@ -133,9 +133,9 @@ public final class TilingInput {
     }
 
     /**
-     * The id of window {@code number} (from 1) of {@code workspace}, counted in mark order: every
-     * tiled window group by group, a tab group's tabs and a column's stacked windows included,
-     * then the Floats (2026-11-29). {@link TilingStack#NO_WINDOW} past the last one.
+     * The id of pane {@code number} (from 1) of {@code workspace}, counted in mark order: every
+     * tiled pane group by group, a tab group's tabs and a column's stacked panes included,
+     * then the Floats (2026-11-29). {@link TilingStack#NO_PANE} past the last one.
      */
     public static long paneNumbered(@Nullable TilingWorkspace workspace, int number) {
         if (workspace == null || number < 1) return TilingStack.NO_PANE;
@@ -143,7 +143,7 @@ public final class TilingInput {
         return number <= panes.size() ? panes.get(number - 1).id() : TilingStack.NO_PANE;
     }
 
-    /** The Workspace number 1…15 that {@code tool} ({@code window.send.N}) sends the window to, or 0. */
+    /** The Workspace number 1…15 that {@code tool} ({@code window.send.N}) sends the pane to, or 0. */
     public static int workspaceToSendTo(@Nullable String tool) {
         return numbered(ToolAliases.canonical(tool), LauncherToolRegistry.TOOL_PANE_SEND_PREFIX);
     }
@@ -174,8 +174,8 @@ public final class TilingInput {
 
     /**
      * The border a press at ({@code x}, {@code y}) holds on a Workspace view {@code width} wide:
-     * the air around the windows' room ({@code roomLeft} … {@code roomBottom}, the very bounds the
-     * windows are laid out in, so no window's pixel is ever a hold), between Android's bars
+     * the air around the panes' room ({@code roomLeft} … {@code roomBottom}, the very bounds the
+     * panes are laid out in, so no pane's pixel is ever a hold), between Android's bars
      * ({@code top} … {@code bottom}). The corners, where two bands meet, under the bars, and
      * everything inside the room are {@link BorderDrag.Border#NONE}.
      */
@@ -198,11 +198,11 @@ public final class TilingInput {
     }
 
     /**
-     * The border a press at ({@code x}, {@code y}) holds on a full-screen window standing in the
+     * The border a press at ({@code x}, {@code y}) holds on a full-screen pane standing in the
      * room {@code roomLeft} … {@code roomBottom} (the full room: no air round it, so {@link #holdAt}
-     * finds nothing): the window's own outer band {@code bandPx} deep, the depth of the air round a
+     * finds nothing): the pane's own outer band {@code bandPx} deep, the depth of the air round a
      * tiled room, so the hold sits in the same place in both. The corners, Android's bars and the
-     * rest of the window are CONTENT. At the screen's sides the band lies inside the phone's
+     * rest of the pane are CONTENT. At the screen's sides the band lies inside the phone's
      * back-swipe edge: a still finger is not a back swipe, so the hold keeps it, and a finger that
      * swipes is the back gesture's (the hold sees a cancel and does nothing).
      */
@@ -267,7 +267,7 @@ public final class TilingInput {
         return new Zone(zone.kind, side, zone.column, zone.centreX, zone.centreY);
     }
 
-    /** Whether {@code zone} is on the desktop's outer edge: the air round the windows or a full-screen window's band. */
+    /** Whether {@code zone} is on the desktop's outer edge: the air round the panes or a full-screen pane's band. */
     public static boolean isOuterEdge(@NonNull Zone zone) {
         return zone.kind == Zone.Kind.OUTER || zone.kind == Zone.Kind.PANE_EDGE;
     }
@@ -281,19 +281,19 @@ public final class TilingInput {
     /** What lies under a press on a Workspace: see {@link #edgeZoneAt}. */
     public static final class Zone {
         public enum Kind {
-            /** The air around the windows' room: a border hold. */
+            /** The air around the panes' room: a border hold. */
             OUTER,
             /**
-             * The edge between two windows of a bay ({@link Bays.Edge}, {@code column} its index in
+             * The edge between two panes of a window ({@link Windows.Edge}, {@code column} its index in
              * the page's edges): a hold steps across it, a drag pushes, a double tap undoes pushes.
              */
             EDGE,
             /**
-             * The outer band of a full-screen window, which leaves no air round it
-             * ({@link #windowEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
+             * The outer band of a full-screen pane, which leaves no air round it
+             * ({@link #paneEdgeAt}): a border hold, like OUTER, but never a tap on the wallpaper.
              */
             PANE_EDGE,
-            /** Anything else, a window's body above all: the touch belongs to it. */
+            /** Anything else, a pane's body above all: the touch belongs to it. */
             CONTENT
         }
 
@@ -316,12 +316,12 @@ public final class TilingInput {
             this.centreY = centreY;
         }
 
-        /** Whether a drag here resizes: a gap between windows, never the air round them (round 3). */
+        /** Whether a drag here resizes: a gap between panes, never the air round them (round 3). */
         public boolean resizes() {
             return kind == Kind.EDGE;
         }
 
-        /** Whether a drag here moves sideways (a column gap, an edge between side-by-side windows). */
+        /** Whether a drag here moves sideways (a column gap, an edge between side-by-side panes). */
         public boolean dragsSideways() {
             return kind == Kind.EDGE && (side == BorderDrag.Border.LEFT || side == BorderDrag.Border.RIGHT);
         }
@@ -330,10 +330,10 @@ public final class TilingInput {
 
 
     /**
-     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of bays: the air round the
-     * room (as {@link #holdAt}, corners excluded), or the edge between two windows of a bay ({@link Zone.Kind#EDGE}),
-     * each taking a strip {@code stripPx} across centred on it; the gap between two bays is no edge
-     * (a push never crosses a bay). {@code edges} are in strip coordinates, scrolled by {@code scroll}.
+     * The zone a press at ({@code x}, {@code y}) lands in on a Workspace of windows: the air round the
+     * room (as {@link #holdAt}, corners excluded), or the edge between two panes of a window ({@link Zone.Kind#EDGE}),
+     * each taking a strip {@code stripPx} across centred on it; the gap between two windows is no edge
+     * (a push never crosses a window). {@code edges} are in strip coordinates, scrolled by {@code scroll}.
      */
     @NonNull
     public static Zone edgeZoneAt(float x, float y, float width, float top, float bottom,
@@ -344,7 +344,7 @@ public final class TilingInput {
     }
 
     /**
-     * As {@link #edgeZoneAt} with the windows' pills: {@code pills} holds {@code pillCount} touch
+     * As {@link #edgeZoneAt} with the panes' pills: {@code pills} holds {@code pillCount} touch
      * rectangles (left, top, right, bottom each, in the edges' coordinates). A press inside one is
      * the pill's, never an edge's: the gap keeps the rest of its strip. Null-tolerant.
      */
@@ -424,6 +424,6 @@ public final class TilingInput {
         return new Zone(Zone.Kind.EDGE, side, index, 0f, 0f);
     }
 
-    /** The touch strip every gap between windows takes, in dp, centred on the gap (round 3). */
+    /** The touch strip every gap between panes takes, in dp, centred on the gap (round 3). */
     public static final float GAP_STRIP_DP = 24f;
 }

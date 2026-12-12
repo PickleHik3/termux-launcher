@@ -210,7 +210,7 @@ public class DockSizedItemsRenderTest {
         com.termux.app.statusbar.TopPaneFeed.setListenerConnected(false);
     }
 
-    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the window. */
+    /** The cover is a tile-sized copy, let go when nothing plays and when the bar leaves the pane. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void theCoverIsLetGo() {
         feedMedia(true);

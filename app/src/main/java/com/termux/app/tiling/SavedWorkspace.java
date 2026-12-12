@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A saved Workspace (#431; spec "Windows and places": sessions retire): one Workspace's windows,
+ * A saved Workspace (#431; spec "Panes and places": sessions retire): one Workspace's panes,
  * layout, tabs, Floats and working directories, kept under a name in
  * {@link SavedWorkspaceStore} and loaded back as a new Workspace. Its form is the stack's own for
  * one Workspace ({@link TilingStack#workspaceToJson}), plus, per Linux window, the catalogue key
  * it was launched from when the launcher knew it, and whether it opens at start.
  *
- * <p>Loading gives every window a new id; the layout state (Scrolling's widths, Dwindle's tree)
- * names windows by id, so it is renumbered with them. Shells start in their directories when the
+ * <p>Loading gives every pane a new id; the layout state (Scrolling's widths, Dwindle's tree)
+ * names panes by id, so it is renumbered with them. Shells start in their directories when the
  * desktop next draws them; Linux apps are for the caller to launch again ({@link Loaded#linux}).
  *
  * <p>Each save has an id of its own, kept through renames; a Workspace saved as it or loaded from
@@ -43,7 +43,7 @@ public final class SavedWorkspace {
     public static final class Relaunch {
         /** The new window's id in the stack it was loaded into. */
         public final long paneId;
-        /** Its app id (the window's class); empty when it was never learnt. */
+        /** Its app id (the pane's class); empty when it was never learnt. */
         @NonNull public final String appId;
         /** The catalogue key it was launched from, or null when the launcher did not know it. */
         @Nullable public final String key;
@@ -59,7 +59,7 @@ public final class SavedWorkspace {
     public static final class Loaded {
         /** The new Workspace's number. */
         public final int number;
-        /** Each saved window id to its new one, tiles before Floats. */
+        /** Each saved pane id to its new one, tiles before Floats. */
         @NonNull public final Map<Long, Long> ids;
         /** The Linux windows to launch again, in order. */
         @NonNull public final List<Relaunch> linux;
@@ -90,7 +90,7 @@ public final class SavedWorkspace {
     }
 
     /**
-     * Workspace {@code number} of {@code stack} as it stands, with {@code launchKeys} (window id to
+     * Workspace {@code number} of {@code stack} as it stands, with {@code launchKeys} (pane id to
      * catalogue key) kept for its Linux windows. The caller writes the layout state and the
      * shells' directories into the stack first. Null for no such Workspace or an empty one.
      */
@@ -129,7 +129,7 @@ public final class SavedWorkspace {
         return on == openAtStart ? this : new SavedWorkspace(document, workspace, new HashMap<>(keys), id, on, preview);
     }
 
-    /** How many windows it holds. */
+    /** How many panes it holds. */
     public int paneCount() {
         return preview.panes().size();
     }
@@ -153,7 +153,7 @@ public final class SavedWorkspace {
         }
     }
 
-    /** {@link #encode}'s text read back, or null for anything that holds no window it can read. */
+    /** {@link #encode}'s text read back, or null for anything that holds no pane it can read. */
     @Nullable
     public static SavedWorkspace decode(@Nullable String text) {
         if (text == null || text.isEmpty()) return null;
@@ -172,7 +172,7 @@ public final class SavedWorkspace {
                 try {
                     if (!key.isEmpty()) keys.put(Long.parseLong(name), key);
                 } catch (NumberFormatException e) {
-                    // Not a window id: left out.
+                    // Not a pane id: left out.
                 }
             }
             String id = json.optString("id", "");
@@ -185,8 +185,8 @@ public final class SavedWorkspace {
 
     /**
      * Adds it to {@code stack} as a new Workspace before the waiting one, named {@code name} (null
-     * keeps the name it was saved with); the place in front stays. A Display window is left out
-     * when {@code stack} already has one, as there is one; an Assistant window always is. Null when nothing
+     * keeps the name it was saved with); the place in front stays. A Display pane is left out
+     * when {@code stack} already has one, as there is one; an Assistant pane always is. Null when nothing
      * was added.
      */
     @Nullable
@@ -204,7 +204,7 @@ public final class SavedWorkspace {
             Map.Entry<Long, Long> entry = it.next();
             TilingPane pane = stack.pane(entry.getValue());
             if (pane == null) continue;
-            // The Assistant is the AI page now, no window (ADR 0043): a saved one is left out.
+            // The Assistant is the AI page now, no pane (ADR 0043): a saved one is left out.
             boolean taken = (pane.kind() == PaneKind.DISPLAY && hasDisplay)
                 || pane.kind() == PaneKind.ASSISTANT;
             if (!taken) continue;
@@ -255,8 +255,8 @@ public final class SavedWorkspace {
     }
 
     /**
-     * {@code state} (a Scrolling or a Dwindle layout state) with each window id put through
-     * {@code ids}; an id it does not name becomes {@link TilingStack#NO_WINDOW}, which the layout
+     * {@code state} (a Scrolling or a Dwindle layout state) with each pane id put through
+     * {@code ids}; an id it does not name becomes {@link TilingStack#NO_PANE}, which the layout
      * then drops. Null for no state or one of neither form.
      */
     @Nullable
@@ -269,7 +269,7 @@ public final class SavedWorkspace {
                 if (root != null) renumberNode(root, ids, 0);
                 return json.toString();
             }
-            JSONArray windows = json.optJSONArray("bays");
+            JSONArray windows = json.optJSONArray("bays"); // the stored key keeps the old word
             if (windows != null) {
                 for (int i = 0; i < windows.length(); i++) {
                     JSONObject window = windows.optJSONObject(i);
@@ -306,7 +306,7 @@ public final class SavedWorkspace {
         if (second != null) renumberNode(second, ids, depth + 1);
     }
 
-    /** A bay's tree ({@link Bays#encode}): each leaf's window renumbered. */
+    /** A window's tree ({@link Windows#encode}): each leaf's pane renumbered. */
     private static void renumberWindow(@NonNull JSONObject node, @NonNull Map<Long, Long> ids, int depth)
             throws JSONException {
         if (depth > MAX_NODE_DEPTH) return;

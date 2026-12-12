@@ -30,7 +30,7 @@ import java.util.List;
 
 /**
  * A flick moves the focus one pane through the host's own rule, the one the keys use, and never
- * opens a Workspace; the held map's sideways steps take the bay as their unit (ADR 0048).
+ * opens a Workspace; the held map's sideways steps take the window as their unit (ADR 0048).
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -52,7 +52,7 @@ public class SwitcherWindowsTest {
         c = stack.openIn(Place.workspace(1), PaneSpec.shell("/c"), false);
         d = stack.openIn(Place.workspace(1), PaneSpec.shell("/d"), false);
         stack.goTo(Place.workspace(1));
-        // A T whose bottom left was focused last, and the fourth window alone, as the desktop keeps them.
+        // A T whose bottom left was focused last, and the fourth pane alone, as the desktop keeps them.
         Windows.Metrics room = new Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
         List<long[]> tiles = new ArrayList<>();
         Windows.State windows = null;

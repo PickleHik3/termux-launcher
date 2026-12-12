@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * A tab group's tab bar on its window's top border (spec "The tiling wall", Tab groups): it takes
+ * A tab group's tab bar on its pane's top border (spec "The tiling wall", Tab groups): it takes
  * no rows, every tab is named while they fit, past that the shown tab keeps its name and the others
  * shrink to icons, and past even that it scrolls with the shown tab whole.
  */
@@ -21,7 +21,7 @@ public class TabStripLayoutTest {
         return Math.max(0f, (barDp - 30f) * D);
     }
 
-    /** The bar's tabs in a window {@code windowDp} wide. */
+    /** The bar's tabs in a pane {@code paneDp} wide. */
     private static TabStripLayout.Tabs pane(float paneDp, int count, int shown) {
         return TabStripLayout.tabs(room(paneDp), count, shown, D, 1f);
     }
@@ -29,7 +29,7 @@ public class TabStripLayoutTest {
 
     @Test
     public void everyTabIsNamedWhileTheyAllFit() {
-        // 360dp window: 336dp of room holds three 88dp named tabs and their gaps.
+        // 360dp pane: 336dp of room holds three 88dp named tabs and their gaps.
         TabStripLayout.Tabs three = pane(360f, 3, 1);
         for (int i = 0; i < 3; i++) assertTrue(three.expanded[i]);
         assertEquals(three.widths[0], three.widths[2], EPS);
@@ -38,7 +38,7 @@ public class TabStripLayoutTest {
 
     @Test
     public void pastThatTheShownTabKeepsItsNameAndTheOthersShrinkToIcons() {
-        // 200dp window: 170dp of room inside the row, too narrow for two named tabs (180dp).
+        // 200dp pane: 170dp of room inside the row, too narrow for two named tabs (180dp).
         TabStripLayout.Tabs two = pane(200f, 2, 1);
         assertFalse(two.expanded[0]);
         assertTrue(two.expanded[1]);

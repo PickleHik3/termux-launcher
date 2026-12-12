@@ -36,11 +36,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A window's card on screen (#496, {@link WindowMenu}): a raised physical surface in the SHEETS
- * layer, under the pill that opened it or beside the held mark. The window's name with Rename and a
- * round Close, the four state tiles (the window's own lit with the accent), the actions two to a
+ * A pane's card on screen (#496, {@link PaneMenu}): a raised physical surface in the SHEETS
+ * layer, under the pill that opened it or beside the held mark. The pane's name with Rename and a
+ * round Close, the four state tiles (the pane's own lit with the accent), the actions two to a
  * row, and Send to's chips. A clear scrim takes a touch outside the card as "close"; Back closes it
- * through the bar ({@link ControlBar#closeSheet}). Geometry is {@link WindowCardLayout}'s.
+ * through the bar ({@link ControlBar#closeSheet}). Geometry is {@link PaneCardLayout}'s.
  */
 public final class PaneMenuView extends FrameLayout {
 
@@ -153,7 +153,7 @@ public final class PaneMenuView extends FrameLayout {
 
     /**
      * Opens the card for {@code subject} in the SHEETS layer just below {@code screen}, a rect on
-     * screen (the window's pill), centred under it and kept on screen; above it where too little
+     * screen (the pane's pill), centred under it and kept on screen; above it where too little
      * room is left below. False when there is no sheets layer.
      */
     public boolean showBelow(@NonNull View anchor, @NonNull Rect screen, @NonNull PaneMenu.Subject subject,
@@ -211,7 +211,7 @@ public final class PaneMenuView extends FrameLayout {
         if (getParent() == null) {
             host.addView(this, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-            // A screen reader hears the card open and starts on the window's name.
+            // A screen reader hears the card open and starts on the pane's name.
             mCard.post(() -> {
                 if (!isOpen()) return;
                 mCard.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
@@ -301,7 +301,7 @@ public final class PaneMenuView extends FrameLayout {
         return params;
     }
 
-    /** The window's kind and name, Rename beside the name, and the round Close at the far end. */
+    /** The pane's kind and name, Rename beside the name, and the round Close at the far end. */
     @NonNull
     private View header(@NonNull PaneMenu.Subject subject, @NonNull String paneName) {
         LinearLayout row = new LinearLayout(getContext());
@@ -363,7 +363,7 @@ public final class PaneMenuView extends FrameLayout {
         return row;
     }
 
-    /** The four state tiles in one row, the window's own lit with the accent. */
+    /** The four state tiles in one row, the pane's own lit with the accent. */
     @NonNull
     private View states(@NonNull PaneMenu.Subject subject) {
         LinearLayout row = new LinearLayout(getContext());
@@ -446,7 +446,7 @@ public final class PaneMenuView extends FrameLayout {
         return row;
     }
 
-    /** Send to: its label, then a chip per place, the window's own dimmed, New's rim dashed. */
+    /** Send to: its label, then a chip per place, the pane's own dimmed, New's rim dashed. */
     @NonNull
     private View sendTo(@NonNull PaneMenu.Subject subject) {
         LinearLayout row = new LinearLayout(getContext());
@@ -671,7 +671,7 @@ public final class PaneMenuView extends FrameLayout {
             : context.getString(R.string.window_card_named_workspace, number, row.name);
     }
 
-    /** A window's name, or its kind's when it has none. */
+    /** A pane's name, or its kind's when it has none. */
     @NonNull
     static String paneName(@NonNull Context context, @Nullable String name, @Nullable PaneKind kind) {
         if (name != null && !name.isEmpty()) return name;
@@ -691,7 +691,7 @@ public final class PaneMenuView extends FrameLayout {
 
     // ---- for tests ----------------------------------------------------------------------------------
 
-    /** The window's name on the header; null before the card was bound. */
+    /** The pane's name on the header; null before the card was bound. */
     @Nullable
     CharSequence title() {
         return mTitle == null ? null : mTitle.getText();

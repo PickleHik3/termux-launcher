@@ -26,7 +26,7 @@ public class StackAxisTest {
         assertEquals(-400f, StackAxis.BELOW.offsetYPx(1, 1.5f, 800), 0f);
     }
 
-    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec windows-and-workspaces-2026-12-12). */
+    /** Beside: Workspace 1 ends Home's line, the other Workspaces hang below it (spec panes-and-workspaces-2026-12-12). */
     @Test
     public void besideWorkspaceOneIsRightOfHomeAndTheRestBelowIt() {
         // From Home: Workspace 1 one width right, Workspace 2 below that.

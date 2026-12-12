@@ -7,7 +7,7 @@ import com.termux.app.tiling.TilingStack;
 
 /**
  * Where a window's panes stand in Overview's picture of it, and which pane a finger is on: the
- * window's own split ({@link Bays.Shape}), fitted inside a box at its own aspect and centred. The
+ * window's own split ({@link Windows.Shape}), fitted inside a box at its own aspect and centred. The
  * picture and the touch read this one answer, so the pane drawn is the pane held. A window of more
  * than {@link #MAX_PANES} panes is not drawn pane by pane: it shows its count, and no pane of it
  * is held from Overview.
@@ -50,7 +50,7 @@ public final class WindowShapeGeometry {
 
     /**
      * The pane of {@code shape} at ({@code x}, {@code y}) in a {@code width} by {@code height} box,
-     * the gaps counting for the nearest pane; {@link TilingStack#NO_WINDOW} outside the window, or
+     * the gaps counting for the nearest pane; {@link TilingStack#NO_PANE} outside the window, or
      * for a window not drawn pane by pane.
      */
     public static long paneAt(@NonNull Windows.Shape shape, float width, float height, float x, float y) {

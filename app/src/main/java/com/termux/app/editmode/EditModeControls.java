@@ -86,7 +86,7 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TerlLookIds.CUSTOM_TINT,
             R.string.edit_mode_custom_tint));
         list.add(new Control(EditSession.Setting.CORNERS, global, TerlLookIds.CORNERS, R.string.edit_mode_corners));
-        // The one Margin (#499): the edge gap and the gap between windows, under Shape.
+        // The one Margin (#499): the edge gap and the gap between panes, under Shape.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
             "windows.gap", R.string.edit_mode_margin));
         list.add(new Control(EditSession.Setting.TINT, global, TerlLookIds.TINT, R.string.edit_mode_tint));
@@ -128,7 +128,7 @@ public final class EditModeControls {
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
             "dock.style", R.string.dock_things_form));
-        // Workspace: the Window tab, then the Terminal tab. The rim is always drawn: Rim colour has
+        // Workspace: the Pane tab, then the Terminal tab. The rim is always drawn: Rim colour has
         // no switch (its alpha is the opacity).
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));

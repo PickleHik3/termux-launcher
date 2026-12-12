@@ -45,7 +45,7 @@ public final class DockEditorController {
         @NonNull DockLayouts shipped();
         /** Where each step is saved. */
         @NonNull DockEditSession.Sink sink();
-        /** The layout of the window in front when the editor opens. */
+        /** The layout of the pane in front when the editor opens. */
         @NonNull DockLayoutKind frontKind();
         /** Whether the keyboard is up when the editor opens. */
         boolean typing();
@@ -166,7 +166,7 @@ public final class DockEditorController {
         return mSession != null;
     }
 
-    /** Opens on the layout of the window in front, in its keyboard state, page 1. */
+    /** Opens on the layout of the pane in front, in its keyboard state, page 1. */
     public void open() {
         if (isOpen()) return;
         mSession = new DockEditSession(mHost.layouts(), mHost.shipped(), mHost.sink());

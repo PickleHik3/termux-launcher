@@ -36,8 +36,8 @@ import java.util.Locale;
  *   priority, the chrome layer. v1's dock stands down under Terl and holds no entry.</li>
  *   <li>Every other Terl glass is a panel in the sheets layer, at the dock's priority, as v1's
  *   drawer, palette and sheet are ({@link PanelBackdrop}), one element per view.</li>
- *   <li>Every window's glass is an entry too ({@link #windowElement}), at the tiles' or the
- *   Floats' priority (live window residency): granted Live, it draws by the route the desktop
+ *   <li>Every window's glass is an entry too ({@link #paneElement}), at the tiles' or the
+ *   Floats' priority (live pane residency): granted Live, it draws by the route the desktop
  *   set at rest, the stored frame at the same strength on the parity route (no recorder, no
  *   slot) or the recorder's layers on the effect route.</li>
  * </ul>
@@ -115,7 +115,7 @@ public final class TerlGlassWear {
             + Integer.toHexString(anchorIdentity);
     }
 
-    /** The registry element of window {@code windowId}'s glass. */
+    /** The registry element of pane {@code paneId}'s glass. */
     @NonNull
     public static String paneElement(long paneId) {
         return "terl-window-" + paneId;
@@ -175,7 +175,7 @@ public final class TerlGlassWear {
 
     /**
      * {@link #wear(View, String, WindowLayer, float, boolean, Builder)} at the budget's
-     * {@code priority} ({@code GlassEntry.PRIORITY_*}): a window's glass is a tile's or a Float's.
+     * {@code priority} ({@code GlassEntry.PRIORITY_*}): a pane's glass is a tile's or a Float's.
      */
     @NonNull
     public Drawable wear(@NonNull View anchor, @NonNull String element, @NonNull WindowLayer layer,

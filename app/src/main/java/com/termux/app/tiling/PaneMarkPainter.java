@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.terminal.WindowStateMark;
 
 /**
- * Draws a window's state badge (#488) where {@link WindowMarkLook} places it: a capsule in the
+ * Draws a pane's state badge (#488) where {@link PaneMarkLook} places it: a capsule in the
  * mark's colour with its glyph, a bell (needs attention) or a tick (finished), stroked as the
  * board's 24-unit drawings are. One per view that draws badges; nothing is allocated per frame.
  */

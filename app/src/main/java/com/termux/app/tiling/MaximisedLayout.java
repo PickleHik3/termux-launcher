@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import java.util.Collections;
 
 /**
- * A maximised window laid out (#425): while it is its Workspace's focused window it alone fills
+ * A maximised pane laid out (#425): while it is its Workspace's focused pane it alone fills
  * the Workspace's room, and the others are not shown. Pure; the layouts' own answers are kept and
  * only replaced here.
  */
@@ -14,9 +14,9 @@ public final class MaximisedLayout {
     private MaximisedLayout() {}
 
     /**
-     * A Scrolling layout with window {@code windowId} filling the screen, which starts
+     * A Scrolling layout with pane {@code paneId} filling the screen, which starts
      * {@code scroll} along the strip and is {@code width}×{@code height}; {@code layout} itself
-     * when the window is not in it.
+     * when the pane is not in it.
      */
     @NonNull
     public static ScrollingLayoutPolicy.Layout over(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,
@@ -35,11 +35,11 @@ public final class MaximisedLayout {
     }
 
     /**
-     * Whether window {@code windowId} already stands where {@link #over} would put it, so
+     * Whether pane {@code paneId} already stands where {@link #over} would put it, so
      * maximising it would change nothing worth a button: each of its four edges lies within
      * {@code slack} px (at least half a pixel) of the Workspace's room as shown, which starts
      * {@code scroll} along the strip and is {@code width}×{@code height}. The header passes the
-     * window gap, so a change no larger than the gaps does not count. False when it is not in
+     * pane gap, so a change no larger than the gaps does not count. False when it is not in
      * {@code layout}.
      */
     public static boolean fills(@NonNull ScrollingLayoutPolicy.Layout layout, long paneId,

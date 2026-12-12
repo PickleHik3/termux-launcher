@@ -128,7 +128,7 @@ public final class GlassResidency {
      * The route of a surface: a tile takes {@link GlassRoute#PARITY}, whatever its ring and ground.
      * Only the ground is beneath a tile, and the stored frame's drawable is a scene surface that
      * draws the live scene's frame while one publishes, so parity already follows the scene, on
-     * screen, at no layer cost (review P2-5). A Float, the bar and a sheet, with windows beneath
+     * screen, at no layer cost (review P2-5). A Float, the bar and a sheet, with panes beneath
      * them, take {@link GlassRoute#EFFECT}.
      */
     @NonNull

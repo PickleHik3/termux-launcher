@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** The stack's rules behind a held mark's window menu (#425): reorder, minimise, maximise. */
+/** The stack's rules behind a held mark's pane menu (#425): reorder, minimise, maximise. */
 public class TilingStackPaneMenuTest {
 
     private static final PaneSpec SHELL = PaneSpec.shell("/home");
@@ -169,7 +169,7 @@ public class TilingStackPaneMenuTest {
         assertFalse(stack.joinTab(w[2], w[1]));
         assertFalse(stack.stack(w[2], w[1]));
 
-        // A stacked window leaves its column first.
+        // A stacked pane leaves its column first.
         TilingStack stacked = TilingStack.empty(1);
         long[] s = workspaceWith(stacked, 2);
         assertTrue(stacked.stack(s[1], s[0]));

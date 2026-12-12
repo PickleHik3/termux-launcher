@@ -108,7 +108,7 @@ public class RowSwipePolicyTest {
 
     @Test
     public void theDragStopsAtTheNeighbouringWindowsAndGivesAThirdPastThem() {
-        // At rest 500, the bays either side at 200 and 900.
+        // At rest 500, the windows either side at 200 and 900.
         assertEquals(700f, RowSwipePolicy.follow(500f, -200f, 200f, 900f), 0.001f);
         assertEquals(900f, RowSwipePolicy.follow(500f, -400f, 200f, 900f), 0.001f);
         assertEquals(1000f, RowSwipePolicy.follow(500f, -700f, 200f, 900f), 0.001f);
@@ -127,10 +127,10 @@ public class RowSwipePolicyTest {
         float[] windows = {0f, 500f, 1000f};
         assertEquals(0f, RowSwipePolicy.lowBound(500f, windows, 1000f), 0.001f);
         assertEquals(1000f, RowSwipePolicy.highBound(500f, windows, 1000f), 0.001f);
-        // Between bays: the neighbours either side, nothing of a tile's own edge in it.
+        // Between windows: the neighbours either side, nothing of a tile's own edge in it.
         assertEquals(500f, RowSwipePolicy.lowBound(700f, windows, 1000f), 0.001f);
         assertEquals(1000f, RowSwipePolicy.highBound(700f, windows, 1000f), 0.001f);
-        // The last bay: nothing to the right; the left clamps to the most the row scrolls.
+        // The last window: nothing to the right; the left clamps to the most the row scrolls.
         assertEquals(1000f, RowSwipePolicy.highBound(1000f, windows, 1000f), 0.001f);
         assertEquals(500f, RowSwipePolicy.lowBound(1000f, windows, 1000f), 0.001f);
         assertEquals(800f, RowSwipePolicy.highBound(500f, windows, 800f), 0.001f);

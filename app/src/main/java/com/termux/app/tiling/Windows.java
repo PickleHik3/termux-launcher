@@ -14,27 +14,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A Workspace's layout as a row of bays (spec "The tiling wall", ADR 0048), pure. A bay is one
- * phone-sized group of windows that clips its own contents; the view rests on whole bays, as many
- * as fit at {@link #MIN_BAY_DP} each, and moves one bay at a time.
+ * A Workspace's layout as a row of windows (spec "The tiling wall", ADR 0048), pure. A window is one
+ * phone-sized group of panes that clips its own contents; the view rests on whole windows, as many
+ * as fit at {@link #MIN_WINDOW_DP} each, and moves one window at a time.
  *
- * <p><b>New windows split where you are</b> ({@link BayPlacement}, ADR 0050): the focused window
- * splits along its longer side until its bay holds {@link BayPlacement#cap}, then the next new window
- * opens a full-screen bay right of it; with the Workspace's Auto tile off every new window is a new
- * bay. The tree is kept in its portrait form and turned when laid out on a bay wider than tall, so
+ * <p><b>New windows split where you are</b> ({@link WindowPlacement}, ADR 0050): the focused pane
+ * splits along its longer side until its window holds {@link WindowPlacement#cap}, then the next new window
+ * opens a full-screen window right of it; with the Workspace's Auto tile off every new window is a new
+ * window. The tree is kept in its portrait form and turned when laid out on a window wider than tall, so
  * rotating turns a T into left, top right, bottom right and back. Manual splits go further, down to
- * a minimum pane size. Closing a window lets its neighbour take its space; an empty bay goes away.
+ * a minimum pane size. Closing a window lets its neighbour take its space; an empty window goes away.
  *
  * <p><b>Push.</b> Each split keeps its home (its share) and how far each side is pushed past it.
- * A drag on the edge between two windows changes one window, the one behind the finger's first
- * movement, its far edge pinned: outward it grows and its bay-mates slide aside at their own size,
- * clipped at the bay's edge; back to home undoes that; past home it becomes smaller and its
- * neighbours grow, and home moves there. Sizes may add up to more than the bay, never less.
+ * A drag on the edge between two panes changes one pane, the one behind the finger's first
+ * movement, its far edge pinned: outward it grows and its window-mates slide aside at their own size,
+ * clipped at the window's edge; back to home undoes that; past home it becomes smaller and its
+ * neighbours grow, and home moves there. Sizes may add up to more than the window, never less.
  *
  * <p><b>Navigation</b> follows the shape, never the current sizes: neighbours are read off the
- * layout at home. Where a move has two candidates it goes to the window focused last in that bay.
+ * layout at home. Where a move has two candidates it goes to the pane focused last in that window.
  *
- * <p>Coordinates are strip coordinates: x from the first bay's left, y from the room's top.
+ * <p>Coordinates are strip coordinates: x from the first window's left, y from the room's top.
  */
 public final class Windows {
 
@@ -44,14 +44,14 @@ public final class Windows {
     public static final int UP = 2;
     public static final int DOWN = 3;
 
-    /** No window: nothing that way. */
+    /** No pane: nothing that way. */
     public static final long NONE = -1L;
-    /** Up or down past the bay's top or bottom: the Workspace above or below. */
+    /** Up or down past the window's top or bottom: the Workspace above or below. */
     public static final long EDGE = -2L;
 
-    /** The narrowest bay a wide view shows, in dp (Proposed). */
+    /** The narrowest window a wide view shows, in dp (Proposed). */
     public static final float MIN_WINDOW_DP = 480f;
-    /** How much of a pushed window stays in view, in dp (Proposed). */
+    /** How much of a pushed pane stays in view, in dp (Proposed). */
     public static final float KEEP_VISIBLE_DP = 28f;
     /** The least a drag past home leaves a window, in dp, where no minimum pane size is given. */
     public static final float LEAST_PANE_DP = 48f;
@@ -62,7 +62,7 @@ public final class Windows {
 
     // ---- values ----------------------------------------------------------------------------------
 
-    /** The room the bays stand in and the least a pane may be (0 for none), in px. */
+    /** The room the windows stand in and the least a pane may be (0 for none), in px. */
     public static final class Metrics {
         public final float width;
         public final float height;
@@ -94,7 +94,7 @@ public final class Windows {
             return windowsShown(width, density, gap);
         }
 
-        /** Whether a bay is wider than tall, so its tree lays out turned. */
+        /** Whether a window is wider than tall, so its tree lays out turned. */
         boolean wide() {
             return windowWidth() > height;
         }
@@ -117,7 +117,7 @@ public final class Windows {
 
     /**
      * Two parts side by side or one over the other. {@code rows} is the portrait form's axis
-     * (first above second); a bay wider than tall lays it out turned. {@code share} is the first
+     * (first above second); a window wider than tall lays it out turned. {@code share} is the first
      * part's home share of the room less the gap; {@code grow1} and {@code grow2} how far each part
      * is pushed past home, in px; {@code anchorEnd} which end stays pinned to the view while
      * something is pushed (false: the start, so the overflow tucks under the end).
@@ -155,11 +155,11 @@ public final class Windows {
         }
     }
 
-    /** One bay: its tree, the windows focused in it, most recent first, and the name the user gave it. */
+    /** One window: its tree, the panes focused in it, most recent first, and the name the user gave it. */
     public static final class Window {
         @NonNull final Node root;
         @NonNull final long[] recent;
-        /** What the user named this window (in user words; the code's bay), or null for none. */
+        /** What the user named this window, or null for none. */
         @Nullable public final String name;
 
         Window(@NonNull Node root, @NonNull long[] recent) {
@@ -172,13 +172,13 @@ public final class Windows {
             this.name = name == null || name.trim().isEmpty() ? null : name.trim();
         }
 
-        /** The same bay with another tree and focus order: its name goes with it. */
+        /** The same window with another tree and focus order: its name goes with it. */
         @NonNull
         Window derive(@NonNull Node root, @NonNull long[] recent) {
             return new Window(root, recent, name);
         }
 
-        /** The bay's windows in fill order: top before bottom, left before right. */
+        /** The window's panes in fill order: top before bottom, left before right. */
         @NonNull
         public long[] panes() {
             List<Long> ids = new ArrayList<>();
@@ -193,7 +193,7 @@ public final class Windows {
         }
     }
 
-    /** The bays left to right, the focused window, and the first bay the view shows. */
+    /** The windows left to right, the focused pane, and the first window the view shows. */
     public static final class State {
         public static final State EMPTY = new State(Collections.<Window>emptyList(), NONE, 0);
 
@@ -201,8 +201,8 @@ public final class Windows {
         public final long focused;
         public final int first;
         /**
-         * One window of each bay the focus has been in, the bay most recently left first: the
-         * bays' visit order, by identity of a window rather than a bay's place. Not saved.
+         * One pane of each window the focus has been in, the window most recently left first: the
+         * windows' visit order, by identity of a pane rather than a window's place. Not saved.
          */
         @NonNull final long[] trail;
 
@@ -217,19 +217,19 @@ public final class Windows {
             this.trail = trail;
         }
 
-        /** This state with other bays, focus and first bay, the visit trail carried over. */
+        /** This state with other windows, focus and first window, the visit trail carried over. */
         @NonNull
         State derive(@NonNull List<Window> windows, long focused, int first) {
             return new State(windows, focused, first, trail);
         }
 
-        /** The bay holding {@code id}, or -1. */
+        /** The window holding {@code id}, or -1. */
         public int windowOf(long id) {
             for (int i = 0; i < windows.size(); i++) if (find(windows.get(i).root, id)) return i;
             return -1;
         }
 
-        /** Every window, bay by bay in fill order. */
+        /** Every pane, window by window in fill order. */
         @NonNull
         public long[] panes() {
             List<Long> ids = new ArrayList<>();
@@ -263,7 +263,7 @@ public final class Windows {
         }
     }
 
-    /** A window as laid out: its bay and its rectangle, which may reach past the bay's edge. */
+    /** A pane as laid out: its window and its rectangle, which may reach past the window's edge. */
     public static final class Placed {
         public final long id;
         public final int window;
@@ -334,7 +334,7 @@ public final class Windows {
         }
     }
 
-    /** The bays laid out: each window, each bay's box (its clip), each edge, and the view's scroll. */
+    /** The windows laid out: each pane, each window's box (its clip), each edge, and the view's scroll. */
     public static final class Arranged {
         @NonNull public final List<Placed> placed;
         @NonNull public final List<Box> windows;
@@ -353,7 +353,7 @@ public final class Windows {
             this.shown = shown;
         }
 
-        /** The same placements as the desktop's frames take them: a bay is a column, a leaf a row. */
+        /** The same placements as the desktop's frames take them: a window is a column, a leaf a row. */
         @NonNull
         public ScrollingLayoutPolicy.Layout layout() {
             List<ScrollingLayoutPolicy.Placement> out = new ArrayList<>(placed.size());
@@ -365,7 +365,7 @@ public final class Windows {
             return new ScrollingLayoutPolicy.Layout(out, stripWidth);
         }
 
-        /** The box of the bay holding {@code id}; null when none does. */
+        /** The box of the window holding {@code id}; null when none does. */
         @Nullable
         public Box windowBoxOf(long id) {
             for (Placed p : placed) if (p.id == id && p.window < windows.size()) return windows.get(p.window);
@@ -373,29 +373,29 @@ public final class Windows {
         }
     }
 
-    // ---- how many bays a view shows ---------------------------------------------------------------
+    // ---- how many windows a view shows ---------------------------------------------------------------
 
-    /** How many whole bays a view {@code width} px wide shows, each at least {@link #MIN_BAY_DP}: at least one. */
+    /** How many whole windows a view {@code width} px wide shows, each at least {@link #MIN_WINDOW_DP}: at least one. */
     public static int windowsShown(float width, float density, float gap) {
         float window = MIN_WINDOW_DP * (density > 0f ? density : 1f);
         return Math.max(1, (int) Math.floor((width + gap) / (window + gap)));
     }
 
-    // ---- sync: the stack's tiles into bays ----------------------------------------------------------
+    // ---- sync: the stack's tiles into windows ----------------------------------------------------------
 
     /**
-     * The bays for {@code tiles} (each the ids of one tile: its shown window first, then the rest
-     * of its tab group), built on {@code previous}: a window gone leaves its neighbour its space,
-     * a tab group stays one leaf whichever tab shows, and a window new since goes where
-     * {@link BayPlacement} says: it splits the window focused before it (each further new one the
-     * one placed just before it), or opens a new bay right of that window's bay. {@code focused}
-     * (or the tile holding it) takes focus; the view moves to show its bay. Focus that moved brings
-     * a pushed window into view ({@link #focus}); focus that stayed leaves every push as it is.
-     * {@code autoTile} is the Workspace's switch: off, every new window is a bay of its own.
+     * The windows for {@code tiles} (each the ids of one tile: its shown pane first, then the rest
+     * of its tab group), built on {@code previous}: a pane gone leaves its neighbour its space,
+     * a tab group stays one leaf whichever tab shows, and a pane new since goes where
+     * {@link WindowPlacement} says: it splits the pane focused before it (each further new one the
+     * one placed just before it), or opens a new window right of that pane's window. {@code focused}
+     * (or the tile holding it) takes focus; the view moves to show its window. Focus that moved brings
+     * a pushed pane into view ({@link #focus}); focus that stayed leaves every push as it is.
+     * {@code autoTile} is the Workspace's switch: off, every new window is a window of its own.
      *
-     * <p>A bay already holding {@link BayPlacement#cap} windows or more (manual splits go past it, a
-     * landscape bay of 4 turned to portrait has a cap of 3) is never split further by new windows:
-     * the next one opens a bay right of it. Unmeasured {@code metrics} (zero size) place by the cap
+     * <p>A window already holding {@link WindowPlacement#cap} panes or more (manual splits go past it, a
+     * landscape window of 4 turned to portrait has a cap of 3) is never split further by new windows:
+     * the next one opens a window right of it. Unmeasured {@code metrics} (zero size) place by the cap
      * alone.
      *
      * <p>This 4-arg overload assumes Auto tile is on: a caller previewing a Workspace must use the
@@ -458,8 +458,8 @@ public final class Windows {
             Long now = shownOf.get(t);
             int own = before.windowOf(t);
             if (own >= 0 && (now == null || !find(before.windows.get(own).root, now))) {
-                // Its window went, or joined a tab group shown in another bay: the bay it left, if it
-                // stands, is kept in the trail by a window that stayed in it.
+                // Its pane went, or joined a tab group shown in another window: the window it left, if it
+                // stands, is kept in the trail by a pane that stayed in it.
                 for (long w : before.windows.get(own).panes()) {
                     Long there = shownOf.get(w);
                     if (there != null && (now == null || find(before.windows.get(own).root, there))) {
@@ -472,7 +472,7 @@ public final class Windows {
         }
         State state = new State(windows, NONE, before.first, toArray(trail));
         if (shownFocus != null) {
-            // Focus that moved brings its window into view; focus that stayed leaves pushes as they are.
+            // Focus that moved brings its pane into view; focus that stayed leaves pushes as they are.
             state = shownFocus == previousFocus ? state.derive(state.windows, shownFocus, state.first)
                 : focus(state, shownFocus);
         }
@@ -480,9 +480,9 @@ public final class Windows {
     }
 
     /**
-     * The tiles of {@code workspace} as the bays hold them, in the stack's order: each shown window
-     * on its own (a stack's windows each a tile), a tab group as one tile, its shown tab first.
-     * Minimised windows and Floats hold no tile.
+     * The tiles of {@code workspace} as the windows hold them, in the stack's order: each shown pane
+     * on its own (a stack's panes each a tile), a tab group as one tile, its shown tab first.
+     * Minimised panes and Floats hold no tile.
      */
     @NonNull
     public static List<long[]> tilesOf(@NonNull TilingWorkspace workspace) {
@@ -504,7 +504,7 @@ public final class Windows {
         return tiles;
     }
 
-    /** {@code node} with its leaves renamed to their tiles' shown windows; gone and repeated ones taken out. */
+    /** {@code node} with its leaves renamed to their tiles' shown panes; gone and repeated ones taken out. */
     @Nullable
     private static Node remap(@NonNull Node node, @NonNull Map<Long, Long> shownOf, @NonNull java.util.Set<Long> placed) {
         if (node instanceof Leaf) {
@@ -521,7 +521,7 @@ public final class Windows {
         return split.with(first, second);
     }
 
-    /** Where a new window goes when window {@code at} of {@code bay} (null for none) is the one it would split. */
+    /** Where a new window goes when pane {@code at} of {@code window} (null for none) is the one it would split. */
     @NonNull
     private static WindowPlacement.Kind placementIn(@Nullable Window window, long at, boolean autoTile,
                                                  @NonNull Metrics metrics) {
@@ -533,7 +533,7 @@ public final class Windows {
             found ? box[3] - box[1] : 0f, metrics.gap, metrics.minWidth, metrics.minHeight);
     }
 
-    /** Window {@code id}'s box at home in a bay {@code l}…{@code b}, into {@code out}; false when it is not there. */
+    /** Pane {@code id}'s box at home in a window {@code l}…{@code b}, into {@code out}; false when it is not there. */
     private static boolean homeBox(@NonNull Node node, long id, float l, float t, float r, float b, boolean turned,
                                    float gap, @NonNull float[] out) {
         if (node instanceof Leaf) {
@@ -556,13 +556,13 @@ public final class Windows {
             || homeBox(split.second, id, l + cut + gap, t, r, b, turned, gap, out);
     }
 
-    /** The last window of {@code node} in fill order. */
+    /** The last pane of {@code node} in fill order. */
     private static long lastLeaf(@NonNull Node node) {
         while (node instanceof Split) node = ((Split) node).second;
         return ((Leaf) node).id;
     }
 
-    /** {@code state} with its first shown bay moved only as far as needed to show the focused one. */
+    /** {@code state} with its first shown window moved only as far as needed to show the focused one. */
     @NonNull
     private static State withFirst(@NonNull State state, int shown) {
         int n = state.windows.size();
@@ -575,11 +575,11 @@ public final class Windows {
         return first == state.first ? state : state.derive(state.windows, state.focused, first);
     }
 
-    // ---- focus, splits and new bays ------------------------------------------------------------------
+    // ---- focus, splits and new windows ------------------------------------------------------------------
 
     /**
-     * Focus on {@code id}: it is its bay's most recent, and every split above it pins the side
-     * holding it, so a window pushed out of view comes fully in at its own size and the one before
+     * Focus on {@code id}: it is its window's most recent, and every split above it pins the side
+     * holding it, so a pane pushed out of view comes fully in at its own size and the one before
      * it slides off the other side.
      */
     @NonNull
@@ -592,7 +592,7 @@ public final class Windows {
         for (long r : window.recent) if (r != id) recent.add(r);
         List<Window> windows = new ArrayList<>(state.windows);
         windows.set(b, window.derive(pinToward(window.root, id), toArray(recent)));
-        // The bay's visit comes first; each other bay keeps its order, once.
+        // The window's visit comes first; each other window keeps its order, once.
         List<Long> trail = new ArrayList<>();
         trail.add(id);
         List<Integer> seen = new ArrayList<>();
@@ -648,7 +648,7 @@ public final class Windows {
     public static final int SIDE_BOTTOM = 3;
 
     /**
-     * A dropped window {@code id} takes {@code side} of window {@code target} (ADR 0045 §2): it
+     * A dropped pane {@code id} takes {@code side} of pane {@code target} (ADR 0045 §2): it
      * leaves wherever it stood and {@code target}'s pane splits in two, the dropped window on that
      * side as the screen shows it. A drop is deliberate, so no minimum refuses it. It takes focus.
      */
@@ -669,7 +669,7 @@ public final class Windows {
         return withFirst(focus(without.derive(windows, without.focused, without.first), id), metrics.shown());
     }
 
-    /** A dropped window {@code id} becomes a bay of its own left ({@code left}) or right of {@code target}'s bay. */
+    /** A dropped pane {@code id} becomes a window of its own left ({@code left}) or right of {@code target}'s window. */
     @NonNull
     public static State newWindowBeside(@NonNull State state, long target, long id, boolean left,
                                      @NonNull Metrics metrics) {
@@ -682,14 +682,14 @@ public final class Windows {
     }
 
     /**
-     * Where a window stood: its bay's place in the row and how many bays there were, and either
-     * nothing more (it was a bay of its own) or the window it shared its pane with and the side it
+     * Where a pane stood: its window's place in the row and how many windows there were, and either
+     * nothing more (it was a window of its own) or the pane it shared its space with and the side it
      * took of it. Kept when a tile becomes a Float so {@link #restore} can put it back.
      */
     public static final class Slot {
         final int windowIndex;
         final int windowCount;
-        /** The windows of the whole pane it split, or empty when it filled a bay alone. */
+        /** The panes of the whole area it split, or empty when it filled a window alone. */
         @NonNull final List<Long> siblings;
         final int side;
 
@@ -701,7 +701,7 @@ public final class Windows {
         }
     }
 
-    /** Where {@code id} stands in {@code state}; null when it is in no bay. */
+    /** Where {@code id} stands in {@code state}; null when it is in no window. */
     @Nullable
     public static Slot slotOf(@NonNull State state, long id, @NonNull Metrics metrics) {
         int b = state.windowOf(id);
@@ -726,7 +726,7 @@ public final class Windows {
         return in != null ? in : parentOfLeaf(split.second, id);
     }
 
-    /** The subtree of {@code node} holding exactly the windows {@code ids}, or null. */
+    /** The subtree of {@code node} holding exactly the panes {@code ids}, or null. */
     @Nullable
     private static Node subtreeOf(@NonNull Node node, @NonNull List<Long> ids) {
         List<Long> here = new ArrayList<>();
@@ -748,9 +748,9 @@ public final class Windows {
 
     /**
      * {@code id}, which {@code state} now holds wherever a returning tile lands, back at {@code slot}:
-     * its own bay at the same place in the row, or its side of the whole pane it shared.
-     * {@code state} unchanged when the layout has changed since (another bay count, the pane it
-     * shared split up, gone or moved to another bay).
+     * its own window at the same place in the row, or its side of the whole pane it shared.
+     * {@code state} unchanged when the layout has changed since (another window count, the pane it
+     * shared split up, gone or moved to another window).
      */
     @NonNull
     public static State restore(@NonNull State state, long id, @Nullable Slot slot, @NonNull Metrics metrics) {
@@ -776,7 +776,7 @@ public final class Windows {
         return withFirst(focus(without.derive(windows, without.focused, without.first), id), metrics.shown());
     }
 
-    /** A new full-screen bay holding {@code newId}, right of the focused one (leader+Shift+Return); it takes focus. */
+    /** A new full-screen window holding {@code newId}, right of the focused one (leader+Shift+Return); it takes focus. */
     @NonNull
     public static State newWindow(@NonNull State state, long newId) {
         int b = state.focused == NONE ? -1 : state.windowOf(state.focused);
@@ -794,8 +794,8 @@ public final class Windows {
     }
 
     /**
-     * {@code state} with bay {@code index} taken out whole, its tree and name intact (a window moving
-     * to another Workspace, {@link #withBay}); {@code state} when there is no such bay.
+     * {@code state} with window {@code index} taken out whole, its tree and name intact (a window moving
+     * to another Workspace, {@link #withWindow}); {@code state} when there is no such window.
      */
     @NonNull
     public static State withoutWindow(@NonNull State state, int index) {
@@ -807,7 +807,7 @@ public final class Windows {
         return state.derive(windows, focused, Math.min(state.first, Math.max(0, windows.size() - 1)));
     }
 
-    /** {@code state} with {@code bay} added last, as it stood elsewhere; it takes the focus. */
+    /** {@code state} with {@code window} added last, as it stood elsewhere; it takes the focus. */
     @NonNull
     public static State withWindow(@NonNull State state, @NonNull Window window) {
         List<Window> windows = new ArrayList<>(state.windows);
@@ -818,7 +818,7 @@ public final class Windows {
         return lead == NONE ? next : focus(next, lead);
     }
 
-    /** {@code state} without window {@code id}: its neighbour takes its space; an empty bay goes. */
+    /** {@code state} without pane {@code id}: its neighbour takes its space; an empty window goes. */
     @NonNull
     public static State remove(@NonNull State state, long id) {
         if (state.windowOf(id) < 0) return state;
@@ -833,7 +833,7 @@ public final class Windows {
             for (long r : window.recent) if (r != id) recent.add(r);
             windows.add(window.derive(root, toArray(recent)));
         }
-        // A window of the bay it stood in keeps that bay's place in the trail.
+        // A pane of the window it stood in keeps that window's place in the trail.
         int own = state.windowOf(id);
         long stand = NONE;
         if (own >= 0) for (long w : state.windows.get(own).panes()) if (w != id) { stand = w; break; }
@@ -846,10 +846,10 @@ public final class Windows {
     }
 
     /**
-     * The window that takes focus when window {@code id}, the only one in its bay, goes: in the bay
-     * visited last (the trail), else the one left of its own, else the one right; there, the window
-     * focused last in it, else its first. {@link #NONE} when {@code id} shares its bay with another
-     * window (the stack's neighbour rule applies), when it is in no bay, or when no other bay
+     * The pane that takes focus when pane {@code id}, the only one in its window, goes: in the window
+     * visited last (the trail), else the one left of its own, else the one right; there, the pane
+     * focused last in it, else its first. {@link #NONE} when {@code id} shares its window with another
+     * pane (the stack's neighbour rule applies), when it is in no window, or when no other window
      * exists. Allocation-free.
      */
     public static long landingAfterClose(@NonNull State state, long id) {
@@ -864,7 +864,7 @@ public final class Windows {
         return NONE;
     }
 
-    /** The window focused last in {@code bay}, else its first in fill order; {@link #NONE} for an empty one. */
+    /** The pane focused last in {@code window}, else its first in fill order; {@link #NONE} for an empty one. */
     private static long paneOf(@Nullable Window window) {
         if (window == null || window.root == null) return NONE;
         for (long recent : window.recent) if (find(window.root, recent)) return recent;
@@ -873,7 +873,7 @@ public final class Windows {
         return node instanceof Leaf ? ((Leaf) node).id : NONE;
     }
 
-    /** Windows {@code a} and {@code b} trade places, each keeping the other's size. */
+    /** Panes {@code a} and {@code b} trade places, each keeping the other's size. */
     @NonNull
     public static State swap(@NonNull State state, long a, long b) {
         if (a == b || state.windowOf(a) < 0 || state.windowOf(b) < 0) return state;
@@ -883,7 +883,7 @@ public final class Windows {
             for (int i = 0; i < recent.length; i++) recent[i] = recent[i] == a ? b : recent[i] == b ? a : recent[i];
             windows.add(window.derive(swapLeaves(window.root, a, b), recent));
         }
-        // The visit trail moves with the windows.
+        // The visit trail moves with the panes.
         long[] trail = state.trail.clone();
         for (int i = 0; i < trail.length; i++) trail[i] = trail[i] == a ? b : trail[i] == b ? a : trail[i];
         return new State(windows, state.focused, state.first, trail);
@@ -899,7 +899,7 @@ public final class Windows {
         return split.with(swapLeaves(split.first, a, b), swapLeaves(split.second, a, b));
     }
 
-    /** The edge of the split right above window {@code id} (its own part's edge), or null for a bay of one. */
+    /** The edge of the split right above pane {@code id} (its own part's edge), or null for a window of one. */
     @Nullable
     private static Edge ownEdge(@NonNull State state, long id, @NonNull Metrics metrics, int axis) {
         Edge best = null;
@@ -912,7 +912,7 @@ public final class Windows {
     }
 
     /**
-     * The window menu's Window size: window {@code id} takes {@code fraction} of its split (a third,
+     * The pane menu's Pane size: pane {@code id} takes {@code fraction} of its split (a third,
      * a half, two thirds), home moving there and pushes undone; full ({@code fraction} 1 or more)
      * pushes its neighbour aside as far as it goes, keeping {@link #KEEP_VISIBLE_DP} of it in view.
      */
@@ -932,7 +932,7 @@ public final class Windows {
     }
 
     /**
-     * A resize key: window {@code id}'s own edge across {@code sideways} (its width) or not (its
+     * A resize key: pane {@code id}'s own edge across {@code sideways} (its width) or not (its
      * height) moves {@code growPx}, pushing outward as a drag does, or past home when negative. The
      * same state when it has no such edge.
      */
@@ -946,7 +946,7 @@ public final class Windows {
 
     // ---- layout --------------------------------------------------------------------------------------
 
-    /** {@code state} laid out in {@code metrics}' room: the view rests on whole bays, the focused one shown. */
+    /** {@code state} laid out in {@code metrics}' room: the view rests on whole windows, the focused one shown. */
     @NonNull
     public static Arranged arrange(@NonNull State state, @NonNull Metrics metrics) {
         int shown = metrics.shown();
@@ -1005,7 +1005,7 @@ public final class Windows {
 
     // ---- push --------------------------------------------------------------------------------------
 
-    /** The edge between windows {@code a} and {@code b} of one bay (the split that parts them); null if none. */
+    /** The edge between panes {@code a} and {@code b} of one window (the split that parts them); null if none. */
     @Nullable
     public static Edge edgeBetween(@NonNull State state, long a, long b, @NonNull Metrics metrics) {
         Edge best = null;
@@ -1030,7 +1030,7 @@ public final class Windows {
             mMetrics = metrics;
         }
 
-        /** Whether the window that changes is the first (left or top) part. */
+        /** Whether the pane that changes is the first (left or top) part. */
         public boolean anchorsFirst() {
             return mFirst;
         }
@@ -1107,8 +1107,8 @@ public final class Windows {
      * movement along the edge's axis (positive right or down), so the part behind the finger, the
      * one the finger moves away from, is the one that changes for the whole drag. An edge whose
      * split already carries a push is the exception: a later drag carries on with the pushed
-     * window whichever way the finger first moves, so it undoes the push, reaches home and then
-     * shrinks that window, as one long drag would.
+     * pane whichever way the finger first moves, so it undoes the push, reaches home and then
+     * shrinks that pane, as one long drag would.
      */
     @NonNull
     public static Drag beginDrag(@NonNull State state, @NonNull Edge edge, int firstMove, @NonNull Metrics metrics) {
@@ -1159,11 +1159,11 @@ public final class Windows {
     // ---- navigation ----------------------------------------------------------------------------------
 
     /**
-     * The window a move {@code direction} from {@code id} goes to, read off the layout at home (its
-     * shape, never the current sizes): the neighbour inside the bay; left or right at the bay's edge,
-     * the next bay's window on that side; {@link #EDGE} up or down at the bay's top or bottom;
+     * The pane a move {@code direction} from {@code id} goes to, read off the layout at home (its
+     * shape, never the current sizes): the neighbour inside the window; left or right at the window's edge,
+     * the next window's pane on that side; {@link #EDGE} up or down at the window's top or bottom;
      * {@link #NONE} where nothing lies that way. Of two candidates, the one focused last in that
-     * bay; on a first visit, the top one entering from the side and the bottom left one going down.
+     * window; on a first visit, the top one entering from the side and the bottom left one going down.
      */
     public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics) {
         return neighbour(state, id, direction, metrics, StackAxis.BELOW);
@@ -1171,8 +1171,8 @@ public final class Windows {
 
     /**
      * {@link #neighbour(State, long, int, Metrics)} for the stack's {@code axis}
-     * ({@link StackAxis#stepOf}): past a window edge along the axis it is {@link #EDGE} (the next
-     * or previous Workspace), including sideways past the first or last bay under
+     * ({@link StackAxis#stepOf}): past a pane edge along the axis it is {@link #EDGE} (the next
+     * or previous Workspace), including sideways past the first or last window under
      * {@link StackAxis#BESIDE}; across the axis nothing lies there, so {@link #NONE}.
      */
     public static long neighbour(@NonNull State state, long id, int direction, @NonNull Metrics metrics,
@@ -1210,18 +1210,18 @@ public final class Windows {
     }
 
     /**
-     * The window a row swipe from {@code id} lands on: in the bay {@code step} places from its own
+     * The pane a row swipe from {@code id} lands on: in the window {@code step} places from its own
      * (-1 left, 1 right), the one focused last there, else its first in fill order. {@link #NONE}
-     * past the first or last bay (no wrap) and for a window outside the bays (a Float). The view
-     * rests on whole bays, so one bay is the whole step; focus there scrolls the row as any focus
-     * does ({@link #focus}, the shown bays following it). Allocation-free.
+     * past the first or last window (no wrap) and for a pane outside the windows (a Float). The view
+     * rests on whole windows, so one window is the whole step; focus there scrolls the row as any focus
+     * does ({@link #focus}, the shown windows following it). Allocation-free.
      */
     public static long windowStep(@NonNull State state, long id, int step) {
         return windowStep(state, id, step, StackAxis.BELOW);
     }
 
     /**
-     * {@link #bayStep(State, long, int)} for the stack's {@code axis}: past the first or last bay
+     * {@link #windowStep(State, long, int)} for the stack's {@code axis}: past the first or last window
      * the swipe goes on to the previous or next Workspace under {@link StackAxis#BESIDE}, which
      * is {@link #EDGE}; under {@link StackAxis#BELOW} it is {@link #NONE}.
      */
@@ -1229,7 +1229,7 @@ public final class Windows {
         return windowStep(state, id, step, axis, 2);
     }
 
-    /** {@link #bayStep(State, long, int, StackAxis)} on the place at {@code level}. */
+    /** {@link #windowStep(State, long, int, StackAxis)} on the place at {@code level}. */
     public static long windowStep(@NonNull State state, long id, int step, @NonNull StackAxis axis, int level) {
         int b = state.windowOf(id);
         if (b < 0 || step == 0) return NONE;
@@ -1238,7 +1238,7 @@ public final class Windows {
             return axis.stepOf(step < 0 ? LEFT : RIGHT, level) != 0 ? EDGE : NONE;
         }
         Window window = state.windows.get(next);
-        // A bay caught empty mid-change steps nowhere rather than failing under the finger.
+        // A window caught empty mid-change steps nowhere rather than failing under the finger.
         return paneOf(window);
     }
 
@@ -1266,7 +1266,7 @@ public final class Windows {
         }
     }
 
-    /** Every window's rectangle at home: the layout with no push anywhere. */
+    /** Every pane's rectangle at home: the layout with no push anywhere. */
     @NonNull
     private static Map<Long, Placed> homeOf(@NonNull State state, @NonNull Metrics metrics) {
         float windowWidth = metrics.windowWidth();
@@ -1286,22 +1286,22 @@ public final class Windows {
     // ---- the bar's miniatures ------------------------------------------------------------------------
 
     /**
-     * One bay as the Workspace bar draws its miniature: its windows in fill order and each one's
-     * pane at home, as fractions of the bay ({@code panes}: left, top, right, bottom per window),
-     * and the bay's width over its height.
+     * One window as the Workspace bar draws its miniature: its panes in fill order and each one's
+     * pane at home, as fractions of the window ({@code panes}: left, top, right, bottom per window),
+     * and the window's width over its height.
      */
     public static final class Shape {
         @NonNull public final long[] ids;
         @NonNull public final float[] panes;
         public final float aspect;
-        /** The window a move into the bay lands on: the one focused there last, else its first. */
+        /** The pane a move into the window lands on: the one focused there last, else its first. */
         public final long lead;
         /**
-         * Per window, its part of the split it sits in (the one {@link #withSize} sets), at home; 1
-         * for a bay of one. Empty when unknown (a miniature drawn without a tree).
+         * Per pane, its part of the split it sits in (the one {@link #withSize} sets), at home; 1
+         * for a window of one. Empty when unknown (a miniature drawn without a tree).
          */
         @NonNull public final float[] shares;
-        /** The name the user gave this window (the code's bay), or null for none. */
+        /** The name the user gave this window, or null for none. */
         @Nullable public final String name;
 
         public Shape(@NonNull long[] ids, @NonNull float[] panes, float aspect) {
@@ -1326,7 +1326,7 @@ public final class Windows {
             this.lead = lead;
         }
 
-        /** Whether window {@code id} has a pane in this bay. */
+        /** Whether window {@code id} has a pane in this window. */
         public boolean holds(long id) {
             for (long w : ids) if (w == id) return true;
             return false;
@@ -1348,8 +1348,8 @@ public final class Windows {
     }
 
     /**
-     * {@code state} with bay {@code bay} named {@code name} (blank for none): a window's name in
-     * user words, which its Dock mark and Overview card say. The state itself when no bay is there.
+     * {@code state} with window {@code window} named {@code name} (blank for none): a window's name in
+     * user words, which its Dock mark and Overview card say. The state itself when no window is there.
      */
     @NonNull
     public static State named(@NonNull State state, int window, @Nullable String name) {
@@ -1360,7 +1360,7 @@ public final class Windows {
         return state.derive(windows, state.focused, state.first);
     }
 
-    /** Every bay's miniature: its real shape at home, never its pushes (spec "The Workspace bar"). */
+    /** Every window's miniature: its real shape at home, never its pushes (spec "The Workspace bar"). */
     @NonNull
     public static List<Shape> shapes(@NonNull State state, @NonNull Metrics metrics) {
         Map<Long, Placed> home = homeOf(state, metrics);
@@ -1403,7 +1403,7 @@ public final class Windows {
         for (int i = 0; i < ids.length; i++) if (ids[i] == id) out[i] = share;
     }
 
-    /** Builds a picture of a bay from its tree: a leaf per window, a split per pair of parts. */
+    /** Builds a picture of a window from its tree: a leaf per pane, a split per pair of parts. */
     public interface Folder<T> {
         @NonNull T leaf(long id);
 
@@ -1411,7 +1411,7 @@ public final class Windows {
         @NonNull T split(boolean sideBySide, float share, @NonNull T first, @NonNull T second);
     }
 
-    /** Each bay of {@code state}, left to right, folded by {@code folder} in its portrait form at home. */
+    /** Each window of {@code state}, left to right, folded by {@code folder} in its portrait form at home. */
     @NonNull
     public static <T> List<T> fold(@NonNull State state, @NonNull Folder<T> folder) {
         List<T> out = new ArrayList<>(state.windows.size());
@@ -1428,7 +1428,7 @@ public final class Windows {
 
     // ---- the saved form ------------------------------------------------------------------------------
 
-    /** {@code state}'s bays, splits, homes and pushes as the Workspace's saved layout state. */
+    /** {@code state}'s windows, splits, homes and pushes as the Workspace's saved layout state. */
     @NonNull
     public static String encode(@NonNull State state) {
         try {
@@ -1438,14 +1438,14 @@ public final class Windows {
                 JSONObject tree = (JSONObject) encode(window.root);
                 if (window.name != null) tree.put("name", window.name);
                 if (window.recent.length > 0) {
-                    // Which of its windows each bay had focused last, most recent first.
+                    // Which of its panes each window had focused last, most recent first.
                     JSONArray seen = new JSONArray();
                     for (long id : window.recent) seen.put(id);
                     tree.put("seen", seen);
                 }
                 windows.put(tree);
             }
-            json.put("bays", windows);
+            json.put("bays", windows); // the stored key keeps the old word
             json.put("first", state.first);
             return json.toString();
         } catch (JSONException e) {
@@ -1472,9 +1472,9 @@ public final class Windows {
     }
 
     /**
-     * A state read back from {@link #encode}'s form, or from the columns form before bays (each
-     * column becomes a bay, a stacked column two rows), to pass to {@link #sync} as the state
-     * before, each bay with the windows it had focused last. No focus is kept. Null for anything
+     * A state read back from {@link #encode}'s form, or from the columns form before windows (each
+     * column becomes a window, a stacked column two rows), to pass to {@link #sync} as the state
+     * before, each window with the panes it had focused last. No focus is kept. Null for anything
      * unreadable.
      */
     @Nullable

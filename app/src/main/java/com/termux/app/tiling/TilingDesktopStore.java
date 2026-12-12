@@ -23,10 +23,10 @@ import java.util.Map;
 
 /**
  * The tiling desktop's saved form on disk (#418): the stack ({@link TilingStack#toJson}, each
- * Workspace's layout state inside it) and, per shell window, the handle of the shell it showed, so
+ * Workspace's layout state inside it) and, per shell pane, the handle of the shell it showed, so
  * a launcher restart reattaches a shell that is still running and starts a new one in the saved
  * directory for one that is not. Per Linux window it keeps the Linux windows host's id for the
- * window it showed (#419), so the app, which outlives the launcher, slots back into it
+ * pane it showed (#419), so the app, which outlives the launcher, slots back into it
  * ({@link LinuxWindowReturn}). One file of its own beside v1's arrangement autosave
  * ({@code ~/.termux/workspaces}), written whole through a temporary file.
  *
@@ -43,9 +43,9 @@ public final class TilingDesktopStore {
     /** What a load brings back. */
     public static final class Saved {
         @NonNull public final TilingStack stack;
-        /** Shell window id to the handle of the shell it showed. */
+        /** Shell pane id to the handle of the shell it showed. */
         @NonNull public final Map<Long, String> shells;
-        /** Linux window id to the Linux windows host's id for the window it showed. */
+        /** Linux window id to the Linux windows host's id for the pane it showed. */
         @NonNull public final Map<Long, Long> linux;
         /** Linux windows of a loaded saved Workspace still waiting for their apps (#431). */
         @NonNull public final LinuxRelaunch relaunch;
@@ -77,14 +77,14 @@ public final class TilingDesktopStore {
         return file;
     }
 
-    /** The saved form of {@code stack} and its shell windows' handles, with no Linux windows' ids. */
+    /** The saved form of {@code stack} and its shell panes' handles, with no Linux windows' ids. */
     @NonNull
     public static String encode(@NonNull TilingStack stack, @NonNull Map<Long, String> shells) {
         return encode(stack, shells, Collections.emptyMap());
     }
 
     /**
-     * The saved form of {@code stack}, its shell windows' handles and its Linux windows' host ids
+     * The saved form of {@code stack}, its shell panes' handles and its Linux windows' host ids
      * ({@code linux}, window id to the host's window id).
      */
     @NonNull
@@ -123,8 +123,8 @@ public final class TilingDesktopStore {
 
     /**
      * Reads {@link #encode}'s form back, or null for anything unreadable (the desktop then starts
-     * as a first start). A handle or host id named for a window the stack does not hold, or for a
-     * window of another kind, is dropped.
+     * as a first start). A handle or host id named for a pane the stack does not hold, or for a
+     * pane of another kind, is dropped.
      */
     @Nullable
     public static Saved decode(@Nullable String text) {
@@ -183,8 +183,8 @@ public final class TilingDesktopStore {
     }
 
     /**
-     * Closes every Assistant window a saved form from before ADR 0043 holds: the Assistant is the
-     * AI page now, no window of a Workspace or a Home page.
+     * Closes every Assistant pane a saved form from before ADR 0043 holds: the Assistant is the
+     * AI page now, no pane of a Workspace or a Home page.
      */
     static void dropAssistantPanes(@NonNull TilingStack stack) {
         TilingPane assistant;

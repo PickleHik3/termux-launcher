@@ -23,7 +23,7 @@ public class PagesJournalTest {
 
     /**
      * Home pages as a list of letters (a letter is the page's name, its id is held beside it);
-     * Workspaces as a list of letters, numbers from 1, each letter's key its window.
+     * Workspaces as a list of letters, numbers from 1, each letter's key its pane.
      */
     static class Pages implements PagesJournal.Ops {
         final List<String> home = new ArrayList<>(Arrays.asList("a", "b", "c"));
@@ -259,7 +259,7 @@ public class PagesJournalTest {
         assertTrue(pages.moveWorkspace(2, 1));
         domain.movedWorkspace(2, 1);
         assertEquals(Place.workspace(1), pages.stack.placeOf(b1));
-        // The window that stood for Workspace B closes; B goes on by its other.
+        // The pane that stood for Workspace B closes; B goes on by its other.
         pages.stack.close(b1);
 
         assertTrue(journal.undo());
@@ -453,7 +453,7 @@ public class PagesJournalTest {
         domain.attach(journal);
         long fresh = pages.open(3);
         domain.addedWorkspace(3);
-        // The user sends another window in and closes the fresh shell.
+        // The user sends another pane in and closes the fresh shell.
         long other = pages.open(1);
         assertTrue(pages.stack.movePane(other, Place.workspace(3)));
         pages.stack.close(fresh);
@@ -488,7 +488,7 @@ public class PagesJournalTest {
         PagesJournal domain = new PagesJournal(pages);
         domain.attach(journal);
         domain.addedWorkspace(3, domain.paneMark());
-        // The user moves an existing window into the new Workspace; no shell ever arrives.
+        // The user moves an existing pane into the new Workspace; no shell ever arrives.
         assertTrue(pages.stack.movePane(older, Place.workspace(3)));
         domain.learn();
 

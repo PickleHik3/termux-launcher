@@ -5,7 +5,7 @@ import androidx.annotation.Nullable;
 
 
 /**
- * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, windows,
+ * The one resolver every Terl glass takes its numbers from (the control bar, the sheets, panes,
  * the bar's palette): the Terl look in, what a surface wears out. Nothing here reads v1's look
  * grid. A surface wears its own Opacity and Blur only where {@link TerlSurface#acceptsOwn}
  * allows it, else the Look's; the sheets' Opacity is floored at {@link #SHEETS_OPACITY_FLOOR_PERCENT} and the bar's and
@@ -261,8 +261,8 @@ public final class TerlGlass {
     }
 
     /**
-     * What a Float wears (a Workspace's or Home's): the windows' glass raised ({@link
-     * #raisedBlurDp}), as it stands over the tiles, the widgets and other Floats; the windows' own
+     * What a Float wears (a Workspace's or Home's): the panes' glass raised ({@link
+     * #raisedBlurDp}), as it stands over the tiles, the widgets and other Floats; the panes' own
      * Blur, where they hold one, as set. A tiled window wears {@code resolve(WINDOWS, look)}.
      */
     @NonNull

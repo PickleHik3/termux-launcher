@@ -14,7 +14,7 @@ public final class AttentionPolicy {
      * @param terminalOnScreen the wall's terminal page has pixels on screen; read only without Terl
      * @param paneFocused the shell is the focused pane of the window in front
      * @param tilingActive the Terl desktop owns focus
-     * @param tilingFocusedFront under Terl: the shell's window is the focused, unminimised window of
+     * @param tilingFocusedFront under Terl: the shell's pane is the focused, unminimised pane of
      *     the Workspace in front
      */
     public static boolean isLookedAt(boolean launcherVisible, boolean terminalOnScreen,

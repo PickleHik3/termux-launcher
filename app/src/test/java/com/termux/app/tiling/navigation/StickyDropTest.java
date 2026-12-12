@@ -14,7 +14,7 @@ public class StickyDropTest {
 
     private static final float CATCH = 28f;
     private static final float MARGIN = 12f;
-    /** Two bays side by side, 400 wide each with an 8 px gap; window 2 over window 3 in the second. */
+    /** Two windows side by side, 400 wide each with an 8 px gap; pane 2 over pane 3 in the second. */
     private static final List<NavigationDrop.Tile> TILES = Arrays.asList(
         new NavigationDrop.Tile(1L, 0, 0f, 0f, 400f, 800f),
         new NavigationDrop.Tile(2L, 1, 408f, 0f, 808f, 396f),
@@ -36,7 +36,7 @@ public class StickyDropTest {
 
     @Test
     public void theDiagonalBetweenASideAndTheTopHoldsUntilClearlyPast() {
-        // Window 1: (100, 200) is in its left half, nearer the left (u = -0.5, v = -0.5 on the diagonal).
+        // Pane 1: (100, 200) is in its left half, nearer the left (u = -0.5, v = -0.5 on the diagonal).
         NavigationDrop.Drop left = at(90f, 200f);
         assertEquals(NavigationDrop.Side.LEFT, left.side);
         // Just over the diagonal: the hit test says top, the held left stays.
@@ -51,7 +51,7 @@ public class StickyDropTest {
 
     @Test
     public void theCentreAndASideHoldEachOther() {
-        // Window 1's centre band ends at 0.4 of its half-width: x = 200 - 80 = 120.
+        // Pane 1's centre band ends at 0.4 of its half-width: x = 200 - 80 = 120.
         NavigationDrop.Drop side = at(110f, 400f);
         assertEquals(NavigationDrop.Type.SIDE, side.type);
         assertSame(side, StickyDrop.hold(side, PROBE, 125f, 400f, MARGIN));
@@ -62,10 +62,10 @@ public class StickyDropTest {
 
     @Test
     public void aGapHoldsAgainstThePaneBesideIt() {
-        // The gap between the bays catches 28 px into each window.
+        // The gap between the windows catches 28 px into each pane.
         NavigationDrop.Drop gap = at(404f, 200f);
         assertEquals(NavigationDrop.Type.COLUMN, gap.type);
-        // Just past the band into window 1: still the gap.
+        // Just past the band into pane 1: still the gap.
         assertSame(gap, StickyDrop.hold(gap, PROBE, 370f, 200f, MARGIN));
         NavigationDrop.Drop pane = StickyDrop.hold(gap, PROBE, 340f, 200f, MARGIN);
         assertEquals(NavigationDrop.Type.SIDE, pane.type);

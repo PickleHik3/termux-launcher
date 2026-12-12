@@ -114,7 +114,7 @@ public class ControlBarFullScreenTest {
         assertTrue(barShown());
         assertFalse(handleShown());
         assertEquals(FullScreenBar.Mode.RAISED, bar.fullScreenMode());
-        // The window is still full screen under it.
+        // The pane is still full screen under it.
         assertTrue(bar.isFullScreen());
     }
 
@@ -264,7 +264,7 @@ public class ControlBarFullScreenTest {
     }
 
     @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
-        // The menu opens on a Workspace that holds a window.
+        // The menu opens on a Workspace that holds a pane.
         frontPanes = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).panes();
         enterFullScreen();
         raiseByHandle();
@@ -306,7 +306,7 @@ public class ControlBarFullScreenTest {
 
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
-     * the palette's height and the windows keep their size; they follow the bar's room once it
+     * the palette's height and the panes keep their size; they follow the bar's room once it
      * shuts. Opening search sends the shell no size change.
      */
     @Test public void openingThePaletteInTheBarNeverResizesTheWorkspaces() {
@@ -399,7 +399,7 @@ public class ControlBarFullScreenTest {
 
     /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
-     * and the Workspaces end above the bar as drawn, so the windows shrink above the bar and the
+     * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
      * leaving; nothing is clipped.
      */
@@ -458,7 +458,7 @@ public class ControlBarFullScreenTest {
         assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
     }
 
-    /** Pong 12-10: the top bar stays while typing, and the windows' room under it stays put. */
+    /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
     @Test public void theTopBarAndThePanesRoomUnderItStayWhileTyping() {
         // Status at the top, as it ships.
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));

@@ -19,7 +19,7 @@ public final class WorkspaceCapsule {
     /** The most window pips the Workspace in front shows; the rest are counted as "+n". */
     public static final int MOST_PIPS = 4;
 
-    /** How many pips show for {@code windows} windows. */
+    /** How many pips show for {@code panes} windows. */
     public static int shownPips(int panes) {
         return Math.max(0, Math.min(MOST_PIPS, panes));
     }
@@ -30,7 +30,7 @@ public final class WorkspaceCapsule {
     }
 
     /**
-     * The first window whose pip shows, of {@code windows} with window {@code lit} focused (-1
+     * The first window whose pip shows, of {@code panes} with window {@code lit} focused (-1
      * for none): the pips run from the first window and slide only as far as needed to keep the
      * focused one's pip in view.
      */

@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A stacked window's header for a screen reader and its scroll: the pill's reach is the pill's, whatever tab lies behind it. */
+/** A stacked pane's header for a screen reader and its scroll: the pill's reach is the pill's, whatever tab lies behind it. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class PaneHeaderAccessTest {

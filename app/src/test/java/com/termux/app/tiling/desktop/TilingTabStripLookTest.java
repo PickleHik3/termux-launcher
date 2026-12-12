@@ -221,7 +221,7 @@ public class TilingTabStripLookTest {
         float y = strip.barBox().centerY();
         touch(strip, android.view.MotionEvent.ACTION_DOWN, last.exactCenterX(), y);
         touch(strip, android.view.MotionEvent.ACTION_MOVE, last.exactCenterX() - 30f, y);
-        // The dragged tab's window closes under the finger.
+        // The dragged tab's pane closes under the finger.
         strip.set(tabs("a", "b"), 1, false);
         touch(strip, android.view.MotionEvent.ACTION_MOVE, last.exactCenterX() - 30f, y + 60f);
         touch(strip, android.view.MotionEvent.ACTION_UP, last.exactCenterX() - 30f, y + 60f);
@@ -229,7 +229,7 @@ public class TilingTabStripLookTest {
         assertTrue("nothing is pressed", pressed.isEmpty());
     }
 
-    /** Each listed window's tab, in order, as a tab row ({@link #tabs} names window i+1 "names[i]"). */
+    /** Each listed pane's tab, in order, as a tab row ({@link #tabs} names pane i+1 "names[i]"). */
     private static java.util.List<TilingTabStrip.Tab> tabsOf(long... ids) {
         java.util.List<TilingTabStrip.Tab> out = new java.util.ArrayList<>();
         for (long id : ids) out.add(new TilingTabStrip.Tab(id, com.termux.app.tiling.PaneKind.SHELL, "w" + id, null, null));
@@ -241,7 +241,7 @@ public class TilingTabStripLookTest {
     }
 
     @Test public void landingSlotPartsTabs() {
-        // A join: window 9 goes in at slot 1 of three tabs and is shown after.
+        // A join: pane 9 goes in at slot 1 of three tabs and is shown after.
         TilingTabStrip strip = laidOut(600);
         strip.set(tabsOf(1, 2, 3), 1, false);
         strip.prepare();
@@ -356,7 +356,7 @@ public class TilingTabStripLookTest {
         touch(strip, android.view.MotionEvent.ACTION_CANCEL, 395f, y);
         assertTrue("the row scrolled", strip.scrollPx() > 0f);
         Rect shown = new Rect();
-        // The row runs flush from the window's left edge: a tab is there, no lead-in blank.
+        // The row runs flush from the pane's left edge: a tab is there, no lead-in blank.
         assertEquals(TabStripLayout.ON_TAB, strip.partAt(0.5f));
         strip.tabBounds(13, shown);
         assertEquals(TabStripLayout.ON_TAB, strip.partAt(shown.left + 4f));

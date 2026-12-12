@@ -3,7 +3,7 @@ package com.termux.app.tiling;
 import android.view.KeyEvent;
 
 /**
- * Enter on a Workspace that holds no windows opens the first terminal there. The press decides;
+ * Enter on a Workspace that holds no panes opens the first terminal there. The press decides;
  * its repeats and its release are swallowed after it, so nothing else sees half a key. Pure:
  * the caller gathers the values and opens the terminal when {@link #onKey} answers
  * {@link Step#OPEN}.
@@ -26,7 +26,7 @@ public final class EmptyWorkspaceEnter {
 
     /**
      * @param terl         the Terl desktop is on
-     * @param emptyWorkspaceInFront the place in front is a Workspace with no windows
+     * @param emptyWorkspaceInFront the place in front is a Workspace with no panes
      * @param layerOpen    an overlay, sheet, drawer or palette is open
      * @param textFocus    focus is in a text field
      */

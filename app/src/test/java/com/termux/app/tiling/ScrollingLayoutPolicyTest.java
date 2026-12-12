@@ -5,10 +5,10 @@ import static org.junit.Assert.assertEquals;
 import java.util.Arrays;
 import org.junit.Test;
 
-/** The strip's bay stepping, as an edge dwell during a carry reads it. */
+/** The strip's window stepping, as an edge dwell during a carry reads it. */
 public class ScrollingLayoutPolicyTest {
 
-    /** Bays of 1000, 300 and 1000 wide with 20 between, in a 1000 wide room. */
+    /** Windows of 1000, 300 and 1000 wide with 20 between, in a 1000 wide room. */
     private static ScrollingLayoutPolicy.Layout unequal() {
         return new ScrollingLayoutPolicy.Layout(Arrays.asList(
             new ScrollingLayoutPolicy.Placement(1, 0, 0, 20f, 0f, 1020f, 800f),

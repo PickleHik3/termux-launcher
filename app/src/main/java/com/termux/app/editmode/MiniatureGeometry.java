@@ -6,21 +6,21 @@ import androidx.annotation.Nullable;
 /**
  * Where edit mode's screen stands (edit-mode-miniature spec, "The screen"), as pure arithmetic in
  * the overlay's pixels: the bar at the top, the miniature under it (the live shell scaled about its
- * top centre), the preview buttons in a column at the window's left edge (in a wide window between the miniature and the sheet), the strip under it, the sheet's handle,
+ * top centre), the preview buttons in a column at the pane's left edge (in a wide pane between the miniature and the sheet), the strip under it, the sheet's handle,
  * and the sheet down to the system bar. Views only apply the answer.
  *
  * <ul>
  *   <li>At rest the miniature is {@link #REST_SCALE} of the shell, smaller where that would leave
- *   the sheet less than {@link #REST_SHEET_SHARE} of the window or the column no room beside it.</li>
- *   <li>Raised, the sheet asks for {@link #RAISED_SHEET_SHARE} of the window and the miniature
+ *   the sheet less than {@link #REST_SHEET_SHARE} of the pane or the column no room beside it.</li>
+ *   <li>Raised, the sheet asks for {@link #RAISED_SHEET_SHARE} of the pane and the miniature
  *   shrinks to the room left, never below {@link #MIN_SCALE}; at the floor the sheet takes what is
  *   left.</li>
- *   <li>The card always keeps {@link #MIN_CARD_DP} in both heights: where the window is too short
+ *   <li>The card always keeps {@link #MIN_CARD_DP} in both heights: where the pane is too short
  *   for that (landscape, split screen), the miniature gives way first, below the floor, and hides
  *   when it would be shorter than one {@link #MIN_TARGET_DP} target; the controls never do.</li>
  *   <li>The sheet reaches the overlay's bottom edge; the card's scroll ends above the navigation bar
  *   by {@link Pose#cardBottomPadding} inside it.</li>
- *   <li>In a window wider than it is tall the screen lies side by side: the bar across the top, the
+ *   <li>In a pane wider than it is tall the screen lies side by side: the bar across the top, the
  *   miniature and its column on the left (fitted to the height under the bar, never above
  *   {@link #REST_SCALE}), and the strip and the sheet in the width that is left, the sheet taking the
  *   whole height under the strip. There is one sheet height there, so no handle.</li>
@@ -32,11 +32,11 @@ public final class MiniatureGeometry {
 
     /** The miniature's scale at rest, where it fits. */
     public static final float REST_SCALE = 0.70f;
-    /** Never smaller than this, however short the window. */
+    /** Never smaller than this, however short the pane. */
     public static final float MIN_SCALE = 0.40f;
-    /** The least share of the window the sheet keeps at rest. */
+    /** The least share of the pane the sheet keeps at rest. */
     public static final float REST_SHEET_SHARE = 0.25f;
-    /** The share of the window the raised sheet asks for. */
+    /** The share of the pane the raised sheet asks for. */
     public static final float RAISED_SHEET_SHARE = 0.55f;
     /** The air between the bar, the miniature, the column and the strip, dp. */
     public static final int GAP_DP = 8;
@@ -48,11 +48,11 @@ public final class MiniatureGeometry {
     public static final int CORNER_DP = 20;
     /** The least on-screen size of a tap target on the miniature, dp. */
     public static final int MIN_TARGET_DP = 44;
-    /** The least height of the card: over the system keyboard, and under the controls in a short window, dp. */
+    /** The least height of the card: over the system keyboard, and under the controls in a short pane, dp. */
     public static final int MIN_CARD_DP = 120;
-    /** The shell's scale while a short window hides the miniature: drawn under the stage, never seen. */
+    /** The shell's scale while a short pane hides the miniature: drawn under the stage, never seen. */
     static final float HIDDEN_SCALE = 0.05f;
-    /** The least share of the width the strip and the sheet keep beside the miniature in a wide window. */
+    /** The least share of the width the strip and the sheet keep beside the miniature in a wide pane. */
     public static final float SIDE_SHEET_SHARE = 0.40f;
     /** The air between the selected surface's outline and its ring in the miniature, dp. */
     public static final int RING_GAP_DP = 3;
@@ -117,9 +117,9 @@ public final class MiniatureGeometry {
         public final int sheetBottom;
         /** The navigation bar's height under the sheet's bottom: the card's scroll ends above it. */
         public final int bottomInset;
-        /** The left of the strip, the handle and the cards: the overlay's gap, or right of the miniature in a wide window. */
+        /** The left of the strip, the handle and the cards: the overlay's gap, or right of the miniature in a wide pane. */
         public final int paneLeft;
-        /** The handle's height: 0 where the sheet has one height only (a wide window). */
+        /** The handle's height: 0 where the sheet has one height only (a wide pane). */
         public final int handleHeight;
         /** The board panel's bottom in the Layout tab's pose ({@link #board}), or -1 in the miniature's pose. */
         public final int lineTop;
@@ -165,7 +165,7 @@ public final class MiniatureGeometry {
             return lineTop >= 0;
         }
 
-        /** Whether the miniature is drawn at all: a window too short for it hides it, the controls stay. */
+        /** Whether the miniature is drawn at all: a pane too short for it hides it, the controls stay. */
         public boolean shown() {
             return bottom > top;
         }
@@ -249,7 +249,7 @@ public final class MiniatureGeometry {
             scale = Math.min(scale, fitWidth);
         }
         scale = Math.max(MIN_SCALE, Math.min(REST_SCALE, scale));
-        // The card before the floor: in a window too short for both, the miniature gives way.
+        // The card before the floor: in a pane too short for both, the miniature gives way.
         scale = Math.min(scale, most);
         boolean shown = room.shellHeight <= 0 || Math.round(room.shellHeight * scale) >= room.dp(MIN_TARGET_DP);
         if (!shown) {
@@ -285,7 +285,7 @@ public final class MiniatureGeometry {
      * {@link #BOARD_MARGIN_DP} from its edges), the strip of surfaces, then the sheet to the bottom.
      * The live shell is translated so the Dock's own rect ({@code dockLeft}..{@code dockBottom}, the
      * shell's own px) stands centred in the panel, scaled down only to fit its width, or its height
-     * where the sheet would keep less than {@link #MIN_CARD_DP}. A wide window stands the head and
+     * where the sheet would keep less than {@link #MIN_CARD_DP}. A wide pane stands the head and
      * the panel in a column on the left and the strip and the sheet beside it.
      *
      * <p>In the pose: {@code left..bottom} is the panel (the hole the board shows through),
@@ -309,7 +309,7 @@ public final class MiniatureGeometry {
         int columnRight = wide ? Math.round(room.width * (1f - SIDE_SHEET_SHARE)) : room.width - margin;
         int panelTop = groundTop + Math.max(0, headHeight);
         float roomWidth = columnRight - columnLeft - 2f * margin;
-        // Under the panel (in a tall window): the strip of surfaces, then at least the least card.
+        // Under the panel (in a tall pane): the strip of surfaces, then at least the least card.
         int under = wide ? 0 : gap + room.stripHeight + gap;
         float roomHeight = (wide ? usableBottom : usableBottom - room.dp(MIN_CARD_DP)) - panelTop - 2f * margin
             - under;
@@ -332,7 +332,7 @@ public final class MiniatureGeometry {
     }
 
     /**
-     * The wide window's pose: the miniature on the left, fitted to the height under the bar, then
+     * The wide pane's pose: the miniature on the left, fitted to the height under the bar, then
      * its column, then the strip and the sheet (whole height under the strip) in the width left.
      */
     @NonNull

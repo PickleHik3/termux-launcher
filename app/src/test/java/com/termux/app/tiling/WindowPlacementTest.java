@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/** Where a new window goes (ADR 0050): the focused window's longer side, the bay's cap, Auto tile. */
+/** Where a new window goes (ADR 0050): the focused pane's longer side, the window's cap, Auto tile. */
 public class WindowPlacementTest {
 
     private static final float GAP = 8f;
@@ -33,7 +33,7 @@ public class WindowPlacementTest {
 
     @Test
     public void aHalfUnderTheLeastPaneOpensANewWindow() {
-        // (400 - 8) / 2 = 196 wide: under 200, a new bay; at 196, the split.
+        // (400 - 8) / 2 = 196 wide: under 200, a new window; at 196, the split.
         assertEquals(WindowPlacement.Kind.NEW_WINDOW, WindowPlacement.place(true, 1, false, 400f, 396f, GAP, 200f, 0f));
         assertEquals(WindowPlacement.Kind.SPLIT_BESIDE, WindowPlacement.place(true, 1, false, 400f, 396f, GAP, 196f, 0f));
     }

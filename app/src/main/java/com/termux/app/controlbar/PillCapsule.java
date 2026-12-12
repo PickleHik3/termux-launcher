@@ -27,7 +27,7 @@ import com.termux.app.window.WindowLayers;
 
 /**
  * A row of pills in one glass capsule that floats just above what it is about, styled as the
- * window title bar's buttons (real popup glass, Live in the launcher window's layer host, the solid
+ * pane title bar's buttons (real popup glass, Live in the launcher window's layer host, the solid
  * card where there is no Live picture): a glyph and a short label each. It stands above its anchor
  * (below it where there is no room above) and goes on a tap anywhere else, Back, or once a pill is
  * used. The keyboard handle's hold ({@link KeyboardHandleMenu}) and a Dock window mark's hold use it.

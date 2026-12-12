@@ -47,7 +47,7 @@ import java.util.function.Consumer;
 
 /**
  * Overview under the Terl switch (#430) through Overview's own doors: a row per place, a tap goes
- * to a window or a place, a drag moves a window or makes tabs, and Back closes it.
+ * to a pane or a place, a drag moves a pane or makes tabs, and Back closes it.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
@@ -181,7 +181,7 @@ public class StackOverviewTest {
         assertTrue(mController.isOpen());
         assertEquals(1, mSheets.getChildCount());
         assertTrue(mSheets.getChildAt(0) instanceof StackOverviewView);
-        // Updated for round 2: the pages stay drawn under the sheet (the windows, the bar), as the
+        // Updated for round 2: the pages stay drawn under the sheet (the panes, the bar), as the
         // prototype shows them; Overview writes no alpha there.
         assertEquals(1f, mDesktop.getAlpha(), 0f);
         assertEquals(1f, mBar.getAlpha(), 0f);
@@ -484,8 +484,8 @@ public class StackOverviewTest {
     }
 
     /**
-     * Round 5: a Workspace's row is the prototype's: its number and its window's glyph on the left
-     * over a small picture of its windows laid out as they are; Home's row has Home's glyph and no
+     * Round 5: a Workspace's row is the prototype's: its number and its pane's glyph on the left
+     * over a small picture of its panes laid out as they are; Home's row has Home's glyph and no
      * picture.
      */
     @Test public void aPlacesTitleStandsInAStripAlongItsTop() {
@@ -941,7 +941,7 @@ public class StackOverviewTest {
         View fourthCard = cardLabelled("Terminal in Workspace 3", 0);
         View shownTwo = side("Workspace 2");
 
-        // Workspace 1's windows exit while Overview is up: 2 and 3 are 1 and 2 now.
+        // Workspace 1's panes exit while Overview is up: 2 and 3 are 1 and 2 now.
         mStack.close(mFirst);
         mStack.close(mSecond);
         drag(fourthCard, shownTwo, shownTwo);
@@ -1024,7 +1024,7 @@ public class StackOverviewTest {
         return found.get(index);
     }
 
-    /** The card of window {@code id}: its spoken name names its row. */
+    /** The card of pane {@code id}: its spoken name names its row. */
     @NonNull
     private View card(long id) {
         String label = id == mThird ? "Terminal in Workspace 2" : "Terminal in Workspace 1";

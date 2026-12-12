@@ -80,7 +80,7 @@ public class TilingInputTest {
     public void newPaneAndSplitAreTheirOwnCommandsFromHomeToo() {
         assertEquals(TilingInput.Command.NEW_WINDOW,
             TilingInput.forTool(LauncherToolRegistry.TOOL_WINDOW_NEW, false));
-        // The retired window.new_left still opens a window to the right.
+        // The retired window.new_left still opens a pane to the right.
         assertEquals(TilingInput.Command.NEW_WINDOW,
             TilingInput.forTool("window.new_left", false));
         assertEquals(TilingInput.Command.SPLIT,
@@ -164,9 +164,9 @@ public class TilingInputTest {
 
     @Test
     public void aPillUnderAGapIsThePillsNotTheGapsAndTheGapKeepsTheRestOfItsStrip() {
-        // A T: a gap of 8 across the room at 900..908 (room coordinates), a window under it from 908.
+        // A T: a gap of 8 across the room at 900..908 (room coordinates), a pane under it from 908.
         List<Windows.Edge> edges = java.util.Collections.singletonList(edgeAt(true, 0f, 900f, 938f, 908f));
-        // The pill's touch rectangle: 96 wide, 22 deep, centred on the window under the gap.
+        // The pill's touch rectangle: 96 wide, 22 deep, centred on the pane under the gap.
         float[] pill = {421f, 908f, 517f, 930f};
         float x = 31f + 469f;
         float y = 81f + 910f;

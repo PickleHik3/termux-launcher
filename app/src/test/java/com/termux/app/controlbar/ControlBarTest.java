@@ -28,7 +28,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Where the bar's tools go (#424): the window in front's own content first, never v1's pages. */
+/** Where the bar's tools go (#424): the pane in front's own content first, never v1's pages. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class ControlBarTest {
@@ -97,7 +97,7 @@ public class ControlBarTest {
 
     @Test public void theKeyboardGoesToThePaneInFrontFirstThenTheKeyboardKey() {
         bar.setKeyboardToggle(() -> calls.add("keyboard key"));
-        // A shell: the window does not take it, the keyboard key's toggle runs.
+        // A shell: the pane does not take it, the keyboard key's toggle runs.
         bar.onTool(ControlBarTool.KEYBOARD);
         assertEquals(Arrays.asList("desktop keyboard", "keyboard key"), calls);
         // A Linux app, the Display or the Assistant takes it as its own: nothing else runs.
@@ -160,7 +160,7 @@ public class ControlBarTest {
         @Override public boolean closeFrontWindow(long pane) { calls.add("close window " + pane); return true; }
     }
 
-    /** The front's windows (the code's bays); none unless a test sets them. */
+    /** The front's windows; none unless a test sets them. */
     @NonNull private List<com.termux.app.tiling.Windows.Shape> windows = Collections.emptyList();
 
     private final class FakeActions implements ControlBar.PaneActions {
@@ -232,7 +232,7 @@ public class ControlBarTest {
         assertEquals(Collections.emptyList(), calls);
     }
 
-    /** A window's mark (the code's bay): its hold opens its card and focuses nothing; it is not carried. */
+    /** A window's mark: its hold opens its card and focuses nothing; it is not carried. */
     @Test public void aWindowsMarkIsHeldForItsCardAndOffersRenameAndClose() {
         long[] w = twoPanes();
         windows = Collections.singletonList(new com.termux.app.tiling.Windows.Shape(new long[] {w[0], w[1]},

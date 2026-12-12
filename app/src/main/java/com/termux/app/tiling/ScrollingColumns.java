@@ -8,15 +8,15 @@ import java.util.List;
 
 /**
  * A Workspace's tab groups over its layout: each group's strip of tabs along the top of its shown
- * window ({@link #withTabStrips}). Pure: no Android views.
+ * pane ({@link #withTabStrips}). Pure: no Android views.
  */
 public final class ScrollingColumns {
 
     private ScrollingColumns() {}
 
     /**
-     * A tab group's strip: its windows in order, the shown one, and the band along the top of the
-     * shown window's frame the window draws its tabs in, in strip coordinates.
+     * A tab group's strip: its panes in order, the shown one, and the band along the top of the
+     * shown pane's frame the pane draws its tabs in, in strip coordinates.
      */
     public static final class TabStrip {
         @NonNull public final long[] panes;
@@ -36,7 +36,7 @@ public final class ScrollingColumns {
         }
     }
 
-    /** A layout with each tab group's strip over the top of its shown window, and the strips. */
+    /** A layout with each tab group's strip over the top of its shown pane, and the strips. */
     public static final class Tabbed {
         @NonNull public final ScrollingLayoutPolicy.Layout layout;
         @NonNull public final List<TabStrip> strips;
@@ -55,7 +55,7 @@ public final class ScrollingColumns {
 
     /**
      * {@code layout} with a tab strip {@code stripPx} tall over each tab group of {@code workspace}
-     * (two windows or more): the shown window keeps its whole place in the row (ADR 0045, Auto
+     * (two panes or more): the shown pane keeps its whole place in the row (ADR 0045, Auto
      * keeps tab groups in the row) and the strip is the top of its frame, which draws the tabs as
      * its own top bar, so the group is one shape. The layout's placements are {@code layout}'s.
      */

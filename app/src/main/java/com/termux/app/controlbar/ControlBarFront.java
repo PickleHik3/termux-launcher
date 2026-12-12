@@ -12,17 +12,17 @@ import java.util.List;
 
 /**
  * The place in front as the control bar reads it (#424): Home with its pages, or a Workspace with
- * its number, its main window's kind, its windows in order and the focused one. Immutable.
+ * its number, its main pane's kind, its panes in order and the focused one. Immutable.
  */
 public final class ControlBarFront {
 
-    /** One window of the Workspace in front: what its mark needs. */
+    /** One pane of the Workspace in front: what its mark needs. */
     public static final class Pane {
         public final long id;
         @NonNull public final PaneKind kind;
-        /** The window's name, for its mark's spoken label; null for none. */
+        /** The pane's name, for its mark's spoken label; null for none. */
         @Nullable public final String name;
-        /** Minimised (#425): its mark is dimmed, and a tap on it shows the window again. */
+        /** Minimised (#425): its mark is dimmed, and a tap on it shows the pane again. */
         public final boolean minimised;
         /** Its state (#488): needs attention or finished, worn on its pip. */
         @NonNull public final WindowStateMark state;
@@ -62,10 +62,10 @@ public final class ControlBarFront {
         }
     }
 
-    /** A Workspace that exists, as the Workspaces capsule names it: its number and its windows' state. */
+    /** A Workspace that exists, as the Workspaces capsule names it: its number and its panes' state. */
     public static final class Workspace {
         public final int number;
-        /** The most urgent state any of its windows wears (#488); a number alone shows it. */
+        /** The most urgent state any of its panes wears (#488); a number alone shows it. */
         @NonNull public final WindowStateMark state;
         /** The number it is shown with: the Display place standing before it takes none (ADR 0055). */
         public final int shown;
@@ -94,15 +94,15 @@ public final class ControlBarFront {
     }
 
     /**
-     * A folded window's tab (#487) while the keyboard is up with Fold into tabs: the bar shows the
+     * A folded pane's tab (#487) while the keyboard is up with Fold into tabs: the bar shows the
      * tabs in its row in place of its parts.
      */
     public static final class FoldTab {
         public final long paneId;
-        /** Its window's place in the Workspace, from 1. */
+        /** Its pane's place in the Workspace, from 1. */
         public final int number;
         @NonNull public final PaneKind kind;
-        /** The window's header name; empty for none. */
+        /** The pane's header name; empty for none. */
         @NonNull public final String name;
         @NonNull public final WindowStateMark state;
 
@@ -138,7 +138,7 @@ public final class ControlBarFront {
     final long focusedId;
     /** The Workspace's own name; null on Home or while it has none. */
     @Nullable final String workspaceName;
-    /** The Workspace's bays as its miniatures draw them (ADR 0048); empty on Home or unknown. */
+    /** The Workspace's windows as its miniatures draw them (ADR 0048); empty on Home or unknown. */
     @NonNull final List<com.termux.app.tiling.Windows.Shape> windows;
     /** The AI page is on: it stands left of Home 1 (ADR 0043). Home only. */
     final boolean aiPage;
@@ -146,7 +146,7 @@ public final class ControlBarFront {
     final boolean aiFront;
     /** Every Workspace that exists, the one in front included, in number order; empty on Home. */
     @NonNull final List<Workspace> workspaces;
-    /** The folded windows' tabs while the keyboard is up (#487); empty otherwise and on Home. */
+    /** The folded panes' tabs while the keyboard is up (#487); empty otherwise and on Home. */
     @NonNull final List<FoldTab> foldTabs;
     /** The Display place's level (ADR 0055), 0 for none or on Home: the bar names the others by it. */
     final int displayLevel;
@@ -227,8 +227,8 @@ public final class ControlBarFront {
     }
 
     /**
-     * Workspace {@code number}: {@code mainKind} the kind of the window whose icon stands for it
-     * (null when empty), {@code windows} in the order they stand, {@code focusedId} the focused one.
+     * Workspace {@code number}: {@code mainKind} the kind of the pane whose icon stands for it
+     * (null when empty), {@code panes} in the order they stand, {@code focusedId} the focused one.
      */
     @NonNull
     public static ControlBarFront workspace(int number, @Nullable PaneKind mainKind,
@@ -245,7 +245,7 @@ public final class ControlBarFront {
             focusedId, name, windows, false, false, workspaces, foldTabs, displayLevel);
     }
 
-    /** This Workspace front with its bays' shapes ({@link com.termux.app.tiling.Windows#shapes}); Home keeps none. */
+    /** This Workspace front with its windows' shapes ({@link com.termux.app.tiling.Windows#shapes}); Home keeps none. */
     @NonNull
     public ControlBarFront withWindows(@NonNull List<com.termux.app.tiling.Windows.Shape> shapes) {
         if (home) return this;
@@ -264,7 +264,7 @@ public final class ControlBarFront {
             focusedId, workspaceName, windows, false, false, all, foldTabs, displayLevel);
     }
 
-    /** This Workspace front with its folded windows' tabs (#487); Home keeps none. */
+    /** This Workspace front with its folded panes' tabs (#487); Home keeps none. */
     @NonNull
     public ControlBarFront withFoldTabs(@NonNull List<FoldTab> tabs) {
         if (home) return this;

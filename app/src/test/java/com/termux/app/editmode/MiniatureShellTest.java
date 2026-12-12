@@ -137,7 +137,7 @@ public class MiniatureShellTest {
         assertFalse(shell.hasContentTransform());
         openAndLayOut();
         assertTrue(shell.hasContentTransform());
-        // The overlay taken out of the window by anyone: the shell comes back all the same.
+        // The overlay taken out of the pane by anyone: the shell comes back all the same.
         layer.removeAllViews();
         assertFalse(shell.hasContentTransform());
         controller.leave();

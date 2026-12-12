@@ -8,15 +8,15 @@ import java.util.List;
 
 /**
  * One slot in a Workspace's tile order: a column in Scrolling or a tile in Dwindle. It holds one
- * window, several stacked top over bottom, or several as tabs; {@link #active()} is the window a
+ * pane, several stacked top over bottom, or several as tabs; {@link #active()} is the pane a
  * sideways move lands on.
  */
 public final class TileGroup {
 
     public enum Mode {
-        /** Windows stacked top over bottom (a Scrolling column). */
+        /** Panes stacked top over bottom (a Scrolling column). */
         STACK("stack"),
-        /** Windows as tabs of one tile, the active one shown. */
+        /** Panes as tabs of one tile, the active one shown. */
         TABS("tabs");
 
         @NonNull public final String key;

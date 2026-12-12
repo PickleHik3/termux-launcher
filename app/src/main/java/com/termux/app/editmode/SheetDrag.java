@@ -34,7 +34,7 @@ public final class SheetDrag {
     /**
      * The verdict for a drag that has moved {@code dx}, {@code dy} px since it went down (y grows
      * downwards), with {@code slop} the touch slop. {@code twoHeights}: the sheet has a raised and
-     * a lowered height (a wide window and the Dock's Layout tab have one). {@code raised}: it stands
+     * a lowered height (a wide pane and the Dock's Layout tab have one). {@code raised}: it stands
      * raised now. {@code contentAtTop}: nothing under the finger can scroll further up.
      */
     @NonNull

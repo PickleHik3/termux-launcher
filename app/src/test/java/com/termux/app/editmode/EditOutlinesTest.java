@@ -78,7 +78,7 @@ public class EditOutlinesTest {
             EditModeController.Card.WINDOWS);
         assertTrue(panes.get(1).lit);
         assertFalse(panes.get(0).lit);
-        // The lit window's own rim is what its card edits: the view draws no ring over it.
+        // The lit pane's own rim is what its card edits: the view draws no ring over it.
         assertTrue(EditOutlinesView.hidesItsRim(panes.get(1)));
         assertFalse(EditOutlinesView.hidesItsRim(panes.get(0)));
         // Global's card is every surface's look: no one outline is lit.

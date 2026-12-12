@@ -31,7 +31,7 @@ public class PaneMenuLayoutTest {
         return null;
     }
 
-    /** Workspace 1's windows laid out as bays in the portrait room. */
+    /** Workspace 1's panes laid out as windows in the portrait room. */
     private static ScrollingLayoutPolicy.Layout layoutOf(TilingStack stack) {
         Windows.Metrics m = new Windows.Metrics(PORTRAIT.width, PORTRAIT.height, PORTRAIT.gap, 1f, 0f, 0f);
         return Windows.arrange(Windows.sync(Windows.tilesOf(stack.workspace(1)), null, -1L, m), m).layout();

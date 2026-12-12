@@ -5,12 +5,12 @@ import androidx.annotation.NonNull;
 /**
  * The Switcher's one continuous gesture (Terl spec B), pure. The finger that opened the Switcher
  * keeps going: each {@link #STEP_DP} of vertical travel from where it opened picks the place above
- * or below; sideways picks a window in the picked place's row, but only once a vertical step has
+ * or below; sideways picks a pane in the picked place's row, but only once a vertical step has
  * been taken (or the opening swipe itself travelled a step past the slop), so the opening swipe's
- * drift never picks a window. A vertical step resets the window to that place's focused one.
+ * drift never picks a pane. A vertical step resets the pane to that place's focused one.
  * Lifting goes to the pick; lifting over the bar cancels ({@link #cancels}).
  *
- * <p>Carry mode uses the same picks: the picked window is the one the carried window lands after.
+ * <p>Carry mode uses the same picks: the picked pane is the one the carried pane lands after.
  */
 public final class SwitcherGesture {
 
@@ -18,9 +18,9 @@ public final class SwitcherGesture {
     public static final float STEP_DP = 32f;
 
     private final float mStep;
-    /** Each place's window count, top to bottom (Home first when there is Home). */
+    /** Each place's pane count, top to bottom (Home first when there is Home). */
     @NonNull private final int[] mPanes;
-    /** Each place's focused window index in its row; -1 for none. */
+    /** Each place's focused pane index in its row; -1 for none. */
     @NonNull private final int[] mFocused;
     private final int mStart;
 
@@ -34,7 +34,7 @@ public final class SwitcherGesture {
     private boolean mMoved;
 
     /**
-     * A gesture over places whose rows hold {@code windows[i]} windows with {@code focused[i]} the
+     * A gesture over places whose rows hold {@code panes[i]} panes with {@code focused[i]} the
      * focused one's index, opened on place {@code start}; {@code stepPx} is {@link #STEP_DP} in px.
      */
     public SwitcherGesture(float stepPx, @NonNull int[] panes, @NonNull int[] focused, int start) {
@@ -89,12 +89,12 @@ public final class SwitcherGesture {
         return mPlace;
     }
 
-    /** The picked window's index in the picked place's row; -1 for none. */
+    /** The picked pane's index in the picked place's row; -1 for none. */
     public int pane() {
         return mPane;
     }
 
-    /** Whether sideways movement picks windows yet. */
+    /** Whether sideways movement picks panes yet. */
     public boolean unlocked() {
         return mUnlocked;
     }

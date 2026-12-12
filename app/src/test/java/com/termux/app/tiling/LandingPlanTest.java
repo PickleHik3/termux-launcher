@@ -16,9 +16,9 @@ import java.util.Map;
 
 /**
  * The landing frame's parity (spec landing-frame "Carry: what the frame shows"): for every kind of
- * drop the frame {@link LandingPlan} predicts is the frame the real drop ({@link WindowDrop}) lays
- * out, and the windows it says give way stand where the drop puts them. The prediction changes
- * neither the stack nor its bays.
+ * drop the frame {@link LandingPlan} predicts is the frame the real drop ({@link PaneDrop}) lays
+ * out, and the panes it says give way stand where the drop puts them. The prediction changes
+ * neither the stack nor its windows.
  */
 public class LandingPlanTest {
 
@@ -27,7 +27,7 @@ public class LandingPlanTest {
     private static final Windows.Metrics WIDE = new Windows.Metrics(1600f, 700f, 8f, 1f, 0f, 0f);
     private static final float CATCH = 28f;
 
-    /** A desktop of Workspace 1 with {@code windows} shells, the first {@code tabbed} of them one tab group. */
+    /** A desktop of Workspace 1 with {@code panes} shells, the first {@code tabbed} of them one tab group. */
     private static final class Desk {
         final TilingStack stack = TilingStack.empty(1);
         final Map<TilingWorkspace, Windows.State> book = new IdentityHashMap<>();
@@ -47,7 +47,7 @@ public class LandingPlanTest {
             layOut();
         }
 
-        /** As the desktop renders: every Workspace's bays brought up to its tiles and kept. */
+        /** As the desktop renders: every Workspace's windows brought up to its tiles and kept. */
         void layOut() {
             Map<TilingWorkspace, Windows.State> next = new IdentityHashMap<>();
             for (int n = 1; n <= stack.workspaceCount(); n++) {
@@ -238,7 +238,7 @@ public class LandingPlanTest {
     public void emptyingSourceKeepsPreviewOnDestinationPage() {
         Desk real = new Desk(3, 0, PHONE);
         Desk twin = new Desk(3, 0, PHONE);
-        // Workspace 1 keeps one window; the other two stand on Workspace 2.
+        // Workspace 1 keeps one pane; the other two stand on Workspace 2.
         for (Desk desk : new Desk[] {real, twin}) {
             assertTrue(desk.stack.movePane(desk.ids[1], Place.workspace(2)));
             assertTrue(desk.stack.movePane(desk.ids[2], Place.workspace(2)));
@@ -257,7 +257,7 @@ public class LandingPlanTest {
         LandingPlan.Landing landing = assertParity(real, twin, carried, false, false, 2, drop, -1);
         assertEquals("drawn on the destination's page as it stands now", 2, landing.page);
         assertEquals("the emptied Workspace went: the destination is Workspace 1 after", 1, landing.level);
-        // Given against the destination before the drop: the target shrinks, the window beside it keeps its frame.
+        // Given against the destination before the drop: the target shrinks, the pane beside it keeps its frame.
         List<LandingPlan.Frame> was = LandingPlan.frames(twin.stack, 2, twin.book, PHONE,
             ShownLayout.Room.down(PHONE));
         boolean targetGives = false;
@@ -305,7 +305,7 @@ public class LandingPlanTest {
             assertNotNull(landing.frame);
             assertTrue("the frame ends above the keyboard", landing.frame.bottom <= visible + 0.5f);
             if (room == fold) {
-                // Folded, the focused (dropped) window takes the whole room above the keyboard.
+                // Folded, the focused (dropped) pane takes the whole room above the keyboard.
                 assertEquals(0f, landing.frame.top, 0.5f);
                 assertEquals(PHONE.width, landing.frame.right - landing.frame.left, 0.5f);
                 assertTrue("the others fold away: nothing gives way on screen", landing.giving.isEmpty());

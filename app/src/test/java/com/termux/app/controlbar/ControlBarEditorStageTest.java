@@ -431,7 +431,7 @@ public class ControlBarEditorStageTest {
         assertNotNull(esc);
         assertNotNull(tab);
         assertEquals(C, esc.width);
-        // The item stands where the key's touch target is (the view is the window here).
+        // The item stands where the key's touch target is (the view is the pane here).
         RectF cell = view.mButtonCells.get(0);
         float top = view.contentTopPx();
         assertEquals(Math.round(cell.left), esc.bounds.left);

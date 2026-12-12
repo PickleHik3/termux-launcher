@@ -17,7 +17,7 @@ public final class SavedCard {
     @Nullable public final CardFacts facts;
     /** A saved Workspace marked Open at start. */
     public final boolean openAtStart;
-    /** How many windows it holds, as its card says (round 3); -1 for a file that would not read. */
+    /** How many panes it holds, as its card says (round 3); -1 for a file that would not read. */
     public final int paneCount;
 
     public SavedCard(@NonNull String name, @Nullable CardFacts facts) {

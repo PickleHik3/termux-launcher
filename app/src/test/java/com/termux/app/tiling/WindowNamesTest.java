@@ -11,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A window's name (in user words; the code's bay), given from its Dock mark's card (the developer,
+ * A window's name, given from its Dock mark's card (the developer,
  * 2026-12-12): it stays with the window through splits, a neighbour's close and a save, and a
  * blank name clears it.
  */

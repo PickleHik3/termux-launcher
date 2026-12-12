@@ -11,13 +11,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The window pictures' bounded store (Terl spec B, "Memory and performance"): one still per window,
+ * The pane pictures' bounded store (Terl spec B, "Memory and performance"): one still per pane,
  * taken when focus leaves it, read by the Switcher's and Overview's cards. Its cost is counted from
  * each picture's own bytes ({@link Bytes}, a bitmap's {@code getAllocationByteCount}), never the
- * window's size, against {@link #budgetFor}; at most {@link #MAX_PICTURES} either way.
+ * pane's size, against {@link #budgetFor}; at most {@link #MAX_PICTURES} either way.
  *
  * <p>Eviction takes pictures of places farther from the front first, then the least recently left.
- * A closed window's picture goes at once ({@link #drop}). Trim levels: running low keeps only the
+ * A closed pane's picture goes at once ({@link #drop}). Trim levels: running low keeps only the
  * front place and its neighbours, background and above drop everything, UI hidden keeps them all
  * (returning from an Android app to Overview is the common case). Pictures are never recycled
  * here: a card may still be drawing one, and the collector frees it once nothing holds it.
@@ -38,7 +38,7 @@ public final class PanePictureStore<P> {
     public static final long BIG_RAM_BYTES = 4L * 1024L * 1024L * 1024L;
     /** At most this many pictures, whatever their size. */
     public static final int MAX_PICTURES = 48;
-    /** A picture is the window's size divided by this: a quarter, or an eighth on the small budget. */
+    /** A picture is the pane's size divided by this: a quarter, or an eighth on the small budget. */
     public static final int SCALE_DIVISOR = 4;
     public static final int SMALL_SCALE_DIVISOR = 8;
 
@@ -47,7 +47,7 @@ public final class PanePictureStore<P> {
         return big(totalRamBytes, lowRamDevice) ? BUDGET_BYTES : SMALL_BUDGET_BYTES;
     }
 
-    /** What a window's size is divided by for its picture on that device. */
+    /** What a pane's size is divided by for its picture on that device. */
     public static int scaleDivisorFor(long totalRamBytes, boolean lowRamDevice) {
         return big(totalRamBytes, lowRamDevice) ? SCALE_DIVISOR : SMALL_SCALE_DIVISOR;
     }
@@ -81,7 +81,7 @@ public final class PanePictureStore<P> {
         mBytes = bytes;
     }
 
-    /** Window {@code windowId}'s picture, or null when it has none. */
+    /** Pane {@code paneId}'s picture, or null when it has none. */
     @Nullable
     public P get(long paneId) {
         Entry<P> entry = mEntries.get(paneId);
@@ -89,7 +89,7 @@ public final class PanePictureStore<P> {
     }
 
     /**
-     * Keeps {@code picture} for window {@code windowId}, just left, of place {@code place} (Home 0,
+     * Keeps {@code picture} for pane {@code paneId}, just left, of place {@code place} (Home 0,
      * a Workspace its number); then evicts down to the budget with {@code frontPlace} in front. A
      * picture larger than the whole budget is not kept.
      */
@@ -103,7 +103,7 @@ public final class PanePictureStore<P> {
         evict(frontPlace, paneId);
     }
 
-    /** Window {@code windowId} closed: its picture goes at once. */
+    /** Pane {@code paneId} closed: its picture goes at once. */
     public void drop(long paneId) {
         Entry<P> old = mEntries.remove(paneId);
         if (old != null) mTotal -= old.bytes;

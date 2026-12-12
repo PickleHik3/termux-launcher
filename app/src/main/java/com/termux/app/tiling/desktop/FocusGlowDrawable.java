@@ -15,7 +15,7 @@ import androidx.annotation.NonNull;
 
 /**
  * One half of a window's focus cue, in its outline: the {@linkplain #GLOW glow}, a soft accent a few dp
- * deep hugging the edge, drawn beneath the content on the window's glass (so text is never tinted); or
+ * deep hugging the edge, drawn beneath the content on the pane's glass (so text is never tinted); or
  * the {@linkplain #RIM rim}, a thin lit line about 1dp in, strongest along the top and fading down the
  * sides, drawn over the content at the very edge.
  *

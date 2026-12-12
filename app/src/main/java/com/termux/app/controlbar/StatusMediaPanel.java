@@ -42,7 +42,7 @@ import java.lang.ref.WeakReference;
  * artist, the live bars ({@link MediaBarsView}), the seek bar ({@link MediaSeekView}) and previous,
  * play or pause, and next as glyphs. Inked from the popover's surface spec. It keeps at most one
  * copy of the art, scaled to the tile's own pixels (never the feed's bitmap), and lets go of it when
- * it leaves the window.
+ * it leaves the pane.
  */
 final class StatusMediaPanel extends LinearLayout {
 
