@@ -114,7 +114,7 @@ public class WindowSourceRulesTest {
         // the terminal reads launcher.properties from settings; the Dock layouts' adapter
         // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
         // and the entry goes
-        "dock -> terminal -> settings -> controlbar -> dock"
+        "controlbar -> dock -> terminal -> settings -> controlbar"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
