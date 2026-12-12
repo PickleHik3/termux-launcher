@@ -75,12 +75,9 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     interface FaceViews {
         void bindBot(@NonNull BotDirector director);
 
-        /** The page's screen changed: the composer dresses for it. */
-        void setScreen(@NonNull Screen screen);
+        /** The page's screen changed: the composer and the chat dress for it. */
+        void setScreen(@NonNull AssistantScreen.State state);
     }
-
-    /** Which of the page's three screens shows: Idle, Composing (empty thread, typing or dictating) or a conversation. */
-    enum Screen { IDLE, COMPOSING, CONVERSATION }
 
     /** A clock for a host with no frame pipeline: the face never moves. */
     private static final FaceClock INERT_CLOCK = new FaceClock() {
@@ -101,12 +98,10 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     private int botLiveLength;
     /** The answer whose done impulse the tag already applied. */
     private long moodDoneId;
-    private boolean dictating;
-    private boolean threadEmpty = true;
-    @Nullable private Screen screen;
-    private boolean fieldFocused;
-    /** The launcher's keyboard was seen up while the field held focus: its going down then ends the typing. */
-    private boolean keyboardSeenUp;
+    /** The facts the screen derives from, and Back's next step. */
+    private final AssistantScreen screen = new AssistantScreen();
+    /** The state the views were last dressed for, so a repeat reaches nobody. */
+    @Nullable private AssistantScreen.State appliedScreen;
     private boolean faceTail;
     /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
     @Nullable private SettingsRegistry deviceRegistry;
@@ -137,7 +132,6 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     @Nullable private AssistantModelStatus.Snapshot snapshot;
     @Nullable private AssistantNoticeView.Content composerNotice;
     private boolean micRequestPending;
-    private boolean chatsOpen;
     @Nullable private AssistantModelSheet sheet;
     @Nullable private Snackbar deleteSnackbar;
     private long deleteBarId;
@@ -228,7 +222,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         shown = false;
         offers.onHidden();
         engine.removeListener(engineListener);
-        dictating = false;
+        screen.setDictating(false);
         updateFace();
         if (conversation.isGenerating()) startFaceTail();
         engine.releaseSettingsLookup();
@@ -332,7 +326,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         forceFollow = false;
         chatView.adapter().submit(rows);
         chatView.showEmpty(rows.isEmpty());
-        threadEmpty = rows.isEmpty();
+        screen.setThreadEmpty(rows.isEmpty());
         updateScreen();
         if (follow) chatView.thread().post(chatView::scrollToEnd);
         else chatView.updateJump();
@@ -388,7 +382,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
     private void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
         bot.setAsleep(botAsleep(kind));
-        bot.setFieldFocused(fieldFocused);
+        bot.setFieldFocused(screen.fieldFocused());
         long id = snap.generatingId;
         if (id == 0L) {
             if (botRequestId != 0L) botRequestGone();
@@ -465,21 +459,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         moodDoneId = messageId;
     }
 
-    /** The screen from the thread and the composer; the header, hero, title and composer follow it, each only on a change. */
+    /** The screen from {@link AssistantScreen}; the header, hero, title and composer follow it, each only on a change. */
     private void updateScreen() {
-        Screen next = !threadEmpty ? Screen.CONVERSATION
-            : fieldFocused || dictating ? Screen.COMPOSING : Screen.IDLE;
-        if (next == screen) {
-            setTitleFor(next);
-            return;
+        AssistantScreen.State next = screen.state();
+        if (next != appliedScreen) {
+            appliedScreen = next;
+            faceViews.setScreen(next);
         }
-        screen = next;
-        faceViews.setScreen(next);
         setTitleFor(next);
     }
 
-    private void setTitleFor(@NonNull Screen s) {
-        chatView.setTitle(s != Screen.CONVERSATION ? context.getString(R.string.assistant_title)
+    private void setTitleFor(@NonNull AssistantScreen.State s) {
+        chatView.setTitle(!s.chatTitle ? context.getString(R.string.assistant_title)
             : conversation.title().isEmpty() ? context.getString(R.string.assistant_chat_title_new) : conversation.title());
     }
 
@@ -521,7 +512,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 scheduleRender();
                 break;
             case LISTS:
-                if (chatsOpen) loadChats();
+                if (screen.chatsOpen()) loadChats();
                 break;
             default:
                 render();
@@ -539,7 +530,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onChatList(@NonNull Conversation.ChatList list) {
-        if (!chatsOpen) return;
+        if (!screen.chatsOpen()) return;
         Map<Long, CharSequence> previews = new HashMap<>();
         for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
             Conversation.Preview p = e.getValue();
@@ -692,7 +683,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onNewChat() {
-        if (chatsOpen) closeChats();
+        if (screen.chatsOpen()) closeChats();
         bot.endSpeech();
         conversation.newChat();
     }
@@ -704,7 +695,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onOpen(long id) {
-        if (chatsOpen) closeChats();
+        if (screen.chatsOpen()) closeChats();
         openChat(id);
     }
 
@@ -720,8 +711,14 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     private void openChats() {
-        if (chatsOpen) return;
-        chatsOpen = true;
+        if (screen.chatsOpen()) return;
+        screen.setChatsOpen(true);
+        // The Chats list takes the screen: the composer lets go of focus and the keyboard, and the
+        // list's own search raises it again if it is tapped.
+        if (chatView.composer().field().hasFocus()) {
+            hideKeyboard();
+            host.lowerKeyboard();
+        }
         chatsView.resetSearch();
         loadChats();
         int width = Math.max(page.getWidth(), 1);
@@ -734,20 +731,20 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
             .setInterpolator(new DecelerateInterpolator()).start();
         chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (chatsOpen) chatView.setVisibility(View.INVISIBLE);
+                if (screen.chatsOpen()) chatView.setVisibility(View.INVISIBLE);
             }).start();
     }
 
     private void closeChats() {
-        if (!chatsOpen) return;
-        chatsOpen = false;
+        if (!screen.chatsOpen()) return;
+        screen.setChatsOpen(false);
         chatView.setVisibility(View.VISIBLE);
         int width = Math.max(page.getWidth(), 1);
         chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).start();
         chatsView.animate().translationX(-width).alpha(0f).setDuration(CHATS_SLIDE_MS)
             .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
-                if (!chatsOpen) chatsView.setVisibility(View.GONE);
+                if (!screen.chatsOpen()) chatsView.setVisibility(View.GONE);
             }).start();
     }
 
@@ -770,19 +767,25 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     }
 
     /**
-     * Back's work on the page, one step per press: the Chats list closes first, then the
-     * composer's focus drops and the keyboard goes down. False with neither to do, so the chain
-     * takes the wall to Home page 1.
+     * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the Chats
+     * list closes first, then the composer's focus drops and the keyboard goes down. False with
+     * neither to do, so the chain takes the wall to Home page 1; a focus left over with the
+     * keyboard already down is dropped on the way, so the page is Idle when it comes back.
      */
     boolean handleBack() {
-        if (chatsOpen) {
-            closeChats();
-            return true;
+        screen.setKeyboardUp(host.keyboardUp());
+        switch (screen.nextBack()) {
+            case CLOSE_CHATS:
+                closeChats();
+                return true;
+            case LOWER_KEYBOARD:
+                hideKeyboard();
+                host.lowerKeyboard();
+                return true;
+            default:
+                if (screen.fieldFocused()) hideKeyboard();
+                return false;
         }
-        if (!chatView.composer().field().hasFocus()) return false;
-        hideKeyboard();
-        host.lowerKeyboard();
-        return true;
     }
 
     private void loadChats() {
@@ -1040,11 +1043,15 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
     @Override
     public void onFieldFocused(boolean focused) {
-        fieldFocused = focused;
-        if (!focused) keyboardSeenUp = false;
-        updateScreen();
+        screen.setFieldFocused(focused);
         updateFace();
         typingFocusChanged(focused);
+    }
+
+    /** The field was tapped while it already held focus: the launcher's keyboard comes back if it was lowered. */
+    @Override
+    public void onFieldTapped() {
+        if (screen.fieldFocused()) typingFocusChanged(true);
     }
 
     /**
@@ -1069,6 +1076,8 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
     public void onMic() {
         if (dictation.isActive()) return;
         composerNotice = null;
+        // Dictating before it starts: listening drops the field's focus, and the page must not pass through Idle on the way.
+        screen.setDictating(true);
         AssistantDictation.Start result = dictation.start(new AssistantDictation.Callback() {
             @Override public void onListening() {
                 chatView.composer().setListening(true);
@@ -1085,7 +1094,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
 
             @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed) {
                 chatView.composer().setListening(false);
-                dictating = false;
+                screen.setDictating(false);
                 updateFace();
                 if (cancelled) return;
                 if (text.isEmpty()) {
@@ -1095,7 +1104,7 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
                 chatView.composer().insertDictation(text);
             }
         });
-        dictating = result == AssistantDictation.Start.STARTED;
+        screen.setDictating(result == AssistantDictation.Start.STARTED);
         updateFace();
         if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
         else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
@@ -1182,12 +1191,18 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
         group.setDescendantFocusability(before);
     }
 
-    @Nullable Screen screenForTest() {
-        return screen;
+    @Nullable AssistantScreen.Screen screenForTest() {
+        return appliedScreen == null ? null : appliedScreen.screen;
+    }
+
+    /** Puts the page on its Conversation screen without a chat behind it. */
+    void conversationShownForTest() {
+        screen.setThreadEmpty(false);
+        updateScreen();
     }
 
     boolean watchesKeyboard() {
-        return fieldFocused && !dictating;
+        return screen.watchesKeyboard();
     }
 
     /**
@@ -1197,26 +1212,19 @@ final class AssistantPageController implements Conversation.Observer, AssistantM
      * a layout between the focus and the keyboard's rise leaves the field alone.
      */
     void keyboardMayHaveChanged() {
-        if (!fieldFocused || dictating) return;
-        if (host.keyboardUp()) {
-            keyboardSeenUp = true;
-            return;
-        }
-        if (!keyboardSeenUp) return;
-        keyboardSeenUp = false;
-        dropFieldFocus(chatView.composer().field());
+        if (screen.onKeyboard(host.keyboardUp())) dropFieldFocus(chatView.composer().field());
     }
 
     @Override
     public void onCancelDictation() {
-        dictating = false;
+        screen.setDictating(false);
         updateFace();
         dictation.cancel();
     }
 
     @Override
     public void onDoneDictation() {
-        dictating = false;
+        screen.setDictating(false);
         updateFace();
         dictation.stop(true);
     }

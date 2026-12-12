@@ -124,9 +124,9 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
                     chat.bindBot(director);
                 }
                 // The composer dresses for the page's screen; it compares first, so a repeat does nothing.
-                @Override public void setScreen(@NonNull AssistantPageController.Screen screen) {
-                    chat.setComposing(screen == AssistantPageController.Screen.COMPOSING);
-                    chat.composer().setScreen(composerScreen(screen));
+                @Override public void setScreen(@NonNull AssistantScreen.State state) {
+                    chat.setComposing(state.composing);
+                    chat.composer().setScreen(composerScreen(state.screen));
                 }
             }, faceClock != null ? faceClock : host.frames() == null ? null
                 : new com.termux.app.assistant.face.PipelineFaceClock(host.frames()));
@@ -138,7 +138,7 @@ public class AssistantPageView extends PaneContentFrame implements Page, TypingP
 
     /** The composer's dress for each of the page's screens: one to one. */
     @NonNull
-    static AssistantComposer.Screen composerScreen(@NonNull AssistantPageController.Screen screen) {
+    static AssistantComposer.Screen composerScreen(@NonNull AssistantScreen.Screen screen) {
         switch (screen) {
             case COMPOSING: return AssistantComposer.Screen.COMPOSING;
             case CONVERSATION: return AssistantComposer.Screen.CONVERSATION;
