@@ -92,6 +92,8 @@ final class SceneLowRes {
     @Nullable private ByteBuffer mStaging;
     private long mFrames;
     private boolean mClosed;
+    /** Waits in a row that ran out ({@link #FENCE_TIMEOUTS_IN_A_ROW}); scene thread. */
+    private int mFenceTimeouts;
 
     SceneLowRes(int screenWidth, int screenHeight, int divisor, @NonNull Handler sceneHandler,
                 @NonNull SceneEgl egl) {
@@ -175,18 +177,29 @@ final class SceneLowRes {
         "debug.tl.scene_glass_copy", DEFAULT_COPY, com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
 
     /** How long a landed frame's GPU work may take before the frame is dropped instead. */
-    static final long FENCE_WAIT_MS = 20L;
+    static final long FENCE_WAIT_MS = 50L;
+    /**
+     * Frames in a row whose wait may run out before frames stop waiting: a GPU that misses it on
+     * every frame would otherwise drop them all, and glass would stand still over a moving scene.
+     */
+    static final int FENCE_TIMEOUTS_IN_A_ROW = 3;
 
     /** What waiting on a landed frame's GPU work found ({@link #awaitRendered}). */
     enum FenceWait { SIGNALLED, NO_FENCE, UNREADABLE, TIMED_OUT }
 
     /**
-     * Whether a wrapped frame goes to glass after its wait: not while the GPU may still be writing
-     * it; with nothing to wait on, or a fence that cannot be read, it goes as it did before the
-     * wait existed, so glass never freezes on a device without fences.
+     * Whether a wrapped frame goes to glass after its wait, {@code timeoutsInRow} counting this
+     * one: not while the GPU may still be writing it, unless the wait has run out that many times
+     * in a row; with nothing to wait on, or a fence that cannot be read, it goes as it did before
+     * the wait existed, so glass never freezes on a device without fences.
      */
-    static boolean publishesAfter(@NonNull FenceWait wait) {
-        return wait != FenceWait.TIMED_OUT;
+    static boolean publishesAfter(@NonNull FenceWait wait, int timeoutsInRow) {
+        return wait != FenceWait.TIMED_OUT || timeoutsInRow >= FENCE_TIMEOUTS_IN_A_ROW;
+    }
+
+    /** Whether frames still wait for their GPU work, after {@code timeoutsInRow} waits ran out. */
+    static boolean waits(int timeoutsInRow) {
+        return timeoutsInRow < FENCE_TIMEOUTS_IN_A_ROW;
     }
 
     /** Whether the pass's reader is made CPU readable for {@code copy}: only the soft path reads it. */
@@ -236,9 +249,17 @@ final class SceneLowRes {
                 default:
                     break;
             }
-            if (!publishesAfter(awaitRendered(image))) {
-                image.close();
-                return;
+            if (waits(mFenceTimeouts)) {
+                FenceWait wait = awaitRendered(image);
+                mFenceTimeouts = wait == FenceWait.TIMED_OUT ? mFenceTimeouts + 1 : 0;
+                if (!waits(mFenceTimeouts)) {
+                    Log.w(TAG, "The GPU missed the glass frame's wait " + mFenceTimeouts
+                        + " times in a row; frames go unwaited from now");
+                }
+                if (!publishesAfter(wait, mFenceTimeouts)) {
+                    image.close();
+                    return;
+                }
             }
             HardwareBuffer buffer = image.getHardwareBuffer();
             Bitmap bitmap = buffer == null ? null : Bitmap.wrapHardwareBuffer(buffer, null);

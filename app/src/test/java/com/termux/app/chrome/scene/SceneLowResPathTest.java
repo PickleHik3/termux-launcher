@@ -47,10 +47,21 @@ public class SceneLowResPathTest {
     public void aWrappedFrameReachesGlassOnlyOnceTheGpuHasFinishedIt() {
         // Glass draws the buffer with no fence of its own: a frame still being written would show
         // torn or stale on GPUs that do not order the two.
-        assertTrue(SceneLowRes.publishesAfter(FenceWait.SIGNALLED));
-        assertFalse(SceneLowRes.publishesAfter(FenceWait.TIMED_OUT));
+        assertTrue(SceneLowRes.publishesAfter(FenceWait.SIGNALLED, 0));
+        assertFalse(SceneLowRes.publishesAfter(FenceWait.TIMED_OUT, 1));
         // Nothing to wait on, or a fence that cannot be read: publish as before rather than freeze.
-        assertTrue(SceneLowRes.publishesAfter(FenceWait.NO_FENCE));
-        assertTrue(SceneLowRes.publishesAfter(FenceWait.UNREADABLE));
+        assertTrue(SceneLowRes.publishesAfter(FenceWait.NO_FENCE, 0));
+        assertTrue(SceneLowRes.publishesAfter(FenceWait.UNREADABLE, 0));
+    }
+
+    @Test
+    public void aGpuThatKeepsMissingTheWaitStillMovesTheGlass() {
+        // A scene frame slower than the wait on every frame would otherwise drop them all: the
+        // glass froze while the wallpaper moved. After a few in a row, frames go unwaited.
+        int limit = SceneLowRes.FENCE_TIMEOUTS_IN_A_ROW;
+        assertFalse(SceneLowRes.publishesAfter(FenceWait.TIMED_OUT, limit - 1));
+        assertTrue(SceneLowRes.publishesAfter(FenceWait.TIMED_OUT, limit));
+        assertTrue(SceneLowRes.waits(limit - 1));
+        assertFalse(SceneLowRes.waits(limit));
     }
 }

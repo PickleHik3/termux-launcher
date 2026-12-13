@@ -171,8 +171,33 @@ public final class LiveSceneFrame {
         postInvalidate();
     }
 
+    /** Main thread: the copy {@link #readable} handed out last, kept for that frame. */
+    private static final ReadableCopy<Frame, Bitmap> sReadable = new ReadableCopy<>();
+
+    /**
+     * Main thread: what a software canvas (the departure card's capture) can draw of {@code frame}:
+     * the bitmap itself when it is software, else a software copy made once per frame, only when
+     * asked; null when it cannot be made. Glass on the window never needs it.
+     */
+    @Nullable
+    public static Bitmap readable(@Nullable Frame frame) {
+        if (frame == null || frame.bitmap.isRecycled()) return null;
+        return sReadable.get(frame, frame.bitmap,
+            frame.bitmap.getConfig() == Bitmap.Config.HARDWARE, LiveSceneFrame::softCopy);
+    }
+
+    @Nullable
+    private static Bitmap softCopy(@NonNull Bitmap bitmap) {
+        try {
+            return bitmap.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** Main thread: the scene is gone; glass is back on the still frame and told so now. */
     public static void clear() {
+        sReadable.drop();
         sFrame = null;
         sSweep = true;
         invalidateDrawn();

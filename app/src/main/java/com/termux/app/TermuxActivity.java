@@ -38886,18 +38886,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A wallpaper scene on: its live frame is the ground, over the scene layer's screen rect
         // and without the parallax (the scene does not pan), as PaneGlassBackdropView aims it.
         // The live frame is a hardware bitmap (unless debug.tl.scene_glass_copy=soft), which this
-        // software canvas cannot draw.
+        // software canvas cannot draw: it takes the frame's software copy, made once per frame.
         com.termux.app.chrome.scene.LiveSceneFrame.Frame live =
             com.termux.app.chrome.scene.LiveSceneFrame.current();
+        android.graphics.Bitmap liveReadable =
+            com.termux.app.chrome.scene.LiveSceneFrame.readable(live);
         android.graphics.Bitmap frame;
         android.graphics.Rect frameRect;
         float parallaxPx;
         float parallaxYPx = 0f;
         android.graphics.ColorFilter groundFilter;
-        if (live != null && !live.bitmap.isRecycled()
-                && live.bitmap.getConfig() != android.graphics.Bitmap.Config.HARDWARE
-                && !com.termux.app.chrome.scene.LiveSceneFrame.rect().isEmpty()) {
-            frame = live.bitmap;
+        if (liveReadable != null && !com.termux.app.chrome.scene.LiveSceneFrame.rect().isEmpty()) {
+            frame = liveReadable;
             frameRect = com.termux.app.chrome.scene.LiveSceneFrame.rect();
             parallaxPx = 0f;
             groundFilter = glassGroundFilter(true);

@@ -955,8 +955,10 @@ SceneThread, not on HWUI's RenderThread.
 - Battery is the same within noise. A photo wallpaper draws 1229 and 1251 mW in the same setup, so
   a moving one costs about 430 mW, spent on the decode, the scene's draws and their composition,
   not on glass.
-- Decision: `hw` is the default; each frame's GPU work is waited for on SceneThread
-  (`Image.getFence`, at most 20 ms) before glass gets it.
+- Decision: `hw` is the default. Each frame's GPU work is waited for on SceneThread
+  (`Image.getFence`, at most 50 ms) before glass gets it; after three waits in a row run out,
+  frames go unwaited so glass never stands still. The departure card, a software canvas, draws a
+  software copy of the live frame made once per frame and only when it is captured.
 
 ### Filament, first version (2026-10-23, `ded288161`)
 
