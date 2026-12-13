@@ -102,6 +102,8 @@ public final class LivePicture implements GlassPicture {
     boolean mRecordHoldsLocal;
     /** The local layer holds the window's ground and the wallpaper ({@link LiveBackdrop}). */
     boolean mLocalHoldsGround;
+    /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
+    boolean mLocalSceneLive;
     /** The views the local layer was recorded from, and where the surface stood then. */
     @NonNull final ArrayList<View> mRecordedLocal = new ArrayList<>();
     @NonNull final Matrix mLocalMatrix = new Matrix();

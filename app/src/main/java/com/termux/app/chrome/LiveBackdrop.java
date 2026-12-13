@@ -315,6 +315,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final ArrayList<View> mLocal = new ArrayList<>();
     /** The local layer holds the window's ground and the wallpaper: their frame is not at hand. */
     private boolean mLocalGround;
+    /**
+     * A scene frame was out when this frame's plan was made: what the local layer recorded under
+     * it is stamped with this, never a later read, so a frame published during the recording
+     * still finds the layer stale at the next plan.
+     */
+    private boolean mPlanSceneLive;
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
@@ -2001,13 +2007,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // that does not holds no dim.
             picture.setRecordedDim(mLocalGround ? dimBeneath() : 0);
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
-            boolean localChanged = !picture.mRecordHoldsLocal
-                || picture.mLocalHoldsGround != mLocalGround
-                || !sameViews(picture.mRecordedLocal, mLocal)
-                || picture.mRecordedWidth != surface.getWidth()
-                || picture.mRecordedHeight != surface.getHeight()
-                || picture.mRecordedMargin != margin || picture.mRecordedReach != reach
-                || (!onPage && !mLocal.isEmpty() && displaced);
+            mPlanSceneLive = scene != null;
+            boolean localChanged = BackdropLayers.localStale(picture.mRecordHoldsLocal,
+                sameViews(picture.mRecordedLocal, mLocal),
+                picture.mRecordedWidth == surface.getWidth()
+                    && picture.mRecordedHeight == surface.getHeight()
+                    && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
+                picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
+                !onPage && !mLocal.isEmpty() && displaced);
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2047,6 +2054,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 }
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
+                picture.mLocalSceneLive = mPlanSceneLive;
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
