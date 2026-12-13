@@ -69,7 +69,7 @@ public final class DockLayoutDefaults {
 
     /**
      * The set for {@code useAs}: Home screen's, Terminal only's, or Terminal Home screen's (Home
-     * screen's Home and status, its Workspaces wearing {@link #terminalHome}).
+     * screen's Home and status, its Workspaces wearing the pinned apps, the A-Z strip and a centred tool group).
      */
     @NonNull
     public static DockLayouts sets(@NonNull UseAs useAs, @NonNull String place, boolean drawerTool,

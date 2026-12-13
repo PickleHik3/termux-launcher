@@ -523,7 +523,7 @@ a Linux app.
 - Trmx is the only desktop; no preference turns it on. Look keys in `com.termux_preferences.xml`:
   `terl.look.id` (Clear `minimal`, Frosted `frost`, Tinted `stock`, Solid `solid`, Liquid `liquid`),
   `terl.look.tint`, `terl.look.corners`.
-- A fresh install shows "Use as your home screen?" (Skip 613,2254), then "Appearance was reset"
+- A fresh install shows "How will you use it?" (Skip 613,2254), then "Appearance was reset"
   (Dismiss ≈465,2295), then a tip (its ✕ at x≈843); wait 2 s between them.
 - Edit mode: Ctrl+Alt+, (`input keycombination 113 57 55`), or Search → type "edit" → "Edit mode".
   Chips Global / Wallpaper / Home / Dock / Workspace / Keyboard; Done ≈973,2246. Global's Corners
