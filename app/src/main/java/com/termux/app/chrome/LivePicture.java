@@ -197,7 +197,21 @@ public final class LivePicture implements GlassPicture {
 
     LivePicture(@NonNull View surface, float blurRadiusPx) {
         mSurface = surface;
+        mSceneRedraw = surface::invalidate;
         setBlurRadiusPx(blurRadiusPx);
+    }
+
+    /** Redraws the surface when the scene publishes, so the recorder takes the new frame. */
+    @NonNull private final com.termux.app.chrome.scene.LiveSceneFrame.Surface mSceneRedraw;
+
+    /**
+     * Main thread, from the recorder's plan: this picture stands on the scene's frame, so its
+     * surface is redrawn at the next publish. The recorder records only inside a frame something
+     * else draws, and a surface no other view redraws (the Dock alone on Home) would otherwise
+     * keep the frame it had. Asked again by every plan, as a pane's Live slab asks in its draw.
+     */
+    void followScene() {
+        com.termux.app.chrome.scene.LiveSceneFrame.noteDrawn(mSceneRedraw);
     }
 
     /**
