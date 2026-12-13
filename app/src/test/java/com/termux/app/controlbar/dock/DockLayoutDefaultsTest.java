@@ -20,6 +20,57 @@ public class DockLayoutDefaultsTest {
     /** One cell of the shipped ten-cell grid, in units. */
     private static final int C = DockLayout.UNITS / 10;
 
+    /**
+     * Terminal Home screen (the developer, 2026-12-13): a Workspace's Dock is the pinned apps, the
+     * A-Z strip, then Search, Keyboard and Mouse mode on one plate in the middle; status on top is
+     * the place chip and the window marks, then the processor, memory and weather. Home and Linux
+     * apps: Home screen's Home, Linux apps as the Workspace.
+     */
+    @Test
+    public void terminalHomeScreensWorkspaceIsAppsThenLettersThenACentredToolGroup() {
+        DockLayouts set = DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, false);
+        assertEquals(DockLayoutDefaults.home(false, false), set.of(DockLayoutKind.HOME));
+        DockLayout ws = set.of(DockLayoutKind.TERMINAL);
+        assertEquals(ws, set.of(DockLayoutKind.LINUX_APPS));
+        assertFalse(DockLimits.check(set).isProblem());
+        assertEquals(4, ws.rows().size());
+        assertEquals(Arrays.asList(DockBlock.PINNED_APPS), blocksOf(ws.rows().get(0)));
+        assertEquals(DockLayout.UNITS, ws.rows().get(0).itemsOf(0).get(0).width());
+        assertEquals(Arrays.asList(DockBlock.AZ), blocksOf(ws.rows().get(1)));
+        DockRow tools = ws.rows().get(2);
+        assertEquals(Arrays.asList(ControlBarToolOrder.id(ControlBarTool.SEARCH),
+            ControlBarToolOrder.id(ControlBarTool.KEYBOARD), ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE)),
+            actionsOf(tools));
+        List<DockItem> keys = tools.itemsOf(0);
+        int left = keys.get(0).first();
+        int right = DockLayout.UNITS - keys.get(2).end();
+        assertEquals("the group stands in the middle", left, right);
+        DockGroup group = tools.trim(0).groups().get(0);
+        assertEquals(left, group.first());
+        assertEquals(3 * C, group.width());
+        DockRow top = ws.rows().get(3);
+        assertTrue(top.isTop());
+        assertEquals(Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER),
+            blocksOf(top));
+        assertEquals(0, top.itemsOf(0).get(0).first());
+        assertEquals("the marks follow the chip", top.itemsOf(0).get(0).end(), top.itemsOf(0).get(1).first());
+        assertEquals("the readings end the row", DockLayout.UNITS, top.itemsOf(0).get(4).end());
+        // Within the row caps wherever status stands, so the store takes every later edit.
+        for (String at : Arrays.asList(StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {
+            DockLayouts other = DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, at, true, true);
+            assertFalse(at + ": " + DockLimits.all(other), DockLimits.check(other).isProblem());
+        }
+        // The A-Z the Home screen set's switch carries stays Home's.
+        assertEquals(DockLayoutDefaults.home(false, true),
+            DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, true).of(DockLayoutKind.HOME));
+    }
+
+    private static List<DockBlock> blocksOf(DockRow row) {
+        List<DockBlock> blocks = new ArrayList<>();
+        for (DockItem item : row.itemsOf(0)) if (item.block() != null) blocks.add(item.block());
+        return blocks;
+    }
+
     private static List<String> actionsOf(DockRow row) {
         List<String> actions = new ArrayList<>();
         for (DockItem item : row.itemsOf(0)) {

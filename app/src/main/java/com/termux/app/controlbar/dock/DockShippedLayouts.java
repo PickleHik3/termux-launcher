@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.wall.UseAs;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -112,7 +113,14 @@ public final class DockShippedLayouts {
     @NonNull
     public static DockLayouts derive(boolean terminalOnly, @Nullable String place, boolean drawerTool,
                                      boolean azCarried) {
-        return DockLayoutDefaults.sets(terminalOnly, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+        return derive(terminalOnly ? UseAs.TERMINAL : UseAs.HOME, place, drawerTool, azCarried);
+    }
+
+    /** The shipped layouts for {@code useAs}, the status place and the two switches. */
+    @NonNull
+    public static DockLayouts derive(@NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
+                                     boolean azCarried) {
+        return DockLayoutDefaults.sets(useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
     }
 
     /**
@@ -140,7 +148,7 @@ public final class DockShippedLayouts {
         public DockLayouts layouts() {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
             if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
-            return derive(TERMUX_APP.USE_AS_TERMINAL.equals(preferences.getUseAs()),
+            return derive(UseAs.read(preferences.getUseAs()),
                 preferences.getTrmxBarStatusPlace(),
                 preferences.isTrmxDrawerToolShown(), false);
         }

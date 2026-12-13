@@ -37,6 +37,8 @@ final class HomeScreenSection implements SetupSection {
         Map<UseAs, View> cards = new EnumMap<>(UseAs.class);
         addChoice(context, page, cards, state, UseAs.HOME, R.string.setup_home_choice,
             R.string.setup_home_choice_summary);
+        addChoice(context, page, cards, state, UseAs.TERMINAL_HOME, R.string.setup_terminal_home_choice,
+            R.string.setup_terminal_home_choice_summary);
         addChoice(context, page, cards, state, UseAs.TERMINAL, R.string.setup_terminal_choice,
             R.string.setup_terminal_choice_summary);
         return page;

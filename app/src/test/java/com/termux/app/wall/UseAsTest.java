@@ -45,6 +45,23 @@ public class UseAsTest {
         assertSame(PageKind.HOME, home.homePage());
     }
 
+    /** Terminal Home screen (2026-12-13): every Home question answers as Home screen's, and it opens on a Workspace. */
+    @Test public void terminalHomeScreenKeepsHomeAndOpensOnAWorkspace() {
+        UseAs mode = UseAs.read("terminal_home");
+        assertSame(UseAs.TERMINAL_HOME, mode);
+        assertEquals("terminal_home", mode.value);
+        assertTrue(mode.showsHomePage());
+        assertTrue(mode.showsHomeSettings());
+        assertTrue(mode.offersHomeStartIn());
+        assertTrue(mode.opensOnWorkspace());
+        assertFalse(UseAs.HOME.opensOnWorkspace());
+        assertFalse(UseAs.TERMINAL.opensOnWorkspace());
+        assertEquals(UseAs.HOME.rowPages(), mode.rowPages());
+        assertSame(UseAs.HOME.homePage(), mode.homePage());
+        for (EditorCard card : EditorCard.values()) assertTrue(card.name(), UseAsCards.reaches(mode, card));
+        assertFalse(mode.leaves(PageKind.HOME));
+    }
+
     @Test public void terminalOnlyTakesHomeAway() {
         UseAs terminal = UseAs.TERMINAL;
         assertFalse(terminal.showsHomePage());

@@ -10,7 +10,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Use as (editor-redesign §1): the launcher is the phone's Home screen, or the terminal only. The
+ * Use as (editor-redesign §1): the launcher is the phone's Home screen, the Home screen opening on
+ * a Workspace (Terminal Home screen), or the terminal only. The
  * one place every surface asks what Terminal only takes away: the Home page from the wall, Home's
  * settings, Home from Start in, the Home card and both Match rows. Everything else (the
  * Terminal, its card, the dock, the keyboard, Global) is the same either way, and so is whether
@@ -25,6 +26,11 @@ import java.util.List;
 public enum UseAs {
     /** Home pages, widgets and the Terminal: the launcher as it always was. */
     HOME("home"),
+    /**
+     * Terminal Home screen: Home screen opening on Workspace 1 (Start in Workspace), with its own
+     * Workspace Dock; every Home page and setting stays.
+     */
+    TERMINAL_HOME("terminal_home"),
     /** The Terminal alone: no Home page, no Home settings, no Home in Start in. */
     TERMINAL("terminal");
 
@@ -38,25 +44,32 @@ public enum UseAs {
         this.value = value;
     }
 
-    /** A stored value as this version reads it: anything but {@code terminal} is Home screen. */
+    /** A stored value as this version reads it: anything unknown is Home screen. */
     @NonNull
     public static UseAs read(@Nullable String stored) {
-        return TERMINAL.value.equals(stored) ? TERMINAL : HOME;
+        if (TERMINAL.value.equals(stored)) return TERMINAL;
+        if (TERMINAL_HOME.value.equals(stored)) return TERMINAL_HOME;
+        return HOME;
+    }
+
+    /** Whether choosing this mode makes Workspace 1 home (Start in Workspace). */
+    public boolean opensOnWorkspace() {
+        return this == TERMINAL_HOME;
     }
 
     /** Whether the wall has the Home page. */
     public boolean showsHomePage() {
-        return this == HOME;
+        return this != TERMINAL;
     }
 
     /** Whether Settings shows Home's section (its root row, its page and its search hits). */
     public boolean showsHomeSettings() {
-        return this == HOME;
+        return this != TERMINAL;
     }
 
     /** Whether Start in offers Home. */
     public boolean offersHomeStartIn() {
-        return this == HOME;
+        return this != TERMINAL;
     }
 
     /**
@@ -66,14 +79,14 @@ public enum UseAs {
      */
     @NonNull
     public List<PageKind> rowPages() {
-        if (this == HOME) return PaneWallPolicy.rowPages(true);
+        if (this != TERMINAL) return PaneWallPolicy.rowPages(true);
         return Collections.singletonList(PageKind.TERMINAL);
     }
 
     /** Where the home press lands, and where a page taken away hands the wall. */
     @NonNull
     public PageKind homePage() {
-        return this == HOME ? PaneWallPolicy.homePage() : PageKind.TERMINAL;
+        return this != TERMINAL ? PaneWallPolicy.homePage() : PageKind.TERMINAL;
     }
 
     /**
