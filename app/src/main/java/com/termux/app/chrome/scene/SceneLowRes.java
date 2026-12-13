@@ -75,6 +75,12 @@ final class SceneLowRes {
     private final int mDivisor;
     /** Soft path: the reader's images are CPU readable, so no GPU readback is needed. */
     private boolean mCpuReadable;
+    /**
+     * The reader's buffers can be sampled by the GPU, so a frame can be wrapped as a hardware
+     * bitmap. A CPU-readable reader's cannot: it serves the soft path only, whatever the property
+     * says later.
+     */
+    private final boolean mGpuSampled;
     @NonNull private final SceneSoftPool mPool = new SceneSoftPool(POOL);
     @NonNull private final Bitmap[] mPoolBitmaps = new Bitmap[POOL];
     @NonNull private final BitmapShader[] mPoolShaders = new BitmapShader[POOL];
@@ -101,6 +107,7 @@ final class SceneLowRes {
                 Log.w(TAG, "CPU-readable scene reader refused, glass falls back to Bitmap.copy", e);
             }
         }
+        mGpuSampled = reader == null;
         if (reader == null) {
             reader = ImageReader.newInstance(mWidth, mHeight, PixelFormat.RGBA_8888, MAX_IMAGES,
                 HardwareBuffer.USAGE_GPU_COLOR_OUTPUT | HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE);
@@ -152,6 +159,22 @@ final class SceneLowRes {
     private static final com.termux.terminal.DebugChoice COPY = new com.termux.terminal.DebugChoice(
         "debug.tl.scene_glass_copy", "soft", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
 
+    /** How a landed frame reaches glass. */
+    enum Path { POOLED, WRAPPED, NONE }
+
+    /**
+     * The path for a frame: the pooled software bitmaps while the reader's buffers are CPU readable
+     * and the property asks for {@code soft}, or whatever it asks while they cannot be wrapped;
+     * else the buffer wrapped as a hardware bitmap ({@code copy} or {@code hw}), which needs a
+     * GPU-sampleable reader; {@link Path#NONE} when the buffer can be neither read nor wrapped.
+     * The reader's usage is fixed when the pass is made, so a property changed later must not pick
+     * a path its buffers cannot take: a wrap of a CPU-only buffer throws on the scene thread.
+     */
+    static Path path(boolean cpuReadable, boolean gpuSampled, String copy) {
+        if (cpuReadable && (!gpuSampled || "soft".equals(copy))) return Path.POOLED;
+        return gpuSampled ? Path.WRAPPED : Path.NONE;
+    }
+
     /** Scene thread: a frame landed. Wrap its buffer, keep the image open, publish. */
     private void onImage(@NonNull ImageReader reader) {
         Image image = reader.acquireLatestImage();
@@ -162,11 +185,20 @@ final class SceneLowRes {
         }
         Trace.beginSection("Scene.glass.publish");
         try {
-            if (mCpuReadable && "soft".equals(COPY.get(SystemClock.uptimeMillis()))) {
-                if (publishPooled(image)) return;
-                // Unreadable plane: this device cannot do it; copy as before from now on.
-                mCpuReadable = false;
-                return;
+            switch (path(mCpuReadable, mGpuSampled, COPY.get(SystemClock.uptimeMillis()))) {
+                case POOLED:
+                    if (publishPooled(image)) return;
+                    // Unreadable plane: this device cannot do it; copy as before from now on.
+                    mCpuReadable = false;
+                    return;
+                case NONE:
+                    // Neither readable on the CPU nor sampleable by the GPU: no frame for glass,
+                    // which goes back to the still.
+                    image.close();
+                    LiveSceneFrame.retire();
+                    return;
+                default:
+                    break;
             }
             HardwareBuffer buffer = image.getHardwareBuffer();
             Bitmap bitmap = buffer == null ? null : Bitmap.wrapHardwareBuffer(buffer, null);
