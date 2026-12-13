@@ -93,6 +93,8 @@ public final class WallpaperLiveHost {
     private static final String[] SHADER_MIME_TYPES = {
         "text/*", "application/octet-stream", "application/x-glsl", "text/x-glsl"
     };
+    /** What Choose video or GIF offers: any video, and GIFs (an import converts them). */
+    private static final String[] VIDEO_TYPES = {"video/*", "image/gif"};
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "WallpaperLiveHost");
@@ -231,7 +233,7 @@ public final class WallpaperLiveHost {
 
     @Nullable private ActivityResultLauncher<String[]> mImportLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
-    @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mVideoLauncher;
+    @Nullable private ActivityResultLauncher<String[]> mVideoLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
     /** The framing step for a picked video: the activity's ({@link VideoFramingDoor}). */
     @Nullable private VideoFramingDoor mVideoFramingDoor;
@@ -356,14 +358,14 @@ public final class WallpaperLiveHost {
             });
             mVideo = new VideoPage(context, new VideoPage.Actions() {
                 @Override public void onChoose() {
-                    ActivityResultLauncher<PickVisualMediaRequest> launcher = mVideoLauncher;
+                    ActivityResultLauncher<String[]> launcher = mVideoLauncher;
                     if (launcher == null) {
                         toast(R.string.shader_import_unavailable);
                         return;
                     }
                     mAwaitingResult = true;
-                    launcher.launch(new PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo.INSTANCE).build());
+                    // By type, so videos and GIFs show and still photos do not.
+                    launcher.launch(VIDEO_TYPES);
                 }
 
                 @Override public void onBackToPhoto() {
@@ -375,6 +377,9 @@ public final class WallpaperLiveHost {
                     if (prefs != null) ShaderStore.writeVideoRate(prefs, hz);
                     onVideoRate(hz);
                 }
+            });
+            mVideo.setContentChangedListener(() -> {
+                if (mKind == WallpaperMotion.Kind.VIDEO) notifyContentChanged();
             });
             for (View page : new View[] {mList.root(), mEditor.root(), mVideo.root()}) {
                 page.setVisibility(View.GONE);
@@ -933,9 +938,14 @@ public final class WallpaperLiveHost {
         if (changed != null && !mReleased) changed.run();
     }
 
-    /** Photo's height at {@code widthPx}: the kind row and the picker's controls; -1 on Video or Shader. */
+    /**
+     * The height at {@code widthPx} of Photo (the picker's controls) or Video (all of its page),
+     * with the kind row; -1 on Shader, which fills the room it is given.
+     */
     public int contentHeightPx(int widthPx) {
-        if (mReleased || mKind != WallpaperMotion.Kind.PHOTO || widthPx <= 0) return -1;
+        if (mReleased || widthPx <= 0) return -1;
+        boolean video = mKind == WallpaperMotion.Kind.VIDEO && mVideo != null;
+        if (mKind != WallpaperMotion.Kind.PHOTO && !video) return -1;
         int row = 0;
         View kindRow = mKindRow;
         if (kindRow != null) {
@@ -943,7 +953,7 @@ public final class WallpaperLiveHost {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             row = kindRow.getMeasuredHeight();
         }
-        return row + mPicker.contentHeightPx(widthPx);
+        return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));
     }
 
     private void hidePages() {
@@ -1762,7 +1772,7 @@ public final class WallpaperLiveHost {
         mDepthLauncher = activity.getActivityResultRegistry().register(prefix + "depth",
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
-            new ActivityResultContracts.PickVisualMedia(), this::onVideoPicked);
+            new ActivityResultContracts.OpenDocument(), this::onVideoPicked);
         mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
             new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }

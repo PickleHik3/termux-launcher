@@ -32,7 +32,7 @@ import android.app.Application;
 /**
  * The Photo | Video | Shader host on Android 13: it opens on the stored motion, the Shader kind
  * lists shaders and opens the editor, Back goes from the editor to the list, an empty shader is
- * not applied, the Video page has its format line and Back to photo only while a motion is in
+ * not applied, the Video page has Back to photo only while a motion is in
  * use, and terminal-app mode shows the phone-wallpaper switch. Thumbnails stay blank here (GL
  * does not draw under Robolectric). Android 9 and below: {@link WallpaperLiveHostBelow29Test}.
  */
@@ -57,6 +57,11 @@ public class WallpaperLiveHostTest {
 
     @NonNull
     private WallpaperLiveHost open(boolean homeApp) {
+        return open(homeApp, mActivity, mThemed);
+    }
+
+    @NonNull
+    private WallpaperLiveHost open(boolean homeApp, @NonNull Activity activity, @NonNull ContextThemeWrapper themed) {
         WallpaperPickerPage.Slots slots = new WallpaperPickerPage.Slots() {
             @NonNull @Override public WallpaperSlots.State read() {
                 return new WallpaperSlots.State(WallpaperSlots.Choice.photo(), WallpaperSlots.Choice.sameAsHome());
@@ -69,14 +74,14 @@ public class WallpaperLiveHostTest {
                 return homeApp;
             }
         };
-        WallpaperPickerPage picker = new WallpaperPickerPage(mThemed, slots, new WallpaperPickerPage.Listener() {
+        WallpaperPickerPage picker = new WallpaperPickerPage(themed, slots, new WallpaperPickerPage.Listener() {
             @Override public void onPickPhoto(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperPickerPage.ReturnState back) {}
             @Override public void onApplied(@NonNull WallpaperSlots.Slot slot, @NonNull WallpaperSlots.Choice choice) {}
             @Override public void onOpenLook() {}
             @Override public void onOpenIcons() {}
         }, () -> {});
-        WallpaperLiveHost host = new WallpaperLiveHost(mThemed, picker, () -> {});
-        mActivity.setContentView(host.root());
+        WallpaperLiveHost host = new WallpaperLiveHost(themed, picker, () -> {});
+        activity.setContentView(host.root());
         return host;
     }
 
@@ -158,12 +163,61 @@ public class WallpaperLiveHostTest {
         assertTrue(host.video().hintLine().getText().toString().startsWith("In use: 127.gif"));
     }
 
+    /** The card sizes its picker frame from this height: the Frame rate row must sit inside it. */
     @Test
-    public void theVideoPage_hasTheFormatLineAndBackToPhotoOnlyWhileInUse() {
+    public void theVideoSideAsksForItsWholeHeight_soTheFrameRateIsNotClipped() {
+        WallpaperLiveHost host = open(true);
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_capsule);
+        host.video().setHint("loop.mp4 · 1080×2400 · 30 fps");
+        host.video().setBackToPhotoVisible(true);
+        int width = 1100;
+        int asked = host.contentHeightPx(width);
+        assertTrue("Video asks for a height of its own, not the fixed one", asked > 0);
+        View root = host.root();
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(asked, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, width, asked);
+        for (int id : new int[] {R.id.video_knob_rate, R.id.video_back_to_photo}) {
+            View view = root.findViewById(id);
+            int bottom = view.getHeight();
+            for (View v = view; v != root; v = (View) v.getParent()) bottom += v.getTop();
+            assertTrue("bottom " + bottom + " within " + asked, bottom <= asked);
+        }
+    }
+
+    @Test
+    public void theVideoSideReportsAChangeWhenItsContentGrows() {
+        WallpaperLiveHost host = open(true);
+        int[] changes = {0};
+        host.setContentChangedListener(() -> changes[0]++);
+        MaterialButtonToggleGroup group = host.root().findViewById(R.id.segmented_pill_track);
+        group.check(R.id.segmented_pill_capsule);
+        int before = changes[0];
+        host.video().setHint("loop.mp4");
+        assertTrue(changes[0] > before);
+    }
+
+    @Test
+    public void chooseOffersVideosAndGifs() {
+        // The pickers register on a ComponentActivity's result registry.
+        Activity activity = Robolectric.buildActivity(androidx.activity.ComponentActivity.class).setup().get();
+        WallpaperLiveHost host = open(true, activity,
+            new ContextThemeWrapper(activity, R.style.Theme_TermuxActivity_DayNight_NoActionBar));
+        tap(host.video().chooseButton());
+        android.content.Intent intent = org.robolectric.Shadows.shadowOf(activity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, intent.getAction());
+        java.util.List<String> types = java.util.Arrays.asList(
+            intent.getStringArrayExtra(android.content.Intent.EXTRA_MIME_TYPES));
+        assertTrue(types.toString(), types.contains("video/*"));
+        assertTrue(types.toString(), types.contains("image/gif"));
+    }
+
+    @Test
+    public void theVideoPage_hasBackToPhotoOnlyWhileInUse() {
         WallpaperLiveHost host = open(true);
         host.video().show(WallpaperMotion.photo(), 30);
-        android.widget.TextView format = host.video().root().findViewById(R.id.video_format);
-        assertTrue(format.getText().toString().startsWith("Best: an H.265 MP4"));
         assertEquals(View.VISIBLE, host.video().chooseButton().getVisibility());
         assertEquals(View.GONE, host.video().backToPhotoButton().getVisibility());
         assertEquals(View.GONE, host.video().hintLine().getVisibility());
