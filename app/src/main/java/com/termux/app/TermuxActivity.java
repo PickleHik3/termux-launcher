@@ -9354,10 +9354,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return frosts;
     }
 
-    /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
     /** Set while the keyboard's dressing applies the bar's sheet, which then needs no second pass. */
     private boolean mDressingKeyboardHost;
 
+    /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
     private boolean dressInAppKeyboardHost(@NonNull ChromeSpec state) {
         // A form change under the drawer's sheet: it lets go first, so the new form's material is
         // set bare, and it goes back on top once that is dressed.
