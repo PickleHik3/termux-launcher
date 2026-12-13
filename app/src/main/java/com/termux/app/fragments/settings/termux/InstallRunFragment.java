@@ -86,6 +86,16 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
      * here. With nothing missing nothing opens and {@code nothing} runs, on the main thread.
      */
     public static void runMissing(@NonNull Context context, @Nullable Runnable nothing) {
+        runMissing(context, null, nothing);
+    }
+
+    /**
+     * {@link #runMissing(Context, Runnable)} for {@code display}, an app's own Display choice;
+     * null means the global one.
+     */
+    public static void runMissing(@NonNull Context context,
+                                  @Nullable com.termux.app.wayland.LinuxDisplayBackend display,
+                                  @Nullable Runnable nothing) {
         // A second tap while the first still looks: one screen, not two.
         if (sLooking) return;
         sLooking = true;
@@ -94,7 +104,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         Thread thread = new Thread(() -> {
             InstallJob job = null;
             try {
-                job = com.termux.app.x11.LinuxAppsNeedsProbe.missingJob(app);
+                job = display == null ? com.termux.app.x11.LinuxAppsNeedsProbe.missingJob(app)
+                    : com.termux.app.x11.LinuxAppsNeedsProbe.missingJob(app, display);
             } catch (Throwable e) {
                 // Nothing found is the safe answer; the flag below must clear whatever happened.
                 com.termux.shared.logger.Logger.logWarn("InstallRunFragment", "Could not look for what is missing: " + e);
@@ -136,6 +147,7 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
     private TextView mNext;
     private TextView mEmpty;
     private View mNotifyRow;
+    private boolean mNotificationsShow = true;
     private MaterialButton mPrimary;
     private MaterialButton mClose;
     private MaterialButton mSecondary;
@@ -332,6 +344,9 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
     @Override
     public void onStart() {
         super.onStart();
+        // Read once per showing: turning them on happens on the system page, and coming back
+        // from it starts this screen again.
+        mNotificationsShow = InstallScreen.notificationShows(requireContext());
         mRun.addListener(this);
         mRun.screenShown(true);
         mMeters = new InstallUi.Meters(mRun, this);
@@ -381,7 +396,7 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         setVisible(mNext, next != null);
         setText(mNext, next);
         setVisible(mNotifyRow, now.state == InstallRun.State.RUNNING
-            && !InstallScreen.notificationShows(context));
+            && !mNotificationsShow);
         mShownState = now.state;
     }
 

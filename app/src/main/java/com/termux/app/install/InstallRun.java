@@ -99,6 +99,7 @@ public final class InstallRun {
         @NonNull public final InstallLog.Step step;
         @Nullable public final String subject;
         public final int done;
+        /** The batch's count as the screen shows it: 0 under two ({@link InstallLog.Reader#shownTotal}). */
         public final int total;
         public final int percent;
         @NonNull public final InstallLog.Failure failure;
@@ -118,7 +119,7 @@ public final class InstallRun {
             this.step = reader.step();
             this.subject = reader.subject();
             this.done = reader.done();
-            this.total = reader.total();
+            this.total = reader.shownTotal();
             this.percent = reader.percent();
             this.failure = reader.failure();
             this.queued = queued;

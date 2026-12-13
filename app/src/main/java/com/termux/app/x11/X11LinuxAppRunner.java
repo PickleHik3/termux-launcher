@@ -1170,18 +1170,26 @@ public final class X11LinuxAppRunner {
     private void noticeXwaylandOnce() {
         if (!XWAYLAND_NOTICED.compareAndSet(false, true)) return;
         offerMissing(com.termux.R.string.linux_xwayland_missing_title,
-            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_missing_nothing);
+            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_xwayland_missing_tap_sub,
+            com.termux.R.string.linux_missing_nothing);
     }
 
     /**
-     * A notice whose tap runs Install what's missing on the install screen; when the look finds
-     * nothing to install, {@code nothing} says why instead.
+     * A notice about a Wayland Display launch whose tap runs Install what's missing for Wayland on
+     * the install screen (the app's own Display choice may differ from the global one); when the
+     * look finds nothing to install, {@code nothing} says why instead. Only the Termux edition's
+     * list holds these pieces, so elsewhere the notice only says what is wrong ({@code sub}).
      */
-    private void offerMissing(int title, int sub, int nothing) {
-        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(sub),
+    private void offerMissing(int title, int sub, int tapSub, int nothing) {
+        if (com.termux.app.AppEdition.of(context.getPackageName()) != com.termux.app.AppEdition.TERMUX) {
+            com.termux.app.notice.AppNotice.show(context, com.termux.app.notice.AppNoticeItem.Kind.INFO,
+                context.getString(title), context.getString(sub), true);
+            return;
+        }
+        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(tapSub),
             null, true,
             () -> com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(context,
-                () -> com.termux.app.notice.AppNotice.show(context, nothing)),
+                LinuxDisplayBackend.WAYLAND, () -> com.termux.app.notice.AppNotice.show(context, nothing)),
             // Long enough to read the offer and reach for it.
             com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms);
     }
@@ -1236,18 +1244,21 @@ public final class X11LinuxAppRunner {
     private void noticeMesaOnce(@NonNull com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
         int title;
         int sub;
+        int tapSub;
         if (mesa.state == com.termux.app.wayland.MesaWaylandOverlay.State.MISSING) {
             title = com.termux.R.string.linux_mesa_missing_title;
             sub = com.termux.R.string.linux_mesa_missing_sub;
+            tapSub = com.termux.R.string.linux_mesa_missing_tap_sub;
         } else if (mesa.state == com.termux.app.wayland.MesaWaylandOverlay.State.MISMATCH) {
             title = com.termux.R.string.linux_mesa_stale_title;
             sub = com.termux.R.string.linux_mesa_stale_sub;
+            tapSub = com.termux.R.string.linux_mesa_stale_tap_sub;
         } else {
             return;
         }
         if (!MESA_NOTICED.add(mesa.state)) return;
         // Tapped while the store has no add-on for this Mesa yet: say so, not nothing at all.
-        handler.post(() -> offerMissing(title, sub, com.termux.R.string.settings_gui_apps_addon_unavailable));
+        handler.post(() -> offerMissing(title, sub, tapSub, com.termux.R.string.settings_gui_apps_addon_unavailable));
     }
 
     /**

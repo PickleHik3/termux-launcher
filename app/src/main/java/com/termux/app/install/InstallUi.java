@@ -71,8 +71,18 @@ public final class InstallUi {
         public Meters(@NonNull InstallRun run, @NonNull Listener listener) {
             this.run = run;
             sampler = new InstallSampler(run, reading -> {
-                download.add(Math.max(0, reading.downloadPerSecond));
-                cpu.add(Math.max(0, reading.cpuPercent));
+                // The run these bars belong to, read as they are drawn: Try again or a queued job
+                // starts a new one while the screen stays.
+                long startedAt = run.snapshot().startedAtMs;
+                if (startedAt != sRunStartedAtMs) {
+                    download.clear();
+                    cpu.clear();
+                    free.clear();
+                    sRunStartedAtMs = startedAt;
+                }
+                // A new sampler's first reading has no rate yet: no bar, rather than a false zero.
+                if (reading.downloadPerSecond >= 0) download.add(reading.downloadPerSecond);
+                if (reading.cpuPercent >= 0) cpu.add(reading.cpuPercent);
                 if (reading.freeBytes >= 0) free.add(reading.freeBytes);
                 sLastSampleAtMs = android.os.SystemClock.elapsedRealtime();
                 listener.onMeters(new MeterValues(reading.downloadPerSecond, reading.cpuPercent,

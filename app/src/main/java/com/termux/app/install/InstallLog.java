@@ -56,7 +56,7 @@ public final class InstallLog {
         Pattern.compile("^Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(\\S+)\\s+\\S+\\s+(\\S+)\\s+\\[([^\\]]*)\\]");
     /** apt's trailing " ..." on a step line. */
     private static final Pattern TRAILING_DOTS = Pattern.compile("^((?:Unpacking|Setting up|Removing|Preparing to unpack) .*?)\\s*\\.\\.\\.$");
-    /** The smallest batch the screen counts; see {@link Reader#total}. */
+    /** The smallest batch the screen counts; see {@link Reader#shownTotal}. */
     static final int MIN_COUNTED = 2;
     private static final Pattern APT_UNPACK = Pattern.compile("^Unpacking (\\S+)");
     private static final Pattern APT_SETUP = Pattern.compile("^Setting up (\\S+)");
@@ -281,12 +281,14 @@ public final class InstallLog {
             return Math.min(done, total);
         }
         /** Packages in the current batch, or 0 while unknown. */
+        public int total() { return total; }
+
         /**
-         * How many the current batch counts, or 0 while that is under two: a one-package batch
-         * (a repair or an upgrade before the real install) is named by its step line, and a count
-         * of it would run to 1 / 1 and 100% just before the real batch starts the count again.
+         * The count the screen shows, or 0 while the batch is under two: a one-package batch (a
+         * repair or an upgrade before a retry's real install) is named by its step line, and a
+         * 1 / 1 there reads as the whole job. Its percent still shows.
          */
-        public int total() { return total >= MIN_COUNTED ? total : 0; }
+        public int shownTotal() { return total >= MIN_COUNTED ? total : 0; }
         /** Packages finished across the run. */
         public int doneAll() { return doneAll; }
 
@@ -295,7 +297,7 @@ public final class InstallLog {
          * first 40, unpacking the next 30, setting up the last 30 (pacman reports one count).
          */
         public int percent() {
-            if (total < MIN_COUNTED) return -1;
+            if (total <= 0) return -1;
             if (pacmanBatch || scriptStep) return Math.min(100, done * 100 / total);
             float f = 0.4f * Math.min(downloaded, total) / total
                 + 0.3f * Math.min(unpacked, total) / total
