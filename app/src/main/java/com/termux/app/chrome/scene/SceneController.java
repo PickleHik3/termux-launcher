@@ -141,7 +141,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
         (prefs, key) -> {
             if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
                 || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key) || KEY_VIDEO_RATE.equals(key)
-                || VideoVariants.KEY_VARIANT_REV.equals(key)) {
+                || VideoVariants.KEY_VARIANT_REV.equals(key) || TERMUX_APP.KEY_LIVE_BLUR.equals(key)) {
                 refresh();
             }
         };
@@ -168,6 +168,21 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** Shaders need OpenGL ES 3 and {@code Bitmap.wrapHardwareBuffer} for the glass: API 29 and later. */
     public static boolean isSupported() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+    }
+
+    /**
+     * Whether a moving wallpaper plays: only with Live blur on, where every glass blurs what moves
+     * behind it. With it off the glass would stand on the scene's one shared frame, blurred for
+     * whichever surface asked last; the wallpaper shows its still instead. Pure.
+     */
+    static boolean plays(boolean supported, int sdk, boolean liveBlur) {
+        return supported && com.termux.app.chrome.LiveBlurPolicy.offered(sdk) && liveBlur;
+    }
+
+    /** {@link #plays} on this phone, now. */
+    private boolean plays() {
+        return plays(isSupported(), Build.VERSION.SDK_INT,
+            com.termux.app.chrome.LiveBlurSwitch.on(mActivity, mHost.preferences()));
     }
 
     /** From onStart. */
@@ -247,6 +262,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             ShaderStore.clearPending(mActivity);
             return;
         }
+        // Never started (Live blur was off): not on trial; it is tried when it first plays.
+        if (!ShaderStore.pendingArmed(mActivity)) return;
         Log.w(TAG, "pending marker found at start: " + mMotion + " never ran 3 s, back to photo");
         revertToPhoto();
     }
@@ -391,7 +408,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private void poll() {
         if (!mAttached) return;
         long now = SystemClock.uptimeMillis();
-        SceneLayerView.Spec spec = isSupported() ? currentSpec(now) : null;
+        SceneLayerView.Spec spec = plays() ? currentSpec(now) : null;
         // A different shader is a different layer.
         if (mLayer != null && (spec == null || !mLayer.key().equals(spec.key))) removeLayer();
         if (spec != null && mLayer != null && !spec.debugFile) checkForRebuild();
@@ -551,6 +568,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
+        if (!spec.debugFile) ShaderStore.armPending(mActivity);
         SceneLayerView[] built = new SceneLayerView[1];
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
             new SceneLayerView.Listener() {
