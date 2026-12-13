@@ -71,13 +71,16 @@ public final class GraphicsAddonRow {
         java.util.List<String> steps = new java.util.ArrayList<>();
         if (!packages.isEmpty()) steps.add("pkg install " + String.join(" ", packages));
         if (state != MesaWaylandOverlay.State.USE && listed) steps.add(INSTALL_COMMAND);
+        // The packages alone (an installed add-on, or one not offered yet) say so, not "install it".
         String command = steps.isEmpty() ? null : String.join(" && ", steps);
         if (command == null) {
             return new Row(state == MesaWaylandOverlay.State.USE
                 ? R.string.settings_gui_apps_addon_installed
                 : R.string.settings_gui_apps_addon_unavailable, null);
         }
-        return new Row(state == MesaWaylandOverlay.State.MISMATCH && listed
+        boolean addOn = state != MesaWaylandOverlay.State.USE && listed;
+        if (!addOn) return new Row(R.string.settings_gui_apps_addon_packages, command);
+        return new Row(state == MesaWaylandOverlay.State.MISMATCH
             ? R.string.settings_gui_apps_addon_update
             : R.string.settings_gui_apps_addon_install, command);
     }

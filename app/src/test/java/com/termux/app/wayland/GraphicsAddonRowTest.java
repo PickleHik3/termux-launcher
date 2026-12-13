@@ -47,8 +47,10 @@ public class GraphicsAddonRowTest {
         GraphicsAddonRow.Row r = row(NO_MESA, true);
         assertEquals(R.string.settings_gui_apps_addon_install, r.summary);
         assertEquals("pkg install mesa && tlstore install mesa-wayland-egl", r.command);
+        GraphicsAddonRow.Row mesaOnly = row(NO_MESA, false);
         assertEquals("an add-on not offered yet still leaves Mesa to install",
-            "pkg install mesa", row(NO_MESA, false).command);
+            "pkg install mesa", mesaOnly.command);
+        assertEquals(R.string.settings_gui_apps_addon_packages, mesaOnly.summary);
     }
 
     @Test public void anAdrenoPhoneWithoutTurnipGetsItInTheSameCommand() {
@@ -57,11 +59,22 @@ public class GraphicsAddonRowTest {
         assertEquals("pkg install mesa-vulkan-icd-freedreno && tlstore install mesa-wayland-egl",
             GraphicsAddonRow.of(MISSING, true, true).command);
         GraphicsAddonRow.Row installed = GraphicsAddonRow.of(USE, true, true);
-        assertEquals("an installed add-on still asks for Turnip",
-            R.string.settings_gui_apps_addon_install, installed.summary);
+        assertEquals("an installed add-on still asks for Turnip, as packages",
+            R.string.settings_gui_apps_addon_packages, installed.summary);
         assertEquals("pkg install mesa-vulkan-icd-freedreno", installed.command);
         assertEquals(R.string.settings_gui_apps_addon_update,
             GraphicsAddonRow.of(MISMATCH, true, true).summary);
+    }
+
+    @Test public void anAddOnNotOfferedYetStillOffersThePackages() {
+        for (MesaWaylandOverlay.State s : new MesaWaylandOverlay.State[] {MISSING, MISMATCH}) {
+            GraphicsAddonRow.Row r = GraphicsAddonRow.of(s, false, true);
+            assertEquals(R.string.settings_gui_apps_addon_packages, r.summary);
+            assertEquals("pkg install mesa-vulkan-icd-freedreno", r.command);
+        }
+        GraphicsAddonRow.Row r = GraphicsAddonRow.of(NO_MESA, false, true);
+        assertEquals(R.string.settings_gui_apps_addon_packages, r.summary);
+        assertEquals("pkg install mesa mesa-vulkan-icd-freedreno", r.command);
     }
 
     @Test public void turnipIsMissingOnlyOnAnAdrenoPhoneWithoutItsDriverFile() {

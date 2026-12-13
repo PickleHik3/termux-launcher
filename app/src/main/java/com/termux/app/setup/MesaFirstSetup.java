@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * 2026-11-28): right after the bootstrap this install laid down, Termux's
  * {@code mesa} package (with Turnip, {@link X11GpuProbe#TURNIP_PACKAGE}, on a phone with an Adreno
  * GPU: {@code mesa} does not pull it in, and without it the graphics pick falls back to software)
- * and tlstore's {@code mesa-wayland-egl} add-on are installed at matching versions ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
+ * and tlstore's {@code mesa-wayland-egl} add-on are installed at matching versions
+ * ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
  * It is a first-setup step only: an existing install (an app update) is never armed, and once the
  * step is done or given up it never runs again, so a {@code mesa} the user removes stays removed.
  * It installs on any network (the developer's decision); offline it waits for one. The welcome
@@ -111,8 +112,8 @@ public final class MesaFirstSetup {
 
     /**
      * The script, run by bash in the prefix (KeyboardDataInstall's package route): it first
-     * repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo} (Termux keeps
-     * {@code mesa} there), updates and upgrades and installs, every apt step waiting up to {@link
+     * repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo} (Termux's
+     * main repository carries {@code mesa} and Turnip; the step stays for older prefixes), updates and upgrades and installs, every apt step waiting up to {@link
      * #LOCK_WAIT_SECONDS} for the lock; on pacman (told apart by {@link
      * KeyboardDataInstall#PACMAN_PREFIX_TEST}) it waits for the database lock, upgrades and
      * installs, Turnip along with Mesa where the phone has an Adreno GPU ({@link #TURNIP_LINE}).

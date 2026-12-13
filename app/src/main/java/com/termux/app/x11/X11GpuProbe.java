@@ -271,6 +271,23 @@ public final class X11GpuProbe {
     /** The Turnip (Adreno) Vulkan ICD; the turnip-zink profile pins it with VK_ICD_FILENAMES. */
     public static final String FREEDRENO_ICD = ICD_DIR + "freedreno_icd.aarch64.json";
 
+    /** The Vulkan driver files in the prefix, by name; empty when there are none. File work. */
+    @NonNull
+    static List<String> icdFiles() {
+        String[] icds = new File(ICD_DIR).list();
+        return icds == null ? Collections.emptyList() : Arrays.asList(icds);
+    }
+
+    /**
+     * Whether the prefix holds Turnip's driver file, by the test the Turnip-Zink profile uses (any
+     * ICD named for freedreno, whatever the prefix's architecture). File work.
+     */
+    public static boolean hasTurnip() {
+        Inputs in = new Inputs();
+        in.icdFiles = icdFiles();
+        return in.hasIcd("freedreno");
+    }
+
     /** Termux's Turnip, the Vulkan driver for Adreno GPUs: its own package, which {@code mesa} does not pull in. */
     public static final String TURNIP_PACKAGE = "mesa-vulkan-icd-freedreno";
 
@@ -469,8 +486,7 @@ public final class X11GpuProbe {
         in.virglServer = new File(prefix + "/bin/virgl_test_server_android").canExecute();
         in.angle = new File(prefix + "/lib/libGLESv2_angle.so").exists()
             || new File(prefix + "/lib/angle").isDirectory();
-        String[] icds = new File(ICD_DIR).list();
-        in.icdFiles = icds == null ? Collections.emptyList() : Arrays.asList(icds);
+        in.icdFiles = icdFiles();
         in.mesaDri = new File(prefix + "/lib/dri").isDirectory();
         return evaluate(in);
     }

@@ -596,7 +596,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile()));
             boolean turnipMissing = com.termux.app.wayland.GraphicsAddonRow.turnipMissing(
                 new java.io.File(X11GpuProbe.KGSL_DEVICE).exists(),
-                new java.io.File(X11GpuProbe.FREEDRENO_ICD).isFile());
+                X11GpuProbe.hasTurnip());
             com.termux.app.wayland.GraphicsAddonRow.Row row =
                 com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed, turnipMissing);
             mHandler.post(() -> {

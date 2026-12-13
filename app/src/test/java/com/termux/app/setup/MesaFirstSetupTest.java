@@ -134,6 +134,17 @@ public class MesaFirstSetupTest {
         assertFalse("no edition's package name in it", MesaFirstSetup.script(PID).contains("com.termux"));
     }
 
+    @Test public void theTurnipLineAddsNothingWithoutAnAdrenoGpu() throws Exception {
+        org.junit.Assume.assumeFalse("this machine has an Adreno GPU",
+            new java.io.File("/dev/kgsl-3d0").exists());
+        Process p = new ProcessBuilder("sh", "-c",
+            MesaFirstSetup.TURNIP_LINE + "s=$?; printf '[%s]' $turnip; printf '%s' \"$s\"")
+            .redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, p.waitFor());
+        assertEquals("no argument, and the line itself does not fail", "[]0", out);
+    }
+
     @Test public void aTimeoutKillsTheRunsWholeProcessGroup() {
         assertEquals(-4321, MesaFirstSetup.groupToKill("4321\n"));
         assertEquals("nothing to kill without the pid file", 0, MesaFirstSetup.groupToKill(null));
