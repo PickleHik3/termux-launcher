@@ -40371,10 +40371,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override
                 public Drawable live(float radiusPx, int blurDp, int tintPercent,
                                      @NonNull com.termux.app.chrome.LivePicture live) {
-                    // Not bent: a pane's bend pass would not fit its picture's share of the Live
-                    // budget (LiveBackdropBudgetTest), which only the bar's does.
+                    // Bent as every Trmx glass is (the widgets' look); the pass is counted with the
+                    // pane's effect layer (PaneResidency.effectAreaPx).
                     return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);
                 }
             }, density);
         return mTrmxPaneGlass;
@@ -40400,7 +40400,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The stored frame a pane's glass at {@code blurDp} samples now; null until the cache bakes it. */
     @Nullable
     private Bitmap paneGlassFrame(int blurDp) {
-        if (mChrome == null || blurDp <= 0) return null;
+        // At no Blur too: the sharp frame is what a tile's glass bends (a Look such as Prism).
+        if (mChrome == null || blurDp < 0) return null;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null || !wallpaperSampleable()) return null;
         Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
@@ -42187,8 +42188,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
-            // Off Trmx the palette wears v1's glass. The Dock's numbers, Tint and rim; not its bend,
-            // whose pass would not fit a palette-sized picture's share of the Live budget.
+            // Off Trmx the palette wears v1's glass; under it the Dock's, bend and all.
             if (mTilingDesktop == null) return null;
             return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
         }
@@ -42397,9 +42397,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn));
         float density = getResources().getDisplayMetrics().density;
         if (live != null) {
-            // The bar wears the dock's physical glass on its Live picture (ADR 0033); the sheets
-            // their plain picture under the material's rim, as v1's panels.
-            return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, bar);
+            // Every Trmx glass wears the dock's physical glass on its Live picture (ADR 0033), as
+            // Home's widget cards do: the bar, the sheets, the keyboard and the palette alike. Its
+            // bend pass is counted with its effect layer (TrmxGlassWear.routeChrome).
+            return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
         // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), drawn whole.

@@ -141,17 +141,18 @@ public class SheetGlassTest {
     }
 
     /**
-     * The bar wears the widget cards' glass at any Blur (pong 12-13): it asks Live by
-     * {@link SheetGlass#asksLive}, not the stored frame's test. A pane is not bent: its pass would
-     * not fit its picture's share of the Live budget.
+     * Every surface wears the widget cards' glass at any Blur (the developer, 2026-12-13): the bar
+     * asks Live by {@link SheetGlass#asksLive}, not the stored frame's test, and every Live
+     * picture, a pane's included, is bent through the program.
      */
     @Test
-    public void theBarAsksLiveAtAnyBlurAndPanesAreNotBent() throws Exception {
+    public void everyLiveGlassAsksAtAnyBlurAndBends() throws Exception {
         java.io.File file = new java.io.File("src/main/java/com/termux/app/TermuxActivity.java");
         if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
-        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);"));
+        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);"));
+        assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }

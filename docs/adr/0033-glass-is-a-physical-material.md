@@ -160,8 +160,18 @@ card (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Global card and L
   the new slab and light at their next pick; nothing adopts them. A glass asks for its Live
   picture whenever its tint lets anything through, at any Blur, as the Home widget cards' does
   (`SheetGlass.asksLive`); only the stored frame needs a Blur. With none the Dock drew a bare
-  rim and the panes none. Only the bar bends its picture: a pane's or a palette's bend pass would
-  not fit its picture's share of the Live budget (`LiveBackdropBudgetTest`).
+  rim and the panes none. Every surface now bends as the widgets do (the developer: "increase
+  the memory budget as much as needed so that all surfaces will look the same"): every Live
+  Trmx glass (the bar, sheets, keyboard, palette, Floats) draws its picture through the program,
+  its half-scale bend pass counted with its effect layer in the residency's area budget
+  (`LiveBackdrop.bendAreaPx`), and each RAM tier's screens grow by that quarter
+  (`GlassResidency.BEND_SHARE`): 6.5 MB more at most on pong. A tile stays on the parity route
+  and bends its stored frame as it draws it, at no layer cost; at no Blur it takes the sharp
+  frame, and a bare glass keeps a frame that bends (`GlassStack`).
+- 2026-12-13: Edge brightness past the default lights the rim's crisp line alone. The lens
+  zone's reflection of the surroundings stops at the glass as it ships
+  (`GlassSlab.reflectShine`): taken up to 2.5 times it lifted every dark in a wide band and read
+  as a milky plastic wash.
 - 2026-12-12: a Look wears the same numbers on every surface by default. The legibility floors
   (the bar, keyboard and sheets lifted toward their opacity floors, raised surfaces given a least
   Blur) apply only while Global › Reading › **Thicker glass behind text** is on

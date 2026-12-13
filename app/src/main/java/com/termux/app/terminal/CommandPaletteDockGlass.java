@@ -9,9 +9,8 @@ import androidx.annotation.Nullable;
 
 /**
  * Where the Dock's glass stands under a palette that opens apart from the Dock (beside a rail):
- * the palette is the Dock's extension, so it wears the Dock's own glass (its Opacity, Blur, Tint
- * and rim; not its bend, whose pass would not fit a palette-sized picture's share of the Live
- * budget), on a view of its own clipped to the palette's animated frame.
+ * the palette is the Dock's extension, so it wears the Dock's own glass (bend, edge and all), on
+ * a view of its own clipped to the palette's animated frame.
  *
  * <p>The glass's bounds are not the frame: a glass whose bounds move re-plans its picture and its
  * bend, so they move only as a motion starts and ends. At rest they are the resting frame. While

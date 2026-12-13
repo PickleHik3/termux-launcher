@@ -368,7 +368,8 @@ public final class TrmxGlassWear {
 
     /**
      * The bar's or a sheet's glass counts its effect layer in the Live area budget (review P3-2):
-     * the effect route, on screen, the surface and its blur margin each side. A window's glass is
+     * the effect route, on screen, the surface and its blur margin each side, and its bend pass
+     * ({@link LiveBackdrop#bendAreaPx}). A window's glass is
      * routed by the tiling desktop, which knows its ring, not here.
      */
     private void routeChrome(@NonNull GlassService glass, @NonNull Worn worn) {
@@ -376,7 +377,8 @@ public final class TrmxGlassWear {
         int margin = Math.round(worn.blurRadiusPx);
         com.termux.app.glass.GlassRegistry.Routing routing = new com.termux.app.glass.GlassRegistry.Routing(
             com.termux.app.glass.GlassRoute.EFFECT,
-            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin), true);
+            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
+                + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight()), true);
         if (routing.equals(mChromeRoutes.get(worn.element))) return;
         mChromeRoutes.put(worn.element, routing);
         glass.setRoutes(CHROME_OWNER, new HashMap<>(mChromeRoutes));
