@@ -188,7 +188,8 @@ final class SceneLowRes {
             switch (path(mCpuReadable, mGpuSampled, COPY.get(SystemClock.uptimeMillis()))) {
                 case POOLED:
                     if (publishPooled(image)) return;
-                    // Unreadable plane: this device cannot do it; copy as before from now on.
+                    // Unreadable plane: this device cannot do it; a sampleable reader wraps from now
+                    // on, a CPU-only one has no path left (Path.NONE).
                     mCpuReadable = false;
                     return;
                 case NONE:
@@ -275,7 +276,7 @@ final class SceneLowRes {
                 Trace.endSection();
             }
         } catch (RuntimeException e) {
-            Log.w(TAG, "reading the scene image on the CPU failed, falling back to Bitmap.copy", e);
+            Log.w(TAG, "reading the scene image on the CPU failed; the pooled copy is off", e);
             image.close();
             return false;
         }
