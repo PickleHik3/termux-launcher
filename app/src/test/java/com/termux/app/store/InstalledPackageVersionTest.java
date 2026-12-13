@@ -1,4 +1,4 @@
-package com.termux.app.setup;
+package com.termux.app.store;
 
 import org.junit.Test;
 

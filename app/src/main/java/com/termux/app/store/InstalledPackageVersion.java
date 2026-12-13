@@ -1,4 +1,4 @@
-package com.termux.app.setup;
+package com.termux.app.store;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
