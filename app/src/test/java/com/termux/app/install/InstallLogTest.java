@@ -131,6 +131,23 @@ public class InstallLogTest {
         assertEquals(0, reader.finished());
     }
 
+    @Test public void anUnpackIsThroughOnceDpkgPreparesTheNext() {
+        // dpkg prints "Preparing to unpack" for a package only after the one before it is in.
+        String unpacks = "";
+        for (String name : new String[] {"a", "b"}) {
+            unpacks += "Selecting previously unselected package " + name + ".\n"
+                + "Preparing to unpack .../" + name + "_1_aarch64.deb ...\n"
+                + "Unpacking " + name + " (1) ...\n";
+        }
+        InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + unpacks);
+        assertEquals(1, reader.finished());
+        reader.feed("Selecting previously unselected package c.\nPreparing to unpack .../c_1_aarch64.deb ...\n");
+        assertEquals(2, reader.finished());
+        reader.feed("Unpacking c (1) ...\n");
+        assertEquals(2, reader.finished());
+    }
+
     @Test public void aTriggerBetweenSetUpsLeavesTheNextPackageGoing() {
         InstallLog.Reader reader = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
             + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\n"

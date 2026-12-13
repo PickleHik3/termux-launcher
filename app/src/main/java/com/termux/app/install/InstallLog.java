@@ -118,7 +118,8 @@ public final class InstallLog {
         private boolean scriptStep;
         /**
          * Whether the package the count is on got through: apt says so only by moving on, to
-         * "Fetched" after the downloads or "Processing triggers" after the set-ups.
+         * "Fetched" after the downloads, "Preparing to unpack" the next package after an unpack,
+         * or "Processing triggers" after the set-ups.
          */
         private boolean through;
         /** Lines read so far, the dropped ones included: the screen appends only what is new. */
@@ -196,7 +197,9 @@ public final class InstallLog {
             }
             // Within a script's own steps, its step is what the screen shows.
             if (scriptStep) return;
-            if (t.startsWith("Processing triggers for ") || t.startsWith("Fetched ")) {
+            // dpkg prepares a package only once the one before it is unpacked.
+            if (t.startsWith("Processing triggers for ") || t.startsWith("Fetched ")
+                    || t.startsWith("Preparing to unpack ")) {
                 through = true;
                 return;
             }
