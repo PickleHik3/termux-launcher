@@ -431,10 +431,10 @@
     <string name="termux_x11_start_failed">The display could not start.</string>
     <string name="termux_x11_start_failed_generic">The display stopped as it started.</string>
     <string name="termux_x11_start_failed_help">Startup and support</string>
-    <string name="termux_x11_needs_keyboard_data">The display needs the xkeyboard-config package installed before it can start.</string>
+    <string name="termux_x11_needs_keyboard_data">The display needs a few more pieces before it can start.</string>
     <string name="termux_x11_needs_keyboard_data_nix">Add xkeyboard-config to home.nix and switch, then come back.</string>
     <string name="termux_x11_read_guide">Read the guide</string>
-    <string name="termux_x11_install_keyboard_data">Install xkeyboard-config</string>
+    <string name="termux_x11_install_keyboard_data">Install what\'s missing</string>
     <string name="termux_x11_start_display">Start display</string>
     <string name="termux_x11_display_off">The Linux display is switched off.</string>
     <string name="termux_x11_turn_on">Turn on</string>
@@ -624,7 +624,6 @@
     <string name="settings_linux_display_wayland_entry">Windows\nWayland Display</string>
     <string name="settings_linux_display_hint">Windows gives each Linux app its own window. It is new and some apps may not work yet.</string>
     <!-- Wayland Display: the tap's notice when it could not start, and the Linux windows screen. -->
-    <string name="linux_desktop_pieces_window_title">Desktop setup</string>
     <string name="linux_desktop_pieces_title">Finish setting up the desktop</string>
     <string name="linux_desktop_pieces_sub">Install the wallpaper, menu and the rest of the desktop.</string>
     <string name="linux_xwayland_missing_title">X11 apps need one more part</string>

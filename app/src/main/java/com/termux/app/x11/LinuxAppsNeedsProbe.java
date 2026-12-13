@@ -54,6 +54,22 @@ public final class LinuxAppsNeedsProbe {
         return LinuxAppsNeeds.missing(facts(context));
     }
 
+    /**
+     * "Install what's missing" as an install-screen job, or null when nothing is. It worked when a
+     * fresh look finds nothing missing.
+     */
+    @WorkerThread
+    @Nullable
+    public static com.termux.app.install.InstallJob missingJob(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        LinuxAppsNeeds.Facts facts = facts(app);
+        LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts);
+        if (missing.isEmpty()) return null;
+        return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING,
+                LinuxAppsNeeds.command(missing, facts.edition))
+            .checkedBy(() -> missing(app).packages.isEmpty());
+    }
+
     @Nullable
     private static String readText(@NonNull File file) {
         try {

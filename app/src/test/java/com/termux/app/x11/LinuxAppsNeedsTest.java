@@ -62,9 +62,9 @@ public class LinuxAppsNeedsTest {
         LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND, installed,
             true, MesaWaylandOverlay.State.USE, true, true, true));
         assertEquals(Collections.singletonList("xkeyboard-config"), missing.packages);
-        assertEquals("pkg install x11-repo && pkg install xkeyboard-config",
+        assertEquals("pkg install x11-repo && pkg upgrade && pkg install xkeyboard-config",
             LinuxAppsNeeds.command(missing, AppEdition.TERMUX));
-        assertEquals("VAJ has no x11-repo", "pkg install xkeyboard-config",
+        assertEquals("VAJ has no x11-repo", "pkg upgrade && pkg install xkeyboard-config",
             LinuxAppsNeeds.command(missing, AppEdition.VAJ));
     }
 
@@ -101,7 +101,7 @@ public class LinuxAppsNeedsTest {
         installed.remove("mesa");
         LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND, installed,
             true, MesaWaylandOverlay.State.NO_MESA, false, true, true));
-        assertEquals("pkg install x11-repo && pkg install mesa && { tlstore install mesa-wayland-egl || true; }",
+        assertEquals("pkg install x11-repo && pkg upgrade && pkg install mesa && { tlstore install mesa-wayland-egl || true; }",
             LinuxAppsNeeds.command(missing, AppEdition.TERMUX));
     }
 

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.KeyboardDataInstall;
+import com.termux.app.install.InstallScript;
 
 import org.junit.Test;
 
@@ -107,26 +107,26 @@ public class MesaFirstSetupTest {
             MesaFirstSetup.card(stock, MesaFirstSetup.Phase.GAVE_UP, false, MesaWaylandOverlay.State.MISSING));
     }
 
-    // ---- the script: KeyboardDataInstall's package route ----
+    // ---- the script: the install screen's package route ----
 
-    @Test public void theCommandIsKeyboardDataInstallsRouteForMesaThenTheAddOn() {
+    @Test public void theCommandIsTheInstallScriptsRouteForMesaThenTheAddOn() {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
-            + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then "
+            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then "
             + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"
             + " && command pkg update"
-            + " && command pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && command pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip"
+            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
+            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip"
             + "; fi && tlstore install mesa-wayland-egl";
         assertEquals(expected, MesaFirstSetup.command());
         // The prefix's package manager is told apart as the tree does: pacman's config in the
         // prefix and no dpkg, never by a pacman on the PATH alone.
-        assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
-        assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
+        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
+        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
         assertFalse("no edition's package name in it", MesaFirstSetup.command().contains("com.termux"));
     }
 

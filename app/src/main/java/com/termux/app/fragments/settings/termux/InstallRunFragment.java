@@ -77,6 +77,30 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         open(context);
     }
 
+    /**
+     * "Install what's missing": looks for what Linux apps lack off the main thread, then runs it
+     * here. With nothing missing nothing opens and {@code nothing} runs, on the main thread.
+     */
+    public static void runMissing(@NonNull Context context, @Nullable Runnable nothing) {
+        Context app = context.getApplicationContext();
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Thread thread = new Thread(() -> {
+            InstallJob job;
+            try {
+                job = com.termux.app.x11.LinuxAppsNeedsProbe.missingJob(app);
+            } catch (RuntimeException e) {
+                job = null;
+            }
+            InstallJob found = job;
+            main.post(() -> {
+                if (found != null) run(context, found);
+                else if (nothing != null) nothing.run();
+            });
+        }, "install-missing");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     private InstallRun mRun;
     @Nullable private InstallUi.Meters mMeters;
 

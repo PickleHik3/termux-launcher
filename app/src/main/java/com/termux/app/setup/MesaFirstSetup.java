@@ -3,9 +3,9 @@ package com.termux.app.setup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.install.InstallScript;
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.KeyboardDataInstall;
 import com.termux.app.x11.X11GpuProbe;
 
 import java.util.regex.Matcher;
@@ -111,11 +111,11 @@ public final class MesaFirstSetup {
     }
 
     /**
-     * The install, run by the install screen's runner (KeyboardDataInstall's package route): it
+     * The install, run by the install screen's runner (the install script's package route): it
      * first repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo}
      * (Termux's main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
      * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
-     * for the lock; on pacman (told apart by {@link KeyboardDataInstall#PACMAN_PREFIX_TEST}) it
+     * for the lock; on pacman (told apart by {@link InstallScript#PACMAN_PREFIX_TEST}) it
      * waits for the database lock, upgrades and installs, Turnip along with Mesa where the phone
      * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. It calls
      * {@code command pkg}: the runner's own {@code pkg} would drop the lock wait.
@@ -126,13 +126,13 @@ public final class MesaFirstSetup {
         String apt = "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"
             + " && command pkg update"
-            + " && command pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && command pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip";
+            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
+            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip";
         String pacman = "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt "
             + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
         return TURNIP_LINE
-            + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then " + pacman
+            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then " + pacman
             + "; else " + apt + "; fi"
             + " && tlstore install " + ADD_ON;
     }

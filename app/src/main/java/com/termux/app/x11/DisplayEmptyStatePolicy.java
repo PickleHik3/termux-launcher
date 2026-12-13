@@ -55,7 +55,7 @@ public final class DisplayEmptyStatePolicy {
 
         /**
          * True while the message names the missing package on an edition that installs it with
-         * {@code pkg}: the button runs {@link KeyboardDataInstall}'s command for it.
+         * {@code pkg}: the button runs Install what's missing, which brings it.
          */
         public boolean installVisible() {
             return messageRes == R.string.termux_x11_needs_keyboard_data;

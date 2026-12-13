@@ -32670,8 +32670,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void startDisplay() { mDisplayServer.start(); }
             @Override public void turnOnDisplay() { mDisplayServer.start(); }
-            @Override public void installKeyboardData(@NonNull java.util.List<String> command) {
-                runKeyboardDataInstall(command);
+            @Override public void installMissing() {
+                com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(
+                    TermuxActivity.this, TermuxActivity.this::refreshDisplayEmptyStateReadiness);
             }
             @Override public void toggleDisplayPower() {
                 if (mDisplayServer.isRunning()) confirmStopEmbeddedDisplay();
@@ -33006,56 +33007,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.x11.X11PaneFrame display = mPaneWallController == null
             ? null : mPaneWallController.displayWindow();
         if (display != null) display.refreshEmptyStateReadiness();
-    }
-
-    /** The shell the display window's install button started, until it ends. */
-    @Nullable private TerminalSession mKeyboardDataInstallShell;
-
-    /**
-     * The display window's install button: {@code command} in a new window of the current session,
-     * with the wall turned to the terminal to show it, the route a widget's "open in terminal"
-     * takes. Compatibility mode has no windows, so there it is a plain session made current.
-     */
-    private void runKeyboardDataInstall(@NonNull java.util.List<String> command) {
-        String title = getString(R.string.termux_x11_install_keyboard_data);
-        TerminalSession shell = openCommandWindow(command, null, title, true);
-        if (shell == null && !isSplitPanesEnabled()) {
-            shell = createCommandShell(command, null, title, false);
-            if (shell != null) getTermuxTerminalSessionClient().setCurrentSession(shell);
-        }
-        if (shell == null) {
-            // The one refusal the user can act on; the others pass once the service is up.
-            if (mTermuxService != null && mTermuxService.getTermuxSessionsSize()
-                    >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
-                mSheets.showTerminalNotice(getString(R.string.title_max_terminals_reached) + " — "
-                    + getString(R.string.msg_max_terminals_reached), AppNoticeItem.Hold.REFUSAL);
-            }
-            return;
-        }
-        mKeyboardDataInstallShell = shell;
-        if (mPaneWallController != null) {
-            mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-        }
-    }
-
-    /**
-     * The install's shell ended. The user never left the activity, so nothing else re-reads the
-     * keyboard-data probe: the display window's empty state is refreshed here. When the install
-     * worked and its window is the one on screen, the wall goes back to the display window, which
-     * now offers Start. A failed install does not end on its own (its script keeps the window
-     * open in the user's shell), so this runs for it only once they exit that shell.
-     */
-    private void onKeyboardDataInstallFinished(@NonNull TerminalSession session) {
-        if (session != mKeyboardDataInstallShell) return;
-        mKeyboardDataInstallShell = null;
-        refreshDisplayEmptyStateReadiness();
-        if (session.getExitStatus() != 0 || session != getCurrentSession()) return;
-        if (mPaneWallController == null || !com.termux.app.x11.X11CliInstaller.hasKeyboardData()
-            || currentWallPlace() != com.termux.app.page.PageKind.TERMINAL) {
-            return;
-        }
-        // The window went when the wall left it for the install; it comes back offering Start.
-        openDisplayWindow(false);
     }
 
     /**
@@ -44034,7 +43985,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onShellFinished(@NonNull TerminalSession session) {
             // A parked tiling window's shell has no pane to close it: its window closes here.
             if (mTilingDesktop != null) mTilingDesktop.onShellFinished(session);
-            onKeyboardDataInstallFinished(session);
         }
 
         @Override public void showTerminalNotice(@Nullable String text,

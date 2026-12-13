@@ -131,8 +131,10 @@ public final class LinuxAppsNeeds {
         List<String> steps = new ArrayList<>();
         if (!missing.packages.isEmpty()) {
             // Termux keeps the display's packages in its x11 repository; VAJ has one repository.
+            // The upgrade first: a package installed onto stale libraries is built against
+            // versions the phone does not have (pacman's own partial-upgrade rule says the same).
             String repo = edition == AppEdition.TERMUX ? "pkg install x11-repo && " : "";
-            steps.add(repo + "pkg install " + String.join(" ", missing.packages));
+            steps.add(repo + "pkg upgrade && pkg install " + String.join(" ", missing.packages));
         }
         if (missing.graphicsAddOn) {
             String addOn = "tlstore install " + MesaWaylandOverlay.ITEM_ID;
