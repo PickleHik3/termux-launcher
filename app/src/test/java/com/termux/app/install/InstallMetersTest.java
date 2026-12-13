@@ -2,7 +2,9 @@ package com.termux.app.install;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -48,5 +50,26 @@ public class InstallMetersTest {
         assertEquals(5f, out[0], 0f);
         assertEquals(InstallMeters.HISTORY + 4f, out[InstallMeters.HISTORY - 1], 0f);
         assertEquals(InstallMeters.HISTORY + 4f, history.max(), 0f);
+    }
+
+    @Test public void theGraphsStayForTheSameRunSampledWithinTheirSpan() {
+        long span = InstallMeters.HISTORY * InstallSampler.PERIOD_MS;
+        assertTrue(InstallUi.Meters.keepsGraphs(100, 100, 5_000, 5_000 + span));
+        assertFalse(InstallUi.Meters.keepsGraphs(100, 100, 5_000, 5_001 + span));
+        assertFalse(InstallUi.Meters.keepsGraphs(100, 200, 5_000, 5_000));
+        assertFalse(InstallUi.Meters.keepsGraphs(100, 100, -1, 5_000));
+    }
+
+    @Test public void aClearedHistoryHoldsNothing() {
+        InstallMeters.History history = new InstallMeters.History();
+        history.add(3);
+        history.add(5);
+        history.clear();
+        assertEquals(0, history.count());
+        assertEquals(0f, history.max(), 0f);
+        history.add(7);
+        float[] out = new float[InstallMeters.HISTORY];
+        assertEquals(1, history.copyTo(out));
+        assertEquals(7f, out[0], 0f);
     }
 }

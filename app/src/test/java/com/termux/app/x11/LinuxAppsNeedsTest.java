@@ -56,6 +56,18 @@ public class LinuxAppsNeedsTest {
         assertEquals("", LinuxAppsNeeds.command(missing, AppEdition.TERMUX));
     }
 
+    @Test public void xwaylandIsMissingOnlyForTheWaylandDisplayItIsAskedFor() {
+        // An app set to Wayland Display while the global choice is X11: the notice asks for Wayland.
+        List<String> installed = new ArrayList<>(TERMUX_WAYLAND_ADRENO);
+        installed.remove("xwayland");
+        LinuxAppsNeeds.Missing wayland = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, WAYLAND, installed,
+            true, MesaWaylandOverlay.State.USE, true, true, true));
+        assertEquals(Collections.singletonList("xwayland"), wayland.packages);
+        LinuxAppsNeeds.Missing x11 = LinuxAppsNeeds.missing(facts(AppEdition.TERMUX, X11, installed,
+            true, MesaWaylandOverlay.State.USE, true, true, true));
+        assertFalse(x11.packages.contains("xwayland"));
+    }
+
     @Test public void theKeyboardDataAloneIsOneSmallInstall() {
         List<String> installed = new ArrayList<>(TERMUX_WAYLAND_ADRENO);
         installed.remove("xkeyboard-config");

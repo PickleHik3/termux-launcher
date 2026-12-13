@@ -56,6 +56,8 @@ public final class InstallLog {
         Pattern.compile("^Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(\\S+)\\s+\\S+\\s+(\\S+)\\s+\\[([^\\]]*)\\]");
     /** apt's trailing " ..." on a step line. */
     private static final Pattern TRAILING_DOTS = Pattern.compile("^((?:Unpacking|Setting up|Removing|Preparing to unpack) .*?)\\s*\\.\\.\\.$");
+    /** The smallest batch the screen counts; see {@link Reader#shownTotal}. */
+    static final int MIN_COUNTED = 2;
     private static final Pattern APT_UNPACK = Pattern.compile("^Unpacking (\\S+)");
     private static final Pattern APT_SETUP = Pattern.compile("^Setting up (\\S+)");
     private static final Pattern APT_REMOVE = Pattern.compile("^Removing (\\S+)");
@@ -280,6 +282,13 @@ public final class InstallLog {
         }
         /** Packages in the current batch, or 0 while unknown. */
         public int total() { return total; }
+
+        /**
+         * The count the screen shows, or 0 while the batch is under two: a one-package batch (a
+         * repair or an upgrade before a retry's real install) is named by its step line, and a
+         * 1 / 1 there reads as the whole job. Its percent still shows.
+         */
+        public int shownTotal() { return total >= MIN_COUNTED ? total : 0; }
         /** Packages finished across the run. */
         public int doneAll() { return doneAll; }
 

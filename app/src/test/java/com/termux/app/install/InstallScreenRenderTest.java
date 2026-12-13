@@ -131,6 +131,14 @@ public class InstallScreenRenderTest {
         shoot(String.format(PHONE, "night"), "stopped-font130", InstallRun.State.STOPPED, job, RUNNING_LOG, null, false);
     }
 
+    @Test public void runningWithNotificationsOff() {
+        Application app = RuntimeEnvironment.getApplication();
+        shadowOf(app.getSystemService(android.app.NotificationManager.class)).setNotificationsEnabled(false);
+        InstallJob job = InstallJob.of(InstallJob.Kind.LINUX_APPS, "true");
+        shoot(String.format(PHONE, "night"), "running-notifications-off", InstallRun.State.RUNNING, job,
+            RUNNING_LOG, null, true);
+    }
+
     @Test public void idle() {
         shoot(String.format(PHONE, "night"), "idle-dark", InstallRun.State.IDLE, null, "", null, false);
     }

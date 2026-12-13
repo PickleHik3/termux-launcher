@@ -57,22 +57,63 @@ public final class InstallUi {
             void onMeters(@NonNull MeterValues values);
         }
 
+        // The graphs outlive the screen, so a turn of the phone or a look away and back keeps them.
+        // Main thread only. A new run, or a gap longer than the graphs show, starts them over.
+        private static final InstallMeters.History download = new InstallMeters.History();
+        private static final InstallMeters.History cpu = new InstallMeters.History();
+        private static final InstallMeters.History free = new InstallMeters.History();
+        private static long sRunStartedAtMs = -1;
+        private static long sLastSampleAtMs = -1;
+
         @NonNull private final InstallSampler sampler;
-        private final InstallMeters.History download = new InstallMeters.History();
-        private final InstallMeters.History cpu = new InstallMeters.History();
-        private final InstallMeters.History free = new InstallMeters.History();
+        @NonNull private final InstallRun run;
 
         public Meters(@NonNull InstallRun run, @NonNull Listener listener) {
+            this.run = run;
             sampler = new InstallSampler(run, reading -> {
-                download.add(Math.max(0, reading.downloadPerSecond));
-                cpu.add(Math.max(0, reading.cpuPercent));
+                // The run these bars belong to, read as they are drawn: Try again or a queued job
+                // starts a new one while the screen stays.
+                long startedAt = run.snapshot().startedAtMs;
+                if (startedAt != sRunStartedAtMs) {
+                    download.clear();
+                    cpu.clear();
+                    free.clear();
+                    sRunStartedAtMs = startedAt;
+                }
+                // A new sampler's first reading has no rate yet: no bar, rather than a false zero.
+                if (reading.downloadPerSecond >= 0) download.add(reading.downloadPerSecond);
+                if (reading.cpuPercent >= 0) cpu.add(reading.cpuPercent);
                 if (reading.freeBytes >= 0) free.add(reading.freeBytes);
+                sLastSampleAtMs = android.os.SystemClock.elapsedRealtime();
                 listener.onMeters(new MeterValues(reading.downloadPerSecond, reading.cpuPercent,
                     reading.freeBytes, reading.totalBytes, download, cpu, free));
             });
         }
 
-        @MainThread public void start() { sampler.start(); }
+        @MainThread public void start() {
+            long startedAt = run.snapshot().startedAtMs;
+            if (keepsGraphs(sRunStartedAtMs, startedAt, sLastSampleAtMs,
+                    android.os.SystemClock.elapsedRealtime())) {
+                sampler.start();
+                return;
+            }
+            download.clear();
+            cpu.clear();
+            free.clear();
+            sRunStartedAtMs = startedAt;
+            sLastSampleAtMs = -1;
+            sampler.start();
+        }
+
+        /**
+         * Whether the graphs drawn so far still belong on screen: the same run, sampled within
+         * the span the graphs show. Pure.
+         */
+        static boolean keepsGraphs(long shownRunStartedAtMs, long runStartedAtMs, long lastSampleAtMs,
+                                   long nowMs) {
+            return shownRunStartedAtMs == runStartedAtMs && lastSampleAtMs >= 0
+                && nowMs - lastSampleAtMs <= InstallMeters.HISTORY * InstallSampler.PERIOD_MS;
+        }
 
         @MainThread public void stop() { sampler.stop(); }
     }

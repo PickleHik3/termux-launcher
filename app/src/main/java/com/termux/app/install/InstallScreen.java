@@ -63,4 +63,15 @@ public final class InstallScreen {
         }
         return context.getString(res, subject);
     }
+
+    /** Whether the install notification can show; see {@link InstallNotice#canShow}. */
+    public static boolean notificationShows(@NonNull Context context) {
+        return InstallNotice.canShow(context);
+    }
+
+    /** The system page that turns the install notification on. */
+    @NonNull
+    public static android.content.Intent notificationSettings(@NonNull Context context) {
+        return InstallNotice.settingsIntent(context);
+    }
 }

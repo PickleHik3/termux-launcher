@@ -30,8 +30,14 @@ public final class LinuxAppsNeedsProbe {
     @WorkerThread
     @NonNull
     public static LinuxAppsNeeds.Facts facts(@NonNull Context context) {
+        return facts(context, LinuxDisplayBackend.current(context));
+    }
+
+    /** The facts for {@code display}: an app's own Display choice rather than the global one. */
+    @WorkerThread
+    @NonNull
+    public static LinuxAppsNeeds.Facts facts(@NonNull Context context, @NonNull LinuxDisplayBackend display) {
         AppEdition edition = AppEdition.of(context.getPackageName());
-        LinuxDisplayBackend display = LinuxDisplayBackend.current(context);
         Set<String> installed = InstalledPackageVersion.installedNames();
         boolean adreno = new File(X11GpuProbe.KGSL_DEVICE).exists();
         String refreshed = readText(TlstoreInstaller.refreshedCatalogFile());
@@ -61,13 +67,21 @@ public final class LinuxAppsNeedsProbe {
     @WorkerThread
     @Nullable
     public static com.termux.app.install.InstallJob missingJob(@NonNull Context context) {
+        return missingJob(context, LinuxDisplayBackend.current(context));
+    }
+
+    /** {@link #missingJob(Context)} for {@code display}: what an app opening there lacks. */
+    @WorkerThread
+    @Nullable
+    public static com.termux.app.install.InstallJob missingJob(@NonNull Context context,
+                                                               @NonNull LinuxDisplayBackend display) {
         Context app = context.getApplicationContext();
-        LinuxAppsNeeds.Facts facts = facts(app);
+        LinuxAppsNeeds.Facts facts = facts(app, display);
         LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(facts);
         if (missing.isEmpty()) return null;
         return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING,
                 LinuxAppsNeeds.command(missing, facts.edition))
-            .checkedBy(() -> missing(app).packages.isEmpty());
+            .checkedBy(() -> LinuxAppsNeeds.missing(facts(app, display)).packages.isEmpty());
     }
 
     @Nullable
