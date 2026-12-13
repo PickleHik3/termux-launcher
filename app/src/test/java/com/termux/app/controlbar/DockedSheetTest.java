@@ -11,6 +11,16 @@ import org.junit.Test;
 
 public class DockedSheetTest {
 
+    /** Docked, the Dock in a row and shown, the keyboard in the stack: one sheet, square at the join. */
+    @Test
+    public void theBarStandsOnTheKeyboardOnlyWhereBothJoinTheSheet() {
+        assertTrue(DockedSheet.barOnKeyboard(true, false, false, true));
+        assertFalse("Floating", DockedSheet.barOnKeyboard(false, false, false, true));
+        assertFalse("a rail", DockedSheet.barOnKeyboard(true, true, false, true));
+        assertFalse("a floating keyboard", DockedSheet.barOnKeyboard(true, false, true, true));
+        assertFalse("the bar hidden", DockedSheet.barOnKeyboard(true, false, false, false));
+    }
+
     @Test
     public void docked_paletteOpen_hairlineBetweenPaletteAndRow() {
         assertTrue(DockedSheet.paletteSeam(true, false, true));

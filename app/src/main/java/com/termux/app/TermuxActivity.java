@@ -9432,7 +9432,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             setKeyboardHostBackground(surfaceHost, buildInAppKeyboardSurfaceBackground(
                 state, surfaceHost, capsule, cornerRadiusPx));
             clearInAppKeyboardBackdrop();
-            com.termux.app.chrome.LiveChromeShape.Clip clip = mKeyboardBaseClip;
+            // The outline as drawn: square at its top while the Docked Dock stands on it.
+            com.termux.app.chrome.LiveChromeShape.Clip clip =
+                com.termux.app.chrome.KeyboardSheetLook.outline(mKeyboardBaseClip, false,
+                    dockStandsOnKeyboard());
             frostKeyboardOverDisplay(surfaceHost, capsule ? cornerRadiusPx : clip == null ? 0f
                 : com.termux.app.chrome.DisplayKeyboardBlurPolicy.cornerPx(clip.topLeft,
                     clip.topRight, clip.bottomRight, clip.bottomLeft));
@@ -9681,10 +9684,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * keyboard's top is too. The shape model does not hold the Dock, so it cannot say this itself.
      */
     private boolean dockStandsOnKeyboard() {
-        if (!isDockedForm() || isKeyboardFloating() || mControlBar == null
-            || mControlBar.form().isRail()) return false;
+        if (mControlBar == null) return false;
         View bar = mControlBar.view();
-        return bar != null && bar.getVisibility() == View.VISIBLE;
+        return com.termux.app.controlbar.DockedSheet.barOnKeyboard(isDockedForm(),
+            mControlBar.form().isRail(), isKeyboardFloating(),
+            bar != null && bar.getVisibility() == View.VISIBLE);
     }
 
     /** What the keyboard host wears over its own material while the drawer is open. */
@@ -23913,10 +23917,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onDrawerSheetFraction(float fraction, float progress) {
-            onKeyboardSheetFraction(fraction, progress);
-            // The bar stands under the drawer's sheet while it is on screen.
+            // The bar stands under the drawer's sheet while it is on screen. Shown again before
+            // the keyboard lets go of the sheet, so the keyboard's outline is read with the bar
+            // standing on it and comes back square at its top (dockStandsOnKeyboard).
             if (mControlBar != null) mControlBar.setUnderSheet(
                 com.termux.app.controlbar.ControlBar.underSheetAt(progress));
+            onKeyboardSheetFraction(fraction, progress);
         }
 
         @Override public boolean inAppKeyboardShown() {

@@ -53,6 +53,16 @@ public final class DockedSheet {
     }
 
     /**
+     * Whether the bar stands on the launcher's keyboard as one sheet: both join it and the bar is
+     * shown. The bar's bottom is square there, so the keyboard's top is too (no wallpaper wedge
+     * at the join's ends).
+     */
+    public static boolean barOnKeyboard(boolean docked, boolean rail, boolean keyboardFloating,
+                                        boolean barShown) {
+        return barShown && barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating);
+    }
+
+    /**
      * Whose Opacity and Blur the keyboard wears: the control bar's while it is part of the sheet,
      * so both halves are one material; its own Keyboard look otherwise.
      */

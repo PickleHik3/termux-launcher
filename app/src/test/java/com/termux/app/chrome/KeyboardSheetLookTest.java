@@ -60,7 +60,7 @@ public class KeyboardSheetLookTest {
         // Docked: the frame's card starts 98px above the keyboard (the extra keys), its top
         // corners 63px, square at the screen's bottom.
         LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 98, 0, 0, 63f, 63f, 0f, 0f);
-        LiveChromeShape.Clip own = KeyboardSheetLook.outline(slice, true);
+        LiveChromeShape.Clip own = KeyboardSheetLook.outline(slice, true, false);
         assertEquals(0, own.reachTop);
         assertEquals(63f, own.topLeft, EPS);
         assertEquals(63f, own.topRight, EPS);
@@ -90,9 +90,9 @@ public class KeyboardSheetLookTest {
     @Test
     public void theKeyboardKeepsItsOwnClipWithoutTheSheet() {
         LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 98, 0, 0, 63f, 63f, 0f, 0f);
-        org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false));
+        org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false, false));
         LiveChromeShape.Clip card = LiveChromeShape.cardClip(40f);
-        org.junit.Assert.assertSame(card, KeyboardSheetLook.outline(card, true));
+        org.junit.Assert.assertSame(card, KeyboardSheetLook.outline(card, true, false));
     }
 
     @Test

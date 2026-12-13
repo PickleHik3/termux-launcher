@@ -51,19 +51,9 @@ public final class KeyboardSheetLook {
     /**
      * The keyboard host's clip while it wears the sheet: Docked's slice of the frame starts at the
      * extra keys' top, which the drawer hides, so the keyboard stands as its own card with its top
-     * corners rounded at its own top (the drawer's dim runs round them). Its own clip otherwise.
-     */
-    @androidx.annotation.Nullable
-    public static LiveChromeShape.Clip outline(@androidx.annotation.Nullable LiveChromeShape.Clip own,
-                                               boolean wearsSheet) {
-        return outline(own, wearsSheet, false);
-    }
-
-    /**
-     * {@link #outline(LiveChromeShape.Clip, boolean)}, with the Docked Dock standing on the
-     * keyboard ({@code underDock}): the Dock's bottom is square there, so the keyboard's top is
-     * too, and the two read as one sheet. While the drawer's sheet is worn the drawer hides the
-     * Dock, and the keyboard stands as its own card again.
+     * corners rounded at its own top (the drawer's dim runs round them). With the Docked Dock
+     * standing on it ({@code underDock}) its top is square, as the Dock's bottom is, so the two
+     * read as one sheet. Its own clip otherwise.
      */
     @androidx.annotation.Nullable
     public static LiveChromeShape.Clip outline(@androidx.annotation.Nullable LiveChromeShape.Clip own,

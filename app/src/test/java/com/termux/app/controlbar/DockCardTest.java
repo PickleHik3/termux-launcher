@@ -43,8 +43,15 @@ public class DockCardTest {
         assertEquals(12f, top[1], EPS);
         assertEquals(18f, top[2], EPS);
         assertEquals(18f, top[3], EPS);
+        float[] right = cornerPlates(ControlBarPlacement.FlushEdge.RIGHT);
+        assertEquals(18f, right[0], EPS);
+        assertEquals(12f, right[1], EPS);
+        assertEquals(12f, right[2], EPS);
+        assertEquals(18f, right[3], EPS);
         float[] bottom = cornerPlates(ControlBarPlacement.FlushEdge.BOTTOM);
         assertEquals(18f, bottom[0], EPS);
+        assertEquals(18f, bottom[1], EPS);
+        assertEquals(12f, bottom[2], EPS);
         assertEquals(12f, bottom[3], EPS);
     }
 }
