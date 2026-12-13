@@ -125,8 +125,17 @@ public class InstallLogTest {
             + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\nSetting up b (1) ...\n"
             + "Processing triggers for gtk-update-icon-cache (3.24.52) ...\n");
         assertEquals(2, reader.finished());
-        reader.feed("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\nUnpacking c (1) ...\n");
+        reader.feed("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n");
+        assertEquals(reader.done(), reader.finished());
+        reader.feed("Unpacking c (1) ...\n");
         assertEquals(0, reader.finished());
+    }
+
+    @Test public void aTriggerBetweenSetUpsLeavesTheNextPackageGoing() {
+        InstallLog.Reader reader = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\n"
+            + "Processing triggers for man-db (2.13) ...\nSetting up b (1) ...\n");
+        assertEquals(1, reader.finished());
     }
 
     @Test public void downloadsAreThroughOnceAptSaysFetched() {
