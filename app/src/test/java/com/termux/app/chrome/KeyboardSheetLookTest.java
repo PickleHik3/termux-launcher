@@ -69,6 +69,24 @@ public class KeyboardSheetLookTest {
         assertEquals(slice.reachBottom, own.reachBottom);
     }
 
+    /**
+     * Docked with the Dock standing on the keyboard: the Dock's bottom is square, so the
+     * keyboard's top is too, with no wallpaper wedge between them (emulator, 2026-12-13). The
+     * drawer's sheet hides the Dock, and the keyboard is its own card again.
+     */
+    @Test
+    public void aKeyboardUnderTheDockedDockIsSquareAtItsTop() {
+        LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 0, 0, 0, 63f, 63f, 0f, 0f);
+        LiveChromeShape.Clip under = KeyboardSheetLook.outline(slice, false, true);
+        assertEquals(0f, under.topLeft, EPS);
+        assertEquals(0f, under.topRight, EPS);
+        assertEquals(slice.reachBottom, under.reachBottom);
+        LiveChromeShape.Clip sheet = KeyboardSheetLook.outline(slice, true, true);
+        assertEquals(63f, sheet.topLeft, EPS);
+        org.junit.Assert.assertSame(slice, KeyboardSheetLook.outline(slice, false, false));
+        org.junit.Assert.assertNull(KeyboardSheetLook.outline(null, false, true));
+    }
+
     @Test
     public void theKeyboardKeepsItsOwnClipWithoutTheSheet() {
         LiveChromeShape.Clip slice = new LiveChromeShape.Clip(0, 98, 0, 0, 63f, 63f, 0f, 0f);

@@ -9672,7 +9672,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.chrome.LiveChromeShape.Clip keyboardOutlineClip(@NonNull View surfaceHost) {
         return fullScreenKeyboardClip(surfaceHost, com.termux.app.chrome.KeyboardSheetLook.outline(
-            mKeyboardBaseClip, mKeyboardSheet.engaged()));
+            mKeyboardBaseClip, mKeyboardSheet.engaged(), dockStandsOnKeyboard()));
+    }
+
+    /**
+     * Whether the Dock stands on the docked keyboard: Docked, across the screen (not a rail) and
+     * shown. Its bottom is square there ({@code ControlBarPlacement.FlushEdge.BOTTOM}), so the
+     * keyboard's top is too. The shape model does not hold the Dock, so it cannot say this itself.
+     */
+    private boolean dockStandsOnKeyboard() {
+        if (!isDockedForm() || isKeyboardFloating() || mControlBar == null
+            || mControlBar.form().isRail()) return false;
+        View bar = mControlBar.view();
+        return bar != null && bar.getVisibility() == View.VISIBLE;
     }
 
     /** What the keyboard host wears over its own material while the drawer is open. */

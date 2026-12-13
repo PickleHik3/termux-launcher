@@ -56,7 +56,20 @@ public final class KeyboardSheetLook {
     @androidx.annotation.Nullable
     public static LiveChromeShape.Clip outline(@androidx.annotation.Nullable LiveChromeShape.Clip own,
                                                boolean wearsSheet) {
-        if (!wearsSheet || own == null) return own;
-        return LiveChromeShape.ownTop(own);
+        return outline(own, wearsSheet, false);
+    }
+
+    /**
+     * {@link #outline(LiveChromeShape.Clip, boolean)}, with the Docked Dock standing on the
+     * keyboard ({@code underDock}): the Dock's bottom is square there, so the keyboard's top is
+     * too, and the two read as one sheet. While the drawer's sheet is worn the drawer hides the
+     * Dock, and the keyboard stands as its own card again.
+     */
+    @androidx.annotation.Nullable
+    public static LiveChromeShape.Clip outline(@androidx.annotation.Nullable LiveChromeShape.Clip own,
+                                               boolean wearsSheet, boolean underDock) {
+        if (own == null) return null;
+        if (wearsSheet) return LiveChromeShape.ownTop(own);
+        return underDock ? LiveChromeShape.squareTop(own) : own;
     }
 }

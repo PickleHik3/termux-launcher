@@ -29,12 +29,10 @@ final class DockCard {
         mDensity = density;
     }
 
-    /** The card as placed; nothing before the first call, so every plate keeps its own corner. */
-    void set(float widthPx, float heightPx, float topCornerPx, float bottomCornerPx) {
-        set(widthPx, heightPx, topCornerPx, bottomCornerPx, ControlBarPlacement.FlushEdge.NONE);
-    }
-
-    /** The card as placed, square on its {@code flush} side. */
+    /**
+     * The card as placed, square on its {@code flush} side; nothing before the first call, so
+     * every plate keeps its own corner.
+     */
     void set(float widthPx, float heightPx, float topCornerPx, float bottomCornerPx,
              @NonNull ControlBarPlacement.FlushEdge flush) {
         mWidthPx = widthPx;
