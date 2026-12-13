@@ -197,6 +197,13 @@ public final class WeatherController {
     private static final List<WeakReference<WeatherController>> sLive = new ArrayList<>();
     private static final WeatherBackoff sBackoff = new WeatherBackoff();
     private static boolean sInFlight;
+    /**
+     * The place whose last fetch failed, and when: a forecast fetched before then is one the
+     * weather is holding on to, not merely one waiting for its next refresh. Cleared when a fetch
+     * for that place succeeds.
+     */
+    @Nullable private static String sFailedPlace;
+    private static long sFailedAtMs;
     private static long sInFlightSinceMs;
     private static boolean sSeeded;
 
@@ -242,6 +249,8 @@ public final class WeatherController {
         sLive.clear();
         sBackoff.onSuccess();
         sInFlight = false;
+        sFailedPlace = null;
+        sFailedAtMs = 0L;
         sSeeded = false;
         copyInto(sLastValid, new Weather());
         sLastValidPlace = null;
@@ -355,8 +364,12 @@ public final class WeatherController {
             copyInto(sLastValid, result);
             sLastValidPlace = key;
             sBackoff.onSuccess();
+            if (key.equals(sFailedPlace)) sFailedPlace = null;
         } else {
-            sBackoff.onFailure(key, nowMs());
+            long now = nowMs();
+            sBackoff.onFailure(key, now);
+            sFailedPlace = key;
+            sFailedAtMs = now;
         }
         List<WeatherController> targets = new ArrayList<>();
         for (int i = sLive.size() - 1; i >= 0; i--) {
@@ -386,6 +399,15 @@ public final class WeatherController {
             mLastFailure = result;
             publish(result);
         }
+    }
+
+    /**
+     * Whether a fetch for this controller's place failed after {@code fetchedAtMs}: the forecast
+     * shown is then kept across a failure, and only then is its age worth saying. A forecast past
+     * its refresh time while the next fetch is still to come or under way is not.
+     */
+    public boolean refreshFailedSince(long fetchedAtMs) {
+        return mCachePlace != null && mCachePlace.equals(sFailedPlace) && sFailedAtMs >= fetchedAtMs;
     }
 
     private void publish(@NonNull Weather weather) {
