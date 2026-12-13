@@ -118,6 +118,52 @@ public class InstallLogTest {
         assertEquals(2, reader.finished());
     }
 
+    @Test public void aRunStoppedDuringTheTriggersFinishedEveryPackage() {
+        // Seen on the emulator: a Stop during the triggers after the last set-up; a retry then
+        // found nothing to install.
+        InstallLog.Reader reader = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\nSetting up b (1) ...\n"
+            + "Processing triggers for gtk-update-icon-cache (3.24.52) ...\n");
+        assertEquals(2, reader.finished());
+        reader.feed("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n");
+        assertEquals(reader.done(), reader.finished());
+        reader.feed("Unpacking c (1) ...\n");
+        assertEquals(0, reader.finished());
+    }
+
+    @Test public void anUnpackIsThroughOnceDpkgPreparesTheNext() {
+        // dpkg prints "Preparing to unpack" for a package only after the one before it is in.
+        String unpacks = "";
+        for (String name : new String[] {"a", "b"}) {
+            unpacks += "Selecting previously unselected package " + name + ".\n"
+                + "Preparing to unpack .../" + name + "_1_aarch64.deb ...\n"
+                + "Unpacking " + name + " (1) ...\n";
+        }
+        InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + unpacks);
+        assertEquals(1, reader.finished());
+        reader.feed("Selecting previously unselected package c.\nPreparing to unpack .../c_1_aarch64.deb ...\n");
+        assertEquals(2, reader.finished());
+        reader.feed("Unpacking c (1) ...\n");
+        assertEquals(2, reader.finished());
+    }
+
+    @Test public void aTriggerBetweenSetUpsLeavesTheNextPackageGoing() {
+        InstallLog.Reader reader = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\n"
+            + "Processing triggers for man-db (2.13) ...\nSetting up b (1) ...\n");
+        assertEquals(1, reader.finished());
+    }
+
+    @Test public void downloadsAreThroughOnceAptSaysFetched() {
+        InstallLog.Reader reader = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Get:1 https://packages.termux.dev/apt/termux-main stable/main aarch64 a aarch64 1 [10 kB]\n"
+            + "Get:2 https://packages.termux.dev/apt/termux-main stable/main aarch64 b aarch64 1 [10 kB]\n");
+        assertEquals(1, reader.finished());
+        reader.feed("Fetched 20 kB in 1s (20 kB/s)\n");
+        assertEquals(2, reader.finished());
+    }
+
     @Test public void aRunCutOffMidUnpackCountsTheUnpacksThrough() {
         InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
             + "Unpacking a (1) ...\nUnpacking b (1) ...\n");
