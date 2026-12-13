@@ -219,6 +219,9 @@ public final class StackOverview {
 
         /** A row's top at rest in the window, px, above the rows it carries over itself (the folded tabs, the minimised pills). */
         int topInWindowPx();
+
+        /** Beside a rail, the room its folded tabs' column takes past the rail's inner edge, px; 0 for a row. */
+        default int besideRailPx() { return 0; }
     }
 
     /**
@@ -255,9 +258,10 @@ public final class StackOverview {
         BarRest rest = mBarRest;
         int top = (rest != null ? rest.topInWindowPx() : b[1]) - h[1];
         if (rest != null ? rest.rail() : bar.getHeight() > bar.getWidth()) {
-            // A rail: the side it stands on.
-            if (left + bar.getWidth() / 2 < host.getWidth() / 2) room.left = Math.max(0, left + bar.getWidth());
-            else room.right = Math.max(0, host.getWidth() - left);
+            // A rail: the side it stands on, and the folded tabs' column beside it.
+            int beside = rest != null ? Math.max(0, rest.besideRailPx()) : 0;
+            if (left + bar.getWidth() / 2 < host.getWidth() / 2) room.left = Math.max(0, left + bar.getWidth() + beside);
+            else room.right = Math.max(0, host.getWidth() - left + beside);
         } else {
             room.bottom = Math.max(0, host.getHeight() - top);
         }

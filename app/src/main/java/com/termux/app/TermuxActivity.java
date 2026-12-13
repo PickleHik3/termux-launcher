@@ -40535,6 +40535,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new com.termux.app.overview.StackOverview.BarRest() {
                     @Override public boolean rail() { return barLayout.isRail(); }
                     @Override public int topInWindowPx() { return barLayout.clearTopInWindowPx(); }
+                    @Override public int besideRailPx() { return barLayout.besideRailPx(); }
                 });
         }
         mStackOverview = stackOverview;

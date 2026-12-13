@@ -156,7 +156,7 @@ final class StackOverviewView extends FrameLayout {
     private boolean mScrolledToFront;
     /** The row in front, scrolled into the room on opening; -1 for none. */
     private int mFrontRow = -1;
-    /** A finger has touched the sheet: the scroll is the user's from then on. */
+    /** A finger touched the sheet or a key moved its selection: the scroll is the user's from then on. */
     private boolean mTouched;
     // The card a key has selected: its row and place in the row's nav list; -1 for none yet.
     private int mSelRow = -1;
@@ -303,9 +303,8 @@ final class StackOverviewView extends FrameLayout {
         pad(mInsets);
         // Opened as the keyboard rose, the room shrank after the front row was scrolled into it:
         // it is scrolled in again for the new room until a finger takes the scroll.
-        int front = mFrontRow;
-        if (mScrolledToFront && !mTouched && front >= 0) post(() -> {
-            if (!mTouched) showRow(front);
+        if (mScrolledToFront && !mTouched && mFrontRow >= 0) post(() -> {
+            if (!mTouched && mFrontRow >= 0) showRow(mFrontRow);
         });
     }
 
@@ -423,10 +422,10 @@ final class StackOverviewView extends FrameLayout {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         mSizes = new int[mRows.size()];
         for (int r = 0; r < mSizes.length; r++) mSizes[r] = mRows.get(r).nav.size();
+        mFrontRow = model.frontRow();
         if (!mScrolledToFront) {
             mScrolledToFront = true;
-            int front = model.frontRow();
-            mFrontRow = front;
+            int front = mFrontRow;
             if (front >= 0) post(() -> showRow(front));
         }
     }
@@ -438,6 +437,8 @@ final class StackOverviewView extends FrameLayout {
      */
     boolean handleKey(int keyCode, boolean shift, boolean ctrl, boolean alt, boolean meta) {
         OverviewKeys.Action action = OverviewKeys.decide(keyCode, shift, ctrl, alt, meta);
+        // A key that moves the selection takes the scroll as a touch does.
+        if (action != OverviewKeys.Action.PASS) mTouched = true;
         switch (action) {
             case PASS: return false;
             case SWALLOW: return true;
