@@ -26,6 +26,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.Place;
@@ -100,7 +101,7 @@ public class ControlBarAppIconsTest {
 
     /** Home's shipped rows and a row holding one App button, shown in {@code show}. */
     private void showAppRow(@NonNull DockRow.Show show) {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(DockRow.of(show, true, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, C))));
         bar.onFrontChanged();
@@ -247,7 +248,7 @@ public class ControlBarAppIconsTest {
         DockAct inboxAct = DockAct.app(MAIL, MAIL + ".Inbox");
         DockAct composeAct = DockAct.app(MAIL, MAIL + ".Compose");
         DockAct appAct = DockAct.app(MAIL);
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.button(DockButton.of(inboxAct), 0, C));
         items.add(DockItem.button(DockButton.of(composeAct), C, C));
@@ -328,7 +329,7 @@ public class ControlBarAppIconsTest {
         DockRow row = DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app("org.example.a")), 0, C)))
             .withPage(1, Collections.singletonList(DockItem.button(DockButton.of(DockAct.app("org.example.b")), 0, C)));
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(row);
         bar.onFrontChanged();
         bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));
@@ -416,7 +417,7 @@ public class ControlBarAppIconsTest {
             }
         }, this::whenLoaded);
         // The main looper runs only when idled: until then the load has not landed.
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, Collections.singletonList(
             DockItem.button(DockButton.of(DockAct.app(MAIL)), 0, C))));
         bar.onFrontChanged();
@@ -438,7 +439,7 @@ public class ControlBarAppIconsTest {
 
     /** Home's shipped rows and one row of App buttons for {@code apps}. */
     private void showApps(DockAct... apps) {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         List<DockItem> items = new ArrayList<>();
         for (int i = 0; i < apps.length; i++) items.add(DockItem.button(DockButton.of(apps[i]), i * C, C));
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, items));

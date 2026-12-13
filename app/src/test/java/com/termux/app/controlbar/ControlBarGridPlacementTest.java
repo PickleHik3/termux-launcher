@@ -24,6 +24,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
@@ -117,7 +118,7 @@ public class ControlBarGridPlacementTest {
 
     @Test
     public void aKeyRowBetweenHomesRowsStandsOnTheGridAndTakesItsPress() {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(1, keys("esc", "tab"));
         show(rows);
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
@@ -146,7 +147,7 @@ public class ControlBarGridPlacementTest {
         View row = new View(activity);
         bar.setAzRow(row);
         float density = activity.getResources().getDisplayMetrics().density;
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         show(new ArrayList<>(rows));
         float appsTopWithout = view.zoneBounds(ControlBarRows.Zone.SEARCH).top;
         int topRow = 0;
@@ -178,7 +179,7 @@ public class ControlBarGridPlacementTest {
         row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(1, 1));
         bar.setAzRow(row);
         float density = activity.getResources().getDisplayMetrics().density;
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         List<DockItem> items = new ArrayList<>();
         items.add(DockItem.button(DockButton.of(DockAct.key("esc")), 0, C));
         items.add(DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 3 * C, 6 * C));
@@ -224,7 +225,7 @@ public class ControlBarGridPlacementTest {
 
     @Test
     public void theDerivedLayoutStandsOnTheGridWithoutButtons() {
-        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        show(new ArrayList<>(DockTestHomes.home(true, false, false).rows()));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.mButtonItems.isEmpty());
     }
@@ -234,7 +235,7 @@ public class ControlBarGridPlacementTest {
         View row = new View(activity);
         bar.setAzRow(row);
         // The A–Z setting is off (or on a side): it does not want the letters at the bottom.
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(1, keys("esc"));
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
             DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
@@ -252,7 +253,7 @@ public class ControlBarGridPlacementTest {
 
         // A layout with no A–Z row carries no letters, whatever the setting says.
         bar.setTyping(false);
-        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        show(new ArrayList<>(DockTestHomes.home(true, false, false).rows()));
         assertTrue(bar.azFollowsGrid());
         assertFalse(bar.azRowAsked());
     }
@@ -266,10 +267,10 @@ public class ControlBarGridPlacementTest {
     public void anAzStripIsARowOfTheGridAndTheLayoutSaysWhetherTheLettersShow() {
         View row = new View(activity);
         bar.setAzRow(row);
-        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        show(new ArrayList<>(DockTestHomes.home(true, false, false).rows()));
         RectF before = new RectF(view.zoneBounds(ControlBarRows.Zone.PLACE));
 
-        show(new ArrayList<>(DockLayoutDefaults.home(true, false, true).rows()));
+        show(new ArrayList<>(DockTestHomes.home(true, false, true).rows()));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(bar.azFollowsGrid());
         assertTrue("the layout's strip shows the letters", bar.azRowAsked());
@@ -277,14 +278,14 @@ public class ControlBarGridPlacementTest {
         assertEquals("the status row stays where it stood", before.left,
             view.zoneBounds(ControlBarRows.Zone.PLACE).left, 0.01f);
 
-        show(new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows()));
+        show(new ArrayList<>(DockTestHomes.home(true, false, false).rows()));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertFalse(bar.azRowAsked());
         assertEquals(View.GONE, row.getVisibility());
         assertEquals(before, view.zoneBounds(ControlBarRows.Zone.PLACE));
 
         // A strip shown with the keyboard down only: the thickness predicted for typing has no letters.
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, Collections.singletonList(
             DockItem.block(com.termux.app.controlbar.dock.DockBlock.AZ, 0, DockLayout.UNITS))));
         show(rows);

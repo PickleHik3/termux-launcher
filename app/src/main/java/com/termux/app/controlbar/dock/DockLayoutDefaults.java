@@ -12,11 +12,13 @@ import java.util.List;
 
 /**
  * The Docks that ship (spec project-docs/active/dock-defaults-2026-12-10.md): two sets, chosen by
- * Use as. The Home screen set gives Home its pinned apps and Search, and each Workspace its pinned
- * apps too; the Terminal only set gives each Workspace its place and window marks. Linux apps ship
+ * Use as. Home wears the developer's Dock of 2026-12-13 in both sets: the pinned apps, then the
+ * page marks with Search and the weather; the Home screen set gives each Workspace its pinned apps
+ * too, and the Terminal only set gives each Workspace its place and window marks. Linux apps ship
  * as their own layout in both sets, the one Dock with Mouse mode. No key rows, no All apps button
- * and no A-Z strip ship: those two follow their own switches. Status stands where its setting says:
- * a top row, a row over the Dock row shown with the keyboard down, or nowhere.
+ * and no A-Z strip ship: those two follow their own switches. A Workspace's status stands where its
+ * setting says: a top row, a row over the Dock row shown with the keyboard down, or nowhere. Home
+ * has none: its Dock holds the page marks and the weather.
  */
 public final class DockLayoutDefaults {
 
@@ -26,6 +28,10 @@ public final class DockLayoutDefaults {
     private static final int TOOL_PILL_CELLS = 3;
     /** A Workspace's window marks beside the place chip, Terminal only (Linux apps gives one to Mouse mode). */
     private static final int MARKS_CELLS = 4;
+    /** Home's page marks, at the start of its second row. */
+    private static final int HOME_MARKS_CELLS = 4;
+    /** Home's weather at the end of its second row, after Search and a divider. */
+    private static final int HOME_WEATHER_CELLS = 2;
     /** The marks' least width in cells ({@link DockBlock#MARKS}'s least). */
     private static final int MARKS_LEAST_CELLS = DockBlock.MARKS.leastWidth() / DockLayout.LEAST_WIDTH;
 
@@ -40,8 +46,8 @@ public final class DockLayoutDefaults {
     }
 
     /**
-     * The Home screen set with status in the Dock ({@code statusInDock}) or nowhere: Home from the
-     * two switches, its Workspace layouts beside it, no named buttons.
+     * The Home screen set with a Workspace's status in the Dock ({@code statusInDock}) or nowhere:
+     * Home from the two switches, its Workspace layouts beside it, no named buttons.
      */
     @NonNull
     public static DockLayouts shipped(boolean statusInDock, boolean drawerTool, boolean azCarried) {
@@ -49,20 +55,20 @@ public final class DockLayoutDefaults {
     }
 
     /**
-     * The set for Use as ({@code terminalOnly}: the Terminal only set), with status at {@code place}
-     * ({@link StatusPlacement}) and Home's Drawer item and A-Z strip as their switches say.
+     * The set for Use as ({@code terminalOnly}: the Terminal only set), with a Workspace's status at
+     * {@code place} ({@link StatusPlacement}) and Home's Drawer item and A-Z strip as their switches say.
      */
     @NonNull
     public static DockLayouts sets(boolean terminalOnly, @NonNull String place, boolean drawerTool,
                                    boolean azCarried) {
         String at = StatusPlacement.of(place);
-        DockLayout home = withStatus(homeRows(drawerTool, azCarried), statusRowCells(CELLS).itemsOf(0), at);
         // A Workspace's status holds the place and marks only where its Dock row does not.
         List<DockItem> workspace = terminalOnly ? readings(CELLS)
             : statusRowCells(CELLS).itemsOf(0);
         DockLayout terminal = withStatus(terminalOnly ? terminalOnlyRowCells() : terminalCells(), workspace, at);
         DockLayout linux = withStatus(terminalOnly ? terminalOnlyLinuxRowCells() : linuxAppsCells(), workspace, at);
-        return new DockLayouts(units(home), units(terminal), units(linux), Collections.<String, DockButton>emptyMap());
+        return new DockLayouts(home(drawerTool, azCarried), units(terminal), units(linux),
+            Collections.<String, DockButton>emptyMap());
     }
 
     /**
@@ -136,15 +142,14 @@ public final class DockLayoutDefaults {
     }
 
     /**
-     * Home's rows, top to bottom: the status row when the status is in the Dock (shown with the
-     * keyboard down), then the apps row, shown always: the Drawer action first when
-     * {@code drawerTool}, the pinned apps filling the rest, Search last. The A-Z strip follows when
-     * {@code azCarried}. Every row stays on every page.
+     * Home's Dock, top to bottom: the apps row (the Drawer action first when {@code drawerTool},
+     * the pinned apps filling the rest), then the page marks at the start with one group at the end
+     * holding Search, a divider and the weather; the A-Z strip follows when {@code azCarried}. Every
+     * row is shown always and stays on every page. No status stands on Home.
      */
     @NonNull
-    public static DockLayout home(boolean statusInDock, boolean drawerTool, boolean azCarried) {
-        DockLayout rows = homeRows(drawerTool, azCarried);
-        return units(statusInDock ? withStatus(rows, statusRowCells(CELLS).itemsOf(0), StatusPlacement.DOCK) : rows);
+    public static DockLayout home(boolean drawerTool, boolean azCarried) {
+        return units(homeRows(drawerTool, azCarried));
     }
 
     @NonNull
@@ -157,14 +162,29 @@ public final class DockLayoutDefaults {
             apps.add(tool(ControlBarTool.DRAWER, first));
             first++;
         }
-        apps.add(DockItem.block(DockBlock.PINNED_APPS, first, cells - 1 - first));
-        apps.add(tool(ControlBarTool.SEARCH, cells - 1));
+        apps.add(DockItem.block(DockBlock.PINNED_APPS, first, cells - first));
         rows.add(DockRow.of(DockRow.Show.ALWAYS, true, apps));
+        rows.add(homeMarksRow(cells));
         if (azCarried) {
             rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
                 Collections.singletonList(DockItem.block(DockBlock.AZ, 0, cells))));
         }
         return DockLayout.of(rows);
+    }
+
+    /** The page marks, an empty stretch, then Search | weather on one plate at the end. */
+    @NonNull
+    private static DockRow homeMarksRow(int cells) {
+        int weather = cells - HOME_WEATHER_CELLS;
+        int search = weather - 1;
+        List<DockItem> items = new ArrayList<>();
+        items.add(DockItem.block(DockBlock.MARKS, 0, HOME_MARKS_CELLS));
+        items.add(tool(ControlBarTool.SEARCH, search));
+        items.add(DockItem.block(DockBlock.WEATHER, weather, HOME_WEATHER_CELLS));
+        DockTrim trim = DockTrim.of(
+            Collections.singletonList(new DockGroup(0, search, 1, cells - search)),
+            Collections.singletonList(new DockDivider(0, weather)));
+        return new DockRow(Collections.singletonList(items), Collections.singletonList(trim), DockRow.Show.ALWAYS, true, 1);
     }
 
     /**

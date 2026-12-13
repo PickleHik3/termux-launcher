@@ -23,7 +23,7 @@ Launcher). Grid of 10 cells; the numbers are cells.
 
 | Set | Layout | Dock row |
 |---|---|---|
-| Home screen | Home | Pinned apps 9, Search 1 |
+| Both | Home | Row 1: Pinned apps 10. Row 2: Page marks 4, a stretch, then one group of Search 1 \| Weather 2 (2026-12-13) |
 | Home screen | Terminal (Workspace) | New window 1, Pinned apps 6, a pill of Navigation, Search, Keyboard 3 |
 | Home screen | Linux apps | New window 1, Mouse mode 1, Pinned apps 5, the tool pill 3 |
 | Terminal only | Terminal (Workspace) | Place 2, Window marks 4, New window 1, the tool pill 3 |
@@ -37,9 +37,11 @@ Launcher). Grid of 10 cells; the numbers are cells.
 
 - Status starts **at the top** of the screen in both sets (`bar.status_place` = `top`). It can still
   move to the Dock or be hidden, as today.
-- The status holds the place and the marks where the Dock row does not (Home: the Home chip and the
-  Home pages' marks; a Home-screen Workspace: the place and its window marks), then CPU, Memory and
-  Weather. No clock, battery or GPU by default.
+- The status holds the place and the marks where the Dock row does not (a Home-screen Workspace:
+  the place and its window marks), then CPU, Memory and Weather. No clock, battery or GPU by
+  default.
+- Home wears no status (the developer, 2026-12-13, from pong): its Dock's second row holds the
+  page marks, Search and the weather.
 - On the Dock, the same items stand in a row over the Dock row, shown only with the keyboard down.
 - While typing, status in the Dock steps aside; the top bar stays, and a Workspace's windows give
   the keyboard their bottom (developer, 12-10). The Dock row stays above the keyboard.

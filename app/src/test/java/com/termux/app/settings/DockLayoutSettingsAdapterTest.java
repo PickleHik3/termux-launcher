@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockButton;
-import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutStore;
@@ -91,7 +91,7 @@ public class DockLayoutSettingsAdapterTest {
         java.util.List<com.termux.app.controlbar.dock.DockItem> items = java.util.Arrays.asList(
             com.termux.app.controlbar.dock.DockItem.block(com.termux.app.controlbar.dock.DockBlock.PLACE, 0, 2 * C),
             tool("new_terminal", 2), tool("mouse_mode", 3), tool("navigation", 8), tool("search", 9));
-        return DockLayouts.linked(DockLayoutDefaults.home(statusInDock, false, false),
+        return DockLayouts.linked(DockTestHomes.home(statusInDock, false, false),
             com.termux.app.controlbar.dock.DockLayout.of(Collections.singletonList(
                 com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.ALWAYS, true, items))));
     }

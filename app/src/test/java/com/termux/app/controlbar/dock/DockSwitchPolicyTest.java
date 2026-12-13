@@ -32,11 +32,11 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void drawerOnGoesWhereTheShippedRowPutsIt() {
-        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, false, false));
+        DockLayout edited = withButtonRow(DockTestHomes.home(false, false, false));
         DockLayout out = DockSwitchPolicy.apply(edited, OFF, DRAWER);
         // Every other row is kept; the apps row reads exactly as shipped with the drawer.
         assertEquals(edited.rows().get(0), out.rows().get(0));
-        assertEquals(DockLayoutDefaults.home(false, true, false).rows().get(0), out.rows().get(1));
+        assertEquals(DockTestHomes.home(false, true, false).rows().get(0), out.rows().get(1));
         assertFalse(DockLimits.check(DockLayoutDefaults.shipped(false, true, false)
             .with(DockLayoutKind.HOME, out)).isProblem());
     }
@@ -55,19 +55,19 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void drawerOnWithoutAnyRoomShrinksTheAppsFromTheLeft() {
-        DockLayout out = DockSwitchPolicy.apply(DockLayoutDefaults.home(false, false, false), OFF, DRAWER);
-        assertEquals(DockLayoutDefaults.home(false, true, false), out);
+        DockLayout out = DockSwitchPolicy.apply(DockTestHomes.home(false, false, false), OFF, DRAWER);
+        assertEquals(DockTestHomes.home(false, true, false), out);
     }
 
     @Test
     public void drawerOnTwiceAddsOnce() {
-        DockLayout home = DockLayoutDefaults.home(false, true, false);
+        DockLayout home = DockTestHomes.home(false, true, false);
         assertSame(home, DockSwitchPolicy.apply(home, OFF, DRAWER));
     }
 
     @Test
     public void drawerOffRemovesOnlyTheDrawer() {
-        DockLayout edited = withButtonRow(DockLayoutDefaults.home(false, true, false));
+        DockLayout edited = withButtonRow(DockTestHomes.home(false, true, false));
         DockLayout out = DockSwitchPolicy.apply(edited, DRAWER, OFF);
         assertEquals(edited.rows().get(0), out.rows().get(0));
         List<DockItem> before = edited.rows().get(1).itemsOf(0);
@@ -78,7 +78,7 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void unchangedSwitchesChangeNothing() {
-        DockLayout home = withButtonRow(DockLayoutDefaults.home(false, true, true));
+        DockLayout home = withButtonRow(DockTestHomes.home(false, true, true));
         assertSame(home, DockSwitchPolicy.apply(home, DRAWER, DRAWER));
     }
 
@@ -131,7 +131,7 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void drawerOffKeepsABandWithTallPinnedApps() {
-        DockLayout home = DockLayoutDefaults.home(false, true, false);
+        DockLayout home = DockTestHomes.home(false, true, false);
         List<DockRow> rows = new ArrayList<>(home.rows());
         int apps = -1;
         for (int r = 0; r < rows.size(); r++) if (rows.get(r).holds(DockBlock.PINNED_APPS)) apps = r;
@@ -157,7 +157,7 @@ public class DockSwitchPolicyTest {
     public void drawerOnWithLowerLineAppsKeepsLayoutValid() {
         // A two-line band: a key in every cell of line 1, the Pinned apps on line 2 from cell 2.
         // Read column by column it is full; cells 0 and 1 of line 2 are free.
-        DockLayout base = DockLayoutDefaults.home(false, false, false);
+        DockLayout base = DockTestHomes.home(false, false, false);
         int cells = 10;
         List<DockItem> items = new ArrayList<>();
         for (int c = 0; c < cells; c++) items.add(DockTestKit.key("k" + c, c));
@@ -179,7 +179,7 @@ public class DockSwitchPolicyTest {
 
     @Test
     public void drawerOnWithAppsStoredBelowTheBandStaysInTheBand() {
-        DockLayout base = DockLayoutDefaults.home(false, false, false);
+        DockLayout base = DockTestHomes.home(false, false, false);
         int cells = 10;
         List<DockItem> items = new ArrayList<>();
         items.add(DockTestKit.key("k0", 0));

@@ -15,6 +15,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
@@ -86,7 +87,7 @@ public class DockButtonRowsTest {
         assertEquals(DockPlacement.Case.CHANGED, terminal.placement(false));
         assertEquals(1, terminal.gridRows(false).size());
         // A layout with an A-Z strip stands on its grid and says the letters show.
-        DockButtonRows strip = DockButtonRows.of(DockLayoutDefaults.home(true, true, true));
+        DockButtonRows strip = DockButtonRows.of(DockTestHomes.home(true, true, true));
         assertEquals(DockPlacement.Case.CHANGED, strip.placement(false));
     }
 

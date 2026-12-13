@@ -16,7 +16,7 @@ import java.util.List;
 public class AzEdgeMigrationTest {
 
     private static DockLayout plain() {
-        return DockLayoutDefaults.home(false, false, false);
+        return DockTestHomes.home(false, false, false);
     }
 
     private static DockRow strip(DockLayout layout) {
@@ -77,7 +77,7 @@ public class AzEdgeMigrationTest {
         DockLayouts with = layouts.with(DockLayoutKind.HOME,
             AzEdgeMigration.place(layouts.of(DockLayoutKind.HOME), "right"));
         java.util.Map<String, String> lines = DockLayoutText.format(with, null);
-        assertEquals("right, every page", lines.get("bar.home.row.2.show"));
+        assertEquals("right, every page", lines.get("bar.home.row.3.show"));
         // And read back as the same layout.
         DockLayoutText.Result back = DockLayoutText.parse(lines);
         assertEquals(with.of(DockLayoutKind.HOME), back.layouts().of(DockLayoutKind.HOME));

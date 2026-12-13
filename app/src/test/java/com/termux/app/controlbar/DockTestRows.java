@@ -3,6 +3,7 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 
 /**
  * The Dock a test bar stands in front of: the shipped layout of the place in front, placed on its
@@ -12,16 +13,16 @@ final class DockTestRows {
 
     private DockTestRows() {}
 
-    /** The shipped layout of {@code rows}' place on its grid: Home's status and app rows, or a Workspace's status row over its tools row. */
+    /** A layout for {@code rows}' place on its grid: a Home with its status and app rows ({@code DockTestHomes}), or a Workspace's status row over its tools row. */
     @NonNull
     static DockButtonRows shippedFor(@NonNull ControlBarRows rows) {
         if (rows.home) {
-            return DockButtonRows.of(DockLayoutDefaults.home(true, rows.tools.contains(ControlBarTool.DRAWER), false),
+            return DockButtonRows.of(DockTestHomes.home(true, rows.tools.contains(ControlBarTool.DRAWER), false),
                 ControlBarPlacement.Place.HOME);
         }
         // A Workspace's status row (the chip, the window marks, the readings) over its tools row.
         java.util.List<com.termux.app.controlbar.dock.DockRow> grid = new java.util.ArrayList<>();
-        grid.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
+        grid.add(DockTestHomes.home(true, false, false).rows().get(0));
         grid.addAll(DockLayoutDefaults.terminal().rows());
         return DockButtonRows.of(com.termux.app.controlbar.dock.DockLayout.of(grid),
             ControlBarPlacement.Place.WORKSPACE);

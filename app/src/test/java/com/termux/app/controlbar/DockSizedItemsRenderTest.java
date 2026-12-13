@@ -17,7 +17,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
-import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.statusbar.SystemStatsController;
 import com.termux.app.statusbar.WeatherController;
@@ -78,7 +78,7 @@ public class DockSizedItemsRenderTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
             DockItem.block(block, 0, cells * (DockLayout.UNITS / 10)).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
-        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
+        rows.add(DockTestHomes.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
         view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.of(bar.home)));
@@ -465,7 +465,7 @@ public class DockSizedItemsRenderTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(
             DockItem.block(DockBlock.PLACE, 0, cells * (DockLayout.UNITS / 10)).withHeight(lines))), DockRow.Show.KEYBOARD_DOWN, true, lines));
-        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(1));
+        rows.add(DockTestHomes.home(true, false, false).rows().get(1));
         ControlBarRows bar = ControlBarRows.of(ControlBarFront.home(3, 0));
         view.setButtonRows(DockButtonRows.of(DockLayout.of(rows),
             ControlBarPlacement.Place.of(bar.home)));

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
+import com.termux.app.controlbar.StatusPlacement;
 
 import org.junit.Test;
 
@@ -103,46 +104,64 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
-    public void homeWithEverythingIsStatusAppsAndAzRows() {
-        DockLayout home = DockLayoutDefaults.home(true, true, true);
+    public void homeIsAppsThenMarksWithSearchAndWeatherThenAz() {
+        DockLayout home = DockLayoutDefaults.home(true, true);
         assertEquals(3, home.rows().size());
-        DockRow status = home.rows().get(0);
-        assertEquals(DockRow.Show.KEYBOARD_DOWN, status.show());
-        // The place chip, the marks, then three readings, across the whole row.
-        List<DockBlock> blocks = new java.util.ArrayList<>();
-        int units = 0;
-        for (DockItem item : status.itemsOf(0)) {
-            blocks.add(item.block());
-            units += item.width();
-        }
-        assertEquals(java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS, DockBlock.CPU, DockBlock.MEMORY,
-            DockBlock.WEATHER), blocks);
-        assertEquals(DockLayout.UNITS, units);
-        DockRow apps = home.rows().get(1);
+        DockRow apps = home.rows().get(0);
         assertEquals(DockRow.Show.ALWAYS, apps.show());
         List<DockItem> items = apps.itemsOf(0);
+        assertEquals(2, items.size());
         assertEquals(ControlBarToolOrder.id(ControlBarTool.DRAWER), items.get(0).button().tap().value());
         assertEquals(DockBlock.PINNED_APPS, items.get(1).block());
         assertEquals(C, items.get(1).first());
-        assertEquals(ControlBarToolOrder.id(ControlBarTool.SEARCH), items.get(2).button().tap().value());
-        assertEquals(DockLayout.UNITS - C, items.get(2).first());
+        assertEquals(DockLayout.UNITS - C, items.get(1).width());
+
+        DockRow marks = home.rows().get(1);
+        assertEquals(DockRow.Show.ALWAYS, marks.show());
+        List<DockItem> second = marks.itemsOf(0);
+        assertEquals(DockBlock.MARKS, second.get(0).block());
+        assertEquals(0, second.get(0).first());
+        assertEquals(4 * C, second.get(0).width());
+        assertEquals(ControlBarToolOrder.id(ControlBarTool.SEARCH), second.get(1).button().tap().value());
+        assertEquals(DockLayout.UNITS - 3 * C, second.get(1).first());
+        assertEquals(DockBlock.WEATHER, second.get(2).block());
+        assertEquals(DockLayout.UNITS - 2 * C, second.get(2).first());
+        assertEquals(2 * C, second.get(2).width());
+        // Search and the weather share one plate, a divider between them.
+        DockTrim trim = marks.trim(0);
+        assertEquals(1, trim.groups().size());
+        assertEquals(DockLayout.UNITS - 3 * C, trim.groups().get(0).first());
+        assertEquals(3 * C, trim.groups().get(0).width());
+        assertEquals(1, trim.dividers().size());
+        assertEquals(DockLayout.UNITS - 2 * C, trim.dividers().get(0).cell());
+
         assertTrue(home.rows().get(2).holdsOnlyAz());
         assertEquals(DockRow.Show.ALWAYS, home.rows().get(2).show());
+        assertTrue(StatusItems.top(home).isEmpty());
     }
 
     @Test
-    public void theFlagsTakeRowsAndTheDrawerAway() {
-        DockLayout bare = DockLayoutDefaults.home(false, false, false);
-        assertEquals(1, bare.rows().size());
+    public void theFlagsTakeTheAzRowAndTheDrawerAway() {
+        DockLayout bare = DockLayoutDefaults.home(false, false);
+        assertEquals(2, bare.rows().size());
         List<DockItem> items = bare.rows().get(0).itemsOf(0);
+        assertEquals(1, items.size());
         assertEquals(DockBlock.PINNED_APPS, items.get(0).block());
         assertEquals(0, items.get(0).first());
-        // The apps block fills the room Search leaves.
-        assertEquals(DockLayout.UNITS - C, items.get(0).width());
-        assertEquals(DockLayout.UNITS - 2 * C, DockLayoutDefaults.home(false, true, false).rows().get(0)
-            .itemsOf(0).get(1).width());
-        assertEquals(2, DockLayoutDefaults.home(true, false, false).rows().size());
-        assertEquals(2, DockLayoutDefaults.home(false, false, true).rows().size());
+        assertEquals(DockLayout.UNITS, items.get(0).width());
+        assertEquals(2, DockLayoutDefaults.home(true, false).rows().size());
+        assertEquals(3, DockLayoutDefaults.home(false, true).rows().size());
+        assertFalse(DockLimits.check(DockLayoutDefaults.home(true, true)).isProblem());
+    }
+
+    @Test
+    public void homeWearsNoStatusWhereverTheStatusStands() {
+        for (String place : java.util.Arrays.asList(StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {
+            for (boolean terminalOnly : new boolean[] {false, true}) {
+                assertEquals(place, DockLayoutDefaults.home(false, false),
+                    DockLayoutDefaults.sets(terminalOnly, place, false, false).of(DockLayoutKind.HOME));
+            }
+        }
     }
 
     @Test
@@ -162,7 +181,11 @@ public class DockLayoutDefaultsTest {
 
     @Test
     public void everyRowFillsItsLine() {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, true, true).rows());
+        // Home's second row leaves a stretch between its marks and Search on purpose.
+        DockLayout home = DockLayoutDefaults.home(true, true);
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(home.rows().get(0));
+        rows.add(home.rows().get(2));
         rows.addAll(DockLayoutDefaults.terminal().rows());
         rows.addAll(DockLayoutDefaults.linuxApps().rows());
         rows.addAll(DockLayoutDefaults.terminalOnlyRow().rows());
@@ -178,8 +201,8 @@ public class DockLayoutDefaultsTest {
     public void everyShippedRowHoldsABlockOrIsTheAzStrip() {
         List<DockLayout> shipped = new ArrayList<>();
         shipped.add(DockLayoutDefaults.terminal());
-        shipped.add(DockLayoutDefaults.home(true, true, true));
-        shipped.add(DockLayoutDefaults.home(false, false, false));
+        shipped.add(DockLayoutDefaults.home(true, true));
+        shipped.add(DockLayoutDefaults.home(false, false));
         for (DockLayout layout : shipped) {
             for (DockRow row : layout.rows()) assertTrue(row.toString(), row.holdsBlock() || row.holdsOnlyAz());
         }

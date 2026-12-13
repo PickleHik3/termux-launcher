@@ -9,6 +9,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockRow;
 
 import org.junit.Test;
@@ -40,7 +41,7 @@ public class DockPlacementCaseTest {
 
     @Test
     public void everyLayoutThatShowsStandsOnItsGrid() {
-        DockLayout home = DockLayoutDefaults.home(true, false, true);
+        DockLayout home = DockTestHomes.home(true, false, true);
         DockLayout terminal = DockLayoutDefaults.terminal();
         for (boolean typing : new boolean[] {false, true}) {
             assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(home, typing));
@@ -57,8 +58,8 @@ public class DockPlacementCaseTest {
 
     @Test
     public void theAzStripIsARowOfTheGridLikeAnyOther() {
-        DockLayout bare = DockLayoutDefaults.home(true, false, false);
-        DockLayout strip = DockLayoutDefaults.home(true, false, true);
+        DockLayout bare = DockTestHomes.home(true, false, false);
+        DockLayout strip = DockTestHomes.home(true, false, true);
         for (boolean typing : new boolean[] {false, true}) {
             assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(strip, typing));
             assertEquals(DockPlacement.Case.CHANGED, DockPlacement.caseOf(bare, typing));
@@ -69,7 +70,7 @@ public class DockPlacementCaseTest {
 
     @Test
     public void aMovedBlockOrRemovedMarksStillStandOnTheGrid() {
-        DockLayout home = DockLayoutDefaults.home(true, false, false);
+        DockLayout home = DockTestHomes.home(true, false, false);
         // The place chip moved to the right end of the status row.
         List<DockItem> status = new ArrayList<>();
         status.add(DockItem.block(DockBlock.MARKS, 0, 6 * C));
@@ -98,7 +99,7 @@ public class DockPlacementCaseTest {
 
     @Test
     public void theGridThicknessIsTheOneTheRoomReads() {
-        DockLayout home = DockLayoutDefaults.home(true, false, true);
+        DockLayout home = DockTestHomes.home(true, false, true);
         DockLayout between = with(home, 1, keys(DockRow.Show.ALWAYS, "esc"));
         DockButtonRows rows = DockButtonRows.of(between);
         // Status 32 + keys 44 + apps 68 + A–Z 24, inside 4 dp of padding above and under.
@@ -136,7 +137,7 @@ public class DockPlacementCaseTest {
 
     @Test
     public void aTypingRowBetweenOthersStandsOnlyWhileTyping() {
-        DockLayout home = DockLayoutDefaults.home(true, false, true);
+        DockLayout home = DockTestHomes.home(true, false, true);
         DockRow f1 = keys(DockRow.Show.TYPING, "f1");
         DockLayout between = with(home, 2, f1);
         DockButtonRows rows = DockButtonRows.of(between);

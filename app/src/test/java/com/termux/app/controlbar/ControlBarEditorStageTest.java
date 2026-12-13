@@ -28,6 +28,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
@@ -88,7 +89,9 @@ public class ControlBarEditorStageTest {
                 sent.add("app " + packageName);
             }
         });
-        shipped = DockLayoutDefaults.shipped(true, false, false);
+        // Home with its status row in the Dock: the place chip these tests measure stands on it.
+        shipped = DockLayoutDefaults.shipped(true, false, false)
+            .with(DockLayoutKind.HOME, DockTestHomes.home(true, false, false));
         stage = bar.editorStage();
     }
 
@@ -656,7 +659,7 @@ public class ControlBarEditorStageTest {
     @Test
     public void everyToolCarriesTheShapeTheDockDrawsForIt() {
         // The shipped Home holds no pill, so the apps row is set by hand: the drawer, the apps, one pill of two.
-        DockLayout shipped = DockLayoutDefaults.home(true, true, false);
+        DockLayout shipped = DockTestHomes.home(true, true, false);
         List<DockItem> held = new ArrayList<>();
         held.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.DRAWER))), 0, C));
         held.add(DockItem.block(DockBlock.PINNED_APPS, C, 7 * C));
@@ -720,7 +723,7 @@ public class ControlBarEditorStageTest {
      */
     @Test
     public void everyHomeBlockCarriesTheShapeTheDockDrawsForIt() {
-        DockLayout home = DockLayoutDefaults.home(true, false, false);
+        DockLayout home = DockTestHomes.home(true, false, false);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();
@@ -743,12 +746,12 @@ public class ControlBarEditorStageTest {
     /** A Workspaces block of its own is ringed by the reel's rect and corner. */
     @Test
     public void theWorkspacesReelCarriesTheShapeTheDockDraws() {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(false, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(false, false, false).rows());
         List<DockItem> blocks = new ArrayList<>();
         blocks.add(DockItem.block(DockBlock.PLACE, 0, 2 * C));
         blocks.add(DockItem.block(DockBlock.CPU, 4 * C, 3 * C));
         rows.add(0, DockRow.of(DockRow.Show.ALWAYS, true, blocks));
-        DockLayout home = DockLayoutDefaults.home(false, false, false).withRows(rows);
+        DockLayout home = DockTestHomes.home(false, false, false).withRows(rows);
         front(Place.home(0), DockLayouts.linked(home, DockLayoutDefaults.terminal()));
         stage.show(DockLayoutKind.HOME, false, 0);
         lay();

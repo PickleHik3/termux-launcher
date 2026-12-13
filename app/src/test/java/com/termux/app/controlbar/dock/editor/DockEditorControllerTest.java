@@ -1474,6 +1474,9 @@ public class DockEditorControllerTest {
     @Test
     public void anAppendedRowShowsAlwaysAndThePinnedAppsCanGrowIntoIt() {
         front = DockLayoutKind.HOME;
+        // A Home whose Pinned apps are its bottom row.
+        stored = DockLayouts.linked(com.termux.app.controlbar.dock.DockTestHomes.home(false, false, false),
+            stored.of(DockLayoutKind.TERMINAL));
         controller.open();
         DockLayout home = controller.layout();
         int rows = home.rows().size();
@@ -1496,6 +1499,9 @@ public class DockEditorControllerTest {
     @Test
     public void pinnedAppsTallerSaysWhyWhenTheRowUnderShowsDifferently() {
         front = DockLayoutKind.HOME;
+        // A Home whose Pinned apps are its bottom row.
+        stored = DockLayouts.linked(com.termux.app.controlbar.dock.DockTestHomes.home(false, false, false),
+            stored.of(DockLayoutKind.TERMINAL));
         controller.open();
         DockLayout home = controller.layout();
         int rows = home.rows().size();
@@ -1655,8 +1661,9 @@ public class DockEditorControllerTest {
     @Test
     public void rowsPlusMakesRoomForTallAppsWithAz() {
         front = DockLayoutKind.HOME;
-        DockLayouts shipped = DockLayoutDefaults.shipped(false, false, true);
-        stored = DockLayouts.linked(shipped.of(DockLayoutKind.HOME), stored.of(DockLayoutKind.TERMINAL));
+        // A Home whose Pinned apps stand right over the A-Z strip.
+        stored = DockLayouts.linked(com.termux.app.controlbar.dock.DockTestHomes.home(false, false, true),
+            stored.of(DockLayoutKind.TERMINAL));
         controller.open();
         DockLayout home = controller.layout();
         int rows = home.rows().size();

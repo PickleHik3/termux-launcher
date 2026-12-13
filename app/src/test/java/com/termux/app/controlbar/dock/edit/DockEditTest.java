@@ -12,6 +12,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayoutText;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -317,7 +318,7 @@ public class DockEditTest {
 
     @Test
     public void theStripNeedsNoPinnedApps() {
-        DockLayout home = DockLayoutDefaults.home(false, false, true);
+        DockLayout home = DockTestHomes.home(false, false, true);
         DockLayouts layouts = DockLayouts.linked(home, term(base()));
         // Row 0 is the apps row, row 1 the strip: the fan is the floating strip, not the apps row.
         DockEdit.Spot apps = spot(0, 0, 0);
