@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 
 import android.app.Activity;
 import android.app.Application;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.view.View;
 import android.widget.FrameLayout;

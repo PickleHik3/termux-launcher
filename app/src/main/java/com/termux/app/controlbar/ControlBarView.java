@@ -465,7 +465,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
     @NonNull private final BarGesture mGesture;
-    /** Whether the bar has a Switcher: the badge's tap and the bar's action open it. */
+    /** Whether the badge's tap and its More open Overview ({@link #setOverviewTapEnabled}). */
     private boolean mOverviewTap;
     /** The press began on the four-arrow button: a tap or a flick ({@link ThumbGesture}); its hold is the bar's. */
     private boolean mDownOnNav;
@@ -820,7 +820,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private boolean mEditTapLive;
     /** A finger rested on Search (the A–Z rail's door): its tap is spent, a slide up still raises the rail. */
     private boolean mSearchHeld;
-    private int mOverviewActionId = View.NO_ID;
 
     public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
         this(context, listener, false);
@@ -3287,20 +3286,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidateOutline();
     }
 
-    /** Whether the badge's tap, its More and the bar's "Overview" action open Overview. */
+    /**
+     * Whether the badge's tap and its More open Overview. The bar's own long-press action already
+     * reads "Overview", so the bar takes no second action of that name.
+     */
     public void setOverviewTapEnabled(boolean enabled) {
-        if (mOverviewTap == enabled) return;
         mOverviewTap = enabled;
-        if (enabled) {
-            mOverviewActionId = ViewCompat.addAccessibilityAction(this,
-                getContext().getString(R.string.tool_overview_toggle), (v, args) -> {
-                    mListener.onOverviewAsked();
-                    return true;
-                });
-        } else if (mOverviewActionId != View.NO_ID) {
-            ViewCompat.removeAccessibilityAction(this, mOverviewActionId);
-            mOverviewActionId = View.NO_ID;
-        }
     }
 
     /**
@@ -4970,7 +4961,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
-                    // Home's badge too: its tap opens the Workspace list (review of round 3). The
+                    // Home's badge too: its tap opens Overview (review of round 3). The
                     // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
                     // own, its hold and its tap on the front station are the badge's.
                     mTouch = TOUCH_BADGE;
@@ -5475,7 +5466,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
-    /** Whether a tap on the badge opens the Workspace list: on Home and on a Workspace alike. */
+    /** Whether a tap on the badge opens Overview: on Home and on a Workspace alike. */
     private boolean badgeTappable() {
         return mRows != null && !mBadge.isEmpty() && (mOverviewTap || mReelOn);
     }
@@ -6592,8 +6583,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
     boolean clickVirtualView(int id) {
-        boolean opensList = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
-        if (labelOf(id) == null || (opensList && !mOverviewTap) || id == DECK_NODE) return false;
+        boolean opensOverview = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
+        if (labelOf(id) == null || (opensOverview && !mOverviewTap) || id == DECK_NODE) return false;
         // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
         if (mEditTap != null) {
             mEditTap.run();

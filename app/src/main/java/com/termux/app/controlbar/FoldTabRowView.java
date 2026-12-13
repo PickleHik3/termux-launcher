@@ -19,7 +19,7 @@ import java.util.List;
  * Transparent between the pills, so a touch there reaches the windows below. Each pill is a view of
  * its own wearing the bar's glass (dressed by {@link ControlBar#restyle}, cut for its size); the
  * row draws their content (kind glyph, label, state badge, the attention light) over the glass and
- * a pill's tap focuses its window, "+n" opens the Workspace list. Pills are made when the tabs or
+ * a pill's tap focuses its window, "+n" opens Overview. Pills are made when the tabs or
  * the row's width change, never per frame.
  */
 final class FoldTabRowView extends FrameLayout {

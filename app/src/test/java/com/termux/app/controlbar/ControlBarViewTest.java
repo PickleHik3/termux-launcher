@@ -1021,8 +1021,8 @@ public class ControlBarViewTest {
             android.graphics.Bitmap.Config.ARGB_8888)));
     }
 
-    /** Review of round 3: Home's badge took no tap; it opens the Workspace list, and its hold is Overview's. */
-    @Test public void homesBadgeTapOpensTheListAndItsHoldOpensOverview() {
+    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), as its hold does. */
+    @Test public void homesBadgeTapAndItsHoldBothOpenOverview() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
@@ -1031,6 +1031,23 @@ public class ControlBarViewTest {
         tap(badge.centerX(), badge.centerY());
         hold(badge.centerX(), badge.centerY());
         assertEquals(Arrays.asList("overview", "bar held"), heard);
+    }
+
+    /** TalkBack's click on the badge node is the tap: Overview, and the bar carries no second "Overview" action. */
+    @Test public void talkBacksClickOnTheBadgeOpensOverview() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.setOverviewTapEnabled(true);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
+        view.layout(0, 0, 388, room());
+        assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
+        assertEquals(Arrays.asList("overview"), heard);
+        String overview = activity.getString(com.termux.R.string.tool_overview_toggle);
+        int named = 0;
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
+                : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).getActionList()) {
+            if (overview.contentEquals(String.valueOf(action.getLabel()))) named++;
+        }
+        assertTrue("one Overview action at most: " + named, named <= 1);
     }
 
     /** Grill 12-02: the steps through the places, on the badge. */

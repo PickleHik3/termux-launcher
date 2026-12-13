@@ -24364,7 +24364,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // terl-back: KEYBOARD
         // Trmx's Back order (project-docs/reference/launcher/back-order.md, TrmxBackPolicy.ORDER),
         // one thing per press: the keyboard, a popup, a carried window, the hint card, search, edit
-        // mode, the Switcher, quick reply, the bar's sheets, Overview, the drawer, navigation mode,
+        // mode, quick reply, the bar's sheets, Overview, the drawer, navigation mode,
         // full screen, the window in front. The keyboard goes down alone; what it typed into stays.
         // The key routes take the first two before any window hears Back (takeBackBeforeWindows).
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
@@ -26194,9 +26194,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
-     * the Switcher, Overview, the Appearance editor). Called wherever a layer opens or closes: the
-     * typing claim and the palette's and terminal sheet's doors, the palette's and the drawer's
-     * close landings, the editor's open and close, the sheets layer's children and the Switcher.
+     * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
+     * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
+     * the editor's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
@@ -37180,7 +37180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and pictures, and the sheets' look. */
+    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and focus, for a flick. */
     private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 

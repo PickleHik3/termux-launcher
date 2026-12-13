@@ -1321,7 +1321,6 @@
     <string name="window_pinned">Pinned to every Workspace</string>
     <string name="window_unpinned">Unpinned</string>
     <string name="window_moved_home">Moved to Home</string>
-    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>

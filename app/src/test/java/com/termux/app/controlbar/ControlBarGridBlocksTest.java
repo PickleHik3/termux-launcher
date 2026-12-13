@@ -153,7 +153,7 @@ public class ControlBarGridBlocksTest {
     }
 
     @Test public void thePlaceChipMovedToTheRightEndStandsThereAndSpeaks() {
-        // Home's chip opens the Workspace list: a node and a tap while the list is on.
+        // Home's chip opens Overview: a node and a tap while that is on.
         view.setOverviewTapEnabled(true);
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.CPU, 0, 3),
