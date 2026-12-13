@@ -23,7 +23,13 @@ public final class SettingsRowIcons {
     /** The icon for this row, or 0 when it has none. */
     @DrawableRes
     public static int forPreference(@NonNull Preference preference) {
-        Integer icon = preference.getKey() == null ? null : BY_KEY.get(preference.getKey());
+        String key = preference.getKey();
+        Integer icon = key == null ? null : BY_KEY.get(key);
+        // A Linux app in Per-app settings that has no icon of its own. By its key, not the page
+        // it opens: the Desktops page's rows open the same page and wear no glyph.
+        if (icon == null && key != null && key.startsWith(LINUX_APP_KEY_PREFIX)) {
+            icon = R.drawable.ic_ms_desktop_windows;
+        }
         if (icon == null) icon = forFragment(preference.getFragment());
         return icon == null ? 0 : icon;
     }
@@ -34,6 +40,9 @@ public final class SettingsRowIcons {
         String name = fragment.substring(fragment.lastIndexOf('.') + 1);
         return BY_FRAGMENT.get(name);
     }
+
+    /** The key every row of Settings › Linux apps › Per-app settings starts with. */
+    public static final String LINUX_APP_KEY_PREFIX = "x11_app:";
 
     private static final Map<String, Integer> BY_KEY = new HashMap<>();
     private static final Map<String, Integer> BY_FRAGMENT = new HashMap<>();
@@ -297,7 +306,5 @@ public final class SettingsRowIcons {
         fragment(R.drawable.ic_ms_settings, "GeneralPreferencesFragment");
         fragment(R.drawable.ic_ms_apps, "X11DisplayPreferencesFragment", "AppDrawerPreferencesFragment");
         fragment(R.drawable.ic_ms_gesture, "HomeGesturesPreferencesFragment");
-        // A Linux app in Per-app settings that has no icon of its own.
-        fragment(R.drawable.ic_ms_desktop_windows, "X11AppPreferencesFragment");
     }
 }

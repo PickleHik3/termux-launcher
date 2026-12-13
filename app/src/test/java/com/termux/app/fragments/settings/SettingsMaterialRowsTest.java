@@ -275,6 +275,11 @@ public class SettingsMaterialRowsTest {
         row.setKey("x11_app:org.xfce.mousepad");
         row.setFragment("com.termux.app.fragments.settings.termux.X11AppPreferencesFragment");
         assertEquals(R.drawable.ic_ms_desktop_windows, SettingsRowIcons.forPreference(row));
+        // The Desktops page's rows open the same page and stay bare, installed or not.
+        Preference desktop = new Preference(RuntimeEnvironment.getApplication());
+        desktop.setKey("x11_desktop:xfce4-session");
+        desktop.setFragment("com.termux.app.fragments.settings.termux.X11AppPreferencesFragment");
+        assertEquals(0, SettingsRowIcons.forPreference(desktop));
     }
 
     // ---- Filled segments ----------------------------------------------------------------------
