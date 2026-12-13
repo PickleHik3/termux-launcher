@@ -758,15 +758,6 @@ public final class X11PaneFrame extends PaneContentFrame
         applyEmptyState();
     }
 
-    /**
-     * Re-read the keyboard-data probe and refresh the empty state from it, without waiting for a
-     * running-state change. Nothing on the resume or place-change path reaches
-     * {@link #applyRunning} on its own — only a display starting or stopping does — so a package
-     * installed in the shell while the user was elsewhere left the message stale until the next
-     * such transition. The host calls this instead, every time the user arrives at the place: on
-     * resume, and when the wall settles here. A no-op while a server is running, since there is
-     * no empty state to refresh.
-     */
     /** Whether an install was running at the last word from the runner. */
     private boolean mInstallWasRunning;
     /** A run that ends may have brought the keyboard data: the empty state reads again. */
@@ -777,6 +768,15 @@ public final class X11PaneFrame extends PaneContentFrame
         if (ended) refreshEmptyStateReadiness();
     };
 
+    /**
+     * Re-read the keyboard-data probe and refresh the empty state from it, without waiting for a
+     * running-state change. Nothing on the resume or place-change path reaches
+     * {@link #applyRunning} on its own — only a display starting or stopping does — so a package
+     * installed in the shell while the user was elsewhere left the message stale until the next
+     * such transition. The host calls this instead, every time the user arrives at the place: on
+     * resume, and when the wall settles here. A no-op while a server is running, since there is
+     * no empty state to refresh.
+     */
     public void refreshEmptyStateReadiness() {
         if (!mRunning) applyEmptyState();
     }

@@ -53,8 +53,8 @@ final class InstallNotice implements InstallRun.Listener {
             if (showing && text.equals(lastText) && at - lastPostAt < MIN_UPDATE_MS) return;
             lastText = text;
             lastPostAt = at;
-            post(app.getString(R.string.install_notice_running, InstallScreen.title(app, now.job)), text,
-                now.percent, true);
+            // The job's own name ("Linux apps", "Removing XFCE"), as the screen's title says it.
+            post(InstallScreen.title(app, now.job), text, now.percent, true);
             return;
         }
         // Ended while nobody watched: say how, once, at the moment it ends.

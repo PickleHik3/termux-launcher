@@ -223,8 +223,6 @@ public final class GuiAppsSetupGuide {
     public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
                                  @NonNull Set<GuiAppsSetup.Distro> installed,
                                  @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
-        if (GuiAppsSetup.routesFor(edition).isEmpty()) return null;
-        Choices choices = read(prefs, edition);
         return command(prefs, edition, installed, display, null, null);
     }
 

@@ -26,7 +26,9 @@ display can be started from any shell.
 
    On a pacman-based install the X11 repository is already configured, so `pacman -S
    xkeyboard-config` is all it takes; on the VAJ edition skip the first line, its repository has
-   the package directly. Until the layouts are installed the display window says so.
+   the package directly. Until the layouts are installed the display window says so, and its
+   **Install what's missing** button installs them, with anything else Linux apps still lack, on
+   the Installing screen.
 2. Open the bare display with **Display** under **Linux apps** in the app drawer, or start one from
    any shell:
 

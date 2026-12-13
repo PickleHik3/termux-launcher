@@ -199,14 +199,20 @@ public final class InstallRun {
             state = State.INTERRUPTED;
             forgetRunning(store);
             worker.execute(() -> {
+                // The cut-off script may hold a password; nothing runs it again.
+                new File(SCRIPT_PATH).delete();
                 InstallLog.Reader read = new InstallLog.Reader(null);
                 String text = readTail(new File(LOG_PATH), 512 * 1024);
                 if (text != null) read.feed(text);
                 read.finish();
-                synchronized (lock) {
-                    reader = read;
-                }
-                main.post(this::changed);
+                main.post(() -> {
+                    // A run started meanwhile has its own reader (with its secret); keep that one.
+                    if (state != State.INTERRUPTED) return;
+                    synchronized (lock) {
+                        reader = read;
+                    }
+                    changed();
+                });
             });
         }
     }
@@ -280,10 +286,20 @@ public final class InstallRun {
         if (state != State.RUNNING) return;
         queue.clear();
         stopRequested = true;
+        signalStop();
+        changed();
+    }
+
+    /**
+     * Sends the stop to the run's group, then the later, harder signals. Before the script has
+     * recorded its group this does nothing; the worker calls it again once it reads the group.
+     */
+    @MainThread
+    private void signalStop() {
         int g = group;
         InstallJob running = job;
         boolean gentle = running != null && running.interrupts;
-        if (g > 1) {
+        if (g > 1 && state == State.RUNNING) {
             signal(-g, gentle ? android.system.OsConstants.SIGINT : android.system.OsConstants.SIGTERM);
             main.postDelayed(() -> {
                 if (state != State.RUNNING || group != g) return;
@@ -298,7 +314,6 @@ public final class InstallRun {
                 }, INTERRUPT_KILL_MS);
             }, gentle ? INTERRUPT_GRACE_MS : STOP_GRACE_MS);
         }
-        changed();
     }
 
     /** Whether {@link #retry} can run the last job again: it ended badly and its command is known. */
@@ -440,6 +455,7 @@ public final class InstallRun {
         boolean timedOut = false;
         File log = new File(LOG_PATH);
         java.lang.Process process = null;
+        long offset = 0;
         try {
             File script = new File(SCRIPT_PATH);
             File parent = script.getParentFile();
@@ -469,10 +485,13 @@ public final class InstallRun {
             process = builder.start();
             started = true;
             process.getOutputStream().close();
-            long offset = 0;
             long deadline = running.limitMs > 0 ? t0 + running.limitMs : Long.MAX_VALUE;
             while (!process.waitFor(POLL_MS, TimeUnit.MILLISECONDS)) {
-                if (group == 0) group = readGroup();
+                if (group == 0) {
+                    group = readGroup();
+                    // A Stop asked before the group was known sent nothing: send it now.
+                    if (group > 1 && stopRequested) main.post(this::signalStop);
+                }
                 offset = readNew(log, offset);
                 if (System.currentTimeMillis() > deadline && !timedOut) {
                     timedOut = true;
@@ -487,6 +506,8 @@ public final class InstallRun {
         } catch (IOException | RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Install could not run: " + e.getMessage());
             appendLine(log, "error: " + e.getMessage());
+            // The screen says the log tells why: it has to show that line.
+            readNew(log, offset);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } finally {

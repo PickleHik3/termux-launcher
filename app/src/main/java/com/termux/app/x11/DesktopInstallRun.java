@@ -88,12 +88,17 @@ public final class DesktopInstallRun {
         return job.kind == InstallJob.Kind.DESKTOP_INSTALL || job.kind == InstallJob.Kind.DESKTOP_REMOVE;
     }
 
+    /** A desktop run being worked out: a second tap meanwhile does nothing. Main thread. */
+    private static boolean sPreparing;
+
     @MainThread
     private static void begin(@NonNull Context context, @NonNull DesktopCatalogue.Desktop desktop,
                               @NonNull RunKind runKind, boolean alsoSettings, @Nullable Runnable started) {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         InstallRun run = InstallRun.get(app);
         Handler main = new Handler(Looper.getMainLooper());
+        if (sPreparing) return;
+        sPreparing = true;
         new Thread(() -> {
             String command;
             try {
@@ -113,6 +118,7 @@ public final class DesktopInstallRun {
                     return runKind == RunKind.REMOVE ? !present : present;
                 });
             main.post(() -> {
+                sPreparing = false;
                 run.start(job);
                 if (started != null) started.run();
             });

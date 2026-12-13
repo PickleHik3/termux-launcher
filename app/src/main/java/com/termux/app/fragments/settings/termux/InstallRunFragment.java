@@ -86,6 +86,9 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
      * here. With nothing missing nothing opens and {@code nothing} runs, on the main thread.
      */
     public static void runMissing(@NonNull Context context, @Nullable Runnable nothing) {
+        // A second tap while the first still looks: one screen, not two.
+        if (sLooking) return;
+        sLooking = true;
         Context app = context.getApplicationContext();
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Thread thread = new Thread(() -> {
@@ -97,6 +100,7 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
             }
             InstallJob found = job;
             main.post(() -> {
+                sLooking = false;
                 if (found != null) run(context, found);
                 else if (nothing != null) nothing.run();
             });
@@ -104,6 +108,9 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         thread.setDaemon(true);
         thread.start();
     }
+
+    /** Install what's missing is looking: main thread. */
+    private static boolean sLooking;
 
     private InstallRun mRun;
     @Nullable private InstallUi.Meters mMeters;

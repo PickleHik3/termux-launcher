@@ -548,7 +548,6 @@
     <string name="install_next">Next: %1$s</string>
     <string name="install_nothing">Nothing is installing.</string>
     <string name="install_channel">Installs</string>
-    <string name="install_notice_running">Installing %1$s</string>
     <string name="install_notice_done">%1$s: done</string>
     <string name="install_notice_failed">%1$s: stopped. Tap to see why.</string>
     <string name="install_clipboard_label">Install log</string>
