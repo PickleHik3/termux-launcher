@@ -3386,7 +3386,7 @@
     <!-- Required credit for Open-Meteo forecast data (CC BY 4.0). Not translated: it is the
          attribution wording Open-Meteo asks for. -->
     <string name="weather_attribution" translatable="false">Weather data by Open-Meteo.com</string>
-    <!-- The same credit where room is short: the end of the Weather widget's place line. -->
+    <!-- The same credit where room is short: the Weather widget's top right. -->
     <string name="weather_credit_short" translatable="false">Open-Meteo</string>
     <!-- Required credit for the place search: Open-Meteo's geocoding answers GeoNames' data (both CC BY 4.0). -->
     <string name="weather_place_credit" translatable="false">Places from Open-Meteo.com, based on GeoNames</string>
