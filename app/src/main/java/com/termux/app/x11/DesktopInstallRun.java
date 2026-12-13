@@ -105,7 +105,8 @@ public final class DesktopInstallRun {
                 command = runKind == RunKind.REMOVE
                     ? DesktopRemoveScript.body(desktop, removalPlan(desktop), alsoSettings)
                     : DesktopInstallScript.body(desktop, com.termux.app.wayland.LinuxDisplayScale.current(app));
-            } catch (RuntimeException e) {
+            } catch (Throwable e) {
+                // Any failure still ends in a job, so the in-flight flag clears.
                 Logger.logStackTraceWithMessage(LOG_TAG, "The desktop's script could not be worked out", e);
                 command = "echo 'error: the steps could not be worked out'; exit 1";
             }

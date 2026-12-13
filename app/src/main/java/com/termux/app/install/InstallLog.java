@@ -271,7 +271,11 @@ public final class InstallLog {
         public int done() {
             if (!pacmanBatch && !scriptStep) {
                 if (step == Step.DOWNLOADING) return Math.min(downloaded, total);
-                if (step == Step.UNPACKING) return Math.min(unpacked, total);
+                // apt sets some up between unpacks: the unpacks count until all are in, so the
+                // number never runs backwards.
+                if (unpacked < total && (step == Step.UNPACKING || step == Step.SETTING_UP)) {
+                    return Math.min(Math.max(unpacked, done), total);
+                }
             }
             return Math.min(done, total);
         }

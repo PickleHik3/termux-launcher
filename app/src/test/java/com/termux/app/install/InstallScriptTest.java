@@ -19,23 +19,34 @@ public class InstallScriptTest {
         "pkg install -y x11-repo && pkg install -y xwayland openbox && pkg update && pkg upgrade -y && pkg list-installed";
 
     private String run(boolean pacman) throws Exception {
-        File bin = tmp.newFolder("bin");
-        File prefix = tmp.newFolder("prefix");
-        File log = new File(tmp.getRoot(), "calls");
+        return run(pacman, 0);
+    }
+
+    /** As above, with the stand-in dpkg exiting {@code dpkgExit}. */
+    private String run(boolean pacman, int dpkgExit) throws Exception {
+        File root = tmp.newFolder();
+        File bin = new File(root, "bin");
+        File prefix = new File(root, "prefix");
+        bin.mkdirs();
+        prefix.mkdirs();
+        File log = new File(root, "calls");
         String record = "#!/bin/sh\necho \"${0##*/} $*\" >> '" + log + "'\n";
-        String[] tools = pacman ? new String[] {"pkg", "pacman"} : new String[] {"pkg", "dpkg"};
+        // sleep stands in too: the dpkg wait needs it, and the test need not wait.
+        String[] tools = pacman ? new String[] {"pkg", "pacman", "sleep"} : new String[] {"pkg", "dpkg", "sleep"};
         for (String tool : tools) {
             File f = new File(bin, tool);
-            Files.write(f.toPath(), record.getBytes(StandardCharsets.UTF_8));
+            String body = tool.equals("sleep") ? "#!/bin/sh\n"
+                : tool.equals("dpkg") ? record + "exit " + dpkgExit + "\n" : record;
+            Files.write(f.toPath(), body.getBytes(StandardCharsets.UTF_8));
             f.setExecutable(true);
         }
         if (pacman) {
             new File(prefix, "etc").mkdirs();
             new File(prefix, "etc/pacman.conf").createNewFile();
         }
-        File script = new File(tmp.getRoot(), "run.sh");
+        File script = new File(root, "run.sh");
         String bash = new File("/usr/bin/bash").canExecute() ? "/usr/bin/bash" : "/bin/bash";
-        Files.write(script.toPath(), InstallScript.of(bash, new File(tmp.getRoot(), "pid").getPath(), COMMAND)
+        Files.write(script.toPath(), InstallScript.of(bash, new File(root, "pid").getPath(), COMMAND)
             .getBytes(StandardCharsets.UTF_8));
         ProcessBuilder builder = new ProcessBuilder(bash, script.getPath()).redirectErrorStream(true);
         builder.environment().put("PATH", bin.getPath());
@@ -67,5 +78,14 @@ public class InstallScriptTest {
     @Test public void theScriptRecordsItsPidFirst() {
         String script = InstallScript.of("/bin/bash", "/p/tmp/it's.pid", "true");
         assertEquals("#!/bin/bash\necho $$ > '/p/tmp/it'\\''s.pid'\n", script.substring(0, script.indexOf("export")));
+    }
+
+    @Test public void onlyAHeldLockIsWaitedOnAndThatForAFewTries() throws Exception {
+        String broken = run(false, 1);
+        assertEquals("a package that will not configure is tried once",
+            1, broken.split("dpkg --configure", -1).length - 1);
+        String locked = run(false, 2);
+        assertEquals("a held lock (exit 2) is waited on, ten tries at most",
+            10, locked.split("dpkg --configure", -1).length - 1);
     }
 }

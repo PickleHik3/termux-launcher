@@ -92,11 +92,12 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         Context app = context.getApplicationContext();
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         Thread thread = new Thread(() -> {
-            InstallJob job;
+            InstallJob job = null;
             try {
                 job = com.termux.app.x11.LinuxAppsNeedsProbe.missingJob(app);
-            } catch (RuntimeException e) {
-                job = null;
+            } catch (Throwable e) {
+                // Nothing found is the safe answer; the flag below must clear whatever happened.
+                com.termux.shared.logger.Logger.logWarn("InstallRunFragment", "Could not look for what is missing: " + e);
             }
             InstallJob found = job;
             main.post(() -> {
@@ -235,6 +236,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         mEndCard.addView(mSummary, matchWrap());
         LinearLayout.LayoutParams endLp = matchWrap();
         endLp.topMargin = dp(context, 8);
+        // The card's right padding is the scrollbar's; the end card keeps the left's distance.
+        endLp.rightMargin = dp(context, 8);
         logCard.addView(mEndCard, endLp);
         mLogCard = logCard;
         LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);

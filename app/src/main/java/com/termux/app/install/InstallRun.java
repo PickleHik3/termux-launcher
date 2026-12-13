@@ -283,7 +283,7 @@ public final class InstallRun {
     /** Stops the running job and drops the line behind it. */
     @MainThread
     public void stop() {
-        if (state != State.RUNNING) return;
+        if (state != State.RUNNING || stopRequested) return;
         queue.clear();
         stopRequested = true;
         signalStop();

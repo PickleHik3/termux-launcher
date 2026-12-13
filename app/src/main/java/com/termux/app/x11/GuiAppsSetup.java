@@ -701,6 +701,11 @@ public final class GuiAppsSetup {
             + " || useradd -m -s \"$(command -v bash || command -v sh)\" \"$LUSER\"\n");
         out.append(unattended ? "printf '%s:%s\\n' \"$LUSER\" \"$PASS\" | chpasswd\n"
             : "passwd \"$LUSER\"\n");
+        // A run stopped while the container's dpkg worked leaves it half-done, and apt refuses
+        // every later run until it is finished: Try again finishes it first.
+        if (distro.packageManager == PackageManager.APT) {
+            out.append("dpkg --configure -a --force-confdef --force-confold || true\n");
+        }
         out.append(distro.packageManager.refresh()).append('\n');
         List<String> packages = new ArrayList<>();
         packages.addAll(Arrays.asList(distro.fontPackages.split(" ")));

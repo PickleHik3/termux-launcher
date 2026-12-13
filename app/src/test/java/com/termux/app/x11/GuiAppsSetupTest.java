@@ -94,6 +94,15 @@ public class GuiAppsSetupTest {
         }
     }
 
+    @Test public void anAptContainerFinishesAHalfDoneDpkgBeforeItsUpdate() {
+        String repair = "dpkg --configure -a --force-confdef --force-confold || true\n";
+        for (Distro distro : new Distro[] {Distro.DEBIAN, Distro.UBUNTU}) {
+            String inside = GuiAppsSetup.insideScript(distro, NONE, true);
+            assertTrue(distro.name(), inside.contains(repair + "apt-get update\n"));
+        }
+        assertFalse("pacman has no dpkg", GuiAppsSetup.insideScript(Distro.ARCH, NONE, true).contains("dpkg"));
+    }
+
     @Test public void aDistroGetsAlsasPulseaudioPluginAndAnAsoundConfOnlyWhereNoneIsTheUsers() {
         assertEquals("libasound2-plugins", Distro.DEBIAN.alsaPackages);
         assertEquals("libasound2-plugins", Distro.UBUNTU.alsaPackages);
