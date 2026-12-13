@@ -1963,6 +1963,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 groundReady = !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
                     margin, reach);
                 mGroundBitmap = null;
+                // This glass stands on the scene's frame: it asks for its own radius every frame.
+                LiveSceneFrame.noteBlurRadius(Math.round(picture.radiusPx()
+                    / surface.getResources().getDisplayMetrics().density));
             } else {
                 android.graphics.Bitmap frame = mGroundSource == null ? null
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
@@ -2076,7 +2079,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
                 // Recorded again only for a new frame or a region it does not hold.
                 Trace.beginSection("Glass.layers.ground");
-                picture.groundScene(scene.bitmap, scene.generation, mGroundRect, mSceneRegion);
+                picture.groundScene(scene.bitmap, scene.generation, scene.sigmaPx, mGroundRect,
+                    mSceneRegion);
                 Trace.endSection();
             } else {
                 android.graphics.Bitmap frame = mGroundBitmap;

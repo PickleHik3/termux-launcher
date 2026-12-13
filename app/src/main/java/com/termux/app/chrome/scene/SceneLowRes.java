@@ -19,6 +19,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.termux.app.chrome.LivePicture;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.terminal.FrameProbe;
 
@@ -129,6 +130,7 @@ final class SceneLowRes {
         Trace.beginSection("Scene.glass.render");
         try {
             float sigma = sigmaPx(LiveSceneFrame.blurRadiusDp(), density, mDivisor);
+            mSigmaScreenPx = sigma * mDivisor;
             gl.blurSceneHorizontally(mWidth, mHeight, sigma);
             if (!mEgl.makeCurrent(mSurface)) return;
             gl.blurLowVertically(mWidth, mHeight, sigma);
@@ -139,12 +141,19 @@ final class SceneLowRes {
         }
     }
 
-    /** The blur's sigma in pixels of this pass for a glass radius of {@code dp} (0: the Look's default). */
+    /**
+     * The blur's sigma in pixels of this pass for a glass radius of {@code dp} (0: the Look's
+     * default): as much as the stored frame blurs at that radius ({@link LivePicture#storedSigmaPx}),
+     * so a Look reads the same over a moving wallpaper as over a photo.
+     */
     static float sigmaPx(int dp, float density, int divisor) {
         // Glass has not asked for a radius yet: blur at the Look's default, never hand it raw texels.
         if (dp <= 0) dp = FALLBACK_BLUR_DP;
-        return dp * density / divisor / 2f;
+        return LivePicture.storedSigmaPx(dp * density) / divisor;
     }
+
+    /** The sigma, in screen pixels, of the frames rendered last ({@link LiveSceneFrame.Frame#sigmaPx}). */
+    private volatile float mSigmaScreenPx;
 
     /**
      * {@code debug.tl.scene_glass_copy}: {@code soft} (default) reads each rendered frame on the
@@ -217,7 +226,7 @@ final class SceneLowRes {
                 BitmapShader softShader = new BitmapShader(soft, Shader.TileMode.CLAMP,
                     Shader.TileMode.CLAMP);
                 softShader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
-                LiveSceneFrame.publish(soft, softShader);
+                LiveSceneFrame.publish(soft, softShader, mSigmaScreenPx);
                 GLASS.tick();
                 return;
             }
@@ -225,7 +234,7 @@ final class SceneLowRes {
                 Shader.TileMode.CLAMP);
             shader.setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             mLedger.publish(image, SystemClock.uptimeMillis());
-            LiveSceneFrame.publish(bitmap, shader);
+            LiveSceneFrame.publish(bitmap, shader, mSigmaScreenPx);
             GLASS.tick();
         } finally {
             Trace.endSection();
@@ -282,7 +291,7 @@ final class SceneLowRes {
         }
         image.close();
         mPool.published(slot);
-        LiveSceneFrame.publish(mPoolBitmaps[slot], mPoolShaders[slot]);
+        LiveSceneFrame.publish(mPoolBitmaps[slot], mPoolShaders[slot], mSigmaScreenPx);
         GLASS.tick();
         return true;
     }

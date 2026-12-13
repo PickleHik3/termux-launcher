@@ -92,6 +92,8 @@ public final class LivePicture implements GlassPicture {
     @Nullable private RenderNode mGround;
     /** Over a live scene: the scene's frame over {@link #mSceneRegion}, blurred as the blur node is. */
     @Nullable private RenderNode mSceneGround;
+    /** The blur the scene frame under {@link #mSceneGround} carries ({@link com.termux.app.chrome.scene.LiveSceneFrame.Frame#sigmaPx}). */
+    private float mSceneSigmaPx;
     /** Draws the page node at full scale, aimed by its animation matrix. */
     @Nullable private RenderNode mPagesAt;
     /** The holders draw {@link #mShown}. */
@@ -385,7 +387,7 @@ public final class LivePicture implements GlassPicture {
         if (mBlur == null) return;
         RenderEffect effect = layerEffect();
         mBlur.setRenderEffect(effect);
-        if (mSceneGround != null) mSceneGround.setRenderEffect(effect);
+        if (mSceneGround != null) mSceneGround.setRenderEffect(sceneEffect());
         // A change of radius, tint or frost reaches the frozen pages layer at once.
         if (mPage != null) mPage.setRenderEffect(effect);
     }
@@ -394,7 +396,19 @@ public final class LivePicture implements GlassPicture {
     @RequiresApi(Build.VERSION_CODES.S)
     @Nullable
     private RenderEffect layerEffect() {
-        float r = renderEffectRadius(mRadiusPx) / SCALE;
+        return effectAt(renderEffectRadius(mRadiusPx) / SCALE);
+    }
+
+    /** The scene ground's effect: {@link #layerEffect}'s, blurring only what the frame lacks. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    @Nullable
+    private RenderEffect sceneEffect() {
+        return effectAt(sceneTopUpRadius(mRadiusPx, mSceneSigmaPx));
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    @Nullable
+    private RenderEffect effectAt(float r) {
         RenderEffect effect = r > 0f
             ? RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP) : null;
         // The stored frame's colours (the wall's dim out), then the frost.
@@ -419,9 +433,33 @@ public final class LivePicture implements GlassPicture {
      */
     static float renderEffectRadius(float storedRadiusPx) {
         if (storedRadiusPx <= 0f) return 0f;
+        return Math.max(0f, (storedSigmaPx(storedRadiusPx) - SKIA_SIGMA_BASE * SCALE) / SKIA_SIGMA_SLOPE);
+    }
+
+    /**
+     * The Gaussian sigma, in screen pixels, the stored frame blurs with at {@code storedRadiusPx}:
+     * RenderScript's 0.4 r + 0.6 at its downsample factor f, so 0.4 r + 0.6 f full-scale. The one
+     * measure of a Look's blur the scene's frame is calibrated against too. Pure.
+     */
+    public static float storedSigmaPx(float storedRadiusPx) {
+        if (storedRadiusPx <= 0f) return 0f;
         float f = Math.max(1f, (float) Math.ceil(storedRadiusPx / STORED_SCRIPT_CAP_PX));
-        float sigma = STORED_SIGMA_SLOPE * storedRadiusPx + STORED_SIGMA_BASE * f;
-        return Math.max(0f, (sigma - SKIA_SIGMA_BASE * SCALE) / SKIA_SIGMA_SLOPE);
+        return STORED_SIGMA_SLOPE * storedRadiusPx + STORED_SIGMA_BASE * f;
+    }
+
+    /**
+     * The blur radius on the quarter-scale scene ground that brings a frame already blurred at
+     * {@code frameSigmaPx} (screen pixels) to the glass's own blur at {@code storedRadiusPx}:
+     * Gaussians add as variances, so only sqrt(own^2 - frame^2) is left; none when the frame
+     * already holds as much. Blurring the frame by the whole radius again made a Look over a moving
+     * wallpaper twice as soft as over a photo. Pure.
+     */
+    static float sceneTopUpRadius(float storedRadiusPx, float frameSigmaPx) {
+        float own = storedSigmaPx(storedRadiusPx);
+        float left = own * own - frameSigmaPx * frameSigmaPx;
+        if (own <= 0f || left <= 0f) return 0f;
+        float sigma = (float) Math.sqrt(left);
+        return Math.max(0f, (sigma / SCALE - SKIA_SIGMA_BASE) / SKIA_SIGMA_SLOPE);
     }
 
     /**
@@ -880,9 +918,14 @@ public final class LivePicture implements GlassPicture {
      * keeps the look. Recorded again for a new frame or a region it does not hold.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundScene(@NonNull Bitmap frame, int generation, @NonNull Rect sceneInRoot,
-                     @NonNull Rect region) {
+    void groundScene(@NonNull Bitmap frame, int generation, float frameSigmaPx,
+                     @NonNull Rect sceneInRoot, @NonNull Rect region) {
         RenderNode ground = groundNode();
+        if (mSceneGround != null && frameSigmaPx != mSceneSigmaPx) {
+            mSceneSigmaPx = frameSigmaPx;
+            mSceneGround.setRenderEffect(sceneEffect());
+        }
+        mSceneSigmaPx = frameSigmaPx;
         if (frame == mGroundFrame && generation == mGroundGen && sceneInRoot.equals(mGroundRect)
             && mSceneRegion.contains(region) && ground.hasDisplayList()) return;
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
@@ -891,7 +934,7 @@ public final class LivePicture implements GlassPicture {
         mGroundRect.set(sceneInRoot);
         if (mSceneGround == null) {
             mSceneGround = new RenderNode("LiveBackdrop.sceneGround");
-            mSceneGround.setRenderEffect(layerEffect());
+            mSceneGround.setRenderEffect(sceneEffect());
         }
         int w = quarter(mSceneRegion.width());
         int h = quarter(mSceneRegion.height());
