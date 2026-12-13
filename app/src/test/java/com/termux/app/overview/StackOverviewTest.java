@@ -669,6 +669,19 @@ public class StackOverviewTest {
         assertTrue(described("Add the Display").isEmpty());
     }
 
+    @Test public void theDisplayGlyphLetGoInTheGapBelowARowLandsAfterIt() {
+        useDisplayEdit();
+        mController.open();
+        idle();
+        View row = (View) side("Workspace 1").getParent();
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        carryGlyph(described("Add the Display").get(0), at[0] + row.getWidth() / 2f,
+            at[1] + row.getHeight() + 2f);
+
+        assertEquals("the gap is the nearer row's: after Workspace 1", 2, mStack.displayPlaceNumber());
+    }
+
     @Test public void theAiGlyphTakesOnlyOnHomesRow() {
         mController.open();
         idle();

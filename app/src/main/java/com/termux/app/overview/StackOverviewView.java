@@ -1277,6 +1277,8 @@ final class StackOverviewView extends FrameLayout {
             if (PlaceGlyphs.takes(kind, at.isHome())) row = r;
             break;
         }
+        // The gap between two rows is the nearer row's: a drop there was a dead zone.
+        if (row < 0 && model != null && (inRows || inPinned)) row = nearestRow(kind, model, rawY);
         int number = 0;
         boolean after = false;
         boolean across = false;
@@ -1321,6 +1323,26 @@ final class StackOverviewView extends FrameLayout {
         line.setTranslationX(tx - hereX);
         line.setTranslationY(ty - hereY);
         if (line.getVisibility() != VISIBLE) line.setVisibility(VISIBLE);
+    }
+
+    /**
+     * The row that takes {@code kind} whose block stands within one row gap of {@code rawY} above
+     * or below, the nearest first; -1 for none.
+     */
+    private int nearestRow(@NonNull PlaceGlyphs.Kind kind, @NonNull StackOverviewModel model, float rawY) {
+        int best = -1;
+        float bestDistance = res(R.dimen.overview_row_gap);
+        for (int r = 0; r < mRows.size(); r++) {
+            View block = mRows.get(r).block;
+            if (!block.isShown() || !PlaceGlyphs.takes(kind, model.rows().get(r).isHome())) continue;
+            block.getLocationOnScreen(mAt);
+            float distance = rawY < mAt[1] ? mAt[1] - rawY : Math.max(0f, rawY - (mAt[1] + block.getHeight()));
+            if (distance <= bestDistance) {
+                best = r;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 
     /** Lights (or puts out) row {@code row} with the accent, as a move's landing row is lit. */
