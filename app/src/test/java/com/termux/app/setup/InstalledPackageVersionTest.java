@@ -25,4 +25,17 @@ public class InstalledPackageVersionTest {
         assertEquals("26.3.1", InstalledPackageVersion.upstream("1:26.3.1-2"));
         assertEquals("17.0", InstalledPackageVersion.upstream("17.0"));
     }
+
+    @Test public void firstLineReadsTheVersionFileAndToleratesAMissingOne() throws java.io.IOException {
+        java.io.File file = java.io.File.createTempFile("version", ".txt");
+        try {
+            java.nio.file.Files.write(file.toPath(), "17.0-5 \nbuilt by tlstore\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            org.junit.Assert.assertEquals("17.0-5", InstalledPackageVersion.firstLine(file));
+            java.nio.file.Files.write(file.toPath(), "17.0-5".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            org.junit.Assert.assertEquals("a file without a newline", "17.0-5", InstalledPackageVersion.firstLine(file));
+        } finally {
+            file.delete();
+        }
+        org.junit.Assert.assertNull(InstalledPackageVersion.firstLine(file));
+    }
 }

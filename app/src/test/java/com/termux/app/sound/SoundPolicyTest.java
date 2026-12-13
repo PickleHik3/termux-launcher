@@ -193,6 +193,20 @@ public class SoundPolicyTest {
     // ---- tlstore's fixed AAudio sink ------------------------------------------------------------
 
     /** Termux's module deadlocks after a pause; tlstore's is tried first, then Termux's, then OpenSL ES. */
+    @Test public void everyStartTakesTheFixedModuleOnceItIsUsableRestartsToo() {
+        // Installed while the launcher runs: the next start, a restart of a broken server included.
+        assertEquals(SoundFiles.Sink.FIXED_AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, false, true));
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, false, false));
+        // Removed again: Termux's.
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.FIXED_AAUDIO, false, false));
+    }
+
+    @Test public void aRefusedFixedModuleAndOpenSlesStay() {
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, true, true));
+        assertEquals(SoundFiles.Sink.SLES, SoundFiles.Sink.forStart(SoundFiles.Sink.SLES, false, true));
+        assertEquals(SoundFiles.Sink.SLES, SoundFiles.Sink.forStart(SoundFiles.Sink.SLES, true, false));
+    }
+
     @Test public void theFixedModuleIsTriedFirstThenTermuxsThenOpenSles() {
         assertSame(SoundFiles.Sink.FIXED_AAUDIO, SoundFiles.Sink.first(true));
         assertSame(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.first(false));

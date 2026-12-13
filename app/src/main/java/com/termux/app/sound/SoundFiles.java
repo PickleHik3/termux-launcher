@@ -52,6 +52,18 @@ final class SoundFiles {
         static Sink first(boolean fixedUsable) {
             return fixedUsable ? FIXED_AAUDIO : AAUDIO;
         }
+
+        /**
+         * The sink a server start loads, after {@code current}: OpenSL ES stays once AAudio would
+         * not open; Termux's module once the fixed one failed ({@code fixedRefused}); otherwise the
+         * fixed module whenever it is usable now, so one installed while the launcher runs is used
+         * from the next start, a restart included.
+         */
+        @NonNull
+        static Sink forStart(@NonNull Sink current, boolean fixedRefused, boolean fixedUsable) {
+            if (current == SLES) return SLES;
+            return first(!fixedRefused && fixedUsable);
+        }
     }
 
     /**

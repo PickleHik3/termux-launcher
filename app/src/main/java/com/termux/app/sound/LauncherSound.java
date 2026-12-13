@@ -541,6 +541,9 @@ public final class LauncherSound {
                     android.system.Os.chmod(runtime.getPath(), 0700);
                 } catch (Exception ignored) {
                 }
+                // Decided every start, restarts too. The startup file names the same module for
+                // the fixed sink and Termux's, so only the search path changes.
+                sink = SoundFiles.Sink.forStart(sink, fixedRefused, SoundOverlay.check());
                 argv = SoundFiles.serverArgv(SoundPaths.PULSEAUDIO, SoundPaths.STARTUP_FILE, sink);
                 env = SoundFiles.processEnvironment(termux, preload, true);
             } else if (process == bus) {
@@ -575,7 +578,7 @@ public final class LauncherSound {
                 for (String line : output) {
                     if (!SoundFiles.reportsSinkFailure(line, failed)) continue;
                     if (failed == SoundFiles.Sink.FIXED_AAUDIO) {
-                        Logger.logInfo(LOG_TAG, "The fixed AAudio module would not load; using Termux's");
+                        Logger.logInfo(LOG_TAG, "The AAudio sink would not load with the fixed module; trying Termux's");
                         fixedRefused = true;
                     } else {
                         Logger.logInfo(LOG_TAG, "AAudio would not open; using OpenSL ES");
@@ -598,6 +601,12 @@ public final class LauncherSound {
         @Override
         public void onGaveUp(@NonNull SupervisedProcess process) {
             if (process != server) return;
+            if (sink == SoundFiles.Sink.FIXED_AAUDIO) {
+                // A fixed module that kept the server from staying up: the next need uses Termux's.
+                Logger.logInfo(LOG_TAG, "The server kept stopping with the fixed AAudio module; using Termux's");
+                fixedRefused = true;
+                sink = SoundFiles.Sink.AAUDIO;
+            }
             worker.execute(() -> {
                 stopPieces();
                 // Clients pointed at a server that is not there would stay silent; without the
@@ -615,9 +624,6 @@ public final class LauncherSound {
     /** Must hold {@link #files}. */
     private void writeServerFiles() throws IOException {
         ensureCookie();
-        // Looked at every start, so an item installed while the launcher runs is used from the
-        // next one; never again after it would not load, nor once AAudio itself would not open.
-        if (!fixedRefused && sink != SoundFiles.Sink.SLES) sink = SoundFiles.Sink.first(SoundOverlay.check());
         writeStartupFile();
         File dropIn = new File(SoundPaths.TERMUX_DROP_IN);
         String wanted = SoundFiles.termuxDropIn(SoundPaths.PULSE_SERVER, SoundPaths.COOKIE);
