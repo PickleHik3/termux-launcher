@@ -9681,20 +9681,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Whether the Docked Dock stands on the docked keyboard's top {@code left} corner (else its
-     * right): the row across the keyboard, or a rail at that end. The Dock is square there, so
-     * the keyboard's corner is too. The shape model does not hold the Dock, so it cannot say this.
+     * right): the row across the keyboard, or a rail whose outer edge meets that end of it, as
+     * laid out. The Dock is square there, so the keyboard's corner is too. The shape model does
+     * not hold the Dock, so it cannot say this itself.
      */
     private boolean dockSquaresKeyboardTop(boolean left) {
         if (mControlBar == null) return false;
         View bar = mControlBar.view();
-        boolean railLeft = mPreferences != null
-            && com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
-                mPreferences.getTrmxBarRailSide())
-                == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT;
-        return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(left, isDockedForm(),
-            mControlBar.form().isRail(), railLeft, isKeyboardFloating(),
-            bar != null && bar.getVisibility() == View.VISIBLE);
+        boolean rail = mControlBar.form().isRail();
+        boolean meets = false;
+        View keys = rail && bar != null ? findViewById(R.id.inapp_keyboard_view_host) : null;
+        if (keys != null && keys.getWidth() > 0 && bar.getWidth() > 0) {
+            bar.getLocationInWindow(mRailEndProbe);
+            int barLeft = mRailEndProbe[0];
+            keys.getLocationInWindow(mRailEndProbe);
+            int keysLeft = mRailEndProbe[0];
+            meets = left ? Math.abs(barLeft - keysLeft) <= 1
+                : Math.abs(barLeft + bar.getWidth() - keysLeft - keys.getWidth()) <= 1;
+        }
+        return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
+            isKeyboardFloating(), bar != null && bar.getVisibility() == View.VISIBLE, meets);
     }
+
+    /** {@link #dockSquaresKeyboardTop}'s window positions, reused: it runs after each layout. */
+    private final int[] mRailEndProbe = new int[2];
 
     /** What the keyboard host wears over its own material while the drawer is open. */
     private final com.termux.app.chrome.KeyboardSheetSkin mKeyboardSheet =

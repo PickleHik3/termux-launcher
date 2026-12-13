@@ -13,18 +13,17 @@ public class DockedSheetTest {
 
     /**
      * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
-     * rail only the one at its own end; nothing under Floating, a floating keyboard or a hidden bar.
+     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
+     * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
      */
     @Test
     public void theBarSquaresTheKeyboardsTopWhereItStandsOnIt() {
-        assertTrue(DockedSheet.barSquaresKeyboardTop(true, true, false, false, false, true));
-        assertTrue(DockedSheet.barSquaresKeyboardTop(false, true, false, false, false, true));
-        assertTrue("a right rail, right", DockedSheet.barSquaresKeyboardTop(false, true, true, false, false, true));
-        assertFalse("a right rail, left", DockedSheet.barSquaresKeyboardTop(true, true, true, false, false, true));
-        assertTrue("a left rail, left", DockedSheet.barSquaresKeyboardTop(true, true, true, true, false, true));
-        assertFalse("Floating", DockedSheet.barSquaresKeyboardTop(true, false, false, false, false, true));
-        assertFalse("a floating keyboard", DockedSheet.barSquaresKeyboardTop(true, true, false, false, true, true));
-        assertFalse("the bar hidden", DockedSheet.barSquaresKeyboardTop(true, true, false, false, false, false));
+        assertTrue("the row", DockedSheet.barSquaresKeyboardTop(true, false, false, true, false));
+        assertTrue("a rail at this end", DockedSheet.barSquaresKeyboardTop(true, true, false, true, true));
+        assertFalse("a rail off this end", DockedSheet.barSquaresKeyboardTop(true, true, false, true, false));
+        assertFalse("Floating", DockedSheet.barSquaresKeyboardTop(false, false, false, true, true));
+        assertFalse("a floating keyboard", DockedSheet.barSquaresKeyboardTop(true, false, true, true, true));
+        assertFalse("the bar hidden", DockedSheet.barSquaresKeyboardTop(true, false, false, false, true));
     }
 
     @Test
