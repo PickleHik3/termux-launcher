@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * surface; {@link #release} frees all three.
  *
  * <p>A video is pulled ({@link #selfPaced}): the layer asks {@link #frameDue} on its own frame and
- * {@link #update} sends the frame that is due to the texture and takes it in, so the layer draws
+ * {@link #update} takes in the frame the decoder sent ahead when it is due, so the layer draws
  * exactly the frames the file holds, each on its vsync. A GIF, and a video on the platform's
  * player ({@code debug.tl.video_player} = {@code mediaplayer}, kept to measure against, and the
  * way out when no decoder can be made directly), push their frames: {@link #update} takes in
@@ -341,7 +341,7 @@ final class VideoChannel implements SceneChannel {
     /** Pulled video: whether {@link #update} on the layer's frame at {@code frameTimeNanos} would show a new frame. */
     boolean frameDue(long frameTimeNanos) {
         VideoDecoder d = mDecoder;
-        return d != null && (mLatchTries > 0 || d.frameDue(frameTimeNanos));
+        return d != null && d.frameDue(frameTimeNanos);
     }
 
     /**
@@ -351,7 +351,7 @@ final class VideoChannel implements SceneChannel {
      */
     long nextFrameDelayMs(long nowNs) {
         VideoDecoder d = mDecoder;
-        if (d == null || mLatchTries > 0) return 0L;
+        if (d == null) return 0L;
         long due = d.nextDueNs(nowNs);
         if (due != Long.MAX_VALUE) {
             mEmptySinceNs = 0L;
@@ -375,25 +375,29 @@ final class VideoChannel implements SceneChannel {
     }
 
     /**
-     * Pulled video: sends the frame due to the texture and takes it in. Sending is done when the
-     * call returns on the decoders we know, so the frame is taken in at once; where it is not, the
-     * texture's time stamp has not moved and the next few frames of the layer look again.
+     * Pulled video: takes in the frame the decoder sent ahead, on the layer's frame it is due.
+     * A frame still on its way is looked for again on the next few frames, then given up.
      */
     private boolean updatePulled(@NonNull VideoDecoder d, @NonNull SurfaceTexture st, long frameTimeNanos) {
-        boolean sent = d.render(frameTimeNanos) != 0L;
-        if (!sent && mLatchTries == 0) return false;
-        setFrameSize(d.width(), d.height());
         try {
+            // A frame of a decoder since replaced: out of the way of the new one's.
+            if (d.takeStale()) st.updateTexImage();
+            if (!d.frameDue(frameTimeNanos)) return false;
+            setFrameSize(d.width(), d.height());
             long before = st.getTimestamp();
             st.updateTexImage();
             if (st.getTimestamp() == before) {
-                mLatchTries = sent ? LATCH_TRIES : mLatchTries - 1;
+                if (++mLatchTries >= LATCH_TRIES) {
+                    mLatchTries = 0;
+                    d.skipped();
+                }
                 return false;
             }
             mLatchTries = 0;
             // A frame shown: the decoder is keeping up, however empty its queue is behind it.
             mEmptySinceNs = 0L;
             st.getTransformMatrix(mTransform);
+            d.shown(frameTimeNanos);
         } catch (RuntimeException e) {
             Log.w(TAG, "could not take in a video frame", e);
             mLatchTries = 0;

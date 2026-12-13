@@ -23,9 +23,10 @@ import java.nio.ByteBuffer;
  * the phone's sound output running for it (pong: about a third of a core, and the sound
  * hardware awake, for as long as the wallpaper showed).
  *
- * <p>The layer pulls frames: the decoder runs a few frames ahead and holds them, and
- * {@link #render} sends the one that is due ({@link VideoPacer}) to the surface on the layer's
- * own frame, so every frame decoded is a frame shown and each lands on the vsync it belongs to.
+ * <p>The layer pulls frames: the decoder runs a few frames ahead and holds them, with the next
+ * one already sent on to the surface's queue ({@link #send}); the layer takes that one in on its
+ * own frame when it is due ({@link VideoPacer}, {@link #frameDue}, {@link #shown}), so every
+ * frame decoded is a frame shown and each lands on the vsync it belongs to.
  * While nothing is taken the decoder stands still at no cost. The end of the file is never told
  * to the decoder: the first sample follows the last, so a loop has no gap.</p>
  *
@@ -37,8 +38,8 @@ import java.nio.ByteBuffer;
 final class VideoDecoder {
 
     private static final String TAG = "VideoDecoder";
-    /** Decoded frames held ahead of the one on screen; the decoder is fed no further while this many wait. */
-    static final int AHEAD = 3;
+    /** Decoded frames held ahead, beside the one sent on to the texture; the decoder is fed no further while this many wait. */
+    static final int AHEAD = 2;
     /** Room for the frames a decoder may still hand over after feeding stopped. */
     private static final int RING = 32;
     /** A second failure this soon after a restart ends playback. */
@@ -61,6 +62,11 @@ final class VideoDecoder {
     /** Input buffers the decoder offered while it was not to be fed. */
     private final int[] mFreeInput = new int[RING];
     private int mFreeCount;
+
+    /** A frame sent on to the texture's queue that the channel has not taken in yet, and its time. */
+    private boolean mSent;
+    private long mSentPts;
+    private boolean mStale;
 
     private int mWidth, mHeight;
     private boolean mPlaying;
@@ -179,6 +185,7 @@ final class VideoDecoder {
             mReadyIndex[at] = index;
             mReadyPts[at] = info.presentationTimeUs;
             mReadyCount++;
+            send(System.nanoTime());
         }
 
         @Override
@@ -259,59 +266,83 @@ final class VideoDecoder {
     }
 
     /**
-     * When the next frame to show is due, on the monotonic clock; {@link Long#MAX_VALUE} while the
-     * decoder has none ready.
+     * Sends the oldest decoded frame on to the texture's queue, ahead of its time, when none is
+     * waiting there: the layer then only has to take it in on the frame it is due, with no wait
+     * on the decoder inside its draw. A frame the layer was too late for (a newer one is due as
+     * well) is dropped unseen.
      */
-    long nextDueNs(long nowNs) {
-        if (mReadyCount == 0 || !mPlaying) return Long.MAX_VALUE;
-        return mPacer.dueNs(mReadyPts[mReadyHead], nowNs);
-    }
-
-    /** Whether {@link #render} would send a frame on the layer's frame at {@code frameTimeNs}. */
-    boolean frameDue(long frameTimeNs) {
-        long due = nextDueNs(frameTimeNs);
-        return due != Long.MAX_VALUE && VideoPacer.dueBy(due, frameTimeNs);
-    }
-
-    /**
-     * Sends the frame due at {@code frameTimeNs} to the surface, stamped with its due time; frames
-     * older than it that also fell due (the layer drew later than they asked) are dropped. Returns
-     * the stamp, or 0 when nothing was due.
-     */
-    long render(long frameTimeNs) {
+    private void send(long nowNs) {
         MediaCodec codec = mCodec;
-        if (codec == null || !mPlaying) return 0L;
-        long sent = 0L;
-        Trace.beginSection("Scene.video.render");
+        if (codec == null || !mPlaying || mSent) return;
         try {
             while (mReadyCount > 0) {
                 long pts = mReadyPts[mReadyHead];
-                long due = mPacer.dueNs(pts, frameTimeNs);
-                if (!VideoPacer.dueBy(due, frameTimeNs)) break;
                 int index = mReadyIndex[mReadyHead];
                 mReadyHead = (mReadyHead + 1) % RING;
                 mReadyCount--;
-                boolean newerAlsoDue = mReadyCount > 0
-                    && VideoPacer.dueBy(mPacer.dueNs(mReadyPts[mReadyHead], frameTimeNs), frameTimeNs);
+                boolean newerAlsoDue = mReadyCount > 0 && VideoPacer.dueBy(mPacer.dueNs(pts, nowNs), nowNs)
+                    && VideoPacer.dueBy(mPacer.dueNs(mReadyPts[mReadyHead], nowNs), nowNs);
                 if (newerAlsoDue) {
                     codec.releaseOutputBuffer(index, false);
                     continue;
                 }
-                // The stamp only has to differ from frame to frame and never be 0.
-                sent = Math.max(1L, due);
-                codec.releaseOutputBuffer(index, sent);
-                mPacer.shown(pts, frameTimeNs);
+                // The stamp only has to differ from frame to frame: the channel sees by it that
+                // the frame arrived.
+                codec.releaseOutputBuffer(index, pts * 1000L + 1L);
+                mSent = true;
+                mSentPts = pts;
                 break;
             }
         } catch (RuntimeException e) {
             Log.w(TAG, "sending a frame failed on " + mFile.getName(), e);
             lost();
-            return 0L;
-        } finally {
-            Trace.endSection();
+            return;
         }
         feed();
-        return sent;
+    }
+
+    /**
+     * When the frame waiting in the texture's queue is due, on the monotonic clock;
+     * {@link Long#MAX_VALUE} while none waits there.
+     */
+    long nextDueNs(long nowNs) {
+        if (!mSent || !mPlaying) return Long.MAX_VALUE;
+        return mPacer.dueNs(mSentPts, nowNs);
+    }
+
+    /** Whether the frame waiting in the texture's queue is to be taken in on the layer's frame at {@code frameTimeNs}. */
+    boolean frameDue(long frameTimeNs) {
+        long due = nextDueNs(frameTimeNs);
+        return due != Long.MAX_VALUE && VideoPacer.dueBy(due, frameTimeNs);
+    }
+
+    /** The channel took the waiting frame in on the layer's frame at {@code frameTimeNs}: the next one goes out. */
+    void shown(long frameTimeNs) {
+        if (!mSent) return;
+        mPacer.shown(mSentPts, frameTimeNs);
+        mSent = false;
+        // After the layer's draw, not inside it: sending waits on the decoder.
+        mHandler.post(mSendNext);
+    }
+
+    /** The waiting frame never arrived in the texture: it is given up and the next one goes out. */
+    void skipped() {
+        mSent = false;
+        mHandler.post(mSendNext);
+    }
+
+    private final Runnable mSendNext = () -> {
+        if (!mReleased) send(System.nanoTime());
+    };
+
+    /**
+     * True once after a decoder was let go with a frame still waiting in the texture's queue: the
+     * channel takes that frame out, so the new decoder's frames are not each shown one late.
+     */
+    boolean takeStale() {
+        boolean stale = mStale;
+        mStale = false;
+        return stale;
     }
 
     /** Shows at most {@code hz} of the file's frames a second; 0 for all of them. */
@@ -348,6 +379,7 @@ final class VideoDecoder {
             restart();
             return;
         }
+        send(System.nanoTime());
         feed();
     }
 
@@ -386,6 +418,8 @@ final class VideoDecoder {
         mCodec = null;
         mReadyCount = 0;
         mFreeCount = 0;
+        if (mSent) mStale = true;
+        mSent = false;
         if (codec != null) {
             try {
                 codec.release();
@@ -402,6 +436,7 @@ final class VideoDecoder {
     void release() {
         mReleased = true;
         mPlaying = false;
+        mHandler.removeCallbacks(mSendNext);
         closeCodec();
     }
 }
