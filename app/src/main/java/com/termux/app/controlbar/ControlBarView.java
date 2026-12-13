@@ -66,7 +66,7 @@ import java.util.Set;
  * touch does; this view only draws and reports.
  */
 @SuppressLint("ViewConstructor")
-public final class ControlBarView extends View {
+public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
@@ -575,6 +575,9 @@ public final class ControlBarView extends View {
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
     /** The screen edge the bar stands flush against (Docked); its corners there are square. */
     @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
+    /** How far the outline runs on below the bounds on the bottom edge ({@link #setFootPx}). */
+    private int mFootPx;
+    private int mFootReachPx;
     /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
     @Nullable private Runnable mEditTap;
 
@@ -961,6 +964,9 @@ public final class ControlBarView extends View {
                 }
                 float drawn = mOutlineRect[3] - mOutlineRect[1];
                 float top = ControlBarMorph.topCornerPx(mCornerPx, drawn);
+                // Docked on the bottom edge, the card runs on under Android's navigation to the
+                // screen's edge wherever nothing else is drawn there (ControlBarPlacement#footPx).
+                if (mFlush == ControlBarPlacement.FlushEdge.BOTTOM) mOutlineRect[3] += mFootPx;
                 if (twoShapes) {
                     // A top row that holds something wears the top bar's capsule, the card its own
                     // corners; the room between them is clear.
@@ -3255,6 +3261,27 @@ public final class ControlBarView extends View {
         mSheet = joins;
         mKeyboardSeam = keyboardSeam;
         invalidate();
+    }
+
+    /**
+     * How far the card runs on below the bar's bottom, px ({@link ControlBarPlacement#footPx}):
+     * only the outline moves, over glass already laid that far ({@link FlushGlass}).
+     */
+    public void setFootPx(int footPx) {
+        int foot = Math.max(0, footPx);
+        if (mFootPx == foot) return;
+        mFootPx = foot;
+        invalidateOutline();
+    }
+
+    /** The most the card runs on below the bar ({@link #setFootPx}), set once per reach. */
+    public void setFootReachPx(int reachPx) {
+        mFootReachPx = Math.max(0, reachPx);
+    }
+
+    /** Live blur records what lies under the foot too: the card's glass is laid that far past. */
+    @Override public int liveReachPx() {
+        return mFootReachPx;
     }
 
     /** The screen edge the bar stands flush against (Docked): its corners there are square. */
