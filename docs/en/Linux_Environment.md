@@ -18,8 +18,8 @@ window, ssh, Termux:Boot):
 
 ### `MESA_VK_WSI_DEBUG=sw`
 
-With `sw`, Mesa's Vulkan drivers (and OpenGL through Zink) wait for the GPU to finish each frame,
-then hand it to the Wayland display through shared memory. Android's GPU drivers cannot tell the
+With `sw`, Mesa's Vulkan drivers wait for the GPU to finish each frame, then hand it to the
+Wayland display through shared memory. Android's GPU drivers cannot tell the
 display when a frame handed over as a GPU buffer is finished. Without `sw` the display may show a
 half-drawn frame, or almost none of a steady animation.
 
@@ -29,9 +29,11 @@ that draws as fast as it can loses its headroom above that rate: a full-screen O
 Zink. Other Vulkan drivers ignore it.
 
 The Turnip in the launcher's Mesa add-on (**mesa-wayland-egl** in the store) tells the Wayland
-display when each frame is finished, so it skips the wait and the copy, and ignores `sw`, under the
-Wayland display. Apps opened from the app drawer use that Turnip; a shell keeps the one from the
-`mesa-vulkan-icd-freedreno` package.
+display when each frame is finished, so under the Wayland display it ignores `sw`: a Vulkan app
+skips the wait and hands its frames over as GPU buffers, and the display shows each one once it is
+finished. Apps opened from the app drawer use that Turnip; a shell keeps the one from the
+`mesa-vulkan-icd-freedreno` package. OpenGL apps through Zink hand their frames over through shared
+memory either way.
 
 Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=` in a file of your
 own (below).
