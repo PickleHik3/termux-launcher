@@ -592,6 +592,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         /** The buffer size asked of the surface for a video (0: the view's), and scratch for the next. */
         private int mFitW, mFitH;
         private final int[] mFit = new int[2];
+        private static final int FIT_SLACK_PX = 4;
 
         Loop() {
             thread = new HandlerThread("SceneThread", Process.THREAD_PRIORITY_DISPLAY);
@@ -766,6 +767,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 int vw = mViewW > 0 ? mViewW : w, vh = mViewH > 0 ? mViewH : h;
                 boolean drew = video != null ? gl.beginDirect(mIn, vw, vh, frameTimeNanos)
                     : gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                if (drew && video != null) video.transform(mIn.texMatrix, vw, vh);
+                // Buffers of another size were just asked for: this frame waits for them (the
+                // surface comes back blank and draws it), so no frame shows at the wrong size.
+                if (fitSurface(drew ? video : null, vw, vh, nowMs)) return;
                 if (drew && glass) {
                     renderLowRes(gl, nowMs, vw, vh);
                     if (!gl.egl.makeCurrent(window)) return;
@@ -773,7 +778,6 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 if (drew && video != null) {
                     // A video goes straight onto its surface: no scene texture filled and stretched.
                     gl.presentDirect(w, h);
-                    fitVideoSurface(video, vw, vh, nowMs);
                 } else if (drew) {
                     gl.blitScene(w, h, false);
                 } else {
@@ -855,21 +859,28 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         }
 
         /**
-         * Asks for surface buffers of the video's own size when it is smaller than the view
-         * ({@link VideoSurfaceFit}); asked once per size, and the surface then comes back resized.
+         * Surface buffers of the video's own size when it is smaller than the view
+         * ({@link VideoSurfaceFit}), the view's size for anything else. True when another size was
+         * asked for just now: the surface comes back resized and blank, and draws then. A size
+         * within {@link #FIT_SLACK_PX} of the one held is kept, so a pan cannot flip it.
          */
-        private void fitVideoSurface(@NonNull VideoChannel video, int vw, int vh, long nowMs) {
+        private boolean fitSurface(@Nullable VideoChannel video, int vw, int vh, long nowMs) {
             int fitW = 0, fitH = 0;
-            if (!"full".equals(VIDEO_SURFACE.get(nowMs))
+            if (video != null && !"full".equals(VIDEO_SURFACE.get(nowMs))
                     && VideoSurfaceFit.size(vw, vh, video.visibleWidth(), video.visibleHeight(), mFit)) {
                 fitW = mFit[0];
                 fitH = mFit[1];
             }
-            if (fitW == mFitW && fitH == mFitH) return;
+            if (fitW == mFitW && fitH == mFitH) return false;
+            if (fitW > 0 && mFitW > 0 && Math.abs(fitW - mFitW) <= FIT_SLACK_PX
+                    && Math.abs(fitH - mFitH) <= FIT_SLACK_PX) {
+                return false;
+            }
             mFitW = fitW;
             mFitH = fitH;
-            Log.i(TAG, "video surface buffers " + (fitW > 0 ? fitW + "x" + fitH : "the view's size"));
+            Log.i(TAG, "surface buffers " + (fitW > 0 ? fitW + "x" + fitH : "the view's size"));
             requestBufferSize(fitW, fitH);
+            return true;
         }
 
         /** {@code w} x {@code h}: the view's size, which the glass frame covers at 1/divisor. */
