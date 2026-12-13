@@ -38885,7 +38885,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.terminal.DepartureCard.Ground wallpaperGlassGround(@NonNull View terminal) {
         // A wallpaper scene on: its live frame is the ground, over the scene layer's screen rect
         // and without the parallax (the scene does not pan), as PaneGlassBackdropView aims it.
-        // A hardware bitmap (debug.tl.scene_glass_copy=hw) cannot be drawn on this software canvas.
+        // The live frame is a hardware bitmap (unless debug.tl.scene_glass_copy=soft), which this
+        // software canvas cannot draw.
         com.termux.app.chrome.scene.LiveSceneFrame.Frame live =
             com.termux.app.chrome.scene.LiveSceneFrame.current();
         android.graphics.Bitmap frame;

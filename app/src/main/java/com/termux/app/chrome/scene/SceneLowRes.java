@@ -5,6 +5,7 @@ import android.graphics.BitmapShader;
 import android.graphics.PixelFormat;
 import android.graphics.Shader;
 import android.hardware.HardwareBuffer;
+import android.hardware.SyncFence;
 import android.media.Image;
 import android.media.ImageReader;
 import android.opengl.EGLSurface;
@@ -23,8 +24,10 @@ import com.termux.app.chrome.LivePicture;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.terminal.FrameProbe;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.time.Duration;
 
 /**
  * The scene at 1/{@code divisor} of the screen per axis, blurred, and published as
@@ -39,7 +42,8 @@ import java.nio.ByteOrder;
  * 8x bilinear upscale in the glass draw softens it further.</p>
  *
  * <p>Image lifetime: each new image is acquired ({@code acquireLatestImage}, older queued ones are
- * dropped), its {@link HardwareBuffer} wrapped by {@link Bitmap#wrapHardwareBuffer} (no pixel
+ * dropped), its GPU work waited for ({@link #FENCE_WAIT_MS}; glass draws the buffer with no fence of
+ * its own), its {@link HardwareBuffer} wrapped by {@link Bitmap#wrapHardwareBuffer} (no pixel
  * copy; the bitmap holds its own reference to the buffer), and the {@link Image} is <i>kept open</i>
  * so the queue cannot hand that buffer back to the producer while glass may still sample it. A
  * {@link SceneImageLedger} closes the oldest only after {@link #MIN_NEWER} newer frames and
@@ -96,7 +100,7 @@ final class SceneLowRes {
         mWidth = Math.max(1, screenWidth / divisor);
         mHeight = Math.max(1, screenHeight / divisor);
         ImageReader reader = null;
-        if ("soft".equals(COPY.get(SystemClock.uptimeMillis()))) {
+        if (cpuReader(COPY.get(SystemClock.uptimeMillis()))) {
             try {
                 // The listener fires once the producer's fence has signalled, so a delivered
                 // image is rendered and can be read on the CPU without waiting for the GPU.
@@ -156,17 +160,39 @@ final class SceneLowRes {
     private volatile float mSigmaScreenPx;
 
     /**
-     * {@code debug.tl.scene_glass_copy}: {@code soft} (default) reads each rendered frame on the
-     * CPU (the reader's buffers are CPU readable, so no GPU wait) into one of {@link #POOL}
-     * reused software bitmaps; {@code copy} wraps the hardware buffer and {@code Bitmap.copy}s it
-     * (a blocking GPU readback, a new bitmap per frame); {@code hw} hands glass the hardware
-     * buffer itself. The reader's usage is chosen from the value when the pass is created.
-     * A hardware bitmap on the window's glass kept the UI thread waiting for the whole render on
-     * every frame (latency study, "Glass reading the scene"); the still frame, a software bitmap,
-     * does not.
+     * {@code debug.tl.scene_glass_copy}: {@code hw} (default) hands glass the hardware buffer
+     * itself, once its GPU work is done; {@code soft} reads each rendered frame on the CPU into one
+     * of {@link #POOL} reused software bitmaps (about 5 ms of the scene thread per frame on pong);
+     * {@code copy} wraps the hardware buffer and {@code Bitmap.copy}s it (a blocking GPU readback, a
+     * new bitmap per frame). The reader's usage is chosen from the value when the pass is created.
+     * When the scene drew on HWUI's RenderThread, a hardware bitmap on the window's glass kept the
+     * UI thread waiting for the whole render on every frame, so {@code soft} was the default; with
+     * the scene in its own GL context that wait is gone (latency study, "Glass sampling the buffer
+     * again").
      */
+    static final String DEFAULT_COPY = "hw";
     private static final com.termux.terminal.DebugChoice COPY = new com.termux.terminal.DebugChoice(
-        "debug.tl.scene_glass_copy", "soft", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
+        "debug.tl.scene_glass_copy", DEFAULT_COPY, com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
+
+    /** How long a landed frame's GPU work may take before the frame is dropped instead. */
+    static final long FENCE_WAIT_MS = 20L;
+
+    /** What waiting on a landed frame's GPU work found ({@link #awaitRendered}). */
+    enum FenceWait { SIGNALLED, NO_FENCE, UNREADABLE, TIMED_OUT }
+
+    /**
+     * Whether a wrapped frame goes to glass after its wait: not while the GPU may still be writing
+     * it; with nothing to wait on, or a fence that cannot be read, it goes as it did before the
+     * wait existed, so glass never freezes on a device without fences.
+     */
+    static boolean publishesAfter(@NonNull FenceWait wait) {
+        return wait != FenceWait.TIMED_OUT;
+    }
+
+    /** Whether the pass's reader is made CPU readable for {@code copy}: only the soft path reads it. */
+    static boolean cpuReader(@Nullable String copy) {
+        return "soft".equals(copy);
+    }
 
     /** How a landed frame reaches glass. */
     enum Path { POOLED, WRAPPED, NONE }
@@ -210,6 +236,10 @@ final class SceneLowRes {
                 default:
                     break;
             }
+            if (!publishesAfter(awaitRendered(image))) {
+                image.close();
+                return;
+            }
             HardwareBuffer buffer = image.getHardwareBuffer();
             Bitmap bitmap = buffer == null ? null : Bitmap.wrapHardwareBuffer(buffer, null);
             // The bitmap holds its own reference to the buffer; this handle is done with.
@@ -236,6 +266,26 @@ final class SceneLowRes {
             mLedger.publish(image, SystemClock.uptimeMillis());
             LiveSceneFrame.publish(bitmap, shader, mSigmaScreenPx);
             GLASS.tick();
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    /**
+     * Scene thread: waits, at most {@link #FENCE_WAIT_MS}, for the GPU to finish writing
+     * {@code image}. The reader hands an image over as soon as it is queued, with its acquire fence
+     * still pending, and glass samples a wrapped buffer without one.
+     */
+    @NonNull
+    private static FenceWait awaitRendered(@NonNull Image image) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return FenceWait.NO_FENCE;
+        Trace.beginSection("Scene.glass.fence");
+        try (SyncFence fence = image.getFence()) {
+            if (!fence.isValid()) return FenceWait.NO_FENCE;
+            return fence.await(Duration.ofMillis(FENCE_WAIT_MS))
+                ? FenceWait.SIGNALLED : FenceWait.TIMED_OUT;
+        } catch (IOException e) {
+            return FenceWait.UNREADABLE;
         } finally {
             Trace.endSection();
         }
