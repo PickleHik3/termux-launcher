@@ -46,6 +46,8 @@ import java.util.concurrent.Executors;
 public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment {
 
     private static final String KEY_PREFIX = "x11_app:";
+    /** The app still to open, kept across a recreate. */
+    private static final String STATE_OPEN = "x11_apps_open";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService loadExecutor = Executors.newSingleThreadExecutor(runnable -> {
@@ -57,6 +59,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     private boolean bound;
     /** The app whose page opens once the list is read; null once it has, or for none. */
     @Nullable private String openOnBind;
+    /** The apps the list shows, once read; null until then. */
+    @Nullable private List<LinuxAppCatalog.LinuxApp> listed;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -66,7 +70,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         setPreferenceScreen(screen);
         store = new X11AppSettingsStore(context);
         Bundle args = getArguments();
-        if (savedInstanceState == null && args != null) openOnBind = args.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
+        if (savedInstanceState != null) openOnBind = savedInstanceState.getString(STATE_OPEN);
+        else if (args != null) openOnBind = args.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
 
         Preference loading = new Preference(context);
         loading.setKey("x11_apps_loading");
@@ -82,6 +87,13 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         super.onResume();
         if (getActivity() != null) getActivity().setTitle(R.string.settings_x11_apps_title);
         if (bound) refreshTags();
+        openWanted();
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (openOnBind != null) outState.putString(STATE_OPEN, openOnBind);
     }
 
     @Override
@@ -150,9 +162,22 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
             screen.addPreference(row);
         }
         SettingsLayoutUtils.applyScreenLayout(this);
+        listed = apps;
+        openWanted();
+    }
+
+    /**
+     * Opens the page of the app a window asked for, once the list is read and the page can
+     * change screens: a list read while Settings is away waits for its return.
+     */
+    private void openWanted() {
         String wanted = openOnBind;
+        List<LinuxAppCatalog.LinuxApp> apps = listed;
+        PreferenceScreen screen = getPreferenceScreen();
+        if (wanted == null || apps == null || screen == null || !isAdded() || !isResumed()
+            || getParentFragmentManager().isStateSaved()) return;
         openOnBind = null;
-        String id = wanted == null ? null : X11AppSettingsResolver.appIdFor(apps, wanted);
+        String id = X11AppSettingsResolver.appIdFor(apps, wanted);
         Preference row = id == null ? null : screen.findPreference(KEY_PREFIX + id);
         if (row != null) onPreferenceTreeClick(row);
     }

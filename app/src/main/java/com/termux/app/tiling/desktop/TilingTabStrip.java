@@ -37,7 +37,7 @@ import java.util.Objects;
  * pane's name, or a tab group's tabs ({@link TabStripLayout}); on its right the pane pill.
  *
  * <p>Dragging the pill (or a sole pane's name, or a group's free bar) carries the pane at once,
- * a group whole. A tap on the pill floats its four buttons off the bar ({@link PaneButtons}). A
+ * a group whole. A tap on the pill floats its buttons off the bar ({@link PaneButtons}). A
  * tap on another tab shows it, a tap on the shown tab floats its Close pill; a long press on a name
  * renames it. Dragging a tab slides it along the row, holding to the row's line, to reorder; pulled
  * further across the row it tears away into a carry. Nothing draws per frame: the frame draws the
@@ -1329,7 +1329,7 @@ final class TilingTabStrip {
         mListener.onTabSlid(mTabs.get(from).paneId, mTabs.get(beside[0]).paneId, beside[1] == 1);
     }
 
-    /** A tap on the pill (a press of a Float's): its four buttons float off the bar. */
+    /** A tap on the pill (a press of a Float's): its buttons float off the bar. */
     void showButtons() {
         ensureLaidOut();
         if (mTabs.isEmpty()) return;
@@ -1463,7 +1463,7 @@ final class TilingTabStrip {
         return mListener;
     }
 
-    /** The controls a screen reader finds on the pill: its four buttons. */
+    /** The controls a screen reader finds on the pill: its buttons ({@link #actionsFor}). */
     int controlCount() {
         return mActions.length;
     }
