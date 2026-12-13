@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.termux.app.launcher.widget.WidgetGridMetrics;
 import com.termux.app.page.PageKind;
 
 /**
@@ -167,16 +168,21 @@ public final class PaneWallPolicy {
 
     /**
      * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: it stands
-     * {@link #ASSISTANT_SIDE_INSET_DP} in on the sides and {@link #ASSISTANT_END_INSET_DP} at the
-     * top and bottom, whatever the Terminal's Margin (sheet 01: x 12..400, bottom gap 8). The one
-     * owner of that geometry; the page's view adds no margins of its own.
+     * {@link #ASSISTANT_SIDE_INSET_DP} and a widget cell's gutter in on the sides, so its edges
+     * meet Home 1's widget cards', and {@link #ASSISTANT_END_INSET_DP} at the top and bottom,
+     * whatever the Terminal's Margin (sheet 01: x 12..400, bottom gap 8). The one owner of that
+     * geometry; the page's view adds no margins of its own.
      *
      * @param side true for the left and right edges, false for the top and bottom
      */
     public static int pageInsetPx(@Nullable PageKind page, int terminalMarginPx,
                                   int terminalFrameAirPx, boolean side, float density) {
         if (page == PageKind.ASSISTANT) {
-            return Math.round((side ? ASSISTANT_SIDE_INSET_DP : ASSISTANT_END_INSET_DP) * density);
+            if (side) {
+                return Math.round(ASSISTANT_SIDE_INSET_DP * density)
+                    + WidgetGridMetrics.cellGutterPx(density);
+            }
+            return Math.round(ASSISTANT_END_INSET_DP * density);
         }
         return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx);
     }
@@ -184,15 +190,16 @@ public final class PaneWallPolicy {
     /**
      * How far {@code page}'s frame stands in from the wall's top: {@link #pageInsetPx(PageKind,
      * int, int, boolean, float)} for its ends, except that while the status row stands in the
-     * pages' frames ({@code statusRowStands}) the Assistant's card stands where the Terminal's top
-     * pane does, so the row lies at the same height on both and a slide between them moves it
-     * nowhere. Its sides and bottom keep their own inset.
+     * pages' frames ({@code statusRowStands}) the Assistant's card stands a widget cell's gutter
+     * below the Terminal's top pane, where Home 1's widget cards start, so a slide between Home 1
+     * and the AI page moves the cards' top line nowhere. Its sides and bottom keep their own inset.
      */
     public static int pageTopFrameInsetPx(@Nullable PageKind page, int terminalMarginPx,
                                           int terminalFrameAirPx, float density,
                                           boolean statusRowStands) {
         if (page == PageKind.ASSISTANT && statusRowStands)
-            return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx);
+            return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
+                + WidgetGridMetrics.cellGutterPx(density);
         return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx, false, density);
     }
 
