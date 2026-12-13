@@ -78,6 +78,7 @@ public class ControlBarTest {
         bar.setUnderSheet(false);
         assertEquals("back", 2, shown[0]);
 
+        bar.setOnSheetBehindKeyboardChanged(() -> calls.add("sheet " + bar.sheetBehindKeyboard()));
         bar.setSheetBehindKeyboard(true);
         bar.setSheetBehindKeyboard(true);
         bar.setSheetBehindKeyboard(false);
@@ -328,7 +329,6 @@ public class ControlBarTest {
     }
 
     private final class FakeHost implements ControlBar.Host {
-        @Override public void sheetBehindKeyboardChanged() { calls.add("sheet " + bar.sheetBehindKeyboard()); }
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { calls.add("home " + page); }

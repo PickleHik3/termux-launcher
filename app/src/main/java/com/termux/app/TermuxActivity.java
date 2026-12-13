@@ -9357,6 +9357,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Set while the keyboard's dressing applies the bar's sheet, which then needs no second pass. */
     private boolean mDressingKeyboardHost;
 
+    /**
+     * The bar's glass became, or stopped being, the sheet behind the keyboard: the keyboard takes
+     * its own glass off, or back on (dressInAppKeyboardHostBody). A dressing pass that flipped it
+     * goes on to dress by the new answer itself.
+     */
+    private void onSheetBehindKeyboardChanged() {
+        if (mDressingKeyboardHost) return;
+        applyInAppKeyboardSurfaceState(buildChromeSpec());
+    }
+
     /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
     private boolean dressInAppKeyboardHost(@NonNull ChromeSpec state) {
         // A form change under the drawer's sheet: it lets go first, so the new form's material is
@@ -40952,6 +40962,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.controlbar.ControlBar.of(mTilingDesktop, () -> {
                 if (saved != null) saved.askToSave();
             }));
+        mControlBar.setOnSheetBehindKeyboardChanged(this::onSheetBehindKeyboardChanged);
         mControlBar.setTintSource(this::controlBarTint);
         // A window's Rename: the launcher's own rename chip, typed with the in-app keyboard, never a system dialog.
         mControlBar.setNameAsker((current, inWindow, named) -> getRenameCoordinator().begin(
@@ -42819,12 +42830,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
         }
 
-        @Override public void sheetBehindKeyboardChanged() {
-            // The keyboard takes its own glass off, or back on (dressInAppKeyboardHostBody); a
-            // dressing pass that flipped it goes on to dress by the new answer itself.
-            if (mDressingKeyboardHost) return;
-            applyInAppKeyboardSurfaceState(buildChromeSpec());
-        }
 
         @Override public float cornerRadiusPx() {
             return mPreferences == null ? 0f
