@@ -257,7 +257,9 @@ public final class WallpaperLiveHost {
         mContext = context;
         mPicker = picker;
         mListener = listener;
-        mSupported = LiveWallpaperChoice.isSupported();
+        // Moving wallpapers play only with Live blur, which Android 13 brings (SceneController#plays).
+        mSupported = LiveWallpaperChoice.isSupported()
+            && com.termux.app.chrome.LiveBlurPolicy.offered(android.os.Build.VERSION.SDK_INT);
         mHomeApp = !picker.launcherOnly();
         mPhotoRoot = picker.root();
 

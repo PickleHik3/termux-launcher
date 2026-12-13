@@ -176,7 +176,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
      * whichever surface asked last; the wallpaper shows its still instead. Pure.
      */
     static boolean plays(boolean supported, int sdk, boolean liveBlur) {
-        return supported && sdk >= Build.VERSION_CODES.S && liveBlur;
+        return supported && com.termux.app.chrome.LiveBlurPolicy.offered(sdk) && liveBlur;
     }
 
     /** {@link #plays} on this phone, now. */
@@ -262,6 +262,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             ShaderStore.clearPending(mActivity);
             return;
         }
+        // Never started (Live blur was off): not on trial; it is tried when it first plays.
+        if (!ShaderStore.pendingArmed(mActivity)) return;
         Log.w(TAG, "pending marker found at start: " + mMotion + " never ran 3 s, back to photo");
         revertToPhoto();
     }
@@ -566,6 +568,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
+        if (!spec.debugFile) ShaderStore.armPending(mActivity);
         SceneLayerView[] built = new SceneLayerView[1];
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
             new SceneLayerView.Listener() {

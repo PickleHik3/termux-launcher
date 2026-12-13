@@ -12,14 +12,15 @@ public class SceneControllerPlaysTest {
 
     @Test
     public void playsOnlyWithLiveBlurOn() {
-        assertTrue(SceneController.plays(true, Build.VERSION_CODES.S, true));
+        assertTrue(SceneController.plays(true, Build.VERSION_CODES.TIRAMISU, true));
         // Live blur off: the glass would stand on one shared frame blurred for whoever asked last.
-        assertFalse(SceneController.plays(true, Build.VERSION_CODES.S, false));
+        assertFalse(SceneController.plays(true, Build.VERSION_CODES.TIRAMISU, false));
     }
 
     @Test
     public void needsTheLiveGlassApiAndShaderSupport() {
-        assertFalse(SceneController.plays(true, Build.VERSION_CODES.R, true));
-        assertFalse(SceneController.plays(false, Build.VERSION_CODES.S, true));
+        // Live blur comes with Android 13; below it the switch is hidden and glass is never live.
+        assertFalse(SceneController.plays(true, Build.VERSION_CODES.S_V2, true));
+        assertFalse(SceneController.plays(false, Build.VERSION_CODES.TIRAMISU, true));
     }
 }

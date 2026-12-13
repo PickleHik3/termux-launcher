@@ -423,4 +423,34 @@ public class ShaderStoreTest {
         }
         assertEquals(30, new ShaderStore.Meta("A", ShaderSafety.Quality.HALF, 45, null, null).rateHz);
     }
+
+    @Test
+    public void aChoiceThatNeverPlayedIsNotOnTrial() {
+        // Live blur off: the choice is applied (marker written) but no layer starts. The next start
+        // must not read that as a crash and put the photo back.
+        ShaderStore.writePending(mContext, "k1");
+        assertTrue(ShaderStore.hasPending(mContext));
+        assertFalse(ShaderStore.pendingArmed(mContext));
+        ShaderStore.armPending(mContext);
+        assertTrue(ShaderStore.pendingArmed(mContext));
+        ShaderStore.clearPending(mContext);
+        assertFalse(ShaderStore.hasPending(mContext));
+        assertFalse(ShaderStore.pendingArmed(mContext));
+    }
+
+    @Test
+    public void aNewChoiceIsNotArmedByTheLastOnesTrial() {
+        ShaderStore.writePending(mContext, "k1");
+        ShaderStore.armPending(mContext);
+        ShaderStore.writePending(mContext, "k2");
+        assertFalse(ShaderStore.pendingArmed(mContext));
+        ShaderStore.clearPending(mContext);
+    }
+
+    @Test
+    public void armingWithoutAMarkerArmsNothing() {
+        ShaderStore.clearPending(mContext);
+        ShaderStore.armPending(mContext);
+        assertFalse(ShaderStore.pendingArmed(mContext));
+    }
 }

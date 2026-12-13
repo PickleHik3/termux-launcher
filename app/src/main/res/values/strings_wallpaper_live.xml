@@ -6,7 +6,7 @@
     <string name="wallpaper_kind_video">Video</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Wallpaper kind</string>
-    <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › Performance.</string>
+    <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › Battery &amp; performance.</string>
 
     <string name="shader_list_heading">Shaders</string>
     <string name="shader_examples_heading">Examples</string>

@@ -624,6 +624,9 @@ public final class ShaderStore {
     static void writePending(@NonNull Context context, @NonNull String key) {
         // No marker on failure: a crash would not revert, which is how it was before the guard.
         writeSmall(pendingFile(context), key);
+        // A new choice is not on trial until a layer starts for it.
+        //noinspection ResultOfMethodCallIgnored
+        armedFile(context).delete();
     }
 
     static boolean hasPending(@NonNull Context context) {
@@ -633,6 +636,29 @@ public final class ShaderStore {
     static void clearPending(@NonNull Context context) {
         //noinspection ResultOfMethodCallIgnored
         pendingFile(context).delete();
+        //noinspection ResultOfMethodCallIgnored
+        armedFile(context).delete();
+    }
+
+    /**
+     * A layer is starting for the marked choice: from now a crash before it proves itself is the
+     * choice's doing. A choice that never got to play (Live blur off) is not on trial, and the next
+     * start leaves it be ({@link #pendingArmed}).
+     */
+    static void armPending(@NonNull Context context) {
+        synchronized (PENDING_LOCK) {
+            if (hasPending(context) && !pendingArmed(context)) writeSmall(armedFile(context), "1");
+        }
+    }
+
+    /** Whether a layer started for the marked choice ({@link #armPending}). */
+    static boolean pendingArmed(@NonNull Context context) {
+        return armedFile(context).isFile();
+    }
+
+    @NonNull
+    static File armedFile(@NonNull Context context) {
+        return new File(new File(context.getFilesDir(), WALLPAPER_DIR), PENDING_FILE + "-armed");
     }
 
     private static void writeSmall(@NonNull File file, @NonNull String text) {
