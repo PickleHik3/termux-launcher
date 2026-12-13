@@ -2215,15 +2215,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (!mDestroyed) openTerminal();
     }
 
-    /** A new terminal in the waiting Workspace, gone to (the Switcher's New Workspace pill). */
-    public void openNewWorkspace() {
-        if (mDestroyed) return;
-        Place before = mStack.current();
-        mStack.openInNewWorkspace(shellSpec(null));
-        if (!before.equals(mStack.current())) placeChanged();
-        else focusChanged();
-    }
-
     /**
      * A new terminal running {@code command} in {@code cwd} (null: the focused terminal's
      * directory), titled {@code title} ({@code launcherctl window open} under Trmx). Its shell is

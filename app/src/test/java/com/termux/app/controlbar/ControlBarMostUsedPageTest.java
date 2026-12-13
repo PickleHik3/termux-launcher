@@ -46,7 +46,7 @@ public class ControlBarMostUsedPageTest {
             @Override public void onBarHeld() { heard.add("bar held"); }
         });
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         // Five apps a page, as the pages below count them.
         view.setAppsPerPage(5);
         t = SystemClock.uptimeMillis();

@@ -67,7 +67,7 @@ public class ControlBarViewTest {
             @Override public void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
                 heard.add("flick " + dir);
             }
-            @Override public void onListHeldOpen() { heard.add("list open"); }
+            @Override public void onOverviewAsked() { heard.add("overview"); }
             @Override public void onMarkHeld(int index, @NonNull android.graphics.Rect cell) {
                 heard.add("mark held " + index + (cell.width() > 0 ? " cell" : ""));
             }
@@ -97,9 +97,6 @@ public class ControlBarViewTest {
                 order = panes;
                 DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, order, 1)));
             }
-            @Override public void onMarkLifted(float rawX, float rawY) { heard.add("lifted"); }
-            @Override public void onMarkDropped(int index, float rawX, float rawY) { heard.add("dropped " + index); }
-            @Override public void onMarkDragCancelled() { heard.add("carry ended"); }
             @Override public boolean onAzRaise(float downRawX) { heard.add("az raise"); return azRaises; }
             @Override public void onAzTrack(float rawX, float rawY) { heard.add("az track"); }
             @Override public void onAzRelease(float rawX, float rawY) { heard.add("az release"); }
@@ -238,7 +235,7 @@ public class ControlBarViewTest {
 
     /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher; the tool is not tapped either. */
     @Test public void aSlideUpFromAToolRaisesNothingAndTheToolIsNotTapped() {
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 26f, 70f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, 26f, 20f, 0));
@@ -247,7 +244,7 @@ public class ControlBarViewTest {
     }
 
     @Test public void aSidewaysSlideStillChangesPaneWithTheListOn() {
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         long t = SystemClock.uptimeMillis();
         view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, markX(0), 26f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, markX(1), 20f, 0));
@@ -273,7 +270,7 @@ public class ControlBarViewTest {
         heard.clear();
         swipe(to, 26f, from, 24f);
         assertEquals("left of the first: nothing", Collections.emptyList(), heard);
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         swipe(from, 40f, from, -60f);
         assertEquals(Collections.emptyList(), heard);
     }
@@ -315,7 +312,7 @@ public class ControlBarViewTest {
 
     @Test public void aSlideUpFromSearchRaisesNoListWhenTheRailCannotRiseOnAWorkspace() {
         // Updated for the review of round 2: round 2 saw Search and a slide raise the Workspace list.
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         view.setAzEnabled(true);
         azRaises = false;
         slideUpFromSearch();
@@ -327,7 +324,7 @@ public class ControlBarViewTest {
         view.measure(View.MeasureSpec.makeMeasureSpec(388, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(room(), View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 388, room());
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         view.setAzEnabled(true);
         azRaises = false;
         slideUpFromSearch();
@@ -892,12 +889,13 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 610, MotionEvent.ACTION_MOVE, markX(1) + 2f, 26f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 620, MotionEvent.ACTION_MOVE, markX(2), 26f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 630, MotionEvent.ACTION_UP, markX(2), 26f, 0));
-        assertEquals(Arrays.asList("mark held 0 cell", "carry 0", "reorder 0 onto 1", "reorder 1 onto 2",
-            "carry ended"), heard);
+        assertEquals(Arrays.asList("mark held 0 cell", "carry 0", "reorder 0 onto 1", "reorder 1 onto 2"),
+            heard);
         assertEquals(1L, order.get(2).id);
     }
 
-    @Test public void aHeldMarkCarriedUpOffTheBarIsDroppedWhereItIsLetGo() {
+    /** Workspace navigation (2026-12-09): no map takes a mark carried up; it holds its slot. */
+    @Test public void aHeldMarkCarriedUpOffTheBarMovesNothing() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
         view.layout(0, 0, 388, room());
         long t = SystemClock.uptimeMillis();
@@ -907,7 +905,8 @@ public class ControlBarViewTest {
         view.onTouchEvent(MotionEvent.obtain(t, t + 600, MotionEvent.ACTION_MOVE, markX(2), -40f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 610, MotionEvent.ACTION_MOVE, markX(0), -120f, 0));
         view.onTouchEvent(MotionEvent.obtain(t, t + 620, MotionEvent.ACTION_UP, markX(0), -120f, 0));
-        assertEquals(Arrays.asList("mark held 2 cell", "carry 2", "lifted", "lifted", "dropped 2"), heard);
+        assertEquals(Arrays.asList("mark held 2 cell", "carry 2"), heard);
+        assertEquals("the order is unchanged", 3L, order.get(2).id);
     }
 
     @Test public void aHeldMarkLetGoWhereItStoodKeepsItsMenuAndTapsNothing() {
@@ -1022,22 +1021,39 @@ public class ControlBarViewTest {
             android.graphics.Bitmap.Config.ARGB_8888)));
     }
 
-    /** Review of round 3: Home's badge took no tap; it opens the Workspace list, and its hold is Overview's. */
-    @Test public void homesBadgeTapOpensTheListAndItsHoldOpensOverview() {
+    /** Review of round 3: Home's badge took no tap. Its tap asks for Overview (2026-12-09), as its hold does. */
+    @Test public void homesBadgeTapAndItsHoldBothOpenOverview() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
         view.layout(0, 0, 388, room());
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
         tap(badge.centerX(), badge.centerY());
         hold(badge.centerX(), badge.centerY());
-        assertEquals(Arrays.asList("list open", "bar held"), heard);
+        assertEquals(Arrays.asList("overview", "bar held"), heard);
+    }
+
+    /** TalkBack's click on the badge node is the tap: Overview, and the bar carries no second "Overview" action. */
+    @Test public void talkBacksClickOnTheBadgeOpensOverview() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
+        view.setOverviewTapEnabled(true);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(2, 0)));
+        view.layout(0, 0, 388, room());
+        assertTrue(view.clickVirtualView(ControlBarView.BADGE_NODE));
+        assertEquals(Arrays.asList("overview"), heard);
+        String overview = activity.getString(com.termux.R.string.tool_overview_toggle);
+        int named = 0;
+        for (androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat action
+                : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).getActionList()) {
+            if (overview.contentEquals(String.valueOf(action.getLabel()))) named++;
+        }
+        assertEquals("one Overview action, the long press: " + named, 1, named);
     }
 
     /** Grill 12-02: the steps through the places, on the badge. */
     @Test public void theBadgeStepsThroughThePlacesForAScreenReader() {
         activity.addContentView(view, new android.view.ViewGroup.LayoutParams(388, room()));
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(5, PaneKind.SHELL)), 5)));
         view.layout(0, 0, 388, room());

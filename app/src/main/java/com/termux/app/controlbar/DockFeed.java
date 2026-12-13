@@ -132,7 +132,7 @@ final class DockFeed {
     /** Whether Go to Display has somewhere to go: the Display place, or a display pane open. */
     final Slot<Boolean> displayOpen = slot(ControlBarView::setDisplayOpen);
     final Slot<ControlBarTool> litTool;
-    final Slot<Boolean> listEnabled = slot(ControlBarView::setListEnabled);
+    final Slot<Boolean> overviewTap = slot(ControlBarView::setOverviewTapEnabled);
     final Slot<Boolean> quickReplyEnabled = slot(ControlBarView::setQuickReplyEnabled);
     final Slot<DockButtonLook.State[]> modifierLooks = slot((view, looks) -> {
         for (int i = 0; i < looks.length; i++) view.setModifierLook(i, looks[i]);

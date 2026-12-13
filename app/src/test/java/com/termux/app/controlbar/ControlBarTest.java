@@ -320,14 +320,6 @@ public class ControlBarTest {
             PaneMenu.subjectOf(stack, w[1], true).actions.get(0)));
     }
 
-    @Test public void withoutTheListALiftedMarkMovesNothing() {
-        twoPanes();
-        bar.onMarkLifted(5f, 50f);
-        bar.onMarkDropped(1, 5f, 50f);
-        bar.onMarkDragCancelled();
-        assertEquals(Collections.emptyList(), calls);
-    }
-
     private final class FakeHost implements ControlBar.Host {
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }

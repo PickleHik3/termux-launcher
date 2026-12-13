@@ -281,8 +281,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             return false;
         }
 
-        /** A tap on the place badge, or the bar's Switcher action: the Switcher opens and stays. */
-        default void onListHeldOpen() {
+        /** A tap on the place badge or its More, or the bar's Overview action: Overview opens and stays. */
+        default void onOverviewAsked() {
         }
 
         /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its pane's menu (#425). */
@@ -371,17 +371,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         default void onMarkReorder(int index, int onto) {
         }
 
-        /** The carried mark is up off the bar, the finger at ({@code rawX}, {@code rawY}) on screen. */
-        default void onMarkLifted(float rawX, float rawY) {
-        }
-
-        /** The carried mark, now mark {@code index}, was let go up off the bar at ({@code rawX}, {@code rawY}). */
-        default void onMarkDropped(int index, float rawX, float rawY) {
-        }
-
-        /** The carry ended with no drop (lifted on the bar, or cancelled). */
-        default void onMarkDragCancelled() {
-        }
     }
 
     /** One pinned app: its icon and the name it is spoken by. */
@@ -476,8 +465,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private final int mTouchSlop;
     @NonNull private final MarkSlide mSlide;
     @NonNull private final BarGesture mGesture;
-    /** Whether the bar has a Switcher: the badge's tap and the bar's action open it. */
-    private boolean mListEnabled;
+    /** Whether the badge's tap and its More open Overview ({@link #setOverviewTapEnabled}). */
+    private boolean mOverviewTap;
     /** The press began on the four-arrow button: a tap or a flick ({@link ThumbGesture}); its hold is the bar's. */
     private boolean mDownOnNav;
     private float mNavDownRawX;
@@ -826,14 +815,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private int mCarriedIndex = -1;
     /** The last mark a reorder was asked onto, so a refused one is not asked again on every move. */
     private int mReorderAsked = -1;
-    /** The carried mark went up off the bar, toward the Workspace list. */
-    private boolean mLifted;
     private float mDownX;
     private float mDownY;
     private boolean mEditTapLive;
     /** A finger rested on Search (the A–Z rail's door): its tap is spent, a slide up still raises the rail. */
     private boolean mSearchHeld;
-    private int mListActionId = View.NO_ID;
 
     public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
         this(context, listener, false);
@@ -889,7 +875,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
             @Override public void onMore() {
                 if (mEditTap != null) mEditTap.run();
-                else if (mListEnabled) mListener.onListHeldOpen();
+                else if (mOverviewTap) mListener.onOverviewAsked();
             }
         }, () -> {
             if (mFoldPillsMoved != null) mFoldPillsMoved.run();
@@ -3300,20 +3286,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidateOutline();
     }
 
-    /** Whether the bar has a Switcher: the badge's tap and the bar's "Workspace list" action open it. */
-    public void setListEnabled(boolean enabled) {
-        if (mListEnabled == enabled) return;
-        mListEnabled = enabled;
-        if (enabled) {
-            mListActionId = ViewCompat.addAccessibilityAction(this,
-                getContext().getString(R.string.control_bar_workspace_list), (v, args) -> {
-                    mListener.onListHeldOpen();
-                    return true;
-                });
-        } else if (mListActionId != View.NO_ID) {
-            ViewCompat.removeAccessibilityAction(this, mListActionId);
-            mListActionId = View.NO_ID;
-        }
+    /**
+     * Whether the badge's tap and its More open Overview. The bar's own long-press action already
+     * reads "Overview", so the bar takes no second action of that name.
+     */
+    public void setOverviewTapEnabled(boolean enabled) {
+        mOverviewTap = enabled;
     }
 
     /**
@@ -4983,7 +4961,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
                     postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
                 } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
-                    // Home's badge too: its tap opens the Workspace list (review of round 3). The
+                    // Home's badge too: its tap opens Overview (review of round 3). The
                     // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
                     // own, its hold and its tap on the front station are the badge's.
                     mTouch = TOUCH_BADGE;
@@ -5170,10 +5148,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 mTouch = TOUCH_NONE;
                 if (touch == TOUCH_MARKS && mMarkHeld) {
                     mMarkHeld = false;
-                    if (mCarried >= 0) {
-                        if (mLifted) mListener.onMarkDropped(mCarriedIndex, event.getRawX(), event.getRawY());
-                        else mListener.onMarkDragCancelled();
-                    }
                     endCarry();
                 } else if (touch == TOUCH_MARKS) {
                     // A swipe that reached no other mark (from the row's last one outward, say)
@@ -5187,7 +5161,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     mListener.onTool(this, mToolOrder.get(index));
                 } else if (touch == TOUCH_MARKS_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onListHeldOpen();
+                    mListener.onOverviewAsked();
                 } else if (touch == TOUCH_RUN_MORE) {
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     nextRunPage();
@@ -5203,10 +5177,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     if (mItemTouched != null) tapItem(mItemTouched, x, y);
                 } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
                     // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
-                } else if (touch == TOUCH_BADGE && mListEnabled) {
-                    // A tap on the Workspace chip opens the Workspace list, which stays for a tap.
+                } else if (touch == TOUCH_BADGE && mOverviewTap) {
+                    // A tap on the Workspace chip opens Overview, which stays for a tap.
                     performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                    mListener.onListHeldOpen();
+                    mListener.onOverviewAsked();
                 }
                 return true;
             }
@@ -5295,7 +5269,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mPaging = false;
             setAppPage(mAppPage, true);
         }
-        if (mCarried >= 0) mListener.onMarkDragCancelled();
         mMarkHeld = false;
         endCarry();
         if (mAzUp) {
@@ -5375,8 +5348,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /**
-     * The finger moved with a held mark: past the slop it carries the mark. Sideways the pane
-     * takes the slot of each mark it reaches; up off the bar it goes toward the Workspace list.
+     * The finger moved with a held mark: past the slop it carries the mark, and the pane takes the
+     * slot of each mark it reaches along the bar; up off the bar it holds its slot. Moving a pane to
+     * another Workspace is Overview's.
      */
     private void carry(@NonNull MotionEvent event, float x, float y) {
         if (mCarried < 0) {
@@ -5389,13 +5363,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mListener.onMarkDragStart(mCarriedIndex);
             invalidate();
         }
-        // Off the bar toward the panes: up from a row, out either side of the rail.
+        // Up off the bar (out either side of the rail) the carried mark holds its slot.
         boolean off = mStripRail ? x < -mTouchSlop || x > getWidth() + mTouchSlop : y < -mTouchSlop;
-        if (mLifted || off) {
-            mLifted = true;
-            mListener.onMarkLifted(event.getRawX(), event.getRawY());
-            return;
-        }
+        if (off) return;
         int onto = markOfStrip(mStrip.nearestIndex(alongStrip(x, y)));
         if (onto < 0 || onto == mCarriedIndex || onto == mReorderAsked) return;
         mReorderAsked = onto;
@@ -5427,7 +5397,6 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mCarried = -1L;
         mCarriedIndex = -1;
         mReorderAsked = -1;
-        mLifted = false;
         if (was) invalidate();
     }
 
@@ -5497,9 +5466,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     }
 
     /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
-    /** Whether a tap on the badge opens the Workspace list: on Home and on a Workspace alike. */
+    /** Whether a tap on the badge opens Overview: on Home and on a Workspace alike. */
     private boolean badgeTappable() {
-        return mRows != null && !mBadge.isEmpty() && (mListEnabled || mReelOn);
+        return mRows != null && !mBadge.isEmpty() && (mOverviewTap || mReelOn);
     }
 
     private boolean badgeHoldable() {
@@ -6614,16 +6583,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Runs node {@code id}'s tap; false for an id with no node. */
     boolean clickVirtualView(int id) {
-        boolean opensList = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
-        if (labelOf(id) == null || (opensList && !mListEnabled) || id == DECK_NODE) return false;
+        boolean opensOverview = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
+        if (labelOf(id) == null || (opensOverview && !mOverviewTap) || id == DECK_NODE) return false;
         // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
         if (mEditTap != null) {
             mEditTap.run();
             return true;
         }
-        // The Workspace chip's tap: the Workspace list, up for a choice.
+        // The Workspace chip's tap: Overview, up for a choice.
         if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE) {
-            mListener.onListHeldOpen();
+            mListener.onOverviewAsked();
             return true;
         }
         if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
@@ -6764,11 +6733,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                         AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                         getContext().getString(R.string.control_bar_workspace_menu)));
                 }
-                if (badgeTappable() && mListEnabled) {
+                if (badgeTappable() && mOverviewTap) {
                     node.setClickable(true);
                     node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                         AccessibilityNodeInfoCompat.ACTION_CLICK,
-                        getContext().getString(R.string.control_bar_workspace_list)));
+                        getContext().getString(R.string.tool_overview_toggle)));
                 }
                 // The steps through the places: the place above
                 // (back) and below (forward), each only where there is one.

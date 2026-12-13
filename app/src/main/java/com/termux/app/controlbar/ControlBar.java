@@ -43,8 +43,8 @@ import java.util.List;
  *
  * <p>A held mark opens that pane's menu ({@link PaneMenu}, {@link PaneMenuView}, #425), as
  * the Pane menu tool does for the focused pane; the pane is focused first, so the menu is
- * about the pane in front. Dragging a held mark sideways reorders the panes; dragging it up
- * opens the Switcher in carry mode ({@link Switcher}) and a lift on a place's pill moves the pane there.
+ * about the pane in front. Dragging a held mark along the bar reorders the panes; Overview moves
+ * a pane to another Workspace.
  *
  * <p>Not here yet: navigation mode (#433), search's own sheet (#435). The navigation tool does
  * nothing until then; search opens the command palette. A Linux app has no touchpad yet, so its
@@ -532,7 +532,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The place in front, or the pages, changed. */
         void onFrontChanged();
 
-        /** A sheet of the bar (quick reply, Switcher, a pane's menu, a reading's card) came up. */
+        /** A sheet of the bar (quick reply, a pane's menu, a reading's card) came up. */
         default void onSheetOpened() {
         }
     }
@@ -680,8 +680,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @NonNull private final PillCapsule mWindowCard = new PillCapsule();
     /** The pane the open menu is for, or -1. */
     private long mMenuPane = -1L;
-    /** A carried mark raised the Switcher (#425): a drop there moves its pane. */
-    private boolean mCarryingToList;
     @Nullable private com.termux.app.azrail.AzRail mAzRail;
 
     public ControlBar(@NonNull Context context, @NonNull Host host, @NonNull Desktop desktop) {
@@ -2176,7 +2174,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /** Whether the raised bar stays up: a surface it opened is up, or edit mode brought it up. */
     private boolean keepsRaised() {
-        return mRaised || mMenuOpen || isReadingCardOpen() || isPaneMenuOpen() || isSwitcherOpen()
+        return mRaised || mMenuOpen || isReadingCardOpen() || isPaneMenuOpen()
             || (mFullScreenHost != null && mFullScreenHost.surfaceOpen());
     }
 
@@ -3111,27 +3109,21 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         sheetOpened();
     }
 
-    // ---- the Switcher (Trmx spec B; it replaced the Workspace list) ----------------------------------
+    // ---- the Switcher (Trmx spec B) ----------------------------------------------------------------
 
     /**
      * Gives the bar its Switcher ({@link Switcher}): a flick on the four-arrow button steps at
-     * once, and a tap on the place badge opens the pills for a tap. The button's hold is the bar's
-     * (Overview).
+     * once. The button's hold is the bar's, and a tap on the place badge is Overview's.
      */
     public void attachSwitcher(@NonNull android.app.Activity activity, @NonNull Switcher.Host host) {
         if (mSwitcher != null) return;
         mSwitcher = new Switcher(activity, host);
-        mFeed.listEnabled.set(true);
+        mFeed.overviewTap.set(true);
     }
 
     /** Whether Go to Display has somewhere to go; its Dock buttons dim while it has not. */
     public void setDisplayOpen(boolean open) {
         mFeed.displayOpen.set(open);
-    }
-
-    /** Runs when the Switcher goes up or comes down; call after {@link #attachSwitcher}. */
-    public void setOnSwitcherChanged(@Nullable Runnable onChanged) {
-        if (mSwitcher != null) mSwitcher.setOnOpenChanged(onChanged);
     }
 
     /**
@@ -3169,21 +3161,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mAzRail != null) mAzRail.cancel();
     }
 
-    /** Whether the Switcher is up. */
-    public boolean isSwitcherOpen() {
-        return mSwitcher != null && mSwitcher.isOpen();
-    }
-
-    /** Back or Esc puts the Switcher away; false when it was not up. */
-    public boolean closeSwitcher() {
-        return mSwitcher != null && mSwitcher.onBack();
-    }
-
+    /** A tap on the place badge, its More, or the bar's Overview action: Overview, to stay (2026-12-09). */
     @Override
-    public void onListHeldOpen() {
-        // The Switcher stands above the bar it opens from: from the Dock, whichever bar was held.
-        if (mSwitcher != null) mSwitcher.openHeld(mView, mView.form().isRail());
-        if (isSwitcherOpen()) sheetOpened();
+    public void onOverviewAsked() {
+        mHost.openOverview();
     }
 
     @Override
@@ -3222,7 +3203,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         java.util.List<QuickReplyPicks.Conversation> picks = mQuickReply.dockPicks(dotted, start);
         // The notifications may have changed since the claim: open only on the pressed app's own.
         if (!startsTheCard(picks, start)) return false;
-        if (mSwitcher != null) mSwitcher.close();
         boolean opened = mQuickReply.open(mView, picks);
         if (opened) sheetOpened();
         return opened;
@@ -3746,40 +3726,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         PaneActions actions = mDesktop.paneActions();
         if (pane < 0 || target < 0 || pane == target || actions == null) return;
         actions.reorder(pane, target);
-    }
-
-    @Override
-    public void onMarkLifted(float rawX, float rawY) {
-        Switcher switcher = mSwitcher;
-        if (switcher == null) return;
-        if (!mCarryingToList) {
-            // The Switcher opens in carry mode for the carried pane: steps pick a place.
-            closePaneMenu();
-            switcher.raiseToCarry(mView, mView.form().isRail(), rawX, rawY, paneOfMark(mHeldMark));
-            mCarryingToList = switcher.isOpen();
-            return;
-        }
-        switcher.track(rawX, rawY);
-    }
-
-    @Override
-    public void onMarkDropped(int index, float rawX, float rawY) {
-        Switcher switcher = mSwitcher;
-        if (switcher == null || !mCarryingToList) return;
-        mCarryingToList = false;
-        Switcher.Drop drop = switcher.drop(rawX, rawY);
-        long pane = paneOfMark(index);
-        PaneActions actions = mDesktop.paneActions();
-        if (drop == null || pane < 0 || actions == null) return;
-        actions.moveTo(pane, drop.place);
-        // After the picked pane: the pane takes the slot that followed it.
-        if (drop.before != TilingStack.NO_PANE && drop.before != pane) actions.reorder(pane, drop.before);
-    }
-
-    @Override
-    public void onMarkDragCancelled() {
-        if (mCarryingToList && mSwitcher != null) mSwitcher.cancel();
-        mCarryingToList = false;
     }
 
     /** A hold on the place badge: on a Workspace, its menu ({@link WorkspaceMenu}). */

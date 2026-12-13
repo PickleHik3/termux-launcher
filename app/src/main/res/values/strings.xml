@@ -1304,7 +1304,6 @@
     <string name="control_bar_kind_display">Display</string>
     <string name="control_bar_kind_assistant">Assistant</string>
     <string name="control_bar_workspace_menu">Workspace menu</string>
-    <string name="control_bar_workspace_list">Workspace list</string>
     <plurals name="control_bar_workspaces_hidden">
         <item quantity="one">%d more Workspace</item>
         <item quantity="other">%d more Workspaces</item>
@@ -1322,9 +1321,6 @@
     <string name="window_pinned">Pinned to every Workspace</string>
     <string name="window_unpinned">Unpinned</string>
     <string name="window_moved_home">Moved to Home</string>
-    <string name="control_bar_switcher">Switcher</string>
-    <!-- The navigator map's pill for the waiting Workspace: a window or a tap there makes a new one. -->
-    <string name="switcher_new_workspace">New</string>
     <string name="quick_reply">Quick reply</string>
     <string name="quick_reply_sent">Sent</string>
     <string name="quick_reply_not_sent">Couldn\'t send. Try again.</string>

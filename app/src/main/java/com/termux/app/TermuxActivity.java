@@ -24364,7 +24364,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // terl-back: KEYBOARD
         // Trmx's Back order (project-docs/reference/launcher/back-order.md, TrmxBackPolicy.ORDER),
         // one thing per press: the keyboard, a popup, a carried window, the hint card, search, edit
-        // mode, the Switcher, quick reply, the bar's sheets, Overview, the drawer, navigation mode,
+        // mode, quick reply, the bar's sheets, Overview, the drawer, navigation mode,
         // full screen, the window in front. The keyboard goes down alone; what it typed into stays.
         // The key routes take the first two before any window hears Back (takeBackBeforeWindows).
         registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
@@ -24553,21 +24553,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (kept != null) sEditModeCarry = kept;
             }
             // Edit mode leaves at once, its views with it: nothing exits on a motion.
-            @Override public void exitViews(@NonNull java.util.List<View> out) { }
-        });
-        // terl-back: LIST
-        // The control bar's Switcher (Trmx spec B, it replaced the Workspace list): Back puts it away.
-        registry.register(new com.termux.app.chrome.OverlayRegistry.Overlay() {
-            @Override public boolean onBack() {
-                return mControlBar != null && mControlBar.closeSwitcher();
-            }
-            @Override public boolean isOpen() {
-                return mControlBar != null && mControlBar.isSwitcherOpen();
-            }
-            @Override public void closeImmediately(@NonNull com.termux.app.chrome.OverlayRegistry.CloseReason reason) {
-                if (mControlBar != null) mControlBar.closeSwitcher();
-            }
-            // The list is a sheet that goes at once: nothing exits on a motion.
             @Override public void exitViews(@NonNull java.util.List<View> out) { }
         });
         // terl-back: QUICK_REPLY
@@ -26209,9 +26194,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Workspace Trackpad's cursor hides while any layer is up (a sheet, the palette, the drawer,
-     * the Switcher, Overview, the Appearance editor). Called wherever a layer opens or closes: the
-     * typing claim and the palette's and terminal sheet's doors, the palette's and the drawer's
-     * close landings, the editor's open and close, the sheets layer's children and the Switcher.
+     * Overview, the Appearance editor). Called wherever a layer opens or closes: the typing claim
+     * and the palette's and terminal sheet's doors, the palette's and the drawer's close landings,
+     * the editor's open and close, and the sheets layer's children.
      */
     private void syncTrackpadSheet() {
         if (mTilingDesktop == null) return;
@@ -37195,7 +37180,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mode == com.termux.app.statusbar.StatusRowKeepOut.Mode.CUSTOM, cutoutPx, room);
     }
 
-    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and pictures, and the sheets' look. */
+    /** The Switcher's seams (Trmx spec B): the tiling desktop's stack and focus, for a flick. */
     private final class SwitcherHost implements com.termux.app.controlbar.Switcher.Host {
         @NonNull private final com.termux.app.tiling.desktop.TilingDesktop mDesktop;
 
@@ -37216,8 +37201,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @NonNull @Override public com.termux.app.tiling.StackAxis stackAxis() { return mDesktop.stackAxis(); }
         @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
-        @Override public void openNewWorkspace() { mDesktop.openNewWorkspace(); }
-        @Override public boolean focusPane(long windowId) { return mDesktop.focusPane(windowId); }
         @Override public boolean settleHomePage(int page) {
             if (mPaneWallController == null) return mDesktop.goTo(com.termux.app.tiling.Place.home(page));
             mPaneWallController.goToHomePageAt(page, false);
@@ -37233,17 +37216,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         @Nullable @Override public String titleOf(long windowId) { return mDesktop.shellTitle(windowId); }
-        /** The picked place: it is made ready ahead of the go (live window residency). */
-        @Override public void expectLanding(@Nullable com.termux.app.tiling.Place place) {
-            if (place == null) mDesktop.clearExpectedLanding();
-            else mDesktop.expectLanding(com.termux.app.tiling.TilingLivePolicy.level(place));
-        }
-        @Override public int accent() { return resolveAzGestureAccentColor(); }
-        @Nullable @Override public android.graphics.drawable.Drawable appIcon(@NonNull String appId) {
-            com.termux.app.x11.X11WindowIconResolver icons = displayWindowIcons();
-            Bitmap icon = icons == null ? null : icons.iconFor(appId);
-            return icon == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), icon);
-        }
     }
 
     /** The launcher keyboard's keys into the quick reply's field; Enter sends. Built once. */
@@ -41140,7 +41112,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The stored Apps per page and Reflection (#501), from the first frame after each start.
         applyBarDeck();
         mControlBar.attachSwitcher(this, new SwitcherHost(mTilingDesktop));
-        mControlBar.setOnSwitcherChanged(this::syncTrackpadSheet);
         watchSheetsForTrackpad();
         mControlBar.attachQuickReply(this, new QuickReplyHost());
         mControlBar.setNotificationsOpener(this::openDockNotifications);
@@ -41311,9 +41282,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean homeInFront() { return bar.homeInFront(); }
                 @Override public boolean aiPageInFront() { return aiPagePlace().inFront(); }
                 @Override public boolean busy() {
-                    // A sheet of the bar (quick reply, Switcher, a window's menu, a card) holds it too.
-                    return isLayerOpen() || bar.isSheetOpen() || bar.isSwitcherOpen()
-                        || bar.isQuickReplyOpen();
+                    // A sheet of the bar (quick reply, a window's menu, a card) holds it too.
+                    return isLayerOpen() || bar.isSheetOpen() || bar.isQuickReplyOpen();
                 }
                 @Override public boolean canSlide() {
                     return !bar.form().isRail() && bar.markCount() > 1;

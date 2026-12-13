@@ -36,9 +36,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Switcher by touch (Trmx spec B; it replaced the Workspace list, #429): a finger sliding up on
- * the real bar opens the real Switcher in the window, and each way in has its way out. Driven through
- * the bar's view with motion events, as a finger is.
+ * The Switcher by touch (Trmx spec B): the four-arrow button's flick and hold, the Workspace chip's
+ * tap, and what a slide up opens, on the real bar in the window. Driven through the bar's view with
+ * motion events, as a finger is.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
@@ -75,7 +75,6 @@ public class ControlBarSwitcherTest {
         bar.attachSwitcher(activity, new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { went.add(place); return true; }
-            @Override public boolean focusPane(long paneId) { calls.add("focus " + paneId); return true; }
             @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
                 // The stack's own order stands in for the desktop's pane focus.
                 switch (dir) {
@@ -86,8 +85,6 @@ public class ControlBarSwitcherTest {
                     default: return false;
                 }
             }
-            @Override public int accent() { return 0xFF00FF00; }
-            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
         bar.attachAzRail(activity, new com.termux.app.azrail.AzRail.Host() {
             @NonNull @Override public List<com.termux.app.launcher.model.LauncherAppEntry> catalogue() {
@@ -132,7 +129,7 @@ public class ControlBarSwitcherTest {
         for (float at = y - 12f; at > y - 200f; at -= 24f) touch(MotionEvent.ACTION_MOVE, x, at);
 
         assertTrue("the rail is in the window", railView() != null && railView().isShown());
-        assertFalse(bar.isSwitcherOpen());
+        assertFalse("no Overview", calls.contains("overview"));
         assertTrue("search is put away for it", calls.contains("close search"));
         touch(MotionEvent.ACTION_UP, x, y - 200f);
     }
@@ -154,7 +151,7 @@ public class ControlBarSwitcherTest {
         for (float at = y - 12f; at > y - 400f; at -= 24f) touch(MotionEvent.ACTION_MOVE, x, at);
 
         assertTrue("the rail is in the window", railView() != null && railView().isShown());
-        assertFalse(bar.isSwitcherOpen());
+        assertFalse("no Overview", calls.contains("overview"));
         touch(MotionEvent.ACTION_UP, x, y - 400f);
     }
 
@@ -185,22 +182,10 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_MOVE, x, toY);
     }
 
-    @Nullable
-    private SwitcherView switcherView() {
-        ViewGroup content = (ViewGroup) root.getParent();
-        for (int i = 0; i < content.getChildCount(); i++) {
-            if (content.getChildAt(i) instanceof SwitcherView) return (SwitcherView) content.getChildAt(i);
-        }
-        for (int i = 0; i < root.getChildCount(); i++) {
-            if (root.getChildAt(i) instanceof SwitcherView) return (SwitcherView) root.getChildAt(i);
-        }
-        return null;
-    }
-
     /** Developer decision 11-29: the bar-wide slide up no longer opens the Switcher. */
     @Test public void aSlideUpOnTheBarOpensNothing() {
         slideUpTo(BAR_TOP - 60f);
-        assertFalse(bar.isSwitcherOpen());
+        assertFalse("no Overview", calls.contains("overview"));
         touch(MotionEvent.ACTION_UP, 200f, BAR_TOP - 60f);
         assertTrue(went.isEmpty());
     }
@@ -220,7 +205,6 @@ public class ControlBarSwitcherTest {
             java.time.Duration.ofMillis(android.view.ViewConfiguration.getLongPressTimeout() + 50));
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
-        assertFalse(bar.isSwitcherOpen());
         assertTrue(calls.toString(), calls.contains("overview"));
         assertTrue(went.isEmpty());
     }
@@ -232,7 +216,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_MOVE, at[0], at[1] + 20f);
         touch(MotionEvent.ACTION_UP, at[0], at[1] + 40f);
 
-        assertFalse(bar.isSwitcherOpen());
+        assertFalse("no Overview", calls.contains("overview"));
         assertEquals(Place.workspace(1), stack.current());
     }
 
@@ -243,7 +227,7 @@ public class ControlBarSwitcherTest {
         touch(MotionEvent.ACTION_UP, at[0], at[1] - 40f);
 
         assertTrue(went.isEmpty());
-        assertFalse(bar.isSwitcherOpen());
+        assertFalse("no Overview", calls.contains("overview"));
     }
 
     /** The Workspace chip's centre in the window. */
@@ -252,17 +236,17 @@ public class ControlBarSwitcherTest {
         return new float[] {badge.centerX(), BAR_TOP + badge.centerY()};
     }
 
-    /** Round 3: a tap on the Workspace chip opens the Switcher, which stays for a tap; Back puts it away. */
-    @Test public void aTapOnTheWorkspaceChipOpensItHeldAndBackClosesIt() {
+    /**
+     * Workspace navigation (2026-12-09): a tap on the Workspace chip opens Overview, to stay, and no
+     * map: the navigator's map is gone.
+     */
+    @Test public void aTapOnTheWorkspaceChipOpensOverview() {
         float[] at = chip();
         touch(MotionEvent.ACTION_DOWN, at[0], at[1]);
         touch(MotionEvent.ACTION_UP, at[0], at[1]);
 
-        assertTrue(bar.isSwitcherOpen());
+        assertEquals(java.util.Collections.singletonList("overview"), calls);
         assertTrue(went.isEmpty());
-        assertTrue(bar.closeSwitcher());
-        assertFalse(bar.isSwitcherOpen());
-        assertFalse("nothing to close twice", bar.closeSwitcher());
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {

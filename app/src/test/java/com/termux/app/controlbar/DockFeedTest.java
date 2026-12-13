@@ -105,7 +105,7 @@ public class DockFeedTest {
         values.put(feed.art, new DockFeed.Art(null, null));
         values.put(feed.keyTarget, true);
         values.put(feed.litTool, ControlBarTool.SEARCH);
-        values.put(feed.listEnabled, true);
+        values.put(feed.overviewTap, true);
         values.put(feed.quickReplyEnabled, true);
         values.put(feed.modifierLooks, new DockButtonLook.State[] {null, null, null, null});
         values.put(feed.dotPackages, Collections.singleton("pkg"));

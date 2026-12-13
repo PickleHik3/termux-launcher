@@ -53,7 +53,7 @@ public class ControlBarSystemAsksTest {
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
         view.setPinnedApps(apps);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         activity.addContentView(view, new ViewGroup.LayoutParams(360, 120));
         view.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY));
