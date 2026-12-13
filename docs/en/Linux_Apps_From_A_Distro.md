@@ -86,7 +86,9 @@ start.
 A distro installs menu entries for helpers and viewers you may never open by hand.
 **Settings → Linux apps → Per-app settings** lists the Linux apps it found; hide one
 and it leaves the drawer. It is one app at a time, not a whole distro, and it holds across
-restarts. Your Android apps are not in this list.
+restarts. Your Android apps are not in this list. To reach one app's settings from its window, tap
+the pill at the right of its title bar, then the cog: Settings opens on that app's page. The
+Display window's cog opens the display's settings.
 
 **Show Linux apps in drawer**, under **Settings → Apps**, turns them all off if you would rather start
 everything from a shell.

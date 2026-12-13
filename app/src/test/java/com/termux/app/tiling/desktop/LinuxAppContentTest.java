@@ -29,6 +29,8 @@ public class LinuxAppContentTest {
         }
         @Override public void askClose(long linuxId) {}
         @Override public boolean toggleKeyboard(long linuxId) { return false; }
+        final List<Long> settingsOpened = new ArrayList<>();
+        @Override public void openSettings(long linuxId) { settingsOpened.add(linuxId); }
     }
 
     private static Recorder recorder() {
@@ -71,5 +73,12 @@ public class LinuxAppContentTest {
         assertEquals(42L, r.content.focusedLinuxId());
         r.content.park(1L, 42L);
         assertEquals(LinuxAppContent.NO_FOCUS, r.content.focusedLinuxId());
+    }
+
+    @Test
+    public void thePillsSettingsOpensTheWindowsOwnApp() {
+        Recorder r = recorder();
+        assertEquals(true, r.content.openSettings(1L, 42L));
+        assertEquals(java.util.Collections.singletonList(42L), r.settingsOpened);
     }
 }

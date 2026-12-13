@@ -97,6 +97,23 @@ public class TitleBarTest {
         assertEquals(touch.left - TitleBar.ROOM_GAP_DP * D - lead, TitleBar.roomPx(lead, touch, D), 0.001f);
     }
 
+    @Test public void onARoundCornerTheIconKeepsItsRoomFromTheCurveAsThePillDoes() {
+        float bar = 18f * D;
+        float icon = 12f * D;
+        float corner = 24f * D;
+        float iconTop = (bar - icon) / 2f;
+        float lead = TitleBar.leadPx(bar, corner, icon, D);
+        // Where the corner's curve is at the icon's top: the icon starts the name's room in from it.
+        float rise = corner - iconTop;
+        float curve = corner - (float) Math.sqrt(corner * corner - rise * rise);
+        assertEquals(curve + TitleBar.NAME_PAD_DP * D, lead, 1f);
+        // The same rule the pill keeps from the right, at the pill's own top.
+        float pillTop = (bar - TitleBar.PILL_HEIGHT_DP * D) / 2f;
+        float pillRise = corner - pillTop;
+        float pillCurve = corner - (float) Math.sqrt(corner * corner - pillRise * pillRise);
+        assertEquals(pillCurve + TitleBar.NAME_PAD_DP * D, TitleBar.pillPadPx(bar, corner, D), 1f);
+    }
+
     @Test public void theButtonsFloatUnderTheBarRightAlignedUnderThePill() {
         TitleBar.Box bar = TitleBar.bar(400f, 300f, 36f, false);
         TitleBar.Box pill = TitleBar.pill(400f, bar, 0f, D);

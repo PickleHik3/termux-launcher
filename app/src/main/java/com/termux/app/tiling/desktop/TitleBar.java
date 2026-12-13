@@ -140,10 +140,14 @@ final class TitleBar {
         return new Box(Math.max(0f, pill.left - PILL_REACH_DP * density), bar.top, Math.max(0f, width), bar.bottom);
     }
 
-    /** Where the name or the first tab starts, px from the frame's left: clear of the pane's corner. */
+    /**
+     * Where the name or the first tab starts, px from the frame's left: {@link #NAME_PAD_DP} in from
+     * where the pane's corner curves in at the icon's top, as the pill keeps from the right
+     * ({@link #pillPadPx}), so a round corner never crowds the icon.
+     */
     static float leadPx(float barPx, float cornerPx, float iconPx, float density) {
         float iconTop = Math.max(0f, (barPx - iconPx) / 2f);
-        return NameStripPolicy.leadPx(cornerPx, iconTop, NAME_PAD_DP * density);
+        return NameStripPolicy.leadPx(cornerPx, iconTop, 0f) + NAME_PAD_DP * density;
     }
 
     /** The room the name or the tabs have, px: from {@code leadPx} to a gap short of the pill's reach. */

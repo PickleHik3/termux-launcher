@@ -28,7 +28,8 @@ import com.termux.app.window.WindowLayers;
 
 /**
  * What floats off a pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
- * the pill's four buttons (minimise, maximise, float, close) or a tab's Close pill. Real popup glass
+ * the pill's buttons (settings for an app that has them, minimise, maximise, float, close) or a
+ * tab's Close pill. Real popup glass
  * ({@link PopupGlass}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
  * the solid Tint card where there is no Live picture. One slab carries every button, so it takes
  * one Live slot. It goes on a tap anywhere else, Back, {@link #IDLE_MS} without a touch, or once a
@@ -401,6 +402,7 @@ final class PaneButtons {
     @DrawableRes
     static int glyphOf(@NonNull TilingTabStrip.Button button) {
         switch (button) {
+            case SETTINGS: return R.drawable.ic_rl_settings;
             case MINIMISE: return R.drawable.ic_rl_minimise;
             case MAXIMISE: return R.drawable.ic_rl_maximise;
             case FLOAT: return R.drawable.ic_rl_float_window;
@@ -416,6 +418,7 @@ final class PaneButtons {
     @StringRes
     static int nameOf(@NonNull TilingTabStrip.Button button, boolean maximised) {
         switch (button) {
+            case SETTINGS: return R.string.tiling_header_settings;
             case MINIMISE: return R.string.tiling_header_minimise;
             case MAXIMISE: return maximised ? R.string.tiling_header_restore : R.string.tiling_header_maximise;
             case FLOAT: return R.string.tiling_header_float;

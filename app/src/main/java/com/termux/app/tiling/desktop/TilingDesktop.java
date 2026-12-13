@@ -3085,6 +3085,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                                @NonNull android.graphics.Rect anchor) {
         if (mDestroyed || mStack.pane(paneId) == null) return;
         switch (button) {
+            case SETTINGS: {
+                TilingPane pane = mStack.pane(paneId);
+                TilingPaneContent content = pane == null ? null : mHost.content(pane.kind());
+                if (content != null) content.openSettings(paneId, contentIdOf(pane));
+                break;
+            }
             case MINIMISE:
                 setPaneMinimised(paneId, true);
                 break;

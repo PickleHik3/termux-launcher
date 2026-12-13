@@ -187,6 +187,31 @@ public class TilingTabStripLookTest {
         assertEquals(600, slot.right);
     }
 
+    @Test public void aLinuxAppWindowsPillLeadsWithSettingsATerminalsDoesNot() {
+        TilingTabStrip strip = laidOut(600);
+        java.util.List<TilingTabStrip.Tab> app = new java.util.ArrayList<>();
+        app.add(new TilingTabStrip.Tab(1, com.termux.app.tiling.PaneKind.LINUX_APP, "Firefox", null, null));
+        strip.set(app, 1, false);
+        assertEquals(5, strip.controlCount());
+        assertEquals(TilingTabStrip.Button.SETTINGS, strip.control(0));
+        assertEquals(TilingTabStrip.Button.CLOSE, strip.control(4));
+        strip.setActions(true, true);
+        assertEquals("a Home Float's pill keeps it too", TilingTabStrip.Button.SETTINGS, strip.control(0));
+        assertEquals(3, strip.controlCount());
+        strip.setActions(false, false);
+        strip.set(tabs("vim"), 1, false);
+        assertEquals(4, strip.controlCount());
+        assertEquals(TilingTabStrip.Button.MINIMISE, strip.control(0));
+    }
+
+    @Test public void onlyLinuxAppsAndTheDisplayHaveSettings() {
+        assertTrue(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.LINUX_APP));
+        assertTrue(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.DISPLAY));
+        assertFalse(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.SHELL));
+        assertFalse(TilingTabStrip.hasSettings(com.termux.app.tiling.PaneKind.ASSISTANT));
+        assertFalse(TilingTabStrip.hasSettings(null));
+    }
+
     private static TilingTabStrip recording(java.util.List<Long> pressed, java.util.List<Long> torn) {
         View host = new View(ApplicationProvider.getApplicationContext());
         TilingTabStrip strip = new TilingTabStrip(host, new TilingTabStrip.Listener() {

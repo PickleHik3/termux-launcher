@@ -46,7 +46,7 @@ import java.util.Objects;
 final class TilingTabStrip {
 
     /** What the bar asks of its pane: the pill's buttons, a tab's Close, and Rename. */
-    enum Button { MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
+    enum Button { SETTINGS, MINIMISE, MAXIMISE, FLOAT, TILE, CLOSE, CLOSE_TAB, RENAME, MOVE }
 
     /** What a tap, a drag or a hold on the bar asks for. */
     interface Listener {
@@ -129,11 +129,36 @@ final class TilingTabStrip {
     /** A Home float's: it cannot be tiled or maximised either. */
     private static final Button[] HOME_FLOAT_BUTTONS = {Button.MINIMISE, Button.CLOSE};
 
+    /** The same, led by Settings, for a pane whose app has a settings page ({@link #hasSettings}). */
+    private static final Button[] PILL_SETTINGS_BUTTONS = withSettings(PILL_BUTTONS);
+    private static final Button[] FLOAT_SETTINGS_BUTTONS = withSettings(FLOAT_BUTTONS);
+    private static final Button[] HOME_FLOAT_SETTINGS_BUTTONS = withSettings(HOME_FLOAT_BUTTONS);
+
     /** The buttons a pane's pill offers: only those that run ({@link TilingStack}'s rules). */
     @NonNull
     static Button[] actionsFor(boolean floating, boolean home) {
-        if (!floating) return PILL_BUTTONS;
-        return home ? HOME_FLOAT_BUTTONS : FLOAT_BUTTONS;
+        return actionsFor(floating, home, false);
+    }
+
+    /** As above; {@code settings} leads them with Settings. */
+    @NonNull
+    static Button[] actionsFor(boolean floating, boolean home, boolean settings) {
+        if (!floating) return settings ? PILL_SETTINGS_BUTTONS : PILL_BUTTONS;
+        if (home) return settings ? HOME_FLOAT_SETTINGS_BUTTONS : HOME_FLOAT_BUTTONS;
+        return settings ? FLOAT_SETTINGS_BUTTONS : FLOAT_BUTTONS;
+    }
+
+    /** Whether a pane of {@code kind} has a settings page: a Linux app (its own) and the Display. */
+    static boolean hasSettings(@Nullable PaneKind kind) {
+        return kind == PaneKind.LINUX_APP || kind == PaneKind.DISPLAY;
+    }
+
+    @NonNull
+    private static Button[] withSettings(@NonNull Button[] buttons) {
+        Button[] out = new Button[buttons.length + 1];
+        out[0] = Button.SETTINGS;
+        System.arraycopy(buttons, 0, out, 1, buttons.length);
+        return out;
     }
     /** The shown tab's controls, left to right: Move (drag it out of the group), Rename and Close. */
     private static final Button[] TAB_BUTTONS = {Button.MOVE, Button.RENAME, Button.CLOSE_TAB};
@@ -208,6 +233,9 @@ final class TilingTabStrip {
     private boolean mAtBottom;
     /** What the pill offers: a tile's four by default, fewer for a Float. */
     @NonNull private Button[] mActions = PILL_BUTTONS;
+    /** What {@link #setActions} was last told: the pane is a Float, of Home. */
+    private boolean mFloating;
+    private boolean mHome;
     /** Whether the pane is a pinned Float: a small pin follows its name. */
     private boolean mPinned;
     @Nullable private Drawable mPinMark;
@@ -369,6 +397,7 @@ final class TilingTabStrip {
         }
         rejoin();
         tintIcons();
+        pickActions();
         mLaidWidth = -1;
         return true;
     }
@@ -408,7 +437,14 @@ final class TilingTabStrip {
 
     /** The pane is a Float ({@code floating}) of Home or not: its pill offers what runs. True when it changed. */
     boolean setActions(boolean floating, boolean home) {
-        Button[] actions = actionsFor(floating, home);
+        mFloating = floating;
+        mHome = home;
+        return pickActions();
+    }
+
+    /** The pill's buttons for the pane and the shown tab's kind; true when they changed. */
+    private boolean pickActions() {
+        Button[] actions = actionsFor(mFloating, mHome, hasSettings(shownKind()));
         if (actions == mActions) return false;
         mActions = actions;
         return true;

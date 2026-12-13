@@ -14,10 +14,13 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceScreen;
 
 import com.termux.R;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.fragments.settings.AppIconPreference;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.x11.LinuxAppCatalog;
 import com.termux.app.x11.LinuxAppIcons;
+import com.termux.app.x11.X11AppSettingsResolver;
 import com.termux.app.x11.X11AppSettingsStore;
 
 import java.io.File;
@@ -30,6 +33,10 @@ import java.util.concurrent.Executors;
 /**
  * Every installed Linux app, one row each, opening that app's own page
  * ({@link X11AppPreferencesFragment}). An app whose settings differ from the display's says so.
+ *
+ * <p>Opened with {@link SettingsActivity#EXTRA_INITIAL_PLACE} naming a window's app (its id or
+ * window class, as a window's settings button sends it), it goes on to that app's page once the
+ * list is read, so Back comes to the list.
  *
  * <p>Built at runtime because the rows are the install's, like the page it replaces. The
  * catalogue and the icons are read off the main thread; coming back to the page only re-reads
@@ -48,6 +55,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
     });
     @Nullable private X11AppSettingsStore store;
     private boolean bound;
+    /** The app whose page opens once the list is read; null once it has, or for none. */
+    @Nullable private String openOnBind;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -56,6 +65,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(context);
         setPreferenceScreen(screen);
         store = new X11AppSettingsStore(context);
+        Bundle args = getArguments();
+        if (savedInstanceState == null && args != null) openOnBind = args.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
 
         Preference loading = new Preference(context);
         loading.setKey("x11_apps_loading");
@@ -123,7 +134,8 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
         }
         for (int i = 0; i < apps.size(); i++) {
             LinuxAppCatalog.LinuxApp app = apps.get(i);
-            Preference row = new Preference(context);
+            // An app's own icon keeps its colours; without one the row wears the settings glyph.
+            Preference row = icons.get(i) != null ? new AppIconPreference(context) : new Preference(context);
             row.setKey(KEY_PREFIX + app.id);
             row.setTitle(app.name);
             if (icons.get(i) != null) row.setIcon(icons.get(i));
@@ -138,7 +150,13 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
             screen.addPreference(row);
         }
         SettingsLayoutUtils.applyScreenLayout(this);
+        String wanted = openOnBind;
+        openOnBind = null;
+        String id = wanted == null ? null : X11AppSettingsResolver.appIdFor(apps, wanted);
+        Preference row = id == null ? null : screen.findPreference(KEY_PREFIX + id);
+        if (row != null) onPreferenceTreeClick(row);
     }
+
 
     /** Re-reads the store for every row; the catalogue stays as it was. */
     private void refreshTags() {
