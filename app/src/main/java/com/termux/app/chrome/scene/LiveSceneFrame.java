@@ -38,11 +38,18 @@ public final class LiveSceneFrame {
         @NonNull public final Bitmap bitmap;
         @NonNull public final BitmapShader shader;
         public final int generation;
+        /** The blur the frame already carries: its Gaussian sigma in screen pixels, 0 for none. */
+        public final float sigmaPx;
 
         Frame(@NonNull Bitmap bitmap, @NonNull BitmapShader shader, int generation) {
+            this(bitmap, shader, generation, 0f);
+        }
+
+        Frame(@NonNull Bitmap bitmap, @NonNull BitmapShader shader, int generation, float sigmaPx) {
             this.bitmap = bitmap;
             this.shader = shader;
             this.generation = generation;
+            this.sigmaPx = sigmaPx;
         }
     }
 
@@ -52,7 +59,7 @@ public final class LiveSceneFrame {
     }
 
     private static final int MAX_SURFACES = 32;
-    /** The blur radius is the largest one asked for in a window this long, so it follows a slider. */
+    /** The blur radius is the smallest one asked for in a window this long, so it follows a slider. */
     private static final long RADIUS_WINDOW_MS = 3000L;
 
     @Nullable private static volatile Frame sFrame;
@@ -60,7 +67,7 @@ public final class LiveSceneFrame {
     @NonNull private static final java.util.concurrent.atomic.AtomicInteger sGeneration =
         new java.util.concurrent.atomic.AtomicInteger();
     private static volatile int sRadiusDp;
-    private static int sWindowMaxDp;
+    private static int sWindowMinDp;
     private static long sWindowStartMs;
 
     // Main thread only from here.
@@ -109,19 +116,21 @@ public final class LiveSceneFrame {
 
     /**
      * Main thread, from the blur cache: a glass surface asked for a frame at {@code blurRadiusDp}.
-     * The live frame is blurred at one radius for every surface, the largest one asked for in the
-     * last few seconds. Touches no Android class, so the cache stays testable.
+     * The live frame is blurred at one radius for every surface, the smallest one asked for in the
+     * last few seconds: a Live glass adds what its own radius still lacks ({@link Frame#sigmaPx}),
+     * and none takes off what a larger ask put in. A surface that draws the frame as it is gets at
+     * most its own blur. Touches no Android class, so the cache stays testable.
      */
     public static void noteBlurRadius(int blurRadiusDp) {
         if (blurRadiusDp <= 0) return;
         long now = System.nanoTime() / 1_000_000L;
         if (sRadiusDp == 0) sRadiusDp = blurRadiusDp;
         if (now - sWindowStartMs > RADIUS_WINDOW_MS) {
-            if (sWindowMaxDp > 0) sRadiusDp = sWindowMaxDp;
-            sWindowMaxDp = 0;
+            if (sWindowMinDp > 0) sRadiusDp = sWindowMinDp;
+            sWindowMinDp = 0;
             sWindowStartMs = now;
         }
-        if (blurRadiusDp > sWindowMaxDp) sWindowMaxDp = blurRadiusDp;
+        if (sWindowMinDp == 0 || blurRadiusDp < sWindowMinDp) sWindowMinDp = blurRadiusDp;
     }
 
     /** The radius, in dp, the live frame is blurred at; 0 until glass has asked for any. */
@@ -131,8 +140,13 @@ public final class LiveSceneFrame {
 
     /** Any thread: a new frame is ready; the visible glass is invalidated once, on the main thread. */
     public static void publish(@NonNull Bitmap bitmap, @NonNull BitmapShader shader) {
+        publish(bitmap, shader, 0f);
+    }
+
+    /** {@link #publish} for a frame blurred at {@code sigmaPx} ({@link Frame#sigmaPx}). */
+    public static void publish(@NonNull Bitmap bitmap, @NonNull BitmapShader shader, float sigmaPx) {
         if (sFrame == null) sSweep = true;
-        sFrame = new Frame(bitmap, shader, sGeneration.incrementAndGet());
+        sFrame = new Frame(bitmap, shader, sGeneration.incrementAndGet(), sigmaPx);
         postInvalidate();
     }
 
