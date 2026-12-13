@@ -11,6 +11,7 @@ import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockLimits;
@@ -52,7 +53,7 @@ public class DockPickerCatalogueTest {
 
     @Test
     public void placedBlocksStayListedAndTextSizeIsTheButtons() {
-        List<String> home = ids(DockPickerCatalogue.table(DockLayoutDefaults.home(true, false, true), DockLayoutKind.HOME));
+        List<String> home = ids(DockPickerCatalogue.table(DockTestHomes.home(true, false, true), DockLayoutKind.HOME));
         assertTrue("the table dims a placed block, it does not drop it", home.contains("block:apps"));
         assertFalse("Switch text size does what the Text size item did", home.contains("block:text_size"));
         assertTrue(home.contains("action:terminal.font_size_toggle_compact"));
@@ -134,7 +135,9 @@ public class DockPickerCatalogueTest {
 
     @Test
     public void aBlockIsAddableOnlyWhileTheLayoutHoldsNone() {
-        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        // A Home whose status row holds the place chip.
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false)
+            .with(DockLayoutKind.HOME, DockTestHomes.home(true, false, false));
         DockLayout home = shipped.of(DockLayoutKind.HOME);
         assertFalse(DockPickerCatalogue.addable(home, DockLayoutKind.HOME, DockBlock.PLACE));
         DockEdit.Result removed = DockEdit.remove(shipped, DockLayoutKind.HOME, DockEdit.Spot.of(0, 0, 0));

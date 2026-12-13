@@ -164,15 +164,13 @@ public class DockLayoutStoreTest {
         return out;
     }
 
-    private static final List<DockBlock> SHIPPED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
-        DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER);
     /** An older saved status row's items: its Battery is the user's and stays, though Battery no longer ships. */
     private static final List<DockBlock> CARRIED_ITEMS = java.util.Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
         DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER, DockBlock.BATTERY);
 
-    /** With nothing stored, the shipped Home follows the place status stood in and the readings left on. */
+    /** With nothing stored, the shipped Home wears no status wherever it stood: its Dock holds the marks and weather. */
     @Test
-    public void theShippedHomeFollowsWhereStatusStood() {
+    public void theShippedHomeWearsNoStatusWhereverItStood() {
         file.clear();
         DockShippedLayouts.Source top = new DockShippedLayouts.Source() {
             @Override public DockLayouts layouts() {
@@ -181,9 +179,35 @@ public class DockLayoutStoreTest {
             @Override public String statusPlace() { return StatusPlacement.TOP; }
         };
         DockLayout home = new DockLayoutStore(storage, top, Runnable::run).current().of(DockLayoutKind.HOME);
-        assertEquals(SHIPPED_ITEMS, blocksOf(StatusItems.top(home)));
-        assertEquals(2, home.rows().size());
+        assertTrue(StatusItems.top(home).isEmpty());
+        assertEquals("two Dock rows and the empty top row", 3, home.rows().size());
         assertTrue(file.isEmpty());
+    }
+
+    /** Weather switched off before the update: Home's plate wraps Search alone, its divider gone. */
+    @Test
+    public void aReadingSwitchedOffLeavesHomesPlateWrappingSearch() {
+        file.clear();
+        DockShippedLayouts.Source noWeather = new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() {
+                return DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
+            }
+            @Override public java.util.List<DockBlock> readingsShown() {
+                java.util.List<DockBlock> shown = new ArrayList<>(StatusItems.CLUSTER);
+                shown.remove(DockBlock.WEATHER);
+                return shown;
+            }
+        };
+        DockLayout home = new DockLayoutStore(storage, noWeather, Runnable::run).current().of(DockLayoutKind.HOME);
+        DockRow marks = home.rows().get(1);
+        assertEquals(2, marks.itemsOf(0).size());
+        DockItem search = marks.itemsOf(0).get(1);
+        DockTrim trim = marks.trim(0);
+        assertEquals(1, trim.groups().size());
+        assertEquals(search.first(), trim.groups().get(0).first());
+        assertEquals(search.width(), trim.groups().get(0).width());
+        assertTrue(trim.dividers().isEmpty());
+        assertFalse(DockLimits.check(home).isProblem());
     }
 
     @Test
@@ -235,7 +259,7 @@ public class DockLayoutStoreTest {
         // Home keeps deriving from the settings until it is stored itself.
         statusInDock = false;
         store.refresh();
-        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(false, false, false)), store.current().of(DockLayoutKind.HOME));
+        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(false, false)), store.current().of(DockLayoutKind.HOME));
         assertEquals(3, dockRows(store.current().of(DockLayoutKind.TERMINAL)));
     }
 
@@ -332,7 +356,7 @@ public class DockLayoutStoreTest {
         file.put("bar.home.cells", "banana");
         DockLayoutStore store = store();
         assertNotNull(store.current());
-        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(true, false, false)), store.current().of(DockLayoutKind.HOME));
+        assertEquals(StatusItems.withTopRow(DockLayoutDefaults.home(false, false)), store.current().of(DockLayoutKind.HOME));
         assertFalse(store.problems().isEmpty());
     }
 

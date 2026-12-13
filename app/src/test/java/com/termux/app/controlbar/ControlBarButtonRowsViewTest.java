@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.tiling.PaneKind;
 
 import org.junit.Before;
@@ -177,7 +178,7 @@ public class ControlBarButtonRowsViewTest {
         // row while typing.
         rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
             true, Arrays.asList(DockButtonRowsTest.key("pgup", 0), DockButtonRowsTest.key("pgdn", 1))));
-        rows.addAll(DockLayoutDefaults.home(true, false, false).rows());
+        rows.addAll(DockTestHomes.home(true, false, false).rows());
         rows.add(DockButtonRowsTest.keyRow(com.termux.app.controlbar.dock.DockRow.Show.KEYBOARD_DOWN));
         rows.add(com.termux.app.controlbar.dock.DockRow.of(com.termux.app.controlbar.dock.DockRow.Show.TYPING,
             true, Arrays.asList(DockButtonRowsTest.key("f1", 0), DockButtonRowsTest.key("f2", 1),

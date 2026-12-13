@@ -24,6 +24,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
@@ -92,7 +93,7 @@ public class ControlBarButtonTouchTest {
 
     /** Home's shipped rows and one row of {@code items}, shown {@code show}. */
     private void showRow(@NonNull DockRow.Show show, DockItem... items) {
-        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.home(true, false, false).rows());
+        List<DockRow> rows = new ArrayList<>(DockTestHomes.home(true, false, false).rows());
         rows.add(DockRow.of(show, true, Arrays.asList(items)));
         bar.onFrontChanged();
         bar.setDockLayouts(DockLayouts.linked(DockLayout.of(rows), DockLayoutDefaults.terminal()));

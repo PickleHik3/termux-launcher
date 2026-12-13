@@ -1,5 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
+import com.termux.app.controlbar.dock.DockTestHomes;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -413,7 +414,7 @@ public class DockThingsIntegrationTest {
     public void statusItemsAndButtonsMoveOntoTheTopRow() {
         // The shipped Home holds its status on top; start from one with its status in the Dock.
         store(DockLayouts.linked(com.termux.app.controlbar.dock.StatusItems.withTopRow(
-            com.termux.app.controlbar.dock.DockLayoutDefaults.home(true, false, false)),
+            com.termux.app.controlbar.dock.DockTestHomes.home(true, false, false)),
             keys("a", "b", null, "c")));
         openAsStored();
         things.arrange(true, null);

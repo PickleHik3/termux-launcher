@@ -21,6 +21,7 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
 
@@ -108,7 +109,7 @@ public class ControlBarGridBlocksTest {
 
     /** Home's shipped apps row: the deck, then Navigation and Search in a pill. */
     private static DockRow shippedAppsRow() {
-        return DockLayoutDefaults.home(true, false, false).rows().get(1);
+        return DockTestHomes.home(true, false, false).rows().get(1);
     }
 
     private void pins(int count, String... dotted) {
@@ -159,7 +160,7 @@ public class ControlBarGridBlocksTest {
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.CPU, 0, 3),
             blk(DockBlock.MARKS, 3, 5), blk(DockBlock.PLACE, 8, 2)));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
 
         RectF chip = view.zoneBounds(ControlBarRows.Zone.PLACE);
@@ -181,10 +182,10 @@ public class ControlBarGridBlocksTest {
     @Test public void theDeckNarrowedToFiveCellsHoldsItsPinsWithKeysBeside() {
         pins(9);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
+        rows.add(DockTestHomes.home(true, false, false).rows().get(0));
         rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
             key("tab", 6), tool(ControlBarTool.NAVIGATION, 8), tool(ControlBarTool.SEARCH, 9)), 0, group(0, 8, 2)));
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.deckShown());
 
@@ -216,7 +217,7 @@ public class ControlBarGridBlocksTest {
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PLACE, 0, 2),
             blk(DockBlock.CPU, 7, 3)));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 1));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 1));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.zoneBounds(ControlBarRows.Zone.MARKS).isEmpty());
         tap(cellFrom(5), 4f + 22f);
@@ -257,7 +258,7 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.ALWAYS, key("esc", 0), tool(ControlBarTool.SEARCH, 1)));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         // The key row's Search is the first Search tool cell (the apps row holds the other).
         RectF search = view.zoneBounds(ControlBarRows.Zone.SEARCH);
@@ -281,12 +282,12 @@ public class ControlBarGridBlocksTest {
     @Test public void theAppsAndAGroupBesideThemAreOneHeightAndApart() {
         pins(9);
         List<DockRow> rows = new ArrayList<>();
-        rows.add(DockLayoutDefaults.home(true, false, false).rows().get(0));
+        rows.add(DockTestHomes.home(true, false, false).rows().get(0));
         rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS,
             blk(DockBlock.PINNED_APPS, 0, 6), key("left", 6), key("right", 7),
             tool(ControlBarTool.SEARCH, 8), tool(ControlBarTool.KEYBOARD, 9)), 0,
             group(0, 6, 4)));
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
         assertTrue(view.deckShown());
         assertEquals(1, view.mButtonPills.size());
         AppDeckLayout.Geometry deck = view.deckGeometry();
@@ -308,7 +309,7 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(com.termux.app.controlbar.dock.TestGroups.grouped(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 8),
             tool(ControlBarTool.SEARCH, 8), key("esc", 9)), 0, group(0, 0, 9)));
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertEquals(1, view.mButtonPills.size());
         RectF pill = view.mButtonPills.get(0);
@@ -323,7 +324,7 @@ public class ControlBarGridBlocksTest {
      */
     @Test public void homesAppDeckKeepsItsPaddingUnderIt() {
         pins(4);
-        DockLayout shipped = DockLayoutDefaults.home(true, false, false);
+        DockLayout shipped = DockTestHomes.home(true, false, false);
         List<DockRow> grid = new ArrayList<>();
         DockRow status = shipped.rows().get(0);
         grid.add(DockRow.of(status.show(), false, status.itemsOf(0)));
@@ -374,7 +375,7 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row);
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         android.graphics.Canvas canvas = new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
             view.getWidth(), view.getHeight(), android.graphics.Bitmap.Config.ARGB_8888));
         view.draw(canvas);
@@ -395,7 +396,7 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(DockRow.of(DockRow.Show.KEYBOARD_DOWN, true, items));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
     }
 
@@ -451,7 +452,7 @@ public class ControlBarGridBlocksTest {
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PLACE, 0, 1),
             blk(DockBlock.CPU, 5, 5)));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(reel.isEmpty());
@@ -466,7 +467,7 @@ public class ControlBarGridBlocksTest {
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
             DockRow.Show.KEYBOARD_DOWN, true, 2));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         float band = DockButtonRows.of(DockLayout.of(rows), ControlBarPlacement.Place.HOME).gridRowDp(false, 0);
         RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
         assertFalse(reel.isEmpty());
@@ -484,7 +485,7 @@ public class ControlBarGridBlocksTest {
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
             DockRow.Show.KEYBOARD_DOWN, true, 2));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         for (float card : new float[] {12f, 20f, 28f}) {
             view.setCornerRadiusPx(card);
             RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
@@ -502,7 +503,7 @@ public class ControlBarGridBlocksTest {
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
             DockRow.Show.KEYBOARD_DOWN, true, 2));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         view.setCornerRadiusPx(24f);
         RectF reel = new RectF(view.mReelDrawer.rect());
         assertEquals(ControlBarPlacement.pieceCornerPx(24f, Math.min(reel.width(), reel.height()), 1f),
@@ -536,7 +537,7 @@ public class ControlBarGridBlocksTest {
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 0, 1).withHeight(2))),
             DockRow.Show.KEYBOARD_DOWN, true, 2));
         rows.add(shippedAppsRow());
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(3, 0));
         RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
         // The stations spread along the reel's whole height: a drag turns by that length, not the width's.
         float along = reel.height() / 76f;
@@ -601,7 +602,7 @@ public class ControlBarGridBlocksTest {
     }
 
     @Test public void layoutChangeCancelsToolAndPinGestures() {
-        DockLayout shipped = DockLayoutDefaults.home(true, false, false);
+        DockLayout shipped = DockTestHomes.home(true, false, false);
         // A row swap under a finger on a tool: Search at cell 1, then Navigation there.
         List<DockRow> first = Collections.singletonList(row(DockRow.Show.ALWAYS, key("esc", 0),
             tool(ControlBarTool.SEARCH, 1)));
@@ -643,7 +644,7 @@ public class ControlBarGridBlocksTest {
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.ALWAYS, blk(DockBlock.PINNED_APPS, 0, 5), key("esc", 5),
             key("tab", 6)));
-        show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(1, 0));
+        show(rows, DockTestHomes.home(true, false, false), ControlBarFront.home(1, 0));
         assertEquals(DockPlacement.Case.CHANGED, view.placement());
         assertTrue(view.deckTakes());
         int[] at = new int[2];

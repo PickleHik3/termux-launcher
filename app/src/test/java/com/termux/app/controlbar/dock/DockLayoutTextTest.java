@@ -93,9 +93,9 @@ public class DockLayoutTextTest {
     @Test
     public void theShippedHomeReadsAsTodaysRows() {
         Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*20% marks*50% cpu*10% memory*10% weather*10%", text.get("bar.home.row.1"));
-        assertEquals("keyboard down, every page", text.get("bar.home.row.1.show"));
-        assertEquals("drawer*10% apps*80% search*10%", text.get("bar.home.row.2"));
+        assertEquals("drawer*10% apps*90%", text.get("bar.home.row.1"));
+        assertEquals("always, every page", text.get("bar.home.row.1.show"));
+        assertEquals("marks*40% .*30% (search*10% divider weather*20%)", text.get("bar.home.row.2"));
         assertEquals("always, every page", text.get("bar.home.row.2.show"));
         assertEquals("one item as wide as the line needs no width", "az", text.get("bar.home.row.3"));
         assertEquals("always, every page", text.get("bar.home.row.3.show"));

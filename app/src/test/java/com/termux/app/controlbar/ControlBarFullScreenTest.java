@@ -463,6 +463,8 @@ public class ControlBarFullScreenTest {
         // Status at the top, as it ships.
         bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
         bar.attachTopBar(new android.widget.FrameLayout(activity));
+        // The Workspace in front: Home's Dock holds no top row.
+        bar.onFrontChanged();
         final int[] told = {0};
         bar.setTopHeldListener(() -> told[0]++);
         assertTrue("the shipped Workspace Dock has a top row", bar.workspaceTopHeld());

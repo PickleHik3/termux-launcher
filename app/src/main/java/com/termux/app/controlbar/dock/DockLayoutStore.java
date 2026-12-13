@@ -273,7 +273,8 @@ public final class DockLayoutStore {
             List<DockItem> page = row.itemsOf(0);
             List<DockItem> kept = shownOnly(page);
             if (kept.size() == page.size()) continue;
-            rows.set(r, row.withPage(0, kept));
+            // A plate or divider that held a dropped reading wraps what is left (Home's Search | weather).
+            rows.set(r, row.withPage(0, kept).withTrim(0, row.trim(0).wrapping(kept)));
             changed = true;
         }
         return changed ? layout.withRows(rows) : layout;

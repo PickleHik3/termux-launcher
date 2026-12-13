@@ -41,8 +41,10 @@ public class DockShippedLayoutsTest {
     @Test
     public void theHomeScreenSetGivesHomeAndEachWorkspaceTheirPinnedApps() {
         DockLayouts set = DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
-        assertEquals(Arrays.asList("apps@0*9", id(ControlBarTool.SEARCH) + "@9*1"),
-            itemsOf(dockRow(set.of(DockLayoutKind.HOME))));
+        DockLayout home = set.of(DockLayoutKind.HOME);
+        assertEquals(Arrays.asList("apps@0*10"), itemsOf(home.rows().get(0)));
+        assertEquals(Arrays.asList("marks@0*4", id(ControlBarTool.SEARCH) + "@7*1", "weather@8*2"),
+            itemsOf(home.rows().get(1)));
         assertEquals(Arrays.asList(id(ControlBarTool.NEW_TERMINAL) + "@0*1", "apps@1*6",
                 id(ControlBarTool.NAVIGATION) + "@7*1", id(ControlBarTool.SEARCH) + "@8*1",
                 id(ControlBarTool.KEYBOARD) + "@9*1"),
@@ -73,7 +75,8 @@ public class DockShippedLayoutsTest {
         List<DockBlock> placeMarksReadings = Arrays.asList(DockBlock.PLACE, DockBlock.MARKS,
             DockBlock.CPU, DockBlock.MEMORY, DockBlock.WEATHER);
         DockLayouts home = DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
-        for (DockLayoutKind kind : DockLayoutKind.values()) {
+        assertTrue("Home's Dock holds its marks and weather", StatusItems.top(home.of(DockLayoutKind.HOME)).isEmpty());
+        for (DockLayoutKind kind : Arrays.asList(DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS)) {
             DockLayout layout = home.of(kind);
             assertEquals(kind.name(), placeMarksReadings, blocksOf(StatusItems.top(layout)));
             assertEquals("one Dock row under the top row", 2, layout.rows().size());
@@ -88,7 +91,7 @@ public class DockShippedLayoutsTest {
     @Test
     public void inTheDockTheStatusIsARowOverTheDockRowShownWithTheKeyboardDown() {
         DockLayouts set = DockShippedLayouts.derive(false, StatusPlacement.DOCK, false, false);
-        for (DockLayoutKind kind : DockLayoutKind.values()) {
+        for (DockLayoutKind kind : Arrays.asList(DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS)) {
             DockLayout layout = set.of(kind);
             assertEquals(kind.name(), 2, layout.rows().size());
             DockRow status = layout.rows().get(0);
@@ -104,7 +107,7 @@ public class DockShippedLayoutsTest {
     public void hiddenStatusLeavesTheDockRowAlone() {
         for (boolean terminalOnly : new boolean[] {false, true}) {
             DockLayouts set = DockShippedLayouts.derive(terminalOnly, StatusPlacement.HIDDEN, false, false);
-            for (DockLayoutKind kind : DockLayoutKind.values()) {
+            for (DockLayoutKind kind : Arrays.asList(DockLayoutKind.TERMINAL, DockLayoutKind.LINUX_APPS)) {
                 assertEquals(1, set.of(kind).rows().size());
                 assertEquals(DockRow.Show.ALWAYS, set.of(kind).rows().get(0).show());
             }
@@ -114,9 +117,9 @@ public class DockShippedLayoutsTest {
     @Test
     public void theSwitchesStillAddTheDrawerItemAndTheLettersToHome() {
         DockLayout home = DockShippedLayouts.derive(false, StatusPlacement.HIDDEN, true, true).of(DockLayoutKind.HOME);
-        assertEquals(Arrays.asList(id(ControlBarTool.DRAWER) + "@0*1", "apps@1*8", id(ControlBarTool.SEARCH) + "@9*1"),
+        assertEquals(Arrays.asList(id(ControlBarTool.DRAWER) + "@0*1", "apps@1*9"),
             itemsOf(home.rows().get(0)));
-        assertTrue(home.rows().get(1).holdsOnlyAz());
+        assertTrue(home.rows().get(2).holdsOnlyAz());
     }
 
     @Test

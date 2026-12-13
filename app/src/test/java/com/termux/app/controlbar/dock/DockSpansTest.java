@@ -252,7 +252,7 @@ public class DockSpansTest {
         DockItem tall = DockItem.button(DockButton.of(DockAct.key("tab")), 3 * C, 2 * C).withLine(1).withHeight(2);
         DockRow band = new DockRow(Collections.singletonList(Arrays.asList(key("esc", 3), tall)),
             DockRow.Show.ALWAYS, false).withLines(3);
-        return DockLayouts.linked(DockLayoutDefaults.home(false, false, false),
+        return DockLayouts.linked(DockTestHomes.home(false, false, false),
             DockLayout.of(Collections.singletonList(band)));
     }
 
@@ -302,7 +302,7 @@ public class DockSpansTest {
 
     /** Terminal: {@code rows} as its layout; Home as shipped. */
     private static DockLayouts terminal(DockRow... rows) {
-        return DockLayouts.linked(DockLayoutDefaults.home(false, false, false), DockLayout.of(Arrays.asList(rows)));
+        return DockLayouts.linked(DockTestHomes.home(false, false, false), DockLayout.of(Arrays.asList(rows)));
     }
 
     /** Terminal, keyboard down: a two-line band, tab on line 1 beside a tall esc; then a one-line row. */
