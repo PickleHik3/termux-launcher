@@ -155,6 +155,18 @@ public class DockLayoutDefaultsTest {
     }
 
     @Test
+    public void theDrawerSwitchOnTheShippedHomeGivesTheShippedHomeWithTheDrawer() {
+        DockSwitchPolicy.Switches off = new DockSwitchPolicy.Switches(false);
+        DockSwitchPolicy.Switches on = new DockSwitchPolicy.Switches(true);
+        assertEquals(DockLayoutDefaults.home(true, false),
+            DockSwitchPolicy.apply(DockLayoutDefaults.home(false, false), off, on));
+        // Off again, the Drawer goes and the apps keep their place (the switch never moves them).
+        DockLayout off2 = DockSwitchPolicy.apply(DockLayoutDefaults.home(true, false), on, off);
+        assertEquals(1, off2.rows().get(0).itemsOf(0).size());
+        assertEquals(DockLayoutDefaults.home(false, false).rows().get(1), off2.rows().get(1));
+    }
+
+    @Test
     public void homeWearsNoStatusWhereverTheStatusStands() {
         for (String place : java.util.Arrays.asList(StatusPlacement.TOP, StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {
             for (boolean terminalOnly : new boolean[] {false, true}) {

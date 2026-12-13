@@ -154,6 +154,33 @@ public final class DockTrim {
         return of(groups, dividers);
     }
 
+    /**
+     * This trim over {@code items} after some left the page: each group wraps what still stands on
+     * it ({@link DockGroup#wrapping}) and goes when nothing does; a divider stays only with an item
+     * on its line on either side of it.
+     */
+    @NonNull
+    public DockTrim wrapping(@NonNull List<DockItem> items) {
+        if (isEmpty()) return this;
+        List<DockGroup> groups = new ArrayList<>();
+        for (DockGroup group : mGroups) {
+            DockGroup wrapped = group.wrapping(items);
+            if (wrapped != null) groups.add(wrapped);
+        }
+        List<DockDivider> dividers = new ArrayList<>();
+        for (DockDivider divider : mDividers) {
+            boolean before = false;
+            boolean after = false;
+            for (DockItem item : items) {
+                if (divider.line() < item.line() || divider.line() >= item.line() + item.height()) continue;
+                if (item.end() <= divider.cell()) before = true;
+                if (item.first() >= divider.cell()) after = true;
+            }
+            if (before && after) dividers.add(divider);
+        }
+        return groups.equals(mGroups) && dividers.equals(mDividers) ? this : of(groups, dividers);
+    }
+
     /** This trim without the dividers on the lines {@code gone} answers true for. */
     @NonNull
     public DockTrim withoutDividersOn(@NonNull IntPredicate gone) {

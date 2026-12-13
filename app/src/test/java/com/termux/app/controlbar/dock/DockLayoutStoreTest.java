@@ -184,6 +184,32 @@ public class DockLayoutStoreTest {
         assertTrue(file.isEmpty());
     }
 
+    /** Weather switched off before the update: Home's plate wraps Search alone, its divider gone. */
+    @Test
+    public void aReadingSwitchedOffLeavesHomesPlateWrappingSearch() {
+        file.clear();
+        DockShippedLayouts.Source noWeather = new DockShippedLayouts.Source() {
+            @Override public DockLayouts layouts() {
+                return DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
+            }
+            @Override public java.util.List<DockBlock> readingsShown() {
+                java.util.List<DockBlock> shown = new ArrayList<>(StatusItems.CLUSTER);
+                shown.remove(DockBlock.WEATHER);
+                return shown;
+            }
+        };
+        DockLayout home = new DockLayoutStore(storage, noWeather, Runnable::run).current().of(DockLayoutKind.HOME);
+        DockRow marks = home.rows().get(1);
+        assertEquals(2, marks.itemsOf(0).size());
+        DockItem search = marks.itemsOf(0).get(1);
+        DockTrim trim = marks.trim(0);
+        assertEquals(1, trim.groups().size());
+        assertEquals(search.first(), trim.groups().get(0).first());
+        assertEquals(search.width(), trim.groups().get(0).width());
+        assertTrue(trim.dividers().isEmpty());
+        assertFalse(DockLimits.check(home).isProblem());
+    }
+
     @Test
     public void statusRowValidatesAtEveryAllowedCellCount() {
         for (int cells = 6; cells <= 12; cells++) {
