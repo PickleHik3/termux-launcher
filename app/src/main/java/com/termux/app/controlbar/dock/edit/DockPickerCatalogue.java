@@ -75,8 +75,6 @@ public final class DockPickerCatalogue {
      */
     static boolean addable(@Nullable DockLayout editing, @NonNull DockLayoutKind kind,
                                    @NonNull DockBlock block) {
-        // The A-Z letters are drawn on Home only; elsewhere they would be an empty hole.
-        if (block == DockBlock.AZ && kind != DockLayoutKind.HOME) return false;
         return editing == null || !placed(editing, block);
     }
 

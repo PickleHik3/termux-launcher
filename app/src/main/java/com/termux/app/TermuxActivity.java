@@ -19716,7 +19716,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
-        return arrangement.underControlBar(false, trmxAzJoinsBar() ? null : azEdge(azPlace()));
+        return arrangement.underControlBar(false, homeAzJoinsBar() ? null : azEdge(azPlace()));
     }
 
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
@@ -19744,13 +19744,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Home's A–Z is an item of the control bar's card: the layout holds it in the Dock (an
-     * item in any row, a column of the rail in landscape), not on a side of Home. The letters' view
-     * exists with the bar (installAzJoinedRow); the bar draws it over the item's cells.
+     * Whether the A–Z of the layout in front is an item of the control bar's card: Home's or a
+     * Workspace's layout holds it in the Dock (an item in any row, a column of the rail in
+     * landscape), not on a side of Home. The letters' view exists with the bar
+     * (installAzJoinedRow); the bar draws it over the item's cells.
      */
     private boolean trmxAzJoinsBar() {
+        com.termux.app.controlbar.dock.DockLayoutKind front = mControlBar == null
+            ? com.termux.app.controlbar.dock.DockLayoutKind.HOME : mControlBar.frontLayoutKind();
+        return azJoinsBarIn(front);
+    }
+
+    /** Whether Home's A–Z is an item of the bar's card, whatever is in front: Home's arrangement reads it. */
+    private boolean homeAzJoinsBar() {
+        return azJoinsBarIn(com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+    }
+
+    private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
         return mPreferences != null && mAzJoinedRowView != null
-            && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(azPlace());
+            && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
+                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
     }
 
     /**

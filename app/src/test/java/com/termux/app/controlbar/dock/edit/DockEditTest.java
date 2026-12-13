@@ -188,13 +188,18 @@ public class DockEditTest {
     }
 
     @Test
-    public void theAzItemIsRefusedOnTerminalAndLinuxAppsAndNotOffered() {
-        assertEquals(DockRefusal.AZ_ONLY_ON_HOME.english, refused(DockEdit.add(base(), T, 0, 0, DockBlock.AZ)));
-        assertFalse(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
-        assertFalse(DockPickerCatalogue.addable(base().of(T), DockLayoutKind.LINUX_APPS, DockBlock.AZ));
+    public void theAzItemIsOfferedAndAddedOnTerminalAndLinuxAppsOnceEach() {
+        assertTrue(DockPickerCatalogue.addable(base().of(T), T, DockBlock.AZ));
+        assertTrue(DockPickerCatalogue.addable(base().of(T), DockLayoutKind.LINUX_APPS, DockBlock.AZ));
+        boolean offered = false;
         for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(base().of(T), T)) {
-            assertFalse(entry.id, entry.id.equals("block:" + DockBlock.AZ.id()));
+            offered |= entry.id.equals("block:" + DockBlock.AZ.id());
         }
+        assertTrue(offered);
+        DockLayouts withAz = ok(DockEdit.add(base(), T, 0, 0, DockBlock.AZ));
+        assertTrue(withAz.of(T).rows().get(0).holds(DockBlock.AZ));
+        assertFalse(DockPickerCatalogue.addable(withAz.of(T), T, DockBlock.AZ));
+        assertEquals(DockRefusal.BLOCK_TWICE_HERE.english, refused(DockEdit.add(withAz, T, 0, 0, DockBlock.AZ)));
     }
 
     @Test
