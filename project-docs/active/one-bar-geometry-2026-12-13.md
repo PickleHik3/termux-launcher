@@ -68,3 +68,22 @@ reset number (`AppearanceReset.NUMBER`) stays.
 
 - The Appearance editor's other rows (wallpaper, theme, glass) and whether it stays at all.
 - The Workspaces item's name cut short ("Worksp…") at three cells: a separate fit question.
+
+## As built (2026-12-13)
+
+- The old Corners and Margin readers (`getSurfaceGlobalValue`, `getSurfaceValue`, the Look grid's
+  Corners and Margin cells, `launcherctl look`) read and write the two numbers; the old keys and
+  grid cells are deleted once (`dropOldShapeKeys`, marker `old_shape_keys_dropped_2026_12_13`).
+- Flush is an edge (`ControlBarPlacement.FlushEdge`): the bottom for a Docked Dock, the rail's
+  side, the top for a Docked top bar. The glass is laid past that edge (`FlushGlass`).
+- The inside air is `ControlBarPlacement.INSIDE_AIR_DP` (4 dp): the Dock's ends were 6 dp, the
+  top bar's 2 dp. In the least top bar (32 dp) the row is now 24 dp tall, so its items are 4 dp
+  smaller than before.
+- Every piece's corner is `ControlBarPlacement.pieceCornerPx`; the lit tab takes the Windows
+  piece's corner less its gap.
+- Kept, against the "What goes" list: `DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP` is the old
+  Dock row's icon inset, which also sizes the icon cap (`IconSizeCap`), not a side gap round a
+  bar; removing it would change icon sizes. The "auto" corner's readers
+  (`resolveAutoCornerRadiusDp`) stay: no store answers -1 any more, and the drawer still uses it.
+- A Docked rail stands flush to the window's edge. Where the window itself stops short of a side
+  cutout, the glass does too.
