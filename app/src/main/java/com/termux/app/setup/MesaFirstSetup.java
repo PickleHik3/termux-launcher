@@ -113,12 +113,12 @@ public final class MesaFirstSetup {
     /**
      * The script, run by bash in the prefix (KeyboardDataInstall's package route): it first
      * repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo} (Termux's
-     * main repository carries {@code mesa} and Turnip; the step stays for older prefixes), updates and upgrades and installs, every apt step waiting up to {@link
-     * #LOCK_WAIT_SECONDS} for the lock; on pacman (told apart by {@link
-     * KeyboardDataInstall#PACMAN_PREFIX_TEST}) it waits for the database lock, upgrades and
-     * installs, Turnip along with Mesa where the phone has an Adreno GPU ({@link #TURNIP_LINE}).
-     * Then tlstore installs the add-on. The first line records the process group, so a
-     * timeout ends the whole run, apt and dpkg included.
+     * main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
+     * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
+     * for the lock; on pacman (told apart by {@link KeyboardDataInstall#PACMAN_PREFIX_TEST}) it
+     * waits for the database lock, upgrades and installs, Turnip along with Mesa where the phone
+     * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. The first line
+     * records the process group, so a timeout ends the whole run, apt and dpkg included.
      */
     @NonNull
     public static String script(@NonNull String pidFile) {
