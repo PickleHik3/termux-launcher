@@ -171,7 +171,7 @@ public final class LiveSceneFrame {
         postInvalidate();
     }
 
-    /** Main thread: the copy {@link #readable} handed out last, kept for that frame. */
+    /** Main thread: the copy {@link #readable} handed out last, kept until the next publish. */
     private static final ReadableCopy<Frame, Bitmap> sReadable = new ReadableCopy<>();
 
     /**
@@ -287,6 +287,9 @@ public final class LiveSceneFrame {
 
     private static void invalidateDrawn() {
         sInvalPending.set(false);
+        // A software canvas's copy is of the frame just replaced (or retired): let it go, whichever
+        // capture asked for it (a window switch, a page picture, a pane snapshot).
+        sReadable.drop();
         Trace.beginSection("Scene.glass.publish");
         try {
             // An invalidation only schedules the draw, so the list is safe to walk and empty after:
