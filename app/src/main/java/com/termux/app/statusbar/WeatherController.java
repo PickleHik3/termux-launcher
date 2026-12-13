@@ -402,12 +402,15 @@ public final class WeatherController {
     }
 
     /**
-     * Whether a fetch for this controller's place failed after {@code fetchedAtMs}: the forecast
-     * shown is then kept across a failure, and only then is its age worth saying. A forecast past
-     * its refresh time while the next fetch is still to come or under way is not.
+     * Whether a fetch for this controller's place failed once a forecast fetched at
+     * {@code fetchedAtMs} was due for its refresh: the forecast shown is then kept across a
+     * failure, and only then is its age worth saying. A forecast past its refresh time while the
+     * next fetch is still to come or under way is not, nor is one whose only failure came while it
+     * was fresh (a tap offline): the refresh after that may well succeed.
      */
     public boolean refreshFailedSince(long fetchedAtMs) {
-        return mCachePlace != null && mCachePlace.equals(sFailedPlace) && sFailedAtMs >= fetchedAtMs;
+        return mCachePlace != null && mCachePlace.equals(sFailedPlace)
+            && sFailedAtMs >= fetchedAtMs + CACHE_TTL_MS;
     }
 
     private void publish(@NonNull Weather weather) {

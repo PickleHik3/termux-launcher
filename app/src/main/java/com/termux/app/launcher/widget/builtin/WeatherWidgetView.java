@@ -96,7 +96,11 @@ public class WeatherWidgetView extends BuiltinWidgetView {
             // A failed refresh keeps the forecast already on the card; stale beats blank. Not once
             // the place has changed (the controller emptied the cache latest points at, so it reads
             // invalid) or the picked place cannot be found: that forecast is for somewhere else.
-            if (latest != null && latest.valid && !"unknown-place".equals(weather.error)) return;
+            if (latest != null && latest.valid && !"unknown-place".equals(weather.error)) {
+                // The failure is what makes the forecast kept: its age line goes on now.
+                if (staleNow(latest) != shownStale) redraw();
+                return;
+            }
             latest = null;
             error = weather.error;
             errorPlace = weather.requestedPlace;
