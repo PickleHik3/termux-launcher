@@ -437,8 +437,9 @@ final class StackOverviewView extends FrameLayout {
      */
     boolean handleKey(int keyCode, boolean shift, boolean ctrl, boolean alt, boolean meta) {
         OverviewKeys.Action action = OverviewKeys.decide(keyCode, shift, ctrl, alt, meta);
-        // A key that moves the selection takes the scroll as a touch does.
-        if (action != OverviewKeys.Action.PASS) mTouched = true;
+        // A key that moves the selection takes the scroll as a touch does; a swallowed one (an
+        // on-screen keyboard's letter) moves nothing.
+        if (action != OverviewKeys.Action.PASS && action != OverviewKeys.Action.SWALLOW) mTouched = true;
         switch (action) {
             case PASS: return false;
             case SWALLOW: return true;

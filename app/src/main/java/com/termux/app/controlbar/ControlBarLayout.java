@@ -862,16 +862,16 @@ public final class ControlBarLayout {
             mHost.getResources().getDisplayMetrics().density);
     }
 
-    /**
-     * {@link #clearTopInWindowPx}'s rule: above a row, its folded tabs' row ({@code foldRowPx}) and
-     * the pills' band with its lift ({@link MinimisedPills#bottomAbovePx}) when {@code pills}; a
-     * rail's rows stand beside it, so its rest top is the answer.
-     */
     /** Beside a rail, the room its folded tabs' column takes past the rail, px; 0 for a row. */
     public int besideRailPx() {
         return mBar.form().isRail() ? Math.max(0, mFoldRowPx) : 0;
     }
 
+    /**
+     * {@link #clearTopInWindowPx}'s rule: above a row, its folded tabs' row ({@code foldRowPx}) and
+     * the pills' band with its lift ({@link MinimisedPills#bottomAbovePx}) when {@code pills}; a
+     * rail's rows stand beside it, so its rest top is the answer.
+     */
     static int clearTopPx(int restTopPx, boolean rail, int foldRowPx, boolean pills, float density) {
         if (rail) return restTopPx;
         int top = restTopPx - Math.max(0, foldRowPx);

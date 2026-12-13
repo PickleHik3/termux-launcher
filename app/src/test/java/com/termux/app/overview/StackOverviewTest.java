@@ -389,6 +389,37 @@ public class StackOverviewTest {
         assertEquals("the scroll stays where the user put it", 0, rows.getScrollY());
     }
 
+    /** Review: an arrow key that moved the selection keeps the scroll; an on-screen keyboard's letter (swallowed) does not. */
+    @Test public void aMovingKeyKeepsTheScroll() {
+        assertEquals("the arrow's scroll stays", 0, scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_DPAD_UP));
+    }
+
+    @Test public void aSwallowedKeyLeavesTheFrontRowToBeScrolledIn() {
+        assertTrue("a letter moved nothing: the front row is scrolled in again",
+            scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_UNKNOWN) > 0);
+    }
+
+    private int scrollAfterAKeyAndAShrink(int keyCode) {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        mController.open();
+        idle();
+        StackOverviewView view = (StackOverviewView) mSheets.getChildAt(0);
+        List<View> scrollers = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, scrollers);
+        android.widget.ScrollView rows = (android.widget.ScrollView) scrollers.get(0);
+        view.handleKey(keyCode, false, false, false, false);
+        rows.scrollTo(0, 0);
+        idle();
+        mBarRestTop = bar[1] - Math.max(0, rows.getHeight() - 180);
+        mStackOverview.barMoved();
+        idle();
+        return rows.getScrollY();
+    }
+
     @Test public void theRowsStandAtTheBottomInThumbReach() {
         mController.open();
         idle();
