@@ -53,6 +53,12 @@ public class UseAsSettingTest {
 
         UseAsSetting.write(context, UseAs.HOME);
         assertEquals(TERMUX_APP.LAUNCHER_START_IN_HOME, prefs.getLauncherStartIn());
+
+        // By way of Terminal only (Settings' Change line goes straight to Home screen): Home again.
+        UseAsSetting.write(context, UseAs.TERMINAL_HOME);
+        UseAsSetting.write(context, UseAs.TERMINAL);
+        UseAsSetting.write(context, UseAs.HOME);
+        assertEquals(TERMUX_APP.LAUNCHER_START_IN_HOME, prefs.getLauncherStartIn());
     }
 
     @Test

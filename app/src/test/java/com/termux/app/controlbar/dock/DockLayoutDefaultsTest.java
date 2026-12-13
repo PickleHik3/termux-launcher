@@ -55,6 +55,11 @@ public class DockLayoutDefaultsTest {
         assertEquals(0, top.itemsOf(0).get(0).first());
         assertEquals("the marks follow the chip", top.itemsOf(0).get(0).end(), top.itemsOf(0).get(1).first());
         assertEquals("the readings end the row", DockLayout.UNITS, top.itemsOf(0).get(4).end());
+        // Within the row caps wherever status stands, so the store takes every later edit.
+        for (String at : Arrays.asList(StatusPlacement.DOCK, StatusPlacement.HIDDEN)) {
+            DockLayouts other = DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, at, true, true);
+            assertFalse(at + ": " + DockLimits.all(other), DockLimits.check(other).isProblem());
+        }
         // The A-Z the Home screen set's switch carries stays Home's.
         assertEquals(DockLayoutDefaults.home(false, true),
             DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, StatusPlacement.TOP, false, true).of(DockLayoutKind.HOME));

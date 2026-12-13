@@ -13,12 +13,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The Docks that ship (spec project-docs/active/dock-defaults-2026-12-10.md): two sets, chosen by
- * Use as. Home wears the developer's Dock of 2026-12-13 in both sets: the pinned apps, then the
+ * The Docks that ship (spec project-docs/active/dock-defaults-2026-12-10.md): three sets, chosen
+ * by Use as. Home wears the developer's Dock of 2026-12-13 in every set: the pinned apps, then the
  * page marks with Search and the weather; the Home screen set gives each Workspace its pinned apps
- * too, and the Terminal only set gives each Workspace its place and window marks. Linux apps ship
- * as their own layout in both sets, the one Dock with Mouse mode. No key rows, no All apps button
- * and no A-Z strip ship: those two follow their own switches. A Workspace's status stands where its
+ * too, the Terminal only set gives each Workspace its place and window marks, and the Terminal
+ * Home screen set gives each the pinned apps, the A-Z strip and a centred tool group. Linux apps
+ * ship as their own layout in every set, the Docks with Mouse mode. No key rows and no All apps
+ * button ship; Home's Drawer item and A-Z strip follow their own switches. A Workspace's status stands where its
  * setting says: a top row, a row over the Dock row shown with the keyboard down, or nowhere. Home
  * has none: its Dock holds the page marks and the weather.
  */
@@ -135,11 +136,6 @@ public final class DockLayoutDefaults {
      * row. Its status is the Home screen set's (place chip and window marks, then the readings).
      * Linux apps wears the same.
      */
-    @NonNull
-    public static DockLayout terminalHome() {
-        return terminalHomeWith(Collections.<DockItem>emptyList(), StatusPlacement.HIDDEN);
-    }
-
     @NonNull
     private static DockLayout terminalHomeWith(@NonNull List<DockItem> status, @NonNull String at) {
         List<DockRow> rows = new ArrayList<>();

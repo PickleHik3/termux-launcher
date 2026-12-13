@@ -45,7 +45,7 @@ public final class UseAsAdapter implements SettingAdapter {
         TERMUX_APP.DEFAULT_USE_AS, false, SettingRefresh.LISTENER).described("Use Trmx as",
         "Whether Trmx is your home screen with Home pages, your home screen opening on a terminal, or a terminal that opens on its windows.")
         .saidAs("I don't want a home screen", "only use it as a terminal",
-            "bring back my home screen", "open on the terminal").notOffered();
+            "bring back my home screen", "home screen that starts in the terminal").notOffered();
 
     @NonNull private final Store mStore;
 

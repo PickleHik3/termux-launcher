@@ -4022,8 +4022,8 @@
     <!-- Setup wizard -->
     <string name="setup_section_home">Home screen</string>
     <string name="setup_section_review">Review</string>
-    <string name="setup_home_title">Use as your home screen?</string>
-    <string name="setup_home_description">Yes puts apps and widgets on the launcher. No opens straight into the terminal.</string>
+    <string name="setup_home_title">How will you use it?</string>
+    <string name="setup_home_description">You can change this later in Settings.</string>
     <string name="setup_home_choice">Home screen</string>
     <string name="setup_home_choice_summary">Apps, widgets and the terminal.</string>
     <string name="setup_terminal_home_choice">Terminal Home screen</string>
