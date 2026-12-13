@@ -300,6 +300,7 @@ final class VideoDecoder {
                 // The stamp only has to differ from frame to frame and never be 0.
                 sent = Math.max(1L, due);
                 codec.releaseOutputBuffer(index, sent);
+                mPacer.shown(pts, frameTimeNs);
                 break;
             }
         } catch (RuntimeException e) {

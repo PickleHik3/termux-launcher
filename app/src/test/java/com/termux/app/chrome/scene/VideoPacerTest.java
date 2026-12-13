@@ -186,4 +186,42 @@ public class VideoPacerTest {
         assertEquals(0L, VideoPacer.idleDelayMs(VideoPacer.STALL_NS - 1));
         assertEquals(VideoPacer.IDLE_LOOK_MS, VideoPacer.idleDelayMs(VideoPacer.STALL_NS));
     }
+
+    /** Plays {@code frames} frames {@code framePeriodUs} apart on a display of {@code vsyncNs}, with jitter; returns the gaps in vsyncs. */
+    private static int[] gaps(long framePeriodUs, long vsyncNs, int frames) {
+        VideoPacer pacer = new VideoPacer();
+        java.util.Random jitter = new java.util.Random(7);
+        int[] gaps = new int[frames - 1];
+        int shown = 0;
+        long lastVsync = 0;
+        for (long n = 0; shown < frames; n++) {
+            long frameTime = 1_000_000_000L + n * vsyncNs + jitter.nextInt(400_000) - 200_000;
+            long pts = shown * framePeriodUs;
+            long due = pacer.dueNs(pts, frameTime);
+            if (!VideoPacer.dueBy(due, frameTime)) continue;
+            pacer.shown(pts, frameTime);
+            if (shown > 0) gaps[shown - 1] = (int) (n - lastVsync);
+            lastVsync = n;
+            shown++;
+        }
+        return gaps;
+    }
+
+    @Test
+    public void thirtyASecondKeepsStepWithADisplayThatIsNotQuiteNinety() {
+        // Pong's panel runs at 89 Hz: three of its frames are 33.7 ms, a video frame 33.3 ms.
+        for (int gap : gaps(33_333L, 11_236_000L, 600)) assertEquals(3, gap);
+    }
+
+    @Test
+    public void twentyFourASecondKeepsItsOwnTimeOnNinety() {
+        int[] gaps = gaps(41_667L, 11_111_000L, 480);
+        long vsyncs = 0;
+        for (int gap : gaps) {
+            assertTrue(gap == 3 || gap == 4);
+            vsyncs += gap;
+        }
+        // 479 frame times of 41.667 ms are 1796 vsyncs of 11.111 ms.
+        assertEquals(1796.0, vsyncs, 4.0);
+    }
 }

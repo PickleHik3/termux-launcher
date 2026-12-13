@@ -18,8 +18,16 @@ final class VideoPacer {
     /** A rate cap lets a frame through when it is at least this share of the cap's period after the last one shown. */
     static final float CAP_SHARE = 0.75f;
 
+    /**
+     * Two frames in a row shown this close to the same lateness: the video's frame time is a whole
+     * number of the display's frames, near enough ({@link #shown}).
+     */
+    static final long LOCK_STEP_NS = 1_000_000L;
+
     private long mBaseNs;
     private boolean mBased;
+    /** How late the last frame was shown, or {@link Long#MIN_VALUE} for none since the clock was set. */
+    private long mLastLateNs = Long.MIN_VALUE;
     private long mLastKeptUs = Long.MIN_VALUE;
     /** The least media time between two frames shown, 0 for every frame ({@link #setMaxRateHz}). */
     private long mMinSpacingUs;
@@ -57,9 +65,29 @@ final class VideoPacer {
         if (!mBased || nowNs - due > STALL_NS) {
             mBaseNs = nowNs - ptsUs * 1000L;
             mBased = true;
+            mLastLateNs = Long.MIN_VALUE;
             due = nowNs;
         }
         return due;
+    }
+
+    /**
+     * The frame at {@code ptsUs} went out on the layer's frame at {@code frameTimeNs}. When it was
+     * as late as the one before it, give or take {@link #LOCK_STEP_NS}, the video's frame time
+     * fits the display's (30 a second on 90 Hz) and the clock is set to this frame: the video then
+     * keeps step with the display, one frame every so many of its frames, in place of drifting
+     * across a vsync and showing a short frame and a long one each time it does. A display is
+     * never exactly its nominal rate, so the video runs a hair fast or slow; a wallpaper has no
+     * sound to stay in step with. A video that does not fit (24 a second on 90 Hz) is never as
+     * late twice running, and keeps its own time.
+     */
+    void shown(long ptsUs, long frameTimeNs) {
+        long late = frameTimeNs - (mBaseNs + ptsUs * 1000L);
+        if (mLastLateNs != Long.MIN_VALUE && Math.abs(late - mLastLateNs) < LOCK_STEP_NS) {
+            mBaseNs += late;
+            late = 0L;
+        }
+        mLastLateNs = late;
     }
 
     /** Whether a frame due at {@code dueNs} is drawn on the frame at {@code frameTimeNs}. */
@@ -83,6 +111,7 @@ final class VideoPacer {
     /** Playback stops: the next frame shown is due the moment playback goes on. */
     void pause() {
         mBased = false;
+        mLastLateNs = Long.MIN_VALUE;
     }
 
     /**
