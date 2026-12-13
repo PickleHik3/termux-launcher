@@ -35,6 +35,11 @@ public interface TrmxLookSource {
          * own surfaces keep their floor in every Look ({@link TrmxGlass#resolveEditFloored}).
          */
         public final int floorShare;
+        /**
+         * Edge width, the lens zone's share of a surface's short side, percent: a pick sets it
+         * app-wide as it sets the slab and its light.
+         */
+        public final int edgeWidth;
 
         public Look(@NonNull String id, int opacity, int blur) {
             this(id, opacity, blur, GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0);
@@ -46,7 +51,13 @@ public interface TrmxLookSource {
 
         public Look(@NonNull String id, int opacity, int blur, int bendDp, int shine, int tintPercent,
                     int floorShare) {
+            this(id, opacity, blur, bendDp, shine, tintPercent, floorShare, GlassMaterial.EDGE_WIDTH_DEFAULT);
+        }
+
+        public Look(@NonNull String id, int opacity, int blur, int bendDp, int shine, int tintPercent,
+                    int floorShare, int edgeWidth) {
             this.id = id;
+            this.edgeWidth = GlassMaterial.clampEdgeWidth(edgeWidth);
             this.floorShare = TrmxGlass.clampShare(floorShare);
             this.opacity = TrmxProperty.OPACITY.clamp(opacity);
             this.blur = TrmxProperty.BLUR.fit(blur);

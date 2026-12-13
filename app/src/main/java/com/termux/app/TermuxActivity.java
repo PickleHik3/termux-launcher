@@ -3497,10 +3497,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mFirstRunTips != null && mControlBar != null) {
             mControlBar.view().post(() -> { if (mFirstRunTips != null) mFirstRunTips.refresh(); });
         }
-        if (mControlBar != null && mPreferences != null && !mPreferences.isTrmxAiPageNudged()) {
-            mControlBar.view().removeCallbacks(mAiPageNudge);
-            mControlBar.view().postDelayed(mAiPageNudge, AI_PAGE_NUDGE_DELAY_MS);
-        }
         Logger.logVerbose(LOG_TAG, "onResume");
         mHomePill.refresh();
         refreshPageGlyphs();
@@ -3898,8 +3894,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         lowerTransientImeOnLeave();
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
-        // The AI page's tip waits for a launcher in front: one not shown yet is taken back.
-        if (mControlBar != null) mControlBar.view().removeCallbacks(mAiPageNudge);
         if (mTilingDesktop != null) mTilingDesktop.onPause();
         if (mLinuxWindows != null) mLinuxWindows.cancelCarry();
         mStatusRow.endMarksTouch();
@@ -7724,28 +7718,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             bar.setAction(R.string.page_overview_undo, v -> undo.run()).show();
         }
     }
-
-    /** The AI page's tip, posted on resume and taken back on pause. */
-    private final Runnable mAiPageNudge = this::maybeNudgeAiPage;
-
-    /**
-     * The AI page's one-time tip (ADR 0043): on Home under Trmx, while the page is off, a notice
-     * invites the user to turn it on; a tap does. Marked shown only when it is put up on a
-     * launcher in front with focus, so a tip that could not be seen comes back on the next resume.
-     */
-    private void maybeNudgeAiPage() {
-        if (mPreferences == null || mControlBar == null) return;
-        if (!com.termux.app.wall.AiPagePlace.nudgeDue(mTilingDesktop != null,
-                mControlBar.homeInFront(), isVisible() && hasWindowFocus() && !isLayerOpen(),
-                mPreferences.isTrmxAiPageEnabled(), mPreferences.isTrmxAiPageNudged())) return;
-        mPreferences.setTrmxAiPageNudged();
-        com.termux.app.notice.AppNotice.offer(this, getString(R.string.trmx_ai_page_nudge_title),
-            getString(R.string.trmx_ai_page_nudge_hint), R.drawable.ic_ms_auto_awesome,
-            () -> aiPagePlace().turnOnAndShow());
-    }
-
-    /** How long Home settles after a resume before the AI page's tip may show. */
-    private static final long AI_PAGE_NUDGE_DELAY_MS = 4000L;
 
     /** Opens the Assistant page for an {@code ACTION_OPEN_ASSISTANT} intent (once). */
     private void handleOpenAssistantIntent(@Nullable Intent intent) {
@@ -40399,8 +40371,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override
                 public Drawable live(float radiusPx, int blurDp, int tintPercent,
                                      @NonNull com.termux.app.chrome.LivePicture live) {
+                    // Bent through the program as the bar's and the Home widgets' Live glass is.
                     return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);
                 }
             }, density);
         return mTrmxPaneGlass;
@@ -42211,6 +42184,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (window != null) showHomeFloat(window);
         }
 
+        @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
+            // Off Trmx the palette wears v1's glass.
+            if (mTilingDesktop == null) return null;
+            return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor, false, true);
+        }
+
+        @Override public void releaseDockGlass(@NonNull View anchor) {
+            trmxGlassWear().letGo(anchor);
+        }
+
         @Nullable @Override public Material material() {
             // Off Trmx the palette wears v1's glass: the keyboard's.
             if (mTilingDesktop == null || mPreferences == null || mChrome == null) return null;
@@ -42327,6 +42310,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
                            @NonNull View anchor, boolean floored) {
+        return trmxGlass(surface, radiusPx, anchor, floored, false);
+    }
+
+    /**
+     * {@link #trmxGlass}; a {@code dockPart} is a view that wears the Dock's glass apart from the
+     * bar (a palette beside a rail): its Live picture is bent through the program as the bar's is.
+     */
+    @Nullable
+    private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
+                           @NonNull View anchor, boolean floored, boolean dockPart) {
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
@@ -42336,12 +42329,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final int opacityPercent = worn.opacityPercent;
         boolean sheet = surface == com.termux.app.look.TrmxSurface.SHEETS;
         boolean bar = mControlBar != null && anchor == mControlBar.view();
+        boolean bends = bar || dockPart;
         String element = com.termux.app.chrome.TrmxGlassWear.element(bar, surface.name(),
             System.identityHashCode(anchor));
         com.termux.app.window.WindowLayer layer = sheet ? com.termux.app.window.WindowLayer.SHEETS
             : com.termux.app.window.WindowLayer.CHROME;
         float density = getResources().getDisplayMetrics().density;
-        boolean samples = com.termux.app.chrome.SheetGlass.samplesBackdrop(blurDp, opacityPercent);
+        // Live whenever anything shows through, at any Blur, as the Home widgets' glass: a Look with
+        // no Blur (Prism) still wears the picture of what is beneath, bent at its edge.
+        boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);
         // A floored sheet stands on the stored wallpaper frame, never Live (TrmxGlass.flooredWearsLive).
         boolean liveAllowed = !floored || com.termux.app.look.TrmxGlass.flooredWearsLive();
         return trmxGlassWear().wear(anchor, element, layer,
@@ -42349,7 +42345,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.chrome.TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable com.termux.app.chrome.LivePicture live) {
-                    return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
+                    return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bends,
                         floored);
                 }
 

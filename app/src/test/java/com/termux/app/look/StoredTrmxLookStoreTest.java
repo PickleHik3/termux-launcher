@@ -320,18 +320,20 @@ public class StoredTrmxLookStoreTest {
 
     /** ADR 0033: a pick of a shipped Look sets its preset's slab and light; Custom keeps them. */
     @Test
-    public void aLookPickSetsItsPresetsDepthAndShine() {
+    public void aLookPickSetsItsPresetsDepthShineAndEdgeWidth() {
         CountingPhysical physical = new CountingPhysical();
         TrmxLookStore looks = new StoredTrmxLookStore(new MemoryLookStore(),
             Collections.singletonList(TrmxLooks.shipped()), physical);
         looks.pick(TrmxLooks.PRISM, true);
         assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(100), physical.bend);
-        assertEquals(100, physical.shine);
+        assertEquals(80, physical.shine);
+        assertEquals(40, physical.edge);
         assertEquals("the thickest slab's position", 99, looks.depth());
-        assertEquals(100, looks.shine());
+        assertEquals(80, looks.shine());
         looks.pick(TrmxLooks.SOLID, true);
         assertEquals(0, physical.bend);
         assertEquals(30, physical.shine);
+        assertEquals("a preset with no edge width of its own wears the default", 25, physical.edge);
         looks.setDepth(37);
         looks.setShine(60);
         looks.pick(TrmxLookStore.CUSTOM, true);
@@ -475,8 +477,8 @@ public class StoredTrmxLookStoreTest {
         StoredTrmxLookStore.adoptLooks(backing, physical, false);
         TrmxLookStore looks = new StoredTrmxLookStore(backing, Collections.singletonList(TrmxLooks.shipped()), physical);
         assertEquals("it wore Clear without storing it", TrmxLooks.CLEAR, looks.look());
-        assertEquals(90, looks.depth());
-        assertEquals(85, looks.shine());
+        assertEquals("today's Clear", TrmxLooks.CLEAR_DEPTH, looks.depth());
+        assertEquals(TrmxLooks.CLEAR_SHINE, looks.shine());
         // Once: a Depth set afterwards is not taken back.
         looks.setDepth(30);
         StoredTrmxLookStore.adoptLooks(backing, physical, false);

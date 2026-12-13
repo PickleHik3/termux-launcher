@@ -63,6 +63,20 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
         return false;
     }
 
+    /**
+     * The Dock's own glass for {@code anchor}, the view a palette standing apart from the Dock
+     * (beside a rail) wears it on, cut to {@code radiusPx}: the palette is the Dock's extension,
+     * so it wears what the Dock wears in every Look. Null where there is none (off Trmx).
+     */
+    @Nullable
+    default android.graphics.drawable.Drawable dockGlass(@NonNull android.view.View anchor,
+                                                         float radiusPx) {
+        return null;
+    }
+
+    /** Lets go of the glass {@link #dockGlass} gave {@code anchor}. */
+    default void releaseDockGlass(@NonNull android.view.View anchor) { }
+
     /** Asks the bar's morph for a palette {@code px} tall above its row; 0 shuts it. */
     default void setBarPalette(float px) { }
 

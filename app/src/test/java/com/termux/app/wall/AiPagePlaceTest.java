@@ -172,29 +172,13 @@ public class AiPagePlaceTest {
         assertFalse("v1 reads its stored page, not the setting", new AiPagePlace(v1).wanted());
     }
 
-    @Test public void theTipIsDueOnceOnHomeUnderTrmxWhileThePageIsOff() {
-        assertTrue(AiPagePlace.nudgeDue(true, true, true, false, false));
-        assertFalse("already shown", AiPagePlace.nudgeDue(true, true, true, false, true));
-        assertFalse("already on", AiPagePlace.nudgeDue(true, true, true, true, false));
-        assertFalse("on a Workspace", AiPagePlace.nudgeDue(true, false, true, false, false));
-        assertFalse("v1", AiPagePlace.nudgeDue(false, true, true, false, false));
-    }
-
-    /** Left before the tip's time, or under a sheet: it is not used up unseen. */
-    @Test public void aTipThatCouldNotBeSeenIsNotDue() {
-        assertFalse(AiPagePlace.nudgeDue(true, true, false, false, false));
-    }
-
-    /** The tip's post is taken back on pause, so it never fires behind another app. */
-    @Test public void theLauncherTakesTheTipBackOnPause() throws Exception {
+    /** Nothing offers the AI page by itself: no notice on start or after an update. */
+    @Test public void theLauncherPutsUpNoNoticeForTheAiPage() throws Exception {
         java.io.File file = new java.io.File("src/main/java/com/termux/app/TermuxActivity.java");
         if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
-        int pause = text.indexOf("protected void onPause() {");
-        assertTrue(pause >= 0);
-        int end = text.indexOf("\n    }\n", pause);
-        assertTrue(text.substring(pause, end).contains("removeCallbacks(mAiPageNudge)"));
+        assertFalse(text.contains("trmx_ai_page_nudge"));
     }
 
     // ---- with Trmx off: v1's page ------------------------------------------------------------

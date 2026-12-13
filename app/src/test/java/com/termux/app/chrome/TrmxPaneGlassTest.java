@@ -161,12 +161,23 @@ public class TrmxPaneGlassTest {
         assertEquals(GlassEntry.PRIORITY_FLOAT, glass.entry(TrmxGlassWear.paneElement(4)).priority);
     }
 
+    /**
+     * Prism (pong 12-13): a Look with no Blur still wears glass on its panes, the sharp picture of
+     * what is beneath, as a Home widget card does; the panes stood bare there.
+     */
     @Test
-    public void noBlurOrNoWallpaperLetsTheEntryGo() {
+    public void aPaneWithNoBlurStillWearsItsGlass() {
+        View tile = attached();
+        assertNotNull(panes().glass(28f, tile, 0, 0, 3, false));
+        assertNotNull("as an entry of the glass service", glass.entry(TrmxGlassWear.paneElement(3)));
+    }
+
+    @Test
+    public void aCoveringTintOrNoWallpaperLetsTheEntryGo() {
         View tile = attached();
         TrmxPaneGlass panes = panes();
         panes.glass(28f, tile, 7, 0, 3, false);
-        assertNull(panes.glass(28f, tile, 0, 0, 3, false));
+        assertNull(panes.glass(28f, tile, 0, 100, 3, false));
         assertNull(glass.entry(TrmxGlassWear.paneElement(3)));
         panes.glass(28f, tile, 7, 0, 3, false);
         sampleable = false;

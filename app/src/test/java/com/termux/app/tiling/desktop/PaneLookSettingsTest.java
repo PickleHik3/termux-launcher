@@ -59,20 +59,20 @@ public class PaneLookSettingsTest {
      * a tile, which stands on the wallpaper, wears the Look's (Prism: its least frost).
      */
     @Test public void aFloatsGlassIsBuiltAtTheRaisedBlurATilesAtTheLooks() {
-        looks.pick(com.termux.app.look.TrmxLooks.PRISM, true);
+        looks.pick(com.termux.app.look.TrmxLooks.CLEAR, true);
         java.util.List<Integer> asked = new java.util.ArrayList<>();
         look.setGlass((radiusPx, anchor, blurDp, tintPercent, paneId, floating) -> {
             asked.add(blurDp);
             return null;
         });
         android.view.View anchor = new android.view.View(context);
-        int prismBlur = com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM);
-        assertEquals(prismBlur, look.glassBlurDp());
+        int lookBlur = com.termux.app.look.TrmxLooks.shipped().find(com.termux.app.look.TrmxLooks.CLEAR).blur;
+        assertEquals(lookBlur, look.glassBlurDp());
         assertEquals(com.termux.app.look.TrmxGlass.RAISED_BLUR_DP, look.floatGlassBlurDp());
         look.glass(10f, anchor, 0, 1L, false);
         look.glass(10f, anchor, 0, 2L, true);
-        assertEquals(java.util.Arrays.asList(prismBlur, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP), asked);
-        // An own Windows Blur of 0 takes both down: the tiles' from Prism's and the Float's from 12.
+        assertEquals(java.util.Arrays.asList(lookBlur, com.termux.app.look.TrmxGlass.RAISED_BLUR_DP), asked);
+        // An own Windows Blur of 0 takes both down: the tiles' from Clear's and the Float's from 12.
         String raised = PaneLook.fingerprint(look);
         looks.setOwn(com.termux.app.look.TrmxSurface.WINDOWS, com.termux.app.look.TrmxProperty.BLUR, 0);
         assertEquals(0, look.glassBlurDp());

@@ -130,15 +130,4 @@ public final class AiPagePlace implements AiPageReach {
         host.turnSettingOn();
         host.goToPage(true);
     }
-
-    /**
-     * Whether the one-time tip inviting the user to turn the AI page on is due: under Trmx, on
-     * Home, with the launcher in front and nothing over it ({@code seeable}: resumed, focused, no
-     * layer open), the page still off, and the tip never shown. Only a tip put up then counts as
-     * shown.
-     */
-    public static boolean nudgeDue(boolean trmx, boolean onHome, boolean seeable, boolean aiPageOn,
-                                   boolean nudged) {
-        return trmx && onHome && seeable && !aiPageOn && !nudged;
-    }
 }

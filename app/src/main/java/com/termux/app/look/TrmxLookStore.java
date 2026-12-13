@@ -128,8 +128,8 @@ public interface TrmxLookStore {
     /**
      * Picks a Look. When any surface holds an own value and {@code confirmed} is false, nothing
      * changes and the result names what would be cleared; otherwise every own value is cleared, the
-     * Look worn and, for a shipped Look, its preset's Depth and Shine set (Custom keeps the values
-     * in force). An unknown id changes nothing and clears nothing.
+     * Look worn and, for a shipped Look, its preset's Depth, Shine and Edge width set (Custom keeps
+     * the values in force). An unknown id changes nothing and clears nothing.
      */
     @NonNull
     Pick pick(@NonNull String lookId, boolean confirmed);
@@ -230,7 +230,8 @@ public interface TrmxLookStore {
 
     /**
      * Edge width, app-wide: how much of a surface's short side bends at its edge, percent
-     * ({@code GlassMaterial.EDGE_WIDTH_MIN} to {@code EDGE_WIDTH_MAX}). No Look pick moves it.
+     * ({@code GlassMaterial.EDGE_WIDTH_MIN} to {@code EDGE_WIDTH_MAX}). A pick of a shipped Look sets
+     * its preset's.
      */
     int edgeWidth();
 

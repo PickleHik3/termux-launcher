@@ -261,16 +261,19 @@ public class EditSessionGlobalTest {
 
     /** A Look pick's Depth and Shine are part of its one step: Undo puts them back with the Look. */
     @Test
-    public void undoAfterALookPickPutsDepthAndShineBack() {
+    public void undoAfterALookPickPutsDepthShineAndEdgeWidthBack() {
         EditSession session = begin();
         int depth = store.depth();
         int shine = store.shine();
+        int edge = store.edgeWidth();
         session.pick(com.termux.app.look.TrmxLooks.PRISM, true);
         assertEquals(99, store.depth());
-        assertEquals(100, store.shine());
+        assertEquals(80, store.shine());
+        assertEquals(40, store.edgeWidth());
         session.undo();
         assertEquals(depth, store.depth());
         assertEquals(shine, store.shine());
+        assertEquals(edge, store.edgeWidth());
         assertFalse(session.canUndo());
     }
 

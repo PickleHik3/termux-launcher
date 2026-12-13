@@ -2,6 +2,7 @@ package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -133,6 +134,31 @@ public class CommandPaletteBarGlassTest {
         assertTrue("the bar was never asked", f.trmx.asked.isEmpty());
     }
 
+    /**
+     * Beside a rail the bar holds no palette, but under Trmx the palette is still the Dock's
+     * extension: it wears the Dock's glass on its own view, draws its content only, and lets the
+     * glass go as it shuts (the developer, 2026-12-13).
+     */
+    @Test
+    public void besideARailThePaletteWearsTheDocksGlass() {
+        Fixture f = new Fixture();
+        f.trmx.holds = false;
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.palette.toggle();
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 16_000_000L);
+        assertSame("the Dock's glass is the palette's", f.trmx.dockGlass, f.dockGlass.getBackground());
+        assertEquals(View.VISIBLE, f.dockGlass.getVisibility());
+        assertEquals("no panel picture of its own", View.GONE, f.blur.getVisibility());
+        assertTrue("the palette draws its content only",
+            ReflectionHelpers.<Boolean>getField(
+                ReflectionHelpers.<CommandPaletteView>getField(f.palette, "mView"), "mOverBarGlass"));
+        f.palette.toggle();
+        for (int i = 0; i < 90; i++) f.palette.doFrame(t += 16_000_000L);
+        assertEquals(View.GONE, f.dockGlass.getVisibility());
+        assertEquals("let go as it shut", 1, f.trmx.released);
+    }
+
     private static boolean overBarGlass(TerminalCommandPaletteController palette) {
         return ReflectionHelpers.<Boolean>getField(palette, "mBarGlass");
     }
@@ -166,6 +192,19 @@ public class CommandPaletteBarGlassTest {
         @Override public float barPaletteDrawnPx() { return drawn; }
 
         @Override public float barCornerPx() { return 26f; }
+
+        CommandPaletteTrmxHost.Material material;
+        final android.graphics.drawable.Drawable dockGlass =
+            new android.graphics.drawable.ColorDrawable(0x40FFFFFF);
+        int released;
+
+        @Override public CommandPaletteTrmxHost.Material material() { return material; }
+
+        @Override public android.graphics.drawable.Drawable dockGlass(@NonNull View anchor, float radiusPx) {
+            return material == null ? null : dockGlass;
+        }
+
+        @Override public void releaseDockGlass(@NonNull View anchor) { released++; }
     }
 
     private static final class Fixture {
@@ -175,6 +214,7 @@ public class CommandPaletteBarGlassTest {
         final FrameLayout paletteHost;
         final FrameLayout glass;
         final ImageView blur;
+        final View dockGlass;
 
         Fixture() {
             Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -185,6 +225,10 @@ public class CommandPaletteBarGlassTest {
             glass.setId(R.id.command_palette_glass);
             blur = new ImageView(activity);
             blur.setId(R.id.command_palette_blur);
+            dockGlass = new View(activity);
+            dockGlass.setId(R.id.command_palette_dock_glass);
+            dockGlass.setVisibility(View.GONE);
+            glass.addView(dockGlass, new FrameLayout.LayoutParams(0, 0));
             paletteHost.addView(glass);
             paletteHost.addView(blur);
             root.addView(paletteHost, new FrameLayout.LayoutParams(-1, -1));
