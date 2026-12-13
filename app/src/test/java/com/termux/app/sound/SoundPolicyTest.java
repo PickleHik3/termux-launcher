@@ -78,7 +78,7 @@ public class SoundPolicyTest {
 
     @Test public void theLaunchersOwnServerIsKnownByItsStartupFile() {
         assertSame(StepAside.Server.OURS,
-            StepAside.classify(SoundFiles.serverArgv("/p/bin/pulseaudio", OURS), OURS));
+            StepAside.classify(SoundFiles.serverArgv("/p/bin/pulseaudio", OURS, SoundFiles.Sink.AAUDIO), OURS));
     }
 
     @Test public void anythingButPulseaudioIsNoServer() {
@@ -171,7 +171,7 @@ public class SoundPolicyTest {
     }
 
     @Test public void theServerNeverDaemonizesNorIdlesOut() {
-        List<String> argv = SoundFiles.serverArgv("/p/bin/pulseaudio", OURS);
+        List<String> argv = SoundFiles.serverArgv("/p/bin/pulseaudio", OURS, SoundFiles.Sink.AAUDIO);
 
         assertEquals("/p/bin/pulseaudio", argv.get(0));
         assertTrue(argv.contains("-n"));
@@ -183,11 +183,65 @@ public class SoundPolicyTest {
 
     /** A pid file left by a killed server blocks every later start once its pid is reused. */
     @Test public void theServerWritesNoPidFile() {
-        List<String> argv = SoundFiles.serverArgv("/p/bin/pulseaudio", OURS);
+        List<String> argv = SoundFiles.serverArgv("/p/bin/pulseaudio", OURS, SoundFiles.Sink.AAUDIO);
 
         assertTrue(argv.contains("--use-pid-file=no"));
         assertFalse(argv.contains("--use-pid-file=yes"));
         assertEquals(StepAside.Server.OURS, StepAside.classify(argv, OURS));
+    }
+
+    // ---- tlstore's fixed AAudio sink ------------------------------------------------------------
+
+    /** Termux's module deadlocks after a pause; tlstore's is tried first, then Termux's, then OpenSL ES. */
+    @Test public void everyStartTakesTheFixedModuleOnceItIsUsableRestartsToo() {
+        // Installed while the launcher runs: the next start, a restart of a broken server included.
+        assertEquals(SoundFiles.Sink.FIXED_AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, false, true));
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, false, false));
+        // Removed again: Termux's.
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.FIXED_AAUDIO, false, false));
+    }
+
+    @Test public void aRefusedFixedModuleAndOpenSlesStay() {
+        assertEquals(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.forStart(SoundFiles.Sink.AAUDIO, true, true));
+        assertEquals(SoundFiles.Sink.SLES, SoundFiles.Sink.forStart(SoundFiles.Sink.SLES, false, true));
+        assertEquals(SoundFiles.Sink.SLES, SoundFiles.Sink.forStart(SoundFiles.Sink.SLES, true, false));
+    }
+
+    @Test public void theFixedModuleIsTriedFirstThenTermuxsThenOpenSles() {
+        assertSame(SoundFiles.Sink.FIXED_AAUDIO, SoundFiles.Sink.first(true));
+        assertSame(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.first(false));
+        assertSame(SoundFiles.Sink.AAUDIO, SoundFiles.Sink.FIXED_AAUDIO.next());
+        assertSame(SoundFiles.Sink.SLES, SoundFiles.Sink.AAUDIO.next());
+        assertNull(SoundFiles.Sink.SLES.next());
+    }
+
+    /**
+     * PulseAudio finds a module's entry points by its file name, so the fixed module keeps Termux's
+     * and is reached by searching its directory first; the rest still come from Termux's.
+     */
+    @Test public void onlyTheFixedSinkSearchesTheItemsDirectoryFirst() {
+        List<String> fixed = SoundFiles.serverArgv("/p/bin/pulseaudio", OURS, SoundFiles.Sink.FIXED_AAUDIO);
+        assertTrue(fixed.contains("--dl-search-path=" + SoundOverlay.MODULE_DIR + ":" + SoundPaths.MODULES_DIR));
+        assertEquals(StepAside.Server.OURS, StepAside.classify(fixed, OURS));
+        assertEquals("module-aaudio-sink", SoundFiles.Sink.FIXED_AAUDIO.module);
+        assertTrue(SoundFiles.startupFile(SoundFiles.Sink.FIXED_AAUDIO, "/t/native", "/s/cookie", 4713)
+            .contains("\nload-module module-aaudio-sink\n"));
+        for (SoundFiles.Sink sink : new SoundFiles.Sink[] {SoundFiles.Sink.AAUDIO, SoundFiles.Sink.SLES}) {
+            for (String arg : SoundFiles.serverArgv("/p/bin/pulseaudio", OURS, sink)) {
+                assertFalse(sink + " " + arg, arg.startsWith("--dl-search-path"));
+            }
+        }
+    }
+
+    /** A module loads only into the release it was built for; the package revision may differ. */
+    @Test public void theFixedModuleIsUsedOnlyForTheReleaseItWasBuiltFor() {
+        assertTrue(SoundOverlay.usable(true, "17.0-5", "17.0-5"));
+        assertTrue(SoundOverlay.usable(true, "17.0-5", "17.0-4"));
+        assertFalse(SoundOverlay.usable(true, "17.0-5", "17.1-0"));
+        assertFalse(SoundOverlay.usable(false, "17.0-5", "17.0-5"));
+        assertFalse(SoundOverlay.usable(true, null, "17.0-5"));
+        assertFalse(SoundOverlay.usable(true, " ", "17.0-5"));
+        assertFalse(SoundOverlay.usable(true, "17.0-5", null));
     }
 
     // ---- The environments -------------------------------------------------------------------------

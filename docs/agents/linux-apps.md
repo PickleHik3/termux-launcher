@@ -23,6 +23,14 @@ reaches it. Each distro gets a matching drop-in pointing at `127.0.0.1:4713` wit
 cookie, which also works in an isolated login. Read `SoundFiles` before proposing sound work.
 Termux's PulseAudio has no `module-x11-publish`; PipeWire is not used.
 
+Termux's `module-aaudio-sink` deadlocks when the sink suspends after a pause (5 s idle), and the
+server stops answering until the launcher next restarts it. tlstore's `pulse-aaudio-sink` item
+holds the fixed module (`recipes/cross/build-pulse-aaudio-sink.sh` there); `SoundOverlay` uses it
+while its `PULSEAUDIO_VERSION` names the installed release, through the server's module search
+path (PulseAudio finds a module's entry points by its file name, so it cannot be loaded by path).
+A fixed module that will not load falls back to Termux's, then to OpenSL ES. Linux-app setup
+installs the item; an existing install needs `tlstore install pulse-aaudio-sink` once.
+
 ## proot-distro behaves differently from its help text
 
 Measured on 5.10.3. Check the tool, not `--help`:

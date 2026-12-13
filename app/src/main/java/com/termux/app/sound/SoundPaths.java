@@ -16,6 +16,8 @@ final class SoundPaths {
     static final String HOME = TermuxConstants.TERMUX_HOME_DIR_PATH;
 
     static final String PULSEAUDIO = BIN + "/pulseaudio";
+    /** Where Termux's PulseAudio keeps its modules (its built-in search path). */
+    static final String MODULES_DIR = PREFIX + "/lib/pulseaudio/modules";
     static final String PACTL = BIN + "/pactl";
     static final String DBUS_DAEMON = BIN + "/dbus-daemon";
     static final String DBUS_SEND = BIN + "/dbus-send";
