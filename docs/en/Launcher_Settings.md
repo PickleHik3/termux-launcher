@@ -78,7 +78,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 
 ## System
 
-- **Use Trmx as**: **Home screen** or **Terminal**. See
+- **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
 - **Battery & performance**: **Reduce idle activity**, **Low memory preset**, **Live windows**,
   **Live blur**, **Glass refraction** and **Animation speed**. See
