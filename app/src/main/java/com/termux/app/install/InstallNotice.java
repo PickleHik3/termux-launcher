@@ -20,6 +20,7 @@ import com.termux.shared.notification.NotificationUtils;
  */
 final class InstallNotice implements InstallRun.Listener {
 
+    private static final String GROUP = "launcher_install";
     private static final String CHANNEL_ID = "launcher_install";
     private static final int NOTIFICATION_ID = 1450;
     private static final long MIN_UPDATE_MS = 1000L;
@@ -84,7 +85,10 @@ final class InstallNotice implements InstallRun.Listener {
                 .setOngoing(ongoing)
                 .setAutoCancel(!ongoing)
                 .setOnlyAlertOnce(true)
-                .setShowWhen(false);
+                .setShowWhen(false)
+                // A group of its own: left ungrouped, Android bundles it with the terminal's
+                // session notification, and a tap on that bundle opens the launcher, not this run.
+                .setGroup(GROUP);
             android.content.Intent open = InstallScreen.intent(app);
             if (open != null) builder.setContentIntent(PendingIntent.getActivity(app, NOTIFICATION_ID, open, flags));
             if (text != null) builder.setContentText(text);
