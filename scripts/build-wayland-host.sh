@@ -19,7 +19,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CRATE="$ROOT/wayland-host"
 TARGET_DIR="$CRATE/target"
 export PATH="$HOME/.cargo/bin:$PATH"
-OUT_DIR="${1:-$TARGET_DIR/jniLibs}"
+# Absolute, since the build cds into the crate; Gradle passes a path relative to the repo root.
+OUT_DIR="$(realpath -m "${1:-$TARGET_DIR/jniLibs}")"
 # Gradle sets ANDROID_NDK_HOME from the project's ndkVersion.
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$HOME/Android/Sdk/ndk/29.0.14206865}"
 API=26

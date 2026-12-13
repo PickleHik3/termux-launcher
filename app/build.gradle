@@ -214,6 +214,9 @@ android {
 
 // scripts/build-wayland-host.sh builds libtlwayland.so for the three shipped ABIs into
 // build/wayland/jniLibs; the task reruns only when the crate, its patch or the script change.
+// Its result goes in Gradle's build cache, which every worktree on the machine shares, so a new
+// worktree whose crate matches one built before takes the library from there instead of
+// compiling the Rust again: inputs are relative to the repo and the command names no absolute path.
 if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
     def waylandScript = rootProject.file('scripts/build-wayland-host.sh')
     def waylandCrate = rootProject.file('wayland-host')
@@ -221,13 +224,18 @@ if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
     def waylandNdkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
 
     def buildWaylandHost = tasks.register('buildWaylandHost', Exec) {
-        inputs.files(waylandScript)
+        inputs.files(waylandScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('script')
         inputs.files(fileTree(waylandCrate) { exclude 'target/**' })
-        outputs.dir(waylandJniLibs)
+            .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('crate')
+        inputs.property('ndkVersion', waylandNdkVersion)
+        inputs.property('abis', System.getenv('WAYLAND_ABIS') ?: 'default')
+        outputs.dir(waylandJniLibs).withPropertyName('jniLibs')
+        outputs.cacheIf { true }
         doFirst {
             environment 'ANDROID_NDK_HOME', new File(android.sdkDirectory, "ndk/${waylandNdkVersion}").absolutePath
         }
-        commandLine 'bash', waylandScript.absolutePath, waylandJniLibs.absolutePath
+        workingDir rootProject.projectDir
+        commandLine 'bash', rootProject.relativePath(waylandScript), rootProject.relativePath(waylandJniLibs)
     }
     android.sourceSets.main.jniLibs.srcDirs += waylandJniLibs
     tasks.named('preBuild') { dependsOn buildWaylandHost }
