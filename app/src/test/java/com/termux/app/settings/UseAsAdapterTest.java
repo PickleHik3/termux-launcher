@@ -57,7 +57,7 @@ public class UseAsAdapterTest {
     public void refusesAnythingElseAndWritesNothing() {
         SettingsRegistry.Refusal refusal = registry.set(UseAsAdapter.ID, "desktop").refusal();
         assertNotNull(refusal);
-        assertEquals("home.use_as is one of home, terminal", refusal.reason);
+        assertEquals("home.use_as is one of home, terminal_home, terminal", refusal.reason);
         assertEquals(Collections.emptyList(), writes);
     }
 

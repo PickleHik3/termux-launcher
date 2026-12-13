@@ -90,7 +90,8 @@ public final class GlassSlab {
     /**
      * How much of the wallpaper outside the outline the zone reflects, as a multiple of what
      * Fresnel alone gives: 1 is physical, more lets the surroundings' light read past realism.
-     * The app-wide Shine scales it. {@code kEnvK}.
+     * The app-wide Shine scales it up to the glass as it ships ({@link #reflectShine}), never past.
+     * {@code kEnvK}.
      */
     static final float REFLECT = 2f;
     /** How far past the pixel's mirror across the outline the reflected patch lies, dp. {@code kEnvReachDp}. */
@@ -405,7 +406,8 @@ public final class GlassSlab {
      * One linear channel {@code lin} under the lens at slope {@code slope}, where the rim's line
      * weighs {@code lineW}: let through by {@code 1 - F}, reflecting {@code F} of the sky and the
      * wallpaper outside the outline ({@code outside}, linear, premultiplied) by
-     * {@link #envWeight} times {@link #reflect} at Shine {@code shine}, and the white
+     * {@link #envWeight} times {@link #reflect} at Shine {@code shine} ({@link #reflectShine}),
+     * and the white
      * {@code specular} added. Fresnel stands back under the rim's line, which already lights the
      * outline.
      */
@@ -414,9 +416,20 @@ public final class GlassSlab {
         // The same share as the wallpaper's: no head-on F0 where the zone meets the face, which
         // takes none, so the two meet with no step.
         float f = envWeight(slope, lineW);
-        float mirror = envWeight(slope, lineW) * reflect * Math.max(0f, shine)
+        float mirror = envWeight(slope, lineW) * reflect * reflectShine(shine)
             * Math.max(0f, outside);
         return Math.min(1f, lin * (1f - f) + f * env + mirror + specular);
+    }
+
+    /**
+     * The share of Shine {@code shine} the zone's reflection takes: all of it up to the glass as
+     * it ships (1), and no more. Above that Edge brightness lights the rim's crisp line alone: a
+     * reflection over the whole zone at up to 2.5 times lifted every dark there and read as a
+     * milky plastic wash (the developer, 2026-12-13). How much a slab reflects is its material,
+     * not its light. {@code min(uShine, 1.0)} in the program.
+     */
+    static float reflectShine(float shine) {
+        return Math.min(1f, Math.max(0f, shine));
     }
 
     /** {@link #lit(float, float, float, float, float, float)} with a black surround. */

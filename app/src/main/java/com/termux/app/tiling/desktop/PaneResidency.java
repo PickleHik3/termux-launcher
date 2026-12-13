@@ -224,8 +224,14 @@ final class PaneResidency {
         return trimmed;
     }
 
-    /** The effect layer's area of a pane {@code widthPx} by {@code heightPx} at {@code marginPx} of blur. */
+    /**
+     * The effect area of a pane {@code widthPx} by {@code heightPx} at {@code marginPx} of blur:
+     * its effect layer and its bend pass ({@link LiveBackdrop#bendAreaPx}). A tile on the parity
+     * route takes neither; its stored frame bends as it is drawn.
+     */
     static long effectAreaPx(float widthPx, float heightPx, int marginPx) {
-        return LiveBackdrop.effectAreaPx(Math.round(widthPx), Math.round(heightPx), marginPx);
+        int width = Math.round(widthPx);
+        int height = Math.round(heightPx);
+        return LiveBackdrop.effectAreaPx(width, height, marginPx) + LiveBackdrop.bendAreaPx(width, height);
     }
 }

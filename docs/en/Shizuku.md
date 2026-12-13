@@ -2,11 +2,11 @@
 
 This page lists every permission Termux Launcher asks for and what it uses each one for, then
 explains Shizuku, the optional service that lets the launcher read system information Android
-normally hides. Both live under **Settings → General → Permissions & services**.
+normally hides. Both live under **Settings → System → Permissions & services**.
 
 ## Permissions
 
-**Settings → General → Permissions & services** has two groups. **Permissions**: **Files and media**,
+**Settings → System → Permissions & services** has two groups. **Permissions**: **Files and media**,
 **Wallpaper access**, **Notification access**, **Accessibility service**, **App notifications** and
 **All app permissions** (Android's own page). **Connected services**: **Shizuku** and
 **Termux:API**. A permission is asked for when a feature first needs it; turn down the ones for
@@ -14,15 +14,15 @@ features you do not use.
 
 | Permission | What it is for |
 | --- | --- |
-| Default home app | Termux Launcher as the home screen. Set it in **Settings → General → Set as default launcher** or Android's settings. |
-| Approximate location | The weather on the [status bar](Status_Bar.md) and the Weather widget, and only while no location is picked. Pick a city in **Settings → Terminal → Status bar → Weather → Location** and no location permission is asked for. |
+| Default home app | Trmx Launcher as the home screen. Set it in Android's settings (**Apps → Default apps → Home app**). |
+| Approximate location | The Dock's Weather item and the Weather widget, and only while no location is picked. Pick a city in **Settings → Terminal → Status bar → Weather → Location** and no location permission is asked for. |
 | Microphone | [Voice input](Voice_Input.md): the Enter-key swipe on the built-in keyboard and the **Dictate** action, while a dictation listens. |
-| Notification access | Notification dots, media controls, pinned notifications and, if you choose apps for it, **Settings → Notifications → Notification history**, which `launcherctl notifications` reads. See [Notifications](Notifications.md). |
+| Notification access | Notification dots, media controls, pinned notifications and, if you choose apps for it, **Settings → Home → Notification history**, which `launcherctl notifications` reads. See [Notifications](Notifications.md). |
 | Notifications (app notifications) | The launcher's own notices, and messages and progress sent from the shell (`launcherctl notify`, `launcherctl progress`, the OSC 99 escape). |
 | Wallpaper access | Lets the glass bars blur the system wallpaper; without it they render flat. |
-| Set wallpaper | The Appearance wallpaper picker's Home and Lock wallpapers, and `launcherctl wallpaper set`. See [Look and themes](Look_And_Themes.md). |
+| Set wallpaper | The wallpaper picker's Home and Lock wallpapers, and `launcherctl wallpaper set`. See [Wallpaper](Wallpaper.md). |
 | Calendar | The built-in Agenda and Calendar widgets, asked when you place one. |
-| Bind app widgets | Android widgets on the Widgets place; Android asks when you place one. |
+| Bind app widgets | Android widgets on Home pages; Android asks when you place one. |
 | Change audio settings | `launcherctl volume`. |
 | Vibrate | Haptic feedback and `launcherctl vibrate`. |
 | Files and media / All files access | Shell access to shared storage (`termux-setup-storage`). The launcher itself does not touch your files. |
@@ -39,17 +39,17 @@ can only be granted over ADB. The launcher does not ask for `QUERY_ALL_PACKAGES`
 Shizuku is optional. The launcher, terminal, dock, panes, workspaces and app launching all work
 without it. With it, the launcher can:
 
-- **Show CPU and process details.** The CPU/RAM values on the status bar open a small system
+- **Show CPU and process details.** The Dock's CPU and Memory items open a small system
   monitor. Shizuku lets it read CPU and per-core activity, load average, detailed memory and a real
   list of processes.
-- **Name what runs in each pane.** Window chips can show a process name or an editor's open file and
+- **Name what runs in each pane.** Window titles can show a process name or an editor's open file and
   use measured CPU activity for the working indicator.
 - **Lock the screen from the A-Z row** with the **Shizuku** method of double-tap to lock, keeping
   the phone's normal screen-off animation.
 - **Run catalogue tools as the shell user** through the [privileged lane](#the-privileged-lane),
   which is how tlstore's `btop` sees the whole phone.
 
-If configured, `su` or `rish` can stand in for Shizuku for the system monitor and the window chips.
+If configured, `su` or `rish` can stand in for Shizuku for the system monitor and the window titles.
 The Shizuku lock method has no fallback; choose the Accessibility method instead. Without any
 privileged backend, basic memory use still comes from Android; CPU can show `--`, old readings are
 marked `stale`, and the process list is absent.
@@ -62,12 +62,12 @@ that app. Root is not required: Shizuku can start through Wireless debugging.
 1. Install the Shizuku app.
 2. Start its service through Wireless debugging or root. Follow the
    [official Shizuku setup guide](https://shizuku.rikka.app/guide/setup/).
-3. In Termux Launcher, open **Settings → General → Permissions & services → Shizuku**.
+3. In Termux Launcher, open **Settings → System → Permissions & services → Shizuku**.
 4. Tap **Request Shizuku permission** and approve the Shizuku dialog.
 
 ## The Shizuku page
 
-**Settings → General → Permissions & services → Shizuku** shows **Backend status** at the top, as
+**Settings → System → Permissions & services → Shizuku** shows **Backend status** at the top, as
 `TYPE · STATE` (for example `SHIZUKU · READY`). Below it, **Backend policy** has four controls, all
 on by default:
 
@@ -97,8 +97,7 @@ match the installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.
 
 ### Shizuku is unavailable after a reboot
 
-A Wireless debugging start does not survive a reboot. Start Shizuku again, then open **Settings →
-General → Permissions & services → Shizuku** so the launcher checks again. Until then the launcher uses `su` or
+A Wireless debugging start does not survive a reboot. Start Shizuku again, then open **Settings → System → Permissions & services → Shizuku** so the launcher checks again. Until then the launcher uses `su` or
 `rish` if **Allow shell fallback** is on, or the unprivileged behaviour above.
 
 ### Permission is denied or the prompt does not appear
@@ -111,7 +110,7 @@ denial, then tap **Request Shizuku permission** again. Check that **Enable privi
 
 CPU percentages need two samples, and the process list is sampled only while the card is open, so
 leave it open for a few seconds. If it does not recover, check that the page says
-`SHIZUKU · READY`, restart Shizuku, and try **Settings → General → Diagnostics → Test privileged backend**.
+`SHIZUKU · READY`, restart Shizuku, and try **Settings → System → Diagnostics → Test privileged backend**.
 
 ### btop says the lane isn't there
 

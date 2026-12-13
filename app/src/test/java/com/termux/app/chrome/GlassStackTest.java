@@ -182,6 +182,37 @@ public class GlassStackTest {
         assertEquals(1, rimsIn(stack));
     }
 
+    /**
+     * A glass with no Blur, Tint or Grain (Prism) keeps its frame when the frame bends: the bend,
+     * edge and rim are the glass, as on a Home widget card (the developer, 2026-12-13); one that
+     * does not bend is still only its rim.
+     */
+    @Test
+    public void aBareGlassKeepsAFrameThatBends() {
+        Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        GlassStack.Spec bare = GlassStack.Spec.of(0, 0f, 0, RADIUS_PX, FANCIER).withRim(true);
+        Drawable bent = GlassStack.build(glass, bare, 2f, backdrop, b -> true);
+        assertTrue("the frame is drawn", contains(bent, backdrop));
+        Drawable flat = GlassStack.build(glass, bare, 2f, backdrop, b -> false);
+        assertFalse("only the rim", contains(flat, backdrop));
+    }
+
+    private static boolean contains(Drawable drawable, Drawable wanted) {
+        if (drawable == wanted) return true;
+        if (drawable instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable layers = (android.graphics.drawable.LayerDrawable) drawable;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                if (contains(layers.getDrawable(i), wanted)) return true;
+            }
+        }
+        if (drawable instanceof android.graphics.drawable.DrawableWrapper) {
+            return contains(((android.graphics.drawable.DrawableWrapper) drawable).getDrawable(), wanted);
+        }
+        return false;
+    }
+
     @Test
     public void aStackWhoseBackdropRefractsLaysNoRim() {
         // The JVM runs no program, so a refracting frame is stood in through the probe: what

@@ -262,8 +262,9 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setAppLauncherAzLockMethod(value);
                 break;
             case "use_as":
-                // The launcher re-reads its wall as this lands (its Start in listener).
-                mPreferences.setUseAs(value);
+                // Through the one write every door shares (the Home pages, Start in); the launcher
+                // re-reads its wall as this lands (its Start in listener).
+                com.termux.app.settings.UseAsSetting.write(mContext, com.termux.app.wall.UseAs.read(value));
                 break;
             case "app_launcher_start_in": {
                 // Read at the next cold start only; nothing on screen changes. Display also turns

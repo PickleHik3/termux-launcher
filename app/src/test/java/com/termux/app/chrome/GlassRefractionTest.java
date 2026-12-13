@@ -746,7 +746,7 @@ public class GlassRefractionTest {
         // Fresnel less its head-on part where the zone is barely steep: nothing at the face.
         assertTrue(agsl.contains("float envW = max(fres - kF0 * (1.0 - steepK), 0.0) * (1.0 - lineW);"));
         // Added in linear light, premultiplied, scaled by Shine: no gain on the picture beneath.
-        assertTrue(agsl.contains("float envK = envW * kEnvK * uShine;"));
+        assertTrue(agsl.contains("float envK = envW * kEnvK * min(uShine, 1.0);"));
         assertTrue(agsl.contains("sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);"));
         assertTrue(agsl.contains("lin = lin * (1.0 - fres) + sky;"));
         // Held inside the surface where content is its own picture.

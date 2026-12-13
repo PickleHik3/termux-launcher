@@ -71,10 +71,12 @@ public class AssistantPlacePolicyTest {
     }
 
     @Test
-    public void theAssistantPaneStandsTwelveAndACellGutterInOnTheSidesAndEightAtTheEnds() {
+    public void theAssistantPaneStandsAtTheMarginAndACellGutterOnTheSidesAndEightAtTheEnds() {
         float density = 2.625f;
-        // 12 dp and the widget cell's 2 dp gutter: the card's sides meet Home 1's widget cards'.
-        assertEquals(32 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
+        // The Margin and the widget cell's 2 dp gutter: the card's sides meet Home 1's widget cards'
+        // whatever the Margin.
+        assertEquals(48 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
+        assertEquals(21 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 21, 3, true, density));
         assertEquals(21, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, false, density));
         // The others keep their rule, whatever the side.
         assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3, true, density));

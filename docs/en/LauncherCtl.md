@@ -129,7 +129,7 @@ launcherctl agent session --agent NAME [--id ID]
 launcherctl agent install-hooks
 ```
 
-Tells the window chips and **Sessions** what the AI coding agent in this pane is doing, so a pane
+Tells the window titles what the AI coding agent in this pane is doing, so a pane
 waiting on an answer is visible from anywhere. `session` says which conversation the agent is in, so a
 saved session resumes it. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
 Codex's to `~/.codex/hooks.json` and an OpenCode plugin file, leaving any hook already there alone;
@@ -178,7 +178,7 @@ launcherctl clipboard paste
 
 Writes or reads the Android clipboard, the one the terminal, the keyboard, the display and every
 app share. `copy` works whether or not the launcher is on screen. `paste` only answers while the
-launcher is on screen and **Settings → Terminal → Clipboard & compatibility → Let programs read the clipboard** is on.
+launcher is on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard** is on.
 
 ```sh
 git diff | launcherctl clipboard copy
@@ -192,8 +192,7 @@ launcherctl notifications apps|active [--json]
 launcherctl notifications clear [--app PKG|LABEL]
 ```
 
-Reads the notification history of the apps you chose in **Settings → Notifications →
-Notification history** (none by default). Newest first, one line per message as
+Reads the notification history of the apps you chose in **Settings → Home → Notification history** (none by default). Newest first, one line per message as
 `time · app · title — text`, or JSON with `--json`. `--since` and `--until` take `90m`, `12h`,
 `7d`, `2w` or an ISO date; `--app` takes a package or part of the app's name; `--limit` is 1 to
 1000, 100 by default. `apps` lists the recorded apps, `active` lists what is in the shade now, and
@@ -313,7 +312,7 @@ launcherctl config export
 launcherctl config apply FILE
 ```
 
-Reads and changes the launcher's settings by id, the same ones the Settings and Appearance screens
+Reads and changes the launcher's settings by id, the same ones Settings and edit mode
 change. `list` prints every setting with its value; `set` takes effect at once while the launcher
 is open. A value outside a setting's range is refused and nothing changes. `export` prints your
 setup as `ID = VALUE` lines, and `apply` checks every line of a file before changing anything.
@@ -332,7 +331,7 @@ launcherctl look set PROPERTY VALUE [--element ELEMENT]
 launcherctl look reset [PROPERTY] [--element ELEMENT]
 ```
 
-Reads and sets the look the way the Appearance editor's cards do, and nothing more.
+Reads and sets the look the way edit mode's cards do, and nothing more.
 
 - **Global**, without `--element`: `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`, `edge`,
   `grain`, `rim`, `vibrancy` and `margin`.

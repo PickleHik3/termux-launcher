@@ -364,6 +364,8 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_USE_AS = "use_as";
         public static final String USE_AS_HOME = "home";
         public static final String USE_AS_TERMINAL = "terminal";
+        /** Use as Terminal Home screen: the home screen, opening on Workspace 1. */
+        public static final String USE_AS_TERMINAL_HOME = "terminal_home";
         public static final String DEFAULT_USE_AS = USE_AS_HOME;
 
         /**
@@ -1569,12 +1571,15 @@ public final class TermuxPreferenceConstants {
 
         /**
          * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
-         * 0043). Off by default; a one-time tip on Home invites the user to turn it on.
+         * 0043). Off by default, and nothing offers it by itself: the user turns it on.
          */
         public static final String KEY_TRMX_AI_PAGE = "terl_ai_page";
         public static final boolean DEFAULT_VALUE_TRMX_AI_PAGE = false;
 
-        /** Whether the one-time tip inviting the user to turn the AI page on was shown. */
+        /**
+         * Whether the one-time tip inviting the user to turn the AI page on was shown. The tip is
+         * gone (2026-12-13); the key is still carried by an upgrade, so older installs keep it.
+         */
         public static final String KEY_TRMX_AI_PAGE_NUDGED = "terl_ai_page_nudged";
 
         /**

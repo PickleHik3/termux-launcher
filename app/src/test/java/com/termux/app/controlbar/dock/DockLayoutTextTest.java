@@ -48,6 +48,15 @@ public class DockLayoutTextTest {
         return result.problems().get(0);
     }
 
+    /** Terminal Home screen's set, whose tool group stands off the cell grid, comes back exactly. */
+    @org.junit.Test
+    public void terminalHomeScreensSetRoundTrips() {
+        for (String at : Arrays.asList(com.termux.app.controlbar.StatusPlacement.TOP,
+            com.termux.app.controlbar.StatusPlacement.DOCK, com.termux.app.controlbar.StatusPlacement.HIDDEN)) {
+            assertRoundTrip(DockLayoutDefaults.sets(com.termux.app.wall.UseAs.TERMINAL_HOME, at, false, false));
+        }
+    }
+
     private static void assertRoundTrip(DockLayouts layouts) {
         assertFalse(DockLimits.all(layouts).toString(), DockLimits.check(layouts).isProblem());
         Map<String, String> text = DockLayoutText.format(layouts);

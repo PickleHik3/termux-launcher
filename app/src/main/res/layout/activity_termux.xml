@@ -1574,6 +1574,18 @@
                 android:layout_height="match_parent"
                 android:visibility="invisible">
 
+                <!-- The Dock's glass, worn by a palette standing apart from the Dock (beside a
+                     rail) under Trmx: placed by the controller round the palette's frame, and the
+                     lowest view, so nothing of the panel is in its own picture. -->
+                <View
+                    android:id="@+id/command_palette_dock_glass"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_gravity="top|left"
+                    tools:ignore="RtlHardcoded"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
                 <!-- Wallpaper-mode frost: shows the shared pre-blurred wallpaper frame, clipped by
                      the glass pane's animated outline, replacing the live blur that can only see
                      the window's own (mostly transparent) content there. -->

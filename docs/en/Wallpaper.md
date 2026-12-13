@@ -1,0 +1,63 @@
+# Wallpaper
+
+This page covers choosing a wallpaper, framing it, parallax, video and shader wallpapers, and Depth
+effects (a clock behind the subject of a photo). The wallpaper is changed on edit mode's
+**Wallpaper** card: hold an empty spot on Home and tap **Wallpaper**, or select Wallpaper in
+[edit mode](Edit_Mode.md).
+
+## Choose one
+
+The Wallpaper card is the picker:
+
+- **Photo**, **Video** and **Shader**.
+- Your recent picks: the last eight you tried are remembered.
+- Android's own picker, for a wallpaper app.
+
+A picked photo, video or shader shows at once on the live screen and is kept only on **Done**; Back
+puts the old wallpaper back. A video or shader that has played once stays your wallpaper after a
+restart.
+
+Bundled shaders are **Starfield**, **Aurora**, **Caustics** and **Water**. Starfield also shifts
+with your swipes. Video and shader wallpapers keep drawing while they are on screen, so they cost
+more battery than a photo.
+
+Scripts can set a photo with `launcherctl wallpaper set FILE --home|--lock|--both`; see
+[launcherctl](LauncherCtl.md).
+
+Glass bends and catches the light of the wallpaper only when the wallpaper was set through the
+launcher; see [Look and themes](Look_And_Themes.md#glass).
+
+## Frame it
+
+Placing a picture has its own framing step: tap the crop glyph on the Wallpaper card. The middle
+of the dotted overlay is what Home's first page shows at rest (and the lock screen); the dotted
+lines show how far the picture reaches beyond it on each side, the room the wallpaper travels into
+as you move. It works the same for photos, videos, shaders and Depth effects photos.
+
+## Parallax
+
+Turning Home's pages slides the wallpaper sideways, and moving down the stack drifts it a little.
+**Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off. A
+side the picture does not reach past does not move that way. Only a wallpaper set through the
+launcher moves.
+
+## Depth effects
+
+**Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a clock
+between them, and the subject in front. It works on any photo you set through the launcher.
+
+- **Clock behind the subject** puts the clock between the background and the subject.
+- **Choose what stands in front**: tap the picture while Depth effects is selected to add to or
+  take from the subject, or use the **In front** slider.
+- **The clock**: tap it to select it, drag it to set its height. Its card holds the face (eight to
+  choose from), size, colour and the date under the time. It is part of the wallpaper, not a widget,
+  and takes no touches outside edit mode.
+- **Move with the phone** tilts the layers as you tilt the phone, on Home pages. Off by default.
+- **Also on the lock screen** puts the layered picture on the lock screen too.
+
+Choosing the same photo again brings back the layers you made.
+
+## Moving photos
+
+A photo can also be made to move with a shader made from it by an AI tool; see
+[Photo shader wallpapers](Photo_Shader_Wallpapers.md).

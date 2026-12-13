@@ -466,7 +466,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      */
     @NonNull
     private java.util.List<PaneWallLayout.Cell> cells(boolean hasWindow) {
-        boolean homeShown = mFacts.useAs() == UseAs.HOME;
+        boolean homeShown = mFacts.useAs().showsHomePage();
         // Under Trmx the wall is Home's pages alone: the rest are windows of the stack.
         boolean homeOnly = mFacts.homePagesOnly();
         WallPages pages = mFacts.wallPages();
@@ -591,7 +591,7 @@ public final class PaneWallController implements PaneWallLayout.Listener {
 
     /** Under Trmx, whether the wall would lay the AI page out once it is on: Home is shown (ADR 0043). */
     public boolean aiPageCouldShow() {
-        return mFacts.homePagesOnly() && mFacts.useAs() == UseAs.HOME;
+        return mFacts.homePagesOnly() && mFacts.useAs().showsHomePage();
     }
 
     /**

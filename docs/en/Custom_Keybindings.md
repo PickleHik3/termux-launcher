@@ -13,8 +13,18 @@ copy is kept in `~/.termux/launcher/examples/termux-launcher-bindings.conf`. Aft
 termux-reload-settings
 ```
 
-Whatever the file binds is what the app shows: the palette's shortcut column, the shortcut legend
-and the keys that light up while Ctrl and Alt are latched all read the same bindings.
+Whatever the file binds is what the app shows: the palette's shortcut column, the shortcut card and
+**Settings → Keyboard & input → Shortcut keys** all read the same bindings.
+
+## Ctrl+Alt means the leader
+
+In this file `ctrl+alt+` stands for the leader, whatever you chose in **Settings → Keyboard & input →
+Leader** (see [Keyboard shortcuts](Keyboard_Shortcuts.md#the-leader)). `map ctrl+alt+g pane.maximise`
+binds leader+`G`: the Trmx key then `G` on the launcher keyboard, Ctrl+Alt+G on a hardware keyboard,
+or your own leader then `G`. Change the leader and the binding follows it. Strokes without
+`ctrl+alt` (such as `ctrl+shift+v`) are typed as written.
+
+**Settings → Keyboard & input → Shortcut keys** writes this file for you.
 
 ## Lines
 
@@ -22,7 +32,7 @@ and the keys that light up while Ctrl and Alt are latched all read the same bind
 # Comments start with #.
 map ctrl+alt+g pane.maximise
 map --when splits-on ctrl+alt+e pane.maximise
-unmap ctrl+alt+u          # removes Quick select from Ctrl+Alt+U
+unmap ctrl+alt+o          # removes Pop out pane from leader+O
 map ctrl+alt+space>g pane.float
 ```
 
@@ -45,12 +55,8 @@ map ctrl+alt+space>g pane.float
 
 ## When a binding applies
 
-`--when` takes `always` (the default), `splits-on` or `splits-off`, matching the
-**Multiplexer** setting:
-
-```text
-map --when splits-off ctrl+alt+c pane.new
-```
+`--when` takes `always` (the default), `splits-on` or `splits-off`. From 2.0 panes are always on, so
+a `splits-off` line never applies.
 
 ## Actions
 
@@ -75,7 +81,6 @@ Values are checked, so an unknown value or a number out of range is reported rat
 Quote a value with spaces.
 
 ```text
-map ctrl+alt+shift+f keyboard.set_form floating
 map ctrl+alt+shift+w pane.rename "build logs"
 map ctrl+alt+shift+i fonts.install maple-mono ligatures=never
 ```
@@ -100,7 +105,7 @@ palette, which writes both for you, is the easy way.
 
 ## Bind from the palette
 
-Hold an app, a contact or an action in the palette (or press `Ctrl+Alt+Enter` on it), then press a
+Hold an app, a contact or an action in the palette (or press leader+`Enter` on it), then press a
 key combination: `⏎` saves, `⌫` clears, `Esc` cancels. The palette writes the line under a managed
 header in the bindings file, labelled with the row's name, keeps your comments and order, and
 applies it at once. Binding a row again moves its shortcut instead of adding a second one.
@@ -117,10 +122,10 @@ leader ctrl+space
 ```
 
 Every default and custom `ctrl+alt+…` binding then also answers to the prefix followed by the same
-key: `Ctrl+Space` then `M` opens the action sheet, `Ctrl+Space` then `Shift+P` the palette. The
-`Ctrl+Alt` strokes keep working. A sequence you write yourself is never overwritten, and only the
-first `leader` line counts. While **Android language shortcut** is on (Settings → Keyboard →
-Hardware keyboard), `Ctrl+Space` goes to Android instead.
+key: `Ctrl+Space` then `Shift+P` opens the palette. The leader keeps working. A sequence you write
+yourself is never overwritten, and only the first `leader` line counts. While **Android language
+shortcut** is on (Settings → Keyboard & input → Hardware keyboard), `Ctrl+Space` goes to Android
+instead. The **Custom** leader in Settings does the same job without editing the file.
 
 ## Modes
 
@@ -147,9 +152,9 @@ mode.
 ## Defaults you replace
 
 Mentioning a key sequence with `map` or `unmap` replaces **every** default for that sequence. A
-line like `map ctrl+alt+w app.launch com.whatsapp` is valid, but it removes **Kill focused pane**
-from `Ctrl+Alt+W`. Check [Keyboard shortcuts](Keyboard_Shortcuts.md) before taking a stroke;
-`Ctrl+Alt+Enter`, `Ctrl+Alt+Shift+S`, `Ctrl+Alt+Shift+R` and `Ctrl+Alt+Shift+1` to `9` are all taken.
+line like `map ctrl+alt+w app.launch com.whatsapp` is valid, but it removes **Close pane** from
+leader+`W`. Check [Keyboard shortcuts](Keyboard_Shortcuts.md) before taking a stroke; leader+`Enter`,
+leader+`Tab`, leader+`Space` and leader+`1` to `0` (with and without Shift) are all taken.
 
 ## Errors and limits
 
@@ -160,4 +165,4 @@ from `Ctrl+Alt+W`. Check [Keyboard shortcuts](Keyboard_Shortcuts.md) before taki
 - **Key inspector** in the palette shows which binding claimed a key.
 
 Keyboard swipes are not set here. They live in `~/.termux/keyboard/layout.xml`
-([Keyboard](Keyboard.md#your-own-layout)); on-screen keys are in [Extra keys](Extra_Keys.md).
+([Keyboard](Keyboard.md#your-own-layout)); on-screen keys are Dock buttons ([The Dock](Dock.md)).

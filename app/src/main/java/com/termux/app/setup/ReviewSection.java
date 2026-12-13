@@ -44,9 +44,12 @@ final class ReviewSection implements SetupSection {
         addGroup(context, page, R.string.setup_group_use);
         addRow(context, page, R.string.setup_row_use_as,
             state.useAs() == UseAs.TERMINAL ? R.string.setup_value_terminal
+                : state.useAs() == UseAs.TERMINAL_HOME ? R.string.setup_value_terminal_home
                 : R.string.setup_value_home_screen);
-        // Terminal only already makes Workspace 1 home, so Finish leaves Start in as it was.
-        addRow(context, page, R.string.setup_row_start_in, R.string.setup_value_unchanged);
+        // Terminal only already makes Workspace 1 home, so Finish leaves Start in as it was;
+        // Terminal Home screen sets it to Workspace (UseAsSetting.write).
+        addRow(context, page, R.string.setup_row_start_in, state.useAs() == UseAs.TERMINAL_HOME
+            ? R.string.setup_value_start_workspace : R.string.setup_value_unchanged);
         SetupState.Values v = state.values();
         addRow(context, page, R.string.setup_row_multiplexer, onOff(context, v.multiplexer));
         if (v.multiplexer) {

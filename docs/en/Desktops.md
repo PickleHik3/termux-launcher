@@ -19,7 +19,7 @@ at a time.
 
 ## Install one
 
-Go to **Settings → Linux apps → Desktops** and tap **Install** on a desktop. A small terminal opens
+Go to **Settings → Workspace → Desktops** and tap **Install** on a desktop. A small terminal opens
 under the row so you can watch it work, and the row says **Installed** when it finishes. You can
 leave the page while it runs: the install carries on. If it fails, the terminal stays open with the
 error and the row offers **Try again**.
@@ -45,7 +45,7 @@ Closing a desktop's window ends the desktop, and a desktop that ends closes its 
 open inside a desktop stay inside it.
 
 Hold a desktop's mark and lift on **Maximise** to give it the whole screen (in a split, the same
-from its pane's corner tab). **Back** leaves full screen, and a swipe up from the bottom edge shows
+from its pane card). **Back** leaves full screen, and a swipe up from the bottom edge shows
 the extra keys for a moment.
 
 ## Display and Graphics

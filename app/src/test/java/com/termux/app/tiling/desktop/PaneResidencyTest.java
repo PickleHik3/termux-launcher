@@ -247,6 +247,7 @@ public class PaneResidencyTest {
 
     @Test
     public void theEffectAreaIsThePaneAndItsBlurMarginEachSide() {
-        assertEquals((1038L + 106L) * (1900L + 106L), PaneResidency.effectAreaPx(1038f, 1900f, 53));
+        assertEquals("the effect layer and the half-scale bend pass",
+            (1038L + 106L) * (1900L + 106L) + 519L * 950L, PaneResidency.effectAreaPx(1038f, 1900f, 53));
     }
 }

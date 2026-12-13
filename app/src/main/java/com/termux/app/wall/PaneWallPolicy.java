@@ -135,8 +135,6 @@ public final class PaneWallPolicy {
         return false;
     }
 
-    /** The Assistant page's pane stands this far in from the wall's left and right edges (sheet 01, row 3). */
-    public static final float ASSISTANT_SIDE_INSET_DP = 12f;
     /** The Assistant page's pane stands this far in from the wall's top and bottom (sheet 01: bottom gap 8). */
     public static final float ASSISTANT_END_INSET_DP = 8f;
 
@@ -167,10 +165,10 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: it stands
-     * {@link #ASSISTANT_SIDE_INSET_DP} and a widget cell's gutter in on the sides, so its edges
-     * meet Home 1's widget cards', and {@link #ASSISTANT_END_INSET_DP} at the top and bottom,
-     * whatever the Terminal's Margin (sheet 01: x 12..400, bottom gap 8). The one owner of that
+     * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: on the sides it
+     * stands where Home 1's widget cards do, the Margin (the Terminal's, the one every place wears)
+     * and a widget cell's gutter in, so a slide between the two moves no edge; at the top and
+     * bottom {@link #ASSISTANT_END_INSET_DP} (sheet 01: bottom gap 8). The one owner of that
      * geometry; the page's view adds no margins of its own.
      *
      * @param side true for the left and right edges, false for the top and bottom
@@ -178,13 +176,19 @@ public final class PaneWallPolicy {
     public static int pageInsetPx(@Nullable PageKind page, int terminalMarginPx,
                                   int terminalFrameAirPx, boolean side, float density) {
         if (page == PageKind.ASSISTANT) {
-            if (side) {
-                return Math.round(ASSISTANT_SIDE_INSET_DP * density)
-                    + WidgetGridMetrics.cellGutterPx(density);
-            }
+            if (side) return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
             return Math.round(ASSISTANT_END_INSET_DP * density);
         }
         return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx);
+    }
+
+    /**
+     * Where a Home widget card's edge stands from the wall's edge, px: the Margin, the widget grid's
+     * rim, and a cell's gutter. The AI page's card stands there too.
+     */
+    static int assistantCardInsetPx(int terminalMarginPx, int terminalFrameAirPx, float density) {
+        return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
+            + WidgetGridMetrics.cellGutterPx(density);
     }
 
     /**
@@ -198,8 +202,7 @@ public final class PaneWallPolicy {
                                           int terminalFrameAirPx, float density,
                                           boolean statusRowStands) {
         if (page == PageKind.ASSISTANT && statusRowStands)
-            return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
-                + WidgetGridMetrics.cellGutterPx(density);
+            return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
         return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx, false, density);
     }
 

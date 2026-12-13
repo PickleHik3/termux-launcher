@@ -166,13 +166,13 @@ public class GlassResidencyTest {
 
     @Test
     public void theTiersGoByRam() {
-        assertEquals(2.5f, GlassResidency.tier(12L * GIB, false).effectScreens, 0f);
+        assertEquals(2.5f * 1.25f, GlassResidency.tier(12L * GIB, false).effectScreens, 0f);
         assertEquals(16, GlassResidency.tier(12L * GIB, false).warmWindows);
-        assertEquals(1.75f, GlassResidency.tier(8L * GIB, false).effectScreens, 0f);
+        assertEquals(1.75f * 1.25f, GlassResidency.tier(8L * GIB, false).effectScreens, 0f);
         assertEquals(12, GlassResidency.tier(8L * GIB, false).warmWindows);
-        assertEquals(1f, GlassResidency.tier(6L * GIB, false).effectScreens, 0f);
+        assertEquals(1f * 1.25f, GlassResidency.tier(6L * GIB, false).effectScreens, 0f);
         assertEquals(8, GlassResidency.tier(6L * GIB, false).warmWindows);
-        assertEquals(0.5f, GlassResidency.tier(4L * GIB, false).effectScreens, 0f);
+        assertEquals(0.5f * 1.25f, GlassResidency.tier(4L * GIB, false).effectScreens, 0f);
         assertEquals(4, GlassResidency.tier(4L * GIB, false).warmWindows);
         assertEquals(2, GlassResidency.tier(12L * GIB, false).warmPlaces);
         assertEquals(1, GlassResidency.tier(4L * GIB, false).warmPlaces);
@@ -184,10 +184,11 @@ public class GlassResidencyTest {
     public void theAreaBudgetLeavesRoomForTheHeaviestNeighbour() {
         GlassResidency.Tier pong = GlassResidency.tier(12L * GIB, false);
         long screen = 1080L * 2412L;
-        // Pong's screen: 2.5 screens = 6,512,400 px (26.0 MB of 4-byte layers).
-        assertEquals(Math.round(2.5 * screen), GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, 0L));
-        assertEquals(26_049_600L, GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, 0L) * 4L);
-        assertEquals(Math.round(2.5 * screen) - screen,
+        // Pong's screen: 3.125 screens (2.5 and the bend passes' quarter) = 8,140,500 px
+        // (32.6 MB of 4-byte layers, 6.5 MB more than before every surface bent).
+        assertEquals(Math.round(3.125 * screen), GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, 0L));
+        assertEquals(32_562_000L, GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, 0L) * 4L);
+        assertEquals(Math.round(3.125 * screen) - screen,
             GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, screen));
         assertEquals(0L, GlassResidency.effectAreaBudgetPx(pong, 1080, 2412, 10L * screen));
     }

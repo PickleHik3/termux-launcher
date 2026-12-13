@@ -963,7 +963,7 @@ public final class EditSession {
         for (TrmxLookStore.OwnValue value : own) {
             moves.put(Setting.own(value.surface, value.property), new Object[] {value.value, null});
         }
-        // A shipped Look sets its preset's Depth and Shine too (ADR 0033), in the same step.
+        // A shipped Look sets its preset's Depth, Shine and Edge width too (ADR 0033), in the same step.
         com.termux.app.look.TrmxLookSource.Look preset = mStore.preset(lookId);
         if (preset != null) {
             Object depth = com.termux.shared.termux.settings.preferences.GlassMaterial.depthForBend(preset.bendDp);
@@ -972,6 +972,10 @@ public final class EditSession {
             Object shineNow = read(Setting.SHINE);
             if (!Integer.valueOf(preset.shine).equals(shineNow)) {
                 moves.put(Setting.SHINE, new Object[] {shineNow, preset.shine});
+            }
+            Object edgeNow = read(Setting.EDGE_WIDTH);
+            if (!Integer.valueOf(preset.edgeWidth).equals(edgeNow)) {
+                moves.put(Setting.EDGE_WIDTH, new Object[] {edgeNow, preset.edgeWidth});
             }
             // And its grain is its Blur's again.
             Object grainNow = read(Setting.GRAIN);

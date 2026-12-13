@@ -7,7 +7,7 @@ make pictures with an image model. The settings and the Model centre are on
 
 ## The catalogue
 
-**Settings → On-device AI → Model centre → Get models** lists the catalogue in four groups. The
+**Settings → AI features → On-device AI → Model centre → Get models** lists the catalogue in four groups. The
 catalogue is kept short on purpose; any other LiteRT-LM or MNN model (Qwen, DeepSeek, FunctionGemma,
 other embedders) still runs when you add it by link or file.
 
@@ -104,7 +104,7 @@ runtime in the app.
 
 Some models need you to accept their terms on Hugging Face and sign in. Open the model's page on
 huggingface.co, accept its terms, then create a token: a classic **Read** token, or a fine-grained
-token with `Contents: Read`, is enough. Save it in **Settings → On-device AI → Hugging Face token**.
+token with `Contents: Read`, is enough. Save it in **Settings → AI features → On-device AI → Hugging Face token**.
 The token is sent only to Hugging Face download addresses.
 
 You rarely have to go looking for that row. A gated catalogue row, and a download Hugging Face
@@ -199,7 +199,7 @@ and the apps you are using.
 
 ## Benchmark
 
-**Settings → On-device AI → Benchmark** ("Which models this phone runs well") measures how chat
+**Settings → AI features → On-device AI → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
 cool-down between models and a result for each. An installed chat model also has **Benchmark** in
 its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed

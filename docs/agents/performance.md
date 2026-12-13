@@ -47,7 +47,10 @@ measuring on pong; AGENTS.md's rule on touching a real phone applies.
    **Live budget:** at most 8 live surfaces, each a blur layer (about 1.1 MiB at most), and one
    pages pool shared by all of them (6 MiB, or 2 MiB on 4 GiB or less; `GlassPagePool`), 15.5 MB
    in the worst case; released when off screen and at `TRIM_MEMORY_RUNNING_LOW` and above
-   (`LiveBackdropBudgetTest`).
+   (`LiveBackdropBudgetTest`). Every Live glass also bends through a half-scale pass, a quarter of
+   its pixels, counted with its effect layer in the residency's area budget
+   (`LiveBackdrop.bendAreaPx`, `GlassResidency.BEND_SHARE`); its program is compiled once per
+   surface (`KeptPrograms`), never per dress.
 4. **Heavy work runs off the main thread.** That covers wallpaper decode, blur, file and network I/O
    and package queries. Native model work runs in the `:tai_runtime` process.
 5. **Prefer many thin frames to a few fat ones.** On pong, capping the clock or throttling

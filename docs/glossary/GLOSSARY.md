@@ -150,8 +150,11 @@ left, opening one if there is none; a long press opens a new **Float** on the pa
 _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 
 **Use as**:
-Home screen (the default) or Terminal only, asked on the welcome sheet's first page and kept in
-Settings › General › Launcher beside **Start in** (`use_as`, policy in `UseAs`). Terminal only takes
+Home screen (the default), Terminal Home screen or Terminal only, asked on the welcome sheet's first page and kept in
+Settings › General › Launcher beside **Start in** (`use_as`, policy in `UseAs`). Terminal Home screen
+is Home screen opening on Workspace 1 (choosing it sets Start in to Workspace; Home screen sets it
+back) with its own Workspace Dock: pinned apps, the A-Z strip, then Search, Keyboard and Mouse mode
+in one centred group. Terminal only takes
 Home off the stack, hides Home's settings and cards, drops Home from Start in and removes the Home
 card and both Match rows; the home press lands on the terminal. Whether the app is the phone's
 home app is a separate choice.

@@ -7,13 +7,13 @@ This page moved. Its content is now on these pages:
 - [Home screen and apps](Home_Screen_And_Apps.md): Home, pinned apps, the A–Z index, the Terminal
   entry, app search from the prompt and binding an app to a key.
 - [Widgets](Widgets.md): the widget grid, the launcher's own widgets and the keyboard on Home.
-- [Status bar](Status_Bar.md): the status row, window chips and readings.
-- [Layout and full screen](Layout_And_Full_Screen.md): minimal mode and the border gestures.
+- [The Dock](Dock.md): status items, window marks and readings.
+- [Layout and full screen](Layout_And_Full_Screen.md): the Dock's form, landscape and full screen.
 - [Look and themes](Look_And_Themes.md): personalising the launcher's look.
 - [Keyboard](Keyboard.md): the built-in keyboard.
 - [Extra keys](Extra_Keys.md): the action row above the keyboard.
-- [Panes, windows and sessions](Panes_Windows_And_Sessions.md): the wall, panes, windows, sessions,
-  Home floats, floating panes, saved sessions, resizing and automatic layouts.
+- [Workspaces, windows and panes](Panes_Windows_And_Sessions.md): Workspaces, windows, panes,
+  floating panes, saved Workspaces and sizing.
 - [Command palette and actions](Command_Palette_And_Actions.md): the command palette, on Home and
   in the Terminal.
 - [The Linux display](X11_Display.md): Linux apps and desktops in a display window.

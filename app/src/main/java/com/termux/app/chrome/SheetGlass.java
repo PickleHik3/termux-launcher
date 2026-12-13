@@ -48,6 +48,16 @@ public final class SheetGlass {
     }
 
     /**
+     * Whether a glass at {@code opacityPercent} asks for the Live picture of what is beneath it:
+     * whenever its tint lets anything through, at any Blur, as a Home widget card's does. At no
+     * Blur the picture is drawn sharp, and the slab's bend, edge and shine still show on it; only
+     * the stored frame ({@link #samplesBackdrop}) needs a Blur, as the cache holds blurred frames.
+     */
+    public static boolean asksLive(int opacityPercent) {
+        return opacityPercent < 100;
+    }
+
+    /**
      * Trmx's glass spec for a surface (the activity's {@code trmxGlass}): Global's material at the
      * surface's {@code blurDp} and {@code opacityPercent} (a sheet's already floored,
      * {@link #trmxSheetOpacityPercent}), the material rim the Trmx look says ({@code TrmxGlass.Worn.rim}), cut to its own outline. The grain is the

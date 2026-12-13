@@ -32,7 +32,5 @@
     <string name="trmx_ai_page_offer_title">Turn on the AI page?</string>
     <string name="trmx_ai_page_offer_message">The Assistant gets its own page, to the left of your first Home page.</string>
     <string name="trmx_ai_page_offer_turn_on">Turn on</string>
-    <string name="trmx_ai_page_nudge_title">Meet the Assistant</string>
-    <string name="trmx_ai_page_nudge_hint">Tap to add its page left of Home</string>
     <string name="switcher_ai_page">AI</string>
 </resources>

@@ -152,7 +152,7 @@ embeddings, tools, or other requests.
 `_source_context_window`. Without a setting the window is 4096 tokens on phones with 8 GB of RAM or
 more and 2048 on 6 GB or less, on every backend and whatever window the catalog or an imported
 package states, and never above the model's own limit. The **Context window** setting (global
-under **Settings → On-device AI → Advanced → Parameters**, or per model in the model's own
+under **Settings → AI features → On-device AI → Advanced → Parameters**, or per model in the model's own
 **Parameters**) goes above it, up to 4096 on 8 GB and under, 8192 on 10 to 12 GB and 16384 from
 16 GB. The same value sizes the LiteRT-LM engine budget and MNN's `max_all_tokens`, gates the
 automatic-tool compatibility rule, and is what `/v1/models` advertises, so a client can trust it.

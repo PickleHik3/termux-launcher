@@ -408,7 +408,8 @@ public class EditModeLooksCardsTest {
         idle();
         assertEquals(TrmxLooks.PRISM, looks.look());
         assertEquals(99, looks.depth());
-        assertEquals(100, looks.shine());
+        assertEquals(80, looks.shine());
+        assertEquals(40, looks.edgeWidth());
         SeekBar depth = findByDescription(layer, SeekBar.class, label(R.string.edit_mode_depth));
         assertEquals("the Depth row shows it", 99, depth.getProgress());
     }
