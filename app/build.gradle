@@ -222,6 +222,12 @@ if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
     def waylandCrate = rootProject.file('wayland-host')
     def waylandJniLibs = layout.buildDirectory.dir('wayland/jniLibs').get().asFile
     def waylandNdkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    def waylandSymbols = layout.buildDirectory.dir('wayland/symbols').get().asFile
+    def cargoRustc = new File(System.getProperty('user.home'), '.cargo/bin/rustc')
+    def waylandRustc = providers.exec {
+        commandLine(cargoRustc.canExecute() ? cargoRustc.absolutePath : 'rustc', '-V')
+        ignoreExitValue = true
+    }.standardOutput.asText.map { it.trim() ?: 'unknown' }
 
     def buildWaylandHost = tasks.register('buildWaylandHost', Exec) {
         inputs.files(waylandScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('script')
@@ -229,7 +235,11 @@ if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
             .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('crate')
         inputs.property('ndkVersion', waylandNdkVersion)
         inputs.property('abis', System.getenv('WAYLAND_ABIS') ?: 'default')
+        // The compiler is part of the key: a cache entry from another Rust release is not reused.
+        inputs.property('rustc', waylandRustc)
         outputs.dir(waylandJniLibs).withPropertyName('jniLibs')
+        // The unstripped copies ndk-stack reads, stored and restored with the libraries they match.
+        outputs.dir(waylandSymbols).withPropertyName('symbols')
         outputs.cacheIf { true }
         doFirst {
             environment 'ANDROID_NDK_HOME', new File(android.sdkDirectory, "ndk/${waylandNdkVersion}").absolutePath
