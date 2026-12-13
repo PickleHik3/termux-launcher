@@ -55,6 +55,7 @@ public class WeatherLayoutPlanTest {
             return "Updated " + minutes + " min ago";
         }
         @NonNull @Override public String setAPlace() { return "Set a place"; }
+        @NonNull @Override public String credit() { return "Open-Meteo"; }
     };
 
     private static final String EMPTY = "Weather needs a location fix";
@@ -314,8 +315,8 @@ public class WeatherLayoutPlanTest {
     @Test public void aTallerCardShowsMoreLinesNotNewLayersPastTheFourByTwo() {
         assertEquals(BuiltinWidgetSpan.FOUR_BY_TWO, design(BuiltinWidgetSpan.TWO_BY_ONE, typical()).maxSpan);
         WidgetLayoutPlan tall = plan(BuiltinWidgetSpan.FOUR_BY_TWO, 376f, 420f, 1f, typical());
-        List<String> roots = Arrays.asList("place", "temp", "glyph", "condition", "details", "sun",
-            "rule", "hour", "day", "days", "touch");
+        List<String> roots = Arrays.asList("place", "credit", "temp", "glyph", "condition", "details",
+            "sun", "rule", "hour", "day", "days", "touch");
         for (Part part : tall.parts) {
             String root = part.id.split("\\.")[0];
             assertTrue(part.id, roots.contains(root));
@@ -332,6 +333,30 @@ public class WeatherLayoutPlanTest {
         assertTrue(plan.has("hour.0.temp"));
         assertTrue(plan.has("condition"));
         if (plan.has("place")) assertTrue(plan.has("details"));
+    }
+
+    /**
+     * Open-Meteo's credit (CC BY 4.0) ends the place line, in its height, right-aligned. At the
+     * cards' size on pong (194×234 dp for a 2×2), where the place line is kept.
+     */
+    @Test public void theCreditEndsThePlaceLineWithoutTakingHeight() {
+        for (BuiltinWidgetSpan span : Arrays.asList(BuiltinWidgetSpan.TWO_BY_TWO,
+                BuiltinWidgetSpan.FOUR_BY_TWO)) {
+            float width = span == BuiltinWidgetSpan.TWO_BY_TWO ? 194f : 400f;
+            WidgetLayoutPlan plan = plan(span, width, 234f, 1f, typical());
+            Part place = plan.part("place");
+            Part credit = plan.part("credit");
+            assertEquals("Open-Meteo", credit.text);
+            assertTrue(span + ": credit after the place", credit.box.left > place.box.right());
+            assertTrue(span + ": within the place line", credit.box.top >= place.box.top
+                && credit.box.bottom() <= place.box.bottom() + 0.01f);
+        }
+    }
+
+    @Test public void aPlaceThatNeedsTheLineKeepsItAndACardWithNoPlaceLineHasNoCredit() {
+        WidgetLayoutPlan longPlace = plan(BuiltinWidgetSpan.TWO_BY_TWO, 184f, 220f, 1f, longWords());
+        if (longPlace.has("place")) assertFalse(longPlace.has("credit"));
+        assertFalse(design(BuiltinWidgetSpan.ONE_BY_ONE, typical()).has("credit"));
     }
 
     @Test public void aDryHourSaysNothingAboutRain() {

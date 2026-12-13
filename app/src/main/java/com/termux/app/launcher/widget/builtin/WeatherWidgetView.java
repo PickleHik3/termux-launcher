@@ -221,6 +221,9 @@ public class WeatherWidgetView extends BuiltinWidgetView {
             @NonNull @Override public String tapToRefresh() {
                 return context.getString(R.string.bw_feeds_weather_tap_refresh);
             }
+            @NonNull @Override public String credit() {
+                return context.getString(R.string.weather_credit_short);
+            }
         };
     }
 

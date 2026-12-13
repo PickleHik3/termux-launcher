@@ -692,6 +692,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         @NonNull final LinearLayout[] hourCells = new LinearLayout[StatusPopoverPage.HOURS];
         @NonNull final TextView place;
         @NonNull final TextView humidity;
+        @NonNull final TextView credit;
         @NonNull final WeatherPalette palette;
 
         WeatherPage(@NonNull Context context) {
@@ -784,6 +785,11 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
             humidityParams.setMarginStart(px(8f));
             foot.addView(humidity, humidityParams);
             root.addView(foot, matchWrap(8f));
+            // Open-Meteo's forecasts are CC BY 4.0: the credit stands beside the data and opens its site.
+            credit = text(context, LABEL_SP, mDim);
+            credit.setText(R.string.weather_attribution);
+            credit.setOnClickListener(v -> com.termux.app.statusbar.WeatherCredit.open(v.getContext()));
+            root.addView(credit, matchWrap(6f));
         }
 
         void bind(@NonNull StatusPopoverPage page) {

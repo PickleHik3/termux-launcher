@@ -80,6 +80,8 @@ final class WeatherLayoutPlanner {
         @NonNull String updatedAgo(int minutes);
         /** "Set a place": the card's offer when there is no location. */
         @NonNull String setAPlace();
+        /** "Open-Meteo": the credit the forecast's licence asks for beside it. */
+        @NonNull String credit();
     }
 
     /**
@@ -435,6 +437,7 @@ final class WeatherLayoutPlanner {
             fit(rows, inner.height, 0f, 0f);
             place(rows, inner.top + (inner.height - stackHeight(rows, 0f)) / 2f, 0f);
             emit(lines, rows, left, room);
+            if (withPlace) credit(rows.get(0), lines.get(0).text, left, room);
         }
 
         // ----- 2×2 and the left of 4×2 --------------------------------------------------------
@@ -457,6 +460,7 @@ final class WeatherLayoutPlanner {
             lines.add(heroLine);
             addNowLines(lines, m, box.width);
             List<Row> rows = rowsOf(lines);
+            Row placeRow = rows.get(0);
             HourColumns strip = withHours && !m.hours.isEmpty()
                 ? hourColumns(m.hours, box.width) : null;
             Row stale = null;
@@ -490,6 +494,7 @@ final class WeatherLayoutPlanner {
             if (hours != null) rows.remove(hours);
             if (stale != null) rows.remove(stale);
             emit(lines, rows, box.left, box.width);
+            credit(placeRow, lines.get(0).text, box.left, box.width);
 
             float bottom = box.bottom();
             if (stale != null && stale.kept) {
@@ -726,6 +731,22 @@ final class WeatherLayoutPlanner {
                 text.append(words.rain(m.rainPct));
             }
             return text.toString();
+        }
+
+        /**
+         * Open-Meteo's credit (its forecasts are CC BY 4.0) at the end of the place line, where the
+         * place leaves room for it, so it costs the card no height. A place that needs the whole
+         * line keeps it, and a card with no place line (1×1, 4×1 with its hours) carries none.
+         */
+        void credit(@NonNull Row placeRow, @NonNull String place, float left, float room) {
+            if (!placeRow.kept) return;
+            String credit = words.credit();
+            float w = width(credit, Role.LABEL, false);
+            if (width(place, Role.TITLE, false) + GAP_L + w > room + WidgetLayoutPlan.EPSILON) return;
+            // Centred on the place line's height.
+            float top = placeRow.top + (line(Role.TITLE) - line(Role.LABEL)) / 2f;
+            parts.add(Part.text("credit", new Box(left + room - w, top, w, line(Role.LABEL)), credit,
+                Role.LABEL, false, size(Role.LABEL), Ink.SOFT));
         }
 
         @NonNull String placeName(@NonNull WeatherWidgetModel m) {
