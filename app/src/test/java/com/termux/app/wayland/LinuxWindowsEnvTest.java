@@ -38,8 +38,10 @@ public class LinuxWindowsEnvTest {
     }
 
     @Test
-    public void aSessionGetsNothingWhenTheSettingIsOff() {
-        assertTrue(LinuxWindowsEnv.forSession(false, ":0", SOCKET, ":1").isEmpty());
+    public void aSessionGetsNoDisplayWhenTheSettingIsOffButStillFinishedFrames() {
+        assertEquals(java.util.Collections.singletonMap("MESA_VK_WSI_DEBUG", "sw"),
+            LinuxWindowsEnv.forSession(false, ":0", SOCKET, ":1"));
+        assertTrue(LinuxWindowsEnv.forSession(false, ":0", null, null).isEmpty());
     }
 
     @Test

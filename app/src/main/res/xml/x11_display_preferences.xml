@@ -86,6 +86,12 @@
             app:selectable="false"
             app:persistent="false" />
         <Preference
+            app:key="x11_environment"
+            app:persistent="false"
+            app:title="@string/settings_environment_title"
+            app:summary="@string/settings_environment_summary"
+            app:fragment="com.termux.app.fragments.settings.termux.LinuxEnvironmentFragment" />
+        <Preference
             app:key="x11_sub_startup"
             app:persistent="false"
             app:title="@string/settings_x11_sub_startup_title"

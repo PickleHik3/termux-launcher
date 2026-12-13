@@ -138,29 +138,29 @@ public final class LinuxWindowsEnv {
     }
 
     /**
-     * What a new terminal session gets, as {@code NAME -> value}: {@code DISPLAY} and
-     * {@code WAYLAND_DISPLAY}, each only when there is one; nothing when {@code wanted} (the
-     * setting that gives new sessions the display) is off. While the Wayland host runs
+     * What a new terminal session gets, as {@code NAME -> value}, and what every shell reads from
+     * the prefix's environment file ({@code ShellEnvironment}): {@code DISPLAY} and
+     * {@code WAYLAND_DISPLAY}, each only when there is one and only while {@code wanted} (the
+     * setting that gives new sessions the display) is on. While the Wayland host runs
      * ({@code waylandDisplay} not null): {@code WAYLAND_DISPLAY}, its Xwayland as
-     * {@code DISPLAY} ({@code x11Display} until Xwayland has said its number), and
-     * {@link #SHM_PRESENT}, so a Vulkan or Zink program started from the shell hands the host
-     * finished frames as an app opened from the drawer does: through a dmabuf this driver gives no
-     * fence, the host cannot tell a finished frame from one still drawing and shows almost none
-     * of a steady stream. Otherwise X11 Display's server {@code x11Display} (null when it is not
-     * running), as before.
+     * {@code DISPLAY} ({@code x11Display} until Xwayland has said its number), and, whatever
+     * {@code wanted} says, {@link #SHM_PRESENT}, so a Vulkan or Zink program started from a shell
+     * hands the host finished frames as an app opened from the drawer does: through a dmabuf this
+     * driver gives no fence, the host cannot tell a finished frame from one still drawing and
+     * shows almost none of a steady stream. Otherwise X11 Display's server {@code x11Display}
+     * (null when it is not running), as before.
      */
     @NonNull
     public static Map<String, String> forSession(boolean wanted, @Nullable String x11Display,
                                                  @Nullable String waylandDisplay,
                                                  @Nullable String xwaylandDisplay) {
         Map<String, String> env = new LinkedHashMap<>();
-        if (!wanted) return env;
         String display = x11Display;
         if (!isBlank(waylandDisplay)) {
-            env.put("WAYLAND_DISPLAY", waylandDisplay.trim());
+            if (wanted) env.put("WAYLAND_DISPLAY", waylandDisplay.trim());
             if (!isBlank(xwaylandDisplay)) display = xwaylandDisplay;
         }
-        if (!isBlank(display)) env.put("DISPLAY", display.trim());
+        if (wanted && !isBlank(display)) env.put("DISPLAY", display.trim());
         if (!isBlank(waylandDisplay)) {
             int eq = SHM_PRESENT.indexOf('=');
             env.put(SHM_PRESENT.substring(0, eq), SHM_PRESENT.substring(eq + 1));

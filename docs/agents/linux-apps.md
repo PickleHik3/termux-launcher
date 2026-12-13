@@ -47,10 +47,12 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
 - The socket is `$PREFIX/tmp/wayland-0`, owned by the launcher from process start while Wayland
   Display is chosen; the compositor starts on the first connection and its process exits after
   30 s with no window.
-- `XDG_RUNTIME_DIR` defaults to the prefix's tmp folder in every shell (ADR 0036): terminal windows
-  and ssh logins through `etc/profile.d/termux-launcher-runtime.sh`, fish through
-  `etc/fish/conf.d/termux-launcher-runtime.fish`, and the scripts the launcher starts itself
-  (`RuntimeFolderProfile`). It fills in only when empty; a value the user exports stays. Do not
+- `XDG_RUNTIME_DIR` defaults to the prefix's tmp folder in every shell (ADR 0036). Every shell's
+  variables live in one file, `etc/termux-launcher/environment` (`ShellEnvironment`, written by
+  `ShellEnvironmentFiles`), read through `etc/profile.d/termux-launcher-env.sh` (bash, zsh, sh) and
+  `etc/fish/conf.d/termux-launcher-env.fish`, then the user's `~/.config/environment.d/*.conf`; the
+  scripts the launcher starts itself begin with `RuntimeFolderProfile.prefixLaunchBlock`. A line of
+  the launcher's fills in only when empty; a value the user exports stays. Do not
   give any group of shells another value: that split Herdr (a second, empty core). A container's
   login shell gets a private folder of its own from the same-named file in its `etc/profile.d`,
   and a container desktop is started with that folder.

@@ -693,6 +693,24 @@
     <string name="settings_x11_gpu_outcome_skipped">Not tried on this chip</string>
     <string name="settings_x11_gpu_outcome_unavailable">Not available to install here</string>
     <string name="settings_x11_gpu_not_measured">Not measured yet</string>
+    <!-- Terminal › Linux apps › Environment: the variables every shell gets (ShellEnvironment). -->
+    <string name="settings_environment_title">Environment</string>
+    <string name="settings_environment_summary">See the variables every shell gets and what each does.</string>
+    <string name="settings_environment_group_shells">Every shell</string>
+    <string name="settings_environment_group_apps">Apps opened from the app drawer</string>
+    <string name="settings_environment_group_yours">Your own</string>
+    <string name="settings_environment_xdg_runtime_dir">The folder programs keep their sockets in, shared by every shell.</string>
+    <string name="settings_environment_wayland_display">Lets apps started from a shell open in Wayland windows. Set while Connect new shells is on.</string>
+    <string name="settings_environment_display">Lets X11 apps started from a shell open their windows. Set while Connect new shells is on.</string>
+    <string name="settings_environment_mesa_wsi">Shows each frame only once the GPU has finished it, so Vulkan apps never show half-drawn frames. Apps that draw faster than the screen lose that extra speed.</string>
+    <string name="settings_environment_now">%1$s\nNow: %2$s</string>
+    <string name="settings_environment_not_set">%1$s\nNot set now</string>
+    <string name="settings_environment_switch_failed">Couldn\'t save this: a file of yours is in the way (%1$s).</string>
+    <string name="settings_environment_gdk_backend">GTK apps try Wayland first, then X11.</string>
+    <string name="settings_environment_qt_qpa_platform">Qt apps try Wayland first, then X11.</string>
+    <string name="settings_environment_graphics_title">Graphics</string>
+    <string name="settings_environment_graphics">Each app also gets the variables for the graphics it runs with, chosen in Graphics acceleration.</string>
+    <string name="settings_environment_yours">Add a .conf file of NAME=value lines here. New shells read it after the launcher\'s values and yours win; an empty value turns a variable off.</string>
     <string name="settings_x11_apps_title">Per-app settings</string>
     <string name="settings_x11_apps_summary">Choose graphics, touch and scale for each app.</string>
     <string name="settings_x11_apps_loading">Loading your Linux apps…</string>

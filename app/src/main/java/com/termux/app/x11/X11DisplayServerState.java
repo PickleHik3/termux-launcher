@@ -99,6 +99,8 @@ public final class X11DisplayServerState {
     private static void applyDisplayEnv() {
         Map<String, String> env = LinuxWindowsEnv.forSession(displayEnvWanted,
             running ? X11DisplayHostController.displayName() : null, waylandDisplay, xwaylandDisplay);
+        // Every shell, ssh and fish included, reads the same values from the prefix's file.
+        ShellEnvironmentFiles.update(env);
         TermuxShellEnvironment.setDisplayForNewSessions(env.remove("DISPLAY"));
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(env.remove("WAYLAND_DISPLAY"));
         TermuxShellEnvironment.setDisplayExtrasForNewSessions(env);

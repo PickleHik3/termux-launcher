@@ -654,6 +654,8 @@ tasks.withType(Test).configureEach {
     // SettingsReferenceTest compares this page with its generator: a hand edit must re-run it.
     inputs.file(rootProject.file('docs/en/Settings_Reference.md')).withPropertyName('settingsReference')
     inputs.files(fileTree('src/main/assets/assistant')).withPropertyName('settingsCorpus')
+    // EnvironmentVariablesDocumentedTest reads the environment page: a hand edit must re-run it.
+    inputs.file(rootProject.file('docs/en/Linux_Environment.md')).withPropertyName('environmentPage')
     if (System.getenv('REGENERATE_SETTINGS_CORPUS') != null) outputs.upToDateWhen { false }
     // Regenerating writes the page, so that run must not be skipped as up to date.
     if (System.getenv('REGENERATE_SETTINGS_REFERENCE') != null) outputs.upToDateWhen { false }
