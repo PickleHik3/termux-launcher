@@ -33,7 +33,6 @@ import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.PaneMarkLook;
 import com.termux.R;
 import com.termux.app.ReducedMotion;
-import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.launcher.icon.AppDeckArt;
 import com.termux.app.launcher.icon.AppDeckBead;
 import com.termux.app.launcher.notifications.NotificationDots;
@@ -454,7 +453,8 @@ public final class ControlBarView extends View {
      */
     static final float RAIL_CELL_MIN_DP = 28f;
     static final float INNER_GAP_DP = 6f;
-    public static final float SIDE_PAD_DP = 6f;
+    /** The card's air at its ends: the inside air, as above and below ({@link ControlBarPlacement#INSIDE_AIR_DP}). */
+    public static final float SIDE_PAD_DP = ControlBarPlacement.INSIDE_AIR_DP;
 
     @NonNull private final Listener mListener;
     /**
@@ -573,7 +573,8 @@ public final class ControlBarView extends View {
     /** The badge's and the reading's corner (-1: a pill). */
     private float mPillRadiusPx = -1f;
     /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
-    private boolean mFlush;
+    /** The screen edge the bar stands flush against (Docked); its corners there are square. */
+    @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
     /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
     @Nullable private Runnable mEditTap;
 
@@ -848,7 +849,7 @@ public final class ControlBarView extends View {
     private ControlBarView(@NonNull Context context, @NonNull Listener listener, boolean topSpot) {
         super(context);
         mListener = listener;
-        mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx) : null;
+        mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
@@ -931,8 +932,19 @@ public final class ControlBarView extends View {
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
                 if (mTopSpot != null) {
-                    // The top spot wears Global's Corners, half its height at most.
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
+                    // The top spot wears Global's Corners, half its height at most; Docked, its
+                    // top runs square behind Android's status bar.
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
+                    } else {
+                        float[] radii = mOutlineRadii;
+                        java.util.Arrays.fill(radii, topCornerPx());
+                        mFlush.squareIn(radii);
+                        mOutlinePath.reset();
+                        mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
+                            android.graphics.Path.Direction.CW);
+                        outline.setConvexPath(mOutlinePath);
+                    }
                     return;
                 }
                 // The morph's outline (ControlBarMorph), bottom-anchored inside the bounds: the
@@ -954,7 +966,7 @@ public final class ControlBarView extends View {
                     // corners; the room between them is clear.
                     float[] radii = mApartRadii;
                     java.util.Arrays.fill(radii, top);
-                    if (mFlush) java.util.Arrays.fill(radii, 4, 8, 0f);
+                    mFlush.squareIn(radii);
                     mOutlinePath.reset();
                     mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
@@ -966,13 +978,11 @@ public final class ControlBarView extends View {
                     outline.setPath(mOutlinePath);
                     return;
                 }
-                if (mFlush) {
-                    // Flush with the screen's bottom: the top corners round, the bottom ones are square.
+                if (mFlush != ControlBarPlacement.FlushEdge.NONE) {
+                    // Flush on a screen edge (Docked): the corners there are square, the rest round.
                     float[] radii = mOutlineRadii;
-                    radii[0] = top;
-                    radii[1] = top;
-                    radii[2] = top;
-                    radii[3] = top;
+                    java.util.Arrays.fill(radii, top);
+                    mFlush.squareIn(radii);
                     mOutlinePath.reset();
                     mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
@@ -1914,7 +1924,9 @@ public final class ControlBarView extends View {
      */
     private float gridRowPx(boolean typing, int index) {
         float px = dp(mButtonRows.gridRowDp(typing, index));
-        return mTopSpot != null && getHeight() > 0 ? Math.min(px, getHeight()) : px;
+        // In the top spot the row keeps the inside air above and below it, as at its ends.
+        return mTopSpot != null && getHeight() > 0
+            ? Math.min(px, Math.max(0f, topBandPx() - 2f * dp(ControlBarPlacement.INSIDE_AIR_DP))) : px;
     }
 
     /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
@@ -1963,6 +1975,9 @@ public final class ControlBarView extends View {
             int placed = mButtonItems.size();
             int pillsBefore = mButtonPills.size();
             placeRow(row, left, right, y, bottom, gap);
+            // The row's group pills wear the piece corner from the start: what stands at their ends
+            // keeps clear of their curve by it (below, StatusItemCells#padOnPlates).
+            stampPlates(pillsBefore);
             // A tool's button is the tool itself, with every gesture it has (Search's slide up to
             // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
             takeToolButtons(placed, mToolCells, mToolOrder);
@@ -1999,8 +2014,18 @@ public final class ControlBarView extends View {
                 float from = packs
                     ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
                     : span.from;
+                // Every item at a group pill's end starts past the pill's curve; the status items
+                // keep theirs as they are drawn (padOnPlates), the rest stand in from it here.
+                float to = span.to;
+                if (!StatusItemCells.holds(item.block())
+                        && item.block() != com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    float centre = (blockTop + blockBottom) / 2f;
+                    from += pillEndPadPx(from, (from + to) / 2f, centre, pillsBefore, true);
+                    to -= pillEndPadPx(to, (from + to) / 2f, centre, pillsBefore, false);
+                    to = Math.max(from, to);
+                }
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                    placeReel(rows, item, from, span.to, blockTop, blockBottom);
+                    placeReel(rows, item, from, to, blockTop, blockBottom);
                 } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
                     // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
                     // row, and the groups on its line wear its height and corner: two capsules
@@ -2014,7 +2039,7 @@ public final class ControlBarView extends View {
                     // Group plates stand the line's full height (their air is at their sides only).
                     matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
                 } else {
-                    placeBlock(rows, item.block(), from, span.to, blockTop, blockBottom, cardPad, tool,
+                    placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale, item.height());
                     if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
                 }
@@ -2146,6 +2171,33 @@ public final class ControlBarView extends View {
                 return Float.NaN;
         }
     }
+
+    /** The group pills from {@code from} on wear the bar's piece corner ({@link ControlBarPlacement#pieceCornerPx}). */
+    private void stampPlates(int from) {
+        float corner = ControlBarPlacement.pieceCornerPx(topCornerPx(), Float.MAX_VALUE, mKit.density);
+        for (int p = Math.max(0, from); p < mButtonPills.size(); p++) {
+            RectF pill = mButtonPills.get(p);
+            if (pill instanceof DockPlate) ((DockPlate) pill).cornerPx = corner;
+        }
+    }
+
+    /**
+     * How far an item's {@code edgePx} (its start when {@code start}, else its end) stands in from
+     * the round end of the group pill it stands in (from {@code pillsFrom}), px: {@link
+     * DockPlate#endPadPx} of the pill's corner where the item's edge is the pill's end, else 0.
+     */
+    private float pillEndPadPx(float edgePx, float centreX, float centreY, int pillsFrom, boolean start) {
+        for (int p = Math.max(0, pillsFrom); p < mButtonPills.size(); p++) {
+            RectF pill = mButtonPills.get(p);
+            if (!pill.contains(centreX, centreY)) continue;
+            float end = start ? pill.left : pill.right;
+            if (Math.abs(edgePx - end) >= 0.5f) return 0f;
+            return DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape));
+        }
+        return 0f;
+    }
+
+    @NonNull private final RectF mPillEndShape = new RectF();
 
     /** Whether the grid row being placed is the top row ({@link #placeBlock} on the editor's board). */
     private boolean mPlacingTopRow;
@@ -3205,8 +3257,8 @@ public final class ControlBarView extends View {
         invalidate();
     }
 
-    /** Whether the bar stands flush with the screen's bottom: its bottom corners are square. */
-    public void setFlush(boolean flush) {
+    /** The screen edge the bar stands flush against (Docked): its corners there are square. */
+    public void setFlush(@NonNull ControlBarPlacement.FlushEdge flush) {
         if (mFlush == flush) return;
         mFlush = flush;
         updateCapsuleRadii();
@@ -3856,9 +3908,12 @@ public final class ControlBarView extends View {
         // Every layout stands on its grid; an empty one places nothing (no room).
         if (placement() == DockPlacement.Case.EMPTY) return;
         if (mTopSpot != null) {
-            // One row, centred in the capsule, from one end pad to the other.
+            // One row, centred in the band under any room behind Android's status bar (Docked),
+            // from one end pad to the other.
+            float band = topBandPx();
             float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
-            placeGrid(rows, width, Math.max(0f, (height - row) / 2f), TopStatusBar.endPadPx(height, mKit.density));
+            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - row) / 2f),
+                TopStatusBar.endPadPx(mKit.density));
         } else if (mKit.form.isRail()) {
             placeGridRail(rows, width, height);
         } else {
@@ -3866,14 +3921,47 @@ public final class ControlBarView extends View {
         }
     }
 
-    /** The corner the card's top is drawn with at rest, px. */
+    /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
     private float topCornerPx() {
-        return ControlBarMorph.topCornerPx(mCornerPx, getHeight());
+        return ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+    }
+
+    /**
+     * The room at the top spot's top that stands behind Android's status bar while Docked, px; 0
+     * Floating. The items stand in the band under it ({@link #topBandPx}).
+     */
+    private int mTopInsetPx;
+
+    /** The top spot's band, px: its height under the room behind Android's status bar. */
+    private float topBandPx() {
+        return Math.max(0, getHeight() - mTopInsetPx);
+    }
+
+    /** The room behind Android's status bar the top spot reaches into (Docked), px. */
+    int topInsetPx() {
+        return mTopInsetPx;
+    }
+
+    /**
+     * The top spot reaches {@code px} up behind Android's status bar (Docked) or not (0): it grows by
+     * the change, its band keeping its height. Compares first: a layout only on a change.
+     */
+    void setTopInsetPx(int px) {
+        int inset = Math.max(0, px);
+        if (inset == mTopInsetPx) return;
+        int was = mTopInsetPx;
+        mTopInsetPx = inset;
+        android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        if (params != null && params.height >= 0) {
+            params.height = Math.max(0, params.height - was + inset);
+            setLayoutParams(params);
+        }
+        invalidateOutline();
     }
 
     /** The corner the card's bottom is drawn with at rest, px: square while the bar is flush. */
     private float bottomCornerPx() {
-        return ControlBarMorph.bottomCornerPx(mFlush, mCornerPx, getHeight());
+        return ControlBarMorph.bottomCornerPx(mFlush == ControlBarPlacement.FlushEdge.BOTTOM, mCornerPx, getHeight());
     }
 
     /**
@@ -3884,26 +3972,39 @@ public final class ControlBarView extends View {
     private void updateCapsuleRadii() {
         float density = dp(1f);
         // The pills stand in the top corners; the capsules and the deck in the bottom ones.
+        // Every piece wears the card's rest corner less the inside air, wherever it stands
+        // (ControlBarPlacement#pieceCornerPx): Docked's square edge too.
+        float card = topCornerPx();
         float pill = mPillGapPx <= 0f ? -1f
-            : ConcentricCorner.radiusPx(topCornerPx(), mPillGapPx, dp(BADGE_HEIGHT_DP), density);
+            : ControlBarPlacement.pieceCornerPx(card, dp(BADGE_HEIGHT_DP), density);
         float capsule = mCapsuleGapPx <= 0f ? -1f
-            : ConcentricCorner.radiusPx(bottomCornerPx(), mCapsuleGapPx, mCapsuleHeightPx, density);
+            : ControlBarPlacement.pieceCornerPx(card, mCapsuleHeightPx, density);
         boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
-        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx());
+        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
         if (mReelOn) {
-            // The reel stands anywhere on the grid: concentric with the card's nearer corner.
+            // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();
             float was = mReelDrawer.cornerPx();
-            mReelDrawer.setCornerPx(ConcentricCorner.insidePx(reel.left, reel.top, reel.right, reel.bottom,
-                getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), density));
+            mReelDrawer.setCornerPx(ControlBarPlacement.pieceCornerPx(card,
+                Math.min(reel.width(), reel.height()), density));
             changed |= mReelDrawer.cornerPx() != was;
         }
-        // The Workspaces capsule stands in the top corner, like the badge.
-        changed |= mCapsule.followCorner(topCornerPx(), density);
+        // The groups' pills: the piece corner, held to half each one's height as it is drawn.
+        float plates = ControlBarPlacement.pieceCornerPx(card, Float.MAX_VALUE, density);
+        for (RectF plated : mButtonPills) {
+            if (plated instanceof DockPlate && ((DockPlate) plated).cornerPx != plates) {
+                ((DockPlate) plated).cornerPx = plates;
+                changed = true;
+            }
+        }
+        // The window tabs' lit fill stands inside the Windows piece: its corner less their gap.
+        changed |= mPips.setPieceCornerPx(plates);
+        // The Workspaces capsule takes the card's corner less its gap, like every piece.
+        changed |= mCapsule.followCorner(card, density);
         if (mDeckShown) {
             float was = mDeck.radiusPx;
             followDeckCorner();
@@ -3935,7 +4036,7 @@ public final class ControlBarView extends View {
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
     private void followDeckCorner() {
-        mDeck.followCorner(bottomCornerPx(), dp(ControlBarPlacement.PAD_DP), mKit.density);
+        mDeck.followCorner(topCornerPx(), dp(ControlBarPlacement.INSIDE_AIR_DP), mKit.density);
     }
 
     /**

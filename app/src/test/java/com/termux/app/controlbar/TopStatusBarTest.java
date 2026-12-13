@@ -33,9 +33,10 @@ public class TopStatusBarTest {
     }
 
     @Test
-    public void itsLengthIsThePaneLessASideMarginEachSideAt412Dp() {
-        assertEquals((412f - 2f * TopStatusBar.SIDE_MARGIN_DP) * DENSITY, TopStatusBar.widthPx(412f * DENSITY, DENSITY), 1e-3f);
-        assertEquals(0f, TopStatusBar.widthPx(10f, DENSITY), 0f);
+    public void dockedReachesUpBehindTheStatusBarAndTheCutout() {
+        assertEquals(63, TopStatusBar.dockedInsetPx(63, 40));
+        assertEquals(80, TopStatusBar.dockedInsetPx(63, 80));
+        assertEquals(0, TopStatusBar.dockedInsetPx(-1, 0));
     }
 
     /** Parity: Home's band ends where the bar stands, its height, and the same gap again below it. */
@@ -69,15 +70,9 @@ public class TopStatusBarTest {
             ControlBarPlacement.statusTopBandPx(false, 63, 0, StatusPlacement.MIN_TOP_BAR_DP, DENSITY), 0));
     }
 
-    /** The pills stand as far from the bar's ends as from its top, so their corner is concentric. */
+    /** The bar keeps the inside air at its ends, as the Dock does. */
     @Test
-    public void thePillsAreAsFarFromTheEndsAsFromTheTop() {
-        float bar = StatusPlacement.MIN_TOP_BAR_DP * DENSITY;
-        float pill = PageSegments.heightPx(bar, DENSITY);
-        // The least bar (32 dp) holds a 28 dp pill: 2 dp to the ends and to the top.
-        assertEquals(2f * DENSITY, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
-        assertEquals((bar - pill) / 2f, TopStatusBar.endPadPx(bar, DENSITY), 1e-3f);
-        // The bar is a capsule (corner bar/2), the pill's corner pill/2: concentric at that gap.
-        assertEquals(bar / 2f - TopStatusBar.endPadPx(bar, DENSITY), pill / 2f, 1e-3f);
+    public void itsEndsKeepTheInsideAir() {
+        assertEquals(ControlBarPlacement.INSIDE_AIR_DP * DENSITY, TopStatusBar.endPadPx(DENSITY), 1e-3f);
     }
 }

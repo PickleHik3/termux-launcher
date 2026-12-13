@@ -239,7 +239,7 @@ public class StatusTerminalCardsTest {
                     assertInsideGutter(f, button, row + " " + at);
                 }
             }
-            for (Row row : new Row[] {Row.FROST, Row.CORNERS, Row.CLOCK_12H, Row.CAMERA_CUTOUT})
+            for (Row row : new Row[] {Row.FROST, Row.CLOCK_12H, Row.CAMERA_CUTOUT})
                 assertNull(row + " is the sheet's", StatusBarCard.view(f.themed, row, f.width, host));
         }
     }

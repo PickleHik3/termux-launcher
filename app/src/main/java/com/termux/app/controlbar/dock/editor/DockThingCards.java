@@ -25,7 +25,6 @@ import com.termux.app.controlbar.dock.edit.DockEdit;
 import com.termux.app.controlbar.dock.editor.DockEditorController.Card;
 import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
 import com.termux.app.editmode.EditCardTabs;
-import com.termux.app.editmode.EditSession;
 import com.termux.app.surfaces.EditSurfaceLook;
 
 /**
@@ -285,8 +284,8 @@ final class DockThingCards {
 
     /**
      * The Dock card's section, one card with one title line: the Dock and the layout in front (small
-     * and muted); then the tab row. Appearance: the look rows edit mode keeps (Opacity, Blur), the
-     * Form segments, then the Dock's side in landscape. Layout has no rows here: choosing it stands the
+     * and muted); then the tab row. Appearance: the look rows edit mode keeps (Opacity, Blur),
+     * then the Dock's side in landscape (Form stands on Global). Layout has no rows here: choosing it stands the
      * board and its sheet in this card's place (edit mode's Layout tab).
      */
     static void dock(@NonNull ViewGroup holder, @NonNull DockEditorController controller,
@@ -300,7 +299,6 @@ final class DockThingCards {
             DockThings.layoutWords(context, controller.kind()));
         LinearLayout appearance = group(context);
         moveInto(appearance, editMode.lookRows());
-        form(context, appearance, editMode);
         moveInto(appearance, editMode.appearanceRows());
         LinearLayout layoutTab = group(context);
         // The tab row under the title line: Layout is answered by edit mode, which stands the board.
@@ -376,25 +374,6 @@ final class DockThingCards {
         holder.addView(column, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         if (keys) DockEditorCards.extraKeys(column, controller);
-    }
-
-    /**
-     * The Form row: Docked or Floating, the whole chrome's one style. Each keeps its own geometry
-     * (Docked square at rest, Floating a card); this only picks which is worn.
-     */
-    private static void form(@NonNull Context context, @NonNull LinearLayout column,
-                             @NonNull DockThings.EditMode editMode) {
-        String form = editMode.form();
-        if (form == null) return;
-        LinearLayout controls = new LinearLayout(context);
-        controls.setOrientation(LinearLayout.HORIZONTAL);
-        controls.setTag(Boolean.TRUE);
-        boolean floating = EditSession.Keyed.DOCK_FLOATING.equals(form);
-        DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_docked), !floating,
-            v -> editMode.setForm(EditSession.Keyed.DOCK_DOCKED));
-        DockEditorLook.chip(context, controls, context.getString(R.string.appearance_form_floating), floating,
-            v -> editMode.setForm(EditSession.Keyed.DOCK_FLOATING));
-        oneLine(context, column, context.getString(R.string.dock_things_form), controls, true);
     }
 
     /** A segment's chip side padding when it reckons the width it wants beside its label, dp. */

@@ -17,6 +17,11 @@ final class DockPlate extends RectF {
     float appsTop = Float.NaN;
     float appsBottom = Float.NaN;
     float appsCorner = Float.NaN;
+    /**
+     * The corner every piece in the bar wears (ControlBarPlacement#pieceCornerPx), set by the view
+     * when the bar is placed or its corner set; NaN before, when the plate is a capsule.
+     */
+    float cornerPx = Float.NaN;
 
     DockPlate(float left, float top, float right, float bottom, int lines, float gapPx) {
         super(left, top, right, bottom);

@@ -27,7 +27,7 @@ public class EditorCardSectionsTest {
 
     /** The glass block in group order (EditorRows.Group): Look, sliders, toggles, colours. */
     private static final List<Row> SLIDERS = Arrays.asList(Row.LOOK, Row.OPACITY, Row.FROST,
-        Row.TINT, Row.CORNERS, Row.SHINE, Row.DEPTH);
+        Row.TINT, Row.SHINE, Row.DEPTH);
 
     /** The block with {@code toggles} after its toggles, and Tint colour last. */
     private static List<Row> block(Row... toggles) {
@@ -94,7 +94,7 @@ public class EditorCardSectionsTest {
             // switches, the colour and the links stand in group order.
             CARD, Arrays.asList(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK,
                 Row.OPACITY, Row.FROST, Row.TINT,
-                Row.STYLE, Row.THEME, Row.CORNERS, Row.MARGIN,
+                Row.THEME,
                 Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION,
                 Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN,
                 Row.TINT_HUE, Row.TOOL_COLOURS),

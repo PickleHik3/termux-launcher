@@ -70,16 +70,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         /** Selects exactly {@code ids} (the newest last); an empty list clears the selection. */
         void selectThings(@NonNull List<String> ids);
 
-        /** The Dock's form, {@code EditSession.Keyed.DOCK_DOCKED} or {@code DOCK_FLOATING}, or null. */
-        @Nullable
-        default String form() {
-            return null;
-        }
-
-        /** Gives the Dock {@code form}, as one step of the visit (the Dock card's Form row). */
-        default void setForm(@NonNull String form) {
-        }
-
         /** The face the clock wears from two lines tall, a Clock widget face's key, or null. */
         @Nullable
         default String clockFace() {
@@ -147,7 +137,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     private boolean mStripOpen;
     @Nullable private Selection mStripFor;
     /** The readings and the form the card up was built with, read again when edit mode refreshes. */
-    @Nullable private String mShownForm;
     @Nullable private FrameLayout mDockHolder;
     /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
     @NonNull private List<String> mPushed = Collections.emptyList();
@@ -1430,10 +1419,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
 
         @Override public void refresh() {
-            if (mView == null || mHolder != mView) return;
-            // Only the value edit mode keeps (Undo of a Form step); the model's own changes come
-            // through the screen's refresh.
-            if (mView == mDockHolder && !Objects.equals(formShown(), mShownForm)) render();
+            // Nothing of edit mode's shows here: the model's own changes come through the screen's refresh.
         }
 
         @Override public void hidden() {
@@ -1463,7 +1449,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             shows = DockEditorCards.shows(card, controller);
         } else if (dock) {
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
-                controller.extraKeysCardShown(), formShown());
+                controller.extraKeysCardShown());
         } else {
             if (!controller.selection().equals(mStripFor)) {
                 // A new selection starts as the strip; its form opens on a tap.
@@ -1475,7 +1461,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;
-        mShownForm = dock ? formShown() : null;
         holder.removeAllViews();
         if (card != null && card != Card.BUTTON && card != Card.ROW) {
             DockEditorCards.build(card, holder, controller, host);
@@ -1485,12 +1470,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode, mArranging, mStripOpen,
                 this::toggleItemForm);
         }
-    }
-
-    /** The Dock's form as edit mode keeps it, for the Dock card's Form row. */
-    @Nullable
-    private String formShown() {
-        return mEditMode.form();
     }
 
     /** The replace glyph: the table opens as the Replace sub-page. */

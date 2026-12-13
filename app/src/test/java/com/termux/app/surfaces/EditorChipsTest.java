@@ -64,6 +64,9 @@ public class EditorChipsTest {
             SurfaceEditorController.resetCells(EditorChips.openFor(EditorCard.APPEARANCE)));
         assertTrue(global.contains("look.vibrancy"));
         assertTrue(global.contains("look.frost"));
+        // Corners and Margin are edit mode's alone (spec one-bar-geometry-2026-12-13).
+        assertFalse(global.contains("look.corners"));
+        assertFalse(global.contains("look.margin"));
         List<String> dock = texts(
             SurfaceEditorController.resetCells(EditorChips.openFor(EditorCard.DOCK)));
         assertTrue(dock.contains("look.grain.dock"));

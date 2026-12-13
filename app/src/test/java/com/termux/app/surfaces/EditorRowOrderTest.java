@@ -47,8 +47,8 @@ public class EditorRowOrderTest {
 
     @Test
     public void structuralChoicesStandAtTheTopWithTheLook() {
-        for (Row row : new Row[] {Row.DOCK_TYPE, Row.FORM, Row.STYLE,
-                Row.DESIGN, Row.DOCK_STYLE, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
+        for (Row row : new Row[] {Row.DOCK_TYPE, Row.FORM,
+                Row.DESIGN, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
             assertEquals(row.name(), Group.LOOK, EditorRows.groupOf(row));
         // The Dock's Type is every page's, on its own card's first row and nowhere else (spec §3,
         // Global).
@@ -67,7 +67,7 @@ public class EditorRowOrderTest {
     @Test
     public void theGroupsAreTheRowKinds() {
         assertEquals(Group.LOOK, EditorRows.groupOf(Row.LOOK));
-        assertEquals(Group.SLIDERS, EditorRows.groupOf(Row.MARGIN));
+        assertEquals(Group.SLIDERS, EditorRows.groupOf(Row.OPACITY));
         assertEquals("the opacity link stands with the sliders it links", Group.SLIDERS,
             EditorRows.groupOf(Row.OPACITY_LINK));
         assertEquals(Group.TOGGLES, EditorRows.groupOf(Row.CONTRAST));
@@ -79,13 +79,13 @@ public class EditorRowOrderTest {
     @Test
     public void headingsTiersAndAGroupsOwnOrderStay() {
         List<Spec> listed = new EditorRows.CardRows()
-            .tier(1, Row.MULTIPLEXER, Row.MARGIN, Row.TINT_HUE, Row.CORNERS, Row.LOOK)
+            .tier(1, Row.MULTIPLEXER, Row.OPACITY, Row.TINT_HUE, Row.FROST, Row.LOOK)
             .tier(3, Row.SECTION_LINKS, Row.LINK_GESTURES, Row.CONTRAST)
             .build();
         List<Row> got = new ArrayList<>();
         for (Spec spec : EditorRows.ordered(listed))
             got.add(spec.row);
-        assertEquals(Arrays.asList(Row.LOOK, Row.MARGIN, Row.CORNERS, Row.MULTIPLEXER, Row.TINT_HUE,
+        assertEquals(Arrays.asList(Row.LOOK, Row.OPACITY, Row.FROST, Row.MULTIPLEXER, Row.TINT_HUE,
             Row.SECTION_LINKS, Row.CONTRAST, Row.LINK_GESTURES), got);
     }
 

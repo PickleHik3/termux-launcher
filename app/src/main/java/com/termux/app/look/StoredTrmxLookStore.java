@@ -19,7 +19,8 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
 
     public static final String PREFIX = "terl.look.";
     static final String KEY_LOOK = PREFIX + "id";
-    static final String KEY_CORNERS = PREFIX + "corners";
+    static final String KEY_CORNERS =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS;
     static final String KEY_TINT = PREFIX + "tint";
     /** Custom's Tint amount (#497), beside Custom's Opacity and Blur ({@code custom.<property>}). */
     static final String KEY_CUSTOM_TINT = PREFIX + "custom.tint";
@@ -42,8 +43,10 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
      * Global's Corners, dp. The most is what a Dock item one cell wide can still follow: past it the
      * card's arc outgrows the items standing in its corners (ConcentricCorner).
      */
-    public static final int DEFAULT_CORNER_DP = 24;
-    public static final int MAX_CORNER_DP = 24;
+    public static final int DEFAULT_CORNER_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
+    public static final int MAX_CORNER_DP =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_LOOK_CORNERS_DP;
 
     private final LookStore store;
     private final List<TrmxLookSource> sources;

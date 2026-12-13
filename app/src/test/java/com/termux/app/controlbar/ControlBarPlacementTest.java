@@ -1,5 +1,6 @@
 package com.termux.app.controlbar;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -203,14 +204,54 @@ public class ControlBarPlacementTest {
     @Test
     public void dockedFormRunsTheBarFlushWhateverMarginSays() {
         assertEquals(0, ControlBarPlacement.barMarginDp(true, 12));
-        assertTrue(ControlBarPlacement.flush(ControlBarPlacement.barMarginDp(true, 12)));
+        assertEquals(ControlBarPlacement.FlushEdge.BOTTOM,
+            ControlBarPlacement.FlushEdge.ofDock(true, false, ControlBarPlacement.RailSide.RIGHT));
+    }
+
+    @Test
+    public void onlyDockedIsFlushOnTheEdgeTheBarStandsOn() {
+        assertEquals(ControlBarPlacement.FlushEdge.NONE,
+            ControlBarPlacement.FlushEdge.ofDock(false, false, ControlBarPlacement.RailSide.RIGHT));
+        assertEquals(ControlBarPlacement.FlushEdge.NONE,
+            ControlBarPlacement.FlushEdge.ofDock(false, true, ControlBarPlacement.RailSide.LEFT));
+        assertEquals(ControlBarPlacement.FlushEdge.LEFT,
+            ControlBarPlacement.FlushEdge.ofDock(true, true, ControlBarPlacement.RailSide.LEFT));
+        assertEquals(ControlBarPlacement.FlushEdge.RIGHT,
+            ControlBarPlacement.FlushEdge.ofDock(true, true, ControlBarPlacement.RailSide.RIGHT));
+        assertEquals(ControlBarPlacement.FlushEdge.TOP, ControlBarPlacement.FlushEdge.ofTopBar(true));
+        assertEquals(ControlBarPlacement.FlushEdge.NONE, ControlBarPlacement.FlushEdge.ofTopBar(false));
+    }
+
+    @Test
+    public void aFlushEdgeSquaresOnlyItsOwnCorners() {
+        float[] radii = new float[8];
+        java.util.Arrays.fill(radii, 9f);
+        ControlBarPlacement.FlushEdge.LEFT.squareIn(radii);
+        assertArrayEquals(new float[] {0f, 0f, 9f, 9f, 9f, 9f, 0f, 0f}, radii, 0f);
+        java.util.Arrays.fill(radii, 9f);
+        ControlBarPlacement.FlushEdge.RIGHT.squareIn(radii);
+        assertArrayEquals(new float[] {9f, 9f, 0f, 0f, 0f, 0f, 9f, 9f}, radii, 0f);
+        java.util.Arrays.fill(radii, 9f);
+        ControlBarPlacement.FlushEdge.TOP.squareIn(radii);
+        assertArrayEquals(new float[] {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f}, radii, 0f);
+        java.util.Arrays.fill(radii, 9f);
+        ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
+        assertArrayEquals(new float[] {9f, 9f, 9f, 9f, 0f, 0f, 0f, 0f}, radii, 0f);
+    }
+
+    @Test
+    public void everyPieceWearsTheCardsCornerLessTheInsideAir() {
+        float density = 2f;
+        // 24 dp card: 20 dp pieces, at most half a piece's height, at least 4 dp.
+        assertEquals(40f, ControlBarPlacement.pieceCornerPx(48f, 200f, density), 1e-3f);
+        assertEquals(16f, ControlBarPlacement.pieceCornerPx(48f, 32f, density), 1e-3f);
+        assertEquals(8f, ControlBarPlacement.pieceCornerPx(4f, 200f, density), 1e-3f);
     }
 
     @Test
     public void floatingFormKeepsMarginsAir() {
         assertEquals(12, ControlBarPlacement.barMarginDp(false, 12));
-        assertEquals(0, ControlBarPlacement.barMarginDp(false, 0));
-        assertFalse(ControlBarPlacement.flush(ControlBarPlacement.barMarginDp(false, 12)));
+        assertEquals("Margin 0 touches the edges but is not flush", 0, ControlBarPlacement.barMarginDp(false, 0));
     }
 
     /** What a DOCK_FORM write changes: the bar's resolved margin, so its layout moves. */

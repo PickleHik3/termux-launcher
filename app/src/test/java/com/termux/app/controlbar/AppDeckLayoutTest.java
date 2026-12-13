@@ -317,11 +317,11 @@ public class AppDeckLayoutTest {
     public void theDeckAndPillCornerFollowTheCardsLessTheirGap() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
         g.place(6f, 354f, 48f, 116f, 40f, 6f, 2, 0, 5, 1f, 0);
-        // The card's padding 4 plus the deck's inset 2: 6 dp from the edge.
+        // Every piece: the card's corner less the inside air, 4 dp (spec one-bar-geometry-2026-12-13).
         g.followCorner(26f, 4f, 1f);
-        assertEquals(20f, g.radiusPx, EPS);
+        assertEquals(22f, g.radiusPx, EPS);
         g.followCorner(12f, 4f, 1f);
-        assertEquals(6f, g.radiusPx, EPS);
+        assertEquals(8f, g.radiusPx, EPS);
         g.followCorner(48f, 4f, 1f);
         assertEquals("capped at half the deck", 32f, g.radiusPx, EPS);
         g.followCorner(4f, 4f, 1f);

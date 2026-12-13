@@ -56,7 +56,14 @@ public class TrmxEditModeSearchTest {
 
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
-        assertEquals("GLOBAL", editModeHit("padding", "Padding").card);
+        assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
+        // Form shapes both bars: it stands on Global (spec one-bar-geometry-2026-12-13).
+        boolean globalForm = false;
+        for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("form", 60)) {
+            globalForm |= hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE && hit.title.equals("Form")
+                && "GLOBAL".equals(hit.card);
+        }
+        assertTrue("Global's Form is found", globalForm);
         // Wallpaper tint sits on the Workspace card: the tint shows only behind windows (2026-12-12).
         assertEquals("WINDOWS", editModeHit("wallpaper tint", "Wallpaper tint").card);
         assertEquals("HOME", editModeHit("columns", "Columns").card);

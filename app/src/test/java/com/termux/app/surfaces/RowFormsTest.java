@@ -30,7 +30,7 @@ public class RowFormsTest {
     @Test
     public void aPairAndASteppersRowHoldTwoRowsAndALoneRowStandsAlone() {
         List<Spec> specs = new EditorRows.CardRows()
-            .pair(1, Row.OPACITY, Row.FROST).pair(1, Row.CORNERS, Row.MARGIN)
+            .pair(1, Row.OPACITY, Row.FROST).pair(1, Row.DEPTH, Row.SHINE)
             .steppers(1, Row.HOME_COLUMNS, Row.HOME_ROWS)
             .build();
         assertEquals(2, RowForms.groupEnd(specs, 0));

@@ -135,11 +135,11 @@ public final class LookSettingsAdapter implements SettingAdapter {
             case "colour": what = "tint colour"; how = "Which theme colour tints the glass."; break;
             case "depth": what = "depth"; how = "How strongly the glass bends the wallpaper at its edge, in dp."; break;
             case "edge": what = "edge"; how = RETIRED; break;
-            case "corners": what = "corners"; how = "How round the corners are, in dp; the lowest value follows each surface's style."; break;
+            case "corners": what = "corners"; how = "How round the Dock, the top bar, the keyboard and the windows are, in dp."; break;
             case "rim": what = "rim"; how = RETIRED; break;
             case "shine": what = "shine"; how = "How much light catches the glass's rim and lens."; break;
             case "vibrancy": what = "vibrancy"; how = "How much the glass lifts the colours behind it."; break;
-            case "margin": what = "edge gap"; how = "The gap between the glass and the screen edge, in dp."; break;
+            case "margin": what = "margin"; how = "The gap between the Dock, the top bar, the windows and the screen edge, in dp."; break;
             case "dim": what = "wallpaper dim"; how = "How much the wallpaper behind the terminal is darkened, in percent."; break;
             default: what = target.property; how = ""; break;
         }

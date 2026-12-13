@@ -71,13 +71,8 @@ public class StatusItemCellsPlateTest {
         assertEquals("alone on its plate: both ends", pad, cell.padStart, DELTA);
         assertEquals(pad, cell.padEnd, DELTA);
 
-        cell.takePad(0.5f);
-        assertEquals(pad / 2f, cell.drawn.left, DELTA);
-        assertEquals(40f - pad / 2f, cell.drawn.right, DELTA);
-        cell.takePad(-3f);
-        assertEquals("a full item keeps its cells", 0f, cell.drawn.left, DELTA);
-        assertEquals(40f, cell.drawn.right, DELTA);
-        cell.takePad(7f);
-        assertEquals("never more than its pad", pad, cell.drawn.left, DELTA);
+        assertEquals("the pad comes first: drawn clear of both ends", pad, cell.drawn.left, DELTA);
+        assertEquals(40f - pad, cell.drawn.right, DELTA);
+        assertEquals("its cells keep the whole span for touch", 0f, cell.rect.left, DELTA);
     }
 }

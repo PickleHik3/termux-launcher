@@ -45,15 +45,27 @@ public final class ConcentricCorner {
     public static boolean facingPx(float left, float top, float right, float bottom, float widthPx, float heightPx,
                                    float topCornerPx, float bottomCornerPx, float ownPx, float density,
                                    float[] out) {
+        return facingPx(left, top, right, bottom, widthPx, heightPx, topCornerPx, topCornerPx,
+            bottomCornerPx, bottomCornerPx, ownPx, density, out);
+    }
+
+    /**
+     * {@link #facingPx(float, float, float, float, float, float, float, float, float, float, float[])}
+     * in a card whose four corners may differ (top-left, top-right, bottom-right, bottom-left): a
+     * card flush to one side is square on that side.
+     */
+    public static boolean facingPx(float left, float top, float right, float bottom, float widthPx, float heightPx,
+                                   float topLeftPx, float topRightPx, float bottomRightPx, float bottomLeftPx,
+                                   float ownPx, float density, float[] out) {
         float side = Math.min(right - left, bottom - top);
         float floor = MIN_RADIUS_DP * density;
         float own = Math.max(0f, Math.min(ownPx, side / 2f));
         float gapRight = widthPx - right;
         float gapBottom = heightPx - bottom;
-        out[0] = facing(left, top, topCornerPx, side, floor);
-        out[2] = facing(gapRight, top, topCornerPx, side, floor);
-        out[4] = facing(gapRight, gapBottom, bottomCornerPx, side, floor);
-        out[6] = facing(left, gapBottom, bottomCornerPx, side, floor);
+        out[0] = facing(left, top, topLeftPx, side, floor);
+        out[2] = facing(gapRight, top, topRightPx, side, floor);
+        out[4] = facing(gapRight, gapBottom, bottomRightPx, side, floor);
+        out[6] = facing(left, gapBottom, bottomLeftPx, side, floor);
         float most = 0f;
         for (int i = 0; i < 8; i += 2) most = Math.max(most, out[i]);
         float rest = Math.max(0f, Math.min(own, side - most));

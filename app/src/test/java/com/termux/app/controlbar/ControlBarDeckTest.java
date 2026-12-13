@@ -269,14 +269,14 @@ public class ControlBarDeckTest {
         assertFalse(view.followAnnouncePending());
     }
 
-    @Test public void theDecksCornerFollowsTheCardsBottomCornerAndSquaresWhenFlush() {
+    @Test public void theDecksCornerIsTheCardsLessTheInsideAirDockedOrNot() {
         view.setCornerRadiusPx(26f);
-        assertEquals(20f, deck().radiusPx, 1e-3f);
-        view.setFlush(true);
-        assertEquals("square bottom corners leave the floor", 4f, deck().radiusPx, 1e-3f);
-        view.setFlush(false);
-        assertEquals(20f, deck().radiusPx, 1e-3f);
+        assertEquals(22f, deck().radiusPx, 1e-3f);
+        view.setFlush(ControlBarPlacement.FlushEdge.BOTTOM);
+        assertEquals("Docked keeps the inner corner on all four corners", 22f, deck().radiusPx, 1e-3f);
+        view.setFlush(ControlBarPlacement.FlushEdge.NONE);
+        assertEquals(22f, deck().radiusPx, 1e-3f);
         view.setCornerRadiusPx(12f);
-        assertEquals(6f, deck().radiusPx, 1e-3f);
+        assertEquals(8f, deck().radiusPx, 1e-3f);
     }
 }

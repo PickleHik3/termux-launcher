@@ -54,7 +54,6 @@ public final class ControlBarLayout {
 
         /** The bar's margin in dp ({@code bar.margin}): its air on the sides and below it. */
         int marginDp();
-
         /** Home's and the wall's pages end {@code leftPx} and {@code rightPx} in from the sides: beside a rail. */
         void pagesBesideBar(int leftPx, int rightPx);
 
@@ -250,7 +249,8 @@ public final class ControlBarLayout {
         apply(params, mBar.form());
         addRoomAnchor();
         syncRoomAnchor(mBar.form());
-        mBar.setFlush(!mBar.form().isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        mBar.setFlush(flushEdge(mBar.form()));
+        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         syncSheet(mBar.form());
         syncWorkspaces(mBar.form());
         return params;
@@ -612,7 +612,8 @@ public final class ControlBarLayout {
         if (moved) bar.setLayoutParams(params);
         syncRoomAnchor(form);
         syncFoldRowAnchor();
-        mBar.setFlush(!form.isRail() && ControlBarPlacement.flush(mLauncher.marginDp()));
+        mBar.setFlush(flushEdge(form));
+        mBar.setTopBarForm(mLauncher.stack().docked(), marginPx());
         syncSheet(form);
         syncWorkspaces(form);
         syncHandle();
@@ -1100,6 +1101,12 @@ public final class ControlBarLayout {
         boolean peek = !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
         return peek ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
             px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
+    }
+
+    /** The edge the bar in {@code form} stands flush against: Docked only ({@link ControlBarPlacement.FlushEdge}). */
+    @NonNull
+    private ControlBarPlacement.FlushEdge flushEdge(@NonNull ControlBarForm form) {
+        return ControlBarPlacement.FlushEdge.ofDock(mLauncher.stack().docked(), form.isRail(), mLauncher.railSide());
     }
 
     /** The bar's margin: its air on the sides and below it. */

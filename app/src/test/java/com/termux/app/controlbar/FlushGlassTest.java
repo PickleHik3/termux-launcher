@@ -16,8 +16,19 @@ public class FlushGlassTest {
     @Test
     public void theGlassStandsTallerThanTheBarByItsRadius() {
         ColorDrawable inner = new ColorDrawable(0xFF000000);
-        FlushGlass glass = new FlushGlass(inner, 30);
+        FlushGlass glass = new FlushGlass(inner, ControlBarPlacement.FlushEdge.BOTTOM, 30);
         glass.setBounds(0, 0, 400, 100);
         assertEquals(new Rect(0, 0, 400, 130), inner.getBounds());
+    }
+
+    @Test
+    public void theGlassReachesPastWhicheverEdgeIsFlush() {
+        ColorDrawable inner = new ColorDrawable(0xFF000000);
+        new FlushGlass(inner, ControlBarPlacement.FlushEdge.TOP, 30).setBounds(0, 0, 400, 100);
+        assertEquals(new Rect(0, -30, 400, 100), inner.getBounds());
+        new FlushGlass(inner, ControlBarPlacement.FlushEdge.LEFT, 30).setBounds(0, 0, 100, 400);
+        assertEquals(new Rect(-30, 0, 100, 400), inner.getBounds());
+        new FlushGlass(inner, ControlBarPlacement.FlushEdge.RIGHT, 30).setBounds(0, 0, 100, 400);
+        assertEquals(new Rect(0, 0, 130, 400), inner.getBounds());
     }
 }

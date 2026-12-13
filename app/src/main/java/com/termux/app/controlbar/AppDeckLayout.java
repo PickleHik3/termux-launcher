@@ -403,14 +403,13 @@ public final class AppDeckLayout {
         }
 
         /**
-         * Makes the deck's and the pill's corner concentric with the card's: {@code cardCornerPx}
-         * less the gap they keep from the card's edge, the card's {@code cardPadPx} and the
-         * {@link #INSET_DP} the deck stands in. Called after {@code place}, which leaves the
+         * Gives the deck and the pill the corner every piece in the bar wears: {@code cardCornerPx}
+         * less the inside air {@code airPx}, whatever further in the deck stands (spec
+         * one-bar-geometry-2026-12-13). Called after {@code place}, which leaves the
          * {@link #RADIUS_DP} default.
          */
-        public void followCorner(float cardCornerPx, float cardPadPx, float density) {
-            radiusPx = ConcentricCorner.radiusPx(cardCornerPx,
-                cardPadPx + INSET_DP * density, deckBottom - deckTop, density);
+        public void followCorner(float cardCornerPx, float airPx, float density) {
+            radiusPx = ConcentricCorner.radiusPx(cardCornerPx, airPx, deckBottom - deckTop, density);
         }
 
         /**

@@ -1686,6 +1686,16 @@ public final class TermuxPreferenceConstants {
          * percent (per app on the app's page; this is the one every app without its own follows).
          */
         public static final String KEY_TRMX_WINDOWS_GAP = "terl_windows_gap";
+        /**
+         * Global's Corners in dp (spec one-bar-geometry-2026-12-13): the one corner every bar, the
+         * keyboard and the windows wear. Kept under the Look's key, so an install keeps what its
+         * Dock shows. {@code app}'s {@code StoredTrmxLookStore} owns writing it.
+         */
+        public static final String KEY_LOOK_CORNERS = "terl.look.corners";
+        /** Written once the old Corners and Margin keys are deleted (TermuxAppSharedPreferences#dropOldShapeKeys). */
+        public static final String KEY_OLD_SHAPE_KEYS_DROPPED = "old_shape_keys_dropped_2026_12_13";
+        public static final int DEFAULT_LOOK_CORNERS_DP = 24;
+        public static final int MAX_LOOK_CORNERS_DP = 24;
         public static final int MIN_TRMX_WINDOWS_GAP = 0;
         public static final int MAX_TRMX_WINDOWS_GAP = 24;
         public static final int DEFAULT_VALUE_TRMX_WINDOWS_GAP = 8;

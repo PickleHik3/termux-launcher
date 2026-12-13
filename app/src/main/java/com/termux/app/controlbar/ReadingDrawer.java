@@ -1019,8 +1019,9 @@ final class ReadingDrawer {
                 if (m == mNeedWhole.length) growNeeds();
                 mNeedWhole[m] = mNeedPair[0];
                 mNeedBare[m] = mNeedPair[1];
-                // Fitted on its whole cells: a plate's pad comes only out of room the line leaves spare.
-                mNeedCell[m] = cell.rect.width();
+                // The pad at a plate's end comes first: the line fits in what the pad leaves, its
+                // readings dropping their % or shrinking together (spec one-bar-geometry-2026-12-13).
+                mNeedCell[m] = cell.drawn.width();
                 mNeedAt[m] = j;
                 m++;
                 height = Math.min(height, heightScale(cell.drawn));
@@ -1028,13 +1029,6 @@ final class ReadingDrawer {
             GlyphLineFit.Line shared = first.line;
             GlyphLineFit.line(mNeedWhole, mNeedBare, mNeedCell, m, edge, leastScale(), shared);
             shared.scale = Math.min(shared.scale, height);
-            for (int k = 0; k < m; k++) {
-                StatusItemCells.Cell cell = items.get(mNeedAt[k]);
-                float pads = cell.padStart + cell.padEnd;
-                if (pads <= 0f) continue;
-                float pair = (shared.bare ? mNeedBare[k] : mNeedWhole[k]) * shared.scale;
-                cell.takePad((mNeedCell[k] - 2f * edge - pair) / pads);
-            }
             for (int j = i + 1; j < n; j++) {
                 StatusItemCells.Cell cell = items.get(j);
                 if (cell.paired && sameLine(first.rect, cell.rect)) {
@@ -1181,6 +1175,8 @@ final class ReadingDrawer {
 
     /** How many times a fitted size is measured again before it stands ({@link FittedWords#SETTLE_STEPS}). */
     private static final int SETTLE_STEPS = FittedWords.SETTLE_STEPS;
+    /** How far under its room a settling step aims ({@link #drawWeatherDetail}). */
+    private static final float FIT_UNDERSHOOT = 0.99f;
 
     /** The words beside a one-line reading (the weather's condition, the clock's date), of the reading's size. */
     private static final float CAPTION_OF_READING = 0.8f;
@@ -1288,7 +1284,9 @@ final class ReadingDrawer {
             float drawn = (temperature.isEmpty() ? 0f : tabularWidth(temperature, big, mKit.readingFace))
                 + (condition.isEmpty() ? 0f : wordsWidth(condition, big, mKit.labelFace));
             if (drawn <= target) break;
-            big = Math.max(least, big * target / drawn);
+            // A shade under the room: words do not scale quite in step with their size, and a
+            // step that lands exactly on the room can still measure a hair over it.
+            big = Math.max(least, big * target / drawn * FIT_UNDERSHOOT);
         }
         caption = fitSize(mDockWeather.highLow, room, caption, mKit.labelFace);
         float bigHeight = wordsHeight(big, mKit.readingFace);

@@ -298,8 +298,6 @@ public final class LookCommand {
             case RIM:
                 return value == LookGrid.RIM_OFF ? "off"
                     : value == LookGrid.RIM_HAIRLINE ? "hairline" : "bright";
-            case CORNERS:
-                return value == LookGrid.CORNERS_AUTO ? "auto" : String.valueOf(value);
             default:
                 return String.valueOf(value);
         }
@@ -318,9 +316,6 @@ public final class LookCommand {
                 if (text.equals("hairline")) return LookGrid.RIM_HAIRLINE;
                 if (text.equals("bright")) return LookGrid.RIM_GRADIENT;
                 return null;
-            case CORNERS:
-                if (text.equals("auto")) return LookGrid.CORNERS_AUTO;
-                return whole(text);
             case FROST: {
                 if (text.endsWith("dp")) {
                     Integer dp = whole(text.substring(0, text.length() - 2));
@@ -351,7 +346,7 @@ public final class LookCommand {
             case FROST: return "blur takes a stop from 0 to " + FrostStops.LAST + ", or a blur such as 12dp";
             case TINT_HUE: return "colour takes primary, secondary or tertiary";
             case RIM: return "rim takes off, hairline or bright";
-            case CORNERS: return "corners takes a size in dp, or auto";
+            case CORNERS: return "corners takes a size in dp, 0 to " + LookGrid.Property.CORNERS.max;
             default: return name(property) + " takes a whole number";
         }
     }

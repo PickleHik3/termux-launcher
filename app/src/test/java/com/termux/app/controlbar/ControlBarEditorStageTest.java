@@ -282,8 +282,10 @@ public class ControlBarEditorStageTest {
         RectF pill = view.mButtonPills.get(0);
         RectF plate = new RectF();
         float density = activity.getResources().getDisplayMetrics().density;
-        float half = DockButtonDrawer.pillShape(pill, DockButtonLook.PLATE_DP * density, plate);
-        assertEquals("a cap's corner", DockButtonLook.PLATE_DP * density / 2f, half, 0.01f);
+        float corner = DockButtonDrawer.pillShape(pill, DockButtonLook.PLATE_DP * density, plate);
+        float half = DockButtonLook.PLATE_DP * density / 2f;
+        // The plate wears the bar's piece corner, half its height at most.
+        assertEquals("the piece corner", Math.min(((DockPlate) pill).cornerPx, half), corner, 0.01f);
         RectF first = null;
         RectF last = null;
         for (int i = 0; i < view.mButtonItems.size(); i++) {
@@ -869,7 +871,7 @@ public class ControlBarEditorStageTest {
                 // A group's plate stands its air in from its room: its ends are the plate's.
                 want = new RectF(Math.max(cell.left, pill.left), pill.centerY() - half, Math.min(cell.right, pill.right),
                     pill.centerY() + half);
-                corner = half;
+                corner = Math.min(((DockPlate) pill).cornerPx, half);
             } else {
                 float half = Math.min(plate, cell.height()) / 2f;
                 float in = ControlBarView.INNER_GAP_DP * density / 2f;

@@ -551,6 +551,8 @@ public final class EditModeController {
     @Nullable private LinearLayout mKeyboardBarLookRows;
     @Nullable private LinearLayout mKeyboardSplitRows;
     @NonNull private final List<Chip> mContrastChips = new ArrayList<>();
+    /** Global's Form chips: Docked or Floating, both bars' shape (spec one-bar-geometry-2026-12-13). */
+    @NonNull private final List<Chip> mFormChips = new ArrayList<>();
     @NonNull private final List<Chip> mTrailChips = new ArrayList<>();
     @NonNull private final List<Chip> mEffectChips = new ArrayList<>();
     @NonNull private final List<Chip> mSchemeChips = new ArrayList<>();
@@ -1185,6 +1187,7 @@ public final class EditModeController {
         mDisplayChips.clear();
         mWorkspacesPlaceChips.clear();
         mContrastChips.clear();
+        mFormChips.clear();
         mTrailChips.clear();
         mEffectChips.clear();
         mSchemeChips.clear();
@@ -1850,7 +1853,8 @@ public final class EditModeController {
         mRefractionRows = refraction;
         setVisible(refraction, refractionTunable());
 
-        // Shape (#499): Corner radius and the one Padding, which belong to every Look; no pick moves them.
+        // Shape (#499): Corner radius, the one Margin and Form, which belong to every Look; no pick
+        // moves them. This is the one place they are edited (spec one-bar-geometry-2026-12-13).
         LinearLayout shapeTab = tabGroup(context);
         mRows.add(addSliderRow(context, shapeTab, EditSession.Setting.CORNERS, null, null, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
@@ -1860,6 +1864,11 @@ public final class EditModeController {
                 null, null, com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
                 com.termux.app.controlbar.ControlBarPlacement.MAX_MARGIN_DP, 1, R.string.edit_mode_dp,
                 R.string.edit_mode_margin, () -> keyedNumber(keyed, EditSession.Keyed.MARGIN)));
+            labelled(context, shapeTab, R.string.dock_things_form, choiceRow(context, mFormChips,
+                EditSession.Keyed.DOCK_FORM,
+                new String[] {EditSession.Keyed.DOCK_DOCKED, EditSession.Keyed.DOCK_FLOATING},
+                new String[] {context.getString(R.string.appearance_form_docked),
+                    context.getString(R.string.appearance_form_floating)}));
         }
 
         // Colour: the Theme and Colours from wallpaper (they rebuild the window; the tab is carried),
@@ -6176,6 +6185,7 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed != null) {
             for (Chip chip : mContrastChips) showKeyedChip(chip, keyed, accent);
+            for (Chip chip : mFormChips) showKeyedChip(chip, keyed, accent);
             for (Chip chip : mSchemeChips) showKeyedChip(chip, keyed, accent);
             refreshKeyedSwitches(keyed);
         }

@@ -42,9 +42,16 @@ final class TopSpot {
      */
     @NonNull private final ViewTreeObserver.OnGlobalLayoutListener mFollowLayout = this::follow;
 
-    TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx) {
+    /** Takes the room the spot reaches up behind Android's status bar, px (Docked), else 0. */
+    @NonNull private final java.util.function.IntConsumer mInset;
+    /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
+    private boolean mDocked;
+
+    TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx,
+            @NonNull java.util.function.IntConsumer inset) {
         mView = view;
         mCornerPx = cornerPx;
+        mInset = inset;
         mDensity = view.getResources().getDisplayMetrics().density;
     }
 
@@ -67,9 +74,12 @@ final class TopSpot {
             || mView.getHeight() <= 0) {
             return;
         }
-        Drawable glass = source.glass((float) mCornerPx.getAsDouble(), mView);
+        float corner = (float) mCornerPx.getAsDouble();
+        Drawable glass = source.glass(corner, mView);
         mGlassWorn = glass != null;
-        mView.setBackground(glass);
+        // Docked: the glass is laid past the top, where the outline's square corners clip it.
+        mView.setBackground(glass != null && mDocked
+            ? new FlushGlass(glass, ControlBarPlacement.FlushEdge.TOP, Math.round(corner) + 1) : glass);
     }
 
     /** Lets the glass go: its entry, and the background back to none. */
@@ -102,7 +112,18 @@ final class TopSpot {
         mView.getViewTreeObserver().removeOnGlobalLayoutListener(mFollowLayout);
     }
 
-    /** Stands under Android's status bar and cutout; hidden or before insets, nothing moves. */
+    /** Docked runs the spot from the screen's top behind Android's status bar; Floating stands it under. */
+    void setDocked(boolean docked) {
+        if (mDocked == docked) return;
+        mDocked = docked;
+        follow();
+        dressGlass();
+    }
+
+    /**
+     * Stands under Android's status bar and cutout (Floating), or from the screen's top with that
+     * band as its room above the items (Docked); hidden or before insets, nothing moves.
+     */
     void follow() {
         if (mView.getVisibility() != View.VISIBLE) return;
         WindowInsets insets = mView.getRootWindowInsets();
@@ -119,7 +140,8 @@ final class TopSpot {
             ((View) mView.getParent()).getLocationInWindow(mLayerAt);
             layerTop = mLayerAt[1];
         }
-        float top = TopStatusBar.topInLayerPx(status, cutout, layerTop, mDensity);
+        float top = mDocked ? -layerTop : TopStatusBar.topInLayerPx(status, cutout, layerTop, mDensity);
+        mInset.accept(mDocked ? TopStatusBar.dockedInsetPx(status, cutout) : 0);
         if (mView.getTranslationY() != top) mView.setTranslationY(top);
     }
 }

@@ -1145,11 +1145,11 @@ public class ControlBarViewTest {
         assertTrue(heard.isEmpty());
     }
 
-    @Test public void theWorkspacesCapsuleStandsAsFarFromTheSideAsFromTheTop() {
-        // The place zone is the Workspaces capsule here: one gap to both edges of its corner.
+    @Test public void theWorkspacesCapsuleStandsTheInsideAirFromTheSide() {
+        // The card keeps the inside air at its ends as above and below (spec one-bar-geometry-2026-12-13).
         android.graphics.RectF badge = view.zoneBounds(ControlBarRows.Zone.PLACE);
-        assertTrue(badge.top > 0f);
-        assertEquals(badge.top, badge.left, 0.5f);
+        assertTrue(badge.top >= ControlBarPlacement.INSIDE_AIR_DP);
+        assertEquals(ControlBarPlacement.INSIDE_AIR_DP, badge.left, 0.5f);
     }
 
     @Test public void aLineEndingInToolsKeepsTheSidePad() {

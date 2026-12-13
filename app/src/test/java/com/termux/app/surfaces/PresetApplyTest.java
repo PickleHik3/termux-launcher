@@ -167,27 +167,13 @@ public class PresetApplyTest {
 
     @Test
     public void marginIsOneNumberForEveryPage() {
+        // Edit mode's Margin is the one number; the old Margin's readers read it too.
         TermuxAppSharedPreferences prefs = install();
-        slide(open(prefs, EditorCard.APPEARANCE, PageKind.HOME, HOME_PAGE), Row.MARGIN, 10);
-        assertMargins(prefs, 10, "Customization on Home");
-
-        // Where standing on a page still writes Global: no page holds a Margin of its own.
-        slide(open(prefs, EditorCard.APPEARANCE, PageKind.TERMINAL, TERMINAL_PAGE),
-            Row.MARGIN, 20);
-        assertMargins(prefs, 20, "Customization on the Terminal");
-    }
-
-    @Test
-    public void discardPutsTheMarginBack() {
-        TermuxAppSharedPreferences prefs = install();
-        SurfaceEditorController global = open(prefs, EditorCard.APPEARANCE, PageKind.HOME,
-            HOME_PAGE);
-        int margin = prefs.getGlobalMarginDp();
-        slide(global, Row.MARGIN, 6);
-        assertMargins(prefs, 6, "Customization");
-        ReflectionHelpers.callInstanceMethod(global, "revertToEntry");
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        assertMargins(prefs, margin, "after Discard");
+        prefs.setTrmxMarginDp(10);
+        assertMargins(prefs, 10, "Margin 10");
+        prefs.setSurfaceGlobalValue(TermuxAppSharedPreferences.SurfaceProperty.SIDE_GAP, 20);
+        assertEquals("the old writer writes the one Margin", 20, prefs.getTrmxMarginDp());
+        assertMargins(prefs, 20, "Margin 20");
     }
 
     private static void assertMargins(TermuxAppSharedPreferences prefs, int margin, String what) {
