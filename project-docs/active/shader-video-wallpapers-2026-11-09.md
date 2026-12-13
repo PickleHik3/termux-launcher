@@ -199,6 +199,10 @@ What was wrong, and is fixed on `perf/moving-wallpaper`:
   those processes runs.
 - **The video was drawn at the screen's size twice.** The surface now has buffers of the video's
   visible size (574x1280 here) and the display scales them; composition stays on the display.
+  The size is set on the surface from the scene thread (`SurfaceBuffers`), not through
+  `SurfaceHolder.setFixedSize`: that changes the buffers at once and the scale only with the
+  window's next frame, and the emulator showed the video small in a corner for seconds after a
+  start.
 - **Frames wobbled between 2, 3 and 4 vsyncs** on a panel that is 89 Hz, not 90, until a frame
   whose lateness repeats is taken as the display's step (`VideoPacer.shown`).
 - **The glass reached the screen 5, 6 or 7 vsyncs apart** with the decoder's calls on the scene
