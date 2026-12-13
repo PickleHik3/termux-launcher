@@ -68,7 +68,7 @@ public final class ShellEnvironment {
         R.string.settings_environment_xdg_runtime_dir, false);
     public static final Variable WAYLAND_DISPLAY = new Variable("WAYLAND_DISPLAY",
         "The launcher's Wayland display, for Linux apps started from a shell. Set while it runs and "
-            + "Connect new shells is on (Linux apps > Advanced > Startup).",
+            + "Connect new shells is on (Settings > Workspace > Linux apps > Startup).",
         R.string.settings_environment_wayland_display, false);
     public static final Variable DISPLAY = new Variable("DISPLAY",
         "The X display, for X11 apps started from a shell: X11 Display, or the Wayland display's "
@@ -103,7 +103,7 @@ public final class ShellEnvironment {
             .append("# Each line fills its variable only when the shell has none. Your own go in\n")
             .append("# ~/").append(USER_DIR).append("/*.conf, NAME=value, read after this file: yours win,\n")
             .append("# and an empty value of yours (NAME=) removes the variable. New shells read both;\n")
-            .append("# Settings > Terminal > Linux apps > Environment shows the same list.\n");
+            .append("# Settings > Workspace > Linux apps > Environment shows the same list.\n");
         for (Variable variable : VARIABLES) {
             out.append('\n');
             appendComment(out, variable.name + ": " + variable.purpose);
@@ -166,7 +166,7 @@ public final class ShellEnvironment {
     public static String switchesText(@NonNull List<String> off) {
         if (off.isEmpty()) return null;
         StringBuilder out = new StringBuilder(MARKER)
-            .append(" for Settings > Terminal > Linux apps > Environment; it rewrites this file.\n")
+            .append(" for Settings > Workspace > Linux apps > Environment; it rewrites this file.\n")
             .append("# Each empty value turns off one of the launcher's variables. Put your own in another file.\n");
         for (String name : off) out.append(name).append("=\n");
         return out.toString();

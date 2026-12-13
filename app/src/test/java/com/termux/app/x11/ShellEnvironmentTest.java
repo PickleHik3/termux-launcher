@@ -134,6 +134,33 @@ public class ShellEnvironmentTest {
         assertEquals("/t|already|:7|unset|" + home.getPath() + "/x|$HOME\n0\n", out);
     }
 
+    /** A user's line is never run as a command, and one that cannot be read is skipped, not fatal. */
+    @Test public void theReaderRunsNothingFromAValueAndSkipsWhatItCannotRead() throws Exception {
+        File sh = new File("/bin/sh");
+        assumeTrue(sh.canExecute());
+        File prefix = temp.newFolder("p");
+        File home = temp.newFolder("h");
+        File mark = new File(home, "ran");
+        write(new File(prefix, ShellEnvironment.READER_PATH), ShellEnvironment.readerText(asset(), prefix.getPath()));
+        write(new File(prefix, ShellEnvironment.FILE_PATH), ShellEnvironment.fileText("/p/tmp", waylandSession()));
+        write(new File(home, ShellEnvironment.USER_DIR + "/50-mine.conf"),
+            "A=$(touch " + mark.getPath() + ")\nB=say \"hi\nC=back`touch " + mark.getPath() + "`\n"
+                + "D=trail\\\nE=${broken\nF=${NOPE:-fallback}/bin\nG=after\n");
+
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c",
+            ". \"$1\"; printf '%s|%s|%s|%s|%s|%s|%s\\n' \"${A-unset}\" \"$B\" \"$C\" \"$D\" \"${E-unset}\" \"$F\" \"$G\"",
+            "sh", new File(prefix, ShellEnvironment.READER_PATH).getPath());
+        builder.environment().clear();
+        builder.environment().put("HOME", home.getPath());
+        builder.environment().put("PATH", "/usr/bin:/bin");
+        builder.redirectErrorStream(true);
+        Process process = builder.start();
+        assertTrue(process.waitFor(20, TimeUnit.SECONDS));
+        String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals("unset|say \"hi|back`touch " + mark.getPath() + "`|trail\\|unset|fallback/bin|after\n", out);
+        assertTrue("no command in a value ran", !mark.exists());
+    }
+
     private static String asset() throws IOException {
         for (String root : new String[] {"src/main/assets", "app/src/main/assets"}) {
             File file = new File(root, ShellEnvironment.READER_ASSET);

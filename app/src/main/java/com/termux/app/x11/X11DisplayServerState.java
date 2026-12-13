@@ -103,7 +103,12 @@ public final class X11DisplayServerState {
         ShellEnvironmentFiles.update(env);
         TermuxShellEnvironment.setDisplayForNewSessions(env.remove("DISPLAY"));
         TermuxShellEnvironment.setWaylandDisplayForNewSessions(env.remove("WAYLAND_DISPLAY"));
-        TermuxShellEnvironment.setDisplayExtrasForNewSessions(env);
+        TermuxShellEnvironment.setDisplayExtrasForNewSessions(ShellEnvironmentFiles.withoutSwitchedOff(env));
+    }
+
+    /** The Environment page switched a variable: new processes get the extras without it. */
+    static synchronized void environmentSwitched() {
+        applyDisplayEnv();
     }
 
     @VisibleForTesting

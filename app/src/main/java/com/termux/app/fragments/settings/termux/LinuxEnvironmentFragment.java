@@ -32,7 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Terminal › Linux apps › Environment: the variables every shell gets ({@link ShellEnvironment}),
+ * Workspace › Linux apps › Environment: the variables every shell gets ({@link ShellEnvironment}),
  * what each does and what it holds now, the ones apps opened from the app drawer get as well, and
  * where the user's own go. A switch turns a variable off for new shells by writing the launcher's
  * file in the user's {@code environment.d}, the same folder their own values live in.

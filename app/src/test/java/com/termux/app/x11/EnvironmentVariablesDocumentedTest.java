@@ -18,9 +18,9 @@ import java.util.regex.Pattern;
 
 /**
  * Every variable the launcher sets for a shell or a Linux app is on the user's page,
- * docs/en/Linux_Environment.md, so a new one cannot ship unexplained. Scans the files that build
- * those environments for {@code "NAME=} literals; a script's own working variables are listed
- * as exempt below.
+ * docs/en/Linux_Environment.md, so a new one cannot ship unexplained. Scans the code (not the
+ * comments) of the files that build those environments for {@code "NAME=}, {@code export NAME=}
+ * and {@code ${NAME:=}; a script's own working variables are listed as exempt below.
  */
 public class EnvironmentVariablesDocumentedTest {
 
@@ -33,15 +33,16 @@ public class EnvironmentVariablesDocumentedTest {
     private static final Set<String> SCRIPT_ONLY = new HashSet<>(Arrays.asList(
         "GPU_NAME", "CANDIDATES", "LUSER", "MANIFEST", "DIR", "PLAN", "PASS", "HAVE", "STOCK", "CONFIG"));
 
-    private static final Pattern LITERAL = Pattern.compile("\"([A-Z][A-Z0-9_]{2,})=");
+    private static final Pattern LITERAL = Pattern.compile(
+        "(?:\"|export )([A-Z][A-Z0-9_]{2,})=|\\$\\{([A-Z][A-Z0-9_]{2,}):=");
 
     @Test public void everyVariableIsOnTheUsersPage() throws IOException {
         String page = read(locate("docs/en/Linux_Environment.md"));
         Set<String> missing = new TreeSet<>();
         for (String source : SOURCES) {
-            Matcher m = LITERAL.matcher(read(locate("app/src/main/java/com/termux/app/" + source)));
+            Matcher m = LITERAL.matcher(code(read(locate("app/src/main/java/com/termux/app/" + source))));
             while (m.find()) {
-                String name = m.group(1);
+                String name = m.group(1) != null ? m.group(1) : m.group(2);
                 if (!SCRIPT_ONLY.contains(name) && !page.contains("`" + name + "`")) missing.add(name + " (" + source + ")");
             }
         }
@@ -49,6 +50,17 @@ public class EnvironmentVariablesDocumentedTest {
             if (!page.contains("`" + variable.name + "`")) missing.add(variable.name + " (ShellEnvironment)");
         }
         assertTrue("Not on docs/en/Linux_Environment.md: " + missing, missing.isEmpty());
+    }
+
+    /** {@code source} without its comment lines: a javadoc's example is not a variable set. */
+    private static String code(String source) {
+        StringBuilder out = new StringBuilder();
+        for (String line : source.split("\n", -1)) {
+            String t = line.trim();
+            if (t.startsWith("*") || t.startsWith("/*") || t.startsWith("//")) continue;
+            out.append(line).append('\n');
+        }
+        return out.toString();
     }
 
     private static File locate(String path) throws IOException {

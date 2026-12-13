@@ -2,7 +2,7 @@
 
 The launcher sets a few environment variables so Linux apps find its displays, its sound and the
 graphics chip. This page lists every one, what it is for and when it is set. The same list is in
-**Settings › Terminal › Linux apps › Environment**, with what each variable holds right now.
+**Settings › Workspace › Linux apps › Environment**, with what each variable holds right now.
 
 ## Every shell
 
@@ -12,7 +12,7 @@ window, ssh, Termux:Boot):
 | Variable | Value | What it is for |
 |---|---|---|
 | `XDG_RUNTIME_DIR` | `$TMPDIR`, else the prefix's `tmp` | The folder programs keep their sockets in. One for every shell, so programs started from different shells find each other (Herdr, the Wayland display). |
-| `WAYLAND_DISPLAY` | `wayland-0` | The launcher's Wayland display, for Linux apps started from a shell. Set while it runs and **Connect new shells** is on (**Linux apps › Advanced › Startup**). |
+| `WAYLAND_DISPLAY` | `wayland-0` | The launcher's Wayland display, for Linux apps started from a shell. Set while it runs and **Connect new shells** is on (**Settings › Workspace › Linux apps › Startup**). |
 | `DISPLAY` | `:0`, `:1`… | The X display, for X11 apps started from a shell: X11 Display, or the Wayland display's Xwayland. Set while one runs and **Connect new shells** is on. |
 | `MESA_VK_WSI_DEBUG` | `sw` | Set while the Wayland display runs. See below. |
 
@@ -91,6 +91,7 @@ per-app settings (**Linux apps › Per-app settings**) choose which of them appl
 | `ELECTRON_OZONE_PLATFORM_HINT` | `wayland` or `x11` | Electron apps, when they are sent to Wayland or to X11. |
 | `GDK_SCALE`, `GDK_DPI_SCALE` | the scale | A desktop's GTK apps at the desktop's scale. |
 | `XCURSOR_SIZE` | pixels | A desktop's pointer at the desktop's scale. |
+| `XCURSOR_PATH`, `XCURSOR_THEME` | your icon folders, then the prefix's; `Adwaita` | Apps from the prefix find a pointer theme: yours when you have one, else Adwaita when it is installed. |
 | `MOZ_USE_XINPUT2` | `1` | Firefox reads touch as touch, not as a mouse, in Touch mode. |
 | `GTK_IM_MODULE`, `QT_IM_MODULE`, `XMODIFIERS` | `fcitx`, `@im=fcitx` | Text fields tell the launcher when they take focus, so the keyboard shows. |
 | `DBUS_SESSION_BUS_ADDRESS` | the launcher's bus | Apps find the session bus the launcher runs. |
@@ -113,3 +114,16 @@ its own settings:
 | `MESA_VK_WSI_DEBUG` | `sw` with Turnip under the Wayland display (as for shells, above); `blit` with the wrapper on Mali. |
 | `MESA_VK_WSI_PRESENT_MODE` | `mailbox` with the wrapper on Mali. |
 | `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
+
+### Desktops
+
+A desktop started from **Desktops** gets these besides, in the world it runs in (the prefix or a
+distro):
+
+| Variable | Value | What it is for |
+|---|---|---|
+| `XDG_SESSION_TYPE` | `x11` | Tells the desktop's pieces what kind of session they are in. |
+| `XDG_CURRENT_DESKTOP` | from the desktop's session file | Which desktop runs, for apps and settings that follow it. |
+| `XDG_DATA_DIRS` | `$PREFIX/local/share` first | A desktop in the prefix lists the apps the launcher's store installs in its menu. |
+| `XDG_RUNTIME_DIR` | a folder of its own | A desktop in a distro gets its own; one in the prefix shares the shells' (above). |
+| `WLR_RENDERER`, `WLR_ALLOCATOR` | `pixman`, `shm` | Sway or labwc draws into the launcher's window. A value you set wins. |

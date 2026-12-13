@@ -4,7 +4,7 @@
 # per line, each with what it is for. Your own go in ~/.config/environment.d/*.conf in the same
 # form: they are read after the launcher's, in file name order, and win. An empty value of yours
 # (NAME=) removes the variable. A value may use $VAR and ${VAR:-default}; one in single quotes is
-# taken as it is.
+# taken as it is. Commands in a value ($(...), backquotes) are never run: such a line is skipped.
 #
 # bash, zsh and sh read it through @PREFIX@/etc/profile.d/termux-launcher-env.sh, fish through
 # @PREFIX@/etc/fish/conf.d/termux-launcher-env.fish (it runs this with --fish). Any other shell
@@ -36,12 +36,24 @@ _tl_env_apply() {
                 _tl_env_value=${_tl_env_value#\'}
                 _tl_env_value=${_tl_env_value%\'}
                 ;;
-            \"*\")
-                _tl_env_value=${_tl_env_value#\"}
-                _tl_env_value=${_tl_env_value%\"}
-                eval "_tl_env_value=\"$_tl_env_value\""
-                ;;
             *)
+                case $_tl_env_value in
+                    \"*\")
+                        _tl_env_value=${_tl_env_value#\"}
+                        _tl_env_value=${_tl_env_value%\"}
+                        ;;
+                esac
+                # Only variables expand: a command in a value is never run, and a line that
+                # cannot be read is skipped rather than ending the read.
+                case $_tl_env_value in
+                    *'$('*) continue ;;
+                esac
+                case $_tl_env_value in
+                    *[\\\"\`]*) _tl_env_value=$(printf '%s\n' "$_tl_env_value" | sed 's/[\\"`]/\\&/g') ;;
+                esac
+                case $_tl_env_value in
+                    *'$'*) (eval "_tl_env_have=\"$_tl_env_value\"") 2>/dev/null || continue ;;
+                esac
                 eval "_tl_env_value=\"$_tl_env_value\""
                 ;;
         esac

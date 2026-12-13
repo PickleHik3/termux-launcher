@@ -45,6 +45,8 @@ public final class ShellEnvironmentFiles {
 
     /** The prefix's reader and hooks were written or found current in this process. */
     private static volatile boolean sPrefixDone;
+    /** The variables switched off, as last read or written; null until then. */
+    @Nullable private static volatile List<String> sOff;
     /** What a new terminal gets now, as {@link #update} last heard it. */
     @NonNull private static volatile Map<String, String> sSession = Collections.emptyMap();
 
@@ -57,6 +59,7 @@ public final class ShellEnvironmentFiles {
      */
     public static void ensurePrefix(@NonNull Context context) {
         if (sPrefixDone) return;
+        if (sOff == null) sOff = switchedOff();
         String asset = readAsset(context);
         if (asset == null) return;
         ensurePrefix(TermuxConstants.TERMUX_PREFIX_DIR, asset);
@@ -103,6 +106,20 @@ public final class ShellEnvironmentFiles {
         DistroDisplayProfile.write(prefix, ShellEnvironment.FILE_PATH, ShellEnvironment.fileText(tmp, session));
     }
 
+    /**
+     * {@code env} less the variables switched off, for what the launcher hands every process it
+     * starts (a command run for an app, a boot script), which reads no profile. Never throws.
+     */
+    @NonNull
+    public static Map<String, String> withoutSwitchedOff(@NonNull Map<String, String> env) {
+        List<String> off = sOff;
+        if (off == null) sOff = off = switchedOff();
+        if (off.isEmpty()) return env;
+        Map<String, String> out = new java.util.LinkedHashMap<>(env);
+        for (String name : off) out.remove(name);
+        return out;
+    }
+
     /** The variables the Environment page's switches turn off now. Never throws. */
     @NonNull
     public static List<String> switchedOff() {
@@ -114,7 +131,11 @@ public final class ShellEnvironmentFiles {
      * {@code environment.d}. False when that file is not the launcher's or cannot be written.
      */
     public static boolean setSwitchedOff(@NonNull String name, boolean off) {
-        return setSwitchedOff(TermuxConstants.TERMUX_HOME_DIR, name, off);
+        boolean saved = setSwitchedOff(TermuxConstants.TERMUX_HOME_DIR, name, off);
+        sOff = switchedOff();
+        // Processes the launcher starts from now on follow it too.
+        X11DisplayServerState.environmentSwitched();
+        return saved;
     }
 
     @VisibleForTesting
@@ -173,6 +194,7 @@ public final class ShellEnvironmentFiles {
     @VisibleForTesting
     static void resetForTest() {
         sPrefixDone = false;
+        sOff = null;
         sSession = Collections.emptyMap();
     }
 }
