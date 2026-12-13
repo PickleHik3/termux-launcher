@@ -242,6 +242,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private static final com.termux.terminal.DebugChoice GLASS_DIV = new com.termux.terminal.DebugChoice(
         SceneFramePolicy.PROP_GLASS_DIV, Integer.toString(SceneFramePolicy.DEFAULT_GLASS_DIV),
         com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
+    /** The view's size as laid out; a video's surface buffers may be smaller ({@link VideoSurfaceFit}). */
+    private volatile int mViewW, mViewH;
+    /**
+     * {@code debug.tl.scene_video_surface}: {@code fit} (default) gives a video smaller than the
+     * screen surface buffers of its own size, which the display scales up; {@code full} keeps them
+     * the view's size.
+     */
+    private static final com.termux.terminal.DebugChoice VIDEO_SURFACE = new com.termux.terminal.DebugChoice(
+        "debug.tl.scene_video_surface", "fit", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     /** The scene thread has a frame callback pending or is mid-frame: it will see new work by itself. */
     private volatile boolean mAwake;
     private final AtomicBoolean mKickPending = new AtomicBoolean();
@@ -267,6 +276,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     /** Tells the glass where on screen the live frame lies: this layer's rect. */
     private void publishRect() {
+        int vw = getWidth(), vh = getHeight();
+        if (vw != mViewW || vh != mViewH) {
+            mViewW = vw;
+            mViewH = vh;
+            // The layer frames the picture, and sizes a video's buffers, for the view's size: it is
+            // told here, so it draws for the new shape even while nothing moves.
+            Loop loop = mLoop;
+            if (loop != null) loop.handler.post(loop::viewResized);
+        }
         getLocationOnScreen(mScreenLoc);
         LiveSceneFrame.setRoot(getRootView());
         LiveSceneFrame.setRect(mScreenLoc[0], mScreenLoc[1], mScreenLoc[0] + getWidth(),
@@ -566,6 +584,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private boolean mWatching;
         private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
         private boolean mGaveUp;
+        /** The buffer size asked of the surface for a video (0: the view's; -1: nothing asked yet), and scratch for the next. */
+        private int mFitW = -1, mFitH = -1;
+        private final int[] mFit = new int[2];
+        private final int[] mBuffer = new int[2];
+        private static final int FIT_SLACK_PX = 4;
 
         Loop() {
             thread = new HandlerThread("SceneThread", Process.THREAD_PRIORITY_DISPLAY);
@@ -645,9 +668,20 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (period == Long.MAX_VALUE) mIn.pause();
             // With no ambient motion (rate 0) a touch still shows: one frame for it.
             boolean touchFrame = touched && moving && mPeriodNs == Long.MAX_VALUE;
-            boolean due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
-            // A video draws when the decoder delivered a frame, not on every tick of the rate cap.
-            if (due && video != null && !video.frameWaiting()) due = false;
+            // A channel paused when the loop went idle plays again before it is asked for a frame:
+            // a paused video has none due, and would otherwise wait for a draw that waits for it.
+            if (moving) resumeChannels();
+            boolean pulled = video != null && video.selfPaced();
+            boolean due;
+            if (pulled) {
+                // A video's own frame times pace it: the layer draws the frame that is due.
+                video.setMaxRateHz(SceneFramePolicy.rateHz(mPeriodNs));
+                due = period != Long.MAX_VALUE && video.frameDue(frameTimeNanos);
+            } else {
+                due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
+                // A pushed video draws when a frame arrived, not on every tick of the rate cap.
+                if (due && video != null && !video.frameWaiting()) due = false;
+            }
             boolean eventFrame = mSurfaceBlank || touchFrame;
             if (due || eventFrame) {
                 mSurfaceBlank = false;
@@ -665,9 +699,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (period != Long.MAX_VALUE && !mGaveUp) {
                 mPosted = true;
                 // At rest the thread sleeps until the next frame is due instead of waking on
-                // every vsync just to skip it.
-                long delayMs = SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs,
-                    frameTimeNanos);
+                // every vsync just to skip it. The sleep is counted from the clock as it is now,
+                // after the draw: counted from the frame's own time it ran past the due vsync by
+                // however long the draw took, and 30 a second came out as 22.
+                long nowNs = System.nanoTime();
+                long delayMs = pulled ? video.nextFrameDelayMs(nowNs)
+                    : SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs, nowNs);
                 if (delayMs > 0L) choreographer().postFrameCallbackDelayed(mFrame, delayMs);
                 else choreographer().postFrameCallback(mFrame);
             } else if (held && motion && !powerHold && !heavyHold) {
@@ -720,12 +757,34 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 int fw = Math.max(1, Math.round(w * q.scale));
                 int fh = Math.max(1, Math.round(h * q.scale));
                 fillInputs(nowMs, fw / (float) w, fh / (float) h);
-                boolean drew = gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                VideoChannel video = mVideo;
+                // The view's size: what the picture is framed for and the glass pass is sized by,
+                // whatever size the surface's buffers are.
+                int vw = mViewW > 0 ? mViewW : w, vh = mViewH > 0 ? mViewH : h;
+                boolean drew = video != null ? gl.beginDirect(mIn, vw, vh, frameTimeNanos)
+                    : gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                if (drew && video != null) video.transform(mIn.texMatrix, vw, vh);
+                fitSurface(drew ? video : null, vw, vh, nowMs);
                 if (drew && glass) {
-                    renderLowRes(gl, nowMs);
+                    renderLowRes(gl, nowMs, vw, vh);
                     if (!gl.egl.makeCurrent(window)) return;
                 }
-                if (drew) {
+                if (drew && video != null) {
+                    // A video goes straight onto its surface: no scene texture filled and stretched.
+                    // The size of the buffer in hand, which is the video's (fitSurface) from the
+                    // frame after it was asked for.
+                    if (gl.egl.sizeInto(window, mBuffer)) {
+                        int bw = mBuffer[0], bh = mBuffer[1];
+                        gl.presentDirect(bw, bh);
+                        // A driver that takes its next buffer only with the first draw reported
+                        // the last one's size: drawn again at this one's, before it is shown.
+                        if (gl.egl.sizeInto(window, mBuffer) && (mBuffer[0] != bw || mBuffer[1] != bh)) {
+                            gl.presentDirect(mBuffer[0], mBuffer[1]);
+                        }
+                    } else {
+                        gl.presentDirect(w, h);
+                    }
+                } else if (drew) {
                     gl.blitScene(w, h, false);
                 } else {
                     // No shader (the debug file does not build): black, not a stale frame.
@@ -805,8 +864,37 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
         }
 
-        private void renderLowRes(@NonNull SceneGl gl, long nowMs) {
-            int w = mSurfaceW, h = mSurfaceH;
+        /**
+         * Surface buffers of the video's own size when it is smaller than the view
+         * ({@link VideoSurfaceFit}), the view's size for anything else; the display scales them to
+         * the view ({@link SurfaceBuffers}), from this frame on. A size within
+         * {@link #FIT_SLACK_PX} of the one held is kept, so a pan cannot flip it.
+         */
+        private void fitSurface(@Nullable VideoChannel video, int vw, int vh, long nowMs) {
+            android.view.Surface surface = mSurfaceObj;
+            if (surface == null) return;
+            int fitW = 0, fitH = 0;
+            if (video != null && !"full".equals(VIDEO_SURFACE.get(nowMs))
+                    && VideoSurfaceFit.size(vw, vh, video.visibleWidth(), video.visibleHeight(), mFit)) {
+                fitW = mFit[0];
+                fitH = mFit[1];
+            }
+            if (fitW == mFitW && fitH == mFitH) return;
+            if (fitW > 0 && mFitW > 0 && Math.abs(fitW - mFitW) <= FIT_SLACK_PX
+                    && Math.abs(fitH - mFitH) <= FIT_SLACK_PX) {
+                return;
+            }
+            // Asked once for each size, taken or refused: a surface that refuses keeps the
+            // view's size and is not asked again on every frame.
+            mFitW = fitW;
+            mFitH = fitH;
+            boolean set = SurfaceBuffers.setSize(surface, fitW, fitH);
+            Log.i(TAG, "surface buffers " + (fitW > 0 ? fitW + "x" + fitH : "the view's size")
+                + (set ? "" : " (refused: the view's size)"));
+        }
+
+        /** {@code w} x {@code h}: the view's size, which the glass frame covers at 1/divisor. */
+        private void renderLowRes(@NonNull SceneGl gl, long nowMs, int w, int h) {
             if (w <= 0 || h <= 0) return;
             SceneLowRes low = mLowRes;
             int div = SceneFramePolicy.parseGlassDiv(GLASS_DIV.get(nowMs));
@@ -881,6 +969,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             android.view.Surface surface = mSurfaceObj;
             if (surface == null || !surface.isValid()) return null;
             EGLSurface window = egl.windowSurface(surface);
+            // A window made anew draws into the surface with nothing asked of it yet: the buffers'
+            // size is asked again, whatever was held (-1 matches no size, the view's included).
+            mFitW = -1;
+            mFitH = -1;
             if (window == null) Log.w(TAG, "EGL refused the scene surface");
             return window;
         }
@@ -1041,6 +1133,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             } finally {
                 Trace.endSection();
             }
+            start();
+        }
+
+        /** The view changed size: the glass frame is made again and the scene drawn for it. */
+        void viewResized() {
+            mSurfaceBlank = true;
+            closeLowRes();
             start();
         }
 

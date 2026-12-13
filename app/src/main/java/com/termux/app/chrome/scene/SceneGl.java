@@ -73,6 +73,9 @@ final class SceneGl {
     private int mFbo, mFboTex, mFboW, mFboH;
     private int mLowFbo, mLowTex, mLowW, mLowH;
     @Nullable private GlShader mShader;
+    /** The inputs of a frame drawn straight to its surface ({@link #beginDirect}), else null. */
+    @Nullable private ShaderInputs mOnDemand;
+    private int mViewW, mViewH;
     @NonNull final SceneChannel[] channels = new SceneChannel[ShaderPrelude.CHANNELS];
 
     /** Makes a context on this thread; throws {@link SceneEgl.EglException} when there is none. */
@@ -162,13 +165,55 @@ final class SceneGl {
     boolean renderScene(@NonNull ShaderInputs in, int w, int h, long frameTimeNanos) {
         GlShader shader = mShader;
         if (shader == null || w <= 0 || h <= 0) return false;
+        mOnDemand = null;
+        updateChannels(frameTimeNanos);
         ensureSceneTarget(w, h);
+        draw(shader, in, mFbo, w, h, w, h);
+        return true;
+    }
+
+    /** Once per drawn frame: every channel brought up to date. */
+    private void updateChannels(long frameTimeNanos) {
+        for (SceneChannel ch : channels) {
+            if (ch != null && ch.textureId() != 0) ch.update(frameTimeNanos);
+        }
+    }
+
+    /**
+     * A video's frame drawn straight onto the current surface's default framebuffer
+     * ({@code w} x {@code h}, the surface's buffers), framed for a view of {@code viewW} x
+     * {@code viewH}: no scene texture is filled and stretched for it. The glass pass, when it
+     * runs this frame, gets the picture small ({@link #blurSceneHorizontally}). Called before the
+     * glass pass; {@link #presentDirect} draws it. False with no shader.
+     */
+    boolean beginDirect(@NonNull ShaderInputs in, int viewW, int viewH, long frameTimeNanos) {
+        if (mShader == null || viewW <= 0 || viewH <= 0) return false;
+        updateChannels(frameTimeNanos);
+        mOnDemand = in;
+        mViewW = viewW;
+        mViewH = viewH;
+        return true;
+    }
+
+    /** The frame begun by {@link #beginDirect}, onto the current surface ({@code w} x {@code h}). */
+    void presentDirect(int w, int h) {
+        GlShader shader = mShader;
+        ShaderInputs in = mOnDemand;
+        if (shader == null || in == null) return;
+        draw(shader, in, 0, w, h, mViewW, mViewH);
+    }
+
+    /**
+     * The shader into {@code framebuffer} at {@code w} x {@code h}, its channels framed for a
+     * target of {@code frameW} x {@code frameH} (the same picture whatever size it is drawn at).
+     */
+    private void draw(@NonNull GlShader shader, @NonNull ShaderInputs in, int framebuffer, int w, int h,
+                      int frameW, int frameH) {
         for (int c = 0; c < channels.length; c++) {
             SceneChannel ch = channels[c];
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + c);
             if (ch != null && ch.textureId() != 0) {
-                ch.update(frameTimeNanos);
-                ch.transform(in.texMatrix, w, h);
+                ch.transform(in.texMatrix, frameW, frameH);
                 GLES20.glBindTexture(ch.external() ? GLES11Ext.GL_TEXTURE_EXTERNAL_OES
                     : GLES20.GL_TEXTURE_2D, ch.textureId());
                 in.channelResolution[c * 3] = ch.width();
@@ -183,11 +228,10 @@ final class SceneGl {
         }
         in.width = w;
         in.height = h;
-        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, mFbo);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
         GLES20.glViewport(0, 0, w, h);
         shader.apply(in);
         drawTriangle();
-        return true;
     }
 
     /** The scene texture stretched over the current surface's default framebuffer ({@code w} x {@code h}). */
@@ -204,6 +248,14 @@ final class SceneGl {
 
     /** Glass, first half: the scene texture blurred horizontally into the low-res texture. */
     void blurSceneHorizontally(int lw, int lh, float sigma) {
+        GlShader shader = mShader;
+        ShaderInputs direct = mOnDemand;
+        if (direct != null && shader != null) {
+            // A video drawn straight to its surface has no scene texture: the glass pass is the
+            // only reader, so the picture is drawn for it at the pass's own size.
+            ensureSceneTarget(lw, lh);
+            draw(shader, direct, mFbo, lw, lh, mViewW, mViewH);
+        }
         ensureLowTarget(lw, lh);
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, mLowFbo);
         GLES20.glViewport(0, 0, lw, lh);

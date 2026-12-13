@@ -14,7 +14,9 @@ package com.termux.app.chrome.scene;
  * {@code lowres} (default) or {@code still}. {@code debug.tl.scene_glass_rate}: the low-res
  * pass's frames per second, half the scene's ambient rate by default (15 at 30, 45 at 90, 0 when
  * the scene is still), 0 for none. {@code debug.tl.scene_glass_div}: the low-res pass's divisor of the
- * screen, 2, 4 (default) or 8.</p>
+ * screen, 2, 4 (default) or 8. {@code debug.tl.video_player}: {@code codec} (default, the picture
+ * only) or {@code mediaplayer} ({@link VideoChannel}). {@code debug.tl.scene_video_surface}:
+ * {@code fit} (default) or {@code full} ({@link VideoSurfaceFit}).</p>
  */
 public final class SceneFramePolicy {
 
@@ -120,6 +122,12 @@ public final class SceneFramePolicy {
         return 1_000_000_000L / rateHz;
     }
 
+    /** The rate an {@link #ambientPeriodNs} stands for: 0 for every vsync or never. */
+    public static int rateHz(long ambientPeriodNs) {
+        if (ambientPeriodNs <= 0L || ambientPeriodNs == Long.MAX_VALUE) return 0;
+        return (int) Math.round(1_000_000_000d / ambientPeriodNs);
+    }
+
     /**
      * Whether this vsync draws: always while a reaction is still animating, otherwise only when
      * the ambient period has run out since the last draw.
@@ -135,7 +143,9 @@ public final class SceneFramePolicy {
     /**
      * How long the next frame callback may sleep: 0 while a reaction animates or the ambient rate
      * is every vsync, otherwise the time until the next ambient frame is due (less the vsync
-     * slack), rounded up to whole milliseconds. Never negative.
+     * slack), rounded up to whole milliseconds. Never negative. {@code nowNs} is the clock when
+     * the callback is posted, which is after the frame's draw: a delay counted from the frame's own
+     * time ends that much late and misses the vsync it was meant for.
      */
     public static long nextCallbackDelayMs(boolean eventsActive, long ambientPeriodNs,
                                            long lastDrawNs, long nowNs) {

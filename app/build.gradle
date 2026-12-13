@@ -47,7 +47,8 @@ android {
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
-        // libtai_xnnpack.so: small JNI helpers (TaiGpuProbe, TaiNativeLog, TaiTensorRead).
+        // libtai_xnnpack.so: small JNI helpers (TaiGpuProbe, TaiNativeLog, TaiTensorRead);
+        // libtl_surface.so: the size of a surface's buffers (SurfaceBuffers).
         externalNativeBuild {
             ndkBuild {
                 cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os"
