@@ -16,6 +16,7 @@ import androidx.preference.PreferenceScreen;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.fragments.settings.AppIconPreference;
+import com.termux.app.fragments.settings.SettingsRowIcons;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.x11.LinuxAppCatalog;
@@ -45,7 +46,7 @@ import java.util.concurrent.Executors;
 @Keep
 public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment {
 
-    private static final String KEY_PREFIX = "x11_app:";
+    private static final String KEY_PREFIX = SettingsRowIcons.LINUX_APP_KEY_PREFIX;
     /** The app still to open, kept across a recreate. */
     private static final String STATE_OPEN = "x11_apps_open";
 

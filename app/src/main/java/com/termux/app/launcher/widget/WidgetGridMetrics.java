@@ -14,6 +14,18 @@ public final class WidgetGridMetrics {
      */
     public static final float GAP_DP = 8f;
 
+    /**
+     * The air every cell keeps between its edge and the widget it holds, in dp: a widget card's
+     * edge stands this far inside its cell, so a card meant to line up with Home's widgets (the
+     * AI page's) adds it to Home's Margin.
+     */
+    public static final float CELL_GUTTER_DP = 2f;
+
+    /** {@link #CELL_GUTTER_DP} in px, never less than one. */
+    public static int cellGutterPx(float density) {
+        return Math.max(1, Math.round(CELL_GUTTER_DP * density));
+    }
+
     @NonNull private final Rect body;
     @NonNull private final WidgetGridDefinition grid;
     private final int actionStripHeight;

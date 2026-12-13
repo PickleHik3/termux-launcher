@@ -71,9 +71,10 @@ public class AssistantPlacePolicyTest {
     }
 
     @Test
-    public void theAssistantPaneStandsTwelveInOnTheSidesAndEightAtTheEnds() {
+    public void theAssistantPaneStandsTwelveAndACellGutterInOnTheSidesAndEightAtTheEnds() {
         float density = 2.625f;
-        assertEquals(32, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
+        // 12 dp and the widget cell's 2 dp gutter: the card's sides meet Home 1's widget cards'.
+        assertEquals(32 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
         assertEquals(21, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, false, density));
         // The others keep their rule, whatever the side.
         assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3, true, density));
@@ -82,10 +83,12 @@ public class AssistantPlacePolicyTest {
     }
 
     @Test
-    public void withTheStatusRowInThePaneTheAssistantsCardTopStandsWhereTheTerminalsPaneDoes() {
+    public void withTheStatusRowInThePaneTheAssistantsCardTopStandsWhereHomesWidgetCardsDo() {
         float density = 2.625f;
-        // The row in the frames: the card's top is the Terminal's, so the row lies level on both.
-        assertEquals(PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3),
+        // The row in the frames: the card's top is the Terminal's and a widget cell's gutter,
+        // where Home 1's widget cards start.
+        assertEquals(PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3)
+                + com.termux.app.launcher.widget.WidgetGridMetrics.cellGutterPx(density),
             PaneWallPolicy.pageTopFrameInsetPx(PageKind.ASSISTANT, 48, 3, density, true));
         // The strip: the card keeps its own 8dp top.
         assertEquals(21, PaneWallPolicy.pageTopFrameInsetPx(PageKind.ASSISTANT, 48, 3, density, false));

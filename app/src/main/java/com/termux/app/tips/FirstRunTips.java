@@ -22,6 +22,14 @@ public final class FirstRunTips {
         /** Whether a Home page is in front. */
         boolean homeInFront();
 
+        /**
+         * Whether the AI page is in front: a page of Home whose composer stands where the card
+         * would, so Home's hints wait for another Home page.
+         */
+        default boolean aiPageInFront() {
+            return false;
+        }
+
         /** Whether there is more than one mark to slide between. */
         boolean canSlide();
 
@@ -80,7 +88,7 @@ public final class FirstRunTips {
     public void refresh() {
         TipsDone done = TipsDone.parse(mStore.read());
         boolean canSlide = mSurface.canSlide();
-        boolean home = mSurface.homeInFront();
+        boolean home = mSurface.homeInFront() && !mSurface.aiPageInFront();
         boolean busy = mSurface.busy();
         // A layer a gesture opened holds the screen: look again once it has closed.
         if (home && busy && done.anyLeft(canSlide)) mSurface.refreshSoon();

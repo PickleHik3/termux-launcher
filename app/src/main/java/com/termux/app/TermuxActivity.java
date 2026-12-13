@@ -31676,6 +31676,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @NonNull com.termux.app.page.PageKind page) {
                 // At rest the pill agrees with the page in front, whatever the commit read (#485).
                 if (mControlBar != null) mControlBar.onFrontChanged();
+                // Home's hints step aside on the AI page and come back on the next Home page.
+                if (mFirstRunTips != null) mFirstRunTips.refresh();
                 if (MotionLog.enabled) {
                     MotionLog.log("wall-page-settled", "page=" + page);
                     mMotionInvariantHandler.removeCallbacks(mMotionInvariantTick);
@@ -41272,6 +41274,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             },
             new com.termux.app.tips.FirstRunTips.Surface() {
                 @Override public boolean homeInFront() { return bar.homeInFront(); }
+                @Override public boolean aiPageInFront() { return aiPagePlace().inFront(); }
                 @Override public boolean busy() {
                     // A sheet of the bar (quick reply, Switcher, a window's menu, a card) holds it too.
                     return isLayerOpen() || bar.isSheetOpen() || bar.isSwitcherOpen()
