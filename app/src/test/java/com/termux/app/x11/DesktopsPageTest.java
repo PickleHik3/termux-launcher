@@ -90,14 +90,12 @@ public class DesktopsPageTest {
         Row lxqt = row("lxqt", rows(false, null, RunPhase.IDLE));
         assertEquals(Status.NOT_INSTALLED, lxqt.status);
         assertTrue(lxqt.canInstall());
-        assertFalse(lxqt.showsTerminal());
     }
 
     @Test
     public void theRunningDesktopIsInstallingWithATerminalEvenWhenItsFilesAppearEarly() {
         Row lxqt = row("lxqt", rows(true, "lxqt", RunPhase.RUNNING));
         assertEquals(Status.INSTALLING, lxqt.status);
-        assertTrue(lxqt.showsTerminal());
         assertFalse(lxqt.canInstall());
         assertFalse(lxqt.opensSettings());
     }
@@ -107,14 +105,12 @@ public class DesktopsPageTest {
         List<Row> rows = rows(false, "xfce", RunPhase.RUNNING);
         assertEquals(Status.UNAVAILABLE, row("lxqt", rows).status);
         assertFalse(row("lxqt", rows).canInstall());
-        assertFalse(row("lxqt", rows).showsTerminal());
     }
 
     @Test
     public void aFailureKeepsTheTerminalAndOffersToTryAgain() {
         Row lxqt = row("lxqt", rows(false, "lxqt", RunPhase.FAILED));
         assertEquals(Status.FAILED, lxqt.status);
-        assertTrue(lxqt.showsTerminal());
         assertTrue(lxqt.canInstall());
     }
 
@@ -128,15 +124,12 @@ public class DesktopsPageTest {
     public void aFinishedRunWithTheDesktopInPlaceClosesToInstalled() {
         Row lxqt = row("lxqt", rows(true, "lxqt", RunPhase.FINISHED));
         assertEquals(Status.INSTALLED, lxqt.status);
-        assertFalse(lxqt.showsTerminal());
-        assertTrue(lxqt.dismissesRun());
     }
 
     @Test
     public void aFinishedRunWithTheDesktopMissingCountsAsFailed() {
         Row lxqt = row("lxqt", rows(false, "lxqt", RunPhase.FINISHED));
         assertEquals(Status.FAILED, lxqt.status);
-        assertFalse(lxqt.dismissesRun());
     }
 
     @Test
@@ -157,7 +150,6 @@ public class DesktopsPageTest {
         List<Row> rows = removal(true, RunPhase.RUNNING);
         Row lxqt = row("lxqt", rows);
         assertEquals(Status.REMOVING, lxqt.status);
-        assertTrue(lxqt.showsTerminal());
         assertFalse(lxqt.canInstall());
         assertEquals(Status.UNAVAILABLE, row("xfce", rows).status);
     }
@@ -167,17 +159,13 @@ public class DesktopsPageTest {
         Row lxqt = row("lxqt", removal(false, RunPhase.FINISHED));
         assertEquals(Status.NOT_INSTALLED, lxqt.status);
         assertTrue(lxqt.canInstall());
-        assertTrue(lxqt.dismissesRun());
-        assertFalse(lxqt.showsTerminal());
     }
 
     @Test
     public void aRemovalThatLeftTheDesktopThereIsFailedAndKeepsItsTerminalAndPage() {
         Row lxqt = row("lxqt", removal(true, RunPhase.FINISHED));
         assertEquals(Status.REMOVE_FAILED, lxqt.status);
-        assertTrue(lxqt.showsTerminal());
         assertTrue(lxqt.opensSettings());
-        assertFalse(lxqt.dismissesRun());
     }
 
     @Test

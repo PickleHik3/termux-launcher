@@ -63,12 +63,6 @@ public final class DesktopsPage {
             return status == Status.NOT_INSTALLED || status == Status.FAILED;
         }
 
-        /** The small terminal under the row: while its run goes, and after it fails. */
-        public boolean showsTerminal() {
-            return status == Status.INSTALLING || status == Status.FAILED
-                || status == Status.REMOVING || status == Status.REMOVE_FAILED;
-        }
-
         /** The run for this row finished and the desktop is in place: its transcript can go. */
         public boolean dismissesRun() {
             return dismissesRun;

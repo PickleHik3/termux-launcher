@@ -601,10 +601,8 @@
     <string name="settings_x11_desktop_install">Install</string>
     <string name="settings_x11_desktop_installing">Installing…</string>
     <string name="settings_x11_desktop_try_again">Try again</string>
-    <string name="settings_x11_desktop_install_output">%1$s install output</string>
     <string name="settings_x11_desktop_removing">Removing…</string>
     <string name="settings_x11_desktop_remove_failed">Couldn’t remove</string>
-    <string name="settings_x11_desktop_remove_output">%1$s removal output</string>
     <string name="settings_x11_desktop_remove_title">Remove</string>
     <string name="settings_x11_desktop_remove_summary">Uninstall %1$s</string>
     <string name="settings_x11_desktop_remove_confirm_title">Remove %1$s?</string>

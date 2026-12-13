@@ -100,7 +100,6 @@ public final class SettingsLayoutUtils {
             || preference instanceof StatusActionPreference
             || preference instanceof SettingsSearchPreference
             || preference instanceof StatusCardPreference
-            || preference instanceof com.termux.app.fragments.settings.termux.DesktopInstallTerminalPreference
             || preference instanceof com.termux.app.processlimit.ProcessLimitNoticePreference
             || preference instanceof TaiOverridesPreference
             || preference instanceof TaiCatalogFilterPreference

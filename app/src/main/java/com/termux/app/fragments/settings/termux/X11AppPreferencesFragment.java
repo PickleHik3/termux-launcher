@@ -389,7 +389,7 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
         row.setTitle(R.string.settings_x11_desktop_remove_title);
         row.setSummary(context.getString(R.string.settings_x11_desktop_remove_summary, installed.name));
         // One install or removal at a time: while one goes, this waits.
-        row.setEnabled(!DesktopInstallRun.get(context).isActive());
+        row.setEnabled(!com.termux.app.install.InstallRun.get(context).isRunning());
         row.setOnPreferenceClickListener(p -> {
             confirmRemove(installed);
             return true;
@@ -436,9 +436,12 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
             .setView(holder)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_x11_desktop_remove_action, (dialog, which) -> {
-                if (!DesktopInstallRun.get(activity).startRemoval(desktop, alsoSettings.isChecked())) return;
-                // The Desktops page shows the removal under the row.
-                activity.getOnBackPressedDispatcher().onBackPressed();
+                // The install screen shows the removal; Back from it lands on the Desktops page.
+                DesktopInstallRun.startRemoval(activity, desktop, alsoSettings.isChecked(), () -> {
+                    if (activity.isFinishing()) return;
+                    activity.getOnBackPressedDispatcher().onBackPressed();
+                    InstallRunFragment.open(activity);
+                });
             })
             .show();
     }
