@@ -4,8 +4,8 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.SystemClock;
-import android.os.Trace;
 import android.util.Log;
 import android.view.Surface;
 
@@ -30,10 +30,15 @@ import java.nio.ByteBuffer;
  * While nothing is taken the decoder stands still at no cost. The end of the file is never told
  * to the decoder: the first sample follows the last, so a loop has no gap.</p>
  *
- * <p>One thread: every method, and the decoder's callbacks, run on the thread of the handler
- * given (the scene thread). A decoder the system took away (another app needed it) or that
- * failed is made again once from the sync frame before where it was; a second failure within
- * {@link #RESTART_WINDOW_MS} is final ({@link #failed}).</p>
+ * <p>Two threads. The decoder has one of its own ({@link #THREAD}): its callbacks, feeding it and
+ * sending frames on all wait on the decoder, and on the scene thread they stood in the queue ahead
+ * of the glass frame's hand-over, which then missed its vsync (pong: glass frames 5, 6 or 7 vsyncs
+ * apart). The scene thread only asks ({@link #frameDue}, {@link #nextDueNs}) and tells
+ * ({@link #shown}, {@link #pause}, {@link #resume}, {@link #release}); what the two share is the
+ * frame sent on and its time (volatile), and the clock ({@link VideoPacer}, synchronized). A
+ * decoder the system took away (another app needed it) or that failed is made again once from the
+ * sync frame before where it was; a second failure within {@link #RESTART_WINDOW_MS} is final
+ * ({@link #failed}).</p>
  */
 final class VideoDecoder {
 
@@ -45,8 +50,14 @@ final class VideoDecoder {
     /** A second failure this soon after a restart ends playback. */
     static final long RESTART_WINDOW_MS = 10_000L;
 
+    private static final String THREAD = "SceneVideo";
+    /** The longest the scene thread waits for the decoder's thread to open or let go of a decoder. */
+    private static final long HANDOFF_WAIT_MS = 2000L;
+
     @NonNull private final File mFile;
     @NonNull private final Surface mSurface;
+    /** The decoder's own thread: everything that touches the decoder or the file runs on it. */
+    @NonNull private final HandlerThread mThread;
     @NonNull private final Handler mHandler;
     @NonNull private final VideoPacer mPacer = new VideoPacer();
     @Nullable private VideoPacer.Loop mLoop;
@@ -64,35 +75,53 @@ final class VideoDecoder {
     private int mFreeCount;
 
     /** A frame sent on to the texture's queue that the channel has not taken in yet, and its time. */
-    private boolean mSent;
-    private long mSentPts;
-    private boolean mStale;
+    private volatile boolean mSent;
+    private volatile long mSentPts;
+    private volatile boolean mStale;
 
-    private int mWidth, mHeight;
-    private boolean mPlaying;
+    private volatile int mWidth, mHeight;
+    private volatile boolean mPlaying;
     private boolean mStill;
-    private boolean mFailed;
-    private boolean mReleased;
+    private volatile boolean mFailed;
+    private volatile boolean mReleased;
     /** The decoder was lost while nothing played: it is made again when playback goes on. */
     private boolean mRestartOnResume;
     private long mRestartedAtMs = Long.MIN_VALUE / 2;
     /** The file's own time of the sample fed last, where a decoder made anew picks up. */
     private long mLastFedSampleUs;
 
-    VideoDecoder(@NonNull File file, @NonNull Surface surface, @NonNull Handler handler) {
+    VideoDecoder(@NonNull File file, @NonNull Surface surface) {
         mFile = file;
         mSurface = surface;
-        mHandler = handler;
+        mThread = new HandlerThread(THREAD);
+        mThread.start();
+        mHandler = new Handler(mThread.getLooper());
     }
 
     /**
-     * Opens the file and starts the decoder.
+     * Opens the file and starts the decoder; returns once it runs.
      *
      * @throws IOException when the file has no video track or no decoder takes it
      */
     void start() throws IOException {
-        open(0L);
-        mPlaying = true;
+        java.util.concurrent.FutureTask<Void> open = new java.util.concurrent.FutureTask<>(() -> {
+            open(0L);
+            mPlaying = true;
+            return null;
+        });
+        mHandler.post(open);
+        try {
+            open.get(HANDOFF_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException) throw (IOException) cause;
+            throw new IOException("no decoder for " + mFile.getName(), cause);
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new IOException("the decoder for " + mFile.getName() + " did not start in time", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted while starting the decoder", e);
+        }
     }
 
     private void open(long fromSampleUs) throws IOException {
@@ -374,13 +403,16 @@ final class VideoDecoder {
     void resume() {
         if (mReleased || mFailed || mPlaying) return;
         mPlaying = true;
-        if (mRestartOnResume) {
-            mRestartOnResume = false;
-            restart();
-            return;
-        }
-        send(System.nanoTime());
-        feed();
+        mHandler.post(() -> {
+            if (mReleased || !mPlaying) return;
+            if (mRestartOnResume) {
+                mRestartOnResume = false;
+                restart();
+                return;
+            }
+            send(System.nanoTime());
+            feed();
+        });
     }
 
     /** The decoder is gone (taken by the system, or broken): once more from where it was, or give up. */
@@ -432,11 +464,29 @@ final class VideoDecoder {
         if (extractor != null) extractor.release();
     }
 
-    /** Frees the decoder and the file; the surface is the caller's. */
+    /**
+     * Frees the decoder, the file and the thread; the surface is the caller's, and is not written
+     * to once this returns (it waits, bounded, for the decoder's thread to let go).
+     */
     void release() {
         mReleased = true;
         mPlaying = false;
-        mHandler.removeCallbacks(mSendNext);
-        closeCodec();
+        mHandler.removeCallbacksAndMessages(null);
+        java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+        mHandler.post(() -> {
+            try {
+                closeCodec();
+            } finally {
+                closed.countDown();
+            }
+        });
+        mThread.quitSafely();
+        try {
+            if (!closed.await(HANDOFF_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "the decoder's thread did not let go of " + mFile.getName() + " in time");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

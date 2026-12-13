@@ -145,7 +145,7 @@ final class VideoChannel implements SceneChannel {
         Handler handler = mHandler;
         if (surface != null && handler != null
                 && !"mediaplayer".equals(PLAYER.get(android.os.SystemClock.uptimeMillis()))) {
-            VideoDecoder decoder = new VideoDecoder(mFile, surface, handler);
+            VideoDecoder decoder = new VideoDecoder(mFile, surface);
             try {
                 decoder.start();
                 decoder.setMaxRateHz(mMaxRateHz);

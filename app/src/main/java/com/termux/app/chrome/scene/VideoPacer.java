@@ -2,7 +2,8 @@ package com.termux.app.chrome.scene;
 
 /**
  * When each decoded frame of a looping video is shown: pure arithmetic over presentation times, so
- * it is tested without a decoder. {@link VideoDecoder} asks it on the scene thread.
+ * it is tested without a decoder. {@link VideoDecoder} asks it from its own thread (which frames
+ * are kept) and from the scene thread (which is due), so the clock's methods are synchronized.
  *
  * <p>A frame's presentation time (microseconds, rising through every loop: {@link Loop}) maps onto
  * the monotonic clock through one base, set when the first frame is ready and set again whenever
@@ -37,7 +38,7 @@ final class VideoPacer {
      * counted in the video's own time, so a 60 fps file capped at 30 shows exactly every other
      * frame whatever the display's refresh rate.
      */
-    void setMaxRateHz(int hz) {
+    synchronized void setMaxRateHz(int hz) {
         mMinSpacingUs = hz <= 0 ? 0L : (long) (1_000_000L / hz * CAP_SHARE);
     }
 
@@ -46,7 +47,7 @@ final class VideoPacer {
      * must come after that one (a decoder started again replays frames up to where it was), and
      * no closer to it than the rate cap allows. A frame turned away is dropped unseen.
      */
-    boolean accept(long ptsUs) {
+    synchronized boolean accept(long ptsUs) {
         if (mLastKeptUs != Long.MIN_VALUE
             && (ptsUs <= mLastKeptUs || ptsUs - mLastKeptUs < mMinSpacingUs)) {
             return false;
@@ -60,7 +61,7 @@ final class VideoPacer {
      * when there is none, and again when the frame is more than {@link #STALL_NS} overdue: it is
      * then due now.
      */
-    long dueNs(long ptsUs, long nowNs) {
+    synchronized long dueNs(long ptsUs, long nowNs) {
         long due = mBaseNs + ptsUs * 1000L;
         if (!mBased || nowNs - due > STALL_NS) {
             mBaseNs = nowNs - ptsUs * 1000L;
@@ -81,7 +82,7 @@ final class VideoPacer {
      * sound to stay in step with. A video that does not fit (24 a second on 90 Hz) is never as
      * late twice running, and keeps its own time.
      */
-    void shown(long ptsUs, long frameTimeNs) {
+    synchronized void shown(long ptsUs, long frameTimeNs) {
         long late = frameTimeNs - (mBaseNs + ptsUs * 1000L);
         if (mLastLateNs != Long.MIN_VALUE && Math.abs(late - mLastLateNs) < LOCK_STEP_NS) {
             mBaseNs += late;
@@ -109,7 +110,7 @@ final class VideoPacer {
     }
 
     /** Playback stops: the next frame shown is due the moment playback goes on. */
-    void pause() {
+    synchronized void pause() {
         mBased = false;
         mLastLateNs = Long.MIN_VALUE;
     }
