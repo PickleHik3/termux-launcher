@@ -351,6 +351,8 @@ public final class StackOverview {
         AnchoredMenu shown = new AnchoredMenu(view, theme);
         AppMenuCard card = AppMenuCard.build(mActivity, new MenuRowFactory(mActivity, theme),
             Collections.singletonList(items), true);
+        // Below what was held: above, it covered the header's glyphs and Edit.
+        card.opensBelow = true;
         mMenu = shown;
         mMenuCard = card;
         shown.showAppMenu(card, bounds, () -> {

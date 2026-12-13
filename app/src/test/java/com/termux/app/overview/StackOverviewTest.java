@@ -940,6 +940,7 @@ public class StackOverviewTest {
         idle();
         AppMenuCard menu = mStackOverview.menuShown();
         assertNotNull("a hold menu shows", menu);
+        assertTrue("it opens below what was held, clear of the header", menu.opensBelow);
         return menu;
     }
 

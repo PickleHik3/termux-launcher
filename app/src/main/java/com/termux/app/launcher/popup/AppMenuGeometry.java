@@ -115,16 +115,32 @@ public final class AppMenuGeometry {
     public static void place(@NonNull Rect anchor, @NonNull Rect frame, int cardWidth,
                              int contentHeight, int arrowWidth, int arrowHeight, int shadowRoom,
                              int gap, int edgeMargin, int arrowInset, @NonNull Placement out) {
+        place(anchor, frame, cardWidth, contentHeight, arrowWidth, arrowHeight, shadowRoom, gap,
+            edgeMargin, arrowInset, false, out);
+    }
+
+    /**
+     * As {@link #place(Rect, Rect, int, int, int, int, int, int, int, int, Placement)}; with
+     * {@code belowFirst} the card opens below the box and goes above only when below has no room
+     * (Overview's holds, whose header stands above what is held).
+     */
+    public static void place(@NonNull Rect anchor, @NonNull Rect frame, int cardWidth,
+                             int contentHeight, int arrowWidth, int arrowHeight, int shadowRoom,
+                             int gap, int edgeMargin, int arrowInset, boolean belowFirst,
+                             @NonNull Placement out) {
         int roomAbove = anchor.top - gap - arrowHeight - frame.top;
         int roomBelow = frame.bottom - (anchor.bottom + gap + arrowHeight);
-        boolean above;
-        if (contentHeight <= roomAbove) {
-            above = true;
-        } else if (contentHeight <= roomBelow) {
-            above = false;
+        int first = belowFirst ? roomBelow : roomAbove;
+        int second = belowFirst ? roomAbove : roomBelow;
+        boolean firstSide;
+        if (contentHeight <= first) {
+            firstSide = true;
+        } else if (contentHeight <= second) {
+            firstSide = false;
         } else {
-            above = roomAbove >= roomBelow;
+            firstSide = first >= second;
         }
+        boolean above = firstSide != belowFirst;
         int room = Math.max(0, above ? roomAbove : roomBelow);
         int cardHeight = Math.min(contentHeight, room);
         out.scrolls = cardHeight < contentHeight;

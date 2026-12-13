@@ -116,6 +116,8 @@ public final class AppMenuCard {
     @NonNull public final int[] groupShades;
     /** Row width in px, the card's width without its shadow room. */
     public final int width;
+    /** Whether the card opens below what was held first, above only when below has no room. */
+    public boolean opensBelow;
 
     private AppMenuCard(@NonNull AppMenuCardView view, @NonNull List<MenuRow> rows,
                         @NonNull int[] groupShades, int width) {

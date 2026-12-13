@@ -356,7 +356,8 @@ public final class AnchoredMenu {
 
     /**
      * Lays {@code card} out against {@code anchorRect} in {@code frame}: above the box, or below
-     * it when there is no room, its arrow on the edge facing it. The card's view takes the place.
+     * it when there is no room (the other way round for a card that {@link AppMenuCard#opensBelow}),
+     * its arrow on the edge facing it. The card's view takes the place.
      */
     @NonNull
     private AppMenuGeometry.Placement placeAppMenu(@NonNull AppMenuCard card, @NonNull Rect anchorRect,
@@ -372,7 +373,8 @@ public final class AnchoredMenu {
         AppMenuGeometry.place(anchorRect, frame, card.width, card.measureContentHeight(),
             arrowWidth, arrowHeight, shadowRoom,
             AnchoredMenuGeometry.dp(density, AppMenuGeometry.ANCHOR_GAP_DP),
-            AnchoredMenuGeometry.dp(density, AppMenuGeometry.EDGE_MARGIN_DP), arrowInset, placement);
+            AnchoredMenuGeometry.dp(density, AppMenuGeometry.EDGE_MARGIN_DP), arrowInset,
+            card.opensBelow, placement);
         card.view.applyPlacement(placement, shadowRoom, arrowWidth, arrowHeight,
             card.arrowShade(placement.arrowOnTop));
         return placement;

@@ -308,4 +308,25 @@ public class AppMenuGeometryTest {
         assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(radius, radius), 0f);
         assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(0f, 4f), 0f);
     }
+
+    @Test
+    public void belowFirstOpensBelowWhenItFitsThere() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        Rect anchor = new Rect(400, 900, 500, 1000);
+        AppMenuGeometry.Placement out = new AppMenuGeometry.Placement();
+        AppMenuGeometry.place(anchor, frame, CARD_W, 300, ARROW_W, ARROW_H, SHADOW, GAP, MARGIN, INSET,
+            true, out);
+        assertTrue("below, its arrow on top", out.arrowOnTop);
+        assertTrue(out.y + SHADOW >= anchor.bottom);
+    }
+
+    @Test
+    public void belowFirstGoesAboveWhenBelowHasNoRoom() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        Rect anchor = new Rect(400, 1800, 500, 1900);
+        AppMenuGeometry.Placement out = new AppMenuGeometry.Placement();
+        AppMenuGeometry.place(anchor, frame, CARD_W, 300, ARROW_W, ARROW_H, SHADOW, GAP, MARGIN, INSET,
+            true, out);
+        assertFalse("above, its arrow below it", out.arrowOnTop);
+    }
 }
