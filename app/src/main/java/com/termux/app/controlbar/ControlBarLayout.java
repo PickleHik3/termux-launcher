@@ -67,7 +67,8 @@ public final class ControlBarLayout {
         }
 
         /**
-         * The bar was laid out again or took another form.
+         * The bar was laid out again or took another form, or the rows it carries above itself (the
+         * folded tabs, the minimised pills) came or went.
          */
         default void barMoved() {}
 
@@ -223,8 +224,12 @@ public final class ControlBarLayout {
         mWorkspaces = workspaces;
         mLauncher = launcher;
         mBar.setFoldRowListener(() -> setFoldRow(mBar.foldRowPx()));
-        // A minimised Float's pill came: it stands where the bar is now.
-        mBar.setPillsListener(this::ridePills);
+        // A minimised Float's pill came: it stands where the bar is now, and what stands clear of
+        // the bar's top (Overview's sheet) clears the band too.
+        mBar.setPillsListener(() -> {
+            ridePills();
+            mLauncher.barMoved();
+        });
         // The ride is measured from where the bar, the stack and the host are laid out: a layout
         // that moves any of them (the bar laid out for a new rest, after its ride already carried
         // it there) rides again from the new place, so the stack's translation is counted once.
@@ -456,6 +461,8 @@ public final class ControlBarLayout {
         mFoldRowPx = room;
         syncWorkspaces(mBar.form());
         ridePills();
+        // What stands clear of the bar's top (Overview's sheet) clears the row too.
+        mLauncher.barMoved();
     }
 
     /**
@@ -852,6 +859,33 @@ public final class ControlBarLayout {
         int[] at = new int[2];
         mHost.getLocationInWindow(at);
         return at[1] + hostBottom() - topAbovePx();
+    }
+
+    /**
+     * Where what a row carries above itself at rest ends, in the window, px: the bar's rest top
+     * ({@link #restTopInWindowPx}) above the folded tabs' row and the minimised pills when they
+     * show. What stands clear of the bar (Overview's sheet) reads this, so neither peeks out under it.
+     */
+    public int clearTopInWindowPx() {
+        return clearTopPx(restTopInWindowPx(), mBar.form().isRail(), mFoldRowPx, mBar.pillsShown(),
+            mHost.getResources().getDisplayMetrics().density);
+    }
+
+    /** Beside a rail, the room its folded tabs' column takes past the rail, px; 0 for a row. */
+    public int besideRailPx() {
+        return mBar.form().isRail() ? Math.max(0, mFoldRowPx) : 0;
+    }
+
+    /**
+     * {@link #clearTopInWindowPx}'s rule: above a row, its folded tabs' row ({@code foldRowPx}) and
+     * the pills' band with its lift ({@link MinimisedPills#bottomAbovePx}) when {@code pills}; a
+     * rail's rows stand beside it, so its rest top is the answer.
+     */
+    static int clearTopPx(int restTopPx, boolean rail, int foldRowPx, boolean pills, float density) {
+        if (rail) return restTopPx;
+        int top = restTopPx - Math.max(0, foldRowPx);
+        if (pills) top -= Math.round((MinimisedPills.BAND_DP + MinimisedPills.LIFT_DP) * density);
+        return top;
     }
 
     /**

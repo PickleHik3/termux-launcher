@@ -178,6 +178,7 @@ public class StackOverviewTest {
             android.view.Gravity.BOTTOM));
         overview.keepBar(mBar, new StackOverview.BarRest() {
             @Override public boolean rail() { return mBarRail; }
+            @Override public int besideRailPx() { return mBesideRail; }
             @Override public int topInWindowPx() {
                 if (mBarRestTop >= 0) return mBarRestTop;
                 int[] at = new int[2];
@@ -229,6 +230,8 @@ public class StackOverviewTest {
     private int mBarRestTop = -1;
     /** Whether the launcher reports the bar as a rail. */
     private boolean mBarRail;
+    /** The folded tabs' column the launcher reports beside the rail, px. */
+    private int mBesideRail;
 
     private int sheetBottom() {
         View screen = mSheets.getChildAt(0);
@@ -275,6 +278,42 @@ public class StackOverviewTest {
         assertTrue(sheetBottom() <= bar[1]);
     }
 
+    /**
+     * Emulator 12-13: opened as the keyboard rose, the front Workspace was scrolled in for the
+     * room the sheet had before the bar came up, and stood cut off at the bottom once it had.
+     * The room shrinking scrolls it in again, until a finger takes the scroll.
+     */
+    @Test public void theFrontRowIsScrolledInAgainWhenTheRoomShrinks() {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        mController.open();
+        idle();
+
+        List<View> scrollers = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, scrollers);
+        View rows = scrollers.get(0);
+        int roomBefore = rows.getHeight();
+        // The bar rises by most of the room, leaving it room for one row and a little.
+        mBarRestTop = bar[1] - Math.max(0, roomBefore - 180);
+        mStackOverview.barMoved();
+        idle();
+        assertTrue("the room shrank: " + rows.getHeight() + " from " + roomBefore,
+            rows.getHeight() < roomBefore && rows.getHeight() > 0);
+        List<View> front = new ArrayList<>();
+        collect(mSheets, v -> "Go to Workspace 6".contentEquals(String.valueOf(v.getContentDescription())), front);
+        assertEquals(1, front.size());
+        int[] r = new int[2];
+        int[] f = new int[2];
+        rows.getLocationInWindow(r);
+        front.get(0).getLocationInWindow(f);
+        assertTrue("the front row starts in the room: " + f[1] + " vs " + r[1], f[1] >= r[1]);
+        assertTrue("and ends in it: " + (f[1] + front.get(0).getHeight()) + " vs " + (r[1] + rows.getHeight()),
+            f[1] + front.get(0).getHeight() <= r[1] + rows.getHeight());
+    }
+
     @Test public void overviewWritesNoAlphaTheDesktopsFadeOwns() {
         // Review of round 2 (ADR 0028, one writer): opening Overview mid-fade captured the
         // desktop's alpha and closing it put that back over the fade's own.
@@ -303,6 +342,82 @@ public class StackOverviewTest {
         mBar.getLocationInWindow(bar);
         assertTrue("the sheet ends left of the rail: " + (at[0] + sheet.getWidth()) + " > " + bar[0],
             at[0] + sheet.getWidth() <= bar[0]);
+    }
+
+    /** Emulator 12-13, review: with the keyboard up the folded tabs stand as a column beside a rail; the sheet clears it too. */
+    @Test public void theSheetStandsClearOfTheFoldedTabsBesideARail() {
+        mBar.setLayoutParams(new FrameLayout.LayoutParams(BAR_PX, ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.Gravity.END));
+        mBarRail = true;
+        mBesideRail = 150;
+        idle();
+        mController.open();
+        idle();
+        View sheet = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(0);
+        int[] at = new int[2];
+        sheet.getLocationInWindow(at);
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        assertTrue("the sheet ends left of the column: " + (at[0] + sheet.getWidth()) + " > " + (bar[0] - 150),
+            at[0] + sheet.getWidth() <= bar[0] - 150);
+    }
+
+    /** Review: once the user has taken the scroll, the room shrinking leaves it where they put it. */
+    @Test public void aTouchKeepsTheScrollWhenTheRoomShrinks() {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        mController.open();
+        idle();
+        List<View> scrollers = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, scrollers);
+        android.widget.ScrollView rows = (android.widget.ScrollView) scrollers.get(0);
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, rows.getWidth() / 2f, 10f, 0);
+        mSheets.getChildAt(0).dispatchTouchEvent(down);
+        down.recycle();
+        rows.scrollTo(0, 0);
+        idle();
+
+        mBarRestTop = bar[1] - Math.max(0, rows.getHeight() - 180);
+        mStackOverview.barMoved();
+        idle();
+
+        assertEquals("the scroll stays where the user put it", 0, rows.getScrollY());
+    }
+
+    /** Review: an arrow key that moved the selection keeps the scroll; an on-screen keyboard's letter (swallowed) does not. */
+    @Test public void aMovingKeyKeepsTheScroll() {
+        assertEquals("the arrow's scroll stays", 0, scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_DPAD_UP));
+    }
+
+    @Test public void aSwallowedKeyLeavesTheFrontRowToBeScrolledIn() {
+        assertTrue("a letter moved nothing: the front row is scrolled in again",
+            scrollAfterAKeyAndAShrink(android.view.KeyEvent.KEYCODE_UNKNOWN) > 0);
+    }
+
+    private int scrollAfterAKeyAndAShrink(int keyCode) {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        mController.open();
+        idle();
+        StackOverviewView view = (StackOverviewView) mSheets.getChildAt(0);
+        List<View> scrollers = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, scrollers);
+        android.widget.ScrollView rows = (android.widget.ScrollView) scrollers.get(0);
+        view.handleKey(keyCode, false, false, false, false);
+        rows.scrollTo(0, 0);
+        idle();
+        mBarRestTop = bar[1] - Math.max(0, rows.getHeight() - 180);
+        mStackOverview.barMoved();
+        idle();
+        return rows.getScrollY();
     }
 
     @Test public void theRowsStandAtTheBottomInThumbReach() {
