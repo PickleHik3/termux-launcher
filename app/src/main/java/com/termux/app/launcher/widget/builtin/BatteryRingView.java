@@ -65,9 +65,14 @@ public final class BatteryRingView extends View {
 
     /** The level as a share of full, the arc's colour, the number and whether the bolt shows. */
     public void set(float fraction, @ColorInt int fill, @NonNull String label, boolean bolt) {
-        this.fraction = Math.max(0f, Math.min(1f, fraction));
-        this.fill = fill;
+        fraction = Math.max(0f, Math.min(1f, fraction));
         label = shown(label);
+        if (fraction == this.fraction && fill == this.fill && label.equals(this.label)
+            && bolt == this.bolt) {
+            return;
+        }
+        this.fraction = fraction;
+        this.fill = fill;
         if (!label.equals(this.label)) fittedSide = -1f;
         this.label = label;
         this.bolt = bolt;
