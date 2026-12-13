@@ -586,7 +586,12 @@ public final class PaneWallController implements PaneWallLayout.Listener {
      * Under Trmx, whether the AI page stands on the wall: it is on, and Home is shown (ADR 0043).
      */
     private boolean aiPageLaidOut() {
-        return mFacts.homePagesOnly() && mFacts.useAs() == UseAs.HOME && mFacts.aiPage();
+        return aiPageCouldShow() && mFacts.aiPage();
+    }
+
+    /** Under Trmx, whether the wall would lay the AI page out once it is on: Home is shown (ADR 0043). */
+    public boolean aiPageCouldShow() {
+        return mFacts.homePagesOnly() && mFacts.useAs() == UseAs.HOME;
     }
 
     /**

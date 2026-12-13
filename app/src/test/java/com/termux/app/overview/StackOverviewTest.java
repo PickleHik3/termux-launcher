@@ -26,6 +26,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.launcher.popup.AppMenuCard;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneSpec;
@@ -61,6 +62,7 @@ public class StackOverviewTest {
     private final List<String> mAsked = new ArrayList<>();
     private com.termux.app.tiling.StackAxis mAxis = com.termux.app.tiling.StackAxis.BELOW;
     private boolean mAiPage;
+    private boolean mAiOffered = true;
     private final java.util.Map<Long, String> mTitles = new java.util.HashMap<>();
     private final List<SavedCard> mSaved = new ArrayList<>();
     private int mSavedReads;
@@ -158,6 +160,11 @@ public class StackOverviewTest {
                     @Override public boolean inFront() { return false; }
                     @Override public boolean show() { mAsked.add("ai"); return true; }
                 };
+            }
+            @Override public boolean aiPageOffered() { return mAiOffered; }
+            @Override public void setAiPage(boolean on) {
+                mAiPage = on;
+                mAsked.add("ai page " + on);
             }
         });
         mController.setStack(overview);
@@ -420,13 +427,8 @@ public class StackOverviewTest {
         idle();
         mAsked.clear();
 
-        android.widget.PopupMenu menu = holdSaved("dev");
-        assertEquals(3, menu.getMenu().size());
-        assertEquals("Rename", menu.getMenu().getItem(0).getTitle().toString());
-        assertEquals("Delete", menu.getMenu().getItem(1).getTitle().toString());
-        android.view.MenuItem openAtStart = menu.getMenu().getItem(2);
-        assertEquals("Open at start", openAtStart.getTitle().toString());
-        assertTrue(openAtStart.isChecked());
+        AppMenuCard menu = holdSaved("dev");
+        assertEquals(java.util.Arrays.asList("Rename", "Delete", "Open at start"), titles(menu));
 
         click(menu, 2);
         click(holdSaved("dev"), 0);
@@ -592,6 +594,143 @@ public class StackOverviewTest {
         assertTrue(home.getRight() <= one.getLeft());
     }
 
+    // ---- the AI page's hold and the header's place glyphs ----------------------------------------
+
+    @Test public void aHeldAiPageOffersHideAndItsGlyphComesBackToTheHeader() {
+        mAiPage = true;
+        mController.open();
+        idle();
+        assertTrue("placed: no glyph in the header", described("Add the AI page").isEmpty());
+
+        assertTrue(((View) text("AI").getParent()).performLongClick());
+        AppMenuCard menu = shownMenu();
+        assertEquals(Collections.singletonList("Hide"), titles(menu));
+        click(menu, 0);
+
+        assertTrue(mAsked.contains("ai page false"));
+        assertNull("the AI page's card is gone", textOrNull("AI"));
+        assertEquals("its glyph is back in the header", 1, described("Add the AI page").size());
+        assertTrue("Overview stays open", mController.isOpen());
+    }
+
+    @Test public void theAiPageCardHasHideForTalkBack() {
+        mAiPage = true;
+        mController.open();
+        idle();
+        View tile = (View) text("AI").getParent();
+        int hide = -1;
+        for (AccessibilityNodeInfo.AccessibilityAction a : tile.createAccessibilityNodeInfo().getActionList()) {
+            if ("Hide".contentEquals(String.valueOf(a.getLabel()))) hide = a.getId();
+        }
+        assertTrue(hide != -1);
+        assertTrue(tile.performAccessibilityAction(hide, null));
+        assertEquals(Collections.singletonList("ai page false"), mAsked);
+    }
+
+    @Test public void aTappedGlyphPlacesItsPlaceAndLeavesTheHeader() {
+        useDisplayEdit();
+        mController.open();
+        idle();
+        assertEquals(1, described("Add the AI page").size());
+        assertEquals(1, described("Add the Display").size());
+
+        described("Add the AI page").get(0).performClick();
+        idle();
+        assertTrue(mAsked.contains("ai page true"));
+        assertNotNull("the AI page stands in Home's row", textOrNull("AI"));
+        assertTrue(described("Add the AI page").isEmpty());
+
+        described("Add the Display").get(0).performClick();
+        idle();
+        assertTrue("the Display place is added", mStack.displayPlaceNumber() != 0);
+        assertTrue(described("Add the Display").isEmpty());
+        assertNotNull("its row shows", sideOrNull("Display"));
+    }
+
+    @Test public void noGlyphForAPlaceThatCannotBePlacedHere() {
+        mAiOffered = false;
+        mController.open();
+        idle();
+        assertTrue(described("Add the AI page").isEmpty());
+        assertTrue("no Display editor: no glyph", described("Add the Display").isEmpty());
+    }
+
+    @Test public void theDisplayGlyphDraggedOntoARowsLowerHalfLandsAfterIt() {
+        useDisplayEdit();
+        mController.open();
+        idle();
+        View row = (View) side("Workspace 1").getParent();
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        carryGlyph(described("Add the Display").get(0), at[0] + row.getWidth() / 2f,
+            at[1] + row.getHeight() * 0.75f);
+
+        assertEquals("after Workspace 1", 2, mStack.displayPlaceNumber());
+        assertTrue(described("Add the Display").isEmpty());
+    }
+
+    @Test public void theDisplayGlyphLetGoInTheGapBelowARowLandsAfterIt() {
+        useDisplayEdit();
+        mController.open();
+        idle();
+        View row = (View) side("Workspace 1").getParent();
+        int[] at = new int[2];
+        row.getLocationOnScreen(at);
+        carryGlyph(described("Add the Display").get(0), at[0] + row.getWidth() / 2f,
+            at[1] + row.getHeight() + 2f);
+
+        assertEquals("the gap is the nearer row's: after Workspace 1", 2, mStack.displayPlaceNumber());
+    }
+
+    @Test public void theAiGlyphTakesOnlyOnHomesRow() {
+        mController.open();
+        idle();
+        View glyph = described("Add the AI page").get(0);
+        View workspace = (View) side("Workspace 1").getParent();
+        int[] at = new int[2];
+        workspace.getLocationOnScreen(at);
+        carryGlyph(glyph, at[0] + workspace.getWidth() / 2f, at[1] + workspace.getHeight() / 2f);
+        assertFalse("a Workspace's row does not take it", mAsked.contains("ai page true"));
+        assertEquals("the carried card went", 1, ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
+
+        View home = (View) side("Home").getParent();
+        home.getLocationOnScreen(at);
+        carryGlyph(described("Add the AI page").get(0), at[0] + home.getWidth() / 2f, at[1] + home.getHeight() / 2f);
+        assertTrue(mAsked.contains("ai page true"));
+    }
+
+    /** The Display place is added and taken away on the test's stack. */
+    private void useDisplayEdit() {
+        mStackOverview.setDisplayPlaceEdit(new com.termux.app.tiling.DisplayPlaceEdit() {
+            @Override public int addDisplayPlace(int number) { return mStack.addDisplayPlace(number); }
+            @Override public boolean removeDisplayPlace() { return mStack.removeDisplayPlace(); }
+        });
+    }
+
+    /** A header glyph carried from where it stands to screen point ({@code x}, {@code y}) and let go. */
+    private void carryGlyph(@NonNull View glyph, float x, float y) {
+        int[] from = new int[2];
+        glyph.getLocationOnScreen(from);
+        float downX = from[0] + glyph.getWidth() / 2f;
+        float downY = from[1] + glyph.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        glyph.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        glyph.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, (downX + x) / 2f, (downY + y) / 2f, 0));
+        assertEquals("the glyph's card lifted, with its landing line", 3,
+            ((ViewGroup) mSheets.getChildAt(0)).getChildCount());
+        glyph.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y, 0));
+        glyph.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, x, y, 0));
+        idle();
+    }
+
+    /** The views TalkBack names {@code label}. */
+    @NonNull
+    private List<View> described(@NonNull String label) {
+        List<View> found = new ArrayList<>();
+        collect(mSheets, v -> label.contentEquals(String.valueOf(v.getContentDescription())), found);
+        return found;
+    }
+
     /** Pictures of Overview Below and Beside Home for a look (build/reports/overview/). */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     @Test public void picturesOfOverviewBelowAndBesideHome() throws java.io.IOException {
@@ -672,14 +811,14 @@ public class StackOverviewTest {
 
         View page2 = (View) text("Page 2").getParent();
         assertTrue(page2.performLongClick());
-        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        AppMenuCard menu = shownMenu();
         assertEquals(java.util.Arrays.asList("Set as home", "Rename", "Remove"), titles(menu));
         click(menu, 0);
         assertEquals(Collections.singletonList("set home 1"), mAsked);
 
         // Home itself offers no Set as home.
         assertTrue(((View) text("Page 2").getParent()).performLongClick());
-        menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        menu = shownMenu();
         assertEquals(java.util.Arrays.asList("Rename", "Remove"), titles(menu));
         click(menu, 0);
         click(heldMenu("Page 2"), 1);
@@ -692,8 +831,7 @@ public class StackOverviewTest {
         idle();
 
         assertTrue(((View) text("Page 1").getParent()).performLongClick());
-        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
-        assertEquals(Collections.singletonList("Rename"), titles(menu));
+        assertEquals(Collections.singletonList("Rename"), titles(shownMenu()));
     }
 
     @Test public void aPageHoldingThingsAsksBeforeItIsRemoved() {
@@ -791,15 +929,25 @@ public class StackOverviewTest {
         assertEquals(Collections.singletonList("rename page 1"), mAsked);
     }
 
-    private android.widget.PopupMenu heldMenu(@NonNull String pageName) {
+    private AppMenuCard heldMenu(@NonNull String pageName) {
         assertTrue(((View) text(pageName).getParent()).performLongClick());
-        return org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
+        return shownMenu();
+    }
+
+    /** The hold menu's card showing now: the launcher's rounded menu card, never a plain popup. */
+    @NonNull
+    private AppMenuCard shownMenu() {
+        idle();
+        AppMenuCard menu = mStackOverview.menuShown();
+        assertNotNull("a hold menu shows", menu);
+        assertTrue("it opens below what was held, clear of the header", menu.opensBelow);
+        return menu;
     }
 
     @NonNull
-    private static java.util.List<String> titles(@NonNull android.widget.PopupMenu menu) {
+    private static java.util.List<String> titles(@NonNull AppMenuCard menu) {
         java.util.List<String> out = new ArrayList<>();
-        for (int i = 0; i < menu.getMenu().size(); i++) out.add(menu.getMenu().getItem(i).getTitle().toString());
+        for (com.termux.app.launcher.popup.MenuRow row : menu.rows) out.add(row.rowView.getText().toString());
         return out;
     }
 
@@ -1111,16 +1259,13 @@ public class StackOverviewTest {
     }
 
     @NonNull
-    private android.widget.PopupMenu holdSaved(@NonNull String name) {
+    private AppMenuCard holdSaved(@NonNull String name) {
         assertTrue(savedCard(name).performLongClick());
-        android.widget.PopupMenu menu = org.robolectric.shadows.ShadowPopupMenu.getLatestPopupMenu();
-        assertNotNull(menu);
-        return menu;
+        return shownMenu();
     }
 
-    private static void click(@NonNull android.widget.PopupMenu menu, int index) {
-        android.view.MenuItem item = menu.getMenu().getItem(index);
-        assertTrue(menu.getMenu().performIdentifierAction(item.getItemId(), 0));
+    private static void click(@NonNull AppMenuCard menu, int index) {
+        menu.rows.get(index).rowView.performClick();
         idle();
     }
 

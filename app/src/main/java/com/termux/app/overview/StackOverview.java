@@ -1,6 +1,7 @@
 package com.termux.app.overview;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,6 +10,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.launcher.popup.AnchoredMenu;
+import com.termux.app.launcher.popup.AnchoredMenuTheme;
+import com.termux.app.launcher.popup.AppMenuCard;
+import com.termux.app.launcher.popup.MenuRowFactory;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.wall.PageCardMenuPolicy;
@@ -16,6 +21,8 @@ import com.termux.app.wall.PageOverviewPolicy;
 import com.termux.app.window.WindowLayer;
 import com.termux.app.window.WindowLayers;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -53,6 +60,10 @@ public final class StackOverview {
         @NonNull com.termux.app.tiling.StackAxis axis();
         /** The AI page, standing before Home's pages while it shows. */
         @NonNull com.termux.app.page.AiPageReach aiPage();
+        /** Whether the wall would lay the AI page out here once it is on (Trmx, Home shown). */
+        default boolean aiPageOffered() { return false; }
+        /** Turns the AI page on or off (the Home setting "AI page"); the wall follows at once. */
+        default void setAiPage(boolean on) {}
     }
 
     /** Below Home, no AI page. */
@@ -267,6 +278,7 @@ public final class StackOverview {
         view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
         mModel = read();
         view.apply(mModel);
+        view.setPlaceGlyphs(placeGlyphs());
         // A sheet (spec, "Look"): over the pages and the chrome, so the control bar and the
         // keyboard never draw over it.
         boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
@@ -297,23 +309,84 @@ public final class StackOverview {
 
     /** A held saved Workspace's menu: Rename, Delete and Open at start. */
     private void showSavedMenu(@NonNull SavedCard saved, @NonNull View anchor) {
-        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
-        android.view.Menu menu = popup.getMenu();
-        menu.add(android.view.Menu.NONE, MENU_RENAME, 0, R.string.saved_workspace_rename);
-        menu.add(android.view.Menu.NONE, MENU_DELETE, 1, R.string.saved_workspace_delete);
-        menu.add(android.view.Menu.NONE, MENU_OPEN_AT_START, 2, R.string.saved_workspace_open_at_start)
-            .setCheckable(true).setChecked(saved.openAtStart);
-        popup.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case MENU_RENAME: mHost.renameSaved(saved.name, this::readSaved); return true;
-                case MENU_DELETE: mHost.deleteSaved(saved.name, this::readSaved); return true;
-                case MENU_OPEN_AT_START:
-                    mHost.setOpenAtStart(saved.name, !saved.openAtStart, this::readSaved);
-                    return true;
-                default: return false;
-            }
+        List<AppMenuCard.Item> rows = new ArrayList<>(3);
+        rows.add(item(R.string.saved_workspace_rename, R.drawable.ic_rl_edit,
+            () -> mHost.renameSaved(saved.name, this::readSaved)));
+        rows.add(item(R.string.saved_workspace_delete, R.drawable.ic_rl_delete,
+            () -> mHost.deleteSaved(saved.name, this::readSaved)));
+        rows.add(item(R.string.saved_workspace_open_at_start,
+            saved.openAtStart ? R.drawable.ic_rl_checkbox_checked : R.drawable.ic_rl_checkbox_empty,
+            () -> mHost.setOpenAtStart(saved.name, !saved.openAtStart, this::readSaved)));
+        showHoldMenu(anchor, saved.name, rows);
+    }
+
+    // ---- the hold menu -------------------------------------------------------------------------
+
+    /** The hold menu showing now, and its card; null for none. */
+    @Nullable private AnchoredMenu mMenu;
+    @Nullable private AppMenuCard mMenuCard;
+
+    /** The hold menu's card while one shows (for tests); null for none. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    AppMenuCard menuShown() {
+        return mMenu != null ? mMenuCard : null;
+    }
+
+    /**
+     * A hold's menu against {@code anchor}: the launcher's rounded menu card (as an app's hold
+     * opens), {@code title} over {@code rows}, each with its glyph. A row closes the menu, then acts.
+     */
+    private void showHoldMenu(@NonNull View anchor, @NonNull String title, @NonNull List<AppMenuCard.Item> rows) {
+        StackOverviewView view = mView;
+        if (view == null || rows.isEmpty() || !anchor.isAttachedToWindow()) return;
+        dismissMenu();
+        int[] at = new int[2];
+        anchor.getLocationOnScreen(at);
+        Rect bounds = new Rect(at[0], at[1], at[0] + anchor.getWidth(), at[1] + anchor.getHeight());
+        List<AppMenuCard.Item> items = new ArrayList<>(rows.size() + 1);
+        items.add(AppMenuCard.Item.header(title));
+        items.addAll(rows);
+        AnchoredMenuTheme theme = menuTheme();
+        AnchoredMenu shown = new AnchoredMenu(view, theme);
+        AppMenuCard card = AppMenuCard.build(mActivity, new MenuRowFactory(mActivity, theme),
+            Collections.singletonList(items), true);
+        // Below what was held: above, it covered the header's glyphs and Edit.
+        card.opensBelow = true;
+        mMenu = shown;
+        mMenuCard = card;
+        shown.showAppMenu(card, bounds, () -> {
+            if (mMenu == shown) mMenu = null;
+        }, title);
+    }
+
+    /** A hold menu row: the menu goes first, then {@code action} runs. */
+    @NonNull
+    private AppMenuCard.Item item(int label, int glyph, @NonNull Runnable action) {
+        return new AppMenuCard.Item(mActivity.getString(label), glyph, () -> {
+            dismissMenu();
+            action.run();
         });
-        popup.show();
+    }
+
+    private void dismissMenu() {
+        AnchoredMenu shown = mMenu;
+        mMenu = null;
+        mMenuCard = null;
+        if (shown != null) shown.dismiss();
+    }
+
+    /** The menu card's inks: the sheets' surface, opaque, as the classic Overview's hold menus. */
+    @NonNull
+    private AnchoredMenuTheme menuTheme() {
+        final int ink = com.termux.app.material.M3.onSurface(mActivity);
+        return new AnchoredMenuTheme() {
+            @Override public int textColor() { return ink; }
+            @Override public int selectedTextColor() { return ink; }
+            @Override public int opacityPercent() { return 100; }
+            @Override public boolean blurEnabled() { return false; }
+            @Override public int blurRadiusDp() { return 0; }
+        };
     }
 
     /** The rows Home page {@code page} has, by the same rule the classic Overview's page cards use. */
@@ -325,19 +398,21 @@ public final class StackOverview {
 
     /** A held Home page's menu: Set as home, Rename and Remove, as its rule offers them. */
     private void showPageMenu(int page, @NonNull View anchor) {
-        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
-        android.view.Menu menu = popup.getMenu();
-        List<PageCardMenuPolicy.Action> actions = pageActions(page);
-        for (int i = 0; i < actions.size(); i++) {
-            menu.add(android.view.Menu.NONE, i, i, StackOverviewView.pageActionLabel(actions.get(i)));
+        List<AppMenuCard.Item> rows = new ArrayList<>(3);
+        for (PageCardMenuPolicy.Action action : pageActions(page)) {
+            rows.add(item(StackOverviewView.pageActionLabel(action), pageActionGlyph(action),
+                () -> carryOutPageAction(page, action)));
         }
-        if (actions.isEmpty()) return;
-        popup.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() < 0 || item.getItemId() >= actions.size()) return false;
-            carryOutPageAction(page, actions.get(item.getItemId()));
-            return true;
-        });
-        popup.show();
+        showHoldMenu(anchor, pageLabel(page), rows);
+    }
+
+    /** A page menu row's glyph. */
+    static int pageActionGlyph(@NonNull PageCardMenuPolicy.Action action) {
+        switch (action) {
+            case SET_HOME: return R.drawable.ic_rl_home;
+            case RENAME: return R.drawable.ic_rl_edit;
+            default: return R.drawable.ic_rl_delete;
+        }
     }
 
     /** Carries out menu row {@code action} on Home page {@code page}, then reads the rows again. */
@@ -375,14 +450,8 @@ public final class StackOverview {
     /** The Display place's menu: Remove. Nothing closes as it goes, so nothing is asked. */
     private void showDisplayMenu(@NonNull View anchor) {
         if (mDisplay == null) return;
-        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
-        popup.getMenu().add(android.view.Menu.NONE, 0, 0,
-            StackOverviewView.pageActionLabel(PageCardMenuPolicy.Action.REMOVE));
-        popup.setOnMenuItemClickListener(item -> {
-            removeDisplayPlace();
-            return true;
-        });
-        popup.show();
+        showHoldMenu(anchor, mActivity.getString(R.string.display_place_name), Collections.singletonList(
+            item(R.string.page_overview_menu_remove, R.drawable.ic_rl_delete, this::removeDisplayPlace)));
     }
 
     private void removeDisplayPlace() {
@@ -398,14 +467,59 @@ public final class StackOverview {
             return;
         }
         if (!mHost.offersHome(place)) return;
-        android.widget.PopupMenu popup = new android.widget.PopupMenu(mActivity, anchor);
-        popup.getMenu().add(android.view.Menu.NONE, 0, 0,
-            StackOverviewView.pageActionLabel(PageCardMenuPolicy.Action.SET_HOME));
-        popup.setOnMenuItemClickListener(item -> {
-            setHome(place);
-            return true;
-        });
-        popup.show();
+        showHoldMenu(anchor, workspaceLabel(place), Collections.singletonList(
+            item(R.string.page_overview_menu_set_home, R.drawable.ic_rl_home, () -> setHome(place))));
+    }
+
+    /** A Workspace row's name as the row reads it. */
+    @NonNull
+    private String workspaceLabel(@NonNull Place place) {
+        StackOverviewModel shown = mModel;
+        if (shown != null) {
+            for (StackOverviewModel.Row row : shown.rows()) {
+                if (row.place.equals(place)) return StackOverviewView.rowLabel(mActivity, row);
+            }
+        }
+        return mActivity.getString(R.string.overview_stack_workspace, place.workspaceNumber());
+    }
+
+    // ---- the AI page and the Display place: placed from the header, hidden by a hold ----------
+
+    /** The AI page's hold menu: Hide, which turns it off; its glyph goes back to the header. */
+    private void showAiPageMenu(@NonNull View anchor) {
+        showHoldMenu(anchor, mActivity.getString(R.string.switcher_ai_page), Collections.singletonList(
+            item(R.string.overview_ai_page_hide, R.drawable.ic_rl_eye_off, this::hideAiPage)));
+    }
+
+    private void hideAiPage() {
+        if (mView == null) return;
+        mPlaces.setAiPage(false);
+        rebuild();
+    }
+
+    /**
+     * A header glyph placed: the AI page turned on (it stands left of Home 1), or the Display place
+     * added at {@code number} ({@link PlaceGlyphs#DISPLAY_AT_END} for after the last Workspace).
+     */
+    private void place(@NonNull PlaceGlyphs.Kind kind, int number) {
+        if (mView == null) return;
+        if (kind == PlaceGlyphs.Kind.AI_PAGE) {
+            if (!mPlaces.aiPageOffered() || mPlaces.aiPage().shows()) return;
+            mPlaces.setAiPage(true);
+        } else {
+            com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+            if (display == null) return;
+            // A number past the last Workspace (the tap's) lands just before the waiting one.
+            if (display.addDisplayPlace(number) == 0) return;
+        }
+        rebuild();
+    }
+
+    /** The glyphs the header shows now, by what is placed. */
+    @NonNull
+    private List<PlaceGlyphs.Kind> placeGlyphs() {
+        return PlaceGlyphs.shown(mPlaces.aiPageOffered(), mPlaces.aiPage().shows(), mDisplay != null,
+            mHost.stack().displayPlaceNumber() != 0);
     }
 
     /** Home page {@code page}'s name as its card reads: its own, else "Page N". */
@@ -445,10 +559,6 @@ public final class StackOverview {
             .show();
     }
 
-    private static final int MENU_RENAME = 1;
-    private static final int MENU_DELETE = 2;
-    private static final int MENU_OPEN_AT_START = 3;
-
     /** Removes the screen and shows the layers under it again. */
     /**
      * Who is told when a finger has rested on a row for {@link #LANDING_REST_MS}: that place is
@@ -470,6 +580,7 @@ public final class StackOverview {
         StackOverviewView view = mView;
         if (view == null) return;
         mView = null;
+        dismissMenu();
         mLanding.closed();
         mModel = null;
         mUnder.restore();
@@ -498,6 +609,7 @@ public final class StackOverview {
         if (view == null) return;
         mModel = read();
         view.apply(mModel);
+        view.setPlaceGlyphs(placeGlyphs());
     }
 
     @NonNull
@@ -529,6 +641,18 @@ public final class StackOverview {
         @Override public void onAiPage() {
             close();
             mPlaces.aiPage().show();
+        }
+
+        @Override public void onAiPageHeld(@NonNull View card) {
+            showAiPageMenu(card);
+        }
+
+        @Override public void onHideAiPage() {
+            hideAiPage();
+        }
+
+        @Override public void onPlaceGlyph(@NonNull PlaceGlyphs.Kind kind, int number) {
+            place(kind, number);
         }
 
         @Override public void onDismiss() {

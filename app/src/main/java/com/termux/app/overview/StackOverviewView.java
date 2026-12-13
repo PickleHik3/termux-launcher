@@ -59,6 +59,15 @@ final class StackOverviewView extends FrameLayout {
         void onPlace(@NonNull Place place);
         /** The AI page's card was tapped. */
         default void onAiPage() {}
+        /** The AI page's card was held: its menu (Hide) opens over {@code card}. */
+        default void onAiPageHeld(@NonNull View card) {}
+        /** "Hide" was chosen for the AI page (TalkBack's action on its card). */
+        default void onHideAiPage() {}
+        /**
+         * A header glyph was placed: tapped ({@link PlaceGlyphs#DISPLAY_AT_END} for the Display
+         * place) or let go over a row that takes it, the Display place's number by that row.
+         */
+        default void onPlaceGlyph(@NonNull PlaceGlyphs.Kind kind, int number) {}
         /** A finger came down on {@code place}'s row (null: it lifted or left): a predicted landing. */
         default void onPlaceTouched(@Nullable Place place) {}
         /** A tap on the empty room around the sheet, or Esc: Overview closes as Back closes it. */
@@ -181,6 +190,18 @@ final class StackOverviewView extends FrameLayout {
     private final float mEdgeBand;
     private final float mEdgeStep;
 
+    // The header's glyphs for the places not placed, and the one a finger is carrying.
+    @NonNull private final LinearLayout mGlyphs;
+    @NonNull private List<PlaceGlyphs.Kind> mGlyphKinds = new ArrayList<>();
+    @Nullable private PlaceGlyphs.Kind mCarried;
+    @Nullable private View mCarriedGlyph;
+    private boolean mCarrying;
+    /** Where a carried glyph would land: the row (-1 for none) and, for the Display place, its number. */
+    private int mGlyphRow = -1;
+    private int mGlyphNumber;
+    /** The line marking where the Display place would stand; in this screen while a glyph is carried. */
+    @Nullable private View mDropLine;
+
     StackOverviewView(@NonNull Context context, @NonNull OverviewLook look, @NonNull Listener listener) {
         super(context);
         mLook = look;
@@ -196,6 +217,9 @@ final class StackOverviewView extends FrameLayout {
         setFocusable(true);
         setFocusableInTouchMode(true);
         setContentDescription(context.getString(R.string.overview_title));
+        mGlyphs = new LinearLayout(context);
+        mGlyphs.setOrientation(LinearLayout.HORIZONTAL);
+        mGlyphs.setGravity(Gravity.CENTER_VERTICAL);
 
         // The sheet stands on the bottom: the free room is above it, the rows toward the thumb.
         mSheet = new LinearLayout(context);
@@ -318,6 +342,9 @@ final class StackOverviewView extends FrameLayout {
         title.setSingleLine(true);
         title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
+        header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            res(R.dimen.overview_stack_edit_height)));
         header.addView(buildEditButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));
         return header;
@@ -875,6 +902,16 @@ final class StackOverviewView extends FrameLayout {
         View tile = ((ViewGroup) item).getChildAt(0);
         tile.setContentDescription(name);
         tile.setOnClickListener(v -> mListener.onAiPage());
+        // A hold offers Hide: the page turns off and its glyph goes back to the header.
+        tile.setOnLongClickListener(v -> {
+            mListener.onAiPageHeld(v);
+            return true;
+        });
+        ViewCompat.addAccessibilityAction(tile, context.getString(R.string.overview_ai_page_hide),
+            (AccessibilityViewCommand) (v, arguments) -> {
+                mListener.onHideAiPage();
+                return true;
+            });
         return item;
     }
 
@@ -1080,6 +1117,264 @@ final class StackOverviewView extends FrameLayout {
         block.addView(scroller, new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return block;
+    }
+
+    // ---- the header's place glyphs ------------------------------------------------------------
+
+    /**
+     * The glyphs the header shows for the places not placed ({@link PlaceGlyphs#shown}); built
+     * again only when they changed.
+     */
+    void setPlaceGlyphs(@NonNull List<PlaceGlyphs.Kind> kinds) {
+        if (kinds.equals(mGlyphKinds)) return;
+        if (mCarried != null) cancelDrag();
+        mGlyphKinds = new ArrayList<>(kinds);
+        mGlyphs.removeAllViews();
+        int size = res(R.dimen.overview_stack_edit_height);
+        for (PlaceGlyphs.Kind kind : kinds) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.setMarginEnd(res(R.dimen.overview_glyph_gap));
+            mGlyphs.addView(buildPlaceGlyph(kind), params);
+        }
+    }
+
+    /** A place's glyph in the header: a round button its size, on the cards' face. */
+    @SuppressLint("ClickableViewAccessibility")
+    @NonNull
+    private View buildPlaceGlyph(@NonNull PlaceGlyphs.Kind kind) {
+        Context context = getContext();
+        ImageView glyph = new ImageView(context);
+        glyph.setImageResource(placeGlyphRes(kind));
+        glyph.setColorFilter(mLook.onSurface);
+        glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int inset = (res(R.dimen.overview_stack_edit_height) - res(R.dimen.overview_glyph)) / 2;
+        glyph.setPadding(inset, inset, inset, inset);
+        GradientDrawable face = new GradientDrawable();
+        face.setShape(GradientDrawable.OVAL);
+        face.setColor(OverviewLook.cardFace(mLook.onSurface));
+        glyph.setBackground(face);
+        glyph.setClickable(true);
+        glyph.setFocusable(true);
+        glyph.setContentDescription(context.getString(kind == PlaceGlyphs.Kind.AI_PAGE
+            ? R.string.overview_place_ai_page : R.string.overview_place_display));
+        // A tap (and TalkBack's) places it where it goes by default; a drag where it is let go.
+        glyph.setOnClickListener(v -> mListener.onPlaceGlyph(kind, PlaceGlyphs.DISPLAY_AT_END));
+        glyph.setOnTouchListener((v, ev) -> onGlyphTouch(v, kind, ev));
+        return glyph;
+    }
+
+    static int placeGlyphRes(@NonNull PlaceGlyphs.Kind kind) {
+        return kind == PlaceGlyphs.Kind.AI_PAGE ? R.drawable.ic_ms_auto_awesome : R.drawable.ic_ms_desktop_windows;
+    }
+
+    /**
+     * A touch on a header glyph: once the finger travels, the glyph's place card lifts out of the
+     * header and follows it; a touch that stays put is the glyph's tap.
+     */
+    private boolean onGlyphTouch(@NonNull View v, @NonNull PlaceGlyphs.Kind kind, @NonNull MotionEvent ev) {
+        float x = ev.getRawX();
+        float y = ev.getRawY();
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (mGhost != null) return false;
+                mCarried = kind;
+                mCarriedGlyph = v;
+                mCarrying = false;
+                mDownX = x;
+                mDownY = y;
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if (mCarried != kind || mCarriedGlyph != v) return false;
+                if (!mCarrying) {
+                    if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return false;
+                    beginCarry(v, kind);
+                    // The glyph's own press and tap are spent: the touch is the carry's now.
+                    v.setPressed(false);
+                    v.cancelLongPress();
+                }
+                carry(x, y);
+                return true;
+            case MotionEvent.ACTION_UP: {
+                if (!mCarrying) {
+                    endCarry();
+                    return false;
+                }
+                carry(x, y);
+                PlaceGlyphs.Kind carried = mCarried;
+                int row = mGlyphRow;
+                int number = mGlyphNumber;
+                cancelDrag();
+                if (carried != null && row >= 0) mListener.onPlaceGlyph(carried, number);
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                boolean carrying = mCarrying;
+                cancelDrag();
+                return carrying;
+            default:
+                return mCarrying;
+        }
+    }
+
+    /** The carried glyph's place card lifts under the finger; the glyph dims in the header. */
+    private void beginCarry(@NonNull View glyph, @NonNull PlaceGlyphs.Kind kind) {
+        mCarrying = true;
+        if (glyph.getParent() != null) glyph.getParent().requestDisallowInterceptTouchEvent(true);
+        glyph.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        glyph.setAlpha(0.35f);
+        Context context = getContext();
+        View ghost = placeTile(placeGlyphRes(kind), context.getString(kind == PlaceGlyphs.Kind.AI_PAGE
+            ? R.string.switcher_ai_page : R.string.display_place_name), false);
+        ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int w = res(R.dimen.overview_stack_card_width);
+        int h = res(R.dimen.overview_stack_picture_height);
+        addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
+        ghost.setScaleX(1.06f);
+        ghost.setScaleY(1.06f);
+        mGrabX = w / 2f;
+        mGrabY = h / 2f;
+        mGhost = ghost;
+        View line = new View(context);
+        GradientDrawable ink = new GradientDrawable();
+        ink.setCornerRadius(res(R.dimen.overview_ring));
+        ink.setColor(mLook.accent);
+        line.setBackground(ink);
+        line.setVisibility(GONE);
+        line.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(line, new LayoutParams(0, 0, Gravity.TOP | Gravity.START));
+        mDropLine = line;
+    }
+
+    /**
+     * The carried card follows the finger at ({@code rawX}, {@code rawY}); where it would land is
+     * marked: Home's row lit for the AI page, a line between the places for the Display place.
+     */
+    private void carry(float rawX, float rawY) {
+        View ghost = mGhost;
+        PlaceGlyphs.Kind kind = mCarried;
+        if (ghost == null || kind == null) return;
+        mFingerX = rawX;
+        mFingerY = rawY;
+        if (!mEdgePosted) {
+            mEdgePosted = true;
+            postDelayed(mEdgeScroll, EDGE_TICK_MS);
+        }
+        getLocationOnScreen(mAt);
+        int hereX = mAt[0];
+        int hereY = mAt[1];
+        ghost.setTranslationX(rawX - hereX - mGrabX);
+        ghost.setTranslationY(rawY - hereY - mGrabY);
+        StackOverviewModel model = mModel;
+        int row = -1;
+        boolean inRows = contains(mScroll, rawX, rawY);
+        boolean inPinned = contains(mPinned, rawX, rawY);
+        for (int r = 0; model != null && (inRows || inPinned) && r < mRows.size(); r++) {
+            RowViews views = mRows.get(r);
+            boolean pinned = lineOf(views.block).getParent() == mPinned;
+            if (pinned ? !inPinned : !inRows) continue;
+            if (!contains(views.block, rawX, rawY)) continue;
+            StackOverviewModel.Row at = model.rows().get(r);
+            if (PlaceGlyphs.takes(kind, at.isHome())) row = r;
+            break;
+        }
+        // The gap between two rows is the nearer row's: a drop there was a dead zone.
+        if (row < 0 && model != null && (inRows || inPinned)) row = nearestRow(kind, model, rawY);
+        int number = 0;
+        boolean after = false;
+        boolean across = false;
+        if (row >= 0 && kind == PlaceGlyphs.Kind.DISPLAY) {
+            StackOverviewModel.Row at = model.rows().get(row);
+            View block = mRows.get(row).block;
+            // A place sharing a line (Beside Home) is halved across; one alone, top over bottom.
+            across = block.getParent() instanceof LinearLayout
+                && ((LinearLayout) block.getParent()).getOrientation() == LinearLayout.HORIZONTAL;
+            block.getLocationOnScreen(mAt);
+            after = across ? rawX - mAt[0] >= block.getWidth() / 2f : rawY - mAt[1] >= block.getHeight() / 2f;
+            number = PlaceGlyphs.displayNumber(at.isHome(), at.isHome() ? 0 : at.place.workspaceNumber(), after);
+            after |= at.isHome();
+        }
+        if (row != mGlyphRow) {
+            litRow(mGlyphRow, false);
+            mGlyphRow = row;
+            if (kind == PlaceGlyphs.Kind.AI_PAGE) litRow(row, true);
+        }
+        mGlyphNumber = number;
+        View line = mDropLine;
+        if (line == null) return;
+        if (row < 0 || kind != PlaceGlyphs.Kind.DISPLAY) {
+            if (line.getVisibility() != GONE) line.setVisibility(GONE);
+            return;
+        }
+        // The line stands in the gap on the side it would land, along the place's edge.
+        View block = mRows.get(row).block;
+        block.getLocationOnScreen(mAt);
+        int thick = res(R.dimen.overview_ring);
+        int half = res(R.dimen.overview_row_gap) / 2;
+        int w = across ? thick : block.getWidth();
+        int h = across ? block.getHeight() : thick;
+        float tx = across ? (after ? mAt[0] + block.getWidth() + half : mAt[0] - half) - thick / 2f : mAt[0];
+        float ty = across ? mAt[1] : (after ? mAt[1] + block.getHeight() + half : mAt[1] - half) - thick / 2f;
+        LayoutParams params = (LayoutParams) line.getLayoutParams();
+        if (params.width != w || params.height != h) {
+            params.width = w;
+            params.height = h;
+            line.setLayoutParams(params);
+        }
+        line.setTranslationX(tx - hereX);
+        line.setTranslationY(ty - hereY);
+        if (line.getVisibility() != VISIBLE) line.setVisibility(VISIBLE);
+    }
+
+    /**
+     * The row that takes {@code kind} whose block stands within one row gap of {@code rawY} above
+     * or below, the nearest first; -1 for none.
+     */
+    private int nearestRow(@NonNull PlaceGlyphs.Kind kind, @NonNull StackOverviewModel model, float rawY) {
+        int best = -1;
+        float bestDistance = res(R.dimen.overview_row_gap);
+        for (int r = 0; r < mRows.size(); r++) {
+            View block = mRows.get(r).block;
+            if (!block.isShown() || !PlaceGlyphs.takes(kind, model.rows().get(r).isHome())) continue;
+            block.getLocationOnScreen(mAt);
+            float distance = rawY < mAt[1] ? mAt[1] - rawY : Math.max(0f, rawY - (mAt[1] + block.getHeight()));
+            if (distance <= bestDistance) {
+                best = r;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /** Lights (or puts out) row {@code row} with the accent, as a move's landing row is lit. */
+    private void litRow(int row, boolean on) {
+        if (row < 0 || row >= mRows.size()) return;
+        View block = mRows.get(row).block;
+        if (on) {
+            GradientDrawable tint = new GradientDrawable();
+            tint.setCornerRadius(resF(R.dimen.overview_card_corner));
+            tint.setColor(OverviewLook.cardFace(mLook.accent));
+            block.setBackground(tint);
+        } else {
+            block.setBackground(mRows.get(row).face);
+        }
+    }
+
+    /** A carried glyph is put back: its card, the lit row and the line go. */
+    private void endCarry() {
+        if (mCarried == null) return;
+        litRow(mGlyphRow, false);
+        mGlyphRow = -1;
+        mGlyphNumber = 0;
+        if (mCarriedGlyph != null) mCarriedGlyph.setAlpha(1f);
+        if (mDropLine != null) removeView(mDropLine);
+        mDropLine = null;
+        if (mCarrying && mGhost != null) {
+            removeView(mGhost);
+            mGhost = null;
+        }
+        mCarried = null;
+        mCarriedGlyph = null;
+        mCarrying = false;
     }
 
     // ---- the held card ---------------------------------------------------------------------------
@@ -1291,6 +1586,7 @@ final class StackOverviewView extends FrameLayout {
     private void edgeScroll() {
         mEdgePosted = false;
         if (mGhost == null) return;
+        boolean carrying = mCarried != null;
         mScroll.getLocationOnScreen(mAt);
         float dy = OverviewDropPolicy.edgeScrollPx(mFingerY, mAt[1], mAt[1] + mScroll.getHeight(),
             mEdgeBand, mEdgeStep);
@@ -1308,7 +1604,8 @@ final class StackOverviewView extends FrameLayout {
         if (stepY != 0) mScroll.scrollBy(0, stepY);
         if (stepX == 0 && stepY == 0) return;
         // The rows moved under a still finger: what it is over may have changed.
-        follow(mFingerX, mFingerY);
+        if (carrying) carry(mFingerX, mFingerY);
+        else follow(mFingerX, mFingerY);
     }
 
     /** Lights (or puts out) the card a tab would join, or the row a move would go to. */
@@ -1322,22 +1619,14 @@ final class StackOverviewView extends FrameLayout {
                     views.faces.get(i).setLit(ring);
                 }
             }
-        } else if (mTargetType == OverviewDropPolicy.StackDrop.Type.MOVE
-                && mTargetRow >= 0 && mTargetRow < mRows.size()) {
-            View block = mRows.get(mTargetRow).block;
-            if (on) {
-                GradientDrawable tint = new GradientDrawable();
-                tint.setCornerRadius(resF(R.dimen.overview_card_corner));
-                tint.setColor(OverviewLook.cardFace(mLook.accent));
-                block.setBackground(tint);
-            } else {
-                block.setBackground(mRows.get(mTargetRow).face);
-            }
+        } else if (mTargetType == OverviewDropPolicy.StackDrop.Type.MOVE) {
+            litRow(mTargetRow, on);
         }
     }
 
     /** The drag ends with nothing done: the card is put back and the marks go. */
     private void cancelDrag() {
+        endCarry();
         removeCallbacks(mEdgeScroll);
         mEdgePosted = false;
         unpress();
