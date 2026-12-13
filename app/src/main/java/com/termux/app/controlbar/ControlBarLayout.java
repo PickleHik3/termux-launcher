@@ -1103,13 +1103,13 @@ public final class ControlBarLayout {
             px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
     }
 
-    /** The bar's margin: its air on the sides and below it. */
     /** The edge the bar in {@code form} stands flush against: Docked only ({@link ControlBarPlacement.FlushEdge}). */
     @NonNull
     private ControlBarPlacement.FlushEdge flushEdge(@NonNull ControlBarForm form) {
         return ControlBarPlacement.FlushEdge.ofDock(mLauncher.stack().docked(), form.isRail(), mLauncher.railSide());
     }
 
+    /** The bar's margin: its air on the sides and below it. */
     private int marginPx() {
         return px(ControlBarPlacement.clampMarginDp(mLauncher.marginDp()));
     }

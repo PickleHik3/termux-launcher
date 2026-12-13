@@ -85,5 +85,9 @@ reset number (`AppearanceReset.NUMBER`) stays.
   Dock row's icon inset, which also sizes the icon cap (`IconSizeCap`), not a side gap round a
   bar; removing it would change icon sizes. The "auto" corner's readers
   (`resolveAutoCornerRadiusDp`) stay: no store answers -1 any more, and the drawer still uses it.
-- A Docked rail stands flush to the window's edge. Where the window itself stops short of a side
-  cutout, the glass does too.
+- Open: a Docked rail is still placed in from the edge by the camera cutout and side navigation
+  (`ControlBarLayout.railEdgeMarginPx`). The window draws behind the cutout, so on the camera's
+  side the square rail stands that far off the screen edge, with wallpaper beside it. The spec
+  wants the glass to reach the edge and only the content to keep clear. It needs a pong look in
+  landscape before the fix. A Docked top bar in landscape likewise keeps clear of only the top
+  cutout, not a side one.

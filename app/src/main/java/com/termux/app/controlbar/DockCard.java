@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.ConcentricCorner;
 
 /**
- * The card the Dock's plates stand in, as last placed: its size and its top and bottom corners. A
+ * The card the Dock's plates stand in, as last placed: its size and its four corners. A
  * plate in one of the card's corners runs with the card's arc there ({@link
  * ConcentricCorner#facingPx}); {@link ControlBarView} sets it when the bar is placed or its corner
  * set, and the drawers read it as they draw. Allocates nothing per draw.
@@ -19,8 +19,8 @@ final class DockCard {
     private final float mDensity;
     private float mWidthPx;
     private float mHeightPx;
-    private float mTopCornerPx;
-    private float mBottomCornerPx;
+    /** Top-left, top-right, bottom-right, bottom-left: a flush side is square. */
+    @NonNull private final float[] mCard = new float[4];
     @NonNull private final float[] mRadii = new float[8];
     @NonNull private final float[] mInset = new float[8];
     @NonNull private final Path mPath = new Path();
@@ -31,10 +31,17 @@ final class DockCard {
 
     /** The card as placed; nothing before the first call, so every plate keeps its own corner. */
     void set(float widthPx, float heightPx, float topCornerPx, float bottomCornerPx) {
+        set(widthPx, heightPx, topCornerPx, bottomCornerPx, ControlBarPlacement.FlushEdge.NONE);
+    }
+
+    /** The card as placed, square on its {@code flush} side. */
+    void set(float widthPx, float heightPx, float topCornerPx, float bottomCornerPx,
+             @NonNull ControlBarPlacement.FlushEdge flush) {
         mWidthPx = widthPx;
         mHeightPx = heightPx;
-        mTopCornerPx = topCornerPx;
-        mBottomCornerPx = bottomCornerPx;
+        for (int i = 0; i < 8; i++) mInset[i] = i < 4 ? topCornerPx : bottomCornerPx;
+        flush.squareIn(mInset);
+        for (int i = 0; i < 4; i++) mCard[i] = mInset[2 * i];
     }
 
     /**
@@ -45,7 +52,7 @@ final class DockCard {
     boolean corners(@NonNull RectF rect, float ownPx) {
         if (mWidthPx <= 0f || mHeightPx <= 0f) return false;
         return ConcentricCorner.facingPx(rect.left, rect.top, rect.right, rect.bottom, mWidthPx, mHeightPx,
-            mTopCornerPx, mBottomCornerPx, ownPx, mDensity, mRadii);
+            mCard[0], mCard[1], mCard[2], mCard[3], ownPx, mDensity, mRadii);
     }
 
     /** Corner {@code index} (top-left, top-right, bottom-right, bottom-left) as last worked out (tests). */

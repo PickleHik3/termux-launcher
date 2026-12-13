@@ -625,7 +625,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /**
      * The cells a card's Reset clears at {@code chips}: every glass property's cells there. A
      * property with no element column or kind row (Margin) is Global's, cleared only by
-     * Customization's Reset.
+     * Customization's Reset. Corners and Margin are edit mode's alone and never cleared here.
      */
     @VisibleForTesting
     @NonNull
@@ -635,7 +635,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             new java.util.ArrayList<>();
         for (com.termux.shared.termux.settings.preferences.LookGrid.Property property
                 : com.termux.shared.termux.settings.preferences.LookGrid.Property.values()) {
-            if (chips.elementIgnored(property))
+            if (chips.elementIgnored(property)
+                    || property == com.termux.shared.termux.settings.preferences.LookGrid.Property.CORNERS
+                    || property == com.termux.shared.termux.settings.preferences.LookGrid.Property.MARGIN)
                 continue;
             out.add(chips.cell(property));
         }

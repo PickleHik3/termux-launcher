@@ -56,6 +56,17 @@ public class ConcentricCornerTest {
         assertArrayEquals(new float[] {6f, 18f, 10f, 6f}, facing(70f, 6f, 94f, 66f, 24f, 24f, 12f), 1e-4f);
     }
 
+    @Test public void aPlateBesideAFlushSideKeepsItsOwnThere() {
+        // A Docked rail flush on the left: its left corners are square, so a plate at the top left
+        // keeps its own 12 there; the right corners still run with the card's arc.
+        float[] out = new float[8];
+        ConcentricCorner.facingPx(6f, 6f, 40f, 66f, 100f, 80f, 0f, 24f, 24f, 0f, 12f, 1f, out);
+        assertEquals(12f, out[0], 1e-4f);
+        float[] right = new float[8];
+        ConcentricCorner.facingPx(60f, 6f, 94f, 66f, 100f, 80f, 0f, 24f, 24f, 0f, 12f, 1f, right);
+        assertEquals(18f, right[2], 1e-4f);
+    }
+
     @Test public void aPlateAwayFromTheCornersOrInASquareCardKeepsItsOwn() {
         float[] out = new float[8];
         assertFalse(ConcentricCorner.facingPx(40f, 6f, 60f, 40f, 100f, 80f, 24f, 24f, 12f, 1f, out));

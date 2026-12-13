@@ -3984,7 +3984,7 @@ public final class ControlBarView extends View {
         mCapsuleRadiusPx = capsule;
         mPlace.setCornerPx(pill);
         // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
-        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx());
+        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
         if (mReelOn) {
             // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();

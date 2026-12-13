@@ -8957,7 +8957,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return !card.docked();
     }
 
-    /** Whether the Dock card's Form is Docked (the stored Style is not Floating). */
+    /** Whether Global's Form is Docked (the stored Style is not Floating). */
     private boolean isDockedForm() {
         return mPreferences != null && mPreferences.getLayoutStyle()
             != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING;
@@ -41581,9 +41581,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
         float barDp = mControlBar != null ? mControlBar.topBarDp(home)
             : com.termux.app.controlbar.StatusPlacement.MIN_TOP_BAR_DP;
-        boolean docked = mPreferences != null && mPreferences.getLayoutStyle()
-            != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING;
-        return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true, docked,
+        return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true, isDockedForm(),
             statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
     }
 

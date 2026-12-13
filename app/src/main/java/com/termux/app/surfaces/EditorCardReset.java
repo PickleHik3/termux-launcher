@@ -35,8 +35,7 @@ final class EditorCardReset {
                 remove(prefs, TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE);
                 break;
             case DOCK:
-                prefs.setLayoutCornersDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS);
-                prefs.setLayoutMarginDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP);
+                // Corners and Margin are edit mode's alone: this Reset leaves them be.
                 prefs.setAppLauncherButtonCount(TERMUX_APP.DEFAULT_APP_LAUNCHER_BUTTON_COUNT);
                 remove(prefs, DockCard.KEY_AZ_GLASS_BACKGROUND);
                 remove(prefs, DockCard.KEY_AZ_SHOW);
