@@ -460,7 +460,7 @@
     <string name="settings_gui_apps_step_source">Source</string>
     <string name="settings_gui_apps_step_linux">Linux</string>
     <string name="settings_gui_apps_step_apps">Apps</string>
-    <string name="settings_gui_apps_step_command">Command</string>
+    <string name="settings_gui_apps_step_command">Install</string>
     <string name="settings_gui_apps_step_graphics">Graphics</string>
     <string name="settings_gui_apps_step_pill">Step %1$d of %2$d, %3$s</string>
     <string name="settings_gui_apps_step_pill_done">Step %1$d of %2$d, %3$s, done</string>

@@ -45,6 +45,7 @@ public final class InstallLog {
         }
     }
 
+    private static final String READING_DATABASE = "(Reading database";
     private static final Pattern APT_SUMMARY =
         Pattern.compile("^(\\d+) upgraded, (\\d+) newly installed(?:, (\\d+) to remove)?");
     /**
@@ -163,6 +164,10 @@ public final class InstallLog {
         @NonNull
         static String readable(@NonNull String text) {
             String t = text.trim();
+            // dpkg without a terminal writes its database progress as one run-on line; its last
+            // count ("11873 files and directories currently installed.") is the line.
+            int db = t.lastIndexOf(READING_DATABASE);
+            if (db > 0) return t.substring(db);
             Matcher get = APT_GET.matcher(t);
             if (get.find()) return get.group(1) + " " + get.group(2) + " · " + get.group(3);
             Matcher dots = TRAILING_DOTS.matcher(t);
@@ -258,8 +263,18 @@ public final class InstallLog {
         @NonNull public Step step() { return step; }
         /** The package the step is about, or null. */
         @Nullable public String subject() { return subject; }
-        /** Packages done in the current batch. */
-        public int done() { return Math.min(done, total); }
+        /**
+         * Packages through the step now going, in the current batch: apt downloads, then unpacks,
+         * then sets up each one, and the count follows whichever it is doing; pacman and a
+         * script's own steps report one count.
+         */
+        public int done() {
+            if (!pacmanBatch && !scriptStep) {
+                if (step == Step.DOWNLOADING) return Math.min(downloaded, total);
+                if (step == Step.UNPACKING) return Math.min(unpacked, total);
+            }
+            return Math.min(done, total);
+        }
         /** Packages in the current batch, or 0 while unknown. */
         public int total() { return total; }
         /** Packages finished across the run. */

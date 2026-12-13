@@ -120,6 +120,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
     private TextView mPercent;
     private LinearProgressIndicator mProgress;
     private View mMeterRow;
+    /** Below this height the meters give way to the log. */
+    private static final int SHORT_SCREEN_DP = 520;
     private InstallUi.MeterCard mDownload;
     private InstallUi.MeterCard mCpu;
     private InstallUi.MeterCard mMemory;
@@ -203,13 +205,16 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         LinearLayout logCard = new LinearLayout(context);
         logCard.setOrientation(LinearLayout.VERTICAL);
         logCard.setBackground(InstallUi.outlined(context, dp(context, 16)));
-        logCard.setPadding(dp(context, 12), dp(context, 8), dp(context, 12), dp(context, 12));
+        logCard.setPadding(dp(context, 12), dp(context, 8), dp(context, 4), dp(context, 12));
         mLog = new RecyclerView(context);
-        LinearLayoutManager layout = new LinearLayoutManager(context);
-        layout.setStackFromEnd(true);
-        mLog.setLayoutManager(layout);
+        // Top-aligned: a short log starts under the card's edge, not at its foot; the screen
+        // follows the end itself while the reader is at the bottom.
+        mLog.setLayoutManager(new LinearLayoutManager(context));
         mLog.setItemAnimator(null);
         mLog.setVerticalScrollBarEnabled(true);
+        // The thumb sits in the card's own margin, beside the lines rather than over their ends.
+        mLog.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        mLog.setPadding(0, 0, dp(context, 8), 0);
         mLog.setClipToPadding(false);
         mAdapter = new LogAdapter(context);
         mLog.setAdapter(mAdapter);
@@ -316,7 +321,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
 
         setVisible(mEmpty, idle);
         setVisible(mLogCard, !idle);
-        setVisible(mMeterRow, !idle);
+        // A short screen (a phone on its side) gives the room to the log: the meters are the extra.
+        setVisible(mMeterRow, !idle && context.getResources().getConfiguration().screenHeightDp >= SHORT_SCREEN_DP);
         setVisible(mProgress, !idle);
         setVisible((View) mStep.getParent(), !idle);
         renderStep(context, now);

@@ -160,4 +160,25 @@ public class InstallLogTest {
         assertEquals("Setting up mesa-vulkan-icd-freedreno (26.3.1)", lines.get(14).text);
         assertEquals("Fetched 31.4 MB in 9s (3480 kB/s)", lines.get(8).text);
     }
+
+    @Test public void dpkgsRunOnDatabaseLineReadsAsItsLastCount() {
+        assertEquals("(Reading database ... 11873 files and directories currently installed.)",
+            InstallLog.Reader.readable("(Reading database ... (Reading database ... 5%(Reading database ... 100%"
+                + "(Reading database ... 11873 files and directories currently installed.)"));
+    }
+
+    @Test public void aptsCountFollowsTheStepItIsOn() {
+        InstallLog.Reader reader = new InstallLog.Reader(null);
+        reader.feed("2 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Get:1 https://example/apt stable/main aarch64 a aarch64 1.0 [10 kB]\n"
+            + "Get:2 https://example/apt stable/main aarch64 b aarch64 1.0 [10 kB]\n");
+        assertEquals(InstallLog.Step.DOWNLOADING, reader.step());
+        assertEquals(2, reader.done());
+        reader.feed("Unpacking a (1.0) ...\n");
+        assertEquals(InstallLog.Step.UNPACKING, reader.step());
+        assertEquals(1, reader.done());
+        reader.feed("Setting up a (1.0) ...\n");
+        assertEquals(1, reader.done());
+        assertEquals(3, reader.total());
+    }
 }

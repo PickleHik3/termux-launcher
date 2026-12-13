@@ -503,6 +503,11 @@ public final class InstallRun {
             }
             readNew(log, offset);
             exit = process.exitValue();
+            // A stopped run's script is gone, but what it started (apt, dpkg) may still hold the
+            // package lock; Try again right after must find it free. A job that puts things back
+            // on Stop ends its own children.
+            int g = group;
+            if (stopRequested && !running.interrupts && g > 1) signal(-g, android.system.OsConstants.SIGKILL);
         } catch (IOException | RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Install could not run: " + e.getMessage());
             appendLine(log, "error: " + e.getMessage());

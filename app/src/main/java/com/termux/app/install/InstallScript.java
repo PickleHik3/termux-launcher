@@ -51,7 +51,10 @@ public final class InstallScript {
             + "    *) command pkg \"$@\" ;;\n"
             + "  esac\n"
             + "}\n"
-            + "if [ \"$TL_PM\" = apt ]; then dpkg --configure -a --force-confdef --force-confold >/dev/null 2>&1 || true; fi\n";
+            // Finish what a stopped run left half-done; a dpkg still letting go of its lock gets a
+            // few seconds.
+            + "if [ \"$TL_PM\" = apt ]; then tl_i=0; until dpkg --configure -a --force-confdef --force-confold >/dev/null 2>&1;"
+            + " do tl_i=$((tl_i + 1)); [ \"$tl_i\" -ge 10 ] && break; sleep 1; done; fi\n";
 
     /** The script file's text for {@code command}, recording its pid in {@code pidFile}. */
     @NonNull
