@@ -86,6 +86,46 @@ public final class InstalledPackageVersion {
         return null;
     }
 
+    /**
+     * Every package fully installed per dpkg's status text (its {@code Status:} ends in
+     * {@code installed}, so one removed with its config kept does not count) and per pacman's
+     * local database folder names ({@code name-version-release}). Pure.
+     */
+    @NonNull
+    public static java.util.Set<String> installedNames(@Nullable String dpkgStatus, @Nullable String[] pacmanDirs) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        if (dpkgStatus != null) {
+            String name = null;
+            for (String raw : dpkgStatus.split("\n", -1)) {
+                String line = raw.endsWith("\r") ? raw.substring(0, raw.length() - 1) : raw;
+                if (line.trim().isEmpty()) { name = null; continue; }
+                if (line.startsWith("Package:")) name = line.substring("Package:".length()).trim();
+                else if (name != null && line.startsWith("Status:")
+                    && line.trim().endsWith(" installed")) out.add(name);
+            }
+        }
+        if (pacmanDirs != null) {
+            for (String dir : pacmanDirs) {
+                int release = dir.lastIndexOf('-');
+                int version = release > 0 ? dir.lastIndexOf('-', release - 1) : -1;
+                if (version > 0) out.add(dir.substring(0, version));
+            }
+        }
+        return out;
+    }
+
+    /** {@link #installedNames(String, String[])} for this prefix. File work; never throws. */
+    @NonNull
+    public static java.util.Set<String> installedNames() {
+        String[] dirs = null;
+        try {
+            dirs = new File(PACMAN_LOCAL_PATH).list();
+        } catch (RuntimeException ignored) {
+            // No pacman database: an apt prefix.
+        }
+        return installedNames(read(new File(DPKG_STATUS_PATH)), dirs);
+    }
+
     /** The first line of a file, trimmed; null when it cannot be read. */
     @Nullable
     public static String firstLine(@NonNull File file) {

@@ -1,0 +1,273 @@
+package com.termux.app.install;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Reads an install's output as it arrives: a sign for every line, the step in words, how many
+ * packages are done of how many, and the one reason a failed run comes down to. Pure: text goes in,
+ * answers come out. apt, pacman, tlstore and proot-distro print what it reads; anything else is a
+ * plain line.
+ *
+ * <p>Not thread-safe: one {@link Reader} is fed by one thread and copied for the screen.
+ */
+public final class InstallLog {
+
+    private InstallLog() {}
+
+    /** What a line is about; the screen gives each its sign. */
+    public enum Sign { DOWNLOAD, UNPACK, SETUP, WARNING, ERROR, OTHER }
+
+    /** What the run is doing now. */
+    public enum Step { PREPARING, DOWNLOADING, UNPACKING, SETTING_UP, INSTALLING, REMOVING }
+
+    /** What a failed run comes down to, read from its last lines. */
+    public enum Failure { NO_NETWORK, NO_SPACE, LOCKED, NOT_FOUND, UNKNOWN }
+
+    /** One line as the screen shows it. */
+    public static final class Line {
+        @NonNull public final Sign sign;
+        @NonNull public final String text;
+
+        Line(@NonNull Sign sign, @NonNull String text) {
+            this.sign = sign;
+            this.text = text;
+        }
+    }
+
+    private static final Pattern APT_SUMMARY =
+        Pattern.compile("^(\\d+) upgraded, (\\d+) newly installed(?:, (\\d+) to remove)?");
+    /**
+     * A package download: {@code Get:N URL suite/component arch name arch version [size]}. The
+     * package lists ({@code Get:N URL suite InRelease [size]}) have fewer fields and do not match.
+     */
+    private static final Pattern APT_GET =
+        Pattern.compile("^Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(\\S+)\\s+\\S+\\s+\\S+\\s+\\[");
+    private static final Pattern APT_UNPACK = Pattern.compile("^Unpacking (\\S+)");
+    private static final Pattern APT_SETUP = Pattern.compile("^Setting up (\\S+)");
+    private static final Pattern APT_REMOVE = Pattern.compile("^Removing (\\S+)");
+    private static final Pattern PACMAN_STEP =
+        Pattern.compile("^\\((\\d+)/(\\d+)\\) (installing|upgrading|reinstalling|downgrading|removing) (\\S+)");
+    private static final Pattern PACMAN_DOWNLOAD = Pattern.compile("^\\s*(\\S+?)(?:-[0-9][^ ]*)? downloading\\.\\.\\.");
+    private static final Pattern WORD_DOWNLOAD = Pattern.compile("(?i)^(?:tlstore: )?(?:downloading|fetching)\\b");
+
+    /** Strips a {@code :arch} and the version tail apt and pacman put after a name. */
+    @NonNull
+    static String bareName(@NonNull String name) {
+        int colon = name.indexOf(':');
+        return colon > 0 ? name.substring(0, colon) : name;
+    }
+
+    /** What {@code line} is about. */
+    @NonNull
+    public static Sign signOf(@NonNull String line) {
+        String t = line.trim();
+        if (t.isEmpty()) return Sign.OTHER;
+        if (t.startsWith("E: ") || t.startsWith("error:") || t.startsWith("Error:") || t.startsWith("ERROR")
+            || t.startsWith("curl: (") || t.startsWith("fatal:") || t.startsWith("Failed to fetch")
+            || t.startsWith("dpkg: error") || t.contains("Sub-process ") && t.contains("returned an error")) {
+            return Sign.ERROR;
+        }
+        if (t.startsWith("W: ") || t.startsWith("warning:") || t.startsWith("Warning:")
+            || t.startsWith("dpkg: warning")) return Sign.WARNING;
+        if (APT_GET.matcher(t).find()) return Sign.DOWNLOAD;
+        if (PACMAN_DOWNLOAD.matcher(t).find() || WORD_DOWNLOAD.matcher(t).find()) return Sign.DOWNLOAD;
+        if (APT_UNPACK.matcher(t).find() || t.startsWith("Extracting")) return Sign.UNPACK;
+        if (APT_SETUP.matcher(t).find()) return Sign.SETUP;
+        Matcher p = PACMAN_STEP.matcher(t);
+        if (p.find()) return p.group(3).equals("removing") ? Sign.OTHER : Sign.SETUP;
+        return Sign.OTHER;
+    }
+
+    /** The output as it arrives, read line by line. */
+    public static final class Reader {
+        /** Lines kept for the screen; older ones fall off the top (the log file keeps them all). */
+        public static final int KEEP_LINES = 1500;
+
+        private final List<Line> lines = new ArrayList<>();
+        private final StringBuilder partial = new StringBuilder();
+        @Nullable private final String secret;
+        @NonNull private Step step = Step.PREPARING;
+        @Nullable private String subject;
+        /** Packages in the current batch (apt's summary, pacman's count); 0 while unknown. */
+        private int total;
+        private int downloaded;
+        private int unpacked;
+        private int done;
+        /** Packages finished across every batch of the run. */
+        private int doneAll;
+        private boolean pacmanBatch;
+
+        public Reader(@Nullable String secret) {
+            this.secret = secret == null || secret.isEmpty() ? null : secret;
+        }
+
+        /** Feeds output as it came; a line that has not ended yet waits for the rest. */
+        public void feed(@NonNull String chunk) {
+            for (int i = 0; i < chunk.length(); i++) {
+                char c = chunk.charAt(i);
+                if (c == '\n') {
+                    line(partial.toString());
+                    partial.setLength(0);
+                } else {
+                    partial.append(c);
+                }
+            }
+        }
+
+        /** The last line, even without its newline (a run that ended mid-line). */
+        public void finish() {
+            if (partial.length() > 0) {
+                line(partial.toString());
+                partial.setLength(0);
+            }
+        }
+
+        private void line(@NonNull String raw) {
+            // A carriage return redraws a line in place: what was written last is the line.
+            int cr = raw.lastIndexOf('\r');
+            String text = cr >= 0 && cr < raw.length() - 1 ? raw.substring(cr + 1) : raw.replace("\r", "");
+            text = stripEscapes(text).replaceAll("\\s+$", "");
+            if (secret != null) text = text.replace(secret, REDACTED);
+            if (text.trim().isEmpty()) return;
+            Sign sign = signOf(text);
+            track(text.trim());
+            lines.add(new Line(sign, text));
+            if (lines.size() > KEEP_LINES) lines.subList(0, lines.size() - KEEP_LINES).clear();
+        }
+
+        private void track(@NonNull String t) {
+            Matcher m = APT_SUMMARY.matcher(t);
+            if (m.find()) {
+                total = Integer.parseInt(m.group(1)) + Integer.parseInt(m.group(2));
+                downloaded = unpacked = done = 0;
+                pacmanBatch = false;
+                return;
+            }
+            m = PACMAN_STEP.matcher(t);
+            if (m.find()) {
+                int i = Integer.parseInt(m.group(1));
+                int n = Integer.parseInt(m.group(2));
+                if (!pacmanBatch || n != total) {
+                    pacmanBatch = true;
+                    total = n;
+                    done = 0;
+                }
+                String verb = m.group(3);
+                step = verb.equals("removing") ? Step.REMOVING : Step.INSTALLING;
+                subject = m.group(4);
+                if (i > done) {
+                    doneAll += i - done;
+                    done = i;
+                }
+                downloaded = unpacked = total;
+                return;
+            }
+            m = APT_GET.matcher(t);
+            if (m.find()) {
+                downloaded++;
+                step = Step.DOWNLOADING;
+                subject = bareName(m.group(1));
+                return;
+            }
+            m = PACMAN_DOWNLOAD.matcher(t);
+            if (m.find()) {
+                downloaded++;
+                step = Step.DOWNLOADING;
+                subject = m.group(1);
+                return;
+            }
+            m = APT_UNPACK.matcher(t);
+            if (m.find()) {
+                unpacked++;
+                step = Step.UNPACKING;
+                subject = bareName(m.group(1));
+                return;
+            }
+            m = APT_SETUP.matcher(t);
+            if (m.find()) {
+                done++;
+                doneAll++;
+                step = Step.SETTING_UP;
+                subject = bareName(m.group(1));
+                return;
+            }
+            m = APT_REMOVE.matcher(t);
+            if (m.find()) {
+                step = Step.REMOVING;
+                subject = bareName(m.group(1));
+                return;
+            }
+            if (WORD_DOWNLOAD.matcher(t).find()) {
+                step = Step.DOWNLOADING;
+                subject = null;
+            }
+        }
+
+        @NonNull public List<Line> lines() { return new ArrayList<>(lines); }
+        public int lineCount() { return lines.size(); }
+        @NonNull public Step step() { return step; }
+        /** The package the step is about, or null. */
+        @Nullable public String subject() { return subject; }
+        /** Packages done in the current batch. */
+        public int done() { return Math.min(done, total); }
+        /** Packages in the current batch, or 0 while unknown. */
+        public int total() { return total; }
+        /** Packages finished across the run. */
+        public int doneAll() { return doneAll; }
+
+        /**
+         * How far the current batch is, 0..100, or -1 while no count is known: downloads are the
+         * first 40, unpacking the next 30, setting up the last 30 (pacman reports one count).
+         */
+        public int percent() {
+            if (total <= 0) return -1;
+            if (pacmanBatch) return Math.min(100, done * 100 / total);
+            float f = 0.4f * Math.min(downloaded, total) / total
+                + 0.3f * Math.min(unpacked, total) / total
+                + 0.3f * Math.min(done, total) / total;
+            return Math.min(100, Math.round(f * 100));
+        }
+
+        /** What the run comes down to when it failed, from what it printed. */
+        @NonNull
+        public Failure failure() {
+            return InstallLog.failure(lines);
+        }
+    }
+
+    /** What stands in for the password where it would show. */
+    public static final String REDACTED = "••••";
+
+    /** Terminal colour and cursor sequences, which a log line has no use for. */
+    @NonNull
+    static String stripEscapes(@NonNull String text) {
+        if (text.indexOf('\u001b') < 0) return text;
+        return text.replaceAll("\u001b\\[[0-9;?]*[ -/]*[@-~]", "").replaceAll("\u001b[@-Z\\\\-_]", "");
+    }
+
+    /** The reason in the last lines, the latest one that matches; {@link Failure#UNKNOWN} when none does. */
+    @NonNull
+    static Failure failure(@NonNull List<Line> lines) {
+        for (int i = lines.size() - 1, seen = 0; i >= 0 && seen < 60; i--, seen++) {
+            String t = lines.get(i).text.toLowerCase(Locale.ROOT);
+            if (t.contains("no space left on device") || t.contains("not enough free space")
+                || t.contains("you don't have enough free space")) return Failure.NO_SPACE;
+            if (t.contains("could not resolve host") || t.contains("temporary failure resolving")
+                || t.contains("could not resolve") || t.contains("network is unreachable")
+                || t.contains("failed to retrieve some files") || t.contains("connection timed out")
+                || t.contains("failed to fetch")) return Failure.NO_NETWORK;
+            if (t.contains("could not get lock") || t.contains("unable to lock") || t.contains("db.lck")
+                || t.contains("unable to acquire the dpkg frontend lock")) return Failure.LOCKED;
+            if (t.contains("unable to locate package") || t.contains("target not found")
+                || t.contains("has no installation candidate")) return Failure.NOT_FOUND;
+        }
+        return Failure.UNKNOWN;
+    }
+}

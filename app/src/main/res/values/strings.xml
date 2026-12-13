@@ -489,6 +489,13 @@
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>
+    <!-- The install screen's titles: what is being installed. -->
+    <string name="install_title_linux_apps">Linux apps</string>
+    <string name="install_title_missing">Missing pieces</string>
+    <string name="install_title_desktop">%1$s</string>
+    <string name="install_title_desktop_remove">Removing %1$s</string>
+    <string name="install_title_graphics_test">Graphics test</string>
+    <string name="install_title_graphics">Graphics</string>
     <string name="settings_gui_apps_addon_title">Graphics add-on</string>
     <string name="settings_gui_apps_addon_install">Install it so Linux apps draw with the graphics chip. Copy the command and run it in a terminal.</string>
     <string name="settings_gui_apps_addon_update">Update it to match your graphics packages. Copy the command and run it in a terminal.</string>
