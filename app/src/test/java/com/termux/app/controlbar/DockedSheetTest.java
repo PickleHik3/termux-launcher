@@ -11,11 +11,6 @@ import org.junit.Test;
 
 public class DockedSheetTest {
 
-    /**
-     * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
-     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
-     * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
-     */
     @Test
     public void aRailMeetsOnlyTheKeyboardEndItIsFlushWith() {
         // A 2400 px keyboard from x 0; a 200 px rail flush right meets the right end only.
@@ -28,6 +23,11 @@ public class DockedSheetTest {
         assertFalse(DockedSheet.railMeetsKeyboardEnd(false, 146, 200, 0, 2400));
     }
 
+    /**
+     * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
+     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
+     * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
+     */
     @Test
     public void theBarSquaresTheKeyboardsTopWhereItStandsOnIt() {
         assertTrue("the row", DockedSheet.barSquaresKeyboardTop(true, false, false, true, false));
