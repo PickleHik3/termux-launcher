@@ -17,6 +17,18 @@ public class DockedSheetTest {
      * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
      */
     @Test
+    public void aRailMeetsOnlyTheKeyboardEndItIsFlushWith() {
+        // A 2400 px keyboard from x 0; a 200 px rail flush right meets the right end only.
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(false, 2200, 200, 0, 2400));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 2200, 200, 0, 2400));
+        // Flush left, a pixel off by rounding: still meets.
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(true, 1, 200, 0, 2400));
+        // Stood in by a camera cutout (146 px) on the left: meets neither end.
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 146, 200, 0, 2400));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(false, 146, 200, 0, 2400));
+    }
+
+    @Test
     public void theBarSquaresTheKeyboardsTopWhereItStandsOnIt() {
         assertTrue("the row", DockedSheet.barSquaresKeyboardTop(true, false, false, true, false));
         assertTrue("a rail at this end", DockedSheet.barSquaresKeyboardTop(true, true, false, true, true));

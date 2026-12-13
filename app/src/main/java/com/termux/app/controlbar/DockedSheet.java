@@ -68,6 +68,17 @@ public final class DockedSheet {
     }
 
     /**
+     * Whether a rail's outer edge meets the keyboard's {@code left} (else right) end, in window
+     * px: within a pixel, so rounding never splits a flush rail from its keyboard. A rail stood
+     * in by a camera cutout or side navigation meets neither end.
+     */
+    public static boolean railMeetsKeyboardEnd(boolean left, int railLeft, int railWidth,
+                                               int keysLeft, int keysWidth) {
+        return left ? Math.abs(railLeft - keysLeft) <= 1
+            : Math.abs(railLeft + railWidth - keysLeft - keysWidth) <= 1;
+    }
+
+    /**
      * Whose Opacity and Blur the keyboard wears: the control bar's while it is part of the sheet,
      * so both halves are one material; its own Keyboard look otherwise.
      */

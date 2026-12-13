@@ -9435,7 +9435,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The outline as drawn: square at its top while the Docked Dock stands on it.
             com.termux.app.chrome.LiveChromeShape.Clip clip =
                 com.termux.app.chrome.KeyboardSheetLook.outline(mKeyboardBaseClip, false,
-                    dockSquaresKeyboardTop(true), dockSquaresKeyboardTop(false));
+                    dockSquaresKeyboardTop(surfaceHost, true),
+                    dockSquaresKeyboardTop(surfaceHost, false));
             frostKeyboardOverDisplay(surfaceHost, capsule ? cornerRadiusPx : clip == null ? 0f
                 : com.termux.app.chrome.DisplayKeyboardBlurPolicy.cornerPx(clip.topLeft,
                     clip.topRight, clip.bottomRight, clip.bottomLeft));
@@ -9675,8 +9676,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.chrome.LiveChromeShape.Clip keyboardOutlineClip(@NonNull View surfaceHost) {
         return fullScreenKeyboardClip(surfaceHost, com.termux.app.chrome.KeyboardSheetLook.outline(
-            mKeyboardBaseClip, mKeyboardSheet.engaged(), dockSquaresKeyboardTop(true),
-            dockSquaresKeyboardTop(false)));
+            mKeyboardBaseClip, mKeyboardSheet.engaged(), dockSquaresKeyboardTop(surfaceHost, true),
+            dockSquaresKeyboardTop(surfaceHost, false)));
     }
 
     /**
@@ -9685,19 +9686,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * laid out. The Dock is square there, so the keyboard's corner is too. The shape model does
      * not hold the Dock, so it cannot say this itself.
      */
-    private boolean dockSquaresKeyboardTop(boolean left) {
+    private boolean dockSquaresKeyboardTop(@NonNull View keys, boolean left) {
         if (mControlBar == null) return false;
         View bar = mControlBar.view();
         boolean rail = mControlBar.form().isRail();
         boolean meets = false;
-        View keys = rail && bar != null ? findViewById(R.id.inapp_keyboard_view_host) : null;
-        if (keys != null && keys.getWidth() > 0 && bar.getWidth() > 0) {
+        if (rail && bar != null && keys.getWidth() > 0 && bar.getWidth() > 0) {
             bar.getLocationInWindow(mRailEndProbe);
             int barLeft = mRailEndProbe[0];
             keys.getLocationInWindow(mRailEndProbe);
-            int keysLeft = mRailEndProbe[0];
-            meets = left ? Math.abs(barLeft - keysLeft) <= 1
-                : Math.abs(barLeft + bar.getWidth() - keysLeft - keys.getWidth()) <= 1;
+            meets = com.termux.app.controlbar.DockedSheet.railMeetsKeyboardEnd(left, barLeft,
+                bar.getWidth(), mRailEndProbe[0], keys.getWidth());
         }
         return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(isDockedForm(), rail,
             isKeyboardFloating(), bar != null && bar.getVisibility() == View.VISIBLE, meets);
