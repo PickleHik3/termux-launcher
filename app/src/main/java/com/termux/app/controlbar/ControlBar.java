@@ -471,12 +471,6 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Trmx's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
-        /**
-         * The bar's glass became, or stopped being, the sheet behind the launcher's keyboard
-         * ({@link ControlBar#sheetBehindKeyboard}): the keyboard dresses its host again.
-         */
-        default void sheetBehindKeyboardChanged() {}
-
         /** Trmx's corner radius, in px. */
         float cornerRadiusPx();
 
@@ -1927,6 +1921,17 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mShownChanged = shownChanged;
     }
 
+    /** Told when the bar's glass becomes, or stops being, the sheet behind the keyboard. */
+    @Nullable private Runnable mSheetBehindChanged;
+
+    /**
+     * What hears the bar's glass become, or stop being, the sheet behind the launcher's keyboard
+     * ({@link #sheetBehindKeyboard}): the keyboard, which dresses its host again.
+     */
+    public void setOnSheetBehindKeyboardChanged(@Nullable Runnable sheetBehindChanged) {
+        mSheetBehindChanged = sheetBehindChanged;
+    }
+
     /** {@link #sheetBehindKeyboard}, set on a change only. */
     public void setSheetBehindKeyboard(boolean behind) {
         if (mSheetBehind == behind) return;
@@ -1938,7 +1943,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } else {
             restyle(false);
         }
-        mHost.sheetBehindKeyboardChanged();
+        if (mSheetBehindChanged != null) mSheetBehindChanged.run();
     }
 
     /** The edge the bar stands flush against now ({@link #setFlush}); its glass is rimmed elsewhere. */
