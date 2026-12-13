@@ -51,8 +51,9 @@ public final class InstallScript {
             + "    *) command pkg \"$@\" ;;\n"
             + "  esac\n"
             + "}\n"
-            // Finish what a stopped run left half-done. Only a held lock (dpkg's exit 2) is waited
-            // on, a few seconds; a package that will not configure is apt's to report.
+            // Finish what a stopped run left half-done. dpkg's exit 2 (a fatal error: a lock still
+            // held is the one that passes) is retried for a few seconds; a package that will not
+            // configure (exit 1) is apt's to report.
             + "if [ \"$TL_PM\" = apt ]; then tl_i=0; while :; do dpkg --configure -a --force-confdef --force-confold >/dev/null 2>&1;"
             + " [ $? -eq 2 ] && [ \"$tl_i\" -lt 9 ] || break; tl_i=$((tl_i + 1)); sleep 1; done; fi\n";
 

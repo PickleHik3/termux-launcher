@@ -181,4 +181,26 @@ public class InstallLogTest {
         assertEquals(1, reader.done());
         assertEquals(3, reader.total());
     }
+
+    @Test public void theCountHoldsOnTheLastUnpack() {
+        InstallLog.Reader reader = new InstallLog.Reader(null);
+        reader.feed("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1.0) ...\n");
+        assertEquals(1, reader.done());
+        reader.feed("Unpacking b (1.0) ...\n");
+        assertEquals("the unpack that brings all in reads 2 / 2", 2, reader.done());
+    }
+
+    @Test public void setUpsBetweenUnpacksNeverPullTheCountBack() {
+        InstallLog.Reader reader = new InstallLog.Reader(null);
+        reader.feed("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1.0) ...\nUnpacking b (1.0) ...\n");
+        assertEquals(2, reader.done());
+        reader.feed("Setting up a (1.0) ...\n");
+        assertEquals(2, reader.done());
+        reader.feed("Unpacking c (1.0) ...\n");
+        assertEquals(3, reader.done());
+        reader.feed("Setting up b (1.0) ...\n");
+        assertEquals("all unpacked: the set-ups count from here", 2, reader.done());
+    }
 }

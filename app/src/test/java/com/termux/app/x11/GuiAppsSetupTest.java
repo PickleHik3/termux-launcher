@@ -95,7 +95,7 @@ public class GuiAppsSetupTest {
     }
 
     @Test public void anAptContainerFinishesAHalfDoneDpkgBeforeItsUpdate() {
-        String repair = "dpkg --configure -a --force-confdef --force-confold || true\n";
+        String repair = "DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold || true\n";
         for (Distro distro : new Distro[] {Distro.DEBIAN, Distro.UBUNTU}) {
             String inside = GuiAppsSetup.insideScript(distro, NONE, true);
             assertTrue(distro.name(), inside.contains(repair + "apt-get update\n"));

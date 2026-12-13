@@ -704,7 +704,8 @@ public final class GuiAppsSetup {
         // A run stopped while the container's dpkg worked leaves it half-done, and apt refuses
         // every later run until it is finished: Try again finishes it first.
         if (distro.packageManager == PackageManager.APT) {
-            out.append("dpkg --configure -a --force-confdef --force-confold || true\n");
+            // No question may wait on a closed stdin: the frontend is set here, as for the install.
+            out.append("DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold || true\n");
         }
         out.append(distro.packageManager.refresh()).append('\n');
         List<String> packages = new ArrayList<>();
