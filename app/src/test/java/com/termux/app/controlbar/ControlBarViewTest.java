@@ -1047,7 +1047,7 @@ public class ControlBarViewTest {
                 : androidx.core.view.accessibility.AccessibilityNodeInfoCompat.wrap(view.createAccessibilityNodeInfo()).getActionList()) {
             if (overview.contentEquals(String.valueOf(action.getLabel()))) named++;
         }
-        assertTrue("one Overview action at most: " + named, named <= 1);
+        assertEquals("one Overview action, the long press: " + named, 1, named);
     }
 
     /** Grill 12-02: the steps through the places, on the badge. */
