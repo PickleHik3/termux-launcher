@@ -36,7 +36,6 @@ import java.util.List;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class SwitcherWindowsTest {
 
-    private final List<String> focused = new ArrayList<>();
     private final List<String> stepped = new ArrayList<>();
     private final TilingStack stack = TilingStack.empty(0);
     private long a, b, c, d;
@@ -65,11 +64,6 @@ public class SwitcherWindowsTest {
         switcher = new Switcher(activity, new Switcher.Host() {
             @NonNull @Override public TilingStack stack() { return stack; }
             @Override public boolean goTo(@NonNull Place place) { return true; }
-            @Override public boolean focusPane(long paneId) {
-                focused.add("focus " + paneId);
-                stack.focusPane(paneId);
-                return true;
-            }
             @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
                 stepped.add("step " + dir);
                 // The stack's own order stands in for the desktop's shape here.
@@ -81,19 +75,7 @@ public class SwitcherWindowsTest {
                     default: return false;
                 }
             }
-            @Override public int accent() { return 0xFF00FF00; }
-            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
-    }
-
-    @Test
-    public void aPickOnTheWaitingRowOpensANewWorkspaceAndOnAnyOtherRowGoes() {
-        List<com.termux.app.overview.StackOverviewModel.Row> rows = com.termux.app.overview.StackOverviewModel.of(TilingStack.firstStart(2, "/home"), id -> null).rows();
-        com.termux.app.overview.StackOverviewModel.Row waiting = rows.get(rows.size() - 1);
-        com.termux.app.overview.StackOverviewModel.Row other = rows.get(rows.size() - 2);
-        assertEquals(Switcher.Pick.NEW_WORKSPACE, Switcher.pickOf(waiting, -1));
-        assertEquals(Switcher.Pick.NEW_WORKSPACE, Switcher.pickOf(waiting, 0));
-        assertEquals(Switcher.Pick.GO, Switcher.pickOf(other, -1));
     }
 
     @Test public void aFlickMovesTheFocusOnePaneByTheHostsRule() {
@@ -101,7 +83,6 @@ public class SwitcherWindowsTest {
         switcher.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);
         assertEquals(Collections.singletonList("step LEFT"), stepped);
         assertEquals(c, stack.focusedPaneId());
-        assertEquals("the host moved it, not the Switcher", Collections.emptyList(), focused);
     }
 
     @Test public void aFlickPastTheLastWorkspaceOpensNoWorkspace() {
@@ -131,13 +112,10 @@ public class SwitcherWindowsTest {
                 settled.add(page);
                 return home.goTo(Place.home(page));
             }
-            @Override public boolean focusPane(long paneId) { return true; }
             @Override public boolean stepFocus(@NonNull JoystickSteps.Dir dir) {
                 // The desktop's step off Workspace 1 lands on the page Home was left on.
                 return dir == JoystickSteps.Dir.LEFT && home.goTo(Place.home(0));
             }
-            @Override public int accent() { return 0xFF00FF00; }
-            @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
         });
 
         beside.flick(bar, false, JoystickSteps.Dir.LEFT, 10f, 10f);

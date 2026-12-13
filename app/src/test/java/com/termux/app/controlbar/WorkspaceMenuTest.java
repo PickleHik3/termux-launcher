@@ -53,11 +53,23 @@ public class WorkspaceMenuTest {
         com.termux.app.tiling.Windows.State saved = com.termux.app.tiling.Windows.sync(
             com.termux.app.tiling.Windows.tilesOf(stack.workspace(1)), null, com.termux.app.tiling.Windows.NONE, room);
         stack.setLayoutState(1, com.termux.app.tiling.Windows.encode(saved));
-        int before = Switcher.windowsOf(stack.workspace(1)).size();
+        int before = windowsOf(stack.workspace(1)).size();
         stack.openIn(Place.workspace(1), PaneSpec.shell("/c"), false);
         stack.setAutoTile(1, true);
-        assertEquals(before, Switcher.windowsOf(stack.workspace(1)).size());
+        assertEquals(before, windowsOf(stack.workspace(1)).size());
         stack.setAutoTile(1, false);
-        assertEquals(before + 1, Switcher.windowsOf(stack.workspace(1)).size());
+        assertEquals(before + 1, windowsOf(stack.workspace(1)).size());
+    }
+
+    /** {@code workspace}'s windows as its saved layout keeps them, in a phone's room one window wide. */
+    private static java.util.List<com.termux.app.tiling.Windows.Shape> windowsOf(
+            @androidx.annotation.NonNull com.termux.app.tiling.TilingWorkspace workspace) {
+        com.termux.app.tiling.Windows.Metrics room = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 0f, 1f, 0f, 0f);
+        com.termux.app.tiling.Windows.State saved = com.termux.app.tiling.Windows.decode(workspace.layoutState());
+        if (saved == null) return java.util.Collections.emptyList();
+        com.termux.app.tiling.Windows.State state = com.termux.app.tiling.Windows.sync(
+            com.termux.app.tiling.Windows.tilesOf(workspace), saved, com.termux.app.tiling.Windows.NONE, room,
+            workspace.autoTile());
+        return com.termux.app.tiling.Windows.shapes(state, room);
     }
 }

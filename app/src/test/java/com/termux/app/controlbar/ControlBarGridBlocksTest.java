@@ -154,7 +154,7 @@ public class ControlBarGridBlocksTest {
 
     @Test public void thePlaceChipMovedToTheRightEndStandsThereAndSpeaks() {
         // Home's chip opens the Workspace list: a node and a tap while the list is on.
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         List<DockRow> rows = new ArrayList<>();
         rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.CPU, 0, 3),
             blk(DockBlock.MARKS, 3, 5), blk(DockBlock.PLACE, 8, 2)));

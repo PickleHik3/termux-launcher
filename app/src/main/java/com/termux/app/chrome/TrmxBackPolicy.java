@@ -38,8 +38,6 @@ public final class TrmxBackPolicy {
         DOCK_EDITOR,
         /** Edit mode: its picker, then its card, then edit mode itself. */
         EDIT_MODE,
-        /** The Workspace list. */
-        LIST,
         /** The bar's quick reply card. */
         QUICK_REPLY,
         /**

@@ -57,7 +57,7 @@ public class ControlBarDeckTest {
         for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
         view.setPinnedApps(apps);
         DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        view.setListEnabled(true);
+        view.setOverviewTapEnabled(true);
         view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, WIDTH, HEIGHT);

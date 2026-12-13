@@ -845,17 +845,13 @@ _Avoid_: pill (the dictation pill), tabs, toggle
 
 **Switcher** (decided 2026-11-29, reworked the same day as a thumb switcher):
 Worked from the **control bar**'s four-arrow (navigation-mode) button. A tap still toggles navigation
-mode; a quick flick moves the focus one pane its way (on Home, sideways turns its pages) with a tick and a
-hint that fades; a hold opens **Overview**, as a hold anywhere on the bar does. A tap on the place
-badge opens the navigator's map (#495): the places run up and down as pills (Home, each **Workspace**, New), each with its glyph and
-name, the picked one larger with an accent outline; Home's row holds its pages left and right, the
-**AI page** (the Assistant) always left of Home 1 and never a place of its own; the picked
-Workspace's row holds its panes, the showing one in the
-accent. Every pill stands on the physical surface. A tap on a pill or a stop goes, Back cancels; a mark
-dragged up carries its pane to a place on the same map. It replaced the Workspace list. Spec:
-`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`. Code: `controlbar/Switcher*`
-(`SwitcherMap` lays the map out).
-_Workspace navigation (2026-12-09): the joystick is gone, and its hold opens **Overview**. Planned, not built: the map retires and Overview opens in the command palette's frame (`project-docs/active/workspace-navigation-2026-12-09.md`)._
+mode; a quick flick moves the focus one pane its way (on Home, sideways turns its pages, the
+**AI page** left of Home 1) with a tick and a hint that fades; a hold opens **Overview**, as a hold
+anywhere on the bar does. A tap on the place badge opens **Overview** too, to stay. Spec:
+`project-docs/active/terl-switcher-auto-trackpad-2026-11-29.md`; code: `controlbar/Switcher`.
+_Workspace navigation (2026-12-09): the joystick and the navigator's map (#495) are gone; a pane
+moves to another Workspace by a drag in Overview. Planned, not built: Overview opens in the command
+palette's frame (`project-docs/active/workspace-navigation-2026-12-09.md`)._
 _Avoid_: Workspace list (the retired sheet), page switcher (the extra-keys key), recents, Overview (the held-bar screen)
 
 **Tab group**:

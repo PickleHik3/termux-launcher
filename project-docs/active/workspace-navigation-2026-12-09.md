@@ -77,4 +77,9 @@ The joystick and the navigator map (`SwitcherMap`, the joystick half of `Switche
 3. The tap on the front number, the row menu with Close, drag to reorder.
 4. Remove the map and the old sheet; a Workspace closes with its last pane. The joystick is
    already gone: a hold on the four-arrow button is the bar's hold and opens today's Overview,
-   so slice 2 has one door to replace.
+   so slice 2 has one door to replace. **The map is gone (2026-12-13,
+   `feat/switcher-map-removal`):** a tap on the place badge, its More and the bar's accessibility
+   action open today's Overview to stay; a mark carried up off the Dock holds its slot (Overview's
+   drag moves a pane to another Workspace); `SwitcherMap`, `SwitcherView`, `SwitcherGesture`, the
+   New pill and the Switcher's Back layer went with it. The old sheet stays until slice 2 replaces
+   it.

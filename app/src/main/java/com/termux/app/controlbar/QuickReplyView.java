@@ -243,7 +243,7 @@ final class QuickReplyView extends FrameLayout {
             mGlass = true;
             Drawable glass = mStyle.glass(mRadius, mCard);
             if (glass != null) mCard.setBackground(glass);
-            else mCard.setBackgroundColor(SwitcherView.scrim(mStyle.ink()));
+            else mCard.setBackgroundColor(scrim(mStyle.ink()));
         }
     }
 
@@ -415,5 +415,14 @@ final class QuickReplyView extends FrameLayout {
 
     private static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | (alpha << 24);
+    }
+
+    /** A face behind the ink when there is no glass: the ink's opposite, mostly opaque. */
+    static int scrim(int ink) {
+        int r = (ink >> 16) & 0xFF;
+        int g = (ink >> 8) & 0xFF;
+        int b = ink & 0xFF;
+        boolean light = (r * 299 + g * 587 + b * 114) / 1000 > 128;
+        return light ? 0xD9202020 : 0xD9F4F4F4;
     }
 }
