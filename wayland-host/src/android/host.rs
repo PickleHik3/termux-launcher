@@ -100,6 +100,7 @@ use crate::geometry::{
     clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
+use crate::in_flight::InFlight;
 use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
@@ -313,18 +314,30 @@ impl Shell {
         matches!(self, Shell::X11(_))
     }
 
-    /// Its committed state answers the size of the latest configure, so a frame bigger than the
-    /// view is the client's own minimum, not a frame of an older, larger configure. X windows
-    /// are resized by the X server at once.
-    fn caught_up(&self) -> bool {
+    /// The shown frame answers the size of the latest configure, so a frame bigger than the view
+    /// is the client's own minimum, not a frame of an older, larger configure. `answered` is the
+    /// configure size that frame committed when it came through `InFlight` (later commits answered
+    /// later configures); None reads the latest commit's. X windows are resized by the X server
+    /// at once.
+    fn caught_up_with(&self, answered: Option<Option<smithay::utils::Size<i32, smithay::utils::Logical>>>) -> bool {
         match self {
             Shell::Xdg(t) => with_states(t.wl_surface(), |states| {
                 let Some(data) = states.data_map.get::<XdgToplevelSurfaceData>() else { return true };
                 let Ok(a) = data.lock() else { return true };
                 let asked = a.server_pending.as_ref().unwrap_or_else(|| a.current_server_state()).size;
-                asked == a.current.size
+                asked == answered.unwrap_or(a.current.size)
             }),
             Shell::X11(_) | Shell::Layer(..) => true,
+        }
+    }
+
+    /// The configure size the latest commit answered, for a frame that waits for its fence.
+    fn answered(&self) -> Option<smithay::utils::Size<i32, smithay::utils::Logical>> {
+        match self {
+            Shell::Xdg(t) => with_states(t.wl_surface(), |states| {
+                states.data_map.get::<XdgToplevelSurfaceData>().and_then(|d| d.lock().ok().and_then(|a| a.current.size))
+            }),
+            Shell::X11(_) | Shell::Layer(..) => None,
         }
     }
 
@@ -528,6 +541,13 @@ pub struct Toplevel {
     /// The kind of the last buffer copied, so a change is logged once.
     last_kind: Option<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
+    /// Fenced commits still being drawn, each with the state that takes effect with it.
+    in_flight: InFlight<WlBuffer, std::os::fd::OwnedFd, Deferred>,
+    /// The same for the window's other surfaces (popups, subsurfaces), per surface.
+    part_flight: Vec<(WlSurface, InFlight<WlBuffer, std::os::fd::OwnedFd, DrawState>)>,
+    /// The configure size the shown frame answered, when it came through `in_flight`: the
+    /// commits after it answered later configures (`Shell::caught_up_with`).
+    shown_answered: Option<Option<smithay::utils::Size<i32, smithay::utils::Logical>>>,
     /// The root buffer's logical size and density, for composing a view of many surfaces.
     root_draw: DrawState,
     /// Every other surface of the view that holds a buffer. Empty means the single-copy path.
@@ -581,8 +601,34 @@ impl Toplevel {
     }
 
     fn holds(&self, buffer: &WlBuffer) -> bool {
-        self.paced.current() == Some(buffer) || self.parts.iter().any(|p| p.buffer == *buffer)
+        self.paced.current() == Some(buffer)
+            || self.parts.iter().any(|p| p.buffer == *buffer)
+            || self.in_flight.holds(buffer)
+            || self.part_flight.iter().any(|(_, q)| q.holds(buffer))
     }
+
+    /// `Shell::caught_up` for the frame shown.
+    fn caught_up(&self) -> bool {
+        self.shell.caught_up_with(self.shown_answered)
+    }
+
+    /// Every commit still waiting for its fence goes back unshown.
+    fn drain_waiting(&mut self, unshown: &mut Vec<WlBuffer>) {
+        self.in_flight.drain(unshown);
+        for (_, mut q) in self.part_flight.drain(..) {
+            q.drain(unshown);
+        }
+    }
+}
+
+/// What a fenced commit applies to its window once its fence has signalled, with its buffer:
+/// double-buffered state, so the frame shown always matches its own size and geometry.
+struct Deferred {
+    geometry: Option<Rect>,
+    answered: Option<smithay::utils::Size<i32, smithay::utils::Logical>>,
+    scale: i32,
+    viewport: (Option<RectF>, Option<(i32, i32)>),
+    draw: DrawState,
 }
 
 /// What places a surface's buffer in its view: its logical size and how buffer pixels map to it.
@@ -711,6 +757,8 @@ pub struct State {
     pub clip: super::clipboard::ClipState,
     /// The apps' text fields (`zwp_text_input_v3`).
     pub text_inputs: super::text_input::TextInputs,
+    /// Release objects (`zwp_linux_buffer_release_v1`) waiting for their buffer to be let go.
+    buffer_releases: super::acquire_fence::Releases,
     /// `xdg_activation_v1`: the tokens clients made.
     pub activation_state: XdgActivationState,
     /// `zwp_idle_inhibit_v1`, held only to keep its global alive.
@@ -817,6 +865,7 @@ fn setup(
     // Only Xwayland's client sees this global.
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
     super::text_input::create_global(&dh);
+    super::acquire_fence::create_global(&dh);
     let activation_state = XdgActivationState::new::<State>(&dh);
     let idle_inhibit_state = IdleInhibitManagerState::new::<State>(&dh);
     // Clock 1 is CLOCK_MONOTONIC, the one `now_ms` and the post times read.
@@ -955,6 +1004,7 @@ fn setup(
         xwayland: None,
         clip: super::clipboard::ClipState::new(clip_tx),
         text_inputs: Default::default(),
+        buffer_releases: Default::default(),
         activation_state,
         idle_inhibit_state,
         inhibitors: Default::default(),
@@ -1045,11 +1095,13 @@ impl State {
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
         for mut t in self.toplevels.drain(..) {
+            t.drain_waiting(&mut releases);
             t.paced.take_all(&mut releases, &mut frames);
             releases.extend(t.parts.drain(..).map(|p| p.buffer));
         }
         releases.append(&mut self.loose_releases);
         for b in releases {
+            self.buffer_releases.let_go(&b);
             if b.is_alive() {
                 b.release();
             }
@@ -1571,7 +1623,9 @@ impl State {
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
             let (due, hidden) = t.paced.waits(t.is_shown(), t.announced);
-            frame_due |= due;
+            // A commit still being drawn is looked at again each frame, shown or not: a window's
+            // first buffer may be one, and it is announced only once that takes effect.
+            frame_due |= due || !t.in_flight.is_empty() || !t.part_flight.is_empty();
             hidden_waits |= hidden;
         }
         (frame_due, hidden_waits)
@@ -1728,10 +1782,12 @@ impl State {
             // A window not yet announced has no view to wait for: its frame callbacks are answered
             // on every tick, so a client that waits for one before its first buffer draws it.
             let answer = keepalive || !self.toplevels[i].announced;
+            self.apply_finished(i);
+            self.apply_finished_parts(i);
             if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
-                // on the next read, never as a missed one.
-                let hash = self.settle_hash(i, &buffer);
+                // on the next read, never as a missed one. A commit whose fence fired is final.
+                let hash = if self.toplevels[i].paced.copied_final() { None } else { self.settle_hash(i, &buffer) };
                 // A dmabuf still holding what it last posted has not been written yet: it is not
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
@@ -1757,6 +1813,7 @@ impl State {
         for b in releases.drain(..) {
             // A buffer another toplevel still shows is released when that one lets it go.
             if b.is_alive() && !self.toplevels.iter().any(|t| t.holds(&b)) {
+                self.buffer_releases.let_go(&b);
                 b.release();
             }
         }
@@ -1781,6 +1838,60 @@ impl State {
             Some(now + self.frame_period)
         } else {
             self.next_deadline()
+        }
+    }
+
+    /// The newest of toplevel `i`'s fenced commits whose fence has signalled takes effect, with
+    /// its own state; older ones go back to the client unshown.
+    fn apply_finished(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        if t.in_flight.is_empty() {
+            return;
+        }
+        let mut unshown = Vec::new();
+        let ready = t.in_flight.take_ready(super::acquire_fence::signalled, &mut unshown);
+        for b in unshown {
+            t.paced.release_later(b);
+        }
+        let Some(ready) = ready else { return };
+        t.geometry = ready.state.geometry;
+        t.shown_answered = Some(ready.state.answered);
+        t.buffer_scale = ready.state.scale;
+        t.viewport_src = ready.state.viewport.0;
+        t.viewport_dst = ready.state.viewport.1;
+        t.root_draw = ready.state.draw;
+        t.paced.commit_final_at(ready.buffer, ready.committed);
+        if !t.announced {
+            self.announce_or_wait(i);
+        }
+    }
+
+    /// `apply_finished` for toplevel `i`'s other surfaces: each one's newest finished commit
+    /// takes its place in the view.
+    fn apply_finished_parts(&mut self, i: usize) {
+        let mut k = 0;
+        while k < self.toplevels[i].part_flight.len() {
+            let t = &mut self.toplevels[i];
+            let mut unshown = Vec::new();
+            let ready = t.part_flight[k].1.take_ready(super::acquire_fence::signalled, &mut unshown);
+            for b in unshown {
+                t.paced.release_later(b);
+            }
+            let surface = t.part_flight[k].0.clone();
+            if t.part_flight[k].1.is_empty() {
+                t.part_flight.swap_remove(k);
+            } else {
+                k += 1;
+            }
+            // A popup dismissed while its frame was drawn is in no view any more.
+            if let Some(ready) = ready {
+                if self.owner_of(&surface) != Some(i) {
+                    self.toplevels[i].paced.release_later(ready.buffer);
+                    continue;
+                }
+                self.place_part(i, &surface, ready.buffer, ready.state);
+                self.toplevels[i].paced.repaint();
+            }
         }
     }
 
@@ -1837,7 +1948,7 @@ impl State {
         }
         // A frame of an older configure is not reported: the launcher would lay the view out for
         // a size the client is about to leave.
-        if !t.shell.caught_up() {
+        if !t.caught_up() {
             return;
         }
         let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
@@ -1906,12 +2017,44 @@ impl State {
         &mut self,
         i: usize,
         assignment: Option<BufferAssignment>,
+        fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
         frames: &mut Vec<WlCallback>,
     ) {
-        // Window geometry, scale and viewport are double-buffered with the buffer.
-        self.toplevels[i].geometry = self.toplevels[i].shell.geometry();
+        // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
+        // commit's take effect with it, once its fence has signalled (`apply_finished`).
+        let geometry = self.toplevels[i].shell.geometry();
+        // A fence counts only on a dmabuf: shm is complete at commit.
+        let fence = match &assignment {
+            Some(BufferAssignment::NewBuffer(b)) => fence.filter(|_| smithay::wayland::dmabuf::get_dmabuf(b).is_ok()),
+            _ => None,
+        };
+        let answered = self.toplevels[i].shell.answered();
+        let t = &mut self.toplevels[i];
+        match &assignment {
+            // It keeps the newest buffer, which may still be waiting: its state waits with it.
+            None => {
+                if !t.in_flight.fold_into_newest(|_, d| {
+                    d.geometry = geometry;
+                    d.answered = answered;
+                }) {
+                    t.geometry = geometry;
+                    t.shown_answered = None;
+                }
+            }
+            Some(BufferAssignment::NewBuffer(_)) if fence.is_some() => {}
+            // A commit that takes effect now replaces every one still being drawn.
+            _ => {
+                t.geometry = geometry;
+                t.shown_answered = None;
+                let mut unshown = Vec::new();
+                t.in_flight.drain(&mut unshown);
+                for b in unshown {
+                    t.paced.release_later(b);
+                }
+            }
+        }
         match assignment {
             Some(BufferAssignment::Removed) => {
                 self.toplevels[i].paced.remove_buffer();
@@ -1928,15 +2071,25 @@ impl State {
             }
             Some(BufferAssignment::NewBuffer(buffer)) => {
                 let t = &mut self.toplevels[i];
-                t.buffer_scale = scale;
-                t.viewport_src = viewport.0;
-                t.viewport_dst = viewport.1;
-                t.root_draw = DrawState::of(&buffer, scale, viewport);
-                t.paced.commit_buffer(buffer);
                 t.commits += 1;
                 trace_counter("Wl.commits", Some(t.id), t.commits as i64);
-                if !t.announced {
-                    self.announce_or_wait(i);
+                if let Some(fence) = fence {
+                    let draw = DrawState::of(&buffer, scale, viewport);
+                    let state = Deferred { geometry, answered, scale, viewport, draw };
+                    if let Some(old) = t.in_flight.push(buffer, fence, state, Instant::now()) {
+                        t.paced.release_later(old);
+                    }
+                    // It may have finished already (a small frame, a slow commit path).
+                    self.apply_finished(i);
+                } else {
+                    t.buffer_scale = scale;
+                    t.viewport_src = viewport.0;
+                    t.viewport_dst = viewport.1;
+                    t.root_draw = DrawState::of(&buffer, scale, viewport);
+                    t.paced.commit_buffer(buffer);
+                    if !t.announced {
+                        self.announce_or_wait(i);
+                    }
                 }
             }
             None => {
@@ -1957,34 +2110,59 @@ impl State {
 
     /// Another surface of toplevel `i`'s view committed: it holds its new buffer, the replaced
     /// one waits for the tick, and the view is composed again on the next tick.
+    #[allow(clippy::too_many_arguments)]
     fn commit_part(
         &mut self,
         i: usize,
         surface: &WlSurface,
         assignment: Option<BufferAssignment>,
+        fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
         frames: &mut Vec<WlCallback>,
     ) {
         let t = &mut self.toplevels[i];
+        // A fenced commit waits for its fence like the window's own (`apply_finished_parts`).
+        let waiting = t.part_flight.iter().position(|(s, _)| s == surface);
+        let fence = match &assignment {
+            Some(BufferAssignment::NewBuffer(b)) => fence.filter(|_| smithay::wayland::dmabuf::get_dmabuf(b).is_ok()),
+            _ => None,
+        };
+        match (&assignment, fence, waiting) {
+            (Some(BufferAssignment::NewBuffer(b)), Some(fence), _) => {
+                let k = waiting.unwrap_or_else(|| {
+                    t.part_flight.push((surface.clone(), InFlight::new()));
+                    t.part_flight.len() - 1
+                });
+                let draw = DrawState::of(b, scale, viewport);
+                if let Some(old) = t.part_flight[k].1.push(b.clone(), fence, draw, Instant::now()) {
+                    t.paced.release_later(old);
+                }
+                t.paced.add_frames(frames);
+                self.apply_finished_parts(i);
+                return;
+            }
+            (None, _, Some(k)) => {
+                // It keeps the newest buffer, still waiting: its scale and viewport wait with it.
+                t.part_flight[k].1.fold_into_newest(|b, d| *d = DrawState::of(b, scale, viewport));
+                t.paced.add_frames(frames);
+                return;
+            }
+            (_, _, Some(k)) => {
+                let (_, mut q) = t.part_flight.swap_remove(k);
+                let mut unshown = Vec::new();
+                q.drain(&mut unshown);
+                for b in unshown {
+                    t.paced.release_later(b);
+                }
+            }
+            _ => {}
+        }
         let at = t.parts.iter().position(|p| p.surface == *surface);
         match assignment {
             Some(BufferAssignment::NewBuffer(buffer)) => {
                 let draw = DrawState::of(&buffer, scale, viewport);
-                match at {
-                    Some(k) => {
-                        let p = &mut t.parts[k];
-                        p.draw = draw;
-                        if p.buffer != buffer {
-                            let old = std::mem::replace(&mut p.buffer, buffer);
-                            t.paced.release_later(old);
-                        }
-                    }
-                    None => {
-                        self.output.enter(surface);
-                        t.parts.push(Part { surface: surface.clone(), buffer, draw });
-                    }
-                }
+                self.place_part(i, surface, buffer, draw);
             }
             Some(BufferAssignment::Removed) => {
                 if let Some(k) = at {
@@ -1999,8 +2177,28 @@ impl State {
                 }
             }
         }
+        let t = &mut self.toplevels[i];
         t.paced.repaint();
         t.paced.add_frames(frames);
+    }
+
+    /// `surface` of toplevel `i`'s view shows `buffer` now; the one it replaces waits for the tick.
+    fn place_part(&mut self, i: usize, surface: &WlSurface, buffer: WlBuffer, draw: DrawState) {
+        let t = &mut self.toplevels[i];
+        match t.parts.iter().position(|p| p.surface == *surface) {
+            Some(k) => {
+                let p = &mut t.parts[k];
+                p.draw = draw;
+                if p.buffer != buffer {
+                    let old = std::mem::replace(&mut p.buffer, buffer);
+                    t.paced.release_later(old);
+                }
+            }
+            None => {
+                self.output.enter(surface);
+                t.parts.push(Part { surface: surface.clone(), buffer, draw });
+            }
+        }
     }
 
     /// The toplevel whose view shows `surface`: its own tree, a popup's (through the popup's
@@ -2215,6 +2413,16 @@ impl State {
             } else {
                 let p = self.toplevels[i].parts.swap_remove(k);
                 self.loose_releases.push(p.buffer);
+            }
+        }
+        let mut k = 0;
+        while k < self.toplevels[i].part_flight.len() {
+            let surface = &self.toplevels[i].part_flight[k].0;
+            if surface.is_alive() && self.owner_of(surface) == Some(i) {
+                k += 1;
+            } else {
+                let (_, mut q) = self.toplevels[i].part_flight.swap_remove(k);
+                q.drain(&mut self.loose_releases);
             }
         }
     }
@@ -2672,6 +2880,9 @@ impl State {
             clamp_logged: false,
             last_kind: None,
             paced: Paced::new(),
+            in_flight: InFlight::new(),
+            part_flight: Vec::new(),
+            shown_answered: None,
             root_draw: DrawState::default(),
             parts: Vec::new(),
             layer_count: 1,
@@ -2717,6 +2928,7 @@ impl State {
     pub fn remove_toplevel_at(&mut self, i: usize) {
         self.withdraw(i);
         let mut t = self.toplevels.remove(i);
+        t.drain_waiting(&mut self.loose_releases);
         t.paced.take_all(&mut self.loose_releases, &mut self.loose_frames);
         self.loose_releases.extend(t.parts.drain(..).map(|p| p.buffer));
         self.schedule();
@@ -2931,7 +3143,7 @@ fn frame_limit_of(t: &Toplevel, output: (i32, i32)) -> (i32, i32) {
     } else {
         integer_scale_view(Some(output), t.scale, t.output_integer).unwrap_or(output)
     };
-    frame_limit(post_view(t), output, t.shell.caught_up())
+    frame_limit(post_view(t), output, t.caught_up())
 }
 
 /// What decides the shown rectangle, copied out of a toplevel so the copy can borrow its window.
@@ -3129,7 +3341,7 @@ impl CompositorHandler for State {
 
         let mut frames = std::mem::take(&mut self.scratch_frames);
         let mut feedback = std::mem::take(&mut self.scratch_feedback);
-        let (assignment, scale, viewport) = with_states(surface, |states| {
+        let (assignment, scale, viewport, fence, release) = with_states(surface, |states| {
             feedback.append(&mut states.cached_state.get::<PresentationFeedbackCachedState>().current().callbacks);
             let (assignment, scale) = {
                 let mut guard = states.cached_state.get::<SurfaceAttributes>();
@@ -3140,15 +3352,23 @@ impl CompositorHandler for State {
             let mut guard = states.cached_state.get::<ViewportCachedState>();
             let v = guard.current();
             let viewport = (v.src.map(|r| (r.loc.x, r.loc.y, r.size.w, r.size.h)), v.dst.map(|d| (d.w, d.h)));
-            (assignment, scale, viewport)
+            let mut guard = states.cached_state.get::<super::acquire_fence::AcquireFence>();
+            let sync = guard.current();
+            (assignment, scale, viewport, sync.fence.take(), sync.release.take())
         });
+        if let Some(release) = release {
+            match &assignment {
+                Some(BufferAssignment::NewBuffer(b)) => self.buffer_releases.wait(b.clone(), release),
+                _ => release.immediate_release(),
+            }
+        }
 
         let new_buffer = matches!(assignment, Some(BufferAssignment::NewBuffer(_)));
         let owner = if let Some(i) = root_index.filter(|_| root == *surface) {
-            self.commit_root(i, assignment, scale, viewport, &mut frames);
+            self.commit_root(i, assignment, fence, scale, viewport, &mut frames);
             Some(i)
         } else if let Some(i) = self.owner_of(surface) {
-            self.commit_part(i, surface, assignment, scale, viewport, &mut frames);
+            self.commit_part(i, surface, assignment, fence, scale, viewport, &mut frames);
             Some(i)
         } else {
             // Cursors, drag icons and surfaces of no window: acknowledged on the tick.
@@ -3178,6 +3398,14 @@ impl CompositorHandler for State {
                 t.paced.release_later(p.buffer);
                 t.paced.repaint();
             }
+            if let Some(k) = t.part_flight.iter().position(|(s, _)| s == surface) {
+                let (_, mut q) = t.part_flight.swap_remove(k);
+                let mut unshown = Vec::new();
+                q.drain(&mut unshown);
+                for b in unshown {
+                    t.paced.release_later(b);
+                }
+            }
         }
         self.schedule();
     }
@@ -3185,8 +3413,13 @@ impl CompositorHandler for State {
 
 impl BufferHandler for State {
     fn buffer_destroyed(&mut self, buffer: &WlBuffer) {
+        self.buffer_releases.let_go(buffer);
         for t in &mut self.toplevels {
             t.paced.forget(buffer);
+            t.in_flight.forget(buffer);
+            for (_, q) in &mut t.part_flight {
+                q.forget(buffer);
+            }
             t.parts.retain(|p| p.buffer != *buffer);
         }
         self.loose_releases.retain(|b| b != buffer);

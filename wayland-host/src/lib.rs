@@ -12,6 +12,7 @@ pub mod geometry;
 pub mod handover;
 pub mod held;
 pub mod idle;
+pub mod in_flight;
 pub mod keymap;
 pub mod layer;
 pub mod paced;

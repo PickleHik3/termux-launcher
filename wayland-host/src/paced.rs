@@ -8,6 +8,9 @@
 //! buffer for when it is shown; its waiting buffers and callbacks are let go only on the slow
 //! keep-alive, so a client of a hidden window draws about once per keep-alive.
 //!
+//! A commit whose acquire fence has already signalled (`in_flight` holds it until then) is final:
+//! its copy is posted as it is, with no settle reads.
+//!
 //! Generic over the buffer and callback types so the rules are testable without a Wayland
 //! connection.
 
@@ -57,6 +60,10 @@ pub struct Paced<B, F> {
     overdue: bool,
     /// The next first read posts whatever the buffer holds (a repaint of a blank Surface).
     forced: bool,
+    /// The held buffer's acquire fence had signalled when it took effect: its pixels are final.
+    held_final: bool,
+    /// The last tick's copy was of a final buffer.
+    copied_final: bool,
 }
 
 /// How long after its commit the held dmabuf is read again: the client's GPU may still be
@@ -84,6 +91,8 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             held_since: None,
             overdue: false,
             forced: false,
+            held_final: false,
+            copied_final: false,
         }
     }
 
@@ -214,6 +223,21 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
 
     /// `commit_buffer` with the commit's time.
     pub fn commit_buffer_at(&mut self, buffer: B, now: Instant) {
+        self.commit_at(buffer, now, false);
+    }
+
+    /// A commit whose acquire fence has signalled takes effect: its copy is final, no settle.
+    pub fn commit_final_at(&mut self, buffer: B, now: Instant) {
+        self.commit_at(buffer, now, true);
+    }
+
+    /// The last tick's copy was of a final buffer: post it without a content hash.
+    pub fn copied_final(&self) -> bool {
+        self.copied_final
+    }
+
+    fn commit_at(&mut self, buffer: B, now: Instant, last: bool) {
+        self.held_final = last;
         self.committed = Some(now);
         if let Some(old) = self.held.attach(buffer) {
             self.releases.push(old);
@@ -272,8 +296,10 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// callbacks to answer go to `releases` and `frames`; the caller does both after the copy.
     /// A hidden window gives them up only when `keepalive` is due, and keeps its dirty buffer.
     pub fn tick(&mut self, shown: bool, keepalive: bool, releases: &mut Vec<B>, frames: &mut Vec<F>) -> Option<B> {
+        self.copied_final = false;
         let copy = if shown && self.dirty {
             self.dirty = false;
+            self.copied_final = self.held_final;
             self.held.current().cloned()
         } else {
             None
@@ -340,6 +366,23 @@ mod tests {
         let (mut r, mut f) = (Vec::new(), Vec::new());
         let copy = p.tick(shown, keepalive, &mut r, &mut f);
         (copy, r, f)
+    }
+
+    #[test]
+    fn a_final_commit_is_posted_without_a_settle_and_an_unfinal_one_keeps_it() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_final_at(1, t0);
+        assert_eq!(tick(&mut p, true, false).0, Some(1));
+        assert!(p.copied_final());
+        assert!(p.first_read(None));
+        assert_eq!(p.settle_due(true, t0), None);
+        p.commit_buffer_at(2, t0);
+        assert_eq!(tick(&mut p, true, false).0, Some(2));
+        assert!(!p.copied_final());
+        // Nothing copied: not final either.
+        assert_eq!(tick(&mut p, true, false).0, None);
+        assert!(!p.copied_final());
     }
 
     #[test]

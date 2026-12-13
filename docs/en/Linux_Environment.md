@@ -28,6 +28,11 @@ that draws as fast as it can loses its headroom above that rate: a full-screen O
 169 to 92 frames a second. Only Mesa reads this variable: the Turnip driver for Adreno GPUs, and
 Zink. Other Vulkan drivers ignore it.
 
+The Turnip in the launcher's Mesa add-on (**mesa-wayland-egl** in the store) tells the Wayland
+display when each frame is finished, so it skips the wait and the copy, and ignores `sw`, under the
+Wayland display. Apps opened from the app drawer use that Turnip; a shell keeps the one from the
+`mesa-vulkan-icd-freedreno` package.
+
 Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=` in a file of your
 own (below).
 
@@ -120,7 +125,7 @@ its own settings:
 | `MESA_LOADER_DRIVER_OVERRIDE` | Which Mesa OpenGL driver draws: `zink` (OpenGL on Vulkan, on the GPU) or `llvmpipe` (on the CPU). |
 | `GALLIUM_DRIVER` | The same for Mesa's Gallium drivers: `llvmpipe`, or `virpipe` for the virgl server. |
 | `LIBGL_ALWAYS_SOFTWARE` | `1`: draw on the CPU. |
-| `VK_ICD_FILENAMES`, `VK_DRIVER_FILES` | Which Vulkan driver the loader uses: Turnip (`freedreno`), or the wrapper over the phone's own driver. |
+| `VK_ICD_FILENAMES`, `VK_DRIVER_FILES` | Which Vulkan driver the loader uses: Turnip (`freedreno`, the Mesa add-on's own when it has one), or the wrapper over the phone's own driver. |
 | `TU_DEBUG` | Turnip's options: `noconform`, plus `flushall,syncdraw` where a GPU needs them. |
 | `LIBGL_KOPPER_DRI2` | `1`: Zink draws into Wayland windows through shared memory (with the launcher's Mesa add-on). |
 | `LIBGL_KOPPER_DISABLE`, `LIBGL_DRI3_DISABLE` | `1`: the virgl profile's own way of presenting. |
