@@ -607,7 +607,7 @@ impl Toplevel {
             || self.part_flight.iter().any(|(_, q)| q.holds(buffer))
     }
 
-    /// `Shell::caught_up` for the frame shown.
+    /// `Shell::caught_up_with` for the frame shown.
     fn caught_up(&self) -> bool {
         self.shell.caught_up_with(self.shown_answered)
     }
@@ -1886,7 +1886,11 @@ impl State {
             // A popup dismissed while its frame was drawn is in no view any more.
             if let Some(ready) = ready {
                 if self.owner_of(&surface) != Some(i) {
-                    self.toplevels[i].paced.release_later(ready.buffer);
+                    // The part may still show this same buffer: `prune_parts` lets that one go.
+                    let t = &mut self.toplevels[i];
+                    if !t.parts.iter().any(|p| p.surface == surface && p.buffer == ready.buffer) {
+                        t.paced.release_later(ready.buffer);
+                    }
                     continue;
                 }
                 self.place_part(i, &surface, ready.buffer, ready.state);
