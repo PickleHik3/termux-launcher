@@ -128,6 +128,16 @@ public final class WeatherWidgetModel {
     @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
                                             boolean fahrenheit, boolean is24Hour,
                                             @NonNull Calendar now) {
+        return from(weather, fahrenheit, is24Hour, now, false);
+    }
+
+    /**
+     * As above; {@code refreshFailed} says a refresh failed since the forecast was fetched, which
+     * is what lets an old forecast say its age ({@link #staleMinutes}).
+     */
+    @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
+                                            boolean fahrenheit, boolean is24Hour,
+                                            @NonNull Calendar now, boolean refreshFailed) {
         String high = "", low = "";
         if (!weather.daily.isEmpty()) {
             WeatherController.Daily today = weather.daily.get(0);
@@ -185,15 +195,17 @@ public final class WeatherWidgetModel {
             Double.isNaN(weather.windKmh) ? -1 : (int) Math.round(weather.windKmh),
             rain, sun, sunTime,
             Collections.unmodifiableList(hours), Collections.unmodifiableList(days),
-            staleMinutes(weather.fetchedAtMs, now.getTimeInMillis()));
+            staleMinutes(weather.fetchedAtMs, now.getTimeInMillis(), refreshFailed));
     }
 
     /**
      * Minutes since {@code fetchedAtMs} at {@code nowMs} once the data is older than the cache
-     * lifetime (at least 1), else -1: a fresh forecast says nothing about its age.
+     * lifetime (at least 1) and a refresh has failed since, else -1. A forecast past its lifetime
+     * whose refresh is still to come says nothing either: on a return to Home after half an hour
+     * the refresh lands a second later, and the card must not grow an age line only to lose it.
      */
-    static int staleMinutes(long fetchedAtMs, long nowMs) {
-        if (fetchedAtMs <= 0L) return -1;
+    static int staleMinutes(long fetchedAtMs, long nowMs, boolean refreshFailed) {
+        if (!refreshFailed || fetchedAtMs <= 0L) return -1;
         long age = nowMs - fetchedAtMs;
         if (age < WeatherController.CACHE_TTL_MS) return -1;
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, age / 60000L));

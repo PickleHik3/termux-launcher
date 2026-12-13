@@ -96,7 +96,11 @@ public class WeatherWidgetView extends BuiltinWidgetView {
             // A failed refresh keeps the forecast already on the card; stale beats blank. Not once
             // the place has changed (the controller emptied the cache latest points at, so it reads
             // invalid) or the picked place cannot be found: that forecast is for somewhere else.
-            if (latest != null && latest.valid && !"unknown-place".equals(weather.error)) return;
+            if (latest != null && latest.valid && !"unknown-place".equals(weather.error)) {
+                // The failure is what makes the forecast kept: its age line goes on now.
+                if (staleNow(latest) != shownStale) redraw();
+                return;
+            }
             latest = null;
             error = weather.error;
             errorPlace = weather.requestedPlace;
@@ -111,8 +115,15 @@ public class WeatherWidgetView extends BuiltinWidgetView {
             || staleNow(latest) != shownStale)) redraw();
     }
 
-    private static int staleNow(@NonNull WeatherController.Weather weather) {
-        return WeatherWidgetModel.staleMinutes(weather.fetchedAtMs, System.currentTimeMillis());
+    private int staleNow(@NonNull WeatherController.Weather weather) {
+        return WeatherWidgetModel.staleMinutes(weather.fetchedAtMs, System.currentTimeMillis(),
+            refreshFailed(weather));
+    }
+
+    /** Whether the card holds {@code weather} across a failed refresh; see staleMinutes. */
+    private boolean refreshFailed(@NonNull WeatherController.Weather weather) {
+        WeatherController c = controller;
+        return c != null && c.refreshFailedSince(weather.fetchedAtMs);
     }
 
     private void redraw() {
@@ -150,7 +161,7 @@ public class WeatherWidgetView extends BuiltinWidgetView {
         } else if (latest != null && latest.valid) {
             Calendar now = Calendar.getInstance();
             boolean fahrenheit = fahrenheit();
-            model = WeatherWidgetModel.from(latest, fahrenheit, is24, now);
+            model = WeatherWidgetModel.from(latest, fahrenheit, is24, now, refreshFailed(latest));
             shownFetchedAt = latest.fetchedAtMs;
             shownFahrenheit = fahrenheit;
             shownHour = WeatherWidgetModel.currentHourIso(now);

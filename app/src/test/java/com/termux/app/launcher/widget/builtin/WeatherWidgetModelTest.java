@@ -41,13 +41,24 @@ public class WeatherWidgetModelTest {
             WeatherWidgetModel.nextSun("06:58", "19:42", at(21, 0)));
     }
 
-    @Test public void dataIsStaleOnceOlderThanTheCacheLifetime() {
+    @Test public void dataIsStaleOnceOlderThanTheCacheLifetimeAfterAFailedRefresh() {
         long now = 10_000_000_000L;
         long ttl = WeatherController.CACHE_TTL_MS;
-        assertEquals(-1, WeatherWidgetModel.staleMinutes(now - ttl + 1, now));
-        assertEquals((int) (ttl / 60000L), WeatherWidgetModel.staleMinutes(now - ttl, now));
-        assertEquals(40, WeatherWidgetModel.staleMinutes(now - 40 * 60000L - 5000L, now));
-        assertEquals(-1, WeatherWidgetModel.staleMinutes(0L, now));
+        assertEquals(-1, WeatherWidgetModel.staleMinutes(now - ttl + 1, now, true));
+        assertEquals((int) (ttl / 60000L), WeatherWidgetModel.staleMinutes(now - ttl, now, true));
+        assertEquals(40, WeatherWidgetModel.staleMinutes(now - 40 * 60000L - 5000L, now, true));
+        assertEquals(-1, WeatherWidgetModel.staleMinutes(0L, now, true));
+    }
+
+    /**
+     * Back on Home after more than half an hour, the forecast is past its lifetime and its refresh
+     * has only just started: it must keep the fresh layout, or the card shows an age line and drops
+     * the place for the second the refresh takes, then jumps back (pong, 2026-12-13).
+     */
+    @Test public void anOldForecastWhoseRefreshHasNotFailedSaysNothingOfItsAge() {
+        long now = 10_000_000_000L;
+        assertEquals(-1, WeatherWidgetModel.staleMinutes(now - 40 * 60000L, now, false));
+        assertEquals(-1, WeatherWidgetModel.staleMinutes(now - 3 * 60 * 60000L, now, false));
     }
 
     @Test public void currentHourIsTheProvidersKeyForThisHour() {

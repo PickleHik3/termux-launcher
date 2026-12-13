@@ -129,6 +129,59 @@ public class WeatherRefreshTest {
         assertEquals(21.5, c.cache().currentC, 0.0);
     }
 
+    /**
+     * Back on Home after half an hour away: the forecast is past its refresh time and its refresh
+     * is under way. It is not one kept across a failure, so the card keeps its fresh layout instead
+     * of showing its age for the second the refresh takes (pong, 2026-12-13). Only a failed refresh
+     * makes it one, and a good one after that undoes it.
+     */
+    @Test public void onlyAFailedRefreshMarksTheForecastAsKeptAcrossAFailure() {
+        Recorder r = new Recorder();
+        WeatherController c = withForecastAged(r, 31 * MIN);
+        long fetchedAt = c.cache().fetchedAtMs;
+        assertFalse("past its refresh time, before any refresh", c.refreshFailedSince(fetchedAt));
+        c.refreshIfStale();
+        assertFalse("while its refresh is under way", c.refreshFailedSince(fetchedAt));
+
+        mStatus = 503;
+        drain();
+        assertSame(c.cache(), r.last());
+        assertTrue("after its refresh failed", c.refreshFailedSince(c.cache().fetchedAtMs));
+        WeatherController later = controller(new Recorder());
+        later.refreshIfStale();
+        assertTrue("a controller made later hears of the failure too",
+            later.refreshFailedSince(later.cache().fetchedAtMs));
+
+        mStatus = 200;
+        mNow += HOUR;
+        c.forceRefresh();
+        drain();
+        assertFalse("after a good refresh", c.refreshFailedSince(c.cache().fetchedAtMs));
+    }
+
+    /** A tap offline while the forecast is fresh fails, but the refresh due later may not. */
+    @Test public void aFailureWhileTheForecastWasFreshDoesNotMarkItKept() {
+        Recorder r = new Recorder();
+        WeatherController c = withForecastAged(r, 5 * MIN);
+        mStatus = 503;
+        c.forceRefresh();
+        drain();
+        mNow += 40 * MIN;
+        assertFalse(c.refreshFailedSince(c.cache().fetchedAtMs));
+    }
+
+    /** Past three hours the failure itself is published; the forecast still counts as kept. */
+    @Test public void aFailurePublishedOverAnOldForecastMarksItKept() {
+        Recorder r = new Recorder();
+        WeatherController c = withForecastAged(r, 3 * HOUR + MIN);
+        long fetchedAt = c.cache().fetchedAtMs;
+        mStatus = 503;
+        c.refreshIfStale();
+        drain();
+        assertFalse(r.last().valid);
+        assertTrue(c.refreshFailedSince(fetchedAt));
+    }
+
     @Test public void aFailedRefreshOverAForecastOlderThanThreeHoursPublishesTheFailure() {
         Recorder r = new Recorder();
         WeatherController c = withForecastAged(r, 3 * HOUR + MIN);
