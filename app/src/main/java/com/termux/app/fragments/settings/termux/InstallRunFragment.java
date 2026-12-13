@@ -489,7 +489,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         mCopier.execute(() -> {
             String text = mRun.rawLog();
             mHandler.post(() -> {
-                ShareUtils.copyTextToClipboard(app, text, getString(R.string.install_copied));
+                ShareUtils.copyTextToClipboard(app, app.getString(R.string.install_clipboard_label), text,
+                    app.getString(R.string.install_copied));
             });
         });
     }

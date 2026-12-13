@@ -28,12 +28,12 @@ public final class DesktopsPage {
         UNAVAILABLE,
         /** This desktop's run is going. */
         INSTALLING,
-        /** This desktop's run ended badly; its terminal stays and Install is offered again. */
+        /** This desktop's run ended badly; Install is offered again, and the row opens what happened. */
         FAILED,
         INSTALLED,
         /** This desktop's removal is going. */
         REMOVING,
-        /** This desktop's removal ended badly: it is still there, and its terminal stays. */
+        /** This desktop's removal ended badly: it is still there. */
         REMOVE_FAILED
     }
 
@@ -43,15 +43,13 @@ public final class DesktopsPage {
         @NonNull public final String name;
         public final boolean installed;
         @NonNull public final Status status;
-        private final boolean dismissesRun;
 
         Row(@NonNull String desktopId, @NonNull String name, boolean installed,
-            @NonNull Status status, boolean dismissesRun) {
+            @NonNull Status status) {
             this.desktopId = desktopId;
             this.name = name;
             this.installed = installed;
             this.status = status;
-            this.dismissesRun = dismissesRun;
         }
 
         /** An installed desktop's row opens its settings page; the others have none yet. */
@@ -61,11 +59,6 @@ public final class DesktopsPage {
 
         public boolean canInstall() {
             return status == Status.NOT_INSTALLED || status == Status.FAILED;
-        }
-
-        /** The run for this row finished and the desktop is in place: its transcript can go. */
-        public boolean dismissesRun() {
-            return dismissesRun;
         }
     }
 
@@ -107,7 +100,6 @@ public final class DesktopsPage {
                 != DesktopCatalogue.State.NOT_INSTALLED;
             boolean mine = phase != RunPhase.IDLE && desktop.id.equals(runDesktopId);
             Status status;
-            boolean dismisses = false;
             if (mine && kind == RunKind.REMOVE) {
                 if (running) {
                     status = Status.REMOVING;
@@ -115,7 +107,6 @@ public final class DesktopsPage {
                     status = Status.REMOVE_FAILED;
                 } else {
                     status = Status.NOT_INSTALLED;
-                    dismisses = phase == RunPhase.FINISHED;
                 }
             } else if (mine && running) {
                 status = Status.INSTALLING;
@@ -126,11 +117,10 @@ public final class DesktopsPage {
                 status = Status.FAILED;
             } else if (installed) {
                 status = Status.INSTALLED;
-                dismisses = mine;
             } else {
                 status = running ? Status.UNAVAILABLE : Status.NOT_INSTALLED;
             }
-            rows.add(new Row(desktop.id, desktop.name, installed, status, dismisses));
+            rows.add(new Row(desktop.id, desktop.name, installed, status));
         }
         return rows;
     }
