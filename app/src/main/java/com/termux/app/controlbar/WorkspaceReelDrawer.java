@@ -269,16 +269,10 @@ final class WorkspaceReelDrawer {
         if (mReel.isEmpty()) return;
         float corner = cornerPx();
         mKit.fill.setColor(ColorUtils.setAlphaComponent(mKit.accent, PlacePill.TINT_ALPHA));
-        if (mKit.card.corners(mReel, corner)) {
-            // In the card's corner: that corner runs with the card's arc.
-            mKit.capsule.drawFill(canvas, mReel, mKit.card, backing);
-            mKit.card.draw(canvas, mReel, 0f, mKit.fill);
-            mKit.capsule.drawFinish(canvas, mReel, mKit.card, mKit.ink, CapsuleLook.Role.PLACE);
-        } else {
-            mKit.capsule.drawFill(canvas, mReel, corner, backing);
-            canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
-            mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
-        }
+        // The reel wears the bar's piece corner on all four corners, wherever it stands.
+        mKit.capsule.drawFill(canvas, mReel, corner, backing);
+        canvas.drawRoundRect(mReel, corner, corner, mKit.fill);
+        mKit.capsule.drawFinish(canvas, mReel, corner, mKit.ink, CapsuleLook.Role.PLACE);
         if (mShape.flat()) {
             drawFlat(canvas, motion);
             return;

@@ -176,6 +176,10 @@ final class DockButtonDrawer {
         float half = Math.min(plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
         out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
+        // Placed in a bar, the plate wears the bar's piece corner; a capsule before.
+        if (pill instanceof DockPlate && !Float.isNaN(((DockPlate) pill).cornerPx)) {
+            return Math.min(((DockPlate) pill).cornerPx, half);
+        }
         return half;
     }
 
@@ -328,13 +332,9 @@ final class DockButtonDrawer {
         float plateHeight = dp(DockButtonLook.PLATE_DP);
         for (int i = 0; i < pills.size(); i++) {
             RectF pill = pills.get(i);
-            float half = pillShape(pill, plateHeight, mPlate);
-            // A group in the card's corner runs with the card's arc there.
-            if (mKit.card.corners(mPlate, half)) {
-                mKit.capsule.draw(canvas, mPlate, mKit.card, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-            } else {
-                mKit.capsule.draw(canvas, mPlate, half, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
-            }
+            // Every group wears the one piece corner on all four corners, wherever it stands.
+            float corner = pillShape(pill, plateHeight, mPlate);
+            mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
         }
     }
 

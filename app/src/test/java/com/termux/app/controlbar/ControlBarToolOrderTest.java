@@ -111,9 +111,7 @@ public class ControlBarToolOrderTest {
     }
 
     @Test
-    public void marginZeroStandsTheBarFlushAndTheRangeHoldsAround() {
-        assertTrue(ControlBarPlacement.flush(0));
-        assertFalse(ControlBarPlacement.flush(6));
+    public void theMarginsRangeHoldsAround() {
         assertEquals(24, ControlBarPlacement.clampMarginDp(99));
         assertEquals(0, ControlBarPlacement.clampMarginDp(-4));
     }

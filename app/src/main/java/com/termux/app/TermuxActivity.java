@@ -16596,12 +16596,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void selectThings(@NonNull java.util.List<String> ids) {
                         mEditMode.selectThings(ids);
                     }
-                    @Nullable @Override public String form() {
-                        return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM);
-                    }
-                    @Override public void setForm(@NonNull String form) {
-                        mEditMode.setKeyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_FORM, form);
-                    }
                     @Nullable @Override public String clockFace() {
                         return mEditMode.keyedChoice(com.termux.app.editmode.EditSession.Keyed.DOCK_CLOCK_FACE);
                     }
@@ -41429,10 +41423,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int marginDp() {
-            return com.termux.app.controlbar.ControlBarPlacement.barMarginDp(
-                mPreferences != null && mPreferences.getLayoutStyle()
-                    != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING,
-                controlBarMarginDp());
+            return com.termux.app.controlbar.ControlBarPlacement.barMarginDp(docked(), controlBarMarginDp());
         }
 
         @NonNull @Override public com.termux.app.controlbar.ControlBarPlacement.RailSide railSide() {
@@ -41590,7 +41581,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
         float barDp = mControlBar != null ? mControlBar.topBarDp(home)
             : com.termux.app.controlbar.StatusPlacement.MIN_TOP_BAR_DP;
-        return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true,
+        boolean docked = mPreferences != null && mPreferences.getLayoutStyle()
+            != com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.LayoutStyle.FLOATING;
+        return com.termux.app.controlbar.ControlBarPlacement.statusTopBandPx(true, docked,
             statusBar, cutout, barDp, getResources().getDisplayMetrics().density);
     }
 

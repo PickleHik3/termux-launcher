@@ -5,22 +5,21 @@ import androidx.annotation.Nullable;
 /**
  * The top status bar (#492, board "Home · status on top"), pure: one card wearing Global's Corners
  * (half its height at most; 2026-12-12, no longer always a capsule) as tall as its
- * items ({@link StatusPlacement#topBarDp}) under Android's status bar, {@link #SIDE_MARGIN_DP} in from
- * each side, the place and its marks at its start and the indicators at its end. It stands while
+ * items ({@link StatusPlacement#topBarDp}) under Android's status bar, Margin in from each side
+ * (Floating), or full width from the screen's top behind Android's status bar (Docked, spec
+ * one-bar-geometry-2026-12-13), the place and its marks at its start and the indicators at its end. It stands while
  * the layout in front has status on top, keyboard up or down. The top spot ({@link ControlBarView#topSpot}, {@link TopSpot}) applies these answers.
  */
 public final class TopStatusBar {
 
     private TopStatusBar() {}
 
-    /** The air between the bar and each side of the screen, dp. */
-    public static final float SIDE_MARGIN_DP = 12f;
     /**
-     * The air inside the bar at each end, px: what its pills keep above and below, so each stands
-     * as far from the end as from the top and its corner is concentric with the bar's.
+     * The air inside the bar at each end, px: the inside air ({@link
+     * ControlBarPlacement#INSIDE_AIR_DP}), the same as above and below its row.
      */
-    public static float endPadPx(float barHeightPx, float density) {
-        return ControlBarPlacement.edgeGapPx(0f, barHeightPx, PageSegments.heightPx(barHeightPx, density));
+    public static float endPadPx(float density) {
+        return ControlBarPlacement.INSIDE_AIR_DP * density;
     }
 
     /**
@@ -32,9 +31,12 @@ public final class TopStatusBar {
         return held && dockShown;
     }
 
-    /** The bar's length across a pane {@code windowPx} wide, px. */
-    public static float widthPx(float windowPx, float density) {
-        return Math.max(0f, windowPx - 2f * SIDE_MARGIN_DP * density);
+    /**
+     * The room a Docked bar reaches up behind Android's status bar and cutout, px: what its items
+     * stand under, as a Floating bar stands under it.
+     */
+    public static int dockedInsetPx(int statusBarPx, int cutoutBottomPx) {
+        return Math.max(Math.max(0, statusBarPx), Math.max(0, cutoutBottomPx));
     }
 
     /**

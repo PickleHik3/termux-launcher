@@ -124,12 +124,6 @@ public class DockCardsSweepTest extends SweepBase {
                 () -> true, () -> false, () -> false, job -> false, () -> 0xFFFFFFFF),
                 new DockThings.EditMode() {
                     @Override public void selectThings(@NonNull List<String> ids) { controller.selectThings(ids); }
-                    @Nullable @Override public String form() {
-                        return controller.keyedChoice(EditSession.Keyed.DOCK_FORM);
-                    }
-                    @Override public void setForm(@NonNull String form) {
-                        controller.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form);
-                    }
                     @Nullable @Override public android.view.View lookRows() { return controller.dockLookRows(); }
                 });
             stage.things = things;

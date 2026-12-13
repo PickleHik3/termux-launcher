@@ -1075,25 +1075,15 @@ public class DockThingsIntegrationTest {
         return null;
     }
 
+    /** Form shapes both bars: it stands on Global, not the Dock card (spec one-bar-geometry-2026-12-13). */
     @Test
-    public void formOnTheDockCardPicksDockedOrFloating() {
+    public void theDockCardHasNoForm() {
         open();
         ThingCard section = things.dockSection();
         Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
         View view = section.build(activity, dock);
         section.shown(dock);
-        String floating = activity.getString(R.string.appearance_form_floating);
-        String docked = activity.getString(R.string.appearance_form_docked);
-        assertNotNull(labelled(view, activity.getString(R.string.dock_things_form)));
-        assertTrue(labelled(view, docked).isSelected());
-        labelled(view, floating).performClick();
-        assertEquals(EditSession.Keyed.DOCK_FLOATING, editMode.keyed.form);
-        section.refresh();
-        assertTrue(labelled(view, floating).isSelected());
-        editMode.session.undo();
-        assertEquals(EditSession.Keyed.DOCK_DOCKED, editMode.keyed.form);
-        section.refresh();
-        assertTrue(labelled(view, docked).isSelected());
+        assertNull(labelled(view, activity.getString(R.string.dock_things_form)));
     }
 
     /** The Status card's Position is where status stands: the Dock card has no Status row, and no keyboard glyph. */
@@ -1111,7 +1101,7 @@ public class DockThingsIntegrationTest {
         assertNull("no Add glyph: the table adds", describedBy(view, activity.getString(R.string.dock_things_add)));
     }
 
-    /** Appearance (Opacity and Blur, Form, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
+    /** Appearance (Opacity and Blur, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
     @Test
     public void theDockCardHasAppearanceAndLayoutTabs() {
         open();
@@ -1124,37 +1114,8 @@ public class DockThingsIntegrationTest {
         assertNotNull(appearance);
         assertNotNull(layout);
         assertTrue("Appearance stands first", appearance.isSelected());
-        assertTrue("Form is on Appearance", shownUnder(labelled(view, activity.getString(R.string.dock_things_form))));
         layout.performClick();
         assertEquals("Layout is edit mode's: it stands the board", 1, editMode.tab);
-    }
-
-    /**
-     * The Dock card's Appearance rows stand apart by spacing, with no line between them, each in its
-     * capsule; Form is one line, its label and its two choices (2026-12-11).
-     */
-    @Test
-    public void dockAppearanceTabHasNoRowLines() {
-        open();
-        ThingCard section = things.dockSection();
-        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
-        View view = section.build(activity, dock);
-        section.shown(dock);
-        TextView form = labelled(view, activity.getString(R.string.dock_things_form));
-        assertNotNull(form);
-        assertNull("Form draws no line", form.getForeground());
-        assertTrue("Form is one line", form.getParent() instanceof com.termux.app.editmode.LabelRow);
-        ViewGroup appearance = (ViewGroup) form.getParent().getParent();
-        assertTrue("the Appearance tab is one panel", com.termux.app.surfaces.EditSurfaceLook.isPanel(appearance));
-    }
-
-    private static boolean shownUnder(@Nullable View view) {
-        if (view == null) return false;
-        for (View at = view; at != null; ) {
-            if (at.getVisibility() != View.VISIBLE) return false;
-            at = at.getParent() instanceof View ? (View) at.getParent() : null;
-        }
-        return true;
     }
 
     @Nullable
@@ -1456,9 +1417,6 @@ public class DockThingsIntegrationTest {
         /** Edit mode's own session: a reading or the form is one step of it. */
         final EditSession session = EditSession.begin(new StoredTrmxLookStore(new MemoryLookStore()),
             null, null, null, bar, keyed);
-
-        @Nullable @Override public String form() { return (String) keyed.get(EditSession.Keyed.DOCK_FORM); }
-        @Override public void setForm(@NonNull String form) { session.setKeyedChoice(EditSession.Keyed.DOCK_FORM, form); }
         @Nullable @Override public String clockFace() { return (String) keyed.get(EditSession.Keyed.DOCK_CLOCK_FACE); }
         @Override public void setClockFace(@NonNull String face) {
             session.setKeyedChoice(EditSession.Keyed.DOCK_CLOCK_FACE, face);

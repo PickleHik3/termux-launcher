@@ -86,9 +86,12 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.CUSTOM_TINT, global, TrmxLookIds.CUSTOM_TINT,
             R.string.edit_mode_custom_tint));
         list.add(new Control(EditSession.Setting.CORNERS, global, TrmxLookIds.CORNERS, R.string.edit_mode_corners));
-        // The one Margin (#499): the edge gap and the gap between panes, under Shape.
+        // The one Margin (#499): every card's air from the screen edge and the gap between panes, under Shape.
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN), global,
             "windows.gap", R.string.edit_mode_margin));
+        // Form shapes both bars and the keyboard, so it stands on Global beside Corners and Margin.
+        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), global,
+            "dock.style", R.string.dock_things_form));
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));
@@ -124,8 +127,6 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
-        list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), bar,
-            "dock.style", R.string.dock_things_form));
         // Workspace: the Pane tab, then the Terminal tab. The rim is always drawn: Rim colour has
         // no switch (its alpha is the opacity).
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,

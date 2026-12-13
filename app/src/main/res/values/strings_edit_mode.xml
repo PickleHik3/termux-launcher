@@ -127,7 +127,7 @@
     <string name="edit_mode_bar_blur">Dock blur</string>
     <string name="edit_mode_card_control_bar">Dock</string>
     <string name="edit_mode_bar_chip">Dock</string>
-    <string name="edit_mode_margin">Padding</string>
+    <string name="edit_mode_margin">Margin</string>
     <string name="edit_mode_status">Status</string>
     <string name="edit_mode_card_status">Status bar</string>
     <string name="edit_mode_status_top">Top</string>

@@ -113,7 +113,7 @@ final class WindowPipDrawer {
                 mFill.setColor(mark.lit ? mKit.accent : ColorUtils.setAlphaComponent(mKit.accent, 110));
                 WindowPips.lit(start, end, top, height, density, mEdges);
                 set(mScratch, rail, mEdges[0], mEdges[1], mEdges[2], mEdges[3]);
-                float r = Math.min(mScratch.width(), mScratch.height()) / 2f;
+                float r = litCornerPx(mScratch, bandTo - bandFrom);
                 canvas.drawRoundRect(mScratch, r, r, mFill);
             }
             int ink = !mark.lit ? idle : chrome ? onAccent : PillThumb.blend(idle, onAccent, litInk);
@@ -133,6 +133,31 @@ final class WindowPipDrawer {
             if (PaneMarkLook.draws(mark.state)) drawStateMark(canvas, mark.state, mDisc, scale);
         }
         mFill.setStyle(Paint.Style.FILL);
+    }
+
+    /**
+     * The corner of the piece the window tabs stand in, px (ControlBarPlacement#pieceCornerPx);
+     * -1 before the bar sets it, when the lit fill is a capsule.
+     */
+    private float mPieceCornerPx = -1f;
+
+    /** The Windows piece's corner as the bar now stands; whether it changed. */
+    boolean setPieceCornerPx(float cornerPx) {
+        if (cornerPx == mPieceCornerPx) return false;
+        mPieceCornerPx = cornerPx;
+        return true;
+    }
+
+    /**
+     * The lit fill's corner, px: the Windows piece's corner less the fill's gap to the band's edge
+     * across it, at least 4 dp and at most half its narrower side; a capsule before the bar sets
+     * the piece corner.
+     */
+    private float litCornerPx(@NonNull RectF lit, float bandPx) {
+        float across = Math.min(lit.width(), lit.height());
+        if (mPieceCornerPx < 0f) return across / 2f;
+        float gap = Math.max(0f, (bandPx - across) / 2f);
+        return com.termux.app.chrome.ConcentricCorner.radiusPx(mPieceCornerPx, gap, across, mKit.density);
     }
 
     /**

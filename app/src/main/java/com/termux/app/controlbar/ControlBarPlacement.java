@@ -21,8 +21,26 @@ public final class ControlBarPlacement {
 
     /** One row's height, in dp: a Workspace's top row, the one-row bar's row and the rail's. */
     public static final float ROW_DP = 44f;
-    /** The card's padding above the top row and below the bottom one, in dp. */
-    public static final float PAD_DP = 4f;
+    /**
+     * The inside air, dp: the one gap between a bar's edge and what it holds, the same on all four
+     * sides, in the Dock, the rail and the top bar alike (spec one-bar-geometry-2026-12-13). Every
+     * piece's corner is the card's less this ({@link #pieceCornerPx}).
+     */
+    public static final float INSIDE_AIR_DP = 4f;
+    /** The card's padding above the top row and below the bottom one, in dp: the inside air. */
+    public static final float PAD_DP = INSIDE_AIR_DP;
+
+    /**
+     * The corner every piece inside a bar wears, px, on all four corners wherever it stands: the
+     * card's corner less the inside air, at least {@link
+     * com.termux.app.chrome.ConcentricCorner#MIN_RADIUS_DP}, at most half the piece's height
+     * ({@code pieceAcrossPx}). A piece inside a piece takes its parent's corner less their gap
+     * ({@link com.termux.app.chrome.ConcentricCorner#radiusPx}).
+     */
+    public static float pieceCornerPx(float cardCornerPx, float pieceAcrossPx, float density) {
+        return com.termux.app.chrome.ConcentricCorner.radiusPx(cardCornerPx, INSIDE_AIR_DP * density,
+            pieceAcrossPx, density);
+    }
     /** The bottom row's height on Home, in dp: the tools' row, with room for the app deck. */
     public static final float HOME_BOTTOM_ROW_DP = 68f;
     /** The bottom row's height on a Workspace, in dp. */
@@ -114,8 +132,8 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * The margin the bar itself keeps, in dp: Docked (the Dock card's Form) runs it flush to the
-     * screen's sides and bottom, square at rest, whatever Margin says; Floating keeps Margin's air.
+     * The margin the bar itself keeps, in dp: Docked (Global's Form) runs it flush to the screen's
+     * edges, square on the screen's side, whatever Margin says; Floating keeps Margin's air.
      * Margin alone still sets the gap round the panes.
      */
     public static int barMarginDp(boolean docked, int marginDp) {
@@ -123,11 +141,47 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * Whether a margin stands the bar flush: full width, on Android's navigation, with square
-     * bottom corners.
+     * The screen edge a bar stands flush against, its corners there square: only Docked is flush
+     * (spec one-bar-geometry-2026-12-13), Margin 0 never is. A row stands on the bottom, a rail on
+     * its side, the top bar on the top.
      */
-    public static boolean flush(int marginDp) {
-        return clampMarginDp(marginDp) == 0;
+    public enum FlushEdge {
+        NONE,
+        BOTTOM,
+        LEFT,
+        RIGHT,
+        TOP;
+
+        /** The Dock's edge: none Floating; Docked, the bottom for a row, the rail's side for a rail. */
+        @NonNull
+        public static FlushEdge ofDock(boolean docked, boolean rail, @NonNull RailSide side) {
+            if (!docked) return NONE;
+            if (!rail) return BOTTOM;
+            return side == RailSide.LEFT ? LEFT : RIGHT;
+        }
+
+        /** The top bar's edge: the top when Docked, else none. */
+        @NonNull
+        public static FlushEdge ofTopBar(boolean docked) {
+            return docked ? TOP : NONE;
+        }
+
+        /**
+         * Zeroes the corners on this edge in {@code radii}, as {@link android.graphics.Path}'s
+         * round rect takes them (top-left, top-right, bottom-right, bottom-left, x then y).
+         */
+        public void squareIn(@NonNull float[] radii) {
+            switch (this) {
+                case BOTTOM: java.util.Arrays.fill(radii, 4, 8, 0f); break;
+                case TOP: java.util.Arrays.fill(radii, 0, 4, 0f); break;
+                case LEFT:
+                    radii[0] = radii[1] = 0f;
+                    radii[6] = radii[7] = 0f;
+                    break;
+                case RIGHT: java.util.Arrays.fill(radii, 2, 6, 0f); break;
+                default: break;
+            }
+        }
     }
 
     /**
@@ -325,9 +379,19 @@ public final class ControlBarPlacement {
      */
     public static int statusTopBandPx(boolean statusOnTop, int statusBarPx, int cutoutBottomPx, float barDp,
                                       float density) {
+        return statusTopBandPx(statusOnTop, false, statusBarPx, cutoutBottomPx, barDp, density);
+    }
+
+    /**
+     * As {@link #statusTopBandPx(boolean, int, int, float, float)}, for a bar that is {@code docked}:
+     * it stands straight under Android's status bar ({@link TopStatusBar#dockedInsetPx}), no gap above.
+     */
+    public static int statusTopBandPx(boolean statusOnTop, boolean docked, int statusBarPx, int cutoutBottomPx,
+                                      float barDp, float density) {
         if (!statusOnTop) return 0;
-        return StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density)
-            + StatusPlacement.topBarHeightPx(barDp, density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
+        int top = docked ? TopStatusBar.dockedInsetPx(statusBarPx, cutoutBottomPx)
+            : StatusPlacement.topBarTopPx(statusBarPx, cutoutBottomPx, density);
+        return top + StatusPlacement.topBarHeightPx(barDp, density) + Math.round(StatusPlacement.TOP_GAP_DP * density);
     }
 
     /**

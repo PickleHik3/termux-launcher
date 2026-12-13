@@ -192,7 +192,7 @@ public class ControlBarTopSpotTest {
         int units = DockLayout.UNITS;
         DockItem cpu = DockItem.block(DockBlock.CPU, units - C, C);
         showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C), cpu));
-        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        float pad = TopStatusBar.endPadPx(activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), units).span(cpu);
         float x = (span.from + span.to) / 2f;
         float y = bar.getHeight() / 2f;
@@ -407,7 +407,7 @@ public class ControlBarTopSpotTest {
             DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
         bar.setKeyTarget(true);
         int units = DockLayout.UNITS;
-        float pad = TopStatusBar.endPadPx(bar.getHeight(), activity.getResources().getDisplayMetrics().density);
+        float pad = TopStatusBar.endPadPx(activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP), units)
             .span(DockItem.block(DockBlock.CPU, 0, C));
         float x = (span.from + span.to) / 2f;
@@ -435,7 +435,7 @@ public class ControlBarTopSpotTest {
         workspace.setRows(ControlBarRows.of(ControlBarFront.workspace(1, null,
             Collections.<ControlBarFront.Pane>emptyList(), -1L)));
         workspace.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(layout), ControlBarPlacement.Place.WORKSPACE));
-        float pad = TopStatusBar.endPadPx(workspace.getHeight(), activity.getResources().getDisplayMetrics().density);
+        float pad = TopStatusBar.endPadPx(activity.getResources().getDisplayMetrics().density);
         DockGrid.Span span = new DockGrid(pad, BAR_W - pad, dpOf(activity, DockButtonRows.CELL_GAP_DP),
             DockLayout.UNITS).span(cpu);
         float x = (span.from + span.to) / 2f;

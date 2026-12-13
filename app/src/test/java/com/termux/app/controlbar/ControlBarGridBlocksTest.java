@@ -329,7 +329,7 @@ public class ControlBarGridBlocksTest {
         grid.add(DockRow.of(status.show(), false, status.itemsOf(0)));
         grid.add(shipped.rows().get(1));
         for (boolean flush : new boolean[] {true, false}) {
-            view.setFlush(flush);
+            view.setFlush(flush ? ControlBarPlacement.FlushEdge.BOTTOM : ControlBarPlacement.FlushEdge.NONE);
             show(grid, shipped, ControlBarFront.home(3, 0));
             assertEquals(DockPlacement.Case.CHANGED, view.placement());
             float under = view.getHeight() - view.deckGeometry().deckBottom;
@@ -345,17 +345,22 @@ public class ControlBarGridBlocksTest {
 
     /** A Home whose first row is the place chip and five status items, over the shipped apps row. */
     /**
-     * Review of fix/window-names-group-padding: CPU, memory and weather grouped one cell each keep
-     * the size and the numbers they have ungrouped; the plate's pad comes only from spare room.
+     * CPU, memory and weather grouped one cell each: the plate's pad comes first (spec
+     * one-bar-geometry-2026-12-13), so the line shrinks or drops its % to fit, never grows, and
+     * its items still share one size; the items at the plate's ends draw clear of its curve.
      */
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    @Test public void groupingNarrowReadingsKeepsTheirLinesSize() {
+    @Test public void groupedNarrowReadingsGiveThePadFirstAndShareOneSize() {
         float[] alone = narrowReadingsScales(false);
         float[] grouped = narrowReadingsScales(true);
-        for (int i = 0; i < alone.length; i++) {
-            assertEquals("item " + i + " scale", alone[i], grouped[i], 1e-4f);
+        for (int i = 0; i < 3; i++) {
+            assertTrue("item " + i + " never grows", grouped[i] <= alone[i] + 1e-4f);
         }
-        assertEquals("bare alike", alone[alone.length - 1], grouped[grouped.length - 1], 0f);
+        assertEquals("CPU and memory share the line's size", grouped[0], grouped[1], 1e-4f);
+        StatusItemCells.Cell first = view.mStatusItems.get(0);
+        StatusItemCells.Cell last = view.mStatusItems.get(2);
+        assertTrue("the first item starts past the curve", first.drawn.left > first.rect.left);
+        assertTrue("the last item ends before the curve", last.drawn.right < last.rect.right);
     }
 
     /** The line scale of each of three one-cell readings drawn, then 1 when they drop their unit. */
@@ -484,16 +489,15 @@ public class ControlBarGridBlocksTest {
             view.setCornerRadiusPx(card);
             RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
             assertFalse(reel.isEmpty());
-            float gap = Math.min(reel.top, WIDTH - reel.right);
-            float expected = com.termux.app.chrome.ConcentricCorner.radiusPx(card, gap,
+            float expected = ControlBarPlacement.pieceCornerPx(card,
                 Math.min(reel.width(), reel.height()), 1f);
-            assertEquals("card " + card + ", gap " + gap, expected, view.mReelDrawer.cornerPx(), 0.01f);
+            assertEquals("card " + card, expected, view.mReelDrawer.cornerPx(), 0.01f);
         }
     }
 
-    @Test public void aReelInTheDocksCornerRunsWithTheCardsArcThere() {
-        // At Global's most (24 dp) the reel's corner facing the card's takes the card's corner less
-        // the larger of its two gaps there; its other corners keep the reel's own.
+    @Test public void aReelWearsOneCornerOnAllFourWhereverItStands() {
+        // Every piece wears the card's corner less the inside air on all four corners, in the
+        // card's corner too (spec one-bar-geometry-2026-12-13).
         List<DockRow> rows = new ArrayList<>();
         rows.add(new DockRow(Collections.singletonList(Collections.singletonList(blk(DockBlock.PLACE, 9, 1).withHeight(2))),
             DockRow.Show.KEYBOARD_DOWN, true, 2));
@@ -501,11 +505,8 @@ public class ControlBarGridBlocksTest {
         show(rows, DockLayoutDefaults.home(true, false, false), ControlBarFront.home(3, 0));
         view.setCornerRadiusPx(24f);
         RectF reel = new RectF(view.mReelDrawer.rect());
-        float own = view.mReelDrawer.cornerPx();
-        assertTrue("its top right differs from its own", view.dockCard().corners(reel, own));
-        assertEquals("top right", 24f - Math.max(reel.top, WIDTH - reel.right), view.dockCard().corner(1), 0.01f);
-        assertEquals("top left", own, view.dockCard().corner(0), 0.01f);
-        assertEquals("bottom left", own, view.dockCard().corner(3), 0.01f);
+        assertEquals(ControlBarPlacement.pieceCornerPx(24f, Math.min(reel.width(), reel.height()), 1f),
+            view.mReelDrawer.cornerPx(), 0.01f);
     }
 
     @Test public void aTapOnTheReelsNeighbourGoesToThatPlace() {

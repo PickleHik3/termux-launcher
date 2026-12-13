@@ -608,7 +608,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The tools each place has stored (#452); null leaves the bar's own lists. */
     @Nullable private ControlBarRows.StoredTools mStoredTools;
     /** Whether the bar is out of sight (full screen, #426) and whether edit mode brought it up. */
-    private boolean mFlush;
+    @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
     /** Full screen (#426): the bar, a handle, or the bar raised over the pane. */
     @NonNull private final FullScreenBar mFull = new FullScreenBar();
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
@@ -1898,12 +1898,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setSheet(joins, keyboardSeam);
     }
 
-    /** The bar's bottom corners are square while it stands flush with the screen's bottom (margin 0). */
-    public void setFlush(boolean flush) {
-        if (mFlush == flush) return;
-        mFlush = flush;
-        mView.setFlush(flush);
-        // Its glass is cut again: square at the bottom, or round all round.
+    /** The bar's corners on {@code edge} are square while it stands flush there (Docked). */
+    public void setFlush(@NonNull ControlBarPlacement.FlushEdge edge) {
+        if (mFlush == edge) return;
+        mFlush = edge;
+        mView.setFlush(edge);
+        // Its glass is cut again: square on the flush edge, or round all round.
         restyle();
     }
 
@@ -2367,8 +2367,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (mView.getWidth() > 0 && mView.getHeight() > 0) {
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
-            mView.setBackground(glass != null && mFlush
-                ? new FlushGlass(glass, Math.round(radius) + 1) : glass);
+            mView.setBackground(glass != null && mFlush != ControlBarPlacement.FlushEdge.NONE
+                ? new FlushGlass(glass, mFlush, Math.round(radius) + 1) : glass);
         }
         mView.foldRow().dressPills(mHost::glass, true);
         View pill = mHandle.pill();
@@ -2733,9 +2733,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT, StatusPlacement.topBarHeightPx(mFrontTopDp, density),
             android.view.Gravity.TOP);
-        int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * density);
-        params.leftMargin = side + mTopBarLeftClearPx;
-        params.rightMargin = side + mTopBarRightClearPx;
+        params.leftMargin = mTopBarSidePx + mTopBarLeftClearPx;
+        params.rightMargin = mTopBarSidePx + mTopBarRightClearPx;
         bar.setVisibility(View.GONE);
         bar.setCornerRadiusPx(mHost.cornerRadiusPx());
         chromeLayer.addView(bar, params);
@@ -2754,6 +2753,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 }
             });
         }
+        // Global's Form as it stands: Docked runs it from the screen's top.
+        bar.setFlush(ControlBarPlacement.FlushEdge.ofTopBar(mTopBarDocked));
+        if (spot != null) spot.setDocked(mTopBarDocked);
         // Every value the views read is handed to it as it stands; the top row's own rows come of the layouts.
         mFeed.attach(bar);
         syncStatusItems();
@@ -2817,10 +2819,38 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (bar == null || !(bar.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)) return;
         android.view.ViewGroup.MarginLayoutParams params =
             (android.view.ViewGroup.MarginLayoutParams) bar.getLayoutParams();
-        int side = Math.round(TopStatusBar.SIDE_MARGIN_DP * bar.getResources().getDisplayMetrics().density);
-        params.leftMargin = side + left;
-        params.rightMargin = side + right;
+        params.leftMargin = mTopBarSidePx + left;
+        params.rightMargin = mTopBarSidePx + right;
         bar.setLayoutParams(params);
+    }
+
+    /** The top bar's air from each side, px: Margin Floating, none Docked ({@link #setTopBarForm}). */
+    private int mTopBarSidePx;
+    /** Whether the top bar is Docked: full width from the screen's top, square there. */
+    private boolean mTopBarDocked;
+
+    /**
+     * Shapes the top bar as Global's Form says (spec one-bar-geometry-2026-12-13): Docked runs it
+     * from the screen's top, full width, square there; Floating stands it {@code sidePx} (Margin)
+     * in from each side under Android's status bar. Compares first: a layout only on a change.
+     */
+    public void setTopBarForm(boolean docked, int sidePx) {
+        int side = docked ? 0 : Math.max(0, sidePx);
+        if (docked == mTopBarDocked && side == mTopBarSidePx) return;
+        mTopBarDocked = docked;
+        mTopBarSidePx = side;
+        ControlBarView bar = mTopBar;
+        if (bar == null) return;
+        bar.setFlush(ControlBarPlacement.FlushEdge.ofTopBar(docked));
+        TopSpot spot = bar.topSpot();
+        if (spot != null) spot.setDocked(docked);
+        if (bar.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+            android.view.ViewGroup.MarginLayoutParams params =
+                (android.view.ViewGroup.MarginLayoutParams) bar.getLayoutParams();
+            params.leftMargin = side + mTopBarLeftClearPx;
+            params.rightMargin = side + mTopBarRightClearPx;
+            bar.setLayoutParams(params);
+        }
     }
 
     @Nullable private Runnable mTopHeldListener;
@@ -2835,7 +2865,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         ControlBarView bar = mTopBar;
         if (bar == null) return;
         android.view.ViewGroup.LayoutParams params = bar.getLayoutParams();
-        int px = StatusPlacement.topBarHeightPx(dp, bar.getResources().getDisplayMetrics().density);
+        // Docked, it also reaches up behind Android's status bar (TopSpot).
+        int px = StatusPlacement.topBarHeightPx(dp, bar.getResources().getDisplayMetrics().density)
+            + bar.topInsetPx();
         if (params == null || params.height == px) return;
         params.height = px;
         bar.setLayoutParams(params);

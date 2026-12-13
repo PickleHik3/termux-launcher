@@ -91,6 +91,8 @@ public class EditModeControlsTest {
         Matcher keyed = Pattern.compile("Keyed\\.([A-Z_]+)\\b").matcher(body);
         while (keyed.find()) {
             String key = (String) EditSession.Keyed.class.getField(keyed.group(1)).get(null);
+            // Form's two choices are its values, not controls of their own.
+            if (key.equals(EditSession.Keyed.DOCK_DOCKED) || key.equals(EditSession.Keyed.DOCK_FLOATING)) continue;
             boolean found = false;
             for (EditModeControls.Control control : EditModeControls.all()) {
                 found |= control.card == card && (control.setting.equals(EditSession.Setting.keyedNumber(key))
