@@ -63,5 +63,4 @@ public final class KeyboardSheetLook {
         if (wearsSheet) return LiveChromeShape.ownTop(own);
         return LiveChromeShape.squareTop(own, squareLeft, squareRight);
     }
-
 }

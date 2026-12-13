@@ -8,8 +8,9 @@ import com.termux.app.look.TrmxSurface;
 /**
  * Docked's one sheet (project-docs/active/docked-one-sheet-2026-12-06.md), pure: with the Docked
  * Form the palette, the bar and the in-app keyboard read as one sheet of glass, with a hairline
- * between the parts and only the topmost part's top edge rounded and rimmed. Floating, a rail and
- * a floating keyboard keep their own cards: none of this applies to them.
+ * between the parts and only the topmost part's top edge rounded and rimmed. Floating and a
+ * floating keyboard keep their own cards. A rail stands beside the sheet, square only where it
+ * meets the keyboard's end ({@link #barSquaresKeyboardTop}).
  */
 public final class DockedSheet {
 
