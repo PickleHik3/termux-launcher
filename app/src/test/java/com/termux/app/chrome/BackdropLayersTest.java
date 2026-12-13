@@ -321,4 +321,44 @@ public class BackdropLayersTest {
         assertEquals(-1, BackdropLayers.padWithin(GlassPagePool.QUARTER_POOL_BYTES,
             GlassPagePool.QUARTER_POOL_BYTES, 1440, 400, true, 1440, 1));
     }
+
+    // ---- Local layer staleness --------------------------------------------------------------
+
+    /** A local layer recorded from these views, at this extent, with the ground and scene as now. */
+    private static boolean stale(boolean recordedSceneLive, boolean sceneLive) {
+        return BackdropLayers.localStale(true, true, true, false, false, recordedSceneLive,
+            sceneLive, false);
+    }
+
+    @Test
+    public void localLayerRecordedBeforeTheSceneCameBackIsRecordedAgainWhenItComes() {
+        // A return to Home: the glass records its local layer before the video's first frame is
+        // out (the photo wallpaper drawn in it), then the scene's frames arrive with nothing else
+        // changed. The recording has to go, or its still covers the moving ground for good.
+        assertTrue(stale(false, true));
+        int plan = BackdropLayers.plan(true, true, true, false, stale(false, true), false, false);
+        assertEquals(BackdropLayers.STALE_LOCAL, plan & BackdropLayers.STALE_LOCAL);
+    }
+
+    @Test
+    public void localLayerRecordedOverTheSceneIsRecordedAgainWhenTheSceneGoes() {
+        assertTrue(stale(true, false));
+    }
+
+    @Test
+    public void localLayerStaysWhileNothingItDrawsChanged() {
+        assertFalse(stale(true, true));
+        assertFalse(stale(false, false));
+        int plan = BackdropLayers.plan(true, true, true, false, stale(true, true), false, false);
+        assertEquals(0, plan & BackdropLayers.STALE_LOCAL);
+    }
+
+    @Test
+    public void localLayerKeepsItsOtherReasonsToBeRecordedAgain() {
+        assertTrue(BackdropLayers.localStale(false, true, true, false, false, true, true, false));
+        assertTrue(BackdropLayers.localStale(true, false, true, false, false, true, true, false));
+        assertTrue(BackdropLayers.localStale(true, true, false, false, false, true, true, false));
+        assertTrue(BackdropLayers.localStale(true, true, true, true, false, true, true, false));
+        assertTrue(BackdropLayers.localStale(true, true, true, false, false, true, true, true));
+    }
 }

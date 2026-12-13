@@ -2001,13 +2001,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // that does not holds no dim.
             picture.setRecordedDim(mLocalGround ? dimBeneath() : 0);
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
-            boolean localChanged = !picture.mRecordHoldsLocal
-                || picture.mLocalHoldsGround != mLocalGround
-                || !sameViews(picture.mRecordedLocal, mLocal)
-                || picture.mRecordedWidth != surface.getWidth()
-                || picture.mRecordedHeight != surface.getHeight()
-                || picture.mRecordedMargin != margin || picture.mRecordedReach != reach
-                || (!onPage && !mLocal.isEmpty() && displaced);
+            boolean localChanged = BackdropLayers.localStale(picture.mRecordHoldsLocal,
+                sameViews(picture.mRecordedLocal, mLocal),
+                picture.mRecordedWidth == surface.getWidth()
+                    && picture.mRecordedHeight == surface.getHeight()
+                    && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
+                picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
+                !onPage && !mLocal.isEmpty() && displaced);
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -2047,6 +2047,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 }
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
+                picture.mLocalSceneLive = LiveSceneFrame.current() != null;
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
