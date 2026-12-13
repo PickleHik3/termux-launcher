@@ -62,16 +62,19 @@ public final class TrmxPaneGlass {
     /**
      * Pane {@code paneId}'s glass at {@code blurDp} and {@code tintPercent} of tint, cut to
      * {@code radiusPx}, for {@code anchor} ({@code floating} for a Float's). Null, letting go of
-     * any entry, with no blur or no wallpaper to sample.
+     * any entry, when the tint shows nothing through or there is no wallpaper to sample. At no
+     * Blur it still wears the Live picture, as the Home widgets' glass does
+     * ({@link SheetGlass#asksLive}).
      */
     @Nullable
     public Drawable glass(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent, long paneId,
                           boolean floating) {
-        if (blurDp <= 0 || !mFrames.sampleable()) {
+        boolean asks = SheetGlass.asksLive(tintPercent);
+        if (!asks || !mFrames.sampleable()) {
             mWear.letGo(anchor);
             // A Float stands over tiles, widgets and other Floats: with no wallpaper to sample it
             // has no picture to blur them with, so its glass is its fill, covering (titlebar too).
-            if (blurDp <= 0 || !floating) return null;
+            if (!asks || blurDp <= 0 || !floating) return null;
             return mDress.stored(radiusPx, anchor, blurDp,
                 TrmxGlass.fillWithoutLivePercent(true, false, blurDp, tintPercent), null);
         }

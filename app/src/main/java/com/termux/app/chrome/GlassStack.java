@@ -304,6 +304,12 @@ public final class GlassStack {
         // under the frost filter still reads as a faint wash.
         boolean bare = spec.blurRadiusDp <= 0 && spec.tintAlpha <= 0f && spec.grainPercent <= 0
             && spec.tintColor == null;
+        // ... unless the frame bends: then it is the glass itself, its bend, edge and rim drawn
+        // by the program, as a Home widget card wears them over a Look with no Blur (Prism).
+        if (bare && backdrop != null) {
+            backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
+            if (probe.drawsEdge(backdrop)) bare = false;
+        }
         if (bare) backdrop = null;
         glass.noteBandBlur(spec.band, backdrop != null ? spec.blurRadiusDp : 0);
         // The frame, when there is one, is drawn over the page's dim: the band's content stands

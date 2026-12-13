@@ -307,8 +307,12 @@ public class GlassSlabTest {
         // Additive: the same surround adds the same light over a dark or a bright picture.
         assertEquals(SLAB.lit(0.6f, slope, 0f, 0f, 0.8f, 1f) - SLAB.lit(0.6f, slope, 0f, 0f),
             bright - none, 1e-6f);
-        assertEquals("Shine scales it", none + 2f * (bright - none),
-            SLAB.lit(lin, slope, 0f, 0f, 0.8f, 2f), 1e-6f);
+        assertEquals("Shine scales it down", none + 0.5f * (bright - none),
+            SLAB.lit(lin, slope, 0f, 0f, 0.8f, 0.5f), 1e-6f);
+        // Above the glass as it ships the reflection holds: a brighter edge is the rim's line, not
+        // a wash over the zone (the developer, 2026-12-13: "a milky plastic wash").
+        assertEquals("never past the glass as it ships", bright,
+            SLAB.lit(lin, slope, 0f, 0f, 0.8f, 2.5f), 1e-6f);
         assertEquals("Shine 0 keeps none of it", none, SLAB.lit(lin, slope, 0f, 0f, 0.8f, 0f), 0f);
         assertEquals("reflect 0 keeps none of it", GlassSlab.parse("reflect=0").lit(lin, slope, 0f, 0f),
             GlassSlab.parse("reflect=0").lit(lin, slope, 0f, 0f, 0.8f, 1f), 0f);

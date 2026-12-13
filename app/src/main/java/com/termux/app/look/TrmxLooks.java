@@ -29,9 +29,8 @@ public final class TrmxLooks {
     public static final String TINTED = "stock";
     public static final String SOLID = "solid";
     /**
-     * Prism: clear glass with very dramatic light, in the tile Liquid had: the deepest bend and full
-     * shine, over a little Opacity and the least Blur, so what stands on it (a window's text) reads
-     * on glass rather than on the wallpaper behind it (the developer, 2026-12-11).
+     * Prism: clear glass with dramatic light, in the tile Liquid had: the deepest bend and bright
+     * edges over no Opacity and no Blur (the developer, 2026-12-13).
      */
     public static final String PRISM = "prism";
     /**
@@ -44,20 +43,34 @@ public final class TrmxLooks {
     static final int CLEAR_FLOOR_SHARE = 0;
     static final int PRISM_FLOOR_SHARE = 0;
 
-    /** Prism's Opacity: a little, so the glass is a surface without losing its clearness. */
-    static final int PRISM_OPACITY = 10;
+    /**
+     * Clear's and Prism's numbers as the edit mode's rows read them (the developer, 2026-12-13):
+     * Opacity and Tint in percent, Blur and Grain as the stop counted from 1 ("2 of 8"), Depth,
+     * Edge brightness and Edge width in percent. Grain follows Blur on a pick, which is the same
+     * stop for both.
+     */
+    static final int CLEAR_OPACITY = 8;
+    static final int CLEAR_BLUR_STOP = 1;
+    static final int CLEAR_DEPTH = 60;
+    static final int CLEAR_SHINE = 60;
+    static final int CLEAR_EDGE_WIDTH = 25;
+    static final int PRISM_OPACITY = 0;
+    static final int PRISM_BLUR_STOP = 0;
+    static final int PRISM_DEPTH = 100;
+    static final int PRISM_SHINE = 80;
+    static final int PRISM_EDGE_WIDTH = 40;
 
     private static final TrmxLookSource SHIPPED = () -> Collections.unmodifiableList(Arrays.asList(
-        new TrmxLookSource.Look(CLEAR, 8, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.CLEAR)),
-            GlassMaterial.bendForDepth(90), 85, 0, CLEAR_FLOOR_SHARE),
+        new TrmxLookSource.Look(CLEAR, CLEAR_OPACITY, TrmxBlurStops.blurDpOf(CLEAR_BLUR_STOP),
+            GlassMaterial.bendForDepth(CLEAR_DEPTH), CLEAR_SHINE, 0, CLEAR_FLOOR_SHARE, CLEAR_EDGE_WIDTH),
         new TrmxLookSource.Look(FROSTED, 60, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.MIST)),
             GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT, 0),
         new TrmxLookSource.Look(TINTED, 46, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.TINT)),
             21, GlassMaterial.SHINE_DEFAULT, GlassMaterial.TINT_LOOK_PERCENT),
         // Solid is opaque: a plain window that samples nothing and blurs nothing (2026-12-11).
         new TrmxLookSource.Look(SOLID, 100, 0, 0, 30, 0),
-        new TrmxLookSource.Look(PRISM, PRISM_OPACITY, FrostStops.blurDpAt(FrostStops.positionOf(FrostStops.PRISM)),
-            GlassMaterial.bendForDepth(100), 100, 0, PRISM_FLOOR_SHARE)));
+        new TrmxLookSource.Look(PRISM, PRISM_OPACITY, TrmxBlurStops.blurDpOf(PRISM_BLUR_STOP),
+            GlassMaterial.bendForDepth(PRISM_DEPTH), PRISM_SHINE, 0, PRISM_FLOOR_SHARE, PRISM_EDGE_WIDTH)));
 
     @NonNull
     public static TrmxLookSource shipped() {

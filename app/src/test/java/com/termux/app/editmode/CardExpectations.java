@@ -36,7 +36,9 @@ final class CardExpectations {
 
     static {
         Map<String, String[]> global = card("Global");
-        global.put("Global", new String[] {"look.look", "look.global.", "look.depth", "look.shine", "look.grain"});
+        // A Look chip sets its preset's slab and light: Depth, Shine and Edge width (2026-12-13).
+        global.put("Global", new String[] {"look.look", "look.global.", "look.depth", "look.shine",
+            "look.edgeWidth", "look.grain"});
         global.put("Corner radius", new String[] {"look.corners"});
         global.put("Padding", keyed("margin"));
         global.put("Depth", new String[] {"look.depth"});

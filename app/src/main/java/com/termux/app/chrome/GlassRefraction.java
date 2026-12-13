@@ -657,8 +657,9 @@ public final class GlassRefraction {
         "uniform float uDepth;\n" +
         // The colour split, 0..kDispFull: Look.dispersion.
         "uniform float uDisp;\n" +
-        // How much of the light shows, 0..2.5: the rim's white and the wallpaper the lens zone
-        // reflects. Look.shine (GlassMaterial.shineScale); 1 is the glass as it ships.
+        // How much of the light shows, 0..2.5: the rim's white, and up to 1 the wallpaper the lens
+        // zone reflects (GlassSlab.reflectShine). Look.shine (GlassMaterial.shineScale); 1 is the
+        // glass as it ships.
         "uniform float uShine;\n" +
         "uniform float uLensShare;\n" +
         // 1 where content is the surface's own picture (a RenderEffect: the dock, the live
@@ -1225,7 +1226,7 @@ public final class GlassRefraction {
         // turned slab's reflected ray leans with the turn, so the far edge sees further out.
         // Linear and premultiplied, added by envW: it reflects colour, it never multiplies the
         // picture let through. Held inside the rect where content is the surface's own picture.
-        "            float envK = envW * kEnvK * uShine;\n" +
+        "            float envK = envW * kEnvK * min(uShine, 1.0);\n" +
         "            if (envK > 0.0) {\n" +
         "                float envReach = kEnvReachDp * uDensity;\n" +
         "                float2 envAt = fragCoord + n * (2.0 * max(inside, 0.0) + envReach);\n" +

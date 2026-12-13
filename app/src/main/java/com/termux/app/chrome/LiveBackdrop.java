@@ -341,6 +341,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return (Math.max(0, width) + m) * (Math.max(0, height) + m);
     }
 
+    /**
+     * The bend pass's offscreen layer ({@link TrmxGlassWear#refractionBytes}) of a Live surface
+     * {@code width} by {@code height} px, as effect area: 4 bytes a pixel. Every Trmx glass bends,
+     * so a surface's area in the residency's budget is its effect layer and this.
+     */
+    public static long bendAreaPx(int width, int height) {
+        return TrmxGlassWear.refractionBytes(width, height) / 4L;
+    }
+
     /** {@link #effectAreaPx} in bytes, 4 a pixel. */
     public static long effectLayerBytes(int width, int height, int marginPx) {
         return effectAreaPx(width, height, marginPx) * 4L;

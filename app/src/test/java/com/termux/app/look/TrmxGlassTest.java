@@ -312,24 +312,26 @@ public class TrmxGlassTest {
     @Test
     public void theContentLayerWearsTheLookAsItIs() {
         store.pick(TrmxLooks.PRISM, true);
-        int prismBlur = com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM);
+        int prismBlur = TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP);
         assertEquals(prismBlur, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, store).blurDp);
         assertEquals(prismBlur, TrmxGlass.resolve(TrmxSurface.WINDOWS, store).blurDp);
         assertEquals(prismBlur, TrmxGlass.global(store).blurDp);
         store.pick(TrmxLooks.CLEAR, true);
-        assertEquals(7, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, store).blurDp);
-        assertEquals(7, TrmxGlass.resolve(TrmxSurface.WINDOWS, store).blurDp);
+        int clearBlur = TrmxBlurStops.blurDpOf(TrmxLooks.CLEAR_BLUR_STOP);
+        assertEquals(clearBlur, TrmxGlass.resolve(TrmxSurface.HOME_WIDGETS, store).blurDp);
+        assertEquals(clearBlur, TrmxGlass.resolve(TrmxSurface.WINDOWS, store).blurDp);
     }
 
     @Test
     public void aRaisedBlurKeepsTheLooksGrain() {
         store.pick(TrmxLooks.PRISM, true);
-        int prismGrain = TrmxBlurStops.grainPercent(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM));
+        int prismGrain = TrmxBlurStops.grainPercent(TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP));
         assertEquals(prismGrain, TrmxGlass.resolve(TrmxSurface.SHEETS, store).grainPercent);
         assertEquals(prismGrain, TrmxGlass.resolveFloat(store).grainPercent);
         assertEquals(prismGrain, TrmxGlass.resolveFloored(store).grainPercent);
         store.pick(TrmxLooks.CLEAR, true);
-        assertEquals(TrmxBlurStops.grainPercent(7), TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, store).grainPercent);
+        assertEquals(TrmxBlurStops.grainPercent(TrmxBlurStops.blurDpOf(TrmxLooks.CLEAR_BLUR_STOP)),
+            TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, store).grainPercent);
     }
 
     @Test
@@ -413,12 +415,25 @@ public class TrmxGlassTest {
         assertEquals(92f, TrmxGlass.elementFillPercent(92f), 0f);
     }
 
-    /** Prism is clear glass with a little Opacity and the least Blur (the developer, 2026-12-11). */
+    /**
+     * The shipped presets as the developer set them on 2026-12-13: Clear at 8% Opacity, Blur and
+     * Grain 2 of 8, Depth 60, Edge brightness 60, Edge width 25; Prism at no Opacity, Blur and
+     * Grain 1 of 8 (none), Depth 100, Edge brightness 80, Edge width 40. Neither tints.
+     */
     @Test
-    public void prismIsTenPercentAndTheFirstFrostStop() {
-        assertEquals(10, TrmxLooks.PRISM_OPACITY);
-        assertEquals(5, com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(
-            com.termux.shared.termux.settings.preferences.FrostStops.PRISM));
+    public void clearAndPrismWearTheDevelopersNumbers() {
+        TrmxLookSource.Look clear = TrmxLooks.shipped().find(TrmxLooks.CLEAR);
+        assertEquals(8, clear.opacity);
+        assertEquals(TrmxBlurStops.blurDpOf(1), clear.blur);
+        assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(60), clear.bendDp);
+        assertEquals(60, clear.shine);
+        assertEquals(25, clear.edgeWidth);
+        TrmxLookSource.Look prism = TrmxLooks.shipped().find(TrmxLooks.PRISM);
+        assertEquals(0, prism.opacity);
+        assertEquals(0, prism.blur);
+        assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.bendForDepth(100), prism.bendDp);
+        assertEquals(80, prism.shine);
+        assertEquals(40, prism.edgeWidth);
         assertEquals(0, TrmxLooks.PRISM_FLOOR_SHARE);
     }
 
@@ -427,7 +442,7 @@ public class TrmxGlassTest {
         store.pick(TrmxLooks.PRISM, true);
         TrmxGlass.Worn global = TrmxGlass.global(store);
         assertEquals(TrmxLooks.PRISM_OPACITY, global.opacityPercent);
-        assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.PRISM), global.blurDp);
+        assertEquals(TrmxBlurStops.blurDpOf(TrmxLooks.PRISM_BLUR_STOP), global.blurDp);
         store.setCustomValue(TrmxProperty.OPACITY, 12);
         store.pick(TrmxLookStore.CUSTOM, true);
         store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 90);

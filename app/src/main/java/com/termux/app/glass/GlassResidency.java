@@ -98,10 +98,19 @@ public final class GlassResidency {
         }
     }
 
-    static final Tier ABOVE_8_GIB = new Tier(2.5f, 16, 2);
-    static final Tier ABOVE_6_GIB = new Tier(1.75f, 12, 2);
-    static final Tier ABOVE_4_GIB = new Tier(1f, 8, 1);
-    static final Tier SMALL = new Tier(0.5f, 4, 1);
+    /**
+     * What every Live surface's bend pass adds to its effect layer's area: the pass is drawn at
+     * half the surface's size each way ({@code TrmxGlassWear.REFRACTION_SCALE}), so a quarter.
+     * Every Trmx glass bends since 2026-12-13 (the developer: every surface wears the widgets'
+     * look, "increase the memory budget as much as needed"), so each tier's screens grow by it and
+     * the surfaces that fitted before still fit.
+     */
+    static final float BEND_SHARE = 1.25f;
+
+    static final Tier ABOVE_8_GIB = new Tier(2.5f * BEND_SHARE, 16, 2);
+    static final Tier ABOVE_6_GIB = new Tier(1.75f * BEND_SHARE, 12, 2);
+    static final Tier ABOVE_4_GIB = new Tier(1f * BEND_SHARE, 8, 1);
+    static final Tier SMALL = new Tier(0.5f * BEND_SHARE, 4, 1);
 
     /** The tier of a phone with {@code totalMemBytes} of RAM ({@code MemoryInfo.totalMem}). */
     @NonNull

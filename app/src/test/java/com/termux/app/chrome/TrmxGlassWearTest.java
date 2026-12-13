@@ -617,7 +617,8 @@ public class TrmxGlassWearTest {
         assertNotNull(routing);
         assertEquals(com.termux.app.glass.GlassRoute.EFFECT, routing.route);
         assertTrue(routing.hot);
-        assertEquals(LiveBackdrop.effectAreaPx(1000, 300, 20), routing.areaPx);
+        assertEquals("its effect layer and its bend pass",
+            LiveBackdrop.effectAreaPx(1000, 300, 20) + 500L * 150L, routing.areaPx);
         assertEquals(routing.areaPx, glass.effectAreaPx());
         wear.letGo(bar);
         assertTrue(wear.chromeRoutes().isEmpty());

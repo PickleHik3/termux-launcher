@@ -368,7 +368,8 @@ public final class TrmxGlassWear {
 
     /**
      * The bar's or a sheet's glass counts its effect layer in the Live area budget (review P3-2):
-     * the effect route, on screen, the surface and its blur margin each side. A window's glass is
+     * the effect route, on screen, the surface and its blur margin each side, and its bend pass
+     * ({@link LiveBackdrop#bendAreaPx}). A window's glass is
      * routed by the tiling desktop, which knows its ring, not here.
      */
     private void routeChrome(@NonNull GlassService glass, @NonNull Worn worn) {
@@ -376,7 +377,8 @@ public final class TrmxGlassWear {
         int margin = Math.round(worn.blurRadiusPx);
         com.termux.app.glass.GlassRegistry.Routing routing = new com.termux.app.glass.GlassRegistry.Routing(
             com.termux.app.glass.GlassRoute.EFFECT,
-            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin), true);
+            LiveBackdrop.effectAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight(), margin)
+                + LiveBackdrop.bendAreaPx(worn.anchor.getWidth(), worn.anchor.getHeight()), true);
         if (routing.equals(mChromeRoutes.get(worn.element))) return;
         mChromeRoutes.put(worn.element, routing);
         glass.setRoutes(CHROME_OWNER, new HashMap<>(mChromeRoutes));
@@ -504,7 +506,8 @@ public final class TrmxGlassWear {
     /**
      * The glass over the recorder's Live picture: the picture, frosted as a stored frame is
      * ({@link GlassFilters#frost(int)}), then the Trmx material (tint, grain), cut to the rounded
-     * outline. With {@code refract} (the control bar, which wears the dock's glass, ADR 0033) the
+     * outline. With {@code refract} (every Trmx glass since 2026-12-13, which wears the dock's
+     * glass, ADR 0033; each surface keeps its program across dresses, {@link KeptPrograms}) the
      * picture is drawn through the physical glass program as the dock's backdrop is
      * ({@link GlassRefraction}, the rim and the bent edge from the shader) and the material lays
      * no rim of its own: one rim. Without it, or where the program cannot run, the picture is
@@ -516,7 +519,10 @@ public final class TrmxGlassWear {
         Drawable picture = live.drawable();
         picture.setColorFilter(GlassFilters.frost(Math.round(spec.tintAlpha * 100f)));
         Drawable shown = new ContentBoxPicture(picture, live.surface());
-        GlassRefraction.Program program = refract ? refraction(density) : null;
+        // The surface's own program, kept across its dresses (KeptPrograms): never compiled anew
+        // as a policy event dresses every glass again.
+        GlassRefraction.Program program = refract
+            ? PROGRAMS.programFor(live.surface(), density, () -> refraction(density)) : null;
         if (program != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             shown = new RefractedPicture(shown, program, spec.look, density, spec.cornerRadiusPx,
                 spec.seams);
@@ -537,6 +543,9 @@ public final class TrmxGlassWear {
         GlassStack.Spec material = spec.withOwnOutline(false);
         return programRim ? material.withRim(false) : material;
     }
+
+    /** Each Live surface's bend program ({@link #overLive}). */
+    private static final KeptPrograms<GlassRefraction.Program> PROGRAMS = new KeptPrograms<>();
 
     /** A refraction program for a Live picture, or null where none can run (below Android 13). */
     @Nullable
@@ -570,10 +579,10 @@ public final class TrmxGlassWear {
      */
     /**
      * How much smaller than the surface the refraction pass runs: half on each side. The picture
-     * under it is the blur at a quarter (LivePicture.SCALE), so nothing of the picture is lost; the
-     * pass's own offscreen layer stays inside the bar picture's share of the Live budget
-     * ({@link LiveBackdrop#MAX_LAYER_BYTES}, LiveBackdropBudgetTest), where a full-size pass at the
-     * worst bar (2.9 MB) would not (review P2).
+     * under it is the blur at a quarter (LivePicture.SCALE), so nothing of the picture is lost.
+     * The pass's offscreen layer, a quarter of the surface's pixels, is counted with the surface's
+     * effect layer in the residency's area budget ({@link LiveBackdrop#bendAreaPx}); a full-size
+     * pass would be four times that.
      */
     static final int REFRACTION_SCALE = 2;
 
@@ -598,10 +607,11 @@ public final class TrmxGlassWear {
         @NonNull private final Drawable mPicture;
         @NonNull private final GlassRefraction.Program mProgram;
         @NonNull private final android.graphics.RenderNode mNode =
-            new android.graphics.RenderNode("terl-bar-glass");
+            new android.graphics.RenderNode("trmx-glass-bend");
         private final float mRadiusPx;
         private final int mSeams;
         private final float mReachPx;
+        @NonNull private final GlassRefraction.Look mLook;
         @NonNull private final float[] mRim = new float[4];
         private int mNodeWidth;
         private int mNodeHeight;
@@ -615,6 +625,7 @@ public final class TrmxGlassWear {
             mRadiusPx = radiusPx / REFRACTION_SCALE;
             mSeams = seams;
             mReachPx = GlassRefraction.seamReachPx(look, density / REFRACTION_SCALE, mRadiusPx);
+            mLook = look;
             program.setLook(look);
             picture.setCallback(this);
         }
@@ -627,6 +638,9 @@ public final class TrmxGlassWear {
             mNode.setPosition(0, 0, mNodeWidth, mNodeHeight);
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
             GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
+            // The program is the surface's, shared with whatever picture replaced this one
+            // (KeptPrograms): every uniform the effect copies is this picture's own.
+            mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
             mNode.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(

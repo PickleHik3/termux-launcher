@@ -97,9 +97,10 @@ public class LiveBackdropBudgetTest {
     public void theResidentBudgetCountsTheEffectAreaByTier() {
         long screen = (long) LiveBackdrop.BUDGET_SCREEN_WIDTH * LiveBackdrop.BUDGET_SCREEN_HEIGHT * 4L;
         long gib = 1024L * 1024L * 1024L;
-        assertEquals(LiveBackdrop.BUDGET_BYTES + Math.round(2.5 * screen),
+        // A quarter more than before every surface bent (GlassResidency.BEND_SHARE).
+        assertEquals(LiveBackdrop.BUDGET_BYTES + Math.round(2.5 * 1.25 * screen),
             LiveBackdrop.residentBudgetBytes(com.termux.app.glass.GlassResidency.tier(12L * gib, false)));
-        assertEquals(LiveBackdrop.BUDGET_BYTES + Math.round(0.5 * screen),
+        assertEquals(LiveBackdrop.BUDGET_BYTES + Math.round(0.5 * 1.25 * screen),
             LiveBackdrop.residentBudgetBytes(com.termux.app.glass.GlassResidency.tier(3L * gib, false)));
     }
 

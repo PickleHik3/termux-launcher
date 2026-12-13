@@ -299,6 +299,7 @@ public final class StoredTrmxLookStore implements TrmxLookStore {
         if (preset != null) {
             physical.setBendDp(preset.bendDp);
             physical.setShine(preset.shine);
+            physical.setEdgeWidth(preset.edgeWidth);
             store.remove(KEY_DEPTH_SET);
             // A shipped Look's grain is its Blur's.
             if (grainSet()) clearGrain();

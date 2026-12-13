@@ -304,10 +304,14 @@ neighbour's*, so any one crossing fits:
 
 | RAM (`ActivityManager.MemoryInfo.totalMem`, `isLowRamDevice`) | Effect area | On pong's screen | Blur + scene layers | Pages pool | Warm windows (count) |
 |---|---|---|---|---|---|
-| more than 8 GiB (pong) | 2.5 screens | 26.0 MB | ≤ 1/16 of area ×2 (scene), ~3.3 MB | 6 MiB | 16 |
-| more than 6 up to 8 GiB | 1.75 screens | 18.2 MB | ~2.3 MB | 6 MiB | 12 |
-| more than 4 up to 6 GiB | 1 screen | 10.4 MB | ~1.3 MB | 6 MiB | 8 |
-| 4 GiB or less, or low-RAM | 0.5 screen (bar + one Float); tiles always parity, scene ground off | 5.2 MB | ~0.7 MB | 2 MiB (eighth) | 4 |
+| more than 8 GiB (pong) | 3.125 screens | 32.6 MB | ≤ 1/16 of area ×2 (scene), ~3.3 MB | 6 MiB | 16 |
+| more than 6 up to 8 GiB | 2.19 screens | 22.8 MB | ~2.3 MB | 6 MiB | 12 |
+| more than 4 up to 6 GiB | 1.25 screens | 13.0 MB | ~1.3 MB | 6 MiB | 8 |
+| 4 GiB or less, or low-RAM | 0.625 screen (bar + one Float); tiles always parity, scene ground off | 6.5 MB | ~0.7 MB | 2 MiB (eighth) | 4 |
+
+(Since 2026-12-13 every Live surface bends: its half-scale bend pass, a quarter of its pixels,
+is counted with its effect layer, and each tier grew by that quarter, `GlassResidency.BEND_SHARE`;
+the figures below predate it and grow by 6.5 MB on pong.)
 
 On pong the worst resident Live total is about 26.0 + 3.3 + 6.3 ≈ **35.6 MB** during a crossing,
 and about **15 MB** at rest in the typical case (7.8 MiB effect + 1.1 MiB blur + pool). Compare

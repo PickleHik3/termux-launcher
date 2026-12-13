@@ -251,6 +251,17 @@ public final class TerminalCommandPaletteController
      * palette draws content only, and the spring above does not run. Latched per show.
      */
     private boolean mBarGlass;
+    /**
+     * Under Trmx, a palette standing apart from the Dock (beside a rail, or with the bar not
+     * shown) wears the Dock's own glass on {@link #mDockGlassView} ({@link CommandPaletteDockGlass}).
+     */
+    private boolean mDockGlass;
+    @Nullable private View mDockGlassView;
+    /** The host's Dock glass, when it has a Dock to give it. */
+    @Nullable private CommandPaletteDockGlass.Source mDockGlassSource;
+    /** Where the Dock's glass stands now, host coordinates; empty while it is not worn. */
+    @NonNull private final RectF mDockGlassBounds = new RectF();
+    @NonNull private final RectF mDockGlassRest = new RectF();
     /** Whether this show's room has been read; before it no height goes to the bar. */
     private boolean mBarPlaced;
     /** The bar's row in host coordinates, read when the glass is placed; the frame's base. */
@@ -430,6 +441,8 @@ public final class TerminalCommandPaletteController
     public void setTrmxHost(@Nullable CommandPaletteTrmxHost host) {
         mTrmxHost = host == null ? CommandPaletteTrmxHost.NONE : host;
         mTopRow = host instanceof CommandPaletteTopRow ? (CommandPaletteTopRow) host : CommandPaletteTopRow.NONE;
+        mDockGlassSource = host instanceof CommandPaletteDockGlass.Source
+            ? (CommandPaletteDockGlass.Source) host : null;
     }
 
     /**
@@ -614,7 +627,11 @@ public final class TerminalCommandPaletteController
             resolveAnchor();
         }
         mBarPlaced = true;
-        mView.setOverBarGlass(mBarGlass);
+        // Apart from the bar, under Trmx, the palette is still the Dock's extension: its glass.
+        mDockGlass = !mBarGlass && mTrmxMaterial != null && mDockGlassView != null
+            && mDockGlassSource != null;
+        // On either glass of the Dock's the palette draws its content only.
+        mView.setOverBarGlass(mBarGlass || mDockGlass);
         resolveSeed();
         mView.setModalBounds(mModalBounds);
         mView.setOpenFrameWidth(openFrameWidth());
@@ -677,6 +694,7 @@ public final class TerminalCommandPaletteController
         mProgress.reset(0f);
         if (mBarGlass) mTrmxHost.setBarPalette(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
+        releaseDockGlass();
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
         mPaletteHost.onPaletteSettledShut();
         endKeyboardPairing();
@@ -691,6 +709,7 @@ public final class TerminalCommandPaletteController
         if (mView != null) return true;
         mHost = mPaletteHost.findView(R.id.command_palette_host);
         mGlass = mPaletteHost.findView(R.id.command_palette_glass);
+        mDockGlassView = mPaletteHost.findView(R.id.command_palette_dock_glass);
         View blur = mPaletteHost.findView(R.id.command_palette_blur);
         if (mHost == null || mGlass == null || blur == null) return false;
         mBackdrop = blur instanceof ImageView
@@ -850,6 +869,7 @@ public final class TerminalCommandPaletteController
     private void onCollapsed() {
         mGlass.setVisibility(View.INVISIBLE);
         if (mBackdrop != null) mBackdrop.close();
+        releaseDockGlass();
         // Drop the full-screen frost bitmap while shut; the next show() rebuilds it.
         ImageView frost = mPaletteHost.findView(R.id.command_palette_wallpaper_backdrop);
         if (frost != null) {
@@ -880,6 +900,30 @@ public final class TerminalCommandPaletteController
             }
             return;
         }
+        // Shown before it is dressed: the glass service places what it is asked for.
+        if (mDockGlass && mDockGlassView != null) mDockGlassView.setVisibility(View.VISIBLE);
+        Drawable dock = mDockGlass && mDockGlassView != null && mDockGlassSource != null
+            ? mDockGlassSource.dockGlass(mDockGlassView, mOpenRadiusPx) : null;
+        if (mDockGlass && dock == null) {
+            // No Dock glass to wear: the palette keeps its own, drawn whole.
+            mDockGlass = false;
+            mView.setOverBarGlass(false);
+            releaseDockGlass();
+        }
+        if (dock != null) {
+            // The Dock's glass is the palette's: no panel picture, no frost of its own.
+            if (mBackdrop != null) mBackdrop.close();
+            if (blur != null) blur.setVisibility(View.GONE);
+            if (frost != null) {
+                frost.setImageDrawable(null);
+                frost.setVisibility(View.GONE);
+            }
+            mDockGlassBounds.setEmpty();
+            mDockGlassView.setVisibility(View.VISIBLE);
+            mDockGlassView.setBackground(dock);
+            return;
+        }
+        releaseDockGlass();
         if (trmx != null) {
             applyTrmxBackdrop(trmx, frost, blur);
             return;
@@ -971,6 +1015,40 @@ public final class TerminalCommandPaletteController
         mView.setCard(-1f, 0f);
         mView.setFrame(mFrame, mCurrentRadius, ramp(p, BODY_FADE_START, BODY_FADE_END), p);
         mGlass.invalidateOutline();
+        if (mDockGlass) {
+            mDockGlassRest.set(openLeft, Float.isNaN(mBarRoomTop) ? openBottom - mHeight.target
+                : Math.max(mBarRoomTop, openBottom - mHeight.target), openRight, openBottom);
+            boolean atRest = mOpen && Math.abs(mProgress.value - 1f) < 0.002f
+                && Math.abs(mHeight.value - mHeight.target) < 0.5f;
+            boolean sprouting = !mOpen || Math.abs(mProgress.value - 1f) >= 0.002f;
+            if (CommandPaletteDockGlass.place(mDockGlassBounds, mFrame, mDockGlassRest, mSeed, sprouting,
+                    atRest)) {
+                placeDockGlass();
+            }
+        }
+    }
+
+    /** Stands the Dock's glass view on {@link #mDockGlassBounds}; laid out only when they moved. */
+    private void placeDockGlass() {
+        View view = mDockGlassView;
+        if (view == null) return;
+        android.widget.FrameLayout.LayoutParams params =
+            (android.widget.FrameLayout.LayoutParams) view.getLayoutParams();
+        params.leftMargin = Math.round(mDockGlassBounds.left);
+        params.topMargin = Math.round(mDockGlassBounds.top);
+        params.width = Math.max(1, Math.round(mDockGlassBounds.width()));
+        params.height = Math.max(1, Math.round(mDockGlassBounds.height()));
+        view.setLayoutParams(params);
+    }
+
+    /** Takes the Dock's glass off the palette's view, letting its entry go. */
+    private void releaseDockGlass() {
+        View view = mDockGlassView;
+        if (view == null || view.getVisibility() == View.GONE) return;
+        view.setBackground(null);
+        view.setVisibility(View.GONE);
+        mDockGlassBounds.setEmpty();
+        if (mDockGlassSource != null) mDockGlassSource.releaseDockGlass(view);
     }
 
     /**
