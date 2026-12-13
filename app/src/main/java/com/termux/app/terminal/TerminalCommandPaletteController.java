@@ -1020,7 +1020,9 @@ public final class TerminalCommandPaletteController
                 : Math.max(mBarRoomTop, openBottom - mHeight.target), openRight, openBottom);
             boolean atRest = mOpen && Math.abs(mProgress.value - 1f) < 0.002f
                 && Math.abs(mHeight.value - mHeight.target) < 0.5f;
-            if (CommandPaletteDockGlass.place(mDockGlassBounds, mFrame, mDockGlassRest, mSeed, atRest)) {
+            boolean sprouting = !mOpen || Math.abs(mProgress.value - 1f) >= 0.002f;
+            if (CommandPaletteDockGlass.place(mDockGlassBounds, mFrame, mDockGlassRest, mSeed, sprouting,
+                    atRest)) {
                 placeDockGlass();
             }
         }

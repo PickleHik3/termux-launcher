@@ -159,6 +159,18 @@ public class CommandPaletteBarGlassTest {
         assertEquals("let go as it shut", 1, f.trmx.released);
     }
 
+    /** Review P2: a palette shut at once (edit mode's preview, a pause) lets the Dock's glass go too. */
+    @Test
+    public void besideARailADismissLetsTheDocksGlassGo() {
+        Fixture f = new Fixture();
+        f.trmx.holds = false;
+        f.trmx.material = new CommandPaletteTrmxHost.Material(0xFF202020, 20, 0, 26f);
+        f.palette.toggle();
+        f.palette.dismissImmediately();
+        assertEquals(View.GONE, f.dockGlass.getVisibility());
+        assertEquals(1, f.trmx.released);
+    }
+
     private static boolean overBarGlass(TerminalCommandPaletteController palette) {
         return ReflectionHelpers.<Boolean>getField(palette, "mBarGlass");
     }

@@ -37,15 +37,15 @@ public final class CommandPaletteDockGlass {
 
     /**
      * The glass's bounds for this frame, into {@code held} (what it stood at, empty before the
-     * first): {@code rest} once the palette has settled there ({@code atRest}); else, while it
-     * opens, shuts or changes height, what it held grown to take in {@code rest}, the {@code seed}
-     * it grows from and shrinks to, and the {@code frame} drawn now. A motion's frames are blends
-     * of the seed, the rest and where the last motion stood, so the box is laid out as the motion
-     * starts and again as it settles, and grows past that only by a spring's overshoot. True when
-     * they changed.
+     * first): {@code rest} once the palette has settled there ({@code atRest}); else what it held
+     * grown to take in {@code rest} and the {@code frame} drawn now, and the {@code seed} it grows
+     * from and shrinks to while it opens or shuts ({@code sprouting}). A motion's frames are blends
+     * of those, so the box is laid out as the motion starts and again as it settles, and grows
+     * past that only by a spring's overshoot. A height change alone leaves the seed out: the rim
+     * stands at the box's edge, which must stay the palette's own. True when they changed.
      */
     static boolean place(@NonNull RectF held, @NonNull RectF frame, @NonNull RectF rest,
-                         @NonNull RectF seed, boolean atRest) {
+                         @NonNull RectF seed, boolean sprouting, boolean atRest) {
         float left = held.left;
         float top = held.top;
         float right = held.right;
@@ -57,7 +57,7 @@ public final class CommandPaletteDockGlass {
             held.union(whole(rest));
         }
         if (!atRest) {
-            held.union(whole(seed));
+            if (sprouting) held.union(whole(seed));
             held.union(whole(frame));
         }
         return held.left != left || held.top != top || held.right != right || held.bottom != bottom;
