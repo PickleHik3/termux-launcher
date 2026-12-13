@@ -40,15 +40,16 @@ import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.material.M3;
-import com.termux.app.notice.AppNotice;
 import com.termux.app.AppEdition;
 import com.termux.app.x11.DistroSetupStore;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
 import com.termux.app.x11.GuiAppsSetup;
+import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetupGuide;
 import com.termux.app.x11.GuiAppsSetupGuide.Step;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
-import com.termux.shared.interact.ShareUtils;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -59,10 +60,11 @@ import java.util.concurrent.Executors;
  * edition and on the source picked ({@link GuiAppsSetupGuide#stepsFor}); the progress line counts
  * only those.
  *
- * <p>The guide installs nothing itself. It builds a command with {@link GuiAppsSetup}, puts it on
- * the clipboard, and the user pastes it into the terminal, where the minutes of downloading and
- * the one password are plainly visible. Every choice is written straight to the launcher's own
- * preferences, so the guide opens on what was picked last time.
+ * <p>The Install step builds the command with {@link GuiAppsSetup} and runs it on the install
+ * screen ({@link InstallRunFragment}), with the graphics for this phone after it
+ * ({@link LinuxAppsNeeds#setupJob}). The distro route asks for the Linux account there: the
+ * name is kept for next time, the password only in this page. Every choice is written straight
+ * to the launcher's own preferences, so the guide opens on what was picked last time.
  */
 @Keep
 public class GuiAppsSetupGuideFragment extends Fragment {
@@ -72,8 +74,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private static final String STATE_STEP = "gui_apps_guide_step";
     private static final String NIX_DOCS_URL =
         "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/Nix_Package_Management.md";
-    /** How long the launcher is given to come forward before the notice is raised on it. */
-    private static final long NOTICE_DELAY_MS = 350L;
 
     /** The Intent that opens the guide from outside Settings. */
     @NonNull
@@ -85,7 +85,10 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private AppEdition mEdition = AppEdition.TERMUX;
     private SharedPreferences mPrefs;
     @Nullable private Step mStep;
-    private boolean mCopied;
+    private String mUser = GuiAppsSetup.DEFAULT_USER;
+    /** Typed into the Install step and handed to the run; never stored. */
+    private String mPassword = "";
+    @Nullable private MaterialButton mInstall;
     @Nullable private LinearLayout mProgress;
     @Nullable private LinearLayout mBody;
     @Nullable private ScrollView mScroll;
@@ -122,6 +125,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mEdition = override != null ? AppEdition.valueOf(override)
             : AppEdition.of(context.getPackageName());
         mPrefs = GuiAppsSetupGuide.preferences(context);
+        String storedUser = mPrefs.getString(GuiAppsSetupGuide.KEY_USER, null);
+        mUser = GuiAppsSetup.isValidUser(storedUser) ? storedUser : GuiAppsSetup.DEFAULT_USER;
         if (savedInstanceState != null) {
             String saved = savedInstanceState.getString(STATE_STEP);
             if (saved != null) mStep = Step.valueOf(saved);
@@ -191,6 +196,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.setTitle(R.string.settings_gui_apps_title);
         // Every return, so a pick made on the Graphics acceleration page shows at once.
         if (mStep == Step.GRAPHICS) probeGpu();
+        // Back from the install screen: Install becomes See progress while the run goes on.
+        updateInstall();
         loadInstalled();
     }
 
@@ -243,24 +250,12 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.getOnBackPressedDispatcher().onBackPressed();
     }
 
-    /**
-     * Done and Skip: with the command copied, Settings closes so the terminal is in front and the
-     * notice follows it there; without, the guide just closes. The notice is raised after the
-     * close, against the application, so it lands on the launcher the user is being sent to.
-     */
+    /** Done and Skip close the guide. */
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
-        if (!mCopied) {
-            mBackCallback.setEnabled(false);
-            activity.getOnBackPressedDispatcher().onBackPressed();
-            return;
-        }
-        Context appContext = activity.getApplicationContext();
-        activity.finish();
-        // A handler of its own: finish() can run onDestroy inside the delay.
-        new Handler(Looper.getMainLooper()).postDelayed(
-            () -> AppNotice.show(appContext, R.string.settings_gui_apps_copied), NOTICE_DELAY_MS);
+        mBackCallback.setEnabled(false);
+        activity.getOnBackPressedDispatcher().onBackPressed();
     }
 
     // ---- drawing -----------------------------------------------------------------------------
@@ -272,6 +267,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mBody.removeAllViews();
         mProgress.removeAllViews();
         mGraphicsSummary = null;
+        mInstall = null;
         List<Step> steps = steps();
         if (steps.isEmpty()) {
             renderNix(context);
@@ -464,35 +460,27 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private void renderCommand(@NonNull Context context) {
         heading(context, R.string.settings_gui_apps_command_headline,
             R.string.settings_gui_apps_command_sentence);
-        // Copy is the step's one action, so it sits under the heading where it is always in
-        // view; the command below it can run long and scrolls with the body.
-        MaterialButton copy = new MaterialButton(context);
-        copy.setText(mCopied ? R.string.settings_gui_apps_copy_button_done
-            : R.string.settings_gui_apps_copy_button);
-        copy.setOnClickListener(v -> {
-            copyCommand(context);
-            copy.setText(R.string.settings_gui_apps_copy_button_done);
-        });
-        mBody.addView(copy, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled,
-            com.termux.app.wayland.LinuxDisplayBackend.current(context));
-        TextView code = new TextView(context);
-        code.setText(command == null ? "" : command);
-        code.setTypeface(Typeface.MONOSPACE);
-        code.setTextSize(12);
-        code.setTextColor(M3.onSurface(context));
-        code.setTextIsSelectable(true);
-        int pad = dp(context, 16);
-        code.setPadding(pad, pad, pad, pad);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(M3.surfaceContainerLow(context));
-        shape.setCornerRadius(dp(context, 16));
-        code.setBackground(shape);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(context, 16);
-        mBody.addView(code, lp);
+        if (GuiAppsSetupGuide.read(mPrefs, mEdition).route == GuiAppsSetup.Route.DISTRO) {
+            mBody.addView(field(context, R.string.setup_display_username, mUser, false,
+                R.string.setup_display_user_error, GuiAppsSetup::isValidUser, text -> {
+                    mUser = text;
+                    if (GuiAppsSetup.isValidUser(text)) {
+                        mPrefs.edit().putString(GuiAppsSetupGuide.KEY_USER, text).apply();
+                    }
+                }), fieldParams(context, 16));
+            mBody.addView(field(context, R.string.setup_display_password, mPassword, true,
+                R.string.setup_display_password_error, GuiAppsSetup::isValidPassword,
+                text -> mPassword = text), fieldParams(context, 8));
+        }
+        // Install is the step's one action, under the heading and the account where it is in view.
+        MaterialButton install = new MaterialButton(context);
+        install.setOnClickListener(v -> install(context));
+        LinearLayout.LayoutParams installLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        installLp.topMargin = dp(context, 16);
+        mBody.addView(install, installLp);
+        mInstall = install;
+        updateInstall();
         GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
         if (picked.desktop != null || picked.starters.contains(GuiAppsSetup.StarterApp.DESKTOP)) {
             TextView note = new TextView(context);
@@ -505,6 +493,71 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             noteLp.topMargin = dp(context, 12);
             mBody.addView(note, noteLp);
         }
+    }
+
+    /** Install, or See progress while Linux apps are being set up; Install needs a valid account. */
+    private void updateInstall() {
+        MaterialButton install = mInstall;
+        if (install == null) return;
+        boolean running = settingUp(install.getContext());
+        install.setText(running ? R.string.install_see_progress : R.string.settings_gui_apps_install_button);
+        install.setEnabled(running || accountReady());
+    }
+
+    private boolean accountReady() {
+        return GuiAppsSetupGuide.read(mPrefs, mEdition).route != GuiAppsSetup.Route.DISTRO
+            || (GuiAppsSetup.isValidUser(mUser) && GuiAppsSetup.isValidPassword(mPassword));
+    }
+
+    private static boolean settingUp(@NonNull Context context) {
+        InstallRun run = InstallRun.get(context);
+        InstallJob job = run.job();
+        return run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+    }
+
+    @NonNull
+    private LinearLayout.LayoutParams fieldParams(@NonNull Context context, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(context, topDp);
+        return lp;
+    }
+
+    /** One line of the Linux account: a hint, an error while the text does not pass. */
+    @NonNull
+    private View field(@NonNull Context context, int hintRes, @NonNull String value, boolean password,
+                       int errorRes, @NonNull java.util.function.Predicate<String> valid,
+                       @NonNull java.util.function.Consumer<String> store) {
+        com.google.android.material.textfield.TextInputLayout layout =
+            new com.google.android.material.textfield.TextInputLayout(context);
+        layout.setHint(context.getString(hintRes));
+        if (password) {
+            layout.setEndIconMode(com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE);
+        }
+        com.google.android.material.textfield.TextInputEditText edit =
+            new com.google.android.material.textfield.TextInputEditText(layout.getContext());
+        edit.setSingleLine(true);
+        edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            | (password ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                : android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD));
+        edit.setText(value);
+        edit.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override public void afterTextChanged(android.text.Editable s) {
+                String text = s.toString();
+                store.accept(text);
+                layout.setError(valid.test(text) || text.isEmpty() ? null : context.getString(errorRes));
+                updateInstall();
+            }
+        });
+        // TextInputLayout is a LinearLayout: it casts the child's params to its own kind.
+        layout.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        return layout;
     }
 
     private void renderGraphics(@NonNull Context context) {
@@ -553,8 +606,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
 
     /**
      * The graphics add-on's card (Wayland Display on the stock edition): its state read off the
-     * main thread, and a Copy button for one command that installs whatever is missing (Mesa,
-     * Turnip on an Adreno phone, the add-on).
+     * main thread, and an Install button for whatever is missing (Mesa, Turnip on an Adreno
+     * phone, the add-on), run on the install screen.
      */
     private void renderAddon(@NonNull Context context) {
         LinearLayout card = new LinearLayout(context);
@@ -577,7 +630,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         summary.setTextColor(M3.onSurface(context));
         card.addView(summary);
         MaterialButton copy = new MaterialButton(context);
-        copy.setText(R.string.settings_gui_apps_copy_button);
+        copy.setText(R.string.settings_gui_apps_install_button);
         copy.setVisibility(View.GONE);
         LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -603,12 +656,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 if (!isAdded() || summary.getParent() != card) return;
                 summary.setText(row.summary);
                 copy.setVisibility(row.command != null ? View.VISIBLE : View.GONE);
-                copy.setOnClickListener(row.command == null ? null : v -> {
-                    ShareUtils.copyTextToClipboard(context.getApplicationContext(),
-                        context.getString(R.string.settings_gui_apps_clipboard_label),
-                        row.command, null);
-                    copy.setText(R.string.settings_gui_apps_copy_button_done);
-                });
+                copy.setOnClickListener(row.command == null ? null : v -> InstallRunFragment.run(
+                    context, InstallJob.of(InstallJob.Kind.MISSING, row.command)));
             });
         });
     }
@@ -737,20 +786,27 @@ public class GuiAppsSetupGuideFragment extends Fragment {
 
     // ---- actions -----------------------------------------------------------------------------
 
-    private void copyCommand(@NonNull Context context) {
-        String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled,
-            com.termux.app.wayland.LinuxDisplayBackend.current(context));
+    /** Runs the setup on the install screen, or opens the screen on the run already going. */
+    private void install(@NonNull Context context) {
+        if (settingUp(context)) {
+            InstallRunFragment.open(context);
+            return;
+        }
+        if (!accountReady()) return;
+        GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
+        boolean distro = picked.route == GuiAppsSetup.Route.DISTRO;
+        com.termux.app.wayland.LinuxDisplayBackend display =
+            com.termux.app.wayland.LinuxDisplayBackend.current(context);
+        String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled, display,
+            distro ? mUser : null, distro ? mPassword : null);
         if (command == null) return;
-        Context appContext = context.getApplicationContext();
-        ShareUtils.copyTextToClipboard(appContext,
-            context.getString(R.string.settings_gui_apps_clipboard_label), command, null);
-        mCopied = true;
-        mPrefs.edit().putBoolean(GuiAppsSetupGuide.KEY_COPIED, true).apply();
-        // Copying answers the Display place's offer, so the place stops making it.
+        InstallRunFragment.run(context, LinuxAppsNeeds.setupJob(command, distro ? mPassword : null,
+            mEdition, display, new java.io.File(X11GpuProbe.KGSL_DEVICE).exists()));
+        // Starting the setup answers the Display place's offer, so the place stops making it.
         try {
-            DistroSetupStore.dismissCurrent(appContext);
+            DistroSetupStore.dismissCurrent(context.getApplicationContext());
         } catch (RuntimeException e) {
-            // Nothing the user asked for depends on this; the command is already on the clipboard.
+            // Nothing the user asked for depends on this; the setup is already running.
         }
     }
 

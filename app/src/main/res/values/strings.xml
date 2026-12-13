@@ -482,10 +482,9 @@
     <string name="settings_gui_apps_installed">Installed</string>
     <string name="settings_gui_apps_apps_headline">Pick your starter apps</string>
     <string name="settings_gui_apps_apps_sentence">You can add more apps later from the terminal.</string>
-    <string name="settings_gui_apps_command_headline">Copy the command</string>
-    <string name="settings_gui_apps_command_sentence">Paste it in the terminal and press Enter.</string>
-    <string name="settings_gui_apps_copy_button">Copy</string>
-    <string name="settings_gui_apps_copy_button_done">Copied</string>
+    <string name="settings_gui_apps_command_headline">Install</string>
+    <string name="settings_gui_apps_command_sentence">Downloads what you picked and sets it up. You can leave while it runs.</string>
+    <string name="settings_gui_apps_install_button">Install</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>
@@ -554,9 +553,9 @@
     <string name="install_notice_failed">%1$s: stopped. Tap to see why.</string>
     <string name="install_clipboard_label">Install log</string>
     <string name="settings_gui_apps_addon_title">Graphics add-on</string>
-    <string name="settings_gui_apps_addon_install">Install it so Linux apps draw with the graphics chip. Copy the command and run it in a terminal.</string>
-    <string name="settings_gui_apps_addon_update">Update it to match your graphics packages. Copy the command and run it in a terminal.</string>
-    <string name="settings_gui_apps_addon_packages">Install the graphics packages Linux apps need to draw with the graphics chip. Copy the command and run it in a terminal.</string>
+    <string name="settings_gui_apps_addon_install">Install it so Linux apps draw with the graphics chip.</string>
+    <string name="settings_gui_apps_addon_update">Update it to match your graphics packages.</string>
+    <string name="settings_gui_apps_addon_packages">Install the graphics packages Linux apps need to draw with the graphics chip.</string>
     <string name="settings_gui_apps_addon_installed">Installed.</string>
     <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with a store update.</string>
     <string name="settings_gui_apps_back">Back</string>
@@ -564,8 +563,6 @@
     <string name="settings_gui_apps_done">Done</string>
     <string name="settings_gui_apps_skip">Skip</string>
     <string name="settings_gui_apps_nix_headline">Linux apps with nix</string>
-    <string name="settings_gui_apps_clipboard_label">Get GUI apps</string>
-    <string name="settings_gui_apps_copied">Command copied. Paste it into the terminal and press Enter.</string>
     <string name="settings_gui_apps_nix_card">Add an app such as xfce.mousepad and xkeyboard-config to home.nix, run nix-on-droid switch, and it appears in the app drawer.</string>
     <string name="settings_gui_apps_nix_docs">Read the docs</string>
     <string name="settings_x11_display_title">Display</string>
@@ -809,7 +806,6 @@
     <string name="settings_x11_gpu_run_action">Run benchmark</string>
     <string name="settings_x11_gpu_run_summary">Tests each choice on this phone. Takes about 5 minutes.</string>
     <string name="settings_x11_gpu_run_needs_display">Turn on the Linux display first to run the benchmark.</string>
-    <string name="settings_x11_gpu_run_label">Graphics benchmark</string>
     <string name="settings_x11_gpu_run_outdated">The benchmark needs an update. Restart the launcher, then try again.</string>
     <!-- The confirmation Run benchmark asks first, and the run's panel on the page. -->
     <string name="settings_x11_gpu_confirm_title">Run the benchmark?</string>
@@ -821,15 +817,6 @@
     <string name="settings_x11_gpu_confirm_partial">Some sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_note">Updates your installed packages first. Takes about 5 minutes.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
-    <string name="settings_x11_gpu_run_starting">Starting…</string>
-    <string name="settings_x11_gpu_run_step">Step %1$d of %2$d · %3$s</string>
-    <string name="settings_x11_gpu_run_stopping">Stopping and putting things back…</string>
-    <string name="settings_x11_gpu_run_finished">Finished. Each choice now shows its result.</string>
-    <string name="settings_x11_gpu_run_stopped">Stopped.</string>
-    <string name="settings_x11_gpu_run_failed">Did not finish. The output shows why.</string>
-    <string name="settings_x11_gpu_run_stop">Stop</string>
-    <string name="settings_x11_gpu_run_close">Close</string>
-    <string name="settings_x11_gpu_run_output">Benchmark output</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
     <string name="termux_wall_tile_widgets">Widgets</string>
     <string name="termux_wall_tile_display">Display</string>
@@ -4200,8 +4187,6 @@
     <string name="setup_display_will_run_distro">Runs: Linux distro, %1$s.</string>
     <string name="setup_display_start">Start setup</string>
     <string name="setup_display_starting">Starting…</string>
-    <string name="setup_display_log_show">Show log</string>
-    <string name="setup_display_log_hide">Hide log</string>
     <string name="setup_display_install_failed">Setup stopped. Show log for details.</string>
     <string name="setup_display_try_again">Try again</string>
     <string name="setup_display_install_done">Desktop apps are installed.</string>

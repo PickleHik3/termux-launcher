@@ -130,4 +130,26 @@ public class LinuxAppsNeedsTest {
         assertFalse(LinuxAppsNeeds.fits(null, "26.3.1"));
         assertFalse(LinuxAppsNeeds.fits("26.3.1", null));
     }
+
+    @Test public void theSetupJobRunsTheGraphicsAfterTheSetupAndAFailingGraphicsStepFailsNothing() throws Exception {
+        com.termux.app.install.InstallJob job =
+            LinuxAppsNeeds.setupJob("true", "hunter22", AppEdition.TERMUX, X11, false);
+        assertEquals(com.termux.app.install.InstallJob.Kind.LINUX_APPS, job.kind);
+        assertEquals("hunter22", job.secret);
+        assertTrue(job.command, job.command.endsWith("&& { pkg install mesa || true; }"));
+        // The graphics step's failure leaves the setup's answer; the setup's failure stops it.
+        assertEquals(0, bash("pkg() { return 1; }\n" + job.command));
+        String failed = LinuxAppsNeeds.setupJob("false", null, AppEdition.TERMUX, X11, false).command;
+        assertEquals(1, bash("pkg() { echo ran; exit 7; }\n" + failed));
+        // No graphics on other editions: the setup alone, no secret without a password.
+        com.termux.app.install.InstallJob vaj = LinuxAppsNeeds.setupJob("true", "", AppEdition.VAJ, X11, true);
+        assertEquals("true", vaj.command);
+        assertNull(vaj.secret);
+    }
+
+    private static int bash(String script) throws Exception {
+        Process process = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true).start();
+        process.getInputStream().readAllBytes();
+        return process.waitFor();
+    }
 }

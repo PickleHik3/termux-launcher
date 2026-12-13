@@ -21,26 +21,14 @@ final class DisplayCardLogic {
      */
     static final boolean DISTRO_RUNNABLE = true;
 
-    static final String DEFAULT_USER = "user";
-    static final int USER_MAX_CHARS = 32;
-    static final int PASSWORD_MIN_CHARS = 4;
+    static final String DEFAULT_USER = GuiAppsSetup.DEFAULT_USER;
 
-    /** Lowercase letters, digits and underscores, not starting with a digit (useradd refuses that). */
     static boolean isValidUser(@Nullable String user) {
-        if (user == null || user.isEmpty() || user.length() > USER_MAX_CHARS) return false;
-        for (int i = 0; i < user.length(); i++) {
-            char c = user.charAt(i);
-            boolean letter = c >= 'a' && c <= 'z';
-            boolean digit = c >= '0' && c <= '9';
-            if (!(letter || c == '_' || (digit && i > 0))) return false;
-        }
-        return true;
+        return GuiAppsSetup.isValidUser(user);
     }
 
-    /** At least {@link #PASSWORD_MIN_CHARS} characters and one line (chpasswd reads lines). */
     static boolean isValidPassword(@Nullable String password) {
-        return password != null && password.length() >= PASSWORD_MIN_CHARS
-            && password.indexOf('\n') < 0 && password.indexOf('\r') < 0;
+        return GuiAppsSetup.isValidPassword(password);
     }
 
     /** The routes the card offers {@code edition}: the ones it has and the wizard can run. */

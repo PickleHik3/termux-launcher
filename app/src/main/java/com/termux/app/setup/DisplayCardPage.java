@@ -52,7 +52,7 @@ final class DisplayCardPage implements SetupCardPage {
 
     static final String PREF_ROUTE = "setup_display_route";
     static final String PREF_DISTRO = "setup_display_distro";
-    static final String PREF_USER = "setup_display_user";
+    static final String PREF_USER = GuiAppsSetupGuide.KEY_USER;
 
     private static final String LOG_TAG = "DisplayCardPage";
     /** Where the benchmark script reads the profile table; the same file the Settings page writes. */

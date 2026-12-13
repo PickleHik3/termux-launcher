@@ -512,6 +512,29 @@ public final class GuiAppsSetup {
     public static final String MARKER_DIR = "$PREFIX/var/lib/termux-launcher";
     public static final String MARKER_FILE_NAME = "gui-apps-setup";
 
+    /** The Linux account name offered first in the distro route's name field. */
+    public static final String DEFAULT_USER = "user";
+    static final int USER_MAX_CHARS = 32;
+    static final int PASSWORD_MIN_CHARS = 4;
+
+    /** Lowercase letters, digits and underscores, not starting with a digit (useradd refuses that). */
+    public static boolean isValidUser(@Nullable String user) {
+        if (user == null || user.isEmpty() || user.length() > USER_MAX_CHARS) return false;
+        for (int i = 0; i < user.length(); i++) {
+            char c = user.charAt(i);
+            boolean letter = c >= 'a' && c <= 'z';
+            boolean digit = c >= '0' && c <= '9';
+            if (!(letter || c == '_' || (digit && i > 0))) return false;
+        }
+        return true;
+    }
+
+    /** At least {@link #PASSWORD_MIN_CHARS} characters and one line (chpasswd reads lines). */
+    public static boolean isValidPassword(@Nullable String password) {
+        return password != null && password.length() >= PASSWORD_MIN_CHARS
+            && password.indexOf('\n') < 0 && password.indexOf('\r') < 0;
+    }
+
     /** The marker file as the app sees it. */
     @NonNull
     public static java.io.File markerFile() {
