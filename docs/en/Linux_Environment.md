@@ -1,8 +1,8 @@
 # The environment Linux apps get
 
 The launcher sets a few environment variables so Linux apps find its displays, its sound and the
-graphics chip. This page lists every one, what it is for and when it is set. The same list is in
-**Settings › Workspace › Linux apps › Environment**, with what each variable holds right now.
+graphics chip. This page lists every one, what it is for and when it is set. **Settings › Workspace
+› Linux apps › Environment** shows the shell and app ones with what each holds right now.
 
 ## Every shell
 
@@ -12,7 +12,7 @@ window, ssh, Termux:Boot):
 | Variable | Value | What it is for |
 |---|---|---|
 | `XDG_RUNTIME_DIR` | `$TMPDIR`, else the prefix's `tmp` | The folder programs keep their sockets in. One for every shell, so programs started from different shells find each other (Herdr, the Wayland display). |
-| `WAYLAND_DISPLAY` | `wayland-0` | The launcher's Wayland display, for Linux apps started from a shell. Set while it runs and **Connect new shells** is on (**Settings › Workspace › Linux apps › Startup**). |
+| `WAYLAND_DISPLAY` | the socket's path | The launcher's Wayland display, for Linux apps started from a shell. Set while it runs and **Connect new shells** is on (**Settings › Workspace › Linux apps › Startup**). |
 | `DISPLAY` | `:0`, `:1`… | The X display, for X11 apps started from a shell: X11 Display, or the Wayland display's Xwayland. Set while one runs and **Connect new shells** is on. |
 | `MESA_VK_WSI_DEBUG` | `sw` | Set while the Wayland display runs. See below. |
 
@@ -30,6 +30,20 @@ Zink. Other Vulkan drivers ignore it.
 
 Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=` in a file of your
 own (below).
+
+### Sound
+
+A terminal window, a background task (Termux:Boot, an app's command) and a Linux app from the app
+drawer also get these while **Sound** is on (**Settings › General › Audio**), `pulseaudio` is
+installed and you have no PulseAudio setup of your own. A shell over ssh finds the same server
+through the prefix's PulseAudio client file.
+
+| Variable | Value | What it is for |
+|---|---|---|
+| `PULSE_SERVER` | the launcher's sound server | Linux apps play through the launcher's sound server. |
+| `PULSE_COOKIE` | its cookie file | The key that server asks for. |
+| `DBUS_SESSION_BUS_ADDRESS` | the launcher's bus | Apps find the session bus the launcher runs, when `dbus-daemon` is installed. |
+| `TERMUX_LAUNCHER_DISTRO_BUS` | the same bus, as a distro sees it | A distro's login takes the launcher's bus with it. |
 
 ## Where they live
 

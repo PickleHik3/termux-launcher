@@ -19,22 +19,25 @@ import java.util.regex.Pattern;
 /**
  * Every variable the launcher sets for a shell or a Linux app is on the user's page,
  * docs/en/Linux_Environment.md, so a new one cannot ship unexplained. Scans the code (not the
- * comments) of the files that build those environments for {@code "NAME=}, {@code export NAME=}
- * and {@code ${NAME:=}; a script's own working variables are listed as exempt below.
+ * comments) of the files that build those environments for {@code "NAME=}, {@code export NAME=},
+ * {@code ${NAME:=} and {@code put("NAME"}; a script's own working variables are listed as exempt
+ * below.
  */
 public class EnvironmentVariablesDocumentedTest {
 
     private static final List<String> SOURCES = Arrays.asList(
         "x11/ShellEnvironment.java", "wayland/LinuxWindowsEnv.java", "x11/X11GpuProbe.java",
         "x11/X11AppLaunchEnv.java", "wayland/LinuxAppX11Route.java", "x11/X11LinuxAppRunner.java",
-        "wayland/LinuxAppBus.java", "wayland/WaylandDesktopServer.java");
+        "wayland/LinuxAppBus.java", "wayland/WaylandDesktopServer.java", "sound/SoundFiles.java");
 
     /** Variables of the scripts these files write, not of an app's environment. */
     private static final Set<String> SCRIPT_ONLY = new HashSet<>(Arrays.asList(
-        "GPU_NAME", "CANDIDATES", "LUSER", "MANIFEST", "DIR", "PLAN", "PASS", "HAVE", "STOCK", "CONFIG"));
+        "GPU_NAME", "CANDIDATES", "LUSER", "MANIFEST", "DIR", "PLAN", "PASS", "HAVE", "STOCK", "CONFIG",
+        // The launcher's own sound server's environment (SoundFiles.processEnvironment), not a shell's.
+        "LD_PRELOAD", "PULSE_CLIENTCONFIG", "PULSE_RUNTIME_PATH", "PULSE_STATE_PATH"));
 
     private static final Pattern LITERAL = Pattern.compile(
-        "(?:\"|export )([A-Z][A-Z0-9_]{2,})=|\\$\\{([A-Z][A-Z0-9_]{2,}):=");
+        "(?:\"|export )([A-Z][A-Z0-9_]{2,})=|\\$\\{([A-Z][A-Z0-9_]{2,}):=|put\\(\"([A-Z][A-Z0-9_]{2,})\"");
 
     @Test public void everyVariableIsOnTheUsersPage() throws IOException {
         String page = read(locate("docs/en/Linux_Environment.md"));
@@ -42,7 +45,7 @@ public class EnvironmentVariablesDocumentedTest {
         for (String source : SOURCES) {
             Matcher m = LITERAL.matcher(code(read(locate("app/src/main/java/com/termux/app/" + source))));
             while (m.find()) {
-                String name = m.group(1) != null ? m.group(1) : m.group(2);
+                String name = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
                 if (!SCRIPT_ONLY.contains(name) && !page.contains("`" + name + "`")) missing.add(name + " (" + source + ")");
             }
         }
