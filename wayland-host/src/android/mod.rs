@@ -5,6 +5,7 @@
 //! these calls carry are `crate::protocol`'s, mirrored from `ILinuxWindows.aidl`.
 
 pub mod log;
+mod acquire_fence;
 mod clipboard;
 mod focus;
 mod host;

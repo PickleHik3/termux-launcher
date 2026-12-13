@@ -83,8 +83,10 @@ public final class LinuxWindowsEnv {
     /**
      * {@code env} with the patched Mesa overlay's library directory first in the client's
      * {@code LD_LIBRARY_PATH} when {@code answer} says USE: prepended to an existing line's value,
-     * else added as a line that keeps whatever the shell already has. Any other answer returns
-     * {@code env} as it is (the app renders in software).
+     * else added as a line that keeps whatever the shell already has. When the overlay carries its
+     * own Turnip, a line naming the stock Turnip ICD names the overlay's instead: its frames come
+     * with a finished fence, so the Wayland display shows them without the {@link #SHM_PRESENT}
+     * copy. Any other answer returns {@code env} as it is (the app renders in software).
      */
     @NonNull
     public static List<String> withMesaOverlay(@NonNull List<String> env, @NonNull MesaWaylandOverlay.Answer answer) {
@@ -92,7 +94,10 @@ public final class LinuxWindowsEnv {
         List<String> out = new ArrayList<>(env.size() + 1);
         boolean merged = false;
         for (String line : env) {
-            if (!merged && line.startsWith("LD_LIBRARY_PATH=")) {
+            String turnip = answer.vulkanIcd == null ? null : overlayTurnip(line, answer.vulkanIcd);
+            if (turnip != null) {
+                out.add(turnip);
+            } else if (!merged && line.startsWith("LD_LIBRARY_PATH=")) {
                 String old = line.substring("LD_LIBRARY_PATH=".length());
                 out.add("LD_LIBRARY_PATH=" + answer.libDir + (old.isEmpty() ? "" : ":" + old));
                 merged = true;
@@ -102,6 +107,15 @@ public final class LinuxWindowsEnv {
         }
         if (!merged) out.add("LD_LIBRARY_PATH=" + answer.libDir + "${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}");
         return out;
+    }
+
+    /** {@code line} naming the overlay's Turnip ICD when it names the stock one, else null. */
+    @Nullable
+    private static String overlayTurnip(@NonNull String line, @NonNull String icd) {
+        for (String name : new String[] {"VK_DRIVER_FILES=", "VK_ICD_FILENAMES="}) {
+            if (line.equals(name + X11GpuProbe.FREEDRENO_ICD)) return name + icd;
+        }
+        return null;
     }
 
     /** The number in a display such as {@code ":1"}, or {@link #NO_X_DISPLAY} for null, empty or anything else. */

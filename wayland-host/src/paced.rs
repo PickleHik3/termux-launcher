@@ -8,6 +8,11 @@
 //! buffer for when it is shown; its waiting buffers and callbacks are let go only on the slow
 //! keep-alive, so a client of a hidden window draws about once per keep-alive.
 //!
+//! A commit that came with an acquire fence (the client's "GPU finished" signal) is copied only
+//! once the fence has signalled, and then once, with no settle: its pixels are final. Until then
+//! the newest earlier commit known finished and not yet shown, if any, is shown in its place, so
+//! a client whose GPU runs behind its commits still gets pictures on screen.
+//!
 //! Generic over the buffer and callback types so the rules are testable without a Wayland
 //! connection.
 
@@ -57,6 +62,15 @@ pub struct Paced<B, F> {
     overdue: bool,
     /// The next first read posts whatever the buffer holds (a repaint of a blank Surface).
     forced: bool,
+    /// The held buffer came with an acquire fence that has not been seen signalled.
+    held_pending: bool,
+    /// The held buffer came with an acquire fence (signalled or not): its copy is final.
+    held_fenced: bool,
+    /// While the held buffer's fence is pending: the newest earlier commit whose fence had
+    /// signalled and that was never shown. Shown in the held one's place, then released.
+    finished: Option<B>,
+    /// The last tick's copy came from a fenced commit.
+    copied_fenced: bool,
 }
 
 /// How long after its commit the held dmabuf is read again: the client's GPU may still be
@@ -84,6 +98,10 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             held_since: None,
             overdue: false,
             forced: false,
+            held_pending: false,
+            held_fenced: false,
+            finished: None,
+            copied_fenced: false,
         }
     }
 
@@ -214,14 +232,56 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
 
     /// `commit_buffer` with the commit's time.
     pub fn commit_buffer_at(&mut self, buffer: B, now: Instant) {
+        self.commit_at(buffer, now, false);
+    }
+
+    /// The client committed `buffer` with an acquire fence: it is copied once `fence_signalled`
+    /// says the fence fired. The caller checks the held buffer's own fence first, so a commit
+    /// that finished meanwhile counts as finished here.
+    pub fn commit_fenced_at(&mut self, buffer: B, now: Instant) {
+        self.commit_at(buffer, now, true);
+    }
+
+    fn commit_at(&mut self, buffer: B, now: Instant, fenced: bool) {
         self.committed = Some(now);
+        // The held buffer finished but was never shown: keep it to show while the new one's fence
+        // is pending. A newer finished one replaces an older; an unfenced commit needs none.
+        let unshown_finished = self.dirty && !self.held_pending && self.held_fenced;
         if let Some(old) = self.held.attach(buffer) {
-            self.releases.push(old);
+            if fenced && unshown_finished {
+                if let Some(older) = self.finished.replace(old) {
+                    self.releases.push(older);
+                }
+            } else {
+                self.releases.push(old);
+            }
         }
+        if !fenced {
+            if let Some(older) = self.finished.take() {
+                self.releases.push(older);
+            }
+        }
+        self.held_pending = fenced;
+        self.held_fenced = fenced;
         self.dirty = true;
         self.settle.active = false;
         self.held_back = false;
         self.overdue = false;
+    }
+
+    /// The held buffer's acquire fence fired: its copy may run.
+    pub fn fence_signalled(&mut self) {
+        self.held_pending = false;
+    }
+
+    /// The held buffer waits for its acquire fence.
+    pub fn fence_pending(&self) -> bool {
+        self.held_pending
+    }
+
+    /// The last tick's copy is final (its commit's fence had fired): no settle read is needed.
+    pub fn copied_fenced(&self) -> bool {
+        self.copied_fenced
     }
 
     /// How long before `now` the held buffer was committed; None when nothing was committed.
@@ -234,6 +294,11 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         if let Some(old) = self.held.remove() {
             self.releases.push(old);
         }
+        if let Some(older) = self.finished.take() {
+            self.releases.push(older);
+        }
+        self.held_pending = false;
+        self.held_fenced = false;
         self.dirty = false;
         self.settle.active = false;
     }
@@ -260,6 +325,9 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// The client destroyed `buffer`: it can no longer be read or released.
     pub fn forget(&mut self, buffer: &B) {
         self.held.forget(buffer);
+        if self.finished.as_ref() == Some(buffer) {
+            self.finished = None;
+        }
         self.releases.retain(|b| b != buffer);
         self.posted.retain(|(b, _)| b != buffer);
         if self.held.current().is_none() {
@@ -272,9 +340,22 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// callbacks to answer go to `releases` and `frames`; the caller does both after the copy.
     /// A hidden window gives them up only when `keepalive` is due, and keeps its dirty buffer.
     pub fn tick(&mut self, shown: bool, keepalive: bool, releases: &mut Vec<B>, frames: &mut Vec<F>) -> Option<B> {
-        let copy = if shown && self.dirty {
+        self.copied_fenced = false;
+        let copy = if !shown || !self.dirty {
+            None
+        } else if !self.held_pending {
             self.dirty = false;
+            self.copied_fenced = self.held_fenced;
+            if let Some(older) = self.finished.take() {
+                self.releases.push(older);
+            }
             self.held.current().cloned()
+        } else if let Some(older) = self.finished.take() {
+            // The held commit is still being drawn: show the newest finished one meanwhile. It is
+            // released after this copy, and the held one stays due.
+            self.copied_fenced = true;
+            self.releases.push(older.clone());
+            Some(older)
         } else {
             None
         };
@@ -290,6 +371,11 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         if let Some(b) = self.held.remove() {
             releases.push(b);
         }
+        if let Some(b) = self.finished.take() {
+            releases.push(b);
+        }
+        self.held_pending = false;
+        self.held_fenced = false;
         releases.append(&mut self.releases);
         frames.append(&mut self.frames);
         self.dirty = false;
@@ -340,6 +426,86 @@ mod tests {
         let (mut r, mut f) = (Vec::new(), Vec::new());
         let copy = p.tick(shown, keepalive, &mut r, &mut f);
         (copy, r, f)
+    }
+
+    #[test]
+    fn a_fenced_commit_is_copied_once_its_fence_fires_and_needs_no_settle() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_fenced_at(1, t0);
+        p.add_frames(&mut vec![10]);
+        // Still being drawn: nothing to copy, but the frame callback is answered and it stays due.
+        assert_eq!(tick(&mut p, true, false), (None, vec![], vec![10]));
+        assert!(p.is_dirty() && p.has_work());
+        p.fence_signalled();
+        assert_eq!(tick(&mut p, true, false).0, Some(1));
+        assert!(p.copied_fenced());
+        // Final pixels: the first read posts it and no settle read follows.
+        assert!(p.first_read(None));
+        assert_eq!(p.settle_due(true, t0), None);
+    }
+
+    #[test]
+    fn while_the_newest_commit_is_drawn_the_newest_finished_one_is_shown() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_fenced_at(1, t0);
+        p.fence_signalled();
+        // 2 arrives before 1 was shown; 3 before 2 finished. 1 is the newest finished commit.
+        p.commit_fenced_at(2, t0);
+        p.fence_signalled();
+        p.commit_fenced_at(3, t0);
+        let (copy, releases, _) = tick(&mut p, true, false);
+        assert_eq!(copy, Some(2));
+        assert!(p.copied_fenced());
+        // 1 was replaced by 2 as the finished one; 2 goes after its copy. 3 stays due.
+        assert_eq!(releases, vec![1, 2]);
+        assert!(p.is_dirty());
+        assert_eq!(tick(&mut p, true, false).0, None);
+        p.fence_signalled();
+        assert_eq!(tick(&mut p, true, false).0, Some(3));
+    }
+
+    #[test]
+    fn a_commit_still_drawn_when_replaced_is_never_shown() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_fenced_at(1, t0);
+        p.commit_fenced_at(2, t0);
+        let (copy, releases, _) = tick(&mut p, true, false);
+        assert_eq!((copy, releases), (None, vec![1]));
+        p.fence_signalled();
+        assert_eq!(tick(&mut p, true, false).0, Some(2));
+    }
+
+    #[test]
+    fn an_unfenced_commit_lets_the_finished_one_go_and_keeps_the_settle() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_fenced_at(1, t0);
+        p.fence_signalled();
+        p.commit_fenced_at(2, t0);
+        p.commit_buffer_at(3, t0);
+        let (copy, mut releases, _) = tick(&mut p, true, false);
+        assert_eq!(copy, Some(3));
+        assert!(!p.copied_fenced());
+        releases.sort();
+        assert_eq!(releases, vec![1, 2]);
+    }
+
+    #[test]
+    fn a_destroyed_finished_buffer_is_not_shown() {
+        let mut p: Paced<u32, u32> = Paced::new();
+        let t0 = Instant::now();
+        p.commit_fenced_at(1, t0);
+        p.fence_signalled();
+        p.commit_fenced_at(2, t0);
+        p.forget(&1);
+        assert_eq!(tick(&mut p, true, false), (None, vec![], vec![]));
+        // Unmapping lets both the held and any finished one go.
+        p.commit_fenced_at(3, t0);
+        p.remove_buffer();
+        assert_eq!(tick(&mut p, true, false).1, vec![2, 3]);
     }
 
     #[test]

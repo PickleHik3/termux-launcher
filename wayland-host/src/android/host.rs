@@ -528,6 +528,8 @@ pub struct Toplevel {
     /// The kind of the last buffer copied, so a change is logged once.
     last_kind: Option<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
+    /// The held buffer's acquire fence, until it is seen signalled (`acquire_fence`).
+    acquire_fence: Option<std::os::fd::OwnedFd>,
     /// The root buffer's logical size and density, for composing a view of many surfaces.
     root_draw: DrawState,
     /// Every other surface of the view that holds a buffer. Empty means the single-copy path.
@@ -711,6 +713,8 @@ pub struct State {
     pub clip: super::clipboard::ClipState,
     /// The apps' text fields (`zwp_text_input_v3`).
     pub text_inputs: super::text_input::TextInputs,
+    /// Release objects (`zwp_linux_buffer_release_v1`) waiting for their buffer to be let go.
+    buffer_releases: super::acquire_fence::Releases,
     /// `xdg_activation_v1`: the tokens clients made.
     pub activation_state: XdgActivationState,
     /// `zwp_idle_inhibit_v1`, held only to keep its global alive.
@@ -817,6 +821,7 @@ fn setup(
     // Only Xwayland's client sees this global.
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
     super::text_input::create_global(&dh);
+    super::acquire_fence::create_global(&dh);
     let activation_state = XdgActivationState::new::<State>(&dh);
     let idle_inhibit_state = IdleInhibitManagerState::new::<State>(&dh);
     // Clock 1 is CLOCK_MONOTONIC, the one `now_ms` and the post times read.
@@ -955,6 +960,7 @@ fn setup(
         xwayland: None,
         clip: super::clipboard::ClipState::new(clip_tx),
         text_inputs: Default::default(),
+        buffer_releases: Default::default(),
         activation_state,
         idle_inhibit_state,
         inhibitors: Default::default(),
@@ -1050,6 +1056,7 @@ impl State {
         }
         releases.append(&mut self.loose_releases);
         for b in releases {
+            self.buffer_releases.let_go(&b);
             if b.is_alive() {
                 b.release();
             }
@@ -1728,10 +1735,11 @@ impl State {
             // A window not yet announced has no view to wait for: its frame callbacks are answered
             // on every tick, so a client that waits for one before its first buffer draws it.
             let answer = keepalive || !self.toplevels[i].announced;
+            self.check_acquire_fence(i);
             if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
-                // on the next read, never as a missed one.
-                let hash = self.settle_hash(i, &buffer);
+                // on the next read, never as a missed one. A commit whose fence fired is final.
+                let hash = if self.toplevels[i].paced.copied_fenced() { None } else { self.settle_hash(i, &buffer) };
                 // A dmabuf still holding what it last posted has not been written yet: it is not
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
@@ -1757,6 +1765,7 @@ impl State {
         for b in releases.drain(..) {
             // A buffer another toplevel still shows is released when that one lets it go.
             if b.is_alive() && !self.toplevels.iter().any(|t| t.holds(&b)) {
+                self.buffer_releases.let_go(&b);
                 b.release();
             }
         }
@@ -1781,6 +1790,15 @@ impl State {
             Some(now + self.frame_period)
         } else {
             self.next_deadline()
+        }
+    }
+
+    /// Toplevel `i`'s held buffer's acquire fence fired: its copy may run.
+    fn check_acquire_fence(&mut self, i: usize) {
+        let t = &mut self.toplevels[i];
+        if t.acquire_fence.as_ref().is_some_and(super::acquire_fence::signalled) {
+            t.acquire_fence = None;
+            t.paced.fence_signalled();
         }
     }
 
@@ -1906,6 +1924,7 @@ impl State {
         &mut self,
         i: usize,
         assignment: Option<BufferAssignment>,
+        fence: Option<std::os::fd::OwnedFd>,
         scale: i32,
         viewport: (Option<RectF>, Option<(i32, i32)>),
         frames: &mut Vec<WlCallback>,
@@ -1915,6 +1934,7 @@ impl State {
         match assignment {
             Some(BufferAssignment::Removed) => {
                 self.toplevels[i].paced.remove_buffer();
+                self.toplevels[i].acquire_fence = None;
                 if let Shell::Xdg(t) = &self.toplevels[i].shell {
                     // An unmapped xdg_toplevel starts over: its next bufferless commit must get
                     // an initial configure again, and it maps as a new window.
@@ -1927,12 +1947,25 @@ impl State {
                 }
             }
             Some(BufferAssignment::NewBuffer(buffer)) => {
+                // The buffer it replaces may have finished since the last tick: it then counts as
+                // finished, to show while this one is drawn.
+                self.check_acquire_fence(i);
                 let t = &mut self.toplevels[i];
                 t.buffer_scale = scale;
                 t.viewport_src = viewport.0;
                 t.viewport_dst = viewport.1;
                 t.root_draw = DrawState::of(&buffer, scale, viewport);
-                t.paced.commit_buffer(buffer);
+                // A fence counts only on a dmabuf: shm is complete at commit.
+                match fence.filter(|_| smithay::wayland::dmabuf::get_dmabuf(&buffer).is_ok()) {
+                    Some(fence) => {
+                        t.paced.commit_fenced_at(buffer, Instant::now());
+                        t.acquire_fence = Some(fence);
+                    }
+                    None => {
+                        t.paced.commit_buffer(buffer);
+                        t.acquire_fence = None;
+                    }
+                }
                 t.commits += 1;
                 trace_counter("Wl.commits", Some(t.id), t.commits as i64);
                 if !t.announced {
@@ -2672,6 +2705,7 @@ impl State {
             clamp_logged: false,
             last_kind: None,
             paced: Paced::new(),
+            acquire_fence: None,
             root_draw: DrawState::default(),
             parts: Vec::new(),
             layer_count: 1,
@@ -3129,7 +3163,7 @@ impl CompositorHandler for State {
 
         let mut frames = std::mem::take(&mut self.scratch_frames);
         let mut feedback = std::mem::take(&mut self.scratch_feedback);
-        let (assignment, scale, viewport) = with_states(surface, |states| {
+        let (assignment, scale, viewport, fence, release) = with_states(surface, |states| {
             feedback.append(&mut states.cached_state.get::<PresentationFeedbackCachedState>().current().callbacks);
             let (assignment, scale) = {
                 let mut guard = states.cached_state.get::<SurfaceAttributes>();
@@ -3140,12 +3174,20 @@ impl CompositorHandler for State {
             let mut guard = states.cached_state.get::<ViewportCachedState>();
             let v = guard.current();
             let viewport = (v.src.map(|r| (r.loc.x, r.loc.y, r.size.w, r.size.h)), v.dst.map(|d| (d.w, d.h)));
-            (assignment, scale, viewport)
+            let mut guard = states.cached_state.get::<super::acquire_fence::AcquireFence>();
+            let sync = guard.current();
+            (assignment, scale, viewport, sync.fence.take(), sync.release.take())
         });
+        if let Some(release) = release {
+            match &assignment {
+                Some(BufferAssignment::NewBuffer(b)) => self.buffer_releases.wait(b.clone(), release),
+                _ => release.immediate_release(),
+            }
+        }
 
         let new_buffer = matches!(assignment, Some(BufferAssignment::NewBuffer(_)));
         let owner = if let Some(i) = root_index.filter(|_| root == *surface) {
-            self.commit_root(i, assignment, scale, viewport, &mut frames);
+            self.commit_root(i, assignment, fence, scale, viewport, &mut frames);
             Some(i)
         } else if let Some(i) = self.owner_of(surface) {
             self.commit_part(i, surface, assignment, scale, viewport, &mut frames);
@@ -3185,6 +3227,7 @@ impl CompositorHandler for State {
 
 impl BufferHandler for State {
     fn buffer_destroyed(&mut self, buffer: &WlBuffer) {
+        self.buffer_releases.let_go(buffer);
         for t in &mut self.toplevels {
             t.paced.forget(buffer);
             t.parts.retain(|p| p.buffer != *buffer);

@@ -24,6 +24,11 @@ public final class MesaWaylandOverlay {
     public static final String ITEM_ID = "mesa-wayland-egl";
     public static final String DIR_PATH = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/opt/tl-mesa-wayland";
     public static final String LIB_DIR_PATH = DIR_PATH + "/lib";
+    /**
+     * Turnip built with the same patched Mesa, whose Vulkan WSI hands each frame's finished fence
+     * to the Wayland display: the ICD file naming it. Items from before it carry none.
+     */
+    public static final String VULKAN_ICD_PATH = DIR_PATH + "/share/vulkan/icd.d/freedreno_icd.aarch64.json";
 
     public enum State { USE, MISSING, MISMATCH, NO_MESA }
 
@@ -33,13 +38,21 @@ public final class MesaWaylandOverlay {
         @Nullable public final String libDir;
         @Nullable public final String overlayVersion;
         @Nullable public final String mesaVersion;
+        /** The overlay's Turnip ICD file; only for USE, and only when the item carries one. */
+        @Nullable public final String vulkanIcd;
 
         Answer(@NonNull State state, @Nullable String libDir, @Nullable String overlayVersion,
                @Nullable String mesaVersion) {
+            this(state, libDir, overlayVersion, mesaVersion, null);
+        }
+
+        Answer(@NonNull State state, @Nullable String libDir, @Nullable String overlayVersion,
+               @Nullable String mesaVersion, @Nullable String vulkanIcd) {
             this.state = state;
             this.libDir = libDir;
             this.overlayVersion = overlayVersion;
             this.mesaVersion = mesaVersion;
+            this.vulkanIcd = vulkanIcd;
         }
     }
 
@@ -61,11 +74,19 @@ public final class MesaWaylandOverlay {
     @NonNull
     public static Answer resolveVersion(boolean libPresent, @Nullable String overlayVersion,
                                         @Nullable String mesa, @NonNull String libDir) {
+        return resolveVersion(libPresent, overlayVersion, mesa, libDir, null);
+    }
+
+    /** As above; {@code vulkanIcd} is the overlay's Turnip ICD file when it has one. */
+    @NonNull
+    public static Answer resolveVersion(boolean libPresent, @Nullable String overlayVersion,
+                                        @Nullable String mesa, @NonNull String libDir,
+                                        @Nullable String vulkanIcd) {
         String overlay = firstLine(overlayVersion);
         if (!libPresent || overlay.isEmpty()) return new Answer(State.MISSING, null, null, null);
         if (mesa == null) return new Answer(State.NO_MESA, null, overlay, null);
         if (!upstreamVersion(mesa).equals(upstreamVersion(overlay))) return new Answer(State.MISMATCH, null, overlay, mesa);
-        return new Answer(State.USE, libDir, overlay, mesa);
+        return new Answer(State.USE, libDir, overlay, mesa, vulkanIcd);
     }
 
     /** The {@code Version:} of package {@code mesa} in dpkg status text, or null. */
@@ -91,8 +112,9 @@ public final class MesaWaylandOverlay {
     public static Answer check() {
         File dir = new File(DIR_PATH);
         boolean lib = new File(dir, "lib/libEGL_mesa.so.0").isFile();
+        String icd = new File(VULKAN_ICD_PATH).isFile() ? VULKAN_ICD_PATH : null;
         return resolveVersion(lib, InstalledPackageVersion.firstLine(new File(dir, "MESA_VERSION")),
-            InstalledPackageVersion.installed("mesa"), LIB_DIR_PATH);
+            InstalledPackageVersion.installed("mesa"), LIB_DIR_PATH, icd);
     }
 
     @NonNull

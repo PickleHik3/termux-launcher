@@ -1,8 +1,10 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -83,6 +85,25 @@ public class MesaWaylandOverlayTest {
         MesaWaylandOverlay.Answer use = resolve(true, "26.3.1-1", DPKG);
         List<String> out = LinuxWindowsEnv.withMesaOverlay(Arrays.asList("LD_LIBRARY_PATH=/x:/y", "A=1"), use);
         assertEquals(Arrays.asList("LD_LIBRARY_PATH=" + LIB + ":/x:/y", "A=1"), out);
+    }
+
+    @Test public void anOverlayWithItsOwnTurnipTakesTheStockTurnipsPlace() {
+        String icd = MesaWaylandOverlay.VULKAN_ICD_PATH;
+        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", "26.3.1-0", LIB, icd);
+        List<String> env = LinuxWindowsEnv.gpuEnv(Collections.emptyList(), "turnip-zink");
+        List<String> out = LinuxWindowsEnv.withMesaOverlay(env, use);
+        assertTrue(out.contains("VK_DRIVER_FILES=" + icd));
+        assertFalse(out.contains("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD));
+        // The sw line stays: a Mesa without the fence patch (a distro's) still needs it, and the
+        // patched one ignores it when the display takes fences.
+        assertTrue(out.contains("MESA_VK_WSI_DEBUG=sw"));
+        // An older item without Turnip leaves the stock one named.
+        List<String> old = LinuxWindowsEnv.withMesaOverlay(env, resolve(true, "26.3.1-1", DPKG));
+        assertTrue(old.contains("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD));
+        // A line naming another driver is the user's choice and stays.
+        List<String> wrapper = LinuxWindowsEnv.withMesaOverlay(
+            Collections.singletonList("VK_ICD_FILENAMES=/x/wrapper_icd.aarch64.json"), use);
+        assertTrue(wrapper.contains("VK_ICD_FILENAMES=/x/wrapper_icd.aarch64.json"));
     }
 
     @Test public void otherAnswersLeaveTheEnvironmentAsIs() {
