@@ -553,7 +553,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
 
     /**
      * The graphics add-on's card (Wayland Display on the stock edition): its state read off the
-     * main thread, and a Copy button for the install command while it can be installed.
+     * main thread, and a Copy button for one command that installs whatever is missing (Mesa,
+     * Turnip on an Adreno phone, the add-on).
      */
     private void renderAddon(@NonNull Context context) {
         LinearLayout card = new LinearLayout(context);
@@ -578,12 +579,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         MaterialButton copy = new MaterialButton(context);
         copy.setText(R.string.settings_gui_apps_copy_button);
         copy.setVisibility(View.GONE);
-        copy.setOnClickListener(v -> {
-            ShareUtils.copyTextToClipboard(context.getApplicationContext(),
-                context.getString(R.string.settings_gui_apps_clipboard_label),
-                com.termux.app.wayland.GraphicsAddonRow.INSTALL_COMMAND, null);
-            copy.setText(R.string.settings_gui_apps_copy_button_done);
-        });
         LinearLayout.LayoutParams copyLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         copyLp.topMargin = dp(context, 8);
@@ -599,14 +594,21 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             boolean listed = com.termux.app.wayland.GraphicsAddonRow.listed(
                 readText(com.termux.app.store.TlstoreInstaller.refreshedCatalogFile()),
                 readText(com.termux.app.store.TlstoreInstaller.shippedCatalogFile()));
+            boolean turnipMissing = com.termux.app.wayland.GraphicsAddonRow.turnipMissing(
+                new java.io.File(X11GpuProbe.KGSL_DEVICE).exists(),
+                X11GpuProbe.hasTurnip());
             com.termux.app.wayland.GraphicsAddonRow.Row row =
-                com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed);
+                com.termux.app.wayland.GraphicsAddonRow.of(answer.state, listed, turnipMissing);
             mHandler.post(() -> {
                 if (!isAdded() || summary.getParent() != card) return;
                 summary.setText(row.summary);
-                copy.setVisibility(row.action
-                    == com.termux.app.wayland.GraphicsAddonRow.Action.COPY_INSTALL
-                    ? View.VISIBLE : View.GONE);
+                copy.setVisibility(row.command != null ? View.VISIBLE : View.GONE);
+                copy.setOnClickListener(row.command == null ? null : v -> {
+                    ShareUtils.copyTextToClipboard(context.getApplicationContext(),
+                        context.getString(R.string.settings_gui_apps_clipboard_label),
+                        row.command, null);
+                    copy.setText(R.string.settings_gui_apps_copy_button_done);
+                });
             });
         });
     }

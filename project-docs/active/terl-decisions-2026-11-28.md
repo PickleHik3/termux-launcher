@@ -88,8 +88,9 @@ the colour scheme is "Wallpaper colours" or `~/.termux/colors.properties`; curso
 - **AI is a core part of the launcher**: the welcome pages (to be designed) detect the phone's hardware and offer an
   offline model or a free cloud API key; until then the app nudges users to turn the AI page on. Free key research:
   `docs/research/free-ai-api-keys-2026-11-28.md`.
-- **Mesa on first setup**: right after the bootstrap, the app installs Termux's `mesa` package and tlstore's
-  `mesa-wayland-egl` at matching versions, in the background with a progress notice, retrying quietly when
+- **Mesa on first setup**: right after the bootstrap, the app installs Termux's `mesa` package (with Turnip,
+  `mesa-vulkan-icd-freedreno`, on an Adreno phone; 2026-12-13) and tlstore's `mesa-wayland-egl` at matching
+  versions, in the background with a progress notice, retrying quietly when
   offline; the welcome pages take this step over when they exist.
 - **The control bar in the app drawer**: off by default; "Show the control bar in the drawer" in Settings › Home ›
   App drawer.

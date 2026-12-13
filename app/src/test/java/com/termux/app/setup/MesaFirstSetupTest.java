@@ -115,15 +115,16 @@ public class MesaFirstSetupTest {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "echo $$ > \"" + PID + "\"\n"
             + "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
+            + "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
             + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then "
             + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
-            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa"
+            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && pkg install -y " + lock + " x11-repo"
             + " && pkg update"
             + " && pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa"
+            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip"
             + "; fi && tlstore install mesa-wayland-egl\n";
         assertEquals(expected, MesaFirstSetup.script(PID));
         // The prefix's package manager is told apart as the tree does: pacman's config in the
@@ -131,6 +132,17 @@ public class MesaFirstSetupTest {
         assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
         assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
         assertFalse("no edition's package name in it", MesaFirstSetup.script(PID).contains("com.termux"));
+    }
+
+    @Test public void theTurnipLineAddsNothingWithoutAnAdrenoGpu() throws Exception {
+        org.junit.Assume.assumeFalse("this machine has an Adreno GPU",
+            new java.io.File("/dev/kgsl-3d0").exists());
+        Process p = new ProcessBuilder("sh", "-c",
+            MesaFirstSetup.TURNIP_LINE + "s=$?; printf '[%s]' $turnip; printf '%s' \"$s\"")
+            .redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(0, p.waitFor());
+        assertEquals("no argument, and the line itself does not fail", "[]0", out);
     }
 
     @Test public void aTimeoutKillsTheRunsWholeProcessGroup() {
