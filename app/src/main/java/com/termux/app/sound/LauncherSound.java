@@ -108,6 +108,8 @@ public final class LauncherSound {
     @Nullable private volatile Boolean userSetup;
     /** Which sink the next server start loads (decision 2). */
     @NonNull private volatile SoundFiles.Sink sink = SoundFiles.Sink.AAUDIO;
+    /** Whether tlstore's fixed AAudio module would not load in this process; it is not tried again. */
+    private volatile boolean fixedRefused;
     /** Whether the media bridge is running; worker only. */
     private boolean mediaRunning;
 
@@ -539,7 +541,7 @@ public final class LauncherSound {
                     android.system.Os.chmod(runtime.getPath(), 0700);
                 } catch (Exception ignored) {
                 }
-                argv = SoundFiles.serverArgv(SoundPaths.PULSEAUDIO, SoundPaths.STARTUP_FILE);
+                argv = SoundFiles.serverArgv(SoundPaths.PULSEAUDIO, SoundPaths.STARTUP_FILE, sink);
                 env = SoundFiles.processEnvironment(termux, preload, true);
             } else if (process == bus) {
                 if (!canExecute(SoundPaths.DBUS_DAEMON)) return null;
@@ -567,11 +569,18 @@ public final class LauncherSound {
         @Override
         public SupervisedProcess.AfterExit afterExit(@NonNull SupervisedProcess process,
                                                      int exitCode, @NonNull List<String> output) {
-            if (process == server && sink == SoundFiles.Sink.AAUDIO) {
+            SoundFiles.Sink failed = sink;
+            SoundFiles.Sink next = process == server ? failed.next() : null;
+            if (next != null) {
                 for (String line : output) {
-                    if (!SoundFiles.reportsSinkFailure(line, SoundFiles.Sink.AAUDIO)) continue;
-                    Logger.logInfo(LOG_TAG, "AAudio would not open; using OpenSL ES");
-                    sink = SoundFiles.Sink.SLES;
+                    if (!SoundFiles.reportsSinkFailure(line, failed)) continue;
+                    if (failed == SoundFiles.Sink.FIXED_AAUDIO) {
+                        Logger.logInfo(LOG_TAG, "The fixed AAudio module would not load; using Termux's");
+                        fixedRefused = true;
+                    } else {
+                        Logger.logInfo(LOG_TAG, "AAudio would not open; using OpenSL ES");
+                    }
+                    sink = next;
                     try {
                         synchronized (files) {
                             writeStartupFile();
@@ -606,6 +615,9 @@ public final class LauncherSound {
     /** Must hold {@link #files}. */
     private void writeServerFiles() throws IOException {
         ensureCookie();
+        // Looked at every start, so an item installed while the launcher runs is used from the
+        // next one; never again after it would not load, nor once AAudio itself would not open.
+        if (!fixedRefused && sink != SoundFiles.Sink.SLES) sink = SoundFiles.Sink.first(SoundOverlay.check());
         writeStartupFile();
         File dropIn = new File(SoundPaths.TERMUX_DROP_IN);
         String wanted = SoundFiles.termuxDropIn(SoundPaths.PULSE_SERVER, SoundPaths.COOKIE);

@@ -19,9 +19,14 @@ final class SoundFiles {
 
     private SoundFiles() {}
 
-    /** Where the server sends its sound (decision 2). */
+    /** Where the server sends its sound (decision 2), tried in this order. */
     enum Sink {
-        /** Android's current audio path. Tried first, every start. */
+        /**
+         * Android's current audio path through tlstore's fixed module ({@link SoundOverlay}),
+         * when it is installed and matches the server. Termux's own deadlocks after a pause.
+         */
+        FIXED_AAUDIO("module-aaudio-sink"),
+        /** Android's current audio path through Termux's module. */
         AAUDIO("module-aaudio-sink"),
         /** OpenSL ES: deprecated since Android 11, kept for a phone whose AAudio will not open. */
         SLES("module-sles-sink");
@@ -30,6 +35,22 @@ final class SoundFiles {
 
         Sink(@NonNull String module) {
             this.module = module;
+        }
+
+        /** The sink to try once this one would not load, or null when none is left. */
+        @Nullable
+        Sink next() {
+            switch (this) {
+                case FIXED_AAUDIO: return AAUDIO;
+                case AAUDIO: return SLES;
+                default: return null;
+            }
+        }
+
+        /** The first sink to try: the fixed module when {@code fixedUsable}. */
+        @NonNull
+        static Sink first(boolean fixedUsable) {
+            return fixedUsable ? FIXED_AAUDIO : AAUDIO;
         }
     }
 
@@ -89,12 +110,18 @@ final class SoundFiles {
      * {@code default.pa} ({@code -n}). No pid file: the launcher waits on its own child and finds
      * a leftover one by its command line. A pid file outlives a killed server, and once Android
      * hands that pid to another app the server cannot read it in {@code /proc} and refuses to
-     * start ("Failed to validate PID file") until the file is deleted.
+     * start ("Failed to validate PID file") until the file is deleted. For
+     * {@link Sink#FIXED_AAUDIO} the fixed module's directory is searched before Termux's.
      */
     @NonNull
-    static List<String> serverArgv(@NonNull String pulseaudio, @NonNull String startupFile) {
-        return Arrays.asList(pulseaudio, "-n", "-F", startupFile, "--daemonize=no",
-            "--exit-idle-time=-1", "--use-pid-file=no", "--system=no", "--log-target=stderr");
+    static List<String> serverArgv(@NonNull String pulseaudio, @NonNull String startupFile, @NonNull Sink sink) {
+        List<String> argv = new ArrayList<>(Arrays.asList(pulseaudio, "-n", "-F", startupFile, "--daemonize=no",
+            "--exit-idle-time=-1", "--use-pid-file=no", "--system=no", "--log-target=stderr"));
+        // The fixed module has Termux's file name: searched first, it is the one loaded.
+        if (sink == Sink.FIXED_AAUDIO) {
+            argv.add("--dl-search-path=" + SoundOverlay.MODULE_DIR + ":" + SoundPaths.MODULES_DIR);
+        }
+        return argv;
     }
 
     /**

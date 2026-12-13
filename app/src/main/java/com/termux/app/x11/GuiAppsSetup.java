@@ -70,6 +70,11 @@ public final class GuiAppsSetup {
      * ({@code LauncherSound}). It runs on the Termux side whichever route the apps came from.
      */
     private static final String AUDIO_PACKAGE = "pulseaudio";
+    /**
+     * tlstore's fixed AAudio sink for that server ({@code SoundOverlay}): Termux's own stops
+     * answering after a pause. Built for com.termux's pulseaudio only; a failure stops nothing.
+     */
+    static final String SOUND_FIX_STEP = " && { tlstore install " + com.termux.app.sound.SoundOverlay.ITEM_ID + " || true; }";
 
     /**
      * {@code /etc/asound.conf} in a distro: ALSA's default device is PulseAudio, so an app that
@@ -549,7 +554,7 @@ public final class GuiAppsSetup {
         String vajExtras = "pkg install -y " + WINDOW_MANAGER_PACKAGE
             + (displayPackages.isEmpty() ? "" : " " + join(displayPackages));
         return vaj ? install + " && { " + vajExtras + " || true; }"
-            : record + "pkg install -y x11-repo && " + install;
+            : record + "pkg install -y x11-repo && " + install + SOUND_FIX_STEP;
     }
 
     /**
