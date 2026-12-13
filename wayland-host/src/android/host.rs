@@ -314,16 +314,11 @@ impl Shell {
         matches!(self, Shell::X11(_))
     }
 
-    /// Its committed state answers the size of the latest configure, so a frame bigger than the
-    /// view is the client's own minimum, not a frame of an older, larger configure. X windows
-    /// are resized by the X server at once.
-    fn caught_up(&self) -> bool {
-        self.caught_up_with(None)
-    }
-
-    /// `caught_up` for a frame that answered `answered` (the committed configure size when it was
-    /// committed) rather than the latest commit: a frame still waiting for its fence (`InFlight`)
-    /// answers its own configure, not the one committed after it.
+    /// The shown frame answers the size of the latest configure, so a frame bigger than the view
+    /// is the client's own minimum, not a frame of an older, larger configure. `answered` is the
+    /// configure size that frame committed when it came through `InFlight` (later commits answered
+    /// later configures); None reads the latest commit's. X windows are resized by the X server
+    /// at once.
     fn caught_up_with(&self, answered: Option<Option<smithay::utils::Size<i32, smithay::utils::Logical>>>) -> bool {
         match self {
             Shell::Xdg(t) => with_states(t.wl_surface(), |states| {
@@ -1888,7 +1883,12 @@ impl State {
             } else {
                 k += 1;
             }
+            // A popup dismissed while its frame was drawn is in no view any more.
             if let Some(ready) = ready {
+                if self.owner_of(&surface) != Some(i) {
+                    self.toplevels[i].paced.release_later(ready.buffer);
+                    continue;
+                }
                 self.place_part(i, &surface, ready.buffer, ready.state);
                 self.toplevels[i].paced.repaint();
             }
