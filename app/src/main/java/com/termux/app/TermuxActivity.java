@@ -28056,6 +28056,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         else picker.commit(() -> liveHost.commit(done, failed), failed);
                     }
                     @Override public int contentHeightPx(int widthPx) { return liveHost.contentHeightPx(widthPx); }
+                    @Override public boolean showsPhoto() { return !liveHost.showingLive(); }
                     @Nullable @Override public View trailingRow() { return bare ? liveHost.trailingRow() : null; }
                     @Override public void setContentChangedListener(@Nullable Runnable listener) {
                         liveHost.setContentChangedListener(listener);

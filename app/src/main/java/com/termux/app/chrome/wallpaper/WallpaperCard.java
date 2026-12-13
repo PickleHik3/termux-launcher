@@ -63,7 +63,7 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         @NonNull CardRows rows();
     }
 
-    /** The picker's height in the card, dp, on Video and Shader (Photo measures its own). */
+    /** The picker's height in the card, dp, on Shader (Photo and Video measure their own). */
     static final int PICKER_HEIGHT_DP = 280;
     private static final int CRIMP_DP = 8;
     private static final int CARD_PAD_DP = 16;
@@ -268,14 +268,14 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
         AppearanceSurfaceController.OverviewPage page = mPage;
         if (frame == null || page == null) return;
         Context context = frame.getContext();
-        // Photo is as tall as its own controls need; Video and Shader fill the fixed height.
+        // Photo and Video are as tall as their own content; Shader fills the fixed height.
         int width = frame.getWidth() > 0 ? frame.getWidth()
             : context.getResources().getDisplayMetrics().widthPixels - 2 * dp(context, CARD_PAD_DP);
         int content = page.contentHeightPx(width);
         int height = content >= 0 ? content : dp(context, PICKER_HEIGHT_DP);
         // Depth effects is built from a photo's cut-out: its row shows with Photo only.
         LinearLayout depth = mDepthHolder;
-        int depthVisibility = showsDepthRow(content) ? View.VISIBLE : View.GONE;
+        int depthVisibility = page.showsPhoto() ? View.VISIBLE : View.GONE;
         if (depth != null && depth.getVisibility() != depthVisibility) depth.setVisibility(depthVisibility);
         ViewGroup.LayoutParams params = frame.getLayoutParams();
         if (params == null || params.height == height) return;
@@ -315,11 +315,6 @@ public final class WallpaperCard implements ThingCard, ThingProvider {
     int depthVisibility() {
         LinearLayout holder = mDepthHolder;
         return holder == null ? View.GONE : holder.getVisibility();
-    }
-
-    /** Depth effects shows on the Photo tab only: {@code pickerContentPx} is -1 on Video and Shader. */
-    static boolean showsDepthRow(int pickerContentPx) {
-        return pickerContentPx >= 0;
     }
 
     /** Mounts Depth effects' row under the photo controls (it may register after the card is built). */

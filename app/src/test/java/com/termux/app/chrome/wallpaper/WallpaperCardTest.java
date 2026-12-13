@@ -77,6 +77,8 @@ public class WallpaperCardTest {
         boolean consumesBack;
         /** The Photo side's height in px; -1 fills (Video, Shader). */
         int contentHeight = -1;
+        /** Photo is up (Depth effects stands with it). */
+        boolean photo = true;
         @Nullable Runnable contentChanged;
         int shown;
         int released;
@@ -115,6 +117,10 @@ public class WallpaperCardTest {
 
         @Override public int contentHeightPx(int widthPx) {
             return contentHeight;
+        }
+
+        @Override public boolean showsPhoto() {
+            return photo;
         }
 
         @Override public void setContentChangedListener(@Nullable Runnable listener) {
@@ -221,22 +227,30 @@ public class WallpaperCardTest {
         mCard.shown(mThing);
         assertEquals("hidden until the picker reports its tab", View.GONE, mCard.depthVisibility());
         FakePage page = new FakePage(mContext);
-        page.contentHeight = -1; // opened straight on Shader or Video
+        page.photo = false; // opened straight on Shader
+        page.contentHeight = -1;
         mHost.ready.accept(page);
         assertEquals(View.GONE, mCard.depthVisibility());
-        page.contentHeight = 300; // back to Photo
+        page.photo = true; // back to Photo
+        page.contentHeight = 300;
         page.contentChanged.run();
         assertEquals(View.VISIBLE, mCard.depthVisibility());
-        page.contentHeight = -1; // a live tab opens later
+        page.photo = false; // Video measures its own height too, and still has no Depth effects
+        page.contentHeight = 420;
         page.contentChanged.run();
         assertEquals(View.GONE, mCard.depthVisibility());
     }
 
+    /** Video is as tall as its page: the card holds all of it and scrolls, so the Frame rate is never cut. */
     @Test
-    public void depthEffectsShowsOnThePhotoTabOnly() {
-        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(300));
-        org.junit.Assert.assertTrue(WallpaperCard.showsDepthRow(0));
-        org.junit.Assert.assertFalse(WallpaperCard.showsDepthRow(-1));
+    public void thePickerTakesVideosWholeHeight() {
+        mCard.build(mContext, mThing);
+        mCard.shown(mThing);
+        FakePage page = new FakePage(mContext);
+        page.photo = false;
+        page.contentHeight = dp(WallpaperCard.PICKER_HEIGHT_DP + 140);
+        mHost.ready.accept(page);
+        assertEquals(dp(WallpaperCard.PICKER_HEIGHT_DP + 140), pickerFrameHeight(page));
     }
 
     @Test

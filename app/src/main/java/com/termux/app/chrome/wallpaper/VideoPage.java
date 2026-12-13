@@ -17,9 +17,10 @@ import com.termux.R;
 import com.termux.app.chrome.scene.WallpaperMotion;
 
 /**
- * The Video half of the wallpaper picker: the recommended format, Choose video or GIF, one line
- * about the file in use, the frame rate (15, 30 or 60), and Back to photo while a motion is in
- * use. The host imports the file and sets it ({@link Actions#onChoose}).
+ * The Video half of the wallpaper picker: Choose video or GIF, one line about the file in use,
+ * the frame rate (15, 30 or 60), and Back to photo while a motion is in use. The host imports the
+ * file and sets it ({@link Actions#onChoose}). A host that sizes the page to its content reads
+ * {@link #contentHeightPx} and hears {@link #setContentChangedListener} when a line shows or goes.
  */
 public final class VideoPage {
 
@@ -47,6 +48,7 @@ public final class VideoPage {
     private final boolean[] mAvailable = {true, true, true};
     private final VideoProgressLogic mLogic = new VideoProgressLogic();
     private boolean mBinding;
+    @Nullable private Runnable mContentChanged;
 
     public VideoPage(@NonNull Context context, @NonNull Actions actions) {
         mRoot = LayoutInflater.from(context).inflate(R.layout.video_page, null, false);
@@ -87,6 +89,25 @@ public final class VideoPage {
         return mRoot;
     }
 
+    /** The page's whole height at {@code widthPx}, measured from what it shows now. */
+    public int contentHeightPx(int widthPx) {
+        if (widthPx <= 0 || mScroll.getChildCount() == 0) return 0;
+        View content = mScroll.getChildAt(0);
+        content.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return content.getMeasuredHeight() + mScroll.getPaddingTop() + mScroll.getPaddingBottom();
+    }
+
+    /** Runs when a line showed or went, so {@link #contentHeightPx} may have changed; null stops it. */
+    public void setContentChangedListener(@Nullable Runnable listener) {
+        mContentChanged = listener;
+    }
+
+    private void contentChanged() {
+        Runnable changed = mContentChanged;
+        if (changed != null) changed.run();
+    }
+
     /** Checks the pill for rateHz (the draw rate in use) without telling the host. */
     public void selectRate(int rateHz) {
         mBinding = true;
@@ -110,6 +131,7 @@ public final class VideoPage {
             VideoRateLogic.clipFps(fps)) : "");
         mRateNote.setVisibility(reason ? View.VISIBLE : View.GONE);
         render();
+        contentChanged();
     }
 
     /** A version for hz is being made from the stored clip; the rate pills stay usable. */
@@ -144,6 +166,7 @@ public final class VideoPage {
             mBinding = false;
         }
         setBusy(false);
+        contentChanged();
     }
 
     /** One line about the file (or what went wrong) under the button; null or empty hides it. */
@@ -151,10 +174,12 @@ public final class VideoPage {
         boolean any = text != null && !text.isEmpty();
         mHint.setText(any ? text : "");
         mHint.setVisibility(any ? View.VISIBLE : View.GONE);
+        contentChanged();
     }
 
     public void setBackToPhotoVisible(boolean visible) {
         mBack.setVisibility(visible ? View.VISIBLE : View.GONE);
+        contentChanged();
     }
 
     /** The host is setting the wallpaper: the buttons wait and the bar shows "Setting wallpaper…". */
@@ -183,6 +208,8 @@ public final class VideoPage {
 
     private void render() {
         boolean busy = mLogic.busy();
+        // The bar and its label show and go with the work: the page's height changes with them.
+        boolean resized = (mProgressLabel.getVisibility() == View.VISIBLE) != busy;
         mProgress.setVisibility(busy ? View.VISIBLE : View.GONE);
         mProgressLabel.setVisibility(busy ? View.VISIBLE : View.GONE);
         if (busy) {
@@ -211,6 +238,7 @@ public final class VideoPage {
                 ? com.termux.app.chrome.scene.VideoVariantRules.rateIndex((Integer) b.getTag()) : -1;
             b.setEnabled(rates && (idx < 0 || mAvailable[idx]));
         }
+        if (resized) contentChanged();
     }
 
     // --- tests ---

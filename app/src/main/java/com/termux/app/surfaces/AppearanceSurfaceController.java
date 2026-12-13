@@ -161,16 +161,22 @@ public final class AppearanceSurfaceController {
         }
 
         /**
-         * The height the page needs at {@code widthPx} while it is the Photo side, px, measured from
-         * its own views; -1 when it fills the room it is given (Video, Shader). -1 by default.
+         * The height the page needs at {@code widthPx}, px, measured from its own views (Photo,
+         * Video); -1 when it fills the room it is given (Shader). -1 by default.
          */
         default int contentHeightPx(int widthPx) {
             return -1;
         }
 
+        /** Whether the page shows its Photo side now (Depth effects stands with Photo only). False by default. */
+        default boolean showsPhoto() {
+            return false;
+        }
+
         /**
-         * Runs {@code listener} when what {@link #contentHeightPx} reports may have changed: the side
-         * (Photo, Video, Shader) or the picture strip's tiles. Null stops it.
+         * Runs {@code listener} when what {@link #contentHeightPx} or {@link #showsPhoto} reports may
+         * have changed: the side (Photo, Video, Shader), the picture strip's tiles or a line on Video.
+         * Null stops it.
          */
         default void setContentChangedListener(@Nullable Runnable listener) {}
 
