@@ -38842,6 +38842,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } catch (Throwable t) {
             // OOM or a view that cannot software-draw: the switch just loses its outgoing half.
             mTerminalDepartureSnapshot = null;
+        } finally {
+            // The live frame's software copy served this capture only.
+            com.termux.app.chrome.scene.LiveSceneFrame.releaseReadable();
         }
     }
 
@@ -38873,18 +38876,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.terminal.DepartureCard.Ground wallpaperGlassGround(@NonNull View terminal) {
         // A wallpaper scene on: its live frame is the ground, over the scene layer's screen rect
         // and without the parallax (the scene does not pan), as PaneGlassBackdropView aims it.
-        // A hardware bitmap (debug.tl.scene_glass_copy=hw) cannot be drawn on this software canvas.
+        // The live frame is a hardware bitmap (unless debug.tl.scene_glass_copy is soft or copy),
+        // which this software canvas cannot draw: it takes the frame's software copy, made once
+        // per capture and let go when the capture ends.
         com.termux.app.chrome.scene.LiveSceneFrame.Frame live =
             com.termux.app.chrome.scene.LiveSceneFrame.current();
+        android.graphics.Bitmap liveReadable =
+            com.termux.app.chrome.scene.LiveSceneFrame.readable(live);
         android.graphics.Bitmap frame;
         android.graphics.Rect frameRect;
         float parallaxPx;
         float parallaxYPx = 0f;
         android.graphics.ColorFilter groundFilter;
-        if (live != null && !live.bitmap.isRecycled()
-                && live.bitmap.getConfig() != android.graphics.Bitmap.Config.HARDWARE
-                && !com.termux.app.chrome.scene.LiveSceneFrame.rect().isEmpty()) {
-            frame = live.bitmap;
+        if (liveReadable != null && !com.termux.app.chrome.scene.LiveSceneFrame.rect().isEmpty()) {
+            frame = liveReadable;
             frameRect = com.termux.app.chrome.scene.LiveSceneFrame.rect();
             parallaxPx = 0f;
             groundFilter = glassGroundFilter(true);

@@ -1404,10 +1404,12 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // Only the frame sits out: the tint, veil, grain and rim still go over the ground the
             // departure card painted, so the card is as dark as the pane it replaces. The frame
             // goes under them plain, through the slab's own filter, aimed as the live frame is.
+            // The live frame's software copy, the one the departure card's ground was drawn from.
+            Bitmap liveReadable = LiveSceneFrame.readable(liveFrame);
             if (mFrame != null && !mFrame.isRecycled() && mFrameShader != null
                     && drawsSceneFramePlain(true, false, mCornerMaskRadiusPx > 0f,
-                        com.termux.app.chrome.HardwareFrame.readable(liveFrame.bitmap) != null)) {
-                drawFramePlain(canvas, width, height, liveFrame.bitmap, LiveSceneFrame.rect(), 0f, 0f);
+                        liveReadable != null)) {
+                drawFramePlain(canvas, width, height, liveReadable, LiveSceneFrame.rect(), 0f, 0f);
             }
             drawDressing(canvas, width, height, false);
             canvas.restoreToCount(save);

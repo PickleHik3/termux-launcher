@@ -171,8 +171,41 @@ public final class LiveSceneFrame {
         postInvalidate();
     }
 
+    /** Main thread: the copy {@link #readable} handed out last, kept until the next publish. */
+    private static final ReadableCopy<Frame, Bitmap> sReadable = new ReadableCopy<>();
+
+    /**
+     * Main thread: what a software canvas (the departure card's capture) can draw of {@code frame}:
+     * the bitmap itself when it is software, else a software copy made once per frame, only when
+     * asked; null when it cannot be made. Glass on the window never needs it.
+     */
+    @Nullable
+    public static Bitmap readable(@Nullable Frame frame) {
+        if (frame == null || frame.bitmap.isRecycled()) return null;
+        return sReadable.get(frame, frame.bitmap,
+            frame.bitmap.getConfig() == Bitmap.Config.HARDWARE, LiveSceneFrame::softCopy);
+    }
+
+    /**
+     * Main thread: lets go of the copy {@link #readable} made, and the frame it was made of. A
+     * capture that asked for it calls this when done, so a window switch keeps no pixels after.
+     */
+    public static void releaseReadable() {
+        sReadable.drop();
+    }
+
+    @Nullable
+    private static Bitmap softCopy(@NonNull Bitmap bitmap) {
+        try {
+            return bitmap.copy(Bitmap.Config.ARGB_8888, false);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** Main thread: the scene is gone; glass is back on the still frame and told so now. */
     public static void clear() {
+        sReadable.drop();
         sFrame = null;
         sSweep = true;
         invalidateDrawn();
@@ -254,6 +287,9 @@ public final class LiveSceneFrame {
 
     private static void invalidateDrawn() {
         sInvalPending.set(false);
+        // A software canvas's copy is of the frame just replaced (or retired): let it go, whichever
+        // capture asked for it (a window switch, a page picture, a pane snapshot).
+        sReadable.drop();
         Trace.beginSection("Scene.glass.publish");
         try {
             // An invalidation only schedules the draw, so the list is safe to walk and empty after:
