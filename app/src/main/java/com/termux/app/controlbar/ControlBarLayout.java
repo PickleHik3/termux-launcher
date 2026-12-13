@@ -652,6 +652,8 @@ public final class ControlBarLayout {
             mRideTyPx = 0f;
             mDrawnBottomAbovePx = Float.NaN;
             mBar.ride(0f);
+            mBar.setFoot(footPx(settledBottomPx(marginPx()),
+                ControlBarPlacement.drawnStackPx(stackDrawnPx(true), restTranslationPx())), footReachPx());
             // Nothing to ride: the fold stands at the keyboard's rest.
             mBar.fold(foldAt(restTranslationPx()));
             rideSheet(restTranslationPx());
@@ -680,6 +682,8 @@ public final class ControlBarLayout {
         }
         mDrawnBottomAbovePx = ControlBarPlacement.bottomAbovePx(floorPx(),
             ControlBarPlacement.drawnStackPx(drawnStack, drawn), gap);
+        mBar.setFoot(footPx(mDrawnBottomAbovePx, ControlBarPlacement.drawnStackPx(drawnStack, drawn)),
+            footReachPx());
         mRideTyPx = ControlBarPlacement.rideTyPx(hostBottom() - bar.getBottom(),
             floorPx(), drawnStack, drawn, gap);
         mBar.ride(mRideTyPx);
@@ -1098,9 +1102,33 @@ public final class ControlBarLayout {
      * keyboard up, rows shown) takes its place, so the card costs nothing over the keyboard.
      */
     private int floorPx() {
-        boolean peek = !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
-        return peek ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
+        return peekUnder() ? KeyboardHandle.peekTopPx(mLauncher.keptBottomPx(), mLauncher.gestureBottomPx(),
             px(KEYBOARD_PEEK_DP)) : mLauncher.keptBottomPx();
+    }
+
+    /** Whether the keyboard's peek card stands under the bar: a Workspace's row with the handle shown. */
+    private boolean peekUnder() {
+        return !mBar.homeInFront() && !mBar.form().isRail() && mBar.keyboardHandleShown();
+    }
+
+    /**
+     * How far the Docked Dock's card runs on below the bar drawn {@code barBottomAbovePx} over the
+     * screen's bottom, on a stack drawn {@code drawnStackPx} tall ({@link ControlBarPlacement#footPx}).
+     */
+    private int footPx(float barBottomAbovePx, float drawnStackPx) {
+        return ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), barBottomAbovePx,
+            drawnStackPx);
+    }
+
+    /**
+     * The most the card ever runs on below the bar: Android's navigation and the bar's margin. 0
+     * off the bottom edge, and before Android 13, which cannot cut a view to the card's outline
+     * (a path), so glass laid past the bar would show over the keyboard.
+     */
+    private int footReachPx() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
+            || flushEdge(mBar.form()) != ControlBarPlacement.FlushEdge.BOTTOM) return 0;
+        return mLauncher.keptBottomPx() + marginPx();
     }
 
     /** The edge the bar in {@code form} stands flush against: Docked only ({@link ControlBarPlacement.FlushEdge}). */

@@ -261,4 +261,30 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.barMarginDp(true, margin));
         assertEquals(margin, ControlBarPlacement.barMarginDp(false, margin));
     }
+
+    /** A Docked Dock's card reaches the screen's edge under the pill, and gives the strip up to the keyboard. */
+    @Test
+    public void aDockedDocksCardRunsOnUnderTheNavigationUntilTheKeyboardFillsIt() {
+        ControlBarPlacement.FlushEdge bottom = ControlBarPlacement.FlushEdge.BOTTOM;
+        int nav = 63;
+        // At rest, keyboard down: from the bar's bottom on the navigation to the screen's edge.
+        float rest = ControlBarPlacement.bottomAbovePx(nav, 0f, 0);
+        assertEquals(nav, ControlBarPlacement.footPx(bottom, false, rest, 0f));
+        // The keyboard rising into the strip: only what it has not reached yet.
+        float rising = ControlBarPlacement.bottomAbovePx(nav, 40f, 0);
+        assertEquals(nav - 40, ControlBarPlacement.footPx(bottom, false, rising, 40f));
+        // The bar riding the keyboard: nothing.
+        float up = ControlBarPlacement.bottomAbovePx(nav, 300f, 0);
+        assertEquals(0, ControlBarPlacement.footPx(bottom, false, up, 300f));
+    }
+
+    @Test
+    public void onlyADockedRowOverNothingButTheNavigationRunsOn() {
+        float rest = ControlBarPlacement.bottomAbovePx(63, 0f, 0);
+        // The keyboard's peek card runs under the navigation itself.
+        assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.BOTTOM, true, rest, 0f));
+        // Floating, and a rail on its side.
+        assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.NONE, false, rest, 0f));
+        assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.LEFT, false, rest, 0f));
+    }
 }

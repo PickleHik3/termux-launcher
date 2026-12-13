@@ -609,6 +609,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private ControlBarRows.StoredTools mStoredTools;
     /** Whether the bar is out of sight (full screen, #426) and whether edit mode brought it up. */
     @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
+    /** The most the card runs on below the bar ({@link #setFoot}): how far its glass is laid past. */
+    private int mFootReachPx;
     /** Full screen (#426): the bar, a handle, or the bar raised over the pane. */
     @NonNull private final FullScreenBar mFull = new FullScreenBar();
     /** Edit mode brought a hidden bar up for as long as its card is open (#452). */
@@ -1908,6 +1910,19 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
+     * How far the card runs on below the bar on this frame ({@code footPx}) and the most it ever
+     * does ({@code reachPx}), px ({@link ControlBarPlacement#footPx}). The glass is laid the whole
+     * reach once, so a frame moves only the outline; a new reach dresses the glass again.
+     */
+    public void setFoot(int footPx, int reachPx) {
+        int reach = Math.max(0, reachPx);
+        mView.setFootPx(Math.min(footPx, reach));
+        if (mFootReachPx == reach) return;
+        mFootReachPx = reach;
+        restyle(false);
+    }
+
+    /**
      * The status row's pieces in the Dock as a screen box ({left, top, right, bottom} into
      * {@code out}); false when status stands elsewhere or draws nothing there.
      */
@@ -2368,7 +2383,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             Drawable glass = mHost.glass(radius, mView);
             // Flush: the glass reaches a radius below the bar and the outline clips it square.
             mView.setBackground(glass != null && mFlush != ControlBarPlacement.FlushEdge.NONE
-                ? new FlushGlass(glass, mFlush, Math.round(radius) + 1) : glass);
+                ? new FlushGlass(glass, mFlush, Math.round(radius) + 1 + mFootReachPx) : glass);
         }
         mView.foldRow().dressPills(mHost::glass, true);
         View pill = mHandle.pill();
