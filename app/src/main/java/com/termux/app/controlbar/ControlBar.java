@@ -1919,6 +1919,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     private boolean mSheetBehind;
 
+    /** Told when the bar shows or hides ({@link #setOnShownChanged}). */
+    @Nullable private Runnable mShownChanged;
+
+    /** What hears the bar show, hide or go under the drawer's sheet: the layout, for the sheet. */
+    public void setOnShownChanged(@Nullable Runnable shownChanged) {
+        mShownChanged = shownChanged;
+    }
+
     /** {@link #sheetBehindKeyboard}, set on a change only. */
     public void setSheetBehindKeyboard(boolean behind) {
         if (mSheetBehind == behind) return;
@@ -2194,7 +2202,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private void showForState() {
         int visibility = mFull.barShown() || mRaised
             ? (mUnderSheet ? View.INVISIBLE : View.VISIBLE) : View.GONE;
-        if (mView.getVisibility() != visibility) mView.setVisibility(visibility);
+        if (mView.getVisibility() != visibility) {
+            mView.setVisibility(visibility);
+            if (mShownChanged != null) mShownChanged.run();
+        }
         syncPillsHidden();
         syncStatusOnScreen();
         syncAzRow();

@@ -64,6 +64,26 @@ public class ControlBarTest {
         assertEquals(2, view.pinnedAppCount());
     }
 
+    /**
+     * Review P1, 12-13: the drawer's pull hides the bar from its first frame without a layout, and
+     * the sheet behind the keyboard has to go with it on that frame, or the keyboard stands bare
+     * under the drawer's sheet. The bar tells its layout as it shows or hides; the keyboard hears
+     * the sheet come and go once each.
+     */
+    @Test public void theBarHidingUnderTheDrawerTellsTheSheetOnThatFrame() {
+        int[] shown = {0};
+        bar.setOnShownChanged(() -> shown[0]++);
+        bar.setUnderSheet(true);
+        assertEquals("hidden under the drawer's sheet", 1, shown[0]);
+        bar.setUnderSheet(false);
+        assertEquals("back", 2, shown[0]);
+
+        bar.setSheetBehindKeyboard(true);
+        bar.setSheetBehindKeyboard(true);
+        bar.setSheetBehindKeyboard(false);
+        assertEquals(Arrays.asList("sheet true", "sheet false"), calls);
+    }
+
     /** Review P3, 11-28: with no pin waiting for it, the catalogue keeps loading lazily. */
     @Test public void withNoPinWaitingTheCatalogueIsNotLoadedForTheBar() {
         List<Runnable> loads = new ArrayList<>();
@@ -308,6 +328,7 @@ public class ControlBarTest {
     }
 
     private final class FakeHost implements ControlBar.Host {
+        @Override public void sheetBehindKeyboardChanged() { calls.add("sheet " + bar.sheetBehindKeyboard()); }
         @Override public int homePageCount() { return 1; }
         @Override public int homePageInFront() { return 0; }
         @Override public void showHomePage(int page) { calls.add("home " + page); }

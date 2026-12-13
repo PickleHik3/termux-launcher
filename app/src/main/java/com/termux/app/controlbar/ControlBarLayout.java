@@ -246,6 +246,9 @@ public final class ControlBarLayout {
         // The morph's bounds grow at its start and shrink at its end: laid out once each.
         bar.setMorphListener(this::post);
         host.addOnLayoutChangeListener(relaid);
+        // The bar shown, hidden or under the drawer's sheet decides the sheet behind the keyboard
+        // before that frame draws (visibility alone lays nothing out).
+        bar.setOnShownChanged(this::syncSheet);
     }
 
     /**
@@ -587,9 +590,7 @@ public final class ControlBarLayout {
         mSheetDocked = stack.docked();
         mSheetRail = form.isRail();
         mSheetKeyboardFloating = stack.keyboardFloating();
-        boolean behind = DockedSheet.sheetBehindKeyboard(mSheetDocked, mSheetRail,
-            mBar.view().getVisibility() == View.VISIBLE, stack.keyboardOnSheet(), stack.rowsDrawn(),
-            android.os.Build.VERSION.SDK_INT);
+        boolean behind = sheetBehindNow(false);
         if (behind != mSheetBehind) {
             mSheetBehind = behind;
             // The card runs on to the edge, or back to the strip under the pill, on this frame;
@@ -601,15 +602,16 @@ public final class ControlBarLayout {
     }
 
     /**
-     * {@link DockedSheet#sheetBehindKeyboard} from the inputs now, for the keyboard's dressing: the
-     * answer it dresses by. One the bar has not applied yet is applied on the next sync, posted.
+     * {@link DockedSheet#sheetBehindKeyboard} from the inputs now. The keyboard's dressing asks it
+     * with {@code apply}: an answer the bar has not applied yet is applied at once, so the bar's
+     * card and the keyboard's glass change on the same frame. Without, it only reads.
      */
-    public boolean sheetBehindNow() {
+    public boolean sheetBehindNow(boolean apply) {
         Stack stack = mLauncher.stack();
         boolean behind = DockedSheet.sheetBehindKeyboard(stack.docked(), mBar.form().isRail(),
             mBar.view().getVisibility() == View.VISIBLE, stack.keyboardOnSheet(), stack.rowsDrawn(),
             android.os.Build.VERSION.SDK_INT);
-        if (behind != mSheetBehind) post();
+        if (apply && behind != mSheetBehind) syncSheet();
         return behind;
     }
 

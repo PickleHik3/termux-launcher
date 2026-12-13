@@ -9355,6 +9355,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /** {@link #applyInAppKeyboardHostMaterial}'s dressing; true when the bed frosts the display. */
+    /** Set while the keyboard's dressing applies the bar's sheet, which then needs no second pass. */
+    private boolean mDressingKeyboardHost;
+
     private boolean dressInAppKeyboardHost(@NonNull ChromeSpec state) {
         // A form change under the drawer's sheet: it lets go first, so the new form's material is
         // set bare, and it goes back on top once that is dressed.
@@ -9376,6 +9379,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View surfaceHost = findViewById(R.id.inapp_keyboard_view_host);
         if (surfaceHost == null) {
             return false;
+        }
+        // Whatever this pass dresses, the bar's sheet answers to the same inputs on the same frame
+        // (DockedSheet#sheetBehindKeyboard): its card runs on behind the keyboard, or stops.
+        mDressingKeyboardHost = true;
+        try {
+            if (mControlBarLayout != null) mControlBarLayout.sheetBehindNow(true);
+        } finally {
+            mDressingKeyboardHost = false;
         }
         if (mFloatingGlassDressed && !isKeyboardFloating()) restoreFloatingKeyboardCard();
         if (!state.keyboardShown) {
@@ -9473,11 +9484,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // Under Docked's one sheet the bar's glass runs on behind the keys, the grip band and the
         // strip under the pill to the screen's edge (DockedSheet#sheetBehindKeyboard): the host
-        // paints nothing, so they read as one picture and nothing empties under the pill as the
-        // keyboard slides.
-        if (mControlBarLayout != null && mControlBarLayout.sheetBehindNow()) {
-            setKeyboardHostBackground(surfaceHost, null);
-            clearInAppKeyboardBackdrop();
+        // paints no glass, so they read as one picture and nothing empties under the pill as the
+        // keyboard slides. It keeps the keyboard band's veil, measured as the unified glass's is,
+        // so the legends are still chosen for what stands behind them (ADR 0014).
+        if (mControlBar != null && mControlBar.sheetBehindKeyboard()) {
+            clearInAppKeyboardBackdropFrame();
+            setKeyboardHostBackground(surfaceHost, buildInAppKeyboardVeilOnly(state, surfaceHost));
             return false;
         }
         if (shouldUseUnifiedDefaultKeyboardGlassSurface(state)) {
@@ -15998,6 +16010,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (!dressArrivingKeyboardHost(there)) releaseKeyboardFrost();
             return;
         }
+        // On Docked's one sheet the bar's glass carries the keyboard through the crossing: no glass
+        // of its own fades in, only to come off at the landing (DockedSheet#sheetBehindKeyboard).
+        if (mControlBarLayout != null && mControlBarLayout.sheetBehindNow(false)) return;
         Drawable thereMaterial;
         mLookIdOverride = lookIdOf(there);
         try {
@@ -42802,7 +42817,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void sheetBehindKeyboardChanged() {
-            // The keyboard takes its own glass off, or back on (dressInAppKeyboardHostBody).
+            // The keyboard takes its own glass off, or back on (dressInAppKeyboardHostBody); a
+            // dressing pass that flipped it goes on to dress by the new answer itself.
+            if (mDressingKeyboardHost) return;
             applyInAppKeyboardSurfaceState(buildChromeSpec());
         }
 
