@@ -30,6 +30,9 @@ public final class DisplayContent implements TilingPaneContent {
 
         /** The keyboard over the display comes up or goes; true when it was taken. */
         boolean toggleKeyboard();
+
+        /** Opens the display's settings. */
+        default void openSettings() {}
     }
 
     @NonNull private final Host mHost;
@@ -76,6 +79,12 @@ public final class DisplayContent implements TilingPaneContent {
     @Override
     public boolean toggleKeyboard(long paneId, long contentId) {
         return mPaneId == paneId && mHost.toggleKeyboard();
+    }
+
+    @Override
+    public boolean openSettings(long paneId, long contentId) {
+        mHost.openSettings();
+        return true;
     }
 
     /** The pane closes at once; the display keeps running until it is stopped. */

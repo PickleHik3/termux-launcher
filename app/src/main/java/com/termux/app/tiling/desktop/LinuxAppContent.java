@@ -47,6 +47,9 @@ public final class LinuxAppContent implements TilingPaneContent {
             return false;
         }
 
+        /** Opens the settings of window {@code linuxId}'s app: its own page, else the list of apps. */
+        default void openSettings(long linuxId) {}
+
         /** Window {@code linuxId}'s own minimum size {width, height} in px; null when it set none. */
         @Nullable
         default int[] minimumSize(long linuxId) {
@@ -102,6 +105,12 @@ public final class LinuxAppContent implements TilingPaneContent {
     @Override
     public boolean toggleKeyboard(long paneId, long contentId) {
         return mHost.toggleKeyboard(contentId);
+    }
+
+    @Override
+    public boolean openSettings(long paneId, long contentId) {
+        mHost.openSettings(contentId);
+        return true;
     }
 
     @Override

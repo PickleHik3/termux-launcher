@@ -49,6 +49,14 @@ public interface TilingPaneContent {
     }
 
     /**
+     * The pill's Settings ({@link TilingTabStrip#hasSettings}): opens the settings of what pane
+     * {@code paneId} shows. False, with nothing opened, for a kind that has none.
+     */
+    default boolean openSettings(long paneId, long contentId) {
+        return false;
+    }
+
+    /**
      * The control bar's Keyboard for this pane (#424): the keyboard comes up typing into it, or
      * goes. True when the pane took it.
      */

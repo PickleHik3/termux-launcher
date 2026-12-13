@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 /**
  * A Trmx pane's titlebar geometry (spec {@code terl-title-bar-2026-12-02.md}): one thin bar flush
  * with the pane's top edge, or its bottom edge when the bar is set to the bottom; the name or a
- * tab group's tabs on its left, the pane pill on its right; the pill's four buttons and a tab's
+ * tab group's tabs on its left, the pane pill on its right; the pill's buttons and a tab's
  * Close pill float just off the bar, under it (over it when the bar is at the bottom). Pure: the
  * frame draws the answer and asks again only when its size or the look changes.
  *
@@ -32,7 +32,7 @@ final class TitleBar {
     static final float BUTTON_DP = 30f;
     static final float BUTTON_GAP_DP = 2f;
     static final float FLOAT_GAP_DP = 4f;
-    /** How many buttons the pill grows into: minimise, maximise, float and close. */
+    /** How many buttons a tiled pane's pill grows into without Settings: minimise, maximise, float, close. */
     static final int BUTTONS = 4;
     /** How far a tab is pulled off its row before it tears away into a carry, in dp. */
     static final float TEAR_DP = 24f;
@@ -140,10 +140,14 @@ final class TitleBar {
         return new Box(Math.max(0f, pill.left - PILL_REACH_DP * density), bar.top, Math.max(0f, width), bar.bottom);
     }
 
-    /** Where the name or the first tab starts, px from the frame's left: clear of the pane's corner. */
+    /**
+     * Where the name or the first tab starts, px from the frame's left: {@link #NAME_PAD_DP} in from
+     * where the pane's corner curves in at the icon's top, as the pill keeps from the right
+     * ({@link #pillPadPx}), so a round corner never crowds the icon.
+     */
     static float leadPx(float barPx, float cornerPx, float iconPx, float density) {
         float iconTop = Math.max(0f, (barPx - iconPx) / 2f);
-        return NameStripPolicy.leadPx(cornerPx, iconTop, NAME_PAD_DP * density);
+        return NameStripPolicy.leadPx(cornerPx, iconTop, 0f) + NAME_PAD_DP * density;
     }
 
     /** The room the name or the tabs have, px: from {@code leadPx} to a gap short of the pill's reach. */

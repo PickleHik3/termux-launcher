@@ -27,6 +27,17 @@ public final class X11AppSettingsResolver {
         return X11AppSettings.PASTE_CTRL_SHIFT_V.equals(effective);
     }
 
+    /**
+     * The app a window names by {@code wanted}, its app id or window class: an app's own id in
+     * any case, else the app that drew a window of that class; null for none.
+     */
+    @Nullable
+    public static String appIdFor(@NonNull List<LinuxAppCatalog.LinuxApp> apps, @Nullable String wanted) {
+        if (wanted == null) return null;
+        LinuxAppCatalog.LinuxApp app = LinuxAppCatalog.find(apps, wanted);
+        return app != null ? app.id : appIdForWindowClass(apps, wanted);
+    }
+
     /** The id of the app that drew a window of {@code wmClass}, or null for none. */
     @Nullable
     public static String appIdForWindowClass(@NonNull List<LinuxAppCatalog.LinuxApp> apps,

@@ -40832,6 +40832,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             @Override public boolean showScale(long linuxId) {
                                 return mLinuxWindows != null && mLinuxWindows.showScaleRail(linuxId);
                             }
+                            // The pill's Settings: the per-app list, going on to this window's app's page.
+                            @Override public void openSettings(long linuxId) {
+                                com.termux.app.wayland.LinuxWindowsController.Chip chip =
+                                    mLinuxWindows == null ? null : mLinuxWindows.chip(linuxId);
+                                String app = chip == null || chip.appId.isEmpty() ? null : chip.appId;
+                                ActivityUtils.startActivity(TermuxActivity.this,
+                                    com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
+                                        com.termux.app.fragments.settings.termux.X11AppsPreferencesFragment.class,
+                                        R.string.settings_x11_apps_title, app, null));
+                            }
                         });
                 }
                 return mTilingLinuxContent;
@@ -40878,6 +40888,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             }
                             @Override public boolean toggleKeyboard() {
                                 return toggleDisplayFrameKeyboard() || toggleLauncherKeyboard();
+                            }
+                            @Override public void openSettings() {
+                                ActivityUtils.startActivity(TermuxActivity.this,
+                                    com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
+                                        com.termux.app.fragments.settings.termux.X11DisplayPreferencesFragment.class,
+                                        R.string.settings_terminal_sub_linux_apps_title));
                             }
                         });
                 }
