@@ -116,6 +116,11 @@ public final class InstallLog {
         private boolean pacmanBatch;
         /** The script prints steps of its own: they are the count, and package lines leave it be. */
         private boolean scriptStep;
+        /**
+         * Whether the package the count is on got through: apt says so only by moving on, to
+         * "Fetched" after the downloads or "Processing triggers" after the set-ups.
+         */
+        private boolean through;
         /** Lines read so far, the dropped ones included: the screen appends only what is new. */
         private long added;
 
@@ -191,8 +196,13 @@ public final class InstallLog {
             }
             // Within a script's own steps, its step is what the screen shows.
             if (scriptStep) return;
+            if (t.startsWith("Processing triggers for ") || t.startsWith("Fetched ")) {
+                through = true;
+                return;
+            }
             Matcher m = APT_SUMMARY.matcher(t);
             if (m.find()) {
+                through = false;
                 total = Integer.parseInt(m.group(1)) + Integer.parseInt(m.group(2));
                 downloaded = unpacked = done = 0;
                 pacmanBatch = false;
@@ -200,6 +210,7 @@ public final class InstallLog {
             }
             m = PACMAN_STEP.matcher(t);
             if (m.find()) {
+                through = false;
                 int i = Integer.parseInt(m.group(1));
                 int n = Integer.parseInt(m.group(2));
                 if (!pacmanBatch || n != total) {
@@ -219,6 +230,7 @@ public final class InstallLog {
             }
             m = APT_GET.matcher(t);
             if (m.find()) {
+                through = false;
                 downloaded++;
                 step = Step.DOWNLOADING;
                 subject = bareName(m.group(1));
@@ -226,6 +238,7 @@ public final class InstallLog {
             }
             m = PACMAN_DOWNLOAD.matcher(t);
             if (m.find()) {
+                through = false;
                 downloaded++;
                 step = Step.DOWNLOADING;
                 subject = m.group(1);
@@ -233,6 +246,7 @@ public final class InstallLog {
             }
             m = APT_UNPACK.matcher(t);
             if (m.find()) {
+                through = false;
                 unpacked++;
                 step = Step.UNPACKING;
                 subject = bareName(m.group(1));
@@ -240,6 +254,7 @@ public final class InstallLog {
             }
             m = APT_SETUP.matcher(t);
             if (m.find()) {
+                through = false;
                 done++;
                 doneAll++;
                 step = Step.SETTING_UP;
@@ -288,7 +303,7 @@ public final class InstallLog {
          */
         public int finished() {
             int count = done();
-            if (scriptStep || count == 0) return count;
+            if (scriptStep || count == 0 || through) return count;
             // Set-ups between unpacks show the unpacks, which are all through.
             if (!pacmanBatch && step == Step.SETTING_UP && unpacked < total && unpacked >= done) return count;
             boolean going = step == Step.UNPACKING || step == Step.SETTING_UP || step == Step.INSTALLING
