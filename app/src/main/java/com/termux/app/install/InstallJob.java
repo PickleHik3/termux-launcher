@@ -67,10 +67,12 @@ public final class InstallJob {
     @Nullable public final String secret;
     @Nullable public final Check check;
     @Nullable public final Effect effect;
+    /** The longest it may run before it is ended as failed, or 0 for no limit. */
+    public final long limitMs;
 
     private InstallJob(@NonNull Kind kind, @NonNull String label, @NonNull String key,
                        @NonNull String command, @Nullable String secret, @Nullable Check check,
-                       @Nullable Effect effect) {
+                       @Nullable Effect effect, long limitMs) {
         this.kind = kind;
         this.label = label;
         this.key = key;
@@ -78,27 +80,33 @@ public final class InstallJob {
         this.secret = secret;
         this.check = check;
         this.effect = effect;
+        this.limitMs = limitMs;
     }
 
     @NonNull
     public static InstallJob of(@NonNull Kind kind, @NonNull String command) {
-        return new InstallJob(kind, "", "", command, null, null, null);
+        return new InstallJob(kind, "", "", command, null, null, null, 0);
     }
 
     @NonNull public InstallJob named(@NonNull String label, @NonNull String key) {
-        return new InstallJob(kind, label, key, command, secret, check, effect);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
     }
 
     @NonNull public InstallJob secret(@Nullable String secret) {
-        return new InstallJob(kind, label, key, command, secret, check, effect);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
     }
 
     @NonNull public InstallJob checkedBy(@Nullable Check check) {
-        return new InstallJob(kind, label, key, command, secret, check, effect);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
     }
 
     @NonNull public InstallJob then(@Nullable Effect effect) {
-        return new InstallJob(kind, label, key, command, secret, check, effect);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
+    }
+
+    /** Ends it as failed once it has run {@code ms}. */
+    @NonNull public InstallJob limit(long ms) {
+        return new InstallJob(kind, label, key, command, secret, check, effect, ms);
     }
 
     /** Whether {@code other} is the same install (kind and key), whatever its command. */

@@ -157,7 +157,8 @@ public final class InstallRun {
     private final Object lock = new Object();
 
     // Main thread state.
-    @NonNull private State state = State.IDLE;
+    /** Written on the main thread; read anywhere ({@link #busy}). */
+    @NonNull private volatile State state = State.IDLE;
     @Nullable private InstallJob job;
     private long startedAtMs;
     @Nullable private Summary summary;
@@ -207,6 +208,11 @@ public final class InstallRun {
     /** Whether a run holds the package manager now (the queue waits on it, and so does Mesa's first setup). */
     @MainThread
     public boolean isRunning() {
+        return state == State.RUNNING;
+    }
+
+    /** Whether a run holds the package manager now; any thread (Mesa's first setup checks it off the main thread). */
+    public boolean busy() {
         return state == State.RUNNING;
     }
 
@@ -395,6 +401,7 @@ public final class InstallRun {
         long t0 = System.currentTimeMillis();
         int exit = -1;
         boolean started = false;
+        boolean timedOut = false;
         File log = new File(LOG_PATH);
         java.lang.Process process = null;
         try {
@@ -427,9 +434,17 @@ public final class InstallRun {
             started = true;
             process.getOutputStream().close();
             long offset = 0;
+            long deadline = running.limitMs > 0 ? t0 + running.limitMs : Long.MAX_VALUE;
             while (!process.waitFor(POLL_MS, TimeUnit.MILLISECONDS)) {
                 if (group == 0) group = readGroup();
                 offset = readNew(log, offset);
+                if (System.currentTimeMillis() > deadline && !timedOut) {
+                    timedOut = true;
+                    appendLine(log, "error: stopped after " + (running.limitMs / 60_000) + " minutes");
+                    int g = group;
+                    if (g > 1) signal(-g, android.system.OsConstants.SIGKILL);
+                    else process.destroyForcibly();
+                }
             }
             readNew(log, offset);
             exit = process.exitValue();
@@ -444,7 +459,7 @@ public final class InstallRun {
         synchronized (lock) {
             reader.finish();
         }
-        boolean worked = started && exit == 0 && !stopRequested;
+        boolean worked = started && exit == 0 && !stopRequested && !timedOut;
         if (worked && running.check != null) {
             try {
                 worked = running.check.worked();
