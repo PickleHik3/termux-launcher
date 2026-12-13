@@ -256,8 +256,10 @@ public final class BuiltinWidgetUi {
 
         /** A range bar: filled from {@code start} to {@code end}, both 0..1. */
         public void set(float start, float end, @ColorInt int color) {
-            this.start = clamp(start);
-            this.fraction = clamp(end);
+            float from = clamp(start), to = clamp(end);
+            if (from == this.start && to == this.fraction && color == this.color) return;
+            this.start = from;
+            this.fraction = to;
             this.color = color;
             invalidate();
         }
