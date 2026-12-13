@@ -186,6 +186,14 @@ public final class LiveSceneFrame {
             frame.bitmap.getConfig() == Bitmap.Config.HARDWARE, LiveSceneFrame::softCopy);
     }
 
+    /**
+     * Main thread: lets go of the copy {@link #readable} made, and the frame it was made of. A
+     * capture that asked for it calls this when done, so a window switch keeps no pixels after.
+     */
+    public static void releaseReadable() {
+        sReadable.drop();
+    }
+
     @Nullable
     private static Bitmap softCopy(@NonNull Bitmap bitmap) {
         try {

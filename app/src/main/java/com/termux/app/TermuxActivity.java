@@ -38854,6 +38854,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } catch (Throwable t) {
             // OOM or a view that cannot software-draw: the switch just loses its outgoing half.
             mTerminalDepartureSnapshot = null;
+        } finally {
+            // The live frame's software copy served this capture only.
+            com.termux.app.chrome.scene.LiveSceneFrame.releaseReadable();
         }
     }
 
@@ -38885,8 +38888,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.terminal.DepartureCard.Ground wallpaperGlassGround(@NonNull View terminal) {
         // A wallpaper scene on: its live frame is the ground, over the scene layer's screen rect
         // and without the parallax (the scene does not pan), as PaneGlassBackdropView aims it.
-        // The live frame is a hardware bitmap (unless debug.tl.scene_glass_copy=soft), which this
-        // software canvas cannot draw: it takes the frame's software copy, made once per frame.
+        // The live frame is a hardware bitmap (unless debug.tl.scene_glass_copy is soft or copy),
+        // which this software canvas cannot draw: it takes the frame's software copy, made once
+        // per capture and let go when the capture ends.
         com.termux.app.chrome.scene.LiveSceneFrame.Frame live =
             com.termux.app.chrome.scene.LiveSceneFrame.current();
         android.graphics.Bitmap liveReadable =
