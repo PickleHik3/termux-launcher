@@ -1,8 +1,8 @@
 # The environment Linux apps get
 
 The launcher sets a few environment variables so Linux apps find its displays, its sound and the
-graphics chip. This page lists every one, what it is for and when it is set. The same list is in
-**Settings › Workspace › Linux apps › Environment**, with what each variable holds right now.
+graphics chip. This page lists every one, what it is for and when it is set. **Settings › Workspace
+› Linux apps › Environment** shows the shell and app ones with what each holds right now.
 
 ## Every shell
 
@@ -33,9 +33,10 @@ own (below).
 
 ### Sound
 
-A terminal window of the launcher's also gets these while **Sound** is on (**Settings › General ›
-Audio**) and you have no PulseAudio setup of your own. A shell opened another way (ssh,
-Termux:Boot) finds the same server through the prefix's PulseAudio client file.
+A terminal window, a background task (Termux:Boot, an app's command) and a Linux app from the app
+drawer also get these while **Sound** is on (**Settings › General › Audio**), `pulseaudio` is
+installed and you have no PulseAudio setup of your own. A shell over ssh finds the same server
+through the prefix's PulseAudio client file.
 
 | Variable | Value | What it is for |
 |---|---|---|
