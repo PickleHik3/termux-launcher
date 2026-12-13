@@ -61,7 +61,11 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
     /** Opens this screen: pushed onto Settings when {@code context} is Settings, else Settings opens on it. */
     public static void open(@NonNull Context context) {
         if (context instanceof SettingsActivity) {
-            ((SettingsActivity) context).openScreen(InstallRunFragment.class, R.string.install_screen_title, null);
+            SettingsActivity settings = (SettingsActivity) context;
+            // A Settings already put away (Home pressed meanwhile) takes no transaction; the run
+            // goes on and its notification opens the screen.
+            if (settings.isFinishing() || settings.getSupportFragmentManager().isStateSaved()) return;
+            settings.openScreen(InstallRunFragment.class, R.string.install_screen_title, null);
             return;
         }
         try {

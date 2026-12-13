@@ -141,12 +141,18 @@ public final class InstallRun {
     private static final long STOP_GRACE_MS = 5000L;
     /** How long an interrupted job ({@link InstallJob#interrupts}) may take to put things back. */
     private static final long INTERRUPT_GRACE_MS = 3L * 60L * 1000L;
+    /** After that SIGTERM (which its put-back may ignore), how long before the kill. */
+    private static final long INTERRUPT_KILL_MS = 30_000L;
 
     /** The running job's kind and label, stored while it runs: found on a start means it was cut off. */
     static final String KEY_RUNNING_KIND = "launcher_install_running_kind";
     static final String KEY_RUNNING_LABEL = "launcher_install_running_label";
     /** Its command, so "Try again" works after a restart; never stored for a job with a password. */
     static final String KEY_RUNNING_COMMAND = "launcher_install_running_command";
+    /** What else "Try again" needs to be the same job: its key, its time limit, its gentle stop. */
+    static final String KEY_RUNNING_KEY = "launcher_install_running_key";
+    static final String KEY_RUNNING_LIMIT = "launcher_install_running_limit";
+    static final String KEY_RUNNING_INTERRUPTS = "launcher_install_running_interrupts";
 
     @SuppressLint("StaticFieldLeak") // the application context only
     @Nullable private static InstallRun instance;
@@ -185,9 +191,13 @@ public final class InstallRun {
         if (cut != null) {
             String label = store.getString(KEY_RUNNING_LABEL, "");
             String command = store.getString(KEY_RUNNING_COMMAND, "");
-            job = InstallJob.of(cut, command == null ? "" : command).named(label == null ? "" : label, "");
+            String key = store.getString(KEY_RUNNING_KEY, "");
+            InstallJob cutJob = InstallJob.of(cut, command == null ? "" : command)
+                .named(label == null ? "" : label, key == null ? "" : key)
+                .limit(store.getLong(KEY_RUNNING_LIMIT, 0L));
+            job = store.getBoolean(KEY_RUNNING_INTERRUPTS, false) ? cutJob.interruptedToStop() : cutJob;
             state = State.INTERRUPTED;
-            store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND).apply();
+            forgetRunning(store);
             worker.execute(() -> {
                 InstallLog.Reader read = new InstallLog.Reader(null);
                 String text = readTail(new File(LOG_PATH), 512 * 1024);
@@ -199,6 +209,11 @@ public final class InstallRun {
                 main.post(this::changed);
             });
         }
+    }
+
+    private static void forgetRunning(@NonNull SharedPreferences store) {
+        store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND)
+            .remove(KEY_RUNNING_KEY).remove(KEY_RUNNING_LIMIT).remove(KEY_RUNNING_INTERRUPTS).apply();
     }
 
     @MainThread
@@ -271,9 +286,16 @@ public final class InstallRun {
         if (g > 1) {
             signal(-g, gentle ? android.system.OsConstants.SIGINT : android.system.OsConstants.SIGTERM);
             main.postDelayed(() -> {
-                if (state == State.RUNNING && group == g) {
-                    signal(-g, gentle ? android.system.OsConstants.SIGTERM : android.system.OsConstants.SIGKILL);
+                if (state != State.RUNNING || group != g) return;
+                if (!gentle) {
+                    signal(-g, android.system.OsConstants.SIGKILL);
+                    return;
                 }
+                signal(-g, android.system.OsConstants.SIGTERM);
+                // A put-back that hangs and ignores TERM must not hold every later install.
+                main.postDelayed(() -> {
+                    if (state == State.RUNNING && group == g) signal(-g, android.system.OsConstants.SIGKILL);
+                }, INTERRUPT_KILL_MS);
             }, gentle ? INTERRUPT_GRACE_MS : STOP_GRACE_MS);
         }
         changed();
@@ -395,7 +417,10 @@ public final class InstallRun {
         SharedPreferences store = store(app);
         if (store != null) {
             SharedPreferences.Editor edit = store.edit().putString(KEY_RUNNING_KIND, next.kind.name())
-                .putString(KEY_RUNNING_LABEL, next.label);
+                .putString(KEY_RUNNING_LABEL, next.label)
+                .putString(KEY_RUNNING_KEY, next.key)
+                .putLong(KEY_RUNNING_LIMIT, next.limitMs)
+                .putBoolean(KEY_RUNNING_INTERRUPTS, next.interrupts);
             if (next.secret == null) edit.putString(KEY_RUNNING_COMMAND, next.command);
             else edit.remove(KEY_RUNNING_COMMAND);
             edit.apply();
@@ -501,7 +526,7 @@ public final class InstallRun {
         group = 0;
         SharedPreferences store = store(app);
         if (store != null) {
-            store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND).apply();
+            forgetRunning(store);
         }
         Logger.logInfo(LOG_TAG, running + " ended " + state + " (exit " + exit + ")");
         if (running.effect != null) {

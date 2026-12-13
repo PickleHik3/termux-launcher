@@ -55,3 +55,24 @@ the output (after Morphe's patching screen). Design page with the mockup:
 2. The screen and its notification.
 3. Each place moves to it.
 4. The old buttons, copied commands and inline terminals go.
+
+## Built (2026-12-13, feat/install-screen)
+
+- Every place moved: first-start graphics, the Desktops page's install and remove, the graphics
+  test (Graphics acceleration and the first-launch card), the first-launch card's setup, the Set
+  up Linux apps guide (an Install step; the distro route asks for the account on it), the
+  Graphics add-on card, the Display's empty state and the desktop pieces notice.
+- Set up Linux apps installs the phone's graphics after the setup; a failed graphics step does
+  not fail the setup (`LinuxAppsNeeds.setupJob`).
+- Install what's missing (`LinuxAppsNeedsProbe.missingJob`) upgrades before it installs, as the
+  keyboard data install did: a package installed onto stale libraries is built against versions
+  the phone does not have.
+- The Graphics add-on card keeps its own graphics-only command (`GraphicsAddonRow`), run on the
+  screen under its own key, as is the desktop pieces offer, so neither is swallowed by a running
+  Install what's missing.
+- Stop: the graphics test gets SIGINT (its script traps it and puts back what it installed),
+  SIGTERM after 3 minutes, SIGKILL 30 s later; every other job SIGTERM, then SIGKILL after 5 s.
+- A run cut off by a restart comes back with its key, time limit and gentle stop, so Try again
+  is the same job; what it would have done when it ended (a page's own follow-up) is not kept.
+- Gone: SetupShellRun, KeyboardDataInstall, WatchOnlyTerminal, the desktop install terminal,
+  the graphics test's terminal session and notification, the copied commands.

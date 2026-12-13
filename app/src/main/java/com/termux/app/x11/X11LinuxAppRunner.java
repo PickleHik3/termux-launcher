@@ -1195,7 +1195,9 @@ public final class X11LinuxAppRunner {
                 context.getString(com.termux.R.string.linux_desktop_pieces_title),
                 context.getString(com.termux.R.string.linux_desktop_pieces_sub), null, true,
                 () -> com.termux.app.fragments.settings.termux.InstallRunFragment.run(context,
-                    com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING, command)),
+                    com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING, command)
+                        // Its own key: a running Install what's missing would otherwise swallow it.
+                        .named("", "desktop-pieces")),
                 // Long enough to read the offer and reach for it; INFO's hold was gone first.
                 com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms));
         });

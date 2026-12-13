@@ -438,7 +438,8 @@ public final class X11AppPreferencesFragment extends MaterialPreferenceFragment 
             .setPositiveButton(R.string.settings_x11_desktop_remove_action, (dialog, which) -> {
                 // The install screen shows the removal; Back from it lands on the Desktops page.
                 DesktopInstallRun.startRemoval(activity, desktop, alsoSettings.isChecked(), () -> {
-                    if (activity.isFinishing()) return;
+                    // Put away meanwhile (Home): no transaction; the notification opens the screen.
+                    if (activity.isFinishing() || activity.getSupportFragmentManager().isStateSaved()) return;
                     activity.getOnBackPressedDispatcher().onBackPressed();
                     InstallRunFragment.open(activity);
                 });

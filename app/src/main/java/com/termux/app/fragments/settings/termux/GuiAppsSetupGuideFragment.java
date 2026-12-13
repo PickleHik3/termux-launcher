@@ -657,7 +657,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 summary.setText(row.summary);
                 copy.setVisibility(row.command != null ? View.VISIBLE : View.GONE);
                 copy.setOnClickListener(row.command == null ? null : v -> InstallRunFragment.run(
-                    context, InstallJob.of(InstallJob.Kind.MISSING, row.command)));
+                    context, InstallJob.of(InstallJob.Kind.MISSING, row.command).named("", "graphics-add-on")));
             });
         });
     }
