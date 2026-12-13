@@ -110,6 +110,29 @@ public class InstallLogTest {
         assertEquals(0, reader.percent());
     }
 
+    @Test public void aRunCutOffOnItsLastPackageHasNotFinishedIt() {
+        InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\nUnpacking c (1) ...\n"
+            + "Setting up a (1) ...\nSetting up b (1) ...\nSetting up c (1) ...\n");
+        assertEquals(3, reader.done());
+        assertEquals(2, reader.finished());
+    }
+
+    @Test public void aRunCutOffMidUnpackCountsTheUnpacksThrough() {
+        InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\n");
+        assertEquals(2, reader.done());
+        assertEquals(1, reader.finished());
+    }
+
+    @Test public void aScriptStepAndANamelessDownloadKeepTheirCount() {
+        InstallLog.Reader script = read("== Step 3 of 4: Graphics ==\n");
+        assertEquals(2, script.finished());
+        InstallLog.Reader store = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Setting up a (1) ...\ntlstore: downloading mesa-wayland-egl\n");
+        assertEquals(store.done(), store.finished());
+    }
+
     @Test public void aLoneRealInstallStillReportsItsPercent() {
         InstallLog.Reader reader = read("0 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.\n"
             + "Get:1 https://packages.termux.dev/apt/termux-x11 x11/main aarch64 xwayland aarch64 24.1.8 [1043 kB]\n");
