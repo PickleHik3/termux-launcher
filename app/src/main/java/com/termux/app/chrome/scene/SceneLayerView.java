@@ -276,8 +276,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     /** Tells the glass where on screen the live frame lies: this layer's rect. */
     private void publishRect() {
-        mViewW = getWidth();
-        mViewH = getHeight();
+        int vw = getWidth(), vh = getHeight();
+        if (vw != mViewW || vh != mViewH) {
+            mViewW = vw;
+            mViewH = vh;
+            // A surface holding buffers of a video's size is not changed by the view's: the layer
+            // is told here, so it draws for the new shape even while nothing moves.
+            Loop loop = mLoop;
+            if (loop != null) loop.handler.post(loop::viewResized);
+        }
         getLocationOnScreen(mScreenLoc);
         LiveSceneFrame.setRoot(getRootView());
         LiveSceneFrame.setRect(mScreenLoc[0], mScreenLoc[1], mScreenLoc[0] + getWidth(),
@@ -592,6 +599,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         /** The buffer size asked of the surface for a video (0: the view's), and scratch for the next. */
         private int mFitW, mFitH;
         private final int[] mFit = new int[2];
+        private final int[] mBuffer = new int[2];
         private static final int FIT_SLACK_PX = 4;
 
         Loop() {
@@ -777,7 +785,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 }
                 if (drew && video != null) {
                     // A video goes straight onto its surface: no scene texture filled and stretched.
-                    gl.presentDirect(w, h);
+                    // The buffers' own size: it changes before the resize reaches this thread.
+                    if (gl.egl.sizeInto(window, mBuffer)) gl.presentDirect(mBuffer[0], mBuffer[1]);
+                    else gl.presentDirect(w, h);
                 } else if (drew) {
                     gl.blitScene(w, h, false);
                 } else {
@@ -1119,6 +1129,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             } finally {
                 Trace.endSection();
             }
+            start();
+        }
+
+        /** The view changed size: the glass frame is made again and the scene drawn for it. */
+        void viewResized() {
+            mSurfaceBlank = true;
+            closeLowRes();
             start();
         }
 

@@ -107,6 +107,13 @@ final class SceneEgl {
         return makeCurrent(mPbuffer);
     }
 
+    /** The size of {@code surface}'s buffers as they are now, into {@code out2}; false when it cannot be read. */
+    boolean sizeInto(@NonNull EGLSurface surface, @NonNull int[] out2) {
+        return EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, out2, 0)
+            && EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, out2, 1)
+            && out2[0] > 0 && out2[1] > 0;
+    }
+
     /** Presents the window surface; returns {@link EGL14#EGL_SUCCESS} or the EGL error. */
     int swap(@NonNull EGLSurface surface) {
         if (EGL14.eglSwapBuffers(display, surface)) return EGL14.EGL_SUCCESS;

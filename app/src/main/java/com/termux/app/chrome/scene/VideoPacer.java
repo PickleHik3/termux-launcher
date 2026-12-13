@@ -67,6 +67,19 @@ final class VideoPacer {
         return dueNs <= frameTimeNs + SLACK_NS;
     }
 
+    /** How often the layer looks for a frame once none has come for {@link #STALL_NS}. */
+    static final long IDLE_LOOK_MS = 100L;
+
+    /**
+     * How long the layer may sleep while the decoder has no frame ready, {@code emptyForNs} after
+     * it first had none: it looks again on the next vsync while a frame is only late, and
+     * {@link #IDLE_LOOK_MS} apart once the video has stalled (a one-frame file, a decoder gone
+     * quiet), so a video that will never move does not wake the layer on every vsync.
+     */
+    static long idleDelayMs(long emptyForNs) {
+        return emptyForNs < STALL_NS ? 0L : IDLE_LOOK_MS;
+    }
+
     /** Playback stops: the next frame shown is due the moment playback goes on. */
     void pause() {
         mBased = false;

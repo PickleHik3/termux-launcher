@@ -179,4 +179,11 @@ public class VideoPacerTest {
         loop.pts(0L);
         assertFalse(loop.wrap());
     }
+
+    @Test
+    public void aLateFrameIsLookedForEveryVsyncAStalledVideoNowAndThen() {
+        assertEquals(0L, VideoPacer.idleDelayMs(0L));
+        assertEquals(0L, VideoPacer.idleDelayMs(VideoPacer.STALL_NS - 1));
+        assertEquals(VideoPacer.IDLE_LOOK_MS, VideoPacer.idleDelayMs(VideoPacer.STALL_NS));
+    }
 }

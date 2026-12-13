@@ -86,6 +86,8 @@ final class VideoChannel implements SceneChannel {
     @Nullable private VideoDecoder mDecoder;
     private int mLatchTries;
     private int mMaxRateHz;
+    /** When the decoder first had no frame ready, on the monotonic clock; 0 while it has one. */
+    private long mEmptySinceNs;
 
     // Video, on the platform's player.
     @Nullable private MediaPlayer mPlayer;
@@ -344,14 +346,19 @@ final class VideoChannel implements SceneChannel {
 
     /**
      * Pulled video: how long the layer may sleep before its next frame, in milliseconds; 0 while a
-     * frame is due, on its way to the texture, or not decoded yet (the layer then looks again on
-     * the next vsync).
+     * frame is due, on its way to the texture, or only late (the layer then looks again on the
+     * next vsync); a video with no frame coming is looked at {@link VideoPacer#IDLE_LOOK_MS} apart.
      */
     long nextFrameDelayMs(long nowNs) {
         VideoDecoder d = mDecoder;
         if (d == null || mLatchTries > 0) return 0L;
         long due = d.nextDueNs(nowNs);
-        return due == Long.MAX_VALUE ? 0L : VideoPacer.delayMs(due, nowNs);
+        if (due != Long.MAX_VALUE) {
+            mEmptySinceNs = 0L;
+            return VideoPacer.delayMs(due, nowNs);
+        }
+        if (mEmptySinceNs == 0L) mEmptySinceNs = nowNs;
+        return VideoPacer.idleDelayMs(nowNs - mEmptySinceNs);
     }
 
     /** Shows at most {@code hz} of a pulled video's frames a second (the chosen rate); 0 for all. */
