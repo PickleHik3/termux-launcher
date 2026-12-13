@@ -9471,6 +9471,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             clearInAppKeyboardBackdrop();
             return false;
         }
+        // Under Docked's one sheet the bar's glass runs on behind the keys, the grip band and the
+        // strip under the pill to the screen's edge (DockedSheet#sheetBehindKeyboard): the host
+        // paints nothing, so they read as one picture and nothing empties under the pill as the
+        // keyboard slides.
+        if (mControlBarLayout != null && mControlBarLayout.sheetBehindNow()) {
+            setKeyboardHostBackground(surfaceHost, null);
+            clearInAppKeyboardBackdrop();
+            return false;
+        }
         if (shouldUseUnifiedDefaultKeyboardGlassSurface(state)) {
             // Once accessory_surface_host has actually laid out at the expanded height — and, when
             // there is a frame to blur, its backdrop shows it — the transparent keyboard exposes
@@ -41515,6 +41524,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.controlbar.StackDrawnTop.rowsTopPx(mRows, false) >= 0;
         }
 
+        // The keyboard wears plain glass in the stack: docked there, and not the Display page's
+        // see-through bed, whose frost needs the display behind it, not the bar's glass.
+        @Override public boolean keyboardOnSheet() {
+            return isInAppKeyboardEnabled() && !isKeyboardFloating() && !isInAppKeyboardCapsule()
+                && inAppKeyboardForm() != PlaceLayout.KeyboardForm.FLOATING
+                && !inAppKeyboardSeesThroughToDisplay();
+        }
+
         @Override public float heldTranslationPx(float restPx) {
             // The drawer slides the keyboard band itself while its scroll sends it away: the bar
             // rides on that keyboard, down to its keyboard-down rest, on the drawer's own curve.
@@ -42363,6 +42380,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
             global, radiusPx, mFancierGlassLook, blurDp, fillPercent, worn.tintAmountPercent,
             worn.rim);
+        // The Docked Dock stands flush on the bottom edge across the screen: only its top edge, the
+        // sheet's, is rimmed, so the card reads as one sheet with the keyboard under it.
+        if (bar && mControlBar != null && mControlBar.flushEdge()
+                == com.termux.app.controlbar.ControlBarPlacement.FlushEdge.BOTTOM) {
+            spec = spec.withSeams(com.termux.app.chrome.ChromeEdgeRule.LEFT
+                | com.termux.app.chrome.ChromeEdgeRule.RIGHT | com.termux.app.chrome.ChromeEdgeRule.BOTTOM);
+        }
         com.termux.app.chrome.GlassSurfaceFactory glass =
             trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn));
         float density = getResources().getDisplayMetrics().density;
@@ -42775,6 +42799,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
             return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
+        }
+
+        @Override public void sheetBehindKeyboardChanged() {
+            // The keyboard takes its own glass off, or back on (dressInAppKeyboardHostBody).
+            applyInAppKeyboardSurfaceState(buildChromeSpec());
         }
 
         @Override public float cornerRadiusPx() {

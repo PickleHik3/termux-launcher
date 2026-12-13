@@ -327,6 +327,24 @@ public final class LivePicture implements GlassPicture {
      */
     public interface Reach {
         int liveReachPx();
+
+        /**
+         * How much more of what is beneath to record below the surface's bottom only, px: a glass
+         * laid past its bottom edge (the Docked Dock's card running on to the screen's edge).
+         */
+        default int liveReachBottomPx() {
+            return 0;
+        }
+    }
+
+    /** {@link Reach#liveReachBottomPx} of the surface, 0 for one without a reach. */
+    int reachBottomPx() {
+        return mSurface instanceof Reach ? Math.max(0, ((Reach) mSurface).liveReachBottomPx()) : 0;
+    }
+
+    /** The height the picture is recorded for: the surface's, and its reach below it. */
+    int recordedSurfaceHeightPx() {
+        return mSurface.getHeight() + reachBottomPx();
     }
 
     /** The margin the picture drawn now was recorded at: a reach that just changed waits for its recording. */

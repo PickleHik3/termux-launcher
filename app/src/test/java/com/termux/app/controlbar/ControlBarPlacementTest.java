@@ -278,6 +278,31 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.footPx(bottom, false, up, 300f));
     }
 
+    /**
+     * As the sheet behind the keyboard the card reaches the screen's edge on every frame of a fall
+     * or a rise, wherever the bar rides and whatever of the keyboard is still drawn, and over the
+     * peek card too: the strip under the pill never empties (pong, 2026-12-13: wallpaper for about
+     * 165 ms as the keyboard fell, the keyboard's own foot cut away with its keys).
+     */
+    @Test
+    public void asTheSheetTheCardReachesTheEdgeOnEveryFrameOfAFall() {
+        ControlBarPlacement.FlushEdge bottom = ControlBarPlacement.FlushEdge.BOTTOM;
+        int nav = 63;
+        // The keyboard-up rest, a frame mid-fall with 99 px of it drawn, and the rest down.
+        for (float stack : new float[] {694f, 153f, 63f, 0f}) {
+            float bar = ControlBarPlacement.bottomAbovePx(nav, stack, 0);
+            assertEquals("stack " + stack, Math.round(bar),
+                ControlBarPlacement.footPx(bottom, false, true, bar, stack));
+            assertEquals("over the peek card, stack " + stack, Math.round(bar),
+                ControlBarPlacement.footPx(bottom, true, true, bar, stack));
+        }
+        // Off the bottom edge there is no sheet to run on.
+        assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.LEFT, false, true,
+            300f, 0f));
+        assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.NONE, false, true,
+            300f, 0f));
+    }
+
     @Test
     public void onlyADockedRowOverNothingButTheNavigationRunsOn() {
         float rest = ControlBarPlacement.bottomAbovePx(63, 0f, 0);

@@ -280,7 +280,20 @@ public final class ControlBarPlacement {
      */
     public static int footPx(@NonNull FlushEdge edge, boolean peekUnder, float barBottomAbovePx,
                              float drawnStackPx) {
-        if (edge != FlushEdge.BOTTOM || peekUnder) return 0;
+        return footPx(edge, peekUnder, false, barBottomAbovePx, drawnStackPx);
+    }
+
+    /**
+     * {@link #footPx(FlushEdge, boolean, float, float)}; where the bar's glass is the sheet behind
+     * the keyboard ({@code sheetBehind}, {@link DockedSheet#sheetBehindKeyboard}) the card runs on
+     * to the screen's edge on every frame, behind the keyboard and the peek card alike, so the
+     * strip under the pill never empties while the keyboard slides.
+     */
+    public static int footPx(@NonNull FlushEdge edge, boolean peekUnder, boolean sheetBehind,
+                             float barBottomAbovePx, float drawnStackPx) {
+        if (edge != FlushEdge.BOTTOM) return 0;
+        if (sheetBehind) return Math.max(0, Math.round(barBottomAbovePx));
+        if (peekUnder) return 0;
         return Math.max(0, Math.round(barBottomAbovePx - Math.max(0f, drawnStackPx)));
     }
 

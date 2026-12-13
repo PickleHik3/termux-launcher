@@ -471,6 +471,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Trmx's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
+        /**
+         * The bar's glass became, or stopped being, the sheet behind the launcher's keyboard
+         * ({@link ControlBar#sheetBehindKeyboard}): the keyboard dresses its host again.
+         */
+        default void sheetBehindKeyboardChanged() {}
+
         /** Trmx's corner radius, in px. */
         float cornerRadiusPx();
 
@@ -909,7 +915,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     private void syncPeek() {
         boolean handle = keyboardHandleShown();
-        syncPeekGlass(handle && mPeekRides);
+        syncPeekGlass(handle && mPeekRides && !mSheetBehind);
         syncGlassCut();
         boolean draws = mPeekOwns || (mPeekRides && mPeekFootDrawnPx > 0);
         int peek = !handle ? View.GONE : draws ? View.VISIBLE : View.INVISIBLE;
@@ -936,6 +942,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         } else {
             mPeekGlassWorn = false;
             mHost.keyboardHandle().letGlassGo(mKeyboardPeek);
+            // On the sheet the card shows with nothing of its own: the bar's glass is behind it.
+            if (mSheetBehind) mKeyboardPeek.setGlass(null);
         }
     }
 
@@ -1900,6 +1908,37 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setSheet(joins, keyboardSeam);
     }
 
+    /**
+     * Whether the bar's glass is the sheet behind the launcher's keyboard
+     * ({@link DockedSheet#sheetBehindKeyboard}, read by {@link ControlBarLayout}): the keyboard and
+     * the peek card then paint no glass of their own.
+     */
+    public boolean sheetBehindKeyboard() {
+        return mSheetBehind;
+    }
+
+    private boolean mSheetBehind;
+
+    /** {@link #sheetBehindKeyboard}, set on a change only. */
+    public void setSheetBehindKeyboard(boolean behind) {
+        if (mSheetBehind == behind) return;
+        mSheetBehind = behind;
+        // The peek card stands on the sheet, or on its own glass again.
+        if (behind) {
+            syncPeekGlass(false);
+            mKeyboardPeek.setGlass(null);
+        } else {
+            restyle(false);
+        }
+        mHost.sheetBehindKeyboardChanged();
+    }
+
+    /** The edge the bar stands flush against now ({@link #setFlush}); its glass is rimmed elsewhere. */
+    @NonNull
+    public ControlBarPlacement.FlushEdge flushEdge() {
+        return mFlush;
+    }
+
     /** The bar's corners on {@code edge} are square while it stands flush there (Docked). */
     public void setFlush(@NonNull ControlBarPlacement.FlushEdge edge) {
         if (mFlush == edge) return;
@@ -2394,7 +2433,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mKeyboardPeek.setInks(mHost.ink(), mHost.accent());
         if (mKeyboardPeek.getWidth() > 0 && mKeyboardPeek.getHeight() > 0) {
             // Only a card that can show wears glass; a hidden one keeps no entry.
-            if (keyboardHandleShown() && mPeekRides) {
+            if (keyboardHandleShown() && mPeekRides && !mSheetBehind) {
                 // Worn already and the look the same (a size change alone): nothing to dress.
                 int w = mKeyboardPeek.getWidth();
                 int h = mKeyboardPeek.getHeight();

@@ -173,6 +173,15 @@ public final class ControlBarLayout {
         default boolean rowsDrawn() {
             return false;
         }
+
+        /**
+         * Whether the launcher's keyboard in the stack wears plain glass the bar's sheet can stand
+         * for ({@link DockedSheet#sheetBehindKeyboard}): docked in the stack, not frosting a display
+         * behind it. False where nothing says.
+         */
+        default boolean keyboardOnSheet() {
+            return false;
+        }
     }
 
     /** A stack that draws from its top and is never held. */
@@ -578,7 +587,30 @@ public final class ControlBarLayout {
         mSheetDocked = stack.docked();
         mSheetRail = form.isRail();
         mSheetKeyboardFloating = stack.keyboardFloating();
+        boolean behind = DockedSheet.sheetBehindKeyboard(mSheetDocked, mSheetRail,
+            mBar.view().getVisibility() == View.VISIBLE, stack.keyboardOnSheet(), stack.rowsDrawn(),
+            android.os.Build.VERSION.SDK_INT);
+        if (behind != mSheetBehind) {
+            mSheetBehind = behind;
+            // The card runs on to the edge, or back to the strip under the pill, on this frame;
+            // the keyboard and the peek card take their own glass off, or back on.
+            syncFoot(mFootBarBottomAbovePx, mFootDrawnStackPx);
+            mBar.setSheetBehindKeyboard(behind);
+        }
         mBar.setSheet(DockedSheet.barJoins(mSheetDocked, mSheetRail), sheetKeyboardSeam());
+    }
+
+    /**
+     * {@link DockedSheet#sheetBehindKeyboard} from the inputs now, for the keyboard's dressing: the
+     * answer it dresses by. One the bar has not applied yet is applied on the next sync, posted.
+     */
+    public boolean sheetBehindNow() {
+        Stack stack = mLauncher.stack();
+        boolean behind = DockedSheet.sheetBehindKeyboard(stack.docked(), mBar.form().isRail(),
+            mBar.view().getVisibility() == View.VISIBLE, stack.keyboardOnSheet(), stack.rowsDrawn(),
+            android.os.Build.VERSION.SDK_INT);
+        if (behind != mSheetBehind) post();
+        return behind;
     }
 
     /**
@@ -594,7 +626,7 @@ public final class ControlBarLayout {
 
     private boolean sheetKeyboardSeam() {
         return DockedSheet.keyboardSeam(mSheetDocked, mSheetRail, mSheetKeyboardFloating,
-            mSheetReveal);
+            mSheetReveal, mSheetBehind);
     }
 
     /** The sheet's inputs as {@link #syncSheet} last read them, and the last ridden reveal. */
@@ -602,6 +634,8 @@ public final class ControlBarLayout {
     private boolean mSheetRail;
     private boolean mSheetKeyboardFloating;
     private float mSheetReveal;
+    /** Whether the bar's glass is the sheet behind the keyboard ({@link DockedSheet#sheetBehindKeyboard}). */
+    private boolean mSheetBehind;
 
     /** Lays the bar, the Workspaces and the pages out for the form now; only what changed. */
     public void sync() {
@@ -1131,8 +1165,8 @@ public final class ControlBarLayout {
     private void syncFoot(float barBottomAbovePx, float drawnStackPx) {
         mFootBarBottomAbovePx = barBottomAbovePx;
         mFootDrawnStackPx = drawnStackPx;
-        mBar.setFoot(ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), barBottomAbovePx,
-            drawnUnderPx(drawnStackPx)), footReachPx());
+        mBar.setFoot(ControlBarPlacement.footPx(flushEdge(mBar.form()), peekUnder(), mSheetBehind,
+            barBottomAbovePx, drawnUnderPx(drawnStackPx)), footReachPx());
     }
 
     /**
@@ -1162,6 +1196,10 @@ public final class ControlBarLayout {
             return 0;
         }
         mFootReachPx = Math.max(mFootReachPx, mLauncher.keptBottomPx() + marginPx());
+        // As the sheet the card runs on behind the keyboard: as far as the bar stands at the
+        // keyboard-up rest, read off the laid-out stack, so the rise never outruns the glass.
+        if (mSheetBehind) mFootReachPx = Math.max(mFootReachPx, Math.round(
+            ControlBarPlacement.bottomAbovePx(floorPx(), stackRestPx(true), marginPx())));
         return mFootReachPx;
     }
 

@@ -770,7 +770,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             && !picture.mRecordHoldsLocal
             && picture.mRecordedReach == reach
             && picture.mRecordedWidth == surface.getWidth()
-            && picture.mRecordedHeight == surface.getHeight()
+            && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
             && picture.mRecordedMargin == margin
             && picture.mRecordedMatrix.equals(mMatrix)
             && sameViews(picture.mRecordedBeneath, mBeneath)
@@ -778,7 +778,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return;
         }
         int width = surface.getWidth() + 2 * margin;
-        int height = surface.getHeight() + 2 * margin + reach;
+        int height = picture.recordedSurfaceHeightPx() + 2 * margin + reach;
         RenderNode node = picture.recordNode(width, height);
         if (!record(node, width, height, margin, reach)) return;
         picture.mRecordedMode = BackdropLayers.Mode.LIVE;
@@ -786,7 +786,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         picture.mRecordedBeneath.addAll(mBeneath);
         picture.mRecordedMatrix.set(mMatrix);
         picture.mRecordedWidth = surface.getWidth();
-        picture.mRecordedHeight = surface.getHeight();
+        picture.mRecordedHeight = picture.recordedSurfaceHeightPx();
         picture.mRecordedMargin = margin;
         picture.mRecordedReach = reach;
         picture.mRecordedSceneGen = sceneGeneration();
@@ -1432,10 +1432,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         // The recording reaches reach px above the surface (a float's titlebar draws it), so
         // the page layer has to cover that strip too.
         mNeeded.set(-margin, -margin - reach, surface.getWidth() + margin,
-            surface.getHeight() + margin);
+            picture.recordedSurfaceHeightPx() + margin);
         mPageMatrix.mapRect(mNeeded);
         long base = layerBytes(surface.getWidth() + 2 * margin,
-            surface.getHeight() + 2 * margin + reach);
+            picture.recordedSurfaceHeightPx() + 2 * margin + reach);
         // Over a live scene a surface beneath which the pages travel keeps a blurred scene ground
         // of its own recording's size beside the pages layer ({@link LivePicture#groundScene}).
         if (mWallPathIndex < 0 && LiveSceneFrame.current() != null) base *= 2;
@@ -1937,7 +1937,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 : BackdropLayers.Place.CHROME;
             boolean onPage = place == BackdropLayers.Place.PAGE;
             mNeededRoot.set(-margin, -margin - reach, surface.getWidth() + margin,
-                surface.getHeight() + margin);
+                picture.recordedSurfaceHeightPx() + margin);
             mMatrix.mapRect(mNeededRoot);
             if (wall != null) {
                 mNeededWall.set(mNeededRoot);
@@ -1961,7 +1961,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             boolean groundReady;
             if (scene != null) {
                 groundReady = !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
-                    margin, reach);
+                    picture.recordedSurfaceHeightPx(), margin, reach);
                 mGroundBitmap = null;
             } else {
                 android.graphics.Bitmap frame = mGroundSource == null ? null
@@ -2011,7 +2011,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             boolean localChanged = BackdropLayers.localStale(picture.mRecordHoldsLocal,
                 sameViews(picture.mRecordedLocal, mLocal),
                 picture.mRecordedWidth == surface.getWidth()
-                    && picture.mRecordedHeight == surface.getHeight()
+                    && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
                     && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
                 picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
                 !onPage && !mLocal.isEmpty() && displaced);
@@ -2033,7 +2033,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     private boolean drawLayers(@NonNull LivePicture picture, @NonNull View surface, int margin,
                                int reach, int plan) {
         int width = surface.getWidth() + 2 * margin;
-        int height = surface.getHeight() + 2 * margin + reach;
+        int height = picture.recordedSurfaceHeightPx() + 2 * margin + reach;
         Trace.beginSection("Glass.layers.draw");
         try {
             if ((plan & BackdropLayers.STALE_LOCAL) != 0) {
@@ -2059,7 +2059,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
                 picture.mRecordedWidth = surface.getWidth();
-                picture.mRecordedHeight = surface.getHeight();
+                picture.mRecordedHeight = picture.recordedSurfaceHeightPx();
                 picture.mRecordedMargin = margin;
                 picture.mRecordedReach = reach;
             }
@@ -2148,7 +2148,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * when its blur layer does not fit the picture's share beside its scene ground (the pages
      * layer has a share of its own, {@link GlassPagePool}).
      */
-    private boolean sceneRegion(boolean onPage, @NonNull View surface, int margin, int reach) {
+    private boolean sceneRegion(boolean onPage, @NonNull View surface, int surfaceHeightPx,
+                                int margin, int reach) {
         mBounds.set(mNeededRoot);
         if (onPage) {
             mBounds.left = 0f;
@@ -2157,7 +2158,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         mBounds.roundOut(mSceneRegion);
         if (!mSceneRegion.intersect(0, 0, mRoot.getWidth(), mRoot.getHeight())) return false;
         long bytes = layerBytes(surface.getWidth() + 2 * margin,
-            surface.getHeight() + 2 * margin + reach)
+            surfaceHeightPx + 2 * margin + reach)
             + layerBytes(mSceneRegion.width(), mSceneRegion.height());
         return bytes <= MAX_LAYER_BYTES;
     }
