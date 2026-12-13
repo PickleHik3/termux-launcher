@@ -28,6 +28,8 @@ final class VideoPacer {
     private long mBaseNs;
     private boolean mBased;
     /** How late the last frame was shown, or {@link Long#MIN_VALUE} for none since the clock was set. */
+    /** When the layer first looked and found no frame coming, since the last frame shown; 0 while one is. */
+    private long mEmptySinceNs;
     private long mLastLateNs = Long.MIN_VALUE;
     private long mLastKeptUs = Long.MIN_VALUE;
     /** The least media time between two frames shown, 0 for every frame ({@link #setMaxRateHz}). */
@@ -83,6 +85,7 @@ final class VideoPacer {
      * late twice running, and keeps its own time.
      */
     synchronized void shown(long ptsUs, long frameTimeNs) {
+        mEmptySinceNs = 0L;
         long late = frameTimeNs - (mBaseNs + ptsUs * 1000L);
         if (mLastLateNs != Long.MIN_VALUE && Math.abs(late - mLastLateNs) < LOCK_STEP_NS) {
             mBaseNs += late;
@@ -109,10 +112,27 @@ final class VideoPacer {
         return emptyForNs < STALL_NS ? 0L : IDLE_LOOK_MS;
     }
 
+    /**
+     * How long the layer may sleep before it looks for the next frame, in milliseconds: until the
+     * frame due at {@code dueNs}, or, with none coming ({@link Long#MAX_VALUE}), as
+     * {@link #idleDelayMs} says for how long none has come. The wait for a frame starts over with
+     * every frame shown and every pause, so a video that keeps pace, its queue empty each time the
+     * layer looks, is never taken for a stalled one.
+     */
+    synchronized long sleepMs(long dueNs, long nowNs) {
+        if (dueNs != Long.MAX_VALUE) {
+            mEmptySinceNs = 0L;
+            return delayMs(dueNs, nowNs);
+        }
+        if (mEmptySinceNs == 0L) mEmptySinceNs = nowNs;
+        return idleDelayMs(nowNs - mEmptySinceNs);
+    }
+
     /** Playback stops: the next frame shown is due the moment playback goes on. */
     synchronized void pause() {
         mBased = false;
         mLastLateNs = Long.MIN_VALUE;
+        mEmptySinceNs = 0L;
     }
 
     /**

@@ -318,8 +318,8 @@ final class VideoDecoder {
                 // The stamp only has to differ from frame to frame: the channel sees by it that
                 // the frame arrived.
                 codec.releaseOutputBuffer(index, pts * 1000L + 1L);
-                mSent = true;
                 mSentPts = pts;
+                mSent = true;
                 break;
             }
         } catch (RuntimeException e) {
@@ -337,6 +337,12 @@ final class VideoDecoder {
     long nextDueNs(long nowNs) {
         if (!mSent || !mPlaying) return Long.MAX_VALUE;
         return mPacer.dueNs(mSentPts, nowNs);
+    }
+
+    /** How long the layer may sleep before it looks for a frame again, in milliseconds ({@link VideoPacer#sleepMs}). */
+    long nextFrameDelayMs(long nowNs) {
+        if (!mPlaying) return VideoPacer.IDLE_LOOK_MS;
+        return mPacer.sleepMs(nextDueNs(nowNs), nowNs);
     }
 
     /** Whether the frame waiting in the texture's queue is to be taken in on the layer's frame at {@code frameTimeNs}. */

@@ -86,8 +86,6 @@ final class VideoChannel implements SceneChannel {
     @Nullable private VideoDecoder mDecoder;
     private int mLatchTries;
     private int mMaxRateHz;
-    /** When the decoder first had no frame ready, on the monotonic clock; 0 while it has one. */
-    private long mEmptySinceNs;
 
     // Video, on the platform's player.
     @Nullable private MediaPlayer mPlayer;
@@ -352,13 +350,7 @@ final class VideoChannel implements SceneChannel {
     long nextFrameDelayMs(long nowNs) {
         VideoDecoder d = mDecoder;
         if (d == null) return 0L;
-        long due = d.nextDueNs(nowNs);
-        if (due != Long.MAX_VALUE) {
-            mEmptySinceNs = 0L;
-            return VideoPacer.delayMs(due, nowNs);
-        }
-        if (mEmptySinceNs == 0L) mEmptySinceNs = nowNs;
-        return VideoPacer.idleDelayMs(nowNs - mEmptySinceNs);
+        return d.nextFrameDelayMs(nowNs);
     }
 
     /** Shows at most {@code hz} of a pulled video's frames a second (the chosen rate); 0 for all. */
@@ -394,8 +386,6 @@ final class VideoChannel implements SceneChannel {
                 return false;
             }
             mLatchTries = 0;
-            // A frame shown: the decoder is keeping up, however empty its queue is behind it.
-            mEmptySinceNs = 0L;
             st.getTransformMatrix(mTransform);
             d.shown(frameTimeNanos);
         } catch (RuntimeException e) {
@@ -490,7 +480,6 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void pause() {
         mWantPlay = false;
-        mEmptySinceNs = 0L;
         VideoDecoder d = mDecoder;
         if (d != null) d.pause();
         MediaPlayer p = mPlayer;
@@ -508,7 +497,6 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void resume() {
         mWantPlay = true;
-        mEmptySinceNs = 0L;
         VideoDecoder d = mDecoder;
         if (d != null) d.resume();
         MediaPlayer p = mPlayer;

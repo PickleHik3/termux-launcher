@@ -224,4 +224,42 @@ public class VideoPacerTest {
         // 479 frame times of 41.667 ms are 1796 vsyncs of 11.111 ms.
         assertEquals(1796.0, vsyncs, 4.0);
     }
+
+
+    @Test
+    public void aFrameShownBetweenEmptyLooksRestartsTheStall() {
+        // A video keeping pace: each time the layer looks after a frame, the next is not sent yet.
+        VideoPacer pacer = new VideoPacer();
+        long now = 1_000 * MS;
+        for (int frame = 0; frame < 20; frame++) {
+            assertEquals("frame " + frame, 0L, pacer.sleepMs(Long.MAX_VALUE, now));
+            now += 33 * MS;
+            pacer.shown(frame * 33_333L, now);
+        }
+        // Without the frames shown, the same looks would long since read as a stall.
+        VideoPacer still = new VideoPacer();
+        assertEquals(0L, still.sleepMs(Long.MAX_VALUE, 1_000 * MS));
+        assertEquals(VideoPacer.IDLE_LOOK_MS, still.sleepMs(Long.MAX_VALUE, 1_000 * MS + VideoPacer.STALL_NS));
+    }
+
+    @Test
+    public void aPauseForgetsTheStall() {
+        VideoPacer pacer = new VideoPacer();
+        long now = 1_000 * MS;
+        assertEquals(0L, pacer.sleepMs(Long.MAX_VALUE, now));
+        assertEquals(VideoPacer.IDLE_LOOK_MS, pacer.sleepMs(Long.MAX_VALUE, now + VideoPacer.STALL_NS));
+        pacer.pause();
+        assertEquals(0L, pacer.sleepMs(Long.MAX_VALUE, now + 2 * VideoPacer.STALL_NS));
+    }
+
+    @Test
+    public void aFrameComingIsWaitedForByItsTime() {
+        VideoPacer pacer = new VideoPacer();
+        long now = 1_000 * MS;
+        assertEquals(VideoPacer.delayMs(now + 20 * MS, now), pacer.sleepMs(now + 20 * MS, now));
+        // And a frame coming ends any wait that had begun.
+        assertEquals(0L, pacer.sleepMs(Long.MAX_VALUE, now));
+        pacer.sleepMs(now + VideoPacer.STALL_NS + 5 * MS, now + VideoPacer.STALL_NS);
+        assertEquals(0L, pacer.sleepMs(Long.MAX_VALUE, now + VideoPacer.STALL_NS + MS));
+    }
 }
