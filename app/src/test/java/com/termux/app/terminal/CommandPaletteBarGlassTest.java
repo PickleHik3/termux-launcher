@@ -164,7 +164,7 @@ public class CommandPaletteBarGlassTest {
     }
 
     /** A bar that holds the palette and morphs instantly, recording what it is asked. */
-    private static final class BarHost implements CommandPaletteTrmxHost {
+    private static final class BarHost implements CommandPaletteTrmxHost, CommandPaletteDockGlass.Source {
         Rect bar;
         boolean holds = true;
         boolean holdDrawn;

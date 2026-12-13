@@ -41985,7 +41985,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * What the palette asks of the place it opens over: the Trmx desktop and its control bar.
      */
     private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
-            com.termux.app.terminal.CommandPaletteTopRow {
+            com.termux.app.terminal.CommandPaletteTopRow,
+            com.termux.app.terminal.CommandPaletteDockGlass.Source {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
                                             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             return desktopWindowOpen(target, entry);

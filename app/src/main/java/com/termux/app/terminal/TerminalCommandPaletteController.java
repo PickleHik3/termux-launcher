@@ -257,6 +257,8 @@ public final class TerminalCommandPaletteController
      */
     private boolean mDockGlass;
     @Nullable private View mDockGlassView;
+    /** The host's Dock glass, when it has a Dock to give it. */
+    @Nullable private CommandPaletteDockGlass.Source mDockGlassSource;
     /** Where the Dock's glass stands now, host coordinates; empty while it is not worn. */
     @NonNull private final RectF mDockGlassBounds = new RectF();
     @NonNull private final RectF mDockGlassRest = new RectF();
@@ -439,6 +441,8 @@ public final class TerminalCommandPaletteController
     public void setTrmxHost(@Nullable CommandPaletteTrmxHost host) {
         mTrmxHost = host == null ? CommandPaletteTrmxHost.NONE : host;
         mTopRow = host instanceof CommandPaletteTopRow ? (CommandPaletteTopRow) host : CommandPaletteTopRow.NONE;
+        mDockGlassSource = host instanceof CommandPaletteDockGlass.Source
+            ? (CommandPaletteDockGlass.Source) host : null;
     }
 
     /**
@@ -624,7 +628,8 @@ public final class TerminalCommandPaletteController
         }
         mBarPlaced = true;
         // Apart from the bar, under Trmx, the palette is still the Dock's extension: its glass.
-        mDockGlass = !mBarGlass && mTrmxMaterial != null && mDockGlassView != null;
+        mDockGlass = !mBarGlass && mTrmxMaterial != null && mDockGlassView != null
+            && mDockGlassSource != null;
         // On either glass of the Dock's the palette draws its content only.
         mView.setOverBarGlass(mBarGlass || mDockGlass);
         resolveSeed();
@@ -896,8 +901,8 @@ public final class TerminalCommandPaletteController
         }
         // Shown before it is dressed: the glass service places what it is asked for.
         if (mDockGlass && mDockGlassView != null) mDockGlassView.setVisibility(View.VISIBLE);
-        Drawable dock = mDockGlass && mDockGlassView != null
-            ? mTrmxHost.dockGlass(mDockGlassView, mOpenRadiusPx) : null;
+        Drawable dock = mDockGlass && mDockGlassView != null && mDockGlassSource != null
+            ? mDockGlassSource.dockGlass(mDockGlassView, mOpenRadiusPx) : null;
         if (mDockGlass && dock == null) {
             // No Dock glass to wear: the palette keeps its own, drawn whole.
             mDockGlass = false;
@@ -1040,7 +1045,7 @@ public final class TerminalCommandPaletteController
         view.setBackground(null);
         view.setVisibility(View.GONE);
         mDockGlassBounds.setEmpty();
-        mTrmxHost.releaseDockGlass(view);
+        if (mDockGlassSource != null) mDockGlassSource.releaseDockGlass(view);
     }
 
     /**

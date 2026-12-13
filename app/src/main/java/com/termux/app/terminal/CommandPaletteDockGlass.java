@@ -1,8 +1,11 @@
 package com.termux.app.terminal;
 
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 /**
  * Where the Dock's glass stands under a palette that opens apart from the Dock (beside a rail):
@@ -15,9 +18,22 @@ import androidx.annotation.NonNull;
  * started and where it rests, so the box round both holds it, and grows only by a spring's
  * overshoot. Pure.</p>
  */
-final class CommandPaletteDockGlass {
+public final class CommandPaletteDockGlass {
 
     private CommandPaletteDockGlass() {}
+
+    /**
+     * Where the Dock's glass comes from: a palette host that has a Dock implements it beside
+     * {@link CommandPaletteTrmxHost}, as {@link CommandPaletteTopRow} is.
+     */
+    public interface Source {
+        /** The Dock's own glass for {@code anchor}, cut to {@code radiusPx}; null where there is none. */
+        @Nullable
+        Drawable dockGlass(@NonNull View anchor, float radiusPx);
+
+        /** Lets go of the glass {@link #dockGlass} gave {@code anchor}. */
+        void releaseDockGlass(@NonNull View anchor);
+    }
 
     /**
      * The glass's bounds for this frame, into {@code held} (what it stood at, empty before the
