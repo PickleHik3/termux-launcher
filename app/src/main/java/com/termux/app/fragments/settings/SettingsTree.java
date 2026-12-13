@@ -173,6 +173,7 @@ public final class SettingsTree {
             R.xml.x11_display_startup_preferences);
         page(linuxApps, PAGES + "X11DisplayTroubleshootingPreferencesFragment",
             R.string.settings_x11_sub_troubleshooting_title, R.xml.x11_display_troubleshooting_preferences);
+        page(linuxApps, PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_title, 0);
 
         // Everywhere
         // Appearance: the old Look page's name, now the door into the editor. Its rows moved into

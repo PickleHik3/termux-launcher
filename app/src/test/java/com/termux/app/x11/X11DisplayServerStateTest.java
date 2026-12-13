@@ -208,7 +208,8 @@ public class X11DisplayServerStateTest {
         X11DisplayServerState.setDisplayEnvWanted(false);
         assertNull(TermuxShellEnvironment.getWaylandDisplayForNewSessions());
         assertNull(displayForNewSession());
-        assertTrue(TermuxShellEnvironment.getDisplayExtrasForNewSessions().isEmpty());
+        assertEquals("finished frames do not hang on the display setting",
+            "sw", TermuxShellEnvironment.getDisplayExtrasForNewSessions().get("MESA_VK_WSI_DEBUG"));
 
         X11DisplayServerState.setDisplayEnvWanted(true);
         X11DisplayServerState.setWaylandDisplays(null, ":0");

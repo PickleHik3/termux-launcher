@@ -95,7 +95,7 @@ public class TermuxApplication extends Application {
         }
         Logger.logDebug("Starting Application");
         // Before any shell, restored sessions included (ADR 0036); a no-op until the prefix exists.
-        com.termux.app.x11.RuntimeFolderProfile.ensurePrefix();
+        com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(context);
         // Every transient message in the app — including the ones raised from termux-shared, which
         // cannot see the app module — lands in the in-app notice chip rather than a stock toast.
         AppNotice.install(this);

@@ -301,6 +301,7 @@ public final class TrmxSettingsTree {
         link(PAGES + "X11DisplayResolutionPreferencesFragment", 0);
         link(PAGES + "GraphicsAccelerationFragment", R.string.trmx_settings_graphics_summary);
         link(PAGES + "X11DisplayStartupPreferencesFragment", 0);
+        link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
         heading(R.string.trmx_settings_heading_search);
         row(SearchPrefixSettingAdapter.ID);
