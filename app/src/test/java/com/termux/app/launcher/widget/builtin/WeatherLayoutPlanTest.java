@@ -169,7 +169,8 @@ public class WeatherLayoutPlanTest {
                 continue;
             }
             drawn.add(part);
-            if (!plan.inset.contains(part.box)) {
+            // The credit stands up in the card's top margin, inside the card.
+            if ("credit".equals(part.id) ? !plan.card.contains(part.box) : !plan.inset.contains(part.box)) {
                 failures.add(where + ": outside the inset " + plan.inset + ": " + part);
             }
             if (part.type == WidgetLayoutPlan.Type.TEXT
@@ -336,7 +337,7 @@ public class WeatherLayoutPlanTest {
     }
 
     /**
-     * Open-Meteo's credit (CC BY 4.0) ends the place line, in its height, right-aligned. At the
+     * Open-Meteo's credit (CC BY 4.0) stands over the place line's end, up in the top margin. At the
      * cards' size on pong (194×234 dp for a 2×2), where the place line is kept.
      */
     @Test public void theCreditEndsThePlaceLineWithoutTakingHeight() {
@@ -348,8 +349,10 @@ public class WeatherLayoutPlanTest {
             Part credit = plan.part("credit");
             assertEquals("Open-Meteo", credit.text);
             assertTrue(span + ": credit after the place", credit.box.left > place.box.right());
-            assertTrue(span + ": within the place line", credit.box.top >= place.box.top
-                && credit.box.bottom() <= place.box.bottom() + 0.01f);
+            assertTrue(span + ": up in the card's top margin", credit.box.top < plan.inset.top
+                && credit.box.top >= plan.card.top);
+            assertEquals(WidgetTokens.Role.CREDIT, credit.role);
+            assertEquals(WidgetLayoutPlan.Ink.FAINT, credit.ink);
         }
     }
 

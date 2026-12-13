@@ -54,6 +54,9 @@ final class WeatherLayoutPlanner {
     private static final float TEXT_SHARE_FOUR = 0.45f;
     private static final int HOURS_BESIDE_TEXT = 3;
 
+    /** How far into the card's top margin the credit stands, as a share of the inset. */
+    static final float CREDIT_LIFT = 0.5f;
+
     private static final float GAP_S = WidgetTokens.GAP_TIGHT_DP;
     private static final float GAP_M = WidgetTokens.GAP_DP;
     private static final float GAP_L = WidgetTokens.GAP_LOOSE_DP;
@@ -437,7 +440,7 @@ final class WeatherLayoutPlanner {
             fit(rows, inner.height, 0f, 0f);
             place(rows, inner.top + (inner.height - stackHeight(rows, 0f)) / 2f, 0f);
             emit(lines, rows, left, room);
-            if (withPlace) credit(rows.get(0), lines.get(0).text, left, room);
+            if (withPlace) credit(rows.get(0), lines.get(0).text, left, room, inner.top);
         }
 
         // ----- 2×2 and the left of 4×2 --------------------------------------------------------
@@ -494,7 +497,7 @@ final class WeatherLayoutPlanner {
             if (hours != null) rows.remove(hours);
             if (stale != null) rows.remove(stale);
             emit(lines, rows, box.left, box.width);
-            credit(placeRow, lines.get(0).text, box.left, box.width);
+            credit(placeRow, lines.get(0).text, box.left, box.width, box.top);
 
             float bottom = box.bottom();
             if (stale != null && stale.kept) {
@@ -734,19 +737,21 @@ final class WeatherLayoutPlanner {
         }
 
         /**
-         * Open-Meteo's credit (its forecasts are CC BY 4.0) at the end of the place line, where the
-         * place leaves room for it, so it costs the card no height. A place that needs the whole
-         * line keeps it, and a card with no place line (1×1, 4×1 with its hours) carries none.
+         * Open-Meteo's credit (its forecasts are CC BY 4.0) at the top right, beside the place
+         * line's end where the place leaves room for it, so it costs the card no height. Small and
+         * faint, and up in the card's margin, {@link #CREDIT_LIFT} of the inset above the content's
+         * top ({@code topPx}), so it reads as a footnote and not as content. A place that needs the
+         * whole line keeps it, and a card with no place line (1×1, 4×1 with its hours) carries none.
          */
-        void credit(@NonNull Row placeRow, @NonNull String place, float left, float room) {
+        void credit(@NonNull Row placeRow, @NonNull String place, float left, float room,
+                    float top) {
             if (!placeRow.kept) return;
             String credit = words.credit();
-            float w = width(credit, Role.LABEL, false);
+            float w = width(credit, Role.CREDIT, false);
             if (width(place, Role.TITLE, false) + GAP_L + w > room + WidgetLayoutPlan.EPSILON) return;
-            // Centred on the place line's height.
-            float top = placeRow.top + (line(Role.TITLE) - line(Role.LABEL)) / 2f;
-            parts.add(Part.text("credit", new Box(left + room - w, top, w, line(Role.LABEL)), credit,
-                Role.LABEL, false, size(Role.LABEL), Ink.SOFT));
+            float lifted = top - WidgetTokens.insetDp(span) * CREDIT_LIFT;
+            parts.add(Part.text("credit", new Box(left + room - w, lifted, w, line(Role.CREDIT)),
+                credit, Role.CREDIT, false, size(Role.CREDIT), Ink.FAINT));
         }
 
         @NonNull String placeName(@NonNull WeatherWidgetModel m) {
