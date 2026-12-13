@@ -4,7 +4,9 @@ Decided in the grill of 2026-12-06: with the **Docked** Form, the command palett
 bar and the in-app keyboard read as one edge-to-edge sheet of glass. Only the top edge of the
 topmost part is rounded, and thin hairlines run between the parts. **Floating does not change.**
 
-Status: **A approved 2026-12-06 and built** (coordinator review of this page). B is not built.
+Status: **A approved 2026-12-06 and built** (coordinator review of this page). **B chosen by the
+developer and built 2026-12-13** (fix/docked-keyboard-sheet), after pong showed the strip under the
+pill emptying as the keyboard fell and the Dock and keyboard reading as two pieces next to pre.7.
 Decisions:
 
 1. **A, not B.** The developer approved "one sheet with hairlines between the parts". The
@@ -87,7 +89,20 @@ Two glasses meet edge to edge on a hairline, and wear the same numbers.
    side. The hairline sits exactly there.
 7. **The system IME:** the in-app keyboard is down, so the bar draws no bottom hairline.
 
-## B: a true single glass (renderer change)
+## B: a true single glass (built 2026-12-13)
+
+As built, not as sketched below: no new view. The bar's own glass is the sheet. Its card's outline
+runs on to the screen's edge on every frame (`ControlBarPlacement.footPx` with `sheetBehind`),
+behind the keyboard, its grip band and the peek card, which paint no glass (the keyboard keeps the
+band's veil so its legends are still judged, ADR 0014). One rule, `DockedSheet.sheetBehindKeyboard`,
+decides it for the bar and the keyboard's dressing alike: Docked in a row, the bar shown, the
+keyboard plain glass in the stack (not floating, not the Display page's see-through bed), no rows
+drawn there, Android 13+ (the outline is a path). The Docked bar is rimmed on its top edge only and
+draws no keyboard hairline; a crossing builds no keyboard glass to fade in; Live blur records the
+card's reach below it only (`LivePicture.Reach.liveReachBottomPx`). The bar sits below the stack in
+Z, so the keys draw over its glass. The sketch it replaced:
+
+### The sketch
 
 One sheet view in the chrome layer behind the bar and the keyboard column. It is one glass
 service entry (the dock's priority) with one picture, and it rides the stack's translation as

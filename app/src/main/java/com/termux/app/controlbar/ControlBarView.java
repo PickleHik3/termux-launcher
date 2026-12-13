@@ -3279,8 +3279,16 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         mFootReachPx = Math.max(0, reachPx);
     }
 
-    /** Live blur records what lies under the foot too: the card's glass is laid that far past. */
+    /** The card reaches past no side but its bottom ({@link #liveReachBottomPx}). */
     @Override public int liveReachPx() {
+        return 0;
+    }
+
+    /**
+     * Live blur records what lies under the foot too, below the bar only: the card's glass is laid
+     * that far past its bottom (to the screen's edge where it is the sheet behind the keyboard).
+     */
+    @Override public int liveReachBottomPx() {
         return mFootReachPx;
     }
 

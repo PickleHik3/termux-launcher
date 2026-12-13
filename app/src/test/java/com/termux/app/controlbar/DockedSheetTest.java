@@ -11,6 +11,26 @@ import org.junit.Test;
 
 public class DockedSheetTest {
 
+    /**
+     * The bar's glass is the sheet behind the keyboard only Docked in a row, the bar shown, the
+     * keyboard wearing plain glass in the stack, no rows drawn there and Android 13 or later; and
+     * one sheet draws no hairline where the keyboard meets the bar.
+     */
+    @Test
+    public void theBarsGlassIsTheSheetOnlyWhereOnePictureCanHoldTheKeyboard() {
+        int t = DockedSheet.PATH_OUTLINE_SDK;
+        assertTrue(DockedSheet.sheetBehindKeyboard(true, false, true, true, false, t));
+        assertFalse("Floating", DockedSheet.sheetBehindKeyboard(false, false, true, true, false, t));
+        assertFalse("a rail", DockedSheet.sheetBehindKeyboard(true, true, true, true, false, t));
+        assertFalse("the bar hidden", DockedSheet.sheetBehindKeyboard(true, false, false, true, false, t));
+        assertFalse("a floating keyboard or the Display's bed",
+            DockedSheet.sheetBehindKeyboard(true, false, true, false, false, t));
+        assertFalse("rows in the stack", DockedSheet.sheetBehindKeyboard(true, false, true, true, true, t));
+        assertFalse("Android 12", DockedSheet.sheetBehindKeyboard(true, false, true, true, false, t - 1));
+        assertTrue(DockedSheet.keyboardSeam(true, false, false, 1f, false));
+        assertFalse("one picture has no seam", DockedSheet.keyboardSeam(true, false, false, 1f, true));
+    }
+
     @Test
     public void aRailMeetsOnlyTheKeyboardEndItIsFlushWith() {
         // A 2400 px keyboard from x 0; a 200 px rail flush right meets the right end only.

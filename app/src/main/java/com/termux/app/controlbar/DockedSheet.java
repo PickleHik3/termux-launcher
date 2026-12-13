@@ -35,7 +35,14 @@ public final class DockedSheet {
      */
     public static boolean keyboardSeam(boolean docked, boolean rail, boolean keyboardFloating,
                                        float keyboardReveal) {
-        return barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating) && keyboardReveal > 0f;
+        return keyboardSeam(docked, rail, keyboardFloating, keyboardReveal, false);
+    }
+
+    /** {@link #keyboardSeam(boolean, boolean, boolean, float)} with the sheet's answer. */
+    public static boolean keyboardSeam(boolean docked, boolean rail, boolean keyboardFloating,
+                                       float keyboardReveal, boolean sheetBehind) {
+        return !sheetBehind && barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating)
+            && keyboardReveal > 0f;
     }
 
     /**
@@ -47,6 +54,26 @@ public final class DockedSheet {
                                        float stackTranslationPx) {
         return ControlBarFold.fraction(launcherUp, false, downLaidOutPx, keysPx, stackTranslationPx);
     }
+
+    /**
+     * Whether the bar's own glass is the sheet behind the launcher's keyboard (option B of
+     * project-docs/active/docked-one-sheet-2026-12-06.md): the bar's card runs on to the screen's
+     * edge behind the keyboard, its grip band and the peek card, which paint no glass of their own,
+     * so the three read as one picture whose top rides with the bar and whose bottom never moves.
+     * Needs the bar shown in the sheet ({@link #barJoins}), the keyboard in the stack wearing plain
+     * glass ({@code keyboardOnSheet}: not floating, not frosting a display behind it), no rows drawn
+     * in the stack (they wear glass of their own) and Android 13, which cuts a view to the card's
+     * outline (a path). Both the bar and the keyboard's dressing ask this one question.
+     */
+    public static boolean sheetBehindKeyboard(boolean docked, boolean rail, boolean barShown,
+                                              boolean keyboardOnSheet, boolean rowsDrawn,
+                                              int sdkInt) {
+        return barJoins(docked, rail) && barShown && keyboardOnSheet && !rowsDrawn
+            && sdkInt >= PATH_OUTLINE_SDK;
+    }
+
+    /** Android 13 (API 33): the first that cuts a view to a path outline. */
+    public static final int PATH_OUTLINE_SDK = 33;
 
     /** Whether the launcher's keyboard is part of the sheet: Docked and in the stack. */
     public static boolean keyboardJoins(boolean docked, boolean keyboardFloating) {
