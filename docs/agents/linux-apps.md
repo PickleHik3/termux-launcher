@@ -68,7 +68,7 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
 - Every variable, user-facing, is in `docs/en/Linux_Environment.md`; a new one goes there (and the
   Environment page) in the same change.
 - Frame fences: the host offers `zwp_linux_explicit_synchronization_v1`
-  (`wayland-host/src/android/acquire_fence.rs`, `in_flight.rs`); only the Mesa add-on's Turnip sends
+  (`wayland-host/src/android/acquire_fence.rs`, `wayland-host/src/in_flight.rs`); only the Mesa add-on's Turnip sends
   one (tlstore patch `0002`, ICD at `opt/tl-mesa-wayland/share/vulkan/icd.d`), and only drawer
   launches use it (`LinuxWindowsEnv.withMesaOverlay`). Check a client with `WAYLAND_DEBUG=client`:
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
