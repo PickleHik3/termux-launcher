@@ -9435,7 +9435,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The outline as drawn: square at its top while the Docked Dock stands on it.
             com.termux.app.chrome.LiveChromeShape.Clip clip =
                 com.termux.app.chrome.KeyboardSheetLook.outline(mKeyboardBaseClip, false,
-                    dockStandsOnKeyboard());
+                    dockSquaresKeyboardTop(true), dockSquaresKeyboardTop(false));
             frostKeyboardOverDisplay(surfaceHost, capsule ? cornerRadiusPx : clip == null ? 0f
                 : com.termux.app.chrome.DisplayKeyboardBlurPolicy.cornerPx(clip.topLeft,
                     clip.topRight, clip.bottomRight, clip.bottomLeft));
@@ -9675,19 +9675,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private com.termux.app.chrome.LiveChromeShape.Clip keyboardOutlineClip(@NonNull View surfaceHost) {
         return fullScreenKeyboardClip(surfaceHost, com.termux.app.chrome.KeyboardSheetLook.outline(
-            mKeyboardBaseClip, mKeyboardSheet.engaged(), dockStandsOnKeyboard()));
+            mKeyboardBaseClip, mKeyboardSheet.engaged(), dockSquaresKeyboardTop(true),
+            dockSquaresKeyboardTop(false)));
     }
 
     /**
-     * Whether the Dock stands on the docked keyboard: Docked, across the screen (not a rail) and
-     * shown. Its bottom is square there ({@code ControlBarPlacement.FlushEdge.BOTTOM}), so the
-     * keyboard's top is too. The shape model does not hold the Dock, so it cannot say this itself.
+     * Whether the Docked Dock stands on the docked keyboard's top {@code left} corner (else its
+     * right): the row across the keyboard, or a rail at that end. The Dock is square there, so
+     * the keyboard's corner is too. The shape model does not hold the Dock, so it cannot say this.
      */
-    private boolean dockStandsOnKeyboard() {
+    private boolean dockSquaresKeyboardTop(boolean left) {
         if (mControlBar == null) return false;
         View bar = mControlBar.view();
-        return com.termux.app.controlbar.DockedSheet.barOnKeyboard(isDockedForm(),
-            mControlBar.form().isRail(), isKeyboardFloating(),
+        boolean railLeft = mPreferences != null
+            && com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
+                mPreferences.getTrmxBarRailSide())
+                == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT;
+        return com.termux.app.controlbar.DockedSheet.barSquaresKeyboardTop(left, isDockedForm(),
+            mControlBar.form().isRail(), railLeft, isKeyboardFloating(),
             bar != null && bar.getVisibility() == View.VISIBLE);
     }
 
@@ -23919,7 +23924,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onDrawerSheetFraction(float fraction, float progress) {
             // The bar stands under the drawer's sheet while it is on screen. Shown again before
             // the keyboard lets go of the sheet, so the keyboard's outline is read with the bar
-            // standing on it and comes back square at its top (dockStandsOnKeyboard).
+            // standing on it and comes back square at its top (dockSquaresKeyboardTop).
             if (mControlBar != null) mControlBar.setUnderSheet(
                 com.termux.app.controlbar.ControlBar.underSheetAt(progress));
             onKeyboardSheetFraction(fraction, progress);

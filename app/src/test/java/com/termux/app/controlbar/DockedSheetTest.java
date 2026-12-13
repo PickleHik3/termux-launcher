@@ -11,14 +11,20 @@ import org.junit.Test;
 
 public class DockedSheetTest {
 
-    /** Docked, the Dock in a row and shown, the keyboard in the stack: one sheet, square at the join. */
+    /**
+     * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
+     * rail only the one at its own end; nothing under Floating, a floating keyboard or a hidden bar.
+     */
     @Test
-    public void theBarStandsOnTheKeyboardOnlyWhereBothJoinTheSheet() {
-        assertTrue(DockedSheet.barOnKeyboard(true, false, false, true));
-        assertFalse("Floating", DockedSheet.barOnKeyboard(false, false, false, true));
-        assertFalse("a rail", DockedSheet.barOnKeyboard(true, true, false, true));
-        assertFalse("a floating keyboard", DockedSheet.barOnKeyboard(true, false, true, true));
-        assertFalse("the bar hidden", DockedSheet.barOnKeyboard(true, false, false, false));
+    public void theBarSquaresTheKeyboardsTopWhereItStandsOnIt() {
+        assertTrue(DockedSheet.barSquaresKeyboardTop(true, true, false, false, false, true));
+        assertTrue(DockedSheet.barSquaresKeyboardTop(false, true, false, false, false, true));
+        assertTrue("a right rail, right", DockedSheet.barSquaresKeyboardTop(false, true, true, false, false, true));
+        assertFalse("a right rail, left", DockedSheet.barSquaresKeyboardTop(true, true, true, false, false, true));
+        assertTrue("a left rail, left", DockedSheet.barSquaresKeyboardTop(true, true, true, true, false, true));
+        assertFalse("Floating", DockedSheet.barSquaresKeyboardTop(true, false, false, false, false, true));
+        assertFalse("a floating keyboard", DockedSheet.barSquaresKeyboardTop(true, true, false, false, true, true));
+        assertFalse("the bar hidden", DockedSheet.barSquaresKeyboardTop(true, true, false, false, false, false));
     }
 
     @Test

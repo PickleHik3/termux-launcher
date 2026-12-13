@@ -53,13 +53,16 @@ public final class DockedSheet {
     }
 
     /**
-     * Whether the bar stands on the launcher's keyboard as one sheet: both join it and the bar is
-     * shown. The bar's bottom is square there, so the keyboard's top is too (no wallpaper wedge
-     * at the join's ends).
+     * Whether the keyboard's top corner on one side ({@code left}) is square because the Docked
+     * bar stands on it there: the row across its whole top, or a rail at that side's end. The
+     * bar is square where it meets the screen's edge, so a round keyboard corner under it would
+     * leave a wedge of wallpaper. Needs the bar shown and the keyboard in the stack.
      */
-    public static boolean barOnKeyboard(boolean docked, boolean rail, boolean keyboardFloating,
-                                        boolean barShown) {
-        return barShown && barJoins(docked, rail) && keyboardJoins(docked, keyboardFloating);
+    public static boolean barSquaresKeyboardTop(boolean left, boolean docked, boolean rail,
+                                                boolean railLeft, boolean keyboardFloating,
+                                                boolean barShown) {
+        if (!barShown || !keyboardJoins(docked, keyboardFloating)) return false;
+        return !rail || railLeft == left;
     }
 
     /**
