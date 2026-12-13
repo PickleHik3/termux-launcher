@@ -38,8 +38,10 @@ The launcher is a stack of places:
 **Settings → Workspace → Workspaces** turns the stack on its side: **Beside Home** puts Workspace 1
 to the right of Home's last page instead of below it.
 
-**Settings → System → Use Trmx as** chooses **Home screen** (the default) or **Terminal**. With
-Terminal, Home leaves the stack and the launcher opens on your windows. Whether the launcher is
+**Settings → System → Use Trmx as** chooses **Home screen** (the default), **Terminal Home
+screen** or **Terminal**. Terminal Home screen keeps every Home page but opens on Workspace 1, with
+your Home pages a step away. With Terminal, Home leaves the stack and the launcher opens on your
+windows. Whether the launcher is
 Android's home app is a separate choice; see [Get started](Get_Started.md).
 
 Shells keep running when you move away from them. Closing a pane ends its shell.

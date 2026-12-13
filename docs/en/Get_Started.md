@@ -42,8 +42,9 @@ unless you have a backup: Android deletes the app's private data on uninstall.
 
 1. The Termux bootstrap installs. Wait for it to finish.
 2. A setup sheet walks through a few choices, one card each, and ends on **Review setup**:
-   - **Use as your home screen?**: Home pages with your apps and widgets, or a terminal that opens
-     on its windows. The same choice is **Settings → System → Use Trmx as**.
+   - **How will you use it?**: **Home screen** (apps, widgets and the terminal), **Terminal Home
+     screen** (starts in the terminal, with your Home pages a step away) or **Terminal only** (no
+     Home page). The same choice is **Settings → System → Use Trmx as**.
    - **Wallpaper and look**, **Panes**, **Linux desktop apps?**, **On-device AI?** and **Power**.
 
    Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md).
