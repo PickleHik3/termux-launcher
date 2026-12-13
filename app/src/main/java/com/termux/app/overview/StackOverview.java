@@ -217,7 +217,7 @@ public final class StackOverview {
         /** Whether the bar is a rail on a side, not a row. */
         boolean rail();
 
-        /** A row's top at rest in the window, px. */
+        /** A row's top at rest in the window, px, above the rows it carries over itself (the folded tabs, the minimised pills). */
         int topInWindowPx();
     }
 

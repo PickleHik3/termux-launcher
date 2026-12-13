@@ -275,6 +275,42 @@ public class StackOverviewTest {
         assertTrue(sheetBottom() <= bar[1]);
     }
 
+    /**
+     * Emulator 12-13: opened as the keyboard rose, the front Workspace was scrolled in for the
+     * room the sheet had before the bar came up, and stood cut off at the bottom once it had.
+     * The room shrinking scrolls it in again, until a finger takes the scroll.
+     */
+    @Test public void theFrontRowIsScrolledInAgainWhenTheRoomShrinks() {
+        for (int n = 3; n <= 9; n++) mStack.openIn(Place.workspace(n), PaneSpec.shell("/home"), false);
+        mStack.goTo(Place.workspace(6));
+        int[] bar = new int[2];
+        mBar.getLocationInWindow(bar);
+        mBarRestTop = bar[1];
+        mController.open();
+        idle();
+
+        List<View> scrollers = new ArrayList<>();
+        collect(mSheets, v -> v instanceof android.widget.ScrollView, scrollers);
+        View rows = scrollers.get(0);
+        int roomBefore = rows.getHeight();
+        // The bar rises by most of the room, leaving it room for one row and a little.
+        mBarRestTop = bar[1] - Math.max(0, roomBefore - 180);
+        mStackOverview.barMoved();
+        idle();
+        assertTrue("the room shrank: " + rows.getHeight() + " from " + roomBefore,
+            rows.getHeight() < roomBefore && rows.getHeight() > 0);
+        List<View> front = new ArrayList<>();
+        collect(mSheets, v -> "Go to Workspace 6".contentEquals(String.valueOf(v.getContentDescription())), front);
+        assertEquals(1, front.size());
+        int[] r = new int[2];
+        int[] f = new int[2];
+        rows.getLocationInWindow(r);
+        front.get(0).getLocationInWindow(f);
+        assertTrue("the front row starts in the room: " + f[1] + " vs " + r[1], f[1] >= r[1]);
+        assertTrue("and ends in it: " + (f[1] + front.get(0).getHeight()) + " vs " + (r[1] + rows.getHeight()),
+            f[1] + front.get(0).getHeight() <= r[1] + rows.getHeight());
+    }
+
     @Test public void overviewWritesNoAlphaTheDesktopsFadeOwns() {
         // Review of round 2 (ADR 0028, one writer): opening Overview mid-fade captured the
         // desktop's alpha and closing it put that back over the fade's own.

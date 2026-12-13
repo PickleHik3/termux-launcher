@@ -154,6 +154,10 @@ final class StackOverviewView extends FrameLayout {
     @NonNull private List<SavedCard> mSaved = new ArrayList<>();
     private final int mGutter;
     private boolean mScrolledToFront;
+    /** The row in front, scrolled into the room on opening; -1 for none. */
+    private int mFrontRow = -1;
+    /** A finger has touched the sheet: the scroll is the user's from then on. */
+    private boolean mTouched;
     // The card a key has selected: its row and place in the row's nav list; -1 for none yet.
     private int mSelRow = -1;
     private int mSelCol = -1;
@@ -297,6 +301,17 @@ final class StackOverviewView extends FrameLayout {
         if (mBarRoom.equals(room)) return;
         mBarRoom.set(room);
         pad(mInsets);
+        // Opened as the keyboard rose, the room shrank after the front row was scrolled into it:
+        // it is scrolled in again for the new room until a finger takes the scroll.
+        int front = mFrontRow;
+        if (mScrolledToFront && !mTouched && front >= 0) post(() -> {
+            if (!mTouched) showRow(front);
+        });
+    }
+
+    @Override public boolean dispatchTouchEvent(@NonNull android.view.MotionEvent event) {
+        if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) mTouched = true;
+        return super.dispatchTouchEvent(event);
     }
 
     /**
@@ -411,6 +426,7 @@ final class StackOverviewView extends FrameLayout {
         if (!mScrolledToFront) {
             mScrolledToFront = true;
             int front = model.frontRow();
+            mFrontRow = front;
             if (front >= 0) post(() -> showRow(front));
         }
     }
