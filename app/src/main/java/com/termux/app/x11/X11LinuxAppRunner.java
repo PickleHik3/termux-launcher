@@ -1176,8 +1176,8 @@ public final class X11LinuxAppRunner {
 
     /**
      * One notice per launcher process when a Termux XFCE session opens on a prefix missing pieces
-     * of a whole desktop (an install from before the full list): its tap installs them in a
-     * visible terminal. The desktop starts as it is meanwhile. The distro desktops bring their
+     * of a whole desktop (an install from before the full list): its tap installs them on the
+     * install screen. The desktop starts as it is meanwhile. The distro desktops bring their
      * own, and VAJ's repository is not checked for these packages.
      */
     private void noticeDesktopPiecesOnce(@NonNull LinuxAppCatalog.LinuxApp app) {
@@ -1193,33 +1193,14 @@ public final class X11LinuxAppRunner {
             if (command == null || !PIECES_NOTICED.compareAndSet(false, true)) return;
             handler.post(() -> com.termux.app.notice.AppNotice.shell(context,
                 context.getString(com.termux.R.string.linux_desktop_pieces_title),
-                context.getString(com.termux.R.string.linux_desktop_pieces_sub), null, true, () -> {
-                    openDesktopSetupWindow(command);
-                    // Long enough to read the offer and reach for it; INFO's hold was gone first.
-                }, com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms));
+                context.getString(com.termux.R.string.linux_desktop_pieces_sub), null, true,
+                () -> com.termux.app.fragments.settings.termux.InstallRunFragment.run(context,
+                    com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING, command)
+                        // Its own key: a running Install what's missing would otherwise swallow it.
+                        .named("", "desktop-pieces")),
+                // Long enough to read the offer and reach for it; INFO's hold was gone first.
+                com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms));
         });
-    }
-
-    /**
-     * The notice's action: {@code command} in a window of its own, in front, by the route
-     * {@code launcherctl window open} takes. Through the dispatcher rather than the runner's
-     * host, which is null between a detach and the next attach.
-     */
-    private void openDesktopSetupWindow(@NonNull String command) {
-        com.termux.app.terminal.TerminalActionDispatcher dispatcher =
-            com.termux.app.terminal.TerminalActionDispatcher.getInstance();
-        if (!dispatcher.isAttached()) return;
-        try {
-            dispatcher.execute(com.termux.app.terminal.TerminalActionDispatcher.TOOL_WINDOW_OPEN,
-                new org.json.JSONObject()
-                    .put("command", new org.json.JSONArray(DesktopPieces.windowCommand(
-                        com.termux.shared.termux.TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash",
-                        command)))
-                    .put("title", context.getString(com.termux.R.string.linux_desktop_pieces_window_title))
-                    .put("focus", true));
-        } catch (org.json.JSONException e) {
-            // put() throws only for a non-finite number; there is none.
-        }
     }
 
     /**

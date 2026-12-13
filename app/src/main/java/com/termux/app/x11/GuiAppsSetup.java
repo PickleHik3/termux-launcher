@@ -479,9 +479,61 @@ public final class GuiAppsSetup {
             ? Collections.singletonList(XWAYLAND_PACKAGE) : Collections.<String>emptyList();
     }
 
+    /**
+     * What every Linux app needs on the Termux side, whatever was picked, in install order: the
+     * keyboard data the display cannot start without, the session bus a desktop needs, then
+     * (Termux edition) the display's own packages, the window manager, the input method that tells
+     * the display when a text field takes focus, and the sound server. VAJ's repository has not
+     * been checked for the last four, so there it is the first two; the setup asks VAJ for the
+     * display's packages and the window manager on their own, where a miss stops nothing. The one
+     * list {@code LinuxAppsNeeds} checks a prefix against. Pure.
+     */
+    @NonNull
+    public static List<String> basePackages(@NonNull AppEdition edition,
+                                            @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        List<String> packages = new ArrayList<>();
+        // The display itself needs the keyboard data before it can start.
+        packages.add(KEYBOARD_DATA_PACKAGE);
+        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6).
+        packages.add(BUS_PACKAGE);
+        if (edition == AppEdition.VAJ) return packages;
+        packages.addAll(displayPackages(display));
+        // The window manager the display starts.
+        packages.add(WINDOW_MANAGER_PACKAGE);
+        // Exact text-field focus: fcitx5 and its GTK3 and Qt modules. GTK3 because the starter
+        // apps are GTK3.
+        packages.addAll(Arrays.asList(INPUT_METHOD_PACKAGES));
+        // Sound: the launcher runs this server for everything (LauncherSound).
+        packages.add(AUDIO_PACKAGE);
+        return packages;
+    }
+
     /** Where the command's last step records that it finished (Termux side, outside the container). */
     public static final String MARKER_DIR = "$PREFIX/var/lib/termux-launcher";
     public static final String MARKER_FILE_NAME = "gui-apps-setup";
+
+    /** The Linux account name offered first in the distro route's name field. */
+    public static final String DEFAULT_USER = "user";
+    static final int USER_MAX_CHARS = 32;
+    static final int PASSWORD_MIN_CHARS = 4;
+
+    /** Lowercase letters, digits and underscores, not starting with a digit (useradd refuses that). */
+    public static boolean isValidUser(@Nullable String user) {
+        if (user == null || user.isEmpty() || user.length() > USER_MAX_CHARS) return false;
+        for (int i = 0; i < user.length(); i++) {
+            char c = user.charAt(i);
+            boolean letter = c >= 'a' && c <= 'z';
+            boolean digit = c >= '0' && c <= '9';
+            if (!(letter || c == '_' || (digit && i > 0))) return false;
+        }
+        return true;
+    }
+
+    /** At least {@link #PASSWORD_MIN_CHARS} characters and one line (chpasswd reads lines). */
+    public static boolean isValidPassword(@Nullable String password) {
+        return password != null && password.length() >= PASSWORD_MIN_CHARS
+            && password.indexOf('\n') < 0 && password.indexOf('\r') < 0;
+    }
 
     /** The marker file as the app sees it. */
     @NonNull
@@ -512,27 +564,8 @@ public final class GuiAppsSetup {
                                      @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
                                      @Nullable DesktopCatalogue.Desktop desktop) {
         boolean vaj = edition == AppEdition.VAJ;
-        List<String> packages = new ArrayList<>();
-        // The display itself needs the keyboard data before it can start; it rides along with
-        // whatever apps were ticked, so a fresh install gets a display that starts.
-        packages.add(KEYBOARD_DATA_PACKAGE);
-        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6); it
-        // rides along the same way, not as a tickable starter app.
-        packages.add(BUS_PACKAGE);
-        // VAJ's repository has not been checked for the display's packages: asked for on their own.
+        List<String> packages = new ArrayList<>(basePackages(edition, display));
         List<String> displayPackages = displayPackages(display);
-        if (!vaj) packages.addAll(displayPackages);
-        // The window manager the display starts. VAJ's repository was last checked before it
-        // mattered, so there it is asked for on its own after the rest, and a repository without
-        // it stops nothing.
-        if (!vaj) packages.add(WINDOW_MANAGER_PACKAGE);
-        // Exact text-field focus: fcitx5 and its GTK3 and Qt modules tell the display when a text
-        // field takes focus. GTK3 because the starter apps are GTK3. Termux's x11 repository
-        // only; VAJ's repository has not been checked for them.
-        if (!vaj) packages.addAll(Arrays.asList(INPUT_METHOD_PACKAGES));
-        // Sound: the launcher runs this server for everything (LauncherSound). Termux's repository
-        // only; VAJ's has not been checked.
-        if (!vaj) packages.add(AUDIO_PACKAGE);
         for (StarterApp app : StarterApp.values()) {
             if (vaj && app == StarterApp.BROWSER) continue;
             // VAJ's repository has not been checked for the desktop's packages.
@@ -668,6 +701,12 @@ public final class GuiAppsSetup {
             + " || useradd -m -s \"$(command -v bash || command -v sh)\" \"$LUSER\"\n");
         out.append(unattended ? "printf '%s:%s\\n' \"$LUSER\" \"$PASS\" | chpasswd\n"
             : "passwd \"$LUSER\"\n");
+        // A run stopped while the container's dpkg worked leaves it half-done, and apt refuses
+        // every later run until it is finished: Try again finishes it first.
+        if (distro.packageManager == PackageManager.APT) {
+            // No question may wait on a closed stdin: the frontend is set here, as for the install.
+            out.append("DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold || true\n");
+        }
         out.append(distro.packageManager.refresh()).append('\n');
         List<String> packages = new ArrayList<>();
         packages.addAll(Arrays.asList(distro.fontPackages.split(" ")));

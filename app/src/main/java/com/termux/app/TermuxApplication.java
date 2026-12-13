@@ -94,6 +94,11 @@ public class TermuxApplication extends Application {
             return;
         }
         Logger.logDebug("Starting Application");
+        // The install screen's notification opens the screen through this door; an install the
+        // last process was running when it died is found here, and its notice says so.
+        com.termux.app.install.InstallScreen.setDoor(
+            com.termux.app.fragments.settings.termux.InstallRunFragment::intent);
+        com.termux.app.install.InstallRun.get(context);
         // Before any shell, restored sessions included (ADR 0036); a no-op until the prefix exists.
         com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(context);
         // Every transient message in the app — including the ones raised from termux-shared, which

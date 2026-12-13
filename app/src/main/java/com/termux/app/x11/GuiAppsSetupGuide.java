@@ -37,6 +37,8 @@ public final class GuiAppsSetupGuide {
      * command's done marker ({@link GuiAppsSetup#markerFile()}) exists.
      */
     public static final String KEY_COPIED = "gui_apps_setup_copied";
+    /** The Linux account name last typed for the distro route; shared with the first-launch setup. */
+    public static final String KEY_USER = "setup_display_user";
 
     private GuiAppsSetupGuide() {}
 
@@ -221,10 +223,24 @@ public final class GuiAppsSetupGuide {
     public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
                                  @NonNull Set<GuiAppsSetup.Distro> installed,
                                  @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        return command(prefs, edition, installed, display, null, null);
+    }
+
+    /**
+     * As above, run on the install screen: on the distro route {@code user} and {@code password}
+     * set the account without a question (both or neither).
+     */
+    @Nullable
+    public static String command(@NonNull SharedPreferences prefs, @NonNull AppEdition edition,
+                                 @NonNull Set<GuiAppsSetup.Distro> installed,
+                                 @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                 @Nullable String user, @Nullable String password) {
         if (GuiAppsSetup.routesFor(edition).isEmpty()) return null;
         Choices choices = read(prefs, edition);
+        boolean distro = choices.route == GuiAppsSetup.Route.DISTRO;
         return GuiAppsSetup.command(choices.route, choices.distro, choices.starters, edition,
-            null, null, installed.contains(choices.distro), display, choices.desktop);
+            distro ? user : null, distro ? password : null, installed.contains(choices.distro), display,
+            choices.desktop);
     }
 
     /**

@@ -89,10 +89,10 @@ public final class X11PaneFrame extends PaneContentFrame
         /** The cog: open the display's settings. */
         default void openDisplaySettings() { }
         /**
-         * The install button: run {@code command} in a new terminal window and show it. The
-         * launcher refreshes this page's empty state when that window's shell ends.
+         * The install button: Install what's missing on the install screen. This page re-reads
+         * its empty state when the run ends.
          */
-        default void installKeyboardData(@NonNull java.util.List<String> command) { }
+        default void installMissing() { }
         default void showHelpOverlay() {}
         /** The sliders: open the Appearance editor on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
@@ -758,6 +758,16 @@ public final class X11PaneFrame extends PaneContentFrame
         applyEmptyState();
     }
 
+    /** Whether an install was running at the last word from the runner. */
+    private boolean mInstallWasRunning;
+    /** A run that ends may have brought the keyboard data: the empty state reads again. */
+    private final com.termux.app.install.InstallRun.Listener mInstallListener = () -> {
+        boolean running = com.termux.app.install.InstallRun.get(getContext()).isRunning();
+        boolean ended = mInstallWasRunning && !running;
+        mInstallWasRunning = running;
+        if (ended) refreshEmptyStateReadiness();
+    };
+
     /**
      * Re-read the keyboard-data probe and refresh the empty state from it, without waiting for a
      * running-state change. Nothing on the resume or place-change path reaches
@@ -858,14 +868,11 @@ public final class X11PaneFrame extends PaneContentFrame
     }
 
     /**
-     * The empty state's install button: this edition's command for the keyboard data, handed to
-     * the launcher to run where the user can watch it. Nix has none, and never shows the button.
+     * The empty state's install button: the keyboard data comes with the rest of what Linux apps
+     * lack, in Install what's missing. Nix installs it from home.nix and never shows the button.
      */
     private void installKeyboardData() {
-        if (mHost == null) return;
-        java.util.List<String> command =
-            KeyboardDataInstall.command(AppEdition.of(getContext().getPackageName()));
-        if (command != null) mHost.installKeyboardData(command);
+        if (mHost != null) mHost.installMissing();
     }
 
     /** The empty state's guide button (nix): the setup section of the Linux display guide. */
@@ -935,6 +942,9 @@ public final class X11PaneFrame extends PaneContentFrame
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (mDisplay != null) com.termux.app.chrome.BackdropRecording.register(mDisplay);
+        com.termux.app.install.InstallRun install = com.termux.app.install.InstallRun.get(getContext());
+        mInstallWasRunning = install.isRunning();
+        install.addListener(mInstallListener);
         // A place can be added to the wall while the wall is resting on another one.
         syncPageOnScreen();
     }
@@ -1782,6 +1792,7 @@ public final class X11PaneFrame extends PaneContentFrame
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (mDisplay != null) com.termux.app.chrome.BackdropRecording.unregister(mDisplay);
+        com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
         // A frame taken off the window lets go of the display rather than leave it frozen.
         if (mNextLayoutRelease != null) {

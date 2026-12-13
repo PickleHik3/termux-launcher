@@ -23,36 +23,38 @@ browser (none is built for it), and the window manager is `pkg install openbox`.
 
 **Settings → Linux apps → Set up Linux apps** opens a short guide, one choice to a screen, with
 a line of numbered steps along the top and **Back** and **Next** along the bottom. The row says
-"Not set up yet" until you have copied the command, and afterwards what you set up ("Debian with a
-browser and a file manager").
+"Not set up yet" until the setup has run, and afterwards what you set up ("Debian with a browser
+and a file manager").
 
 1. **Source.** **Termux's own apps** install in a minute or two and offer a smaller choice of apps.
    **A full Linux** takes longer and runs far more apps. Choosing Termux's own apps skips the next
    step.
 2. **Pick a Linux.** Debian, Ubuntu or Arch Linux, Debian if you are not sure. On arm64 phones the setup installs Arch from the `menci/archlinuxarm` image, because the Docker `archlinux` image is amd64-only.
 3. **Starter apps.** Tick a browser and a file manager; each says which app you will get.
-4. **Copy the command.** **Copy** puts it on the clipboard. Paste it in the terminal and press
-   Enter. When you finish the guide, Settings closes so the terminal is in front.
+4. **Install.** For a full Linux, type a username and a password for your account inside it first.
+   **Install** opens the **Installing** screen, which shows each step, how much is downloaded and
+   a log of what happens. You can leave it while it runs: a notification shows the step and opens
+   the screen again, and the step's button reads **See progress** until it ends.
 5. **Graphics.** Optional: choose how apps draw, or **Skip**.
 
-For a full Linux, the pasted command installs it if you have none, then asks you, in the terminal,
-for a username and a password for your account inside it. The password is only ever typed there;
-the launcher never stores it. The username is kept so the launcher knows which account your apps
-belong to, which is what lets a tap on a Linux app open as you. The same command adds the fonts a
-fresh Linux does not ship, adds its graphics support, and installs the apps you ticked. It finishes
-with a line telling you it is done.
+For a full Linux, the setup installs it if you have none and makes your account with the username
+and password you typed. The password is used for that run only and never stored, and the
+Installing screen hides it. The username is kept so the launcher knows which account your apps
+belong to, which is what lets a tap on a Linux app open as you. The same run adds the fonts a fresh
+Linux does not ship, adds its graphics support, installs the apps you ticked, and then the graphics
+packages for this phone.
 
 The last step of the guide, **Graphics**, opens **Graphics acceleration**: a page where you run
 the graphics benchmark, see how each way of drawing did on this phone, and pick the one Linux apps
 use. See [GPU acceleration for your apps](X11_Display.md#gpu-acceleration-for-your-apps).
 
-The Display place offers this screen by itself when it finds a distro that is not ready. Copy a
-command from it and it stops asking about that distro. The offer is for distros that install with
+The Display place offers this screen by itself when it finds a distro that is not ready. Start
+the setup from it and it stops asking about that distro. The offer is for distros that install with
 `apt` (Debian, Ubuntu and their relatives). An Arch or Alpine distro is left alone; its apps are
 still listed in the drawer, you just install them yourself from the terminal.
 
 A first run downloads a few hundred megabytes and takes several minutes. If it stops partway,
-paste the command again: nothing is lost and it carries on from where it stopped.
+**Try again** on the Installing screen: nothing is lost and it carries on from where it stopped.
 
 ## Install an app, and it is in the drawer
 

@@ -39,7 +39,7 @@ public final class SoundOverlay {
     }
 
     /** Reads the item's files and the package database. Off the main thread; never throws. */
-    static boolean check() {
+    public static boolean check() {
         return usable(new File(MODULE_DIR, "module-aaudio-sink.so").isFile(),
             InstalledPackageVersion.firstLine(new File(DIR, "PULSEAUDIO_VERSION")),
             InstalledPackageVersion.installed("pulseaudio"));

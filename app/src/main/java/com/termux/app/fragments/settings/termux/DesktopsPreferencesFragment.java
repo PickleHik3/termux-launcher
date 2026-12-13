@@ -13,6 +13,7 @@ import com.termux.R;
 import com.termux.app.fragments.settings.MaterialPreferenceFragment;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.x11.DesktopCatalogue;
+import com.termux.app.install.InstallRun;
 import com.termux.app.x11.DesktopInstallRun;
 import com.termux.app.x11.DesktopsPage;
 import com.termux.app.x11.LinuxAppCatalog;
@@ -26,10 +27,10 @@ import java.util.List;
 /**
  * Settings › Linux apps › Desktops: every desktop the catalogue offers. An installed desktop's row
  * opens that desktop's own settings page ({@link X11AppPreferencesFragment}); one that is not
- * installed offers Install, which runs {@link DesktopInstallRun} with a small watch-only terminal
- * beneath the row. The run belongs to the process, not to this page: leaving Settings does not
- * stop it and the page rebuilds from the run's live state when it is shown again. Rows are built
- * from the files on disk and the run's phase each time ({@link DesktopsPage}).
+ * installed offers Install, which hands it to the install screen ({@link DesktopInstallRun}) and
+ * opens that screen; a row whose install runs, or failed, opens it again. The install belongs to
+ * the process, not to this page: the page rebuilds from the runner's state whenever it changes.
+ * Rows are built from the files on disk and the runner's state each time ({@link DesktopsPage}).
  */
 @Keep
 public final class DesktopsPreferencesFragment extends MaterialPreferenceFragment {
@@ -38,22 +39,19 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
     private static final String KEY_PREFIX = "x11_desktop:";
     /** A row whose tap installs; the key marks it as an action, not a way into a page. */
     public static final String INSTALL_KEY_PREFIX = "x11_desktop_install:";
-    private static final int TERMINAL_COLUMNS = 64;
 
-    @Nullable private WatchOnlyTerminal terminal;
     private boolean building;
+    @Nullable private InstallRun.State shownState;
+    @Nullable private String shownDesktop;
 
-    private final DesktopInstallRun.Listener runListener = new DesktopInstallRun.Listener() {
-        @Override
-        public void onScreenUpdated() {
-            WatchOnlyTerminal view = terminal;
-            if (view != null) view.onScreenUpdated();
-        }
-
-        @Override
-        public void onRunChanged() {
-            if (!building) build();
-        }
+    /** The runner changed: the rows rebuild when its state or its desktop did, not on every line it reads. */
+    private final InstallRun.Listener runListener = () -> {
+        Context context = getContext();
+        if (context == null || building) return;
+        InstallRun run = InstallRun.get(context);
+        String desktop = DesktopInstallRun.desktopId(run);
+        if (run.state() == shownState && java.util.Objects.equals(desktop, shownDesktop)) return;
+        build();
     };
 
     @Override
@@ -94,17 +92,14 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
         Context context = getContext();
         if (getActivity() != null) getActivity().setTitle(R.string.settings_x11_desktops_title);
         if (context == null) return;
-        DesktopInstallRun.get(context).attach(runListener);
+        InstallRun.get(context).addListener(runListener);
         build();
     }
 
     @Override
     public void onPause() {
         Context context = getContext();
-        if (context != null) DesktopInstallRun.get(context).detach(runListener);
-        // The run keeps its session; only this page's view of it goes.
-        WatchOnlyTerminal view = terminal;
-        if (view != null) view.release();
+        if (context != null) InstallRun.get(context).removeListener(runListener);
         super.onPause();
     }
 
@@ -114,23 +109,12 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
         if (context == null || screen == null) return;
         building = true;
         try {
-            DesktopInstallRun run = DesktopInstallRun.get(context);
-            List<DesktopsPage.Row> rows = rowsFor(run);
-            if (dismissesFinishedRun(rows)) {
-                run.dismiss();
-                rows = rowsFor(run);
-            }
+            InstallRun run = InstallRun.get(context);
+            shownState = run.state();
+            shownDesktop = DesktopInstallRun.desktopId(run);
             screen.removeAll();
-            boolean terminalShown = false;
-            for (DesktopsPage.Row row : rows) {
-                screen.addPreference(preferenceOf(context, run, row));
-                if (row.showsTerminal()) {
-                    screen.addPreference(terminalPreferenceOf(context, run, row));
-                    terminalShown = true;
-                }
-            }
+            for (DesktopsPage.Row row : rowsFor(run)) screen.addPreference(preferenceOf(context, row));
             addContainerDesktops(context, screen);
-            if (!terminalShown && terminal != null) terminal.watch(null, false, null);
             SettingsLayoutUtils.applyScreenLayout(this);
         } finally {
             building = false;
@@ -138,36 +122,15 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
     }
 
     @NonNull
-    private static List<DesktopsPage.Row> rowsFor(@NonNull DesktopInstallRun run) {
+    private static List<DesktopsPage.Row> rowsFor(@NonNull InstallRun run) {
         return DesktopsPage.rows(
             file -> new File(TermuxConstants.TERMUX_PREFIX_DIR_PATH, file).exists(),
-            file -> false, run.desktopId(), run.phase(), run.kind());
-    }
-
-    private static boolean dismissesFinishedRun(@NonNull List<DesktopsPage.Row> rows) {
-        for (DesktopsPage.Row row : rows) if (row.dismissesRun()) return true;
-        return false;
+            file -> false, DesktopInstallRun.desktopId(run), DesktopInstallRun.phase(run),
+            DesktopInstallRun.kind(run));
     }
 
     @NonNull
-    private Preference terminalPreferenceOf(@NonNull Context context, @NonNull DesktopInstallRun run,
-                                            @NonNull DesktopsPage.Row row) {
-        if (terminal == null) terminal = new WatchOnlyTerminal(context, TERMINAL_COLUMNS);
-        // The run owns its session, so this page only ever loses the view.
-        boolean removal = row.status == DesktopsPage.Status.REMOVING
-            || row.status == DesktopsPage.Status.REMOVE_FAILED;
-        terminal.watch(run.session(), false, getString(removal
-            ? R.string.settings_x11_desktop_remove_output
-            : R.string.settings_x11_desktop_install_output, row.name));
-        DesktopInstallTerminalPreference preference = new DesktopInstallTerminalPreference(context);
-        preference.setKey(KEY_PREFIX + row.desktopId + ":terminal");
-        preference.setTerminal(terminal);
-        return preference;
-    }
-
-    @NonNull
-    private static Preference preferenceOf(@NonNull Context context, @NonNull DesktopInstallRun run,
-                                           @NonNull DesktopsPage.Row row) {
+    private Preference preferenceOf(@NonNull Context context, @NonNull DesktopsPage.Row row) {
         Preference preference = new Preference(context);
         preference.setKey(KEY_PREFIX + row.desktopId);
         preference.setTitle(row.name);
@@ -178,12 +141,14 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
                 bindSettings(preference, desktop);
                 break;
             case INSTALLING:
-                preference.setSummary(R.string.settings_x11_desktop_installing);
-                preference.setSelectable(false);
-                break;
             case REMOVING:
-                preference.setSummary(R.string.settings_x11_desktop_removing);
-                preference.setSelectable(false);
+                // The install screen shows it.
+                preference.setSummary(row.status == DesktopsPage.Status.INSTALLING
+                    ? R.string.settings_x11_desktop_installing : R.string.settings_x11_desktop_removing);
+                preference.setOnPreferenceClickListener(p -> {
+                    openInstallScreen();
+                    return true;
+                });
                 break;
             case REMOVE_FAILED:
                 preference.setSummary(R.string.settings_x11_desktop_remove_failed);
@@ -204,13 +169,18 @@ public final class DesktopsPreferencesFragment extends MaterialPreferenceFragmen
                     preference.setSelectable(false);
                 } else {
                     preference.setOnPreferenceClickListener(p -> {
-                        run.start(desktop);
+                        DesktopInstallRun.start(context, desktop, this::openInstallScreen);
                         return true;
                     });
                 }
                 break;
         }
         return preference;
+    }
+
+    private void openInstallScreen() {
+        android.app.Activity activity = getActivity();
+        if (activity != null && isAdded()) InstallRunFragment.open(activity);
     }
 
     private static void bindSettings(@NonNull Preference preference, @Nullable DesktopCatalogue.Desktop desktop) {

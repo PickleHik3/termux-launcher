@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.KeyboardDataInstall;
+import com.termux.app.install.InstallScript;
 
 import org.junit.Test;
 
@@ -107,31 +107,27 @@ public class MesaFirstSetupTest {
             MesaFirstSetup.card(stock, MesaFirstSetup.Phase.GAVE_UP, false, MesaWaylandOverlay.State.MISSING));
     }
 
-    // ---- the script: KeyboardDataInstall's package route ----
+    // ---- the script: the install screen's package route ----
 
-    private static final String PID = "/p/tmp/terl-mesa-setup.pid";
-
-    @Test public void theScriptIsKeyboardDataInstallsRouteForMesaThenTheAddOn() {
+    @Test public void theCommandIsTheInstallScriptsRouteForMesaThenTheAddOn() {
         String lock = "-o DPkg::Lock::Timeout=600";
-        String expected = "echo $$ > \"" + PID + "\"\n"
-            + "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
-            + "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
-            + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then "
+        String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
+            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then "
             + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
-            + " && pkg install -y " + lock + " x11-repo"
-            + " && pkg update"
-            + " && pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip"
-            + "; fi && tlstore install mesa-wayland-egl\n";
-        assertEquals(expected, MesaFirstSetup.script(PID));
+            + " && command pkg install -y " + lock + " x11-repo"
+            + " && command pkg update"
+            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
+            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip"
+            + "; fi && tlstore install mesa-wayland-egl";
+        assertEquals(expected, MesaFirstSetup.command());
         // The prefix's package manager is told apart as the tree does: pacman's config in the
         // prefix and no dpkg, never by a pacman on the PATH alone.
-        assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
-        assertTrue(KeyboardDataInstall.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
-        assertFalse("no edition's package name in it", MesaFirstSetup.script(PID).contains("com.termux"));
+        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
+        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
+        assertFalse("no edition's package name in it", MesaFirstSetup.command().contains("com.termux"));
     }
 
     @Test public void theTurnipLineAddsNothingWithoutAnAdrenoGpu() throws Exception {
@@ -143,13 +139,6 @@ public class MesaFirstSetupTest {
         String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(0, p.waitFor());
         assertEquals("no argument, and the line itself does not fail", "[]0", out);
-    }
-
-    @Test public void aTimeoutKillsTheRunsWholeProcessGroup() {
-        assertEquals(-4321, MesaFirstSetup.groupToKill("4321\n"));
-        assertEquals("nothing to kill without the pid file", 0, MesaFirstSetup.groupToKill(null));
-        assertEquals(0, MesaFirstSetup.groupToKill("garbage"));
-        assertEquals("never init's group", 0, MesaFirstSetup.groupToKill("1"));
     }
 
     @Test public void theCardNamesTheDownloadsSizeWhenAptOrPacmanSaysIt() {
@@ -190,10 +179,10 @@ public class MesaFirstSetupTest {
         assertTrue(first >= 0);
         assertEquals("one call", first, activity.lastIndexOf("MesaSetupRun."));
         assertTrue(activity.startsWith("MesaSetupRun.start(this, bootstrapReturned[0]);", first));
-        // The run waits behind the wizard's install and ends its whole group on a timeout.
+        // The run waits behind any other install and goes through the one runner, with a time limit.
         String run = source("com/termux/app/setup/MesaSetupRun.java");
-        assertTrue(run.contains("SetupShellRun.isBusy()"));
-        assertTrue(run.contains("\"/system/bin/setsid\""));
-        assertTrue(run.contains("Os.kill(group, android.system.OsConstants.SIGKILL)"));
+        assertTrue(run.contains("runner.busy()"));
+        assertTrue(run.contains(".limit(TIMEOUT_MS)"));
+        assertFalse("no process of its own", run.contains("ProcessBuilder"));
     }
 }

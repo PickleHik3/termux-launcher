@@ -3,9 +3,9 @@ package com.termux.app.setup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.install.InstallScript;
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.KeyboardDataInstall;
 import com.termux.app.x11.X11GpuProbe;
 
 import java.util.regex.Matcher;
@@ -111,46 +111,30 @@ public final class MesaFirstSetup {
     }
 
     /**
-     * The script, run by bash in the prefix (KeyboardDataInstall's package route): it first
-     * repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo} (Termux's
-     * main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
+     * The install, run by the install screen's runner (the install script's package route): it
+     * first repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo}
+     * (Termux's main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
      * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
-     * for the lock; on pacman (told apart by {@link KeyboardDataInstall#PACMAN_PREFIX_TEST}) it
+     * for the lock; on pacman (told apart by {@link InstallScript#PACMAN_PREFIX_TEST}) it
      * waits for the database lock, upgrades and installs, Turnip along with Mesa where the phone
-     * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. The first line
-     * records the process group, so a timeout ends the whole run, apt and dpkg included.
+     * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. It calls
+     * {@code command pkg}: the runner's own {@code pkg} would drop the lock wait.
      */
     @NonNull
-    public static String script(@NonNull String pidFile) {
+    public static String command() {
         String lock = "-o DPkg::Lock::Timeout=" + LOCK_WAIT_SECONDS;
         String apt = "{ dpkg --configure -a --force-confdef --force-confold || true; }"
-            + " && pkg install -y " + lock + " x11-repo"
-            + " && pkg update"
-            + " && pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip";
+            + " && command pkg install -y " + lock + " x11-repo"
+            + " && command pkg update"
+            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
+            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip";
         String pacman = "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt "
             + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
-        return "echo $$ > \"" + pidFile + "\"\n"
-            + "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
-            + TURNIP_LINE
-            + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then " + pacman
+        return TURNIP_LINE
+            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then " + pacman
             + "; else " + apt + "; fi"
-            + " && tlstore install " + ADD_ON + "\n";
-    }
-
-    /**
-     * The process group a timeout kills ({@code kill(-group)}), from the pid file the script wrote
-     * under {@code setsid}; 0 when it cannot be read, so nothing but the shell is signalled.
-     */
-    public static int groupToKill(@Nullable String pidFileText) {
-        if (pidFileText == null) return 0;
-        try {
-            int pid = Integer.parseInt(pidFileText.trim());
-            return pid > 1 ? -pid : 0;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+            + " && tlstore install " + ADD_ON;
     }
 
     private static final Pattern APT_SIZE = Pattern.compile("Need to get ([0-9.,]+ ?[kMG]?B)");

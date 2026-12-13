@@ -38,4 +38,15 @@ public class InstalledPackageVersionTest {
         }
         org.junit.Assert.assertNull(InstalledPackageVersion.firstLine(file));
     }
+
+    @Test public void installedNamesCountsOnlyWhatIsReallyInstalled() {
+        String status = "Package: mesa\nStatus: install ok installed\nVersion: 26.3.1\n\n"
+            + "Package: xterm\nStatus: deinstall ok config-files\nVersion: 1\n\n"
+            + "Package: dbus\r\nStatus: install ok installed\r\n";
+        java.util.Set<String> names = InstalledPackageVersion.installedNames(status,
+            new String[] {"mesa-vulkan-icd-freedreno-26.3.1-0", "ALPM_DB_VERSION", "xkeyboard-config-2.44-1"});
+        org.junit.Assert.assertEquals(new java.util.HashSet<>(java.util.Arrays.asList(
+            "mesa", "dbus", "mesa-vulkan-icd-freedreno", "xkeyboard-config")), names);
+        org.junit.Assert.assertTrue(InstalledPackageVersion.installedNames(null, null).isEmpty());
+    }
 }
