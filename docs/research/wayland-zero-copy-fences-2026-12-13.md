@@ -1,7 +1,9 @@
 # Zero-copy Linux window frames with a completion fence (Turnip on KGSL)
 
-Research note, 2026-12-13, on `v2-redesign`. Read-only: nothing built, nothing installed, no
-screen touched. Primary sources only: Mesa (gitlab.freedesktop.org), the Qualcomm/Android KGSL
+Research note, 2026-12-13, on `v2-redesign`. Written before anything was built; the probes in
+section 5.1 ran headless on pong afterwards. Stage 1 is now built: the Wayland display takes the
+fence over `zwp_linux_explicit_synchronization_v1` (`wayland-host/src/android/acquire_fence.rs`,
+`in_flight.rs`), and tlstore's `mesa-wayland-egl` carries a Turnip that sends it. Primary sources only: Mesa (gitlab.freedesktop.org), the Qualcomm/Android KGSL
 driver source and uapi, wayland-protocols, AOSP headers, Khronos registry text, and the actual
 code of termux-x11, DroidDeck, phiresky/android-wayland-apps, bionic-vulkan-wrapper and Winlator.
 Labels: **[measured on pong]** = I ran it over `ssh termux` today; **[unverified]** = no primary

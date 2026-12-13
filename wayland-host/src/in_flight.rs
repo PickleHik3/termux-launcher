@@ -77,6 +77,19 @@ impl<B: PartialEq + Clone, S, D> InFlight<B, S, D> {
         }
     }
 
+    /// A commit with no new buffer keeps the newest committed one, which may still be waiting:
+    /// its state goes with that one (`f` gets its buffer). False when nothing waits, so the state
+    /// applies now.
+    pub fn fold_into_newest(&mut self, f: impl FnOnce(&B, &mut D)) -> bool {
+        match self.entries.back_mut() {
+            Some(e) => {
+                f(&e.buffer, &mut e.state);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn holds(&self, buffer: &B) -> bool {
         self.entries.iter().any(|e| e.buffer == *buffer)
     }
@@ -169,6 +182,20 @@ mod tests {
             assert_eq!(q.push(n, n, "x", t), None);
         }
         assert_eq!(q.push(100, 100, "x", t), Some(0));
+    }
+
+    #[test]
+    fn a_commit_without_a_buffer_keeps_the_waiting_frames() {
+        let mut q = InFlight::new();
+        let t = Instant::now();
+        assert!(!q.fold_into_newest(|_, d: &mut &'static str| *d = "x"));
+        q.push(1, 1, "a", t);
+        q.push(2, 2, "b", t);
+        assert!(q.fold_into_newest(|b, d| {
+            assert_eq!(*b, 2);
+            *d = "b2";
+        }));
+        assert_eq!(ready(&mut q, 2), (Some((2, "b2")), vec![1]));
     }
 
     #[test]
