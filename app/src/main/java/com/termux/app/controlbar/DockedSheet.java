@@ -8,8 +8,9 @@ import com.termux.app.look.TrmxSurface;
 /**
  * Docked's one sheet (project-docs/active/docked-one-sheet-2026-12-06.md), pure: with the Docked
  * Form the palette, the bar and the in-app keyboard read as one sheet of glass, with a hairline
- * between the parts and only the topmost part's top edge rounded and rimmed. Floating, a rail and
- * a floating keyboard keep their own cards: none of this applies to them.
+ * between the parts and only the topmost part's top edge rounded and rimmed. Floating and a
+ * floating keyboard keep their own cards. A rail stands beside the sheet, square only where it
+ * meets the keyboard's end ({@link #barSquaresKeyboardTop}).
  */
 public final class DockedSheet {
 
@@ -50,6 +51,31 @@ public final class DockedSheet {
     /** Whether the launcher's keyboard is part of the sheet: Docked and in the stack. */
     public static boolean keyboardJoins(boolean docked, boolean keyboardFloating) {
         return docked && !keyboardFloating;
+    }
+
+    /**
+     * Whether one of the keyboard's top corners is square because the Docked bar stands on it:
+     * the row across its whole top, or a rail whose outer edge meets that end of the keyboard
+     * ({@code railMeetsEnd}: a rail pushed in by a camera cutout stands off it). The bar is
+     * square there, so a round keyboard corner under it would leave a wedge of wallpaper. Needs
+     * the bar shown and the keyboard in the stack.
+     */
+    public static boolean barSquaresKeyboardTop(boolean docked, boolean rail,
+                                                boolean keyboardFloating, boolean barShown,
+                                                boolean railMeetsEnd) {
+        if (!barShown || !keyboardJoins(docked, keyboardFloating)) return false;
+        return !rail || railMeetsEnd;
+    }
+
+    /**
+     * Whether a rail's outer edge meets the keyboard's {@code left} (else right) end, in window
+     * px: within a pixel, so rounding never splits a flush rail from its keyboard. A rail stood
+     * in by a camera cutout or side navigation meets neither end.
+     */
+    public static boolean railMeetsKeyboardEnd(boolean left, int railLeft, int railWidth,
+                                               int keysLeft, int keysWidth) {
+        return left ? Math.abs(railLeft - keysLeft) <= 1
+            : Math.abs(railLeft + railWidth - keysLeft - keysWidth) <= 1;
     }
 
     /**

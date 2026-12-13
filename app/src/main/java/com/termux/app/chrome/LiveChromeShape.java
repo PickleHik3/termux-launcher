@@ -188,6 +188,19 @@ public final class LiveChromeShape {
     }
 
     /**
+     * {@code clip} with its top-left and, or, top-right corner square: a slice something else
+     * stands on there, whose own square edge meets it. The same clip when nothing changes.
+     */
+    @NonNull
+    public static Clip squareTop(@NonNull Clip clip, boolean left, boolean right) {
+        float topLeft = left ? 0f : clip.topLeft;
+        float topRight = right ? 0f : clip.topRight;
+        if (topLeft == clip.topLeft && topRight == clip.topRight) return clip;
+        return new Clip(clip.reachLeft, clip.reachTop, clip.reachRight, clip.reachBottom, topLeft,
+            topRight, clip.bottomRight, clip.bottomLeft, clip.perCorner);
+    }
+
+    /**
      * {@code clip} with its top and bottom corners rounded at least to {@code topPx} and
      * {@code bottomPx}: a screen corner it stands in (FullScreenCornerPolicy). The same clip
      * when neither asks for more.

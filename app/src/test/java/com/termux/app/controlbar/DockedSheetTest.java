@@ -12,6 +12,33 @@ import org.junit.Test;
 public class DockedSheetTest {
 
     @Test
+    public void aRailMeetsOnlyTheKeyboardEndItIsFlushWith() {
+        // A 2400 px keyboard from x 0; a 200 px rail flush right meets the right end only.
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(false, 2200, 200, 0, 2400));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 2200, 200, 0, 2400));
+        // Flush left, a pixel off by rounding: still meets.
+        assertTrue(DockedSheet.railMeetsKeyboardEnd(true, 1, 200, 0, 2400));
+        // Stood in by a camera cutout (146 px) on the left: meets neither end.
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(true, 146, 200, 0, 2400));
+        assertFalse(DockedSheet.railMeetsKeyboardEnd(false, 146, 200, 0, 2400));
+    }
+
+    /**
+     * Docked with the keyboard in the stack: the row squares both of the keyboard's top corners, a
+     * rail only an end its edge meets (a rail pushed in by a cutout squares none); nothing under
+     * Floating, a floating keyboard or a hidden bar (emulator, 2026-12-13).
+     */
+    @Test
+    public void theBarSquaresTheKeyboardsTopWhereItStandsOnIt() {
+        assertTrue("the row", DockedSheet.barSquaresKeyboardTop(true, false, false, true, false));
+        assertTrue("a rail at this end", DockedSheet.barSquaresKeyboardTop(true, true, false, true, true));
+        assertFalse("a rail off this end", DockedSheet.barSquaresKeyboardTop(true, true, false, true, false));
+        assertFalse("Floating", DockedSheet.barSquaresKeyboardTop(false, false, false, true, true));
+        assertFalse("a floating keyboard", DockedSheet.barSquaresKeyboardTop(true, false, true, true, true));
+        assertFalse("the bar hidden", DockedSheet.barSquaresKeyboardTop(true, false, false, false, true));
+    }
+
+    @Test
     public void docked_paletteOpen_hairlineBetweenPaletteAndRow() {
         assertTrue(DockedSheet.paletteSeam(true, false, true));
         assertFalse(DockedSheet.paletteSeam(true, false, false));

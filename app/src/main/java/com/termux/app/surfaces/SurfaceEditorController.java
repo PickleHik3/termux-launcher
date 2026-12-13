@@ -623,9 +623,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 prefs.lookGrid().clear(cell);
     }
     /**
-     * The cells a card's Reset clears at {@code chips}: every glass property's cells there. A
-     * property with no element column or kind row (Margin) is Global's, cleared only by
-     * Customization's Reset. Corners and Margin are edit mode's alone and never cleared here.
+     * The cells a card's Reset clears at {@code chips}: every glass property's cells there.
+     * Corners and Margin are edit mode's alone and never cleared here.
      */
     @VisibleForTesting
     @NonNull
