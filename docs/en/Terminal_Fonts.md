@@ -7,7 +7,7 @@ setting; see [Keyboard](Keyboard.md#size-and-look).
 
 ## Install a font from the app
 
-The picker is called **Terminal fonts**. Open it from **Settings → Terminal → Text & display → Terminal fonts**,
+The picker is called **Terminal fonts**. Open it from **Settings → Workspace → Terminal fonts**,
 from the [command palette](Command_Palette_And_Actions.md) (**Terminal fonts**), or by searching
 Settings for "fonts".
 
@@ -218,8 +218,8 @@ raises the text; a positive decoration position moves it down.
 
 ## Icons outside the terminal
 
-The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the status bar, the
-window chips, the extra keys and their swipe labels, the built-in keyboard and the extra-keys
+The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the Dock, its
+buttons and their swipe labels, the built-in keyboard and the Dock's
 editor. A Nerd Font icon in a session name or a key label therefore shows everywhere, not only in
 the terminal. Inside the terminal your own font settings still decide.
 
@@ -234,4 +234,4 @@ the terminal. Inside the terminal your own font settings still decide.
    time. Renaming `fonts.conf` tests the lower layers.
 
 Pinch zoom changes the size of the text in one pane, not the font; see
-[Resize panes and text](Panes_Windows_And_Sessions.md#resize-panes-and-text).
+[Size panes](Panes_Windows_And_Sessions.md#size-panes).

@@ -22,9 +22,9 @@ Touch is tuned for full-screen programs, not only for a shell prompt.
   so a two-finger scroll does not zoom by accident.
 - **A brisk two-finger flick** on a split pane swaps it with the pane across the edge you flick
   towards. See
-  [Panes, windows and sessions](Panes_Windows_And_Sessions.md#swap-panes-with-a-two-finger-flick).
+  [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
 
-Ctrl, Alt and Shift go along with a mouse click, from the extra-keys row or a hardware keyboard,
+Ctrl, Alt and Shift go along with a mouse click, from Dock buttons or a hardware keyboard,
 the way xterm sends them. A latched Ctrl covers one click, so **Ctrl+tap** lets a program open its
 own links.
 
@@ -33,12 +33,11 @@ own links.
 **Mouse mode** turns every touch into the mouse for programs that take one. A finger down is the
 left button at that cell, held as it moves and released where it lifts; two fingers turn the
 wheel, and a fast lift keeps it turning. A program that has not asked for the mouse gets nothing,
-and two fingers scroll the transcript as usual. A small mouse at the end of the status bar shows
-the mode is on; tap it to switch the mode off.
+and two fingers scroll the transcript as usual. A **Mouse mode** Dock button lights while the mode is on.
 
-Switch it with the **Mouse** key on the extra-keys row, **Mouse mode** in the
-[command palette](Command_Palette_And_Actions.md), or a `tool:mouse.toggle` key or binding. On the
-Display place the same action swaps the keyboard for a touchpad; see
+Switch it with a **Mouse mode** button in the Dock, **Mouse mode** in the
+[command palette](Command_Palette_And_Actions.md), or a `tool:mouse.toggle` key or binding. Over the
+display the same action swaps the keyboard for a touchpad; see
 [The Linux display](X11_Display.md).
 
 ## Links
@@ -62,10 +61,10 @@ is reached through **Select URL**.
 
 ## Find things on screen
 
-- **Quick select** (`Ctrl+Alt+U`) labels the URLs, paths, hashes and `file:line` references on
+- **Quick select** labels the URLs, paths, hashes and `file:line` references on
   screen with keys. Press a label to open a URL or copy anything else; hold Shift while choosing a
   URL to copy it instead.
-- **Search scrollback** (`Ctrl+Alt+S`) searches the focused pane's history without regard to case
+- **Search scrollback** searches the focused pane's history without regard to case
   and jumps to the match you pick.
 - **Select URL** lists the links in the scrollback.
 - **Select at cursor** starts a selection on the word under the shell's cursor; **Select all**
@@ -89,8 +88,8 @@ The app never edits your rc files. Open a new shell afterwards; scrollback from 
 
 - Copy a selection with **Copy**, or **Copy selected text** in the palette.
 - Paste with the paste key on the keyboard, **Paste** in the selection menu, or **Paste** in the
-  palette (`Ctrl+Alt+V` with **Multiplexer** off).
-- **Settings → Terminal → Clipboard & compatibility → Clean up clipboard text** ("Trim trailing spaces and
+  palette (`Ctrl+Shift+V`).
+- **Settings → Workspace → Clipboard → Clean up clipboard text** ("Trim trailing spaces and
   single-line paste newlines."), on by default, tidies copied text.
 - **Pictures.** When the clipboard holds a picture, pasting saves a copy and pastes the path to it,
   such as `/data/data/com.termux/files/usr/tmp/clipboard/clip-20261012-080910.png` (each edition
@@ -110,7 +109,7 @@ A program in the terminal can write the clipboard with the OSC 52 escape or kitt
 `kitten clipboard` does), and with OSC 5522 it can copy and read pictures too; a write from a pane
 needs the launcher on screen. A picture a program copies pastes into other apps like any copied
 picture. Reading it back needs
-the launcher on screen and **Settings → Terminal → Clipboard & compatibility → Let programs read the clipboard**
+the launcher on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard**
 ("Programs in the terminal can paste what you copied."), on by default. Turn it off if you would
 rather programs could not read what you copied. `launcherctl clipboard copy` writes even while the
 launcher is in the background. See [Programs inside the terminal](Programs_Inside_The_Terminal.md).

@@ -47,7 +47,7 @@ endpoint** in the [Model centre](On_Device_AI.md#functions), and finds notes by 
 **Dawn notes integration** function.
 
 The wallpaper-matching prompt theme and the Neovim colour scheme are not tlstore items: they are
-set up from **Tools that follow the terminal colours** in Appearance (or run
+set up from **Settings → Workspace → TUI app themes** (or run
 **Look and feel settings** from the command palette). See
 [Look and themes](Look_And_Themes.md).
 

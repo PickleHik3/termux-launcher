@@ -39,21 +39,21 @@ Run:
 termux-setup-storage
 ```
 
-Approve Android's prompt, then check `~/storage`. Also open **Settings → General → Permissions & services →
+Approve Android's prompt, then check `~/storage`. Also open **Settings → System → Permissions & services →
 Files and media** and resolve its status if needed. Android shared storage is separate from Termux's
 private home directory.
 
 ## The keyboard is missing or the wrong keyboard opens
 
-Open **Settings → Keyboard → On-screen keyboard** and choose **Built-in**, **Android** or **Off**.
+Open **Settings → Keyboard & input → Keyboard** and choose **Trmx's**, **Your phone's** or **None**.
 
 Also check:
 
-- **Settings → Keyboard → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
+- **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
   raises it;
-- **Settings → Terminal → Clipboard & compatibility → Keyboard resize workaround** for Android-keyboard overlap;
+- **Settings → Workspace → Clipboard → Keyboard resize workaround** for Android-keyboard overlap;
   and
 - the independently remembered portrait and landscape keyboard heights.
 
@@ -69,21 +69,14 @@ More in [Keyboard](Keyboard.md).
 
 ## Pane or window actions are unavailable
 
-Open **Appearance → Terminal → Multiplexer**. Native pane and window actions are
-disabled in single-pane compatibility behaviour.
-
-Remember that some actions have structural safeguards:
-
-- the last tiled pane cannot be floated;
-- the last shell is replaced with a fresh shell rather than leaving the app empty; and
-- close actions may ask for confirmation because they terminate shells.
-
-Search the command palette for the action. It shows disabled actions with a reason.
+Pane and window actions work on the Workspace in front. On a Home page there is no pane to act on:
+go down to a Workspace first (the Home button, or swipe up on the Dock's Workspace numbers).
 
 ## A shortcut reaches the shell instead of the launcher
 
-Shortcut meanings change when split-pane controls are off, and a custom binding can override a
-default. Open the command palette and use **Key inspector**, then inspect:
+Most launcher shortcuts start with the leader (see [Keyboard shortcuts](Keyboard_Shortcuts.md)),
+and a custom binding can override a default. Open the command palette and use **Key inspector**,
+then inspect:
 
 ```text
 ~/.termux/termux-launcher-bindings.conf
@@ -95,9 +88,9 @@ Compare it with the example under `~/.termux/launcher/examples/`. Reload after e
 termux-reload-settings
 ```
 
-## A workspace did not resume a program
+## A saved Workspace did not resume a program
 
-A workspace is a terminal layout definition, not a process checkpoint. Saving keeps the program
+A saved Workspace is a layout definition, not a process checkpoint. Saving keeps the program
 running in each pane, and loading starts it again from the beginning in the pane's saved folder. It
 does not continue from the previous instruction or application state, and scrollback is not kept.
 
@@ -105,36 +98,35 @@ If a program is no longer installed, or its folder is gone, that pane opens as a
 line saying what did not start. Review hand-edited workspace JSON before loading it, since it
 starts the programs it names.
 
-Use **Append** when you want to keep the current hierarchy. Use **Replace** only after saving anything
-important. Deleting a saved workspace removes its JSON definition but does not close running shells.
+Deleting a saved Workspace removes its file but does not close running shells.
 
 ## App search does not start
 
-Search is designed for an idle shell prompt. Confirm the current prefix under **Settings → Apps →
-App search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
+Search is designed for an idle shell prompt. Confirm the current prefix under **Settings →
+Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
 choose a different single character.
 
-For browsing without terminal input, use the A-Z row, or turn it on in the **Layout** tab of
-**Appearance** on the place you want it for.
+For browsing without terminal input, tap **Search** in the Dock, or add the **A–Z** item to the Dock
+in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing
 
-Open **Settings → Terminal → Status bar** and turn on the card you want. Then check **Settings → General →
+These readings are status items in the Dock. Open edit mode, select the Dock, and on its **Layout**
+tab add the item you want from the table's **Items** section. Then check **Settings → System →
 Permissions & services**:
 
-- weather needs either a city picked under **Settings → Terminal → Status bar → Weather → Location**, or
-  location access;
-- pinned notifications need **Notification access** and a matching rule under **Settings →
-  Notifications → Pinned notifications**;
+- weather needs either a place picked (tap the Weather widget or item when it has none) or location
+  access;
+- notifications need **Notification access**;
 - media information depends on an active Android media session; and
 - process details are more complete with a privileged backend ([Shizuku](Shizuku.md)).
 
-Weather data is provided by Open-Meteo. See [Status bar](Status_Bar.md) and
+Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-the-popover) and
 [Notifications](Notifications.md).
 
 ## The launcher uses CPU or battery while it sits idle
 
-Turn on **Settings → General → Reduce idle activity** ("Lazy mode"), then leave the launcher on
+Turn on **Settings → System → Reduce idle activity** ("Lazy mode"), then leave the launcher on
 screen and check again.
 
 By default the clock folds its seconds, which means the launcher redraws continuously for as long
@@ -148,11 +140,11 @@ working state. Check what the visible session is running before treating it as a
 
 ## Blur, wallpaper colors, or transparency look wrong
 
-Open **Settings → Appearance** and test against the real home screen.
+Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- Live wallpapers can limit or disable dock blur.
+- A video or shader wallpaper can make glass cost more; **Live blur** (Settings → System → Battery & performance) decides whether glass blurs what moves behind it.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
-- Without **Wallpaper access** (Settings → General → Permissions & services) the glass bars render flat.
+- Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
 - **Wallpaper colours**, on the Global card, changes the generated palette, while the
   opacity controls decide how much wallpaper remains visible.
 - Full-screen TUIs may need a resize after font or surface geometry changes.
@@ -161,7 +153,7 @@ See [Look and themes](Look_And_Themes.md).
 
 ## A page change looks wrong
 
-Turn on **Settings > Debugging > Motion log**, repeat the page change once, then run
+Turn on **Settings → System → Diagnostics → Motion log**, repeat the page change once, then run
 `launcherctl motion-log dump` and attach the lines to your report.
 
 ## A font change is ignored
@@ -172,8 +164,7 @@ The terminal resolves font configuration in this order:
 2. `~/.termux/fonts.d/*.conf`, including the picker-managed `10-launcher.conf`; and
 3. `~/.termux/font.ttf`, Termux:Styling, or Android monospace.
 
-A higher item can override the picker. Open **Terminal fonts** (**Settings → Terminal → Text & display → Terminal
-fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
+A higher item can override the picker. Open **Terminal fonts** (**Settings → Workspace → Terminal fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
 **Use font.ttf / Termux:Styling** removes only `10-launcher.conf`.
 
 After manual changes, run:
@@ -186,7 +177,7 @@ The terminal reports configuration errors and uses safe fallbacks instead of ref
 
 ## Shizuku features do not work
 
-Shizuku is optional. Start its service, then open **Settings → General → Permissions & services → Shizuku**
+Shizuku is optional. Start its service, then open **Settings → System → Permissions & services → Shizuku**
 and grant the requested connection. If you use `rish`, its `RISH_APPLICATION_ID` must match the
 installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
@@ -195,7 +186,7 @@ More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 
 ## On-device AI does not start or a client cannot connect
 
-Open **Settings → On-device AI** and check **Runtime status**, the **Server** group and the model a
+Open **Settings → AI features → On-device AI** and check **Runtime status**, the **Server** group and the model a
 function uses. Then run:
 
 ```sh
@@ -224,7 +215,7 @@ tai models
 - **A gated download fails with "needs a token".** Accept the model's terms on huggingface.co, then
   tap **Add token**.
 
-To report a problem, use **Settings → On-device AI → Share diagnostics log**: loads, evictions,
+To report a problem, use **Settings → AI features → On-device AI → Share diagnostics log**: loads, evictions,
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
@@ -232,8 +223,8 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**, either because you chose it or because no speech model is installed yet. Install one,
-  or choose **On-device** in **Settings → Keyboard → Voice input**.
-- **"No speech model installed".** Install one from **Settings → On-device AI → Model centre → Get
+  or choose **On-device** in **Settings → Keyboard & input → Voice input**.
+- **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
@@ -298,7 +289,7 @@ The display window hides its
   from that shell puts its socket there and no program finds it; start the server with
   `TMPDIR=$PREFIX/tmp termux-x11 :0`, or leave `TMPDIR` alone. A socket left behind by a server that
   has exited causes the same symptom; remove it from `$PREFIX/tmp/.X11-unix/`.
-- **A black display.** Turn on **Settings → Linux apps → Fixes → Compatibility drawing**
+- **A black display.** Turn on **Settings → Workspace → Fixes → Compatibility drawing**
   (the server's `-legacy-drawing`).
 - **Apps cannot open the display from a proot.** Log in with `--shared-x11`, and check
   `echo $DISPLAY` inside.
@@ -312,7 +303,7 @@ The display window hides its
   drawer under a virgl profile get `--disable-gpu` on their own.
 - **Nothing is accelerated.** `glmark2-es2` names the renderer in its first lines; `llvmpipe`
   means a profile variable is missing or the profile does not fit this GPU. Open
-  **Settings → Linux apps → Set up Linux apps → Graphics acceleration** and tap
+  **Settings → Workspace → Set up Linux apps → Graphics acceleration** and tap
   **Run benchmark**: it tries every graphics profile that fits the phone in the terminal and keeps
   the best, and the page then shows each profile's result and lets you pick one (Automatic follows
   the launcher's ranking). `launcherctl x11 gpu` says which profile fits, which one you picked
@@ -328,10 +319,9 @@ More in [The Linux display](X11_Display.md).
 
 ## Linux apps from a distro do not show or do not open
 
-- **No Linux apps in the drawer at all.** Either nothing is installed yet (use **Settings
-  → Linux apps → Set up Linux apps**), or **Show Linux apps in drawer** (Settings → Apps) is off. Check too that the
+- **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
-- **One app is missing.** Look in **Per-app settings** first. Otherwise the app has no menu entry
+- **One app is missing.** Look in **Settings → Workspace → Each app** first. Otherwise the app has no menu entry
   of its own: command-line programs usually have none. Write the entry yourself; see
   [Writing an entry yourself](Linux_Apps_From_A_Distro.md#writing-an-entry-yourself).
 - **An app opens and closes again, or nothing happens.** Most often a fresh distro missing fonts;
@@ -366,7 +356,7 @@ dismiss it. Lift the limit one of these ways, then start your shells and apps ag
 - **Any version, with [Shizuku](Shizuku.md):** set Shizuku up for the launcher, then tap **Fix** on
   the notice. The launcher runs the same commands and checks the limit afterwards.
 
-**Settings → General → Diagnostics → Process limit** shows whether the limit is on. With Shizuku
+**Settings → System → Diagnostics → Process limit** shows whether the limit is on. With Shizuku
 connected and the limit off, tap it to restore Android's default, which undoes all three commands:
 
 ```sh
@@ -377,13 +367,13 @@ adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 
 ## Collect useful diagnostics
 
-Open **Settings → General → Diagnostics**:
+Open **Settings → System → Diagnostics**:
 
 1. reproduce the issue;
 2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report;
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 
-For On-device AI problems, **Settings → On-device AI → Share diagnostics log** adds the runtime's
+For On-device AI problems, **Settings → AI features → On-device AI → Share diagnostics log** adds the runtime's
 own log. Include the Termux Launcher version, edition, Android version, device architecture, and
-exact steps. The version is under **Settings → General → About & help → Version and build**.
+exact steps. The version is under **Settings → System → About & help → Version and build**.

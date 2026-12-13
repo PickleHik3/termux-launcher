@@ -6,7 +6,7 @@ from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 
 ## Quick start
 
-1. Open **Settings → On-device AI → Model centre → Get models → Voice output** and install
+1. Open **Settings → AI features → On-device AI → Model centre → Get models → Voice output** and install
    **KittenTTS Nano 0.8** (about 90 MB). The **Read aloud** row on the **Functions** segment
    offers it too.
 2. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
@@ -25,7 +25,7 @@ first asks it to speak, and never waits behind a chat generation.
 It has four voices: **Bruno**, **Hugo** and **Jasper** (male; Jasper is the default) and **Rosie**
 (female). Choose the voice and speed in any of these places; they share one setting:
 
-- **Settings → Keyboard → Voice input → Speech model**, under **Voice output**. **Voice settings**
+- **Settings → Keyboard & input → Voice input → Speech model**, under **Voice output**. **Voice settings**
   in the installed voice model's menu in the Model centre opens the same place.
 - **Model centre → Functions → Read aloud**, under **Voice** and **Speed**.
 - The voice button on the Read aloud card, while it reads.

@@ -1,4 +1,4 @@
-# Termux Launcher
+# Trmx Launcher
 
 - [Home](index.md)
 
@@ -10,23 +10,24 @@
 ## Everyday
 
 - [Home screen and apps](Home_Screen_And_Apps.md)
+- [The Dock](Dock.md)
+- [Edit mode](Edit_Mode.md)
 - [Widgets](Widgets.md)
-- [Status bar](Status_Bar.md)
 - [Notifications](Notifications.md)
 - [Layout and full screen](Layout_And_Full_Screen.md)
 - [Look and themes](Look_And_Themes.md)
+- [Wallpaper](Wallpaper.md)
 - [Photo shader wallpapers](Photo_Shader_Wallpapers.md)
 
 ## Typing
 
 - [Keyboard](Keyboard.md)
-- [Extra keys](Extra_Keys.md)
 - [Keyboard shortcuts](Keyboard_Shortcuts.md)
 - [Custom keybindings](Custom_Keybindings.md)
 
 ## Terminal
 
-- [Panes, windows and sessions](Panes_Windows_And_Sessions.md)
+- [Workspaces, windows and panes](Panes_Windows_And_Sessions.md)
 - [Command palette and actions](Command_Palette_And_Actions.md)
 - [Touch, links and clipboard](Touch_Links_And_Clipboard.md)
 - [Terminal fonts](Terminal_Fonts.md)

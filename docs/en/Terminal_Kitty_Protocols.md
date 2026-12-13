@@ -136,7 +136,7 @@ When the cursor jumps, inside a pane or from one pane to another, a short animat
 it. Ordinary one-cell typing is not animated, and there is no trail while you are scrolled back.
 Over a text-sizing block the trail covers the whole enlarged cursor.
 
-Pick its look in **Appearance → Terminal → Cursor trail**:
+Pick its look with **Cursor trail** on edit mode's Workspace card, **Terminal** tab:
 
 - **Default**: kitty's own trail, a solid shape that shears toward the cursor and is gone once it
   lands.
@@ -171,9 +171,9 @@ after; Pixie dust follows kitty's particles.
 
 ## Terminal effect
 
-**Screen effect** on the Terminal card gives the whole home screen a **CRT**,
+**Screen effect** on edit mode's Workspace card (**Terminal** tab) gives the whole home screen a **CRT**,
 **CRT (green)**, **CRT (amber)** or **TFT grid** look; **None** is the default. It needs Android 13 or newer. The effect
-covers every terminal pane and the status bar, dock, bars and keyboard around them, with the
+covers every terminal pane and the Dock, bars and keyboard around them, with the
 scanlines fixed to the screen. Only the panes curve like a tube; the bars stay flat so every key is
 where you touch it.
 
@@ -290,9 +290,9 @@ the scrollback.
 - **OSC 99** posts a notification in the phone's shade: named, replaceable, with an urgency. Its
   buttons become Android notification actions, and pressing one reports back to the program by
   number. Tapping the notification returns to the pane.
-- **OSC 9;4;state;pct** sets the progress ring on the window chip.
+- **OSC 9;4;state;pct** sets the progress ring on the window's title.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
-  launcher on screen; a read also needs **Settings → Terminal → Clipboard & compatibility → Let programs read the
+  launcher on screen; a read also needs **Settings → Workspace → Clipboard → Let programs read the
   clipboard**.
 
 Each escape shares one implementation with `launcherctl`, for a process that has no terminal to
@@ -307,7 +307,7 @@ writes even while the launcher is off screen. See [LauncherCtl](LauncherCtl.md) 
 `kitten clipboard` works. The terminal implements kitty's
 [clipboard protocol](https://sw.kovidgoyal.net/kitty/clipboard/) for text and pictures, on the same
 Android clipboard `OSC 52` uses and under the same rules: a write needs the launcher on screen, and
-a read needs it on screen and *Settings → Terminal → Clipboard & compatibility → Let programs read the clipboard* on. A refused
+a read needs it on screen and *Settings → Workspace → Clipboard → Let programs read the clipboard* on. A refused
 read is answered `status=EPERM`. `CSI ? 5522 $ p` answers `CSI ? 5522 ; 2 $ y` (supported, paste
 events off) or `; 1 $ y` (on), so a program can tell the protocol is there before it uses it.
 

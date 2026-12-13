@@ -4,7 +4,7 @@ Voice input turns speech into text on the phone. What you say collects in a smal
 right until you move it; nothing is typed while you speak. When you stop, you decide what happens to
 the text: type it once at the cursor, copy it, or throw it away.
 
-There are two engines, chosen in **Settings → Keyboard → Voice input → Speech engine**.
+There are two engines, chosen in **Settings → Keyboard & input → Voice input → Speech engine**.
 **On-device** runs a speech model you download (Whisper or Parakeet) in the launcher's own AI
 runtime, and the audio never leaves the phone. **Android system** hands the microphone to the
 phone's own recognizer, which types its result straight away. Until you choose, the launcher uses
@@ -12,7 +12,7 @@ phone's own recognizer, which types its result straight away. Until you choose, 
 
 ## Quick start
 
-1. Open **Settings → On-device AI → Model centre → Get models → Speech** (or the **Voice typing**
+1. Open **Settings → AI features → On-device AI → Model centre → Get models → Speech** (or the **Voice typing**
    row on the **Functions** segment) and install a speech model. See [Speech models](#speech-models).
 2. Swipe up on the built-in keyboard's Enter key and speak. Allow the microphone the first time.
 3. Tap **Pause** on the card, or just stop talking; after **Stop after silence** (5 s by default)
@@ -27,7 +27,7 @@ phone's own recognizer, which types its result straight away. Until you choose, 
   keyboard stops it.
 - **The Dictate key**, `tool:voice.dictate` (**Dictate**), starts or stops a dictation on Home,
   Terminal and Display, with the keyboard up, down, or not the launcher's at all. It is not on the
-  row out of the box; add it from **Settings → Keyboard → Extra keys**.
+  row out of the box; add a **Dictate** button to the Dock in edit mode.
 - **The Android recognizer.** With **Speech engine** set to **Android system**, both keys open the
   phone's recognizer and its result is typed directly, without the card. The on-device engine also
   falls back to it, with a one-line notice, when it cannot start: no speech model, the microphone
@@ -37,7 +37,7 @@ Leaving the app stops listening. The text heard so far stays in the card.
 
 ## The dictation card
 
-The card sits under the status bar, in the same corner on Home, Terminal and Display. It is whole
+The card sits at the top of the screen, in the same place on Home and Workspaces. It is whole
 from the start, in three parts.
 
 **The strip** on top holds:
@@ -104,7 +104,7 @@ six" becomes "at six"). It keeps your points and adds nothing you did not say. C
 words show in the accent colour and removed words struck through; **Insert** and **Copy** use the
 plain cleaned text.
 
-The settings are in the **Dictation cleanup** group of **Settings → Keyboard → Voice input**:
+The settings are in the **Dictation cleanup** group of **Settings → Keyboard & input → Voice input**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   quietest moment and carries on as the next.
 - Whisper opens an install sheet for the size, the language and the window; Parakeet installs as it
   is. The first speech model to finish becomes the one in use. With several installed, choose with
-  **Use for…** in the Model centre, or **Settings → Keyboard → Voice input → Speech model**, which
+  **Use for…** in the Model centre, or **Settings → Keyboard & input → Voice input → Speech model**, which
   also offers **Change window** and **Unload after idle** (2 minutes by default).
 - **Voice language** (Speech group) applies to the multilingual Whisper models only.
   **Auto-detect** listens to your first phrase and keeps that language for the rest of the
@@ -179,7 +179,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
 
 ## Listening settings
 
-In the **Listening** group of **Settings → Keyboard → Voice input**:
+In the **Listening** group of **Settings → Keyboard & input → Voice input**:
 
 | Setting | Choices | Default |
 | --- | --- | --- |
