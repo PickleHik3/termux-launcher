@@ -236,11 +236,10 @@ project.
 ## Data sources
 
 - **[Open-Meteo](https://open-meteo.com/)** — forecast and place-search data licensed
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Every place the launcher shows weather
-  in detail credits it beside the data: the status bar's weather card and the Dock's weather card
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The launcher credits it beside the data: the status bar's weather card and the Dock's weather card
   ("Weather data by Open-Meteo.com", which opens open-meteo.com), and the Weather widget
-  ("Open-Meteo" at the end of its place line, where the place leaves room). The bare temperature in
-  the status bar and the Dock opens one of those cards. No account, API key or personal identifier
+  ("Open-Meteo" at the end of its place line, where the place leaves room). The temperature in the
+  status bar, and the Dock's weather item in any of its forms, open one of those cards. No account, API key or personal identifier
   is sent: a forecast request carries the device's last known coordinates to four decimal places,
   or the coordinates of a place picked in Settings, and nothing else. Open-Meteo's own server
   software is AGPLv3; Termux Launcher calls the public API and distributes none of it.
