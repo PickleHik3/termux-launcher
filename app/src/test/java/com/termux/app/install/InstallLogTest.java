@@ -91,11 +91,23 @@ public class InstallLogTest {
     }
 
     @Test public void aSecondBatchStartsItsCountAgainButTheRunKeepsItsTotal() {
-        InstallLog.Reader reader = read(APT_RUN + "0 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.\n");
-        assertEquals(1, reader.total());
+        InstallLog.Reader reader = read(APT_RUN + "0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n");
+        assertEquals(3, reader.total());
         assertEquals(0, reader.done());
         assertEquals(0, reader.percent());
         assertEquals(2, reader.doneAll());
+    }
+
+    @Test public void aOnePackageBatchShowsNoCountBeforeTheRealOne() {
+        InstallLog.Reader reader = read("1 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking xfce4-panel (4.20.4) over (4.20.4) ...\n"
+            + "Setting up xfce4-panel (4.20.4) ...\n");
+        assertEquals(0, reader.total());
+        assertEquals(-1, reader.percent());
+        assertEquals(1, reader.doneAll());
+        reader.feed("0 upgraded, 18 newly installed, 0 to remove and 0 not upgraded.\n");
+        assertEquals(18, reader.total());
+        assertEquals(0, reader.percent());
     }
 
     @Test public void aLineRedrawnInPlaceShowsWhatWasWrittenLast() {

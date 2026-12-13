@@ -70,6 +70,33 @@ final class InstallNotice implements InstallRun.Listener {
         }
     }
 
+    /**
+     * Whether the install notification can show: the app's notifications are on and its install
+     * channel is not turned off (a channel not made yet counts as on).
+     */
+    static boolean canShow(@NonNull Context context) {
+        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        android.app.NotificationChannel channel = manager == null ? null : manager.getNotificationChannel(CHANNEL_ID);
+        return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /**
+     * The system page that turns the install notification on: the app's notifications while
+     * they are off, otherwise the install channel's own page.
+     */
+    @NonNull
+    static android.content.Intent settingsIntent(@NonNull Context context) {
+        boolean appOn = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled();
+        android.content.Intent intent = new android.content.Intent(appOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+            : android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+        if (appOn) intent.putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, CHANNEL_ID);
+        return intent;
+    }
+
     private void post(@NonNull String title, String text, int percent, boolean ongoing) {
         NotificationManager manager = NotificationUtils.getNotificationManager(app);
         if (manager == null) return;

@@ -1163,12 +1163,27 @@ public final class X11LinuxAppRunner {
     private static final java.util.concurrent.atomic.AtomicBoolean XWAYLAND_NOTICED =
         new java.util.concurrent.atomic.AtomicBoolean();
 
-    /** One notice per launcher process when an app or desktop opens under Wayland Display with no Xwayland. */
+    /**
+     * One notice per launcher process when an app or desktop opens under Wayland Display with no
+     * Xwayland: its tap runs Install what's missing, which brings it.
+     */
     private void noticeXwaylandOnce() {
         if (!XWAYLAND_NOTICED.compareAndSet(false, true)) return;
-        com.termux.app.notice.AppNotice.show(context, com.termux.app.notice.AppNoticeItem.Kind.INFO,
-            context.getString(com.termux.R.string.linux_xwayland_missing_title),
-            context.getString(com.termux.R.string.linux_xwayland_missing_sub), true);
+        offerMissing(com.termux.R.string.linux_xwayland_missing_title,
+            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_missing_nothing);
+    }
+
+    /**
+     * A notice whose tap runs Install what's missing on the install screen; when the look finds
+     * nothing to install, {@code nothing} says why instead.
+     */
+    private void offerMissing(int title, int sub, int nothing) {
+        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(sub),
+            null, true,
+            () -> com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(context,
+                () -> com.termux.app.notice.AppNotice.show(context, nothing)),
+            // Long enough to read the offer and reach for it.
+            com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms);
     }
 
     private static final java.util.concurrent.atomic.AtomicBoolean PIECES_NOTICED =
@@ -1214,7 +1229,10 @@ public final class X11LinuxAppRunner {
             && WaylandDesktopServer.KIND_XFCE.equals(scaleKind(app));
     }
 
-    /** One notice per launcher process per state when the graphics add-on is missing or out of date. */
+    /**
+     * One notice per launcher process per state when the graphics add-on is missing or out of
+     * date: its tap runs Install what's missing, which installs or updates it.
+     */
     private void noticeMesaOnce(@NonNull com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
         int title;
         int sub;
@@ -1228,9 +1246,8 @@ public final class X11LinuxAppRunner {
             return;
         }
         if (!MESA_NOTICED.add(mesa.state)) return;
-        handler.post(() -> com.termux.app.notice.AppNotice.show(context,
-            com.termux.app.notice.AppNoticeItem.Kind.INFO, context.getString(title),
-            context.getString(sub), true));
+        // Tapped while the store has no add-on for this Mesa yet: say so, not nothing at all.
+        handler.post(() -> offerMissing(title, sub, com.termux.R.string.settings_gui_apps_addon_unavailable));
     }
 
     /**

@@ -135,7 +135,9 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
     private LinearLayout mSummary;
     private TextView mNext;
     private TextView mEmpty;
+    private View mNotifyRow;
     private MaterialButton mPrimary;
+    private MaterialButton mClose;
     private MaterialButton mSecondary;
 
     private long mShownAdded = -1;
@@ -260,24 +262,66 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         nextLp.topMargin = dp(context, 8);
         root.addView(mNext, nextLp);
 
-        // The buttons, in reach of the thumb.
+        // Notifications off: the run goes on when the user leaves, but nothing would show it.
+        LinearLayout notifyRow = new LinearLayout(context);
+        notifyRow.setOrientation(LinearLayout.HORIZONTAL);
+        notifyRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView notifyText = new TextView(context);
+        notifyText.setText(R.string.install_notifications_off);
+        notifyText.setTextAppearance(M3.textAppearanceRes(context, com.google.android.material.R.attr.textAppearanceBodyMedium));
+        notifyText.setTextColor(M3.onSurfaceVariant(context));
+        notifyText.setMaxLines(2);
+        notifyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        notifyRow.addView(notifyText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        MaterialButton turnOn = new MaterialButton(context, null, android.R.attr.borderlessButtonStyle);
+        turnOn.setText(R.string.install_notifications_turn_on);
+        turnOn.setTextColor(M3.primary(context));
+        turnOn.setSingleLine(true);
+        turnOn.setMinWidth(0);
+        turnOn.setMinimumWidth(0);
+        turnOn.setOnClickListener(v -> openNotificationSettings());
+        LinearLayout.LayoutParams turnOnLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        turnOnLp.setMarginStart(dp(context, 8));
+        notifyRow.addView(turnOn, turnOnLp);
+        mNotifyRow = notifyRow;
+        LinearLayout.LayoutParams notifyLp = matchWrap();
+        notifyLp.topMargin = dp(context, 4);
+        root.addView(notifyRow, notifyLp);
+
+        // The buttons, in reach of the thumb: the action, Close beside Try again, and the log's copy.
         LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         mPrimary = new MaterialButton(context);
+        mClose = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        mClose.setText(R.string.install_close);
+        mClose.setOnClickListener(v -> {
+            mRun.dismiss();
+            leave();
+        });
         mSecondary = new MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        mSecondary.setText(R.string.install_copy_log);
+        mSecondary.setIconResource(R.drawable.ic_ms_content_copy);
+        mSecondary.setIconTint(ColorStateList.valueOf(M3.onSurfaceVariant(context)));
+        mSecondary.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        mSecondary.setIconPadding(0);
+        mSecondary.setPadding(0, 0, 0, 0);
+        mSecondary.setContentDescription(getString(R.string.install_copy_log));
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(mSecondary, getString(R.string.install_copy_log));
         mSecondary.setOnClickListener(v -> copyLog());
         mPrimary.setOnClickListener(v -> primary());
-        for (MaterialButton b : new MaterialButton[] {mPrimary, mSecondary}) {
+        for (MaterialButton b : new MaterialButton[] {mPrimary, mClose, mSecondary}) {
             b.setSingleLine(true);
             b.setEllipsize(android.text.TextUtils.TruncateAt.END);
             b.setMinWidth(0);
             b.setMinimumWidth(0);
         }
         LinearLayout.LayoutParams primaryLp = new LinearLayout.LayoutParams(0, dp(context, 56), 1f);
-        LinearLayout.LayoutParams secondaryLp = new LinearLayout.LayoutParams(0, dp(context, 56), 1f);
+        LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(0, dp(context, 56), 1f);
+        closeLp.setMarginStart(dp(context, 12));
+        LinearLayout.LayoutParams secondaryLp = new LinearLayout.LayoutParams(dp(context, 56), dp(context, 56));
         secondaryLp.setMarginStart(dp(context, 12));
         buttons.addView(mPrimary, primaryLp);
+        buttons.addView(mClose, closeLp);
         buttons.addView(mSecondary, secondaryLp);
         LinearLayout.LayoutParams buttonsLp = matchWrap();
         buttonsLp.topMargin = dp(context, 12);
@@ -336,6 +380,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
             : getString(R.string.install_next, InstallScreen.title(context, now.queued.get(0)));
         setVisible(mNext, next != null);
         setText(mNext, next);
+        setVisible(mNotifyRow, now.state == InstallRun.State.RUNNING
+            && !InstallScreen.notificationShows(context));
         mShownState = now.state;
     }
 
@@ -471,6 +517,18 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         boolean enabled = !now.stopping;
         if (mPrimary.isEnabled() != enabled) mPrimary.setEnabled(enabled);
         setVisible(mSecondary, now.state != InstallRun.State.IDLE);
+        // Try again already holds the primary place; Close is the way out beside it.
+        setVisible(mClose, now.state.ended() && now.state != InstallRun.State.DONE && mRun.canRetry());
+    }
+
+    private void openNotificationSettings() {
+        Context context = requireContext();
+        try {
+            startActivity(InstallScreen.notificationSettings(context));
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package", context.getPackageName(), null)));
+        }
     }
 
     private void primary() {

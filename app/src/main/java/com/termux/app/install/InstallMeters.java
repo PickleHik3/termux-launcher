@@ -93,6 +93,11 @@ public final class InstallMeters {
 
         public int count() { return count; }
 
+        public void clear() {
+            count = 0;
+            next = 0;
+        }
+
         /** The samples, oldest first, into {@code out} (at least {@link #HISTORY} long); returns how many. */
         public int copyTo(float[] out) {
             int start = (next - count + HISTORY) % HISTORY;
