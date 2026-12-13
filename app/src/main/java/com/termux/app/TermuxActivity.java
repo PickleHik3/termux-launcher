@@ -40400,8 +40400,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The stored frame a pane's glass at {@code blurDp} samples now; null until the cache bakes it. */
     @Nullable
     private Bitmap paneGlassFrame(int blurDp) {
-        // At no Blur too: the sharp frame is what a tile's glass bends (a Look such as Prism).
-        if (mChrome == null || blurDp < 0) return null;
+        // At no Blur only where the program bends it (a Look such as Prism): the sharp frame is
+        // what a tile's glass bends. With nothing to bend it the glass is bare and needs none.
+        if (mChrome == null || blurDp < 0 || (blurDp == 0 && mFancierGlassLook == null)) return null;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         if (wallpaperFrame == null || !wallpaperSampleable()) return null;
         Bitmap frame = mChrome.blurCache().obtain(blurDp, wallpaperFrame);
