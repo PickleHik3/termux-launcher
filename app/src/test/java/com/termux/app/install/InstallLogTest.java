@@ -152,4 +152,12 @@ public class InstallLogTest {
         assertTrue(reader.lines().get(reader.lineCount() - 1).text.endsWith(
             String.valueOf(InstallLog.Reader.KEEP_LINES + 9)));
     }
+
+    @Test public void theScreenShowsADownloadAsItsPackageAndAStepWithoutItsDots() {
+        List<InstallLog.Line> lines = read(APT_RUN).lines();
+        assertEquals("mesa 26.3.1 · 20.1 MB", lines.get(6).text);
+        assertEquals("Unpacking mesa (26.3.1)", lines.get(11).text);
+        assertEquals("Setting up mesa-vulkan-icd-freedreno (26.3.1)", lines.get(14).text);
+        assertEquals("Fetched 31.4 MB in 9s (3480 kB/s)", lines.get(8).text);
+    }
 }

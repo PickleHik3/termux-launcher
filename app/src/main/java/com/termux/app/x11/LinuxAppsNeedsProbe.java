@@ -1,4 +1,4 @@
-package com.termux.app.install;
+package com.termux.app.x11;
 
 import android.content.Context;
 
@@ -12,7 +12,6 @@ import com.termux.app.store.InstalledPackageVersion;
 import com.termux.app.store.TlstoreInstaller;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.X11GpuProbe;
 
 import java.io.File;
 import java.io.IOException;

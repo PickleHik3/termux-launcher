@@ -3,6 +3,7 @@ package com.termux.app.x11;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.install.InstallScript;
 import com.termux.app.AppEdition;
 
 import java.util.Arrays;
@@ -51,16 +52,14 @@ public final class KeyboardDataInstall {
      * True on a pacman prefix. The same test {@code assets/x11/x11-gpu-setup.sh} makes, so the two
      * never disagree about which package manager a phone has.
      */
-    public static final String PACMAN_PREFIX_TEST = "command -v pacman >/dev/null 2>&1"
-        + " && [ -f \"$PREFIX/etc/pacman.conf\" ] && ! command -v dpkg >/dev/null 2>&1";
+    public static final String PACMAN_PREFIX_TEST = InstallScript.PACMAN_PREFIX_TEST;
 
     /**
      * {@code pkg upgrade} is {@code apt full-upgrade "$@"}, so these reach apt and on to dpkg: a
      * config file the user changed is kept, one they never touched takes the package's new
      * version, and neither stops the upgrade to ask.
      */
-    public static final String KEEP_CONFIG_FILES =
-        "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold";
+    public static final String KEEP_CONFIG_FILES = InstallScript.KEEP_CONFIG_FILES;
 
     /** What runs when the install failed: the user's own shell, so the window stays to read. */
     static final String ON_FAILURE = "exec \"${SHELL:-sh}\" -l";

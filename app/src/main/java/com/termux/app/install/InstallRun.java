@@ -12,6 +12,7 @@ import android.os.StatFs;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
 import com.termux.shared.logger.Logger;
@@ -93,6 +94,8 @@ public final class InstallRun {
         @NonNull public final State state;
         @Nullable public final InstallJob job;
         @NonNull public final List<InstallLog.Line> lines;
+        /** Lines read since the run started, dropped ones included. */
+        public final long added;
         @NonNull public final InstallLog.Step step;
         @Nullable public final String subject;
         public final int done;
@@ -108,6 +111,7 @@ public final class InstallRun {
             this.state = state;
             this.job = job;
             this.lines = reader.lines();
+            this.added = reader.added();
             this.step = reader.step();
             this.subject = reader.subject();
             this.done = reader.done();
@@ -135,6 +139,8 @@ public final class InstallRun {
     /** The running job's kind and label, stored while it runs: found on a start means it was cut off. */
     static final String KEY_RUNNING_KIND = "launcher_install_running_kind";
     static final String KEY_RUNNING_LABEL = "launcher_install_running_label";
+    /** Its command, so "Try again" works after a restart; never stored for a job with a password. */
+    static final String KEY_RUNNING_COMMAND = "launcher_install_running_command";
 
     @SuppressLint("StaticFieldLeak") // the application context only
     @Nullable private static InstallRun instance;
@@ -156,6 +162,7 @@ public final class InstallRun {
     private long startedAtMs;
     @Nullable private Summary summary;
     private boolean notifyPending;
+    private int screens;
     /** The run's process group, once its script recorded it; 0 before. */
     private volatile int group;
     private volatile boolean stopRequested;
@@ -165,13 +172,15 @@ public final class InstallRun {
 
     private InstallRun(@NonNull Context app) {
         this.app = app;
+        listeners.add(new InstallNotice(app, this));
         SharedPreferences store = store(app);
         InstallJob.Kind cut = store == null ? null : InstallJob.Kind.of(store.getString(KEY_RUNNING_KIND, null));
         if (cut != null) {
             String label = store.getString(KEY_RUNNING_LABEL, "");
-            job = InstallJob.of(cut, "").named(label == null ? "" : label, "");
+            String command = store.getString(KEY_RUNNING_COMMAND, "");
+            job = InstallJob.of(cut, command == null ? "" : command).named(label == null ? "" : label, "");
             state = State.INTERRUPTED;
-            store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).apply();
+            store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND).apply();
             worker.execute(() -> {
                 InstallLog.Reader read = new InstallLog.Reader(null);
                 String text = readTail(new File(LOG_PATH), 512 * 1024);
@@ -254,6 +263,32 @@ public final class InstallRun {
         changed();
     }
 
+    /** Whether {@link #retry} can run the last job again: it ended badly and its command is known. */
+    @MainThread
+    public boolean canRetry() {
+        return (state == State.FAILED || state == State.STOPPED || state == State.INTERRUPTED)
+            && job != null && !job.command.isEmpty();
+    }
+
+    /** Runs the last job again (its first step finishes what the last one left half-done). */
+    @MainThread
+    public void retry() {
+        if (canRetry() && job != null) launch(job);
+    }
+
+    /** The install screen is showing (counted: a screen behind another may still be up). */
+    @MainThread
+    public void screenShown(boolean shown) {
+        screens = Math.max(0, screens + (shown ? 1 : -1));
+        changed();
+    }
+
+    /** Whether an install screen shows now: the notification stays out of its way. */
+    @MainThread
+    public boolean isScreenShown() {
+        return screens > 0;
+    }
+
     /** Puts a finished run away: the screen empties and its log goes. */
     @MainThread
     public void dismiss() {
@@ -298,11 +333,35 @@ public final class InstallRun {
     @WorkerThread
     @NonNull
     public String rawLog() {
-        String text = readTail(new File(LOG_PATH), 4 * 1024 * 1024);
+        String text = readTail(new File(LOG_PATH), 512 * 1024);
         InstallJob j = job;
         String secret = j == null ? null : j.secret;
         if (text == null) return "";
         return secret == null || secret.isEmpty() ? text : text.replace(secret, InstallLog.REDACTED);
+    }
+
+    /** Puts the run in {@code shown} with {@code log} read, for pictures of the screen. */
+    @VisibleForTesting
+    @MainThread
+    void showForTest(@NonNull State shown, @Nullable InstallJob shownJob, @NonNull String log,
+                     @Nullable Summary shownSummary, @NonNull List<InstallJob> waiting) {
+        state = shown;
+        job = shownJob;
+        summary = shownSummary;
+        queue.clear();
+        queue.addAll(waiting);
+        InstallLog.Reader read = new InstallLog.Reader(shownJob == null ? null : shownJob.secret);
+        read.feed(log);
+        if (shown.ended()) read.finish();
+        synchronized (lock) {
+            reader = read;
+        }
+        changed();
+    }
+
+    @VisibleForTesting
+    static void forgetForTest() {
+        instance = null;
     }
 
     @MainThread
@@ -318,8 +377,11 @@ public final class InstallRun {
         }
         SharedPreferences store = store(app);
         if (store != null) {
-            store.edit().putString(KEY_RUNNING_KIND, next.kind.name())
-                .putString(KEY_RUNNING_LABEL, next.label).apply();
+            SharedPreferences.Editor edit = store.edit().putString(KEY_RUNNING_KIND, next.kind.name())
+                .putString(KEY_RUNNING_LABEL, next.label);
+            if (next.secret == null) edit.putString(KEY_RUNNING_COMMAND, next.command);
+            else edit.remove(KEY_RUNNING_COMMAND);
+            edit.apply();
         }
         Logger.logInfo(LOG_TAG, "Starting " + next);
         changed();
@@ -412,7 +474,9 @@ public final class InstallRun {
         summary = done;
         group = 0;
         SharedPreferences store = store(app);
-        if (store != null) store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).apply();
+        if (store != null) {
+            store.edit().remove(KEY_RUNNING_KIND).remove(KEY_RUNNING_LABEL).remove(KEY_RUNNING_COMMAND).apply();
+        }
         Logger.logInfo(LOG_TAG, running + " ended " + state + " (exit " + exit + ")");
         if (running.effect != null) {
             try {

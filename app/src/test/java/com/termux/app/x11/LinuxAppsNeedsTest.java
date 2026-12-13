@@ -1,4 +1,4 @@
-package com.termux.app.install;
+package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

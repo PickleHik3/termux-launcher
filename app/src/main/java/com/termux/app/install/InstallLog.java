@@ -48,7 +48,9 @@ public final class InstallLog {
      * package lists ({@code Get:N URL suite InRelease [size]}) have fewer fields and do not match.
      */
     private static final Pattern APT_GET =
-        Pattern.compile("^Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(\\S+)\\s+\\S+\\s+\\S+\\s+\\[");
+        Pattern.compile("^Get:\\d+\\s+\\S+\\s+\\S+\\s+\\S+\\s+(\\S+)\\s+\\S+\\s+(\\S+)\\s+\\[([^\\]]*)\\]");
+    /** apt's trailing " ..." on a step line. */
+    private static final Pattern TRAILING_DOTS = Pattern.compile("^((?:Unpacking|Setting up|Removing|Preparing to unpack) .*?)\\s*\\.\\.\\.$");
     private static final Pattern APT_UNPACK = Pattern.compile("^Unpacking (\\S+)");
     private static final Pattern APT_SETUP = Pattern.compile("^Setting up (\\S+)");
     private static final Pattern APT_REMOVE = Pattern.compile("^Removing (\\S+)");
@@ -103,6 +105,8 @@ public final class InstallLog {
         /** Packages finished across every batch of the run. */
         private int doneAll;
         private boolean pacmanBatch;
+        /** Lines read so far, the dropped ones included: the screen appends only what is new. */
+        private long added;
 
         public Reader(@Nullable String secret) {
             this.secret = secret == null || secret.isEmpty() ? null : secret;
@@ -138,11 +142,27 @@ public final class InstallLog {
             if (text.trim().isEmpty()) return;
             Sign sign = signOf(text);
             track(text.trim());
-            lines.add(new Line(sign, text));
+            lines.add(new Line(sign, readable(text)));
+            added++;
             if (lines.size() > KEEP_LINES) lines.subList(0, lines.size() - KEEP_LINES).clear();
         }
 
         private void track(@NonNull String t) {
+            trackStep(t);
+        }
+
+        /** The line as the screen shows it: a download as its package, version and size; no trailing dots. */
+        @NonNull
+        static String readable(@NonNull String text) {
+            String t = text.trim();
+            Matcher get = APT_GET.matcher(t);
+            if (get.find()) return get.group(1) + " " + get.group(2) + " · " + get.group(3);
+            Matcher dots = TRAILING_DOTS.matcher(t);
+            if (dots.find()) return dots.group(1);
+            return text;
+        }
+
+        private void trackStep(@NonNull String t) {
             Matcher m = APT_SUMMARY.matcher(t);
             if (m.find()) {
                 total = Integer.parseInt(m.group(1)) + Integer.parseInt(m.group(2));
@@ -212,6 +232,8 @@ public final class InstallLog {
 
         @NonNull public List<Line> lines() { return new ArrayList<>(lines); }
         public int lineCount() { return lines.size(); }
+        /** Lines read since the start, the ones dropped off the top included. */
+        public long added() { return added; }
         @NonNull public Step step() { return step; }
         /** The package the step is about, or null. */
         @Nullable public String subject() { return subject; }

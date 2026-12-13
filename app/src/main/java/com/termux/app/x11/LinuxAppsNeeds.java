@@ -1,4 +1,4 @@
-package com.termux.app.install;
+package com.termux.app.x11;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -7,8 +7,6 @@ import com.termux.app.AppEdition;
 import com.termux.app.sound.SoundOverlay;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.MesaWaylandOverlay;
-import com.termux.app.x11.GuiAppsSetup;
-import com.termux.app.x11.X11GpuProbe;
 
 import java.util.ArrayList;
 import java.util.Collection;

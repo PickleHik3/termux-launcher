@@ -2,7 +2,6 @@ package com.termux.app.install;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.x11.KeyboardDataInstall;
 
 /**
  * The script an install runs: bash, its pid recorded (a stop ends its whole process group), then a
@@ -11,7 +10,7 @@ import com.termux.app.x11.KeyboardDataInstall;
  *
  * <p>The prelude's {@code pkg} speaks both package managers. On apt it is Termux's {@code pkg}
  * with {@code -y}, a new package's config files as shipped and an upgrade keeping the user's. On a
- * pacman prefix (told apart as {@link KeyboardDataInstall#PACMAN_PREFIX_TEST} does) {@code pkg
+ * pacman prefix (told apart as {@link #PACMAN_PREFIX_TEST} does) {@code pkg
  * install} is {@code pacman -S --needed --noconfirm} without the {@code *-repo} names apt needs
  * (pacman's repositories come configured, they are not packages there), and {@code pkg update} and
  * {@code upgrade} are {@code pacman -Syu --noconfirm}: Termux's own {@code pkg} passes {@code -y}
@@ -20,11 +19,19 @@ import com.termux.app.x11.KeyboardDataInstall;
  */
 public final class InstallScript {
 
+    /** True in a pacman prefix: pacman's own config is in the prefix and dpkg is not. */
+    public static final String PACMAN_PREFIX_TEST = "command -v pacman >/dev/null 2>&1"
+        + " && [ -f \"$PREFIX/etc/pacman.conf\" ] && ! command -v dpkg >/dev/null 2>&1";
+
+    /** apt options that keep a changed config file rather than ask about it. */
+    public static final String KEEP_CONFIG_FILES =
+        "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold";
+
     private InstallScript() {}
 
     static final String PRELUDE =
         "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
-            + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            + "if " + PACMAN_PREFIX_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
             + "pkg() {\n"
             + "  case \"$1\" in\n"
             + "    install|add|i)\n"
@@ -40,7 +47,7 @@ public final class InstallScript {
             + "    update|upgrade|up|upd)\n"
             + "      if [ \"$TL_PM\" = pacman ]; then command pacman -Syu --noconfirm\n"
             + "      elif [ \"$1\" = update ] || [ \"$1\" = upd ]; then command pkg update\n"
-            + "      else command pkg upgrade -y " + KeyboardDataInstall.KEEP_CONFIG_FILES + "; fi ;;\n"
+            + "      else command pkg upgrade -y " + KEEP_CONFIG_FILES + "; fi ;;\n"
             + "    *) command pkg \"$@\" ;;\n"
             + "  esac\n"
             + "}\n"

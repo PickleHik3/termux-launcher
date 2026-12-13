@@ -57,10 +57,19 @@ public final class InstallMeters {
 
     /** {@code MemAvailable} from {@code /proc/meminfo}, in bytes; -1 when it is not there. */
     public static long memAvailableBytes(@Nullable String meminfo) {
+        return meminfoBytes(meminfo, "MemAvailable:");
+    }
+
+    /** {@code MemTotal} from {@code /proc/meminfo}, in bytes; -1 when it is not there. */
+    public static long memTotalBytes(@Nullable String meminfo) {
+        return meminfoBytes(meminfo, "MemTotal:");
+    }
+
+    private static long meminfoBytes(@Nullable String meminfo, String key) {
         if (meminfo == null) return -1;
         for (String line : meminfo.split("\n")) {
-            if (!line.startsWith("MemAvailable:")) continue;
-            String[] parts = line.substring("MemAvailable:".length()).trim().split("\\s+");
+            if (!line.startsWith(key)) continue;
+            String[] parts = line.substring(key.length()).trim().split("\\s+");
             try {
                 return Long.parseLong(parts[0]) * 1024L;
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
