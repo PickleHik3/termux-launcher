@@ -229,6 +229,9 @@ final class WidgetPlanView extends View {
         return drawable::draw;
     }
 
+    /** How much of the soft ink the faint ink keeps. */
+    private static final float FAINT_SHARE = 0.5f;
+
     @ColorInt private int color(@NonNull WidgetLayoutPlan.Ink ink) {
         switch (ink) {
             case STRONG: return style.onSurface;
@@ -236,6 +239,8 @@ final class WidgetPlanView extends View {
             case CAUTION: return style.warm;
             case MOON: return style.primary;
             case RULE: return style.outlineVariant;
+            case FAINT: return androidx.core.graphics.ColorUtils.setAlphaComponent(style.onSurfaceVariant,
+                Math.round(android.graphics.Color.alpha(style.onSurfaceVariant) * FAINT_SHARE));
             case SOFT:
             case CLOUD:
             default: return style.onSurfaceVariant;

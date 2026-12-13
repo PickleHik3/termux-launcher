@@ -57,7 +57,9 @@ final class WidgetTokens {
         /** Captions, times, metadata. */
         LABEL(12f, true),
         /** A label where space forces it: never smaller. */
-        LABEL_FORCED(11f, true);
+        LABEL_FORCED(11f, true),
+        /** A source's credit: the floor's size at the plain weight, a footnote beside the data. */
+        CREDIT(11f, false);
 
         /** The role's size in sp; zero for the hero, which is fit. */
         final float sp;

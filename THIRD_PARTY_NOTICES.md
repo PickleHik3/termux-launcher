@@ -235,14 +235,18 @@ project.
 
 ## Data sources
 
-- **[Open-Meteo](https://open-meteo.com/)** — forecast data licensed
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The status bar's weather reading and
-  its detail card are drawn from Open-Meteo's keyless forecast API, and carry the credit
-  **Weather data by Open-Meteo.com** beside the data. No account, API key or personal identifier is
-  sent — a request carries the device's last known coordinates to four decimal places and nothing
-  else — and a request is only made when the weather reading is enabled and location permission has
-  been granted. Open-Meteo's own server software is AGPLv3; Termux Launcher calls the public API and
-  distributes none of it.
+- **[Open-Meteo](https://open-meteo.com/)** — forecast and place-search data licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The launcher credits it beside the
+  data: the status bar's weather card and the Dock's weather card ("Weather data by
+  Open-Meteo.com", which opens open-meteo.com), and the Weather widget ("Open-Meteo" at its top
+  right, where the place leaves room). The temperature in the status bar, and the Dock's weather
+  item in any of its forms, open one of those cards. No account, API key or personal identifier
+  is sent: a forecast request carries the device's last known coordinates to four decimal places,
+  or the coordinates of a place picked in Settings, and nothing else. Open-Meteo's own server
+  software is AGPLv3; Termux Launcher calls the public API and distributes none of it.
+- **[GeoNames](https://www.geonames.org/)** — the place names Open-Meteo's place search answers
+  with, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The search in Settings
+  credits both under its results.
 - **System speech recognizer** — the system voice-typing path hands off through Android's
   `RecognizerIntent` to whichever recognizer app the device provides. No recognizer SDK is linked
   into the APK.

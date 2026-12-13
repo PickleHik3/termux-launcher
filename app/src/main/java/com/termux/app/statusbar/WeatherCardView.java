@@ -2,14 +2,12 @@ package com.termux.app.statusbar;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -51,7 +49,6 @@ import java.util.Locale;
  */
 public final class WeatherCardView extends LinearLayout {
 
-    private static final String ATTRIBUTION_URL = "https://open-meteo.com/";
     /** Hours plotted in Day view; the graph caps at this too. */
     private static final int HOURLY_POINTS = 5;
     /** Rows in Week view. Seven days of forecast, the first labelled as today. */
@@ -266,7 +263,7 @@ public final class WeatherCardView extends LinearLayout {
         mAttribution.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         mAttribution.setTypeface(Typeface.MONOSPACE);
         mAttribution.setLetterSpacing(0.08f);
-        mAttribution.setOnClickListener(v -> openAttributionLink());
+        mAttribution.setOnClickListener(v -> WeatherCredit.open(v.getContext()));
         LayoutParams attributionParams = new LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         attributionParams.topMargin = dp(12);
@@ -306,16 +303,6 @@ public final class WeatherCardView extends LinearLayout {
             }
         }
         super.onDraw(canvas);
-    }
-
-    private void openAttributionLink() {
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(ATTRIBUTION_URL));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-        } catch (Exception ignored) {
-            // No browser to take it; the credit still reads as text.
-        }
     }
 
     public void bind(@NonNull WeatherController.Weather weather) {
