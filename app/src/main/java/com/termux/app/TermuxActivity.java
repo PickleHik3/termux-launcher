@@ -14389,7 +14389,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean joined = trmxAzJoinsBar();
         // Beside a rail the item runs down its column: the bar is docked on the rail's side, and
         // the fan opens away from it.
-        if (joined && !wantHost && !tabShown && com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation())) {
+        boolean column = mControlBarLayout != null ? mControlBarLayout.azItemRunsDownColumn()
+            : com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation(), false, false);
+        if (joined && !wantHost && !tabShown && column) {
             edge = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
                 mPreferences == null ? null : mPreferences.getTrmxBarRailSide())
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
@@ -19716,7 +19718,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Home's A–Z is the Dock layout's, never the old stored alphabets: an item of the bar's card
         // (a column of the rail in landscape), or a side column when its row stands on a side.
         // The old extra-keys strip never shows here: its keys are Dock buttons now.
-        return arrangement.underControlBar(false, trmxAzJoinsBar() ? null : azEdge(azPlace()));
+        return arrangement.underControlBar(false, homeAzJoinsBar() ? null : azEdge(azPlace()));
     }
 
     /** Where Home's A-Z strip stands, as Home's Dock layout says it: off, left, right or bottom. */
@@ -19744,17 +19746,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Home's A–Z is an item of the control bar's card: the layout holds it in the Dock (an
-     * item in any row, a column of the rail in landscape), not on a side of Home. The letters' view
-     * exists with the bar (installAzJoinedRow); the bar draws it over the item's cells.
+     * Whether the A–Z of the layout in front is an item of the control bar's card: Home's or a
+     * Workspace's layout holds it in the Dock (an item in any row, a column of the rail in
+     * landscape), not on a side of Home. The letters' view exists with the bar
+     * (installAzJoinedRow); the bar draws it over the item's cells.
      */
     private boolean trmxAzJoinsBar() {
+        com.termux.app.controlbar.dock.DockLayoutKind front = mControlBar == null
+            ? com.termux.app.controlbar.dock.DockLayoutKind.HOME : mControlBar.frontLayoutKind();
+        return azJoinsBarIn(front);
+    }
+
+    /** Whether Home's A–Z is an item of the bar's card, whatever is in front: Home's arrangement reads it. */
+    private boolean homeAzJoinsBar() {
+        return azJoinsBarIn(com.termux.app.controlbar.dock.DockLayoutKind.HOME);
+    }
+
+    private boolean azJoinsBarIn(@NonNull com.termux.app.controlbar.dock.DockLayoutKind kind) {
         return mPreferences != null && mAzJoinedRowView != null
-            && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(azPlace());
+            && com.termux.app.controlbar.dock.AzEdgeMigration.BOTTOM.equals(
+                com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(
+                    com.termux.app.controlbar.dock.DockLayoutStore.shared(this).current().of(kind)));
     }
 
     /**
-     * The letters' row Home's A–Z becomes when it joins the bar: over the bar's bottom band, inset
+     * The letters' row the A–Z of the layout in front becomes when it joins the bar: over the bar's bottom band, inset
      * as the bar's own rows, drawn over its glass (added after it) and scrubbed as the dock's row is.
      */
     private void installAzJoinedRow(@NonNull android.widget.RelativeLayout host, @NonNull View bottomStack) {
@@ -19773,7 +19789,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(row, host.indexOfChild(bottomStack), params);
         mAzJoinedRowView = row;
         mControlBar.setAzRow(row);
-        // Home's letters move between the A–Z setting and the Dock layout's grid: the arrangement,
+        // The letters move between the A–Z setting and the grid of the Dock layout in front: the arrangement,
         // which reads trmxAzJoinsBar, is resolved again.
         mControlBar.setAzOwnerListener(() -> {
             mHomeArrangement = null;

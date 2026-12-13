@@ -252,13 +252,11 @@ final class DockThingCards {
     }
 
     /**
-     * The Pinned apps' A–Z option: on while the layout holds an A–Z anywhere. Only Home's layout
-     * offers it; the A-Z item is refused on Terminal and Linux apps, so a chip there could only
-     * show a refusal.
+     * The Pinned apps' A–Z option: on while the layout holds an A–Z anywhere, in every layout.
      */
     private static void azOption(@NonNull Context context, @NonNull LinearLayout column,
                                  @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
-        if (spot.page != 0 || controller.kind() != com.termux.app.controlbar.dock.DockLayoutKind.HOME) return;
+        if (spot.page != 0) return;
         LinearLayout chips = new LinearLayout(context);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setTag(Boolean.TRUE);

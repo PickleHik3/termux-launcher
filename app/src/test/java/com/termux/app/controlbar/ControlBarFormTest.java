@@ -64,7 +64,11 @@ public class ControlBarFormTest {
 
     @Test
     public void theAzItemTurnsWithTheOrientationItIsAskedFor() {
-        assertTrue(ControlBarForm.azItemRunsDownColumn(true));
-        assertFalse(ControlBarForm.azItemRunsDownColumn(false));
+        assertTrue(ControlBarForm.azItemRunsDownColumn(true, false, false));
+        assertFalse(ControlBarForm.azItemRunsDownColumn(false, false, false));
+        // A Workspace's bar is a rail in landscape only while it is not wide.
+        assertTrue(ControlBarForm.azItemRunsDownColumn(true, true, false));
+        assertFalse(ControlBarForm.azItemRunsDownColumn(true, true, true));
+        assertFalse(ControlBarForm.azItemRunsDownColumn(false, true, false));
     }
 }

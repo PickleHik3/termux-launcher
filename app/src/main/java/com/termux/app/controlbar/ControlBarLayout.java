@@ -306,6 +306,15 @@ public final class ControlBarLayout {
             || mBar.paletteOpen(), mLauncher.terminalMode(), !mBar.homeInFront(), wide);
     }
 
+    /** Whether the A-Z item of the place in front runs down the rail's column ({@link ControlBarForm#azItemRunsDownColumn}). */
+    public boolean azItemRunsDownColumn() {
+        boolean landscape = mHost.getResources().getConfiguration().orientation
+            == Configuration.ORIENTATION_LANDSCAPE;
+        float density = mHost.getResources().getDisplayMetrics().density;
+        boolean wide = com.termux.app.tiling.Windows.windowsShown(mHost.getWidth(), density, 0f) > 1;
+        return ControlBarForm.azItemRunsDownColumn(landscape, !mBar.homeInFront(), wide);
+    }
+
     /**
      * A pane is full screen, or is not (#426): the Workspaces stand over the room the bar had
      * (down to the stack), and the handle stands where the bar's bottom was.

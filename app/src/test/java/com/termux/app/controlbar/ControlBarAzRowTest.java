@@ -94,6 +94,34 @@ public class ControlBarAzRowTest {
         assertEquals("grew, then gave it back", 2, relayouts);
     }
 
+    /** A Workspace whose layout holds the A–Z item carries the letters as Home's does (2026-12-13). */
+    @Test public void onAWorkspaceHoldingTheAzTheBarCarriesTheRow() {
+        // Attached, so the owner listener the bar posts runs.
+        ((android.view.ViewGroup) activity.findViewById(android.R.id.content)).addView(bar.view());
+        bar.setAzRow(row);
+        final int[] owners = {0};
+        bar.setAzOwnerListener(() -> owners[0]++);
+        com.termux.app.controlbar.dock.DockLayouts shipped =
+            com.termux.app.controlbar.dock.DockLayoutDefaults.shipped(true, false, true);
+        bar.setDockLayouts(shipped.with(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL,
+            com.termux.app.controlbar.dock.AzEdgeMigration.place(
+                shipped.of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL), "bottom")));
+        lay();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        int before = owners[0];
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        lay();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+
+        assertTrue(bar.azRowAsked());
+        assertTrue(bar.carriesAzRow());
+        assertTrue(bar.azFollowsGrid());
+        assertEquals(View.VISIBLE, row.getVisibility());
+        assertEquals("the activity chooses the letters' row again for the Workspace", before + 1, owners[0]);
+    }
+
     @Test public void aRailNeverCarriesTheRow() {
         bar.setAzRow(row);
 

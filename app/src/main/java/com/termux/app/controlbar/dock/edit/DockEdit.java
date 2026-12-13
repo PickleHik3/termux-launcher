@@ -247,14 +247,13 @@ public final class DockEdit {
     }
 
     /**
-     * What stops the A-Z letters being added: they are drawn on Home only, one to a layout, and
-     * never in the top row. Null for anything else.
+     * What stops the A-Z letters being added: one to a layout, and never in the top row. Every
+     * layout may hold them, Home's and a Workspace's. Null for anything else.
      */
     @Nullable
     private static Result azGuard(@NonNull DockLayouts layouts, @NonNull DockLayoutKind kind, int row,
                                   @NonNull DockItem template) {
         if (template.block() != DockBlock.AZ) return null;
-        if (kind != DockLayoutKind.HOME) return Result.refused(DockRefusal.AZ_ONLY_ON_HOME);
         DockLayout layout = layouts.of(kind);
         DockRow target = row(layout, row);
         if (target != null && target.isTop()) return Result.refused(DockRefusal.AZ_NOT_ON_TOP);
@@ -1204,7 +1203,6 @@ public final class DockEdit {
         DockLayout layout = layouts.of(kind);
         DockRow apps = row(layout, appsRow);
         if (apps == null || !apps.holds(DockBlock.PINNED_APPS)) return Result.refused(DockRefusal.NO_ROW);
-        if (on && kind != DockLayoutKind.HOME) return Result.refused(DockRefusal.AZ_ONLY_ON_HOME);
         if (hasAzStrip(layout, appsRow) == on) return Result.ok(layouts, null);
         List<DockRow> rows = new ArrayList<>(layout.rows());
         if (on) {

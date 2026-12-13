@@ -989,6 +989,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     @Nullable private Runnable mAzRowListener;
     /** {@link #azFollowsGrid} as last told, and who hears it change. */
     private boolean mAzFollowsGridSeen;
+    /** The layout in front as last told while the letters followed it: another one moves their owner too. */
+    @Nullable private DockLayoutKind mAzOwnerKindSeen;
     @Nullable private Runnable mAzOwnerListener;
 
     /**
@@ -1114,8 +1116,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether the bar is asked to carry Home's A–Z as a row of its card: Home is in front and its
-     * layout shows the A–Z item, where the letters stand (a rail too: they run down its column).
+     * Whether the bar is asked to carry the A–Z as a row of its card: the layout in front, Home's
+     * or a Workspace's, shows the A–Z item, where the letters stand (a rail too: they run down its
+     * column).
      */
     public boolean azRowAsked() {
         return azRowAsked(mView.placedTyping());
@@ -1126,7 +1129,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      * in one state only, so a thickness predicted for the other state reads that state's answer.
      */
     public boolean azRowAsked(boolean typing) {
-        if (mAzRow == null || !homeInFront()) return false;
+        if (mAzRow == null) return false;
         // Staged for the Dock editor: the A–Z row is a band of the card, the letters not shown.
         if (mStageKind != null) return false;
         // The layout carries the letters exactly where it shows its strip, whatever the A–Z
@@ -1136,14 +1139,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether Home's letters follow the Dock layout rather than the A–Z setting: whenever Home is
-     * in front, its layout is placed on its grid. The activity then joins the letters to the bar and stands the setting's own bars aside
-     * ({@link #setAzOwnerListener}).
+     * Whether the letters follow the Dock layout in front rather than the A–Z setting: whenever
+     * Home is in front (its layout is placed on its grid), and on a Workspace whose layout holds
+     * the A–Z item. The activity then joins the letters to the bar and stands the setting's own
+     * bars aside ({@link #setAzOwnerListener}).
      */
     public boolean azFollowsGrid() {
         // A preview for the Dock editor does not move the letters' owner: Home's arrangement stays.
         if (mStageKind != null) return mAzFollowsGridSeen;
-        return homeInFront();
+        return homeInFront() || frontHoldsAz();
+    }
+
+    /** Whether the layout in front holds the A–Z item anywhere. */
+    private boolean frontHoldsAz() {
+        DockLayout front = dockLayout(mDockKind);
+        return front != null && !com.termux.app.controlbar.dock.AzEdgeMigration.OFF.equals(
+            com.termux.app.controlbar.dock.AzEdgeMigration.placeOf(front));
     }
 
     /** Who hears that {@link #azFollowsGrid} changed, posted after the change. */
@@ -1163,10 +1174,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setAzBandPx(carried ? Math.round(ControlBarPlacement.AZ_ROW_DP * density) : 0);
         syncAzRowPosition();
         boolean follows = azFollowsGrid();
-        if (follows != mAzFollowsGridSeen) {
+        // Staged, the owner stays where it was, as azFollowsGrid does.
+        DockLayoutKind ownerKind = mStageKind != null ? mAzOwnerKindSeen : follows ? mDockKind : null;
+        if (follows != mAzFollowsGridSeen || ownerKind != mAzOwnerKindSeen) {
             mAzFollowsGridSeen = follows;
+            mAzOwnerKindSeen = ownerKind;
             Runnable owner = mAzOwnerListener;
-            // After this pass: the activity resolves Home's arrangement again.
+            // After this pass: the activity chooses the letters' row again for the layout in front.
             if (owner != null) mView.post(owner);
         }
         boolean asked = azRowAsked();

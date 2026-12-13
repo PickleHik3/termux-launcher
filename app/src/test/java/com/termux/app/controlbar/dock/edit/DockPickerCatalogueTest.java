@@ -57,7 +57,7 @@ public class DockPickerCatalogueTest {
         assertTrue("the table dims a placed block, it does not drop it", home.contains("block:apps"));
         assertFalse("Switch text size does what the Text size item did", home.contains("block:text_size"));
         assertTrue(home.contains("action:terminal.font_size_toggle_compact"));
-        assertFalse("A-Z is Home's only",
+        assertTrue("A-Z stands on a Workspace too",
             ids(DockPickerCatalogue.table(DockLayout.empty(), DockLayoutKind.TERMINAL)).contains("block:az"));
     }
 

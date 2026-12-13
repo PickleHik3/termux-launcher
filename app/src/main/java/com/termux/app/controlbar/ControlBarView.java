@@ -3337,17 +3337,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    /** The band at the card's bottom Home's A–Z letters stand in (a row of the card), px; 0 for none. */
+    /** The band at the card's bottom the A–Z letters of the layout in front stand in (a row of the card), px; 0 for none. */
     private int mAzBandPx;
 
     /**
-     * Keeps {@code px} at the card's bottom, above its padding, for Home's A–Z letters (their own
+     * Keeps {@code px} at the card's bottom, above its padding, for the A–Z letters (their own
      * view, laid out over it); the rows share what is left. 0 gives it back.
      */
     public void setAzBandPx(int px) {
         int band = Math.max(0, px);
         if (band == mAzBandPx) return;
-        // Home's A–Z row comes and goes with Home: part of the place move, whose record stands.
+        // The A–Z row comes and goes with the layout in front: part of the place move, whose record stands.
         if (!placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) snapshotForMorph();
         mAzBandPx = band;
         retargetMorph(true);
@@ -3355,7 +3355,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         invalidate();
     }
 
-    /** The band kept for Home's A–Z letters, px. */
+    /** The band kept for the A–Z letters, px. */
     int azBandPx() {
         return mAzBandPx;
     }
