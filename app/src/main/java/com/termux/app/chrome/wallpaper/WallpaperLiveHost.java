@@ -271,6 +271,8 @@ public final class WallpaperLiveHost {
         if (mSupported) {
             mRoot.addView(buildKindRow(context), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            mRoot.addView(buildLiveNote(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             mList = new ShaderListPage(context, new ShaderListPage.Listener() {
                 @Override public void onPick(@NonNull String id) {
                     pickShader(id);
@@ -723,6 +725,40 @@ public final class WallpaperLiveHost {
 
     // --- Photo | Video | Shader ---
 
+    /** Says, under the kind row, that Video and Shader play only with Live blur on. */
+    @Nullable private TextView mLiveNote;
+
+    @NonNull
+    private View buildLiveNote(@NonNull Context context) {
+        TextView note = new TextView(context);
+        int gutter = context.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
+        int top = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        note.setPaddingRelative(gutter, top, gutter, 0);
+        note.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        note.setTextColor(com.google.android.material.color.MaterialColors.getColor(note,
+            com.google.android.material.R.attr.colorOnSurfaceVariant));
+        note.setText(R.string.wallpaper_moving_needs_live_blur);
+        note.setVisibility(View.GONE);
+        mLiveNote = note;
+        return note;
+    }
+
+    /** Shows the note on Video and Shader while Live blur is off. */
+    private void syncLiveNote() {
+        TextView note = mLiveNote;
+        if (note == null) return;
+        TermuxAppSharedPreferences prefs = null;
+        try {
+            prefs = TermuxAppSharedPreferences.build(mContext.getApplicationContext(), false);
+        } catch (RuntimeException ignored) {
+            // No store: the note stays as it was.
+        }
+        boolean show = mKind != WallpaperMotion.Kind.PHOTO && prefs != null
+            && !com.termux.app.chrome.LiveBlurSwitch.on(mContext, prefs);
+        int want = show ? View.VISIBLE : View.GONE;
+        if (note.getVisibility() != want) note.setVisibility(want);
+    }
+
     @NonNull
     private View buildKindRow(@NonNull Context context) {
         View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill, null, false);
@@ -911,6 +947,7 @@ public final class WallpaperLiveHost {
         }
         mPhotoRoot.setVisibility(photo ? View.VISIBLE : View.GONE);
         mLive.setVisibility(photo ? View.GONE : View.VISIBLE);
+        syncLiveNote();
         if (photo) {
             hidePages();
             mPage = null;
@@ -952,6 +989,12 @@ public final class WallpaperLiveHost {
             kindRow.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             row = kindRow.getMeasuredHeight();
+        }
+        TextView note = mLiveNote;
+        if (note != null && note.getVisibility() == View.VISIBLE) {
+            note.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            row += note.getMeasuredHeight();
         }
         return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));
     }
