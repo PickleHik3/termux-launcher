@@ -38,6 +38,23 @@ public class UseAsSettingTest {
         assertTrue(WallPagesStore.open(context).current().detached().isEmpty());
     }
 
+    /** Terminal Home screen opens on Workspace 1; going back to Home screen opens on Home again. */
+    @Test
+    public void terminalHomeScreenSetsStartInAndHomeScreenTakesItBack() {
+        Context context = RuntimeEnvironment.getApplication();
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        UseAsSetting.write(context, UseAs.HOME);
+        int before = WallPagesStore.open(context).current().pages().size();
+
+        UseAsSetting.write(context, UseAs.TERMINAL_HOME);
+        assertEquals(UseAs.TERMINAL_HOME, UseAsSetting.read(context));
+        assertEquals(TERMUX_APP.LAUNCHER_START_IN_TERMINAL, prefs.getLauncherStartIn());
+        assertEquals("Home's pages stay", before, WallPagesStore.open(context).current().pages().size());
+
+        UseAsSetting.write(context, UseAs.HOME);
+        assertEquals(TERMUX_APP.LAUNCHER_START_IN_HOME, prefs.getLauncherStartIn());
+    }
+
     @Test
     public void explicitWorkspaceSurvivesSettingsRoundTrip() {
         Context context = RuntimeEnvironment.getApplication();

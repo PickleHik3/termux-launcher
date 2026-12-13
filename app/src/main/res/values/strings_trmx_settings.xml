@@ -86,6 +86,7 @@
     <!-- Choice labels, in the declarations' order. -->
     <string-array name="trmx_settings_use_as_labels">
         <item>Home screen</item>
+        <item>Terminal Home screen</item>
         <item>Terminal</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">

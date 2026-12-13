@@ -2,6 +2,8 @@ package com.termux.app.controlbar.dock;
 
 import androidx.annotation.NonNull;
 
+import com.termux.app.wall.UseAs;
+
 import com.termux.app.controlbar.ControlBarTool;
 import com.termux.app.controlbar.ControlBarToolOrder;
 import com.termux.app.controlbar.StatusPlacement;
@@ -61,7 +63,23 @@ public final class DockLayoutDefaults {
     @NonNull
     public static DockLayouts sets(boolean terminalOnly, @NonNull String place, boolean drawerTool,
                                    boolean azCarried) {
+        return sets(terminalOnly ? UseAs.TERMINAL : UseAs.HOME, place, drawerTool, azCarried);
+    }
+
+    /**
+     * The set for {@code useAs}: Home screen's, Terminal only's, or Terminal Home screen's (Home
+     * screen's Home and status, its Workspaces wearing {@link #terminalHome}).
+     */
+    @NonNull
+    public static DockLayouts sets(@NonNull UseAs useAs, @NonNull String place, boolean drawerTool,
+                                   boolean azCarried) {
         String at = StatusPlacement.of(place);
+        if (useAs == UseAs.TERMINAL_HOME) {
+            DockLayout workspace = terminalHomeWith(statusRowCells(CELLS).itemsOf(0), at);
+            return new DockLayouts(home(drawerTool, azCarried), workspace, workspace,
+                Collections.<String, DockButton>emptyMap());
+        }
+        boolean terminalOnly = useAs == UseAs.TERMINAL;
         // A Workspace's status holds the place and marks only where its Dock row does not.
         List<DockItem> workspace = terminalOnly ? readings(CELLS)
             : statusRowCells(CELLS).itemsOf(0);
@@ -105,6 +123,49 @@ public final class DockLayoutDefaults {
         items.add(DockItem.block(DockBlock.PINNED_APPS, 2, pill - 2));
         addToolPill(items, pill);
         return DockLayout.of(Collections.singletonList(toolRow(items, pill)));
+    }
+
+    /** Search, Keyboard and Mouse mode: Terminal Home screen's tool group, centred on its own row. */
+    private static final List<ControlBarTool> TERMINAL_HOME_TOOLS = Collections.unmodifiableList(
+        java.util.Arrays.asList(ControlBarTool.SEARCH, ControlBarTool.KEYBOARD, ControlBarTool.MOUSE_MODE));
+
+    /**
+     * Terminal Home screen's Workspace (the developer, 2026-12-13), top to bottom: the pinned apps,
+     * the A-Z strip, then one group holding Search, Keyboard and Mouse mode in the middle of its
+     * row. Its status is the Home screen set's (place chip and window marks, then the readings).
+     * Linux apps wears the same.
+     */
+    @NonNull
+    public static DockLayout terminalHome() {
+        return terminalHomeWith(Collections.<DockItem>emptyList(), StatusPlacement.HIDDEN);
+    }
+
+    @NonNull
+    private static DockLayout terminalHomeWith(@NonNull List<DockItem> status, @NonNull String at) {
+        List<DockRow> rows = new ArrayList<>();
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
+            Collections.singletonList(DockItem.block(DockBlock.PINNED_APPS, 0, CELLS))));
+        rows.add(DockRow.of(DockRow.Show.ALWAYS, true,
+            Collections.singletonList(DockItem.block(DockBlock.AZ, 0, CELLS))));
+        List<DockRow> unitRows = new ArrayList<>(units(DockLayout.of(rows)).rows());
+        // The group's middle is half a cell off the cells' grid, so this row is laid in units.
+        unitRows.add(centredToolRow(TERMINAL_HOME_TOOLS));
+        return withStatus(DockLayout.of(unitRows), DockCellLayouts.toUnits(status, CELLS), at);
+    }
+
+    /** {@code tools} a shipped key each, on one group's plate in the middle of a row shown always. */
+    @NonNull
+    private static DockRow centredToolRow(@NonNull List<ControlBarTool> tools) {
+        int key = DockCellLayouts.SHIPPED_KEY_WIDTH;
+        int first = (DockLayout.UNITS - key * tools.size()) / 2;
+        List<DockItem> items = new ArrayList<>(tools.size());
+        for (int i = 0; i < tools.size(); i++) {
+            items.add(DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(tools.get(i)))),
+                first + i * key, key));
+        }
+        DockTrim trim = DockTrim.of(Collections.singletonList(new DockGroup(0, first, 1, key * tools.size())),
+            Collections.<DockDivider>emptyList());
+        return new DockRow(Collections.singletonList(items), Collections.singletonList(trim), DockRow.Show.ALWAYS, true, 1);
     }
 
     /** The Terminal only set's Workspace: the place chip, the window marks, New window, the tool pill. */

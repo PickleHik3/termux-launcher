@@ -16,21 +16,25 @@ The rail (the Dock down a side in landscape) is a grid too, built this round (th
 2026-12-10): the layout's rows turn into columns down the side, so an edit shows in landscape as in
 portrait. Only then does the fixed-rows code go entirely.
 
-## Two sets
+## Three sets
 
 The set follows **Use as** (asked on the welcome sheet's first page, kept in Settings › General ›
 Launcher). Grid of 10 cells; the numbers are cells.
 
 | Set | Layout | Dock row |
 |---|---|---|
-| Both | Home | Row 1: Pinned apps 10. Row 2: Page marks 4, a stretch, then one group of Search 1 \| Weather 2 (2026-12-13) |
+| Every set | Home | Row 1: Pinned apps 10. Row 2: Page marks 4, a stretch, then one group of Search 1 \| Weather 2 (2026-12-13) |
 | Home screen | Terminal (Workspace) | New window 1, Pinned apps 6, a pill of Navigation, Search, Keyboard 3 |
 | Home screen | Linux apps | New window 1, Mouse mode 1, Pinned apps 5, the tool pill 3 |
 | Terminal only | Terminal (Workspace) | Place 2, Window marks 4, New window 1, the tool pill 3 |
 | Terminal only | Linux apps | Place 2, Window marks 3, New window 1, Mouse mode 1, the tool pill 3 |
+| Terminal Home screen | Terminal and Linux apps | Row 1: Pinned apps 10. Row 2: the A–Z strip 10. Row 3: one group in the middle of Search, Keyboard, Mouse mode (2026-12-13); status as Home screen's |
 
-- No All apps button (swipe up opens all apps on Home) and no A–Z strip ship.
-- Linux apps ship as their own layout in both sets, not linked to Terminal. Terminals lose Mouse mode.
+- No All apps button (swipe up opens all apps on Home). The A–Z strip ships only in Terminal Home
+  screen's Workspaces.
+- Terminal Home screen is Home screen opening on Workspace 1: choosing it sets Start in to
+  Workspace, and Home screen sets it back to Home.
+- Linux apps ship as their own layout in every set, not linked to Terminal. Terminals lose Mouse mode.
 - No key rows ship.
 
 ## Status

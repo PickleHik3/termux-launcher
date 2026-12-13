@@ -38,7 +38,7 @@ final class GuideCardPage implements SetupCardPage {
         mContext = context;
         mHost = host;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
-        boolean home = UseAsSetting.read(context) == UseAs.HOME;
+        boolean home = UseAsSetting.read(context).showsHomePage();
         boolean multiplexer = prefs == null || !prefs.isCompatibilityModeEnabled();
         SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
         boolean desktop = store != null

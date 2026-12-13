@@ -364,6 +364,8 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_USE_AS = "use_as";
         public static final String USE_AS_HOME = "home";
         public static final String USE_AS_TERMINAL = "terminal";
+        /** Use as Terminal Home screen: the home screen, opening on Workspace 1. */
+        public static final String USE_AS_TERMINAL_HOME = "terminal_home";
         public static final String DEFAULT_USE_AS = USE_AS_HOME;
 
         /**
