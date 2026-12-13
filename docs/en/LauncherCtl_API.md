@@ -52,7 +52,7 @@ The token is a startup-generated random secret stored owner-only at `~/.launcher
 
 ### Token-optional toggle (localhost only)
 
-A setting **Require API token** (default **on**) lives in the **Server** group of **Settings → On-device AI**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
+A setting **Require API token** (default **on**) lives in the **Server** group of **Settings → AI features → On-device AI**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
 
 - `GET /` and `OPTIONS` never require auth, regardless of the toggle.
 - **LAN bind mode always requires the token**, no matter the toggle state. Anyone who can reach a LAN-exposed endpoint and does not present the token gets `401`.
@@ -343,7 +343,7 @@ launcher only needs to be running, not in the foreground.
 
 - `command` — an argv array, or a string that is run through `sh -c`. Unlike `POST /v1/panes`, this
   is required: a window with nothing to run is just `launcherctl window open`'s job in the
-  interactive UI (Ctrl+Alt+C / the strip's `+`), not this API's. The command runs through the
+  interactive UI (leader+Enter, or the Dock's New pane button), not this API's. The command runs through the
   user's login shell, and the window is the command's: when it exits, the window closes and its
   chip goes with it — unlike a pane opened through `POST /v1/panes`, where the shell stays behind.
   If it was the last window, you are left with an empty home, as when you close the last window
@@ -423,7 +423,7 @@ launcherctl keyboard hide --hold   # keep it down until this session shows it ag
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/v1/notify` | A message in the phone's notification shade — what `OSC 99` sends |
-| POST | `/v1/progress` | The progress ring on a window chip — what `OSC 9;4` sets |
+| POST | `/v1/progress` | The progress ring on a window's title — what `OSC 9;4` sets |
 | POST | `/v1/clipboard` | Put text on the Android clipboard — what an `OSC 52` write does |
 | GET | `/v1/clipboard` | Read the Android clipboard — what an `OSC 52` query answers |
 
@@ -492,7 +492,7 @@ answer with their own codes rather than a generic one:
   write from a pane keeps the on-screen rule, since any program printing to a pane can emit one.
 - Reading needs the launcher on screen. Off screen, `GET /v1/clipboard` answers 409
   `launcher_not_visible` — Android only lets the focused app read the clipboard anyway.
-- Reading also needs **Settings → Terminal → Clipboard & compatibility → Let programs read the clipboard** (on by default), the
+- Reading also needs **Settings → Workspace → Clipboard → Let programs read the clipboard** (on by default), the
   same switch that gates `OSC 52` queries. Off, `GET /v1/clipboard` is 403 `clipboard_read_disabled`.
 
 There is no separate clipboard history to keep in step: the Android clipboard is the one clipboard
@@ -694,7 +694,7 @@ same bearer token applies, with a per-route rate limit (30 a minute, 3 for reboo
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/v1/panes/{id}/agent` | `{"state": "working\|blocked\|idle\|clear", "agent": "name"}`: what the coding agent in that pane is doing, shown on the window chips and in Sessions (`launcherctl agent`) |
+| POST | `/v1/panes/{id}/agent` | `{"state": "working\|blocked\|idle\|clear", "agent": "name"}`: what the coding agent in that pane is doing, shown on the window titles (`launcherctl agent`) |
 | POST | `/v1/agents/hooks` | Write the four Claude Code hooks that send those states into `~/.claude/settings.json`, leaving existing hooks alone (`launcherctl agent install-hooks`) |
 | GET | `/v1/x11/gpu` | Which graphics profile fits this phone for Linux apps: `gpu`, `recommended`, every `profiles` entry with `reason`, `installed`, `packages`, `env` and `server`, and `env_text`. `?format=env` answers the exports as shell lines (`launcherctl x11 gpu [--env]`) |
 
@@ -1173,7 +1173,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 
 ### Token errors (`401`)
 - Read the current token: `cat ~/.launcherctl/token`.
-- Rotate it with `POST /v1/auth/rotate` or from **Settings → On-device AI → OpenAI endpoint → Recreate token**, then re-run your command.
+- Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → On-device AI → OpenAI endpoint → Recreate token**, then re-run your command.
 - If you turned **Require API token** off, confirm you are still on `localhost` bind mode — LAN mode always requires the token.
 
 ### `Connection refused`

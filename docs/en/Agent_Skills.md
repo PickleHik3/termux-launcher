@@ -29,6 +29,6 @@ You never name a skill; say what you want. For example:
 ## Reading aloud
 
 The speech skill uses the phone's own voice, so it needs the **KittenTTS Nano** voice model:
-**Settings → On-device AI → Model centre → Get models → Voice output**. Say "stop" to cut a
+**Settings → AI features → On-device AI → Model centre → Get models → Voice output**. Say "stop" to cut a
 reading short, and tell the agent when you want written answers only again. See
 [Text to speech](Text_To_Speech.md).

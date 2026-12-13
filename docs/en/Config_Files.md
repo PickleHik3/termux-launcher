@@ -48,7 +48,7 @@ termux-reload-settings
 
 | Path | What it does | Details |
 |---|---|---|
-| `~/.termux/termux.properties` | Terminal properties: `TERM` (`terminal-term`), volume and back keys, the extra-keys row (`extra-keys`, `extra-keys2`, and per place `extra-keys-terminal`, `-display`, `-home`, `-assistant` with a `2` page and `-height` line), cursor, scrollback, margins, link taps | [Extra keys](Extra_Keys.md#write-the-row-by-hand) |
+| `~/.termux/termux.properties` | Terminal properties: `TERM` (`terminal-term`), volume and back keys, the old extra-keys lines (`extra-keys` and the rest; 2.0 no longer reads them, see [Extra keys](Extra_Keys.md)), cursor, scrollback, margins, link taps | [Extra keys](Extra_Keys.md) |
 | `~/.config/termux/termux.properties` | Read only when `~/.termux/termux.properties` is absent; only one properties file is ever read | |
 | `~/.termux/termux-launcher-bindings.conf` | Shortcuts, chords, modes, app launching | [Custom keybindings](Custom_Keybindings.md) |
 | `~/.termux/keyboard/layout.xml` | Replaces the whole built-in keyboard layout | [Keyboard](Keyboard.md#your-own-layout) |
@@ -71,7 +71,7 @@ termux-reload-settings
 | `~/.termux/material-colors.sh`, `.properties` | The launcher's current colour roles, for prompts and scripts |
 | `~/.termux/material-colors-dark.sh`, `.properties` and `material-colors-light.sh`, `.properties` | The same roles for each mode |
 | `~/.termux/theme-templates/.applied` | The list of templates the launcher has applied |
-| `~/.termux/workspaces/<name>.json` | Saved sessions ([Panes, windows and sessions](Panes_Windows_And_Sessions.md#saved-sessions)) |
+| `~/.termux/workspaces/terl/` | Saved Workspaces ([Workspaces, windows and panes](Panes_Windows_And_Sessions.md#saved-workspaces)) |
 | `~/.termux/shell-integration/termux-launcher.bash`, `.zsh` | Prompt marks for bash and zsh; source one from your rc file ([Touch, links and the clipboard](Touch_Links_And_Clipboard.md#jump-between-prompts)) |
 | `~/.termux/launcher/examples/` | The reference copies above |
 | `~/.launcherctl/endpoint`, `~/.launcherctl/token` | Where `launcherctl` finds the app ([LauncherCtl](LauncherCtl.md)) |

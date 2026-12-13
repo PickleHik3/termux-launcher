@@ -1,16 +1,24 @@
 # The Linux display
 
-The launcher can show a Linux desktop or any X11 app in a **display window**: a window of the
-Terminal, in the row with your terminal windows, that shows one X display whole. The display's own window
+The launcher can show a Linux desktop or any X11 app in a **display window**: a window in a
+Workspace, beside your terminal windows, that shows one X display whole. The display's own window
 manager arranges the apps inside it. The display server runs in your shell like any other command,
 so everything you know from Termux:X11 (its flags, its preferences, `pkill termux-x11`) works the
 same way. This page is the short route from installing the pieces to running a desktop in a proot.
 
 There is nothing to switch on. The display starts when something asks for it: a Linux app tapped in
 the app drawer, the **Display** entry under **Linux apps**, or `termux-x11` run from a shell. Its
-window joins the end of your row, like a new window, and leaves when the display stops. There is
-one display window at most. (Older versions had a Display place on the wall, a Display switch in
-Settings, and a screen mark at the status bar's edge; the display window replaces all three.)
+window joins the Workspace you are in, like a new window, and leaves when the display stops. There
+is one display window at most.
+
+## The Display place
+
+To give Linux apps a screen of their own, add a **Display** place: in Overview or edit mode's pages
+view, tap **+** and choose **Display**. It stands where you put it, among Home's pages or between
+Workspaces, named Display rather than numbered, and you reach it by the same swipes. With it, the X11
+display shows there instead of in a window; with Wayland, the first app fills it and later apps open
+as their own windows. Empty, it shows "Open a Linux app" and your installed Linux apps. Remove it
+from its card's menu in Overview: nothing closes, and what it held moves to the Workspace in front.
 
 ## Set it up
 
@@ -49,31 +57,27 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 
 ## Every day
 
-- **Get to it** like any window: drag along the Terminal from a window's border, or tap its chip
-  in the status bar. Hold its chip and drag it to move the display window to another place in the
-  row, as you would any window. Opening a Linux app or **Display** again brings it in front, and
-  moves it into the session you are in if another session's row holds it. Hold its card in Overview, or
-  tap an app window's chip, to bring it to the front. **Go to Display** is an
-  action like any other: put it on the extra-keys row from its editor, on the in-app keyboard as a
-  `tool:wall.display` key, or bind it in your keybinds file
-  (`map ctrl+alt+shift+d wall.display`); see [Custom keybindings](Custom_Keybindings.md).
-- **Typing.** The launcher's keyboard and its extra-keys row type into the display while it is
+- **Get to it** like any window: its mark in the Dock, a swipe across windows, or its card in
+  Overview. Opening a Linux app or **Display** again brings it in front. **Go to Display** is an
+  action like any other: put it on the in-app keyboard as a `tool:wall.display` key, or bind it in
+  your keybinds file (`map ctrl+alt+d wall.display`, the leader then `D`); see
+  [Custom keybindings](Custom_Keybindings.md).
+- **Typing.** The launcher's keyboard and the Dock's buttons type into the display while it is
   showing, and a hardware keyboard is the display's entirely: every key and every chord goes to
   X, and the launcher's shortcuts and their hints stay out of the way. Leave the display by
-  touch, by a window chip, or with the home button.
+  touch, by a window mark, or with the home button.
 - **One clipboard.** Copy in an app on the display and the text is on the phone's clipboard,
   ready to paste anywhere; copy anywhere on the phone and it is there for the display's apps.
   The keyboard's copy, cut, paste, select all, undo and redo keys do on the display what they do
-  on a desktop, the paste key on the extra-keys row pastes into the display rather than behind
+  on a desktop, a Dock paste button pastes into the display rather than behind
   it, and **Fn** with the paste key types the text out instead, for an app that has its own idea
-  of what Ctrl+V means. The two sides share by default; **Settings → Linux apps → Input → Share the
+  of what Ctrl+V means. The two sides share by default; **Settings → Keyboard & input → Input → Share the
   clipboard** keeps them apart.
 - **Switching.** The display window is one of your windows, so **Next window** and **Previous
-  window** (the space bar's top corners, the extra-keys row, a key chord, `launcherctl`) step from
-  it to the windows beside it and back, as from any window. Over the display the status bar keeps
-  your windows' chips, with the display's own selected and wearing its front app's icon. To bring
-  one of the display's apps forward, use its chip in the status bar, or use the
-  display's own window manager.
+  window** (the space bar's top corners, a Dock button, a key chord, `launcherctl`) step from it to
+  the windows beside it and back, as from any window. Over the display the Dock switches to its
+  **Linux apps** layout. To bring one of the display's apps forward, use the display's own window
+  manager.
 - **The keyboard follows text fields.** Tapping a text field on the
   display brings the keyboard up and tapping elsewhere puts it down; see
   [The keyboard follows text fields](#the-keyboard-follows-text-fields).
@@ -84,13 +88,13 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   docked); it switches the orientation the phone is in, and each orientation keeps its own. If an
   older version left the display making room in portrait without you choosing it, the update
   puts it back to floating once; the same button switches it back.
-  Settings → Linux apps → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
+  Settings → Keyboard & input → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
   at once.
 - **The controls.** Hold a corner of the display and its buttons drop out of it, as they do on a
   terminal pane: power starts or stops the display, and the cog opens its settings. A
   tap in the corner goes to the display, so a maximised window keeps its own controls there. Tap
   anywhere else to put them away.
-- **Touch.** **Settings → Linux apps → Input → Touch** says what a finger on the display does.
+- **Touch.** **Settings → Keyboard & input → Input → Touch** says what a finger on the display does.
   **Touch** is the tablet (taps land where you touch): fingers are touches, so a page scrolls, pinches, drags and
   long-presses where you put them, and an app written for a touchscreen behaves as it would on
   one. Apps that only understand a mouse still get taps and drags as clicks. The keyboard follows
@@ -105,7 +109,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   the pointer goes where you touch, a touch clicks, a slide drags, two fingers scroll and two
   fingers tapped together right-click. **Trackpad** works as it does on the display, with a
   pointer drawn over the window; a tap then a slide drags.
-- **Mouse mode.** The **Mouse mode** action (on the extra-keys row, the in-app keyboard as a
+- **Mouse mode.** The **Mouse mode** action (a Dock button, the in-app keyboard as a
   `tool:mouse.toggle` key, or a chord) swaps the keyboard for a touchpad of the same size while
   the display is showing. Over a split keyboard the parting widens instead and the touchpad
   stands in it, so both halves keep typing. Its gestures are a laptop's: a finger moves the pointer and a tap
@@ -120,35 +124,32 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   without leaving mouse mode. In the terminal the same action makes every touch the mouse
   for programs that take one: a finger is the left button, two fingers are the wheel, and a fast
   lift keeps it turning. A program that has not asked for the mouse gets nothing typed at it;
-  two fingers scroll the transcript there instead. A small mouse at the end of the status bar
-  says the mode is on; tap it, or the action again, to switch it off.
+  two fingers scroll the transcript there instead. The **Mouse mode** button lights while the mode
+  is on; tap it again to switch it off.
 - **Back** puts the keyboard down when the display was the one that raised it: for a text field,
   or in front of mouse mode's touchpad. With no such keyboard up it goes back inside the app on
   the display instead, the way the button does everywhere else on the phone. A keyboard you opened
   yourself stays where it is.
-- **Stop** from the long-press menu on the display, or close the display window from its chip's
-  ×. Every app on it is asked to close itself first, the way it would when you close its window,
+- **Stop** from the long-press menu on the display, or close the display window from its window
+  card. Every app on it is asked to close itself first, the way it would when you close its window,
   and the display and its window go once they have; with an app open you are asked before that.
   A display that has not started yet simply closes. `pkill
   termux-x11` stops it outright instead, without giving apps that chance. The display never starts
   on its own unless you turn on **Start with the launcher**.
 - **The display survives switching away.** Your X apps keep running while you are in a
   terminal window or on Home; only the picture is put away.
-- **Options.** **Settings → Linux apps** holds them: its own rows, then four pages. A
-  running display picks a change up at once.
-  - On the page itself, under **Apps**: **Set up Linux apps** and **Per-app settings**; under
-    **Desktop**: **Start with**; and under **Advanced**: **Graphics acceleration** and
-    **Window manager**.
-  - **Input**: **Touch**, **Use Android keyboard**, **Keyboard pops up** and **Share the clipboard**.
+- **Options.** The **Linux apps** group of **Settings → Workspace** holds them. A running display
+  picks a change up at once.
+  - **Set up Linux apps**, **Display server**, **Desktops**, **Each app**, **Graphics
+    acceleration**, **Environment**, and the pages below.
+  - **Settings → Keyboard & input → Input**: **Touch**, **Use Android keyboard**, **Keyboard pops
+    up** and **Share the clipboard**.
   - **Resolution and scaling**: **Resolution**, **Scale**, **Fixed size** or **Custom size**,
     **Scaling** (filtering) and **Display density**.
   - **Startup**: **Start with the launcher**, **Start command**, and **Connect new shells**
     (`DISPLAY` set in every new shell while a display runs).
   - **Fixes**: **Compatibility drawing** and **Swap colour channels**.
 
-  Where the extra keys stand while the display is showing (along the bottom, or in a column on the
-  left or right edge) is the extra keys' **Position** on the Dock card, in Appearance opened on a
-  display window.
 - **Preferences from a shell.** `termux-x11-preference list` shows every setting;
   `termux-x11-preference touchMode:2` sets one, exactly as in Termux:X11, and the running
   display follows.
@@ -159,7 +160,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 ## The keyboard follows text fields
 
 Tap a text field on the display and the keyboard comes up; tap anywhere else and it goes away
-again. It is on by default (**Settings → Linux apps → Input → Keyboard pops up**), it
+again. It is on by default (**Settings → Keyboard & input → Input → Keyboard pops up**), it
 works in every touch mode, and it covers both displays: the X11 desktop and apps that open
 in their own windows. Turned off, no text field brings the keyboard up; you open it yourself and
 what you type still reaches the field. A tap counts where its click lands: under your finger in Touch and
@@ -300,8 +301,7 @@ the proot's login shell). The launcher never sets these for you.
 
 The launcher can pick for you: `launcherctl x11 gpu` says which row fits this phone and what is
 installed, and `launcherctl x11 gpu --env` prints the exports to paste or `eval` (see
-[launcherctl](LauncherCtl.md#x11-gpu)). You choose on **Settings → Linux apps → Set up
-Linux apps → Graphics acceleration**: the page lists every row that fits this phone with whether it
+[launcherctl](LauncherCtl.md#x11-gpu)). You choose on **Settings → Workspace → Set up Linux apps → Graphics acceleration**: the page lists every row that fits this phone with whether it
 is installed and its last benchmark score, and you pick one (**Automatic** follows the ranking
 above) or switch single apps to **Draw in software**. Where a chip is known to freeze with virgl
 (a Mali-G52 so far), the page says so and software is ranked first.
@@ -341,14 +341,11 @@ Two things make this work:
 
 - **The window manager.** The launcher starts `openbox` with the display (install it with
   `pkg install openbox`) for single apps, with a launcher-owned rule that maximises every window,
-  so windows open full size and dialogs stay on screen. **Settings → Linux apps →
-  Window manager** is where another command goes, or an empty box for none. A whole desktop session brings its own
+  so windows open full size and dialogs stay on screen. A whole desktop session brings its own
   window manager instead: openbox steps aside while the desktop runs and comes back once it closes.
   Windows fill the display to its rounded corners, as on any rounded desktop, so a terminal that
   wants its first and last cells clear of the arcs pads its own window (`window_padding_width` in
   kitty, `window.padding` in alacritty).
-- **Show Linux apps in drawer**, in **Settings → Apps**, can be switched off if
-  you would rather start apps from a shell.
 
 When an app is started from the drawer, the launcher exports the GPU settings from the table
 above for the profile you picked, or on **Automatic** for the best profile whose packages are

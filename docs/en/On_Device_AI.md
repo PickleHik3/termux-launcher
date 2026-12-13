@@ -16,7 +16,7 @@ The short version:
 
 ## Where it lives
 
-Open **Settings → On-device AI**. It sits in the **Terminal** group, after **Display**, with the
+Open **Settings → AI features → On-device AI**. It sits in the **Terminal** group, after **Display**, with the
 summary "Models, voice and local API". The page has five groups:
 
 - **Runtime**: **Runtime status**, with the loaded model and quick actions.
@@ -47,7 +47,7 @@ the **Models for this phone** row.
 
 ## Model centre
 
-**Settings → On-device AI → Model centre** is where every model is got, installed and assigned. The
+**Settings → AI features → On-device AI → Model centre** is where every model is got, installed and assigned. The
 header repeats the phone's tier line. Three segments sit under it:
 
 - **Functions**: what each launcher feature uses. See [Functions](#functions).
@@ -148,7 +148,7 @@ The first request loads the model if it is installed and not yet loaded.
 
 ## Remote model
 
-**Settings → On-device AI → Remote model** connects a model on another server, with your own key.
+**Settings → AI features → On-device AI → Remote model** connects a model on another server, with your own key.
 Functions can then pick it ("Remote · model name"), dictation cleanup included
 ([Voice input](Voice_Input.md#cleanup) says when cleanup uses it).
 
@@ -166,8 +166,7 @@ Text you send to a function that uses the remote model leaves the phone for that
 
 ## Status bar indicator
 
-Any status bar that can run a shell command on a timer can show whether a model is loaded, the
-launcher's own [status bar](Status_Bar.md) included. These are the glyphs it reports with.
+Any status bar that can run a shell command on a timer can show whether a model is loaded. These are the glyphs it reports with.
 
 Loaded:
 

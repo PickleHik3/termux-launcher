@@ -21,7 +21,7 @@ browser (none is built for it), and the window manager is `pkg install openbox`.
 
 ## Set it up in one go
 
-**Settings → Linux apps → Set up Linux apps** opens a short guide, one choice to a screen, with
+**Settings → Workspace → Set up Linux apps** opens a short guide, one choice to a screen, with
 a line of numbered steps along the top and **Back** and **Next** along the bottom. The row says
 "Not set up yet" until the setup has run, and afterwards what you set up ("Debian with a browser
 and a file manager").
@@ -86,14 +86,11 @@ start.
 ## Hiding the ones you do not want
 
 A distro installs menu entries for helpers and viewers you may never open by hand.
-**Settings → Linux apps → Per-app settings** lists the Linux apps it found; hide one
+**Settings → Workspace → Each app** lists the Linux apps it found; hide one
 and it leaves the drawer. It is one app at a time, not a whole distro, and it holds across
 restarts. Your Android apps are not in this list. To reach one app's settings from its window, tap
 the pill at the right of its title bar, then the cog: Settings opens on that app's page. The
 Display window's cog opens the display's settings.
-
-**Show Linux apps in drawer**, under **Settings → Apps**, turns them all off if you would rather start
-everything from a shell.
 
 Only distros installed by `proot-distro` **5.x** are read. An older installation keeps its distros
 in a different place and is not listed; upgrade `proot-distro` or reinstall the distro under it.

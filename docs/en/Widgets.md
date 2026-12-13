@@ -1,24 +1,14 @@
 # Widgets
 
-Home is the launcher half of the wall, to the left of the Terminal. It holds a grid of widgets on
-one or more Home pages: Android home-screen widgets and the launcher's own. This page covers adding,
-arranging and sizing them, and the keyboard on Home.
+Home pages hold a grid of widgets, Android home-screen widgets and the launcher's own, beside app
+icons and folders. This page covers adding, arranging and sizing them.
 
-App icons share the same grid: each takes one cell beside the widgets, moves and leaves the same
-way, and follows the same pages and Margin. See
-[App icons on Home](Home_Screen_And_Apps.md#app-icons-on-home).
-
-The home button always brings you to Home (Home page 1 until Overview marks another page, a
-terminal window or the display as Home). From the Terminal you can also open Overview and tap
-a Home page, or drag right from the first window's border.
-
-The wall is the page list that Overview arranges. Two Display pages may be neighbours.
+App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.md).
 
 ## Add a widget
 
-1. **Hold an empty cell** on the page (an empty page says "Long-press to add widgets"). The menu
-   offers **Edit**, **Widgets**, **Wallpaper**, **Float terminal**, which opens a terminal floating
-   over this page (see [Home floats](Panes_Windows_And_Sessions.md#home-floats)), and **Settings**.
+1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
+   **Float terminal** and **Settings**.
 2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
    Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
@@ -45,11 +35,11 @@ a line that says what it is for:
 
 | Widget | What it does |
 |---|---|
-| **Clock** | Keep time on one of eight faces, the same ones as the status bar (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
+| **Clock** | Keep time on one of eight faces, the same ones as the Dock's Clock (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
 | **Glance** | Glance at the date and the weather now, then the one thing that matters most: the next event, an alarm or a low battery. Drawn Bare, at 2 × 1 and 4 × 1 only. |
 | **Device** | Watch the battery first: charge and charging state, then time to full or the drain rate, storage, memory and temperature, and at 4 × 2 the last 24 hours of battery. |
 | **Calendar** | See what is next. Your next events at the smaller sizes, the month at the larger ones. |
-| **Weather** | See the sky now for the location set in [Status bar](Status_Bar.md#weather), then the coming hours and days. It updates as soon as you come back from picking a place, and **Set a place** opens the same picker. |
+| **Weather** | See the sky now, then the coming hours and days, for the phone's location or a place you pick. With no location, a tap offers the place picker. |
 | **Media** | Control what is playing, with play, pause, previous and next. |
 | **Notifications** | See messages and people first, grouped by app with counts, with **Clear all** on the larger sizes. It starts at 2 × 1. |
 | **Tasks** | Keep your open tasks in reach: a task list kept in `~/notes/tasks.md`. |
@@ -77,62 +67,39 @@ it had.
 
 Every widget's settings have a **Glass** row:
 
-- **Page** follows **Glass widgets** on the Home card, which is on unless you turn it off, so one switch changes
-  every widget at once.
+- **Page** follows the Look, so one switch changes every widget at once.
 - **On** and **Off** set this widget apart from the page.
 - **Bare** draws no card at all, only the content on the wallpaper. It is offered on Clock and
   Weather; Glance is always Bare.
 
-Widgets wear Global's glass and corners, not the status bar's, dock's or keyboard's own values.
-
-**Numerals** on the Home card chooses the face their numbers are set in: **Sans** or **Mono**.
+Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 
 ## Move, resize and remove
 
-- **Hold a widget** to pick it up and move it.
-- **Drag its edges** to resize it.
-- Drop it on top of other widgets and they slide aside into free space on the page. When there is
-  no room, the widget takes the nearest free spot instead.
-- Select a widget and tap its remove chip to take it off the page.
+**Hold a widget** to pick it up where it stands, without opening edit mode:
 
-**Edit widgets** (from the corner tab or the empty-cell menu) outlines every widget on the page. A
-tap on any of them picks it up to move or resize.
+- drag it to move it; widgets in the way slide aside into free space;
+- drag its handles to resize it;
+- a bar offers **Add widget**, the grid, the widget's settings, a bin, **Undo**, **Revert** and
+  **Done**.
+
+Back puts down a widget you are carrying. In [edit mode](Edit_Mode.md) a tap on a widget selects it
+and raises its card, with its own options and replace and bin glyphs.
 
 ## Pages
 
-- Swipe sideways anywhere on a Home page to move between pages. Past the last page, the swipe
-  carries on to the Terminal's first window when one is open.
-- **Add page** on the corner tab adds one.
-- **Remove page** is in the empty-cell menu.
+- Swipe sideways anywhere on a Home page to move between pages.
+- Add, reorder and remove pages in edit mode's pages view (pinch in), or with **+** in
+  [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Grid size
 
-The grid size is set per orientation, in whole cells, and is capped at what the screen fits.
-
-- **From the page.** Hold a corner of a Home page and tap **Edit widgets**. While you edit,
-  the tab reads the size as columns × rows. Tap it for **Columns** and **Rows** wheels; the widgets
-  rearrange as you turn them. Tap the tick (**Keep changes**) or the cross (**Discard changes**).
-- **From Layout.** In Appearance → **Layout** on a Home page, drag the round handle on the corner of the
-  first cell. It snaps to whole cells: dragging out makes the cells bigger and fewer. See
-  [Layout and full screen](Layout_And_Full_Screen.md).
-
-Widgets that no longer fit a smaller grid move to free space or to a new page; none are dropped.
+The grid is set per orientation, in whole cells, and is capped at what the screen fits. Change it
+from the grid button in the bar while you hold a widget, or on edit mode's Home card (**Layout**
+tab). Widgets that no longer fit a smaller grid move to free space or to a new page; none are
+dropped.
 
 ## The keyboard on Home
 
-Home does not keep the keyboard up. Swipe up on the page's free area — anywhere that is not a
-widget or the dock — to open the command palette and the keyboard together, over the page, so the
-widgets keep their places. Swipe down to put them away. Both close on **Esc**, on a
-tap outside them, or once the action you picked is done. The gesture can be changed in Settings. A
-text field inside a widget opens the Android keyboard.
-
-### Keyboard always on
-
-To keep the keyboard up on Home, open Appearance → **Layout** on a Home page and bring the keyboard
-out of the tray. Every Home page gives the keyboard the rows it covers: a widget that no longer fits
-shrinks, or moves to the first free spot on its page or to a new page, and a one-line notice says
-what moved. While it is on, typing a key opens the command palette with that key already typed,
-unless the key is bound to an app, a contact or an action.
-
-Put the keyboard away again and the widgets go back where they were. If you changed the widgets in
-between, they stay as you left them and the regained rows are left empty for you to fill.
+Home does not keep the keyboard up. Tap Search in the Dock for the command palette and the keyboard
+together, over the page. A text field inside a widget opens the phone's keyboard.

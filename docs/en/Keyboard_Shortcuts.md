@@ -1,88 +1,98 @@
 # Keyboard shortcuts
 
-These are the launcher's default shortcuts. They work from a hardware keyboard, and from the
-[built-in keyboard](Keyboard.md) with Ctrl and Alt latched. To change or add one, see
-[Custom keybindings](Custom_Keybindings.md).
+Every desktop shortcut starts with the **leader**, then one key: leader+`Enter` opens a pane,
+leader+`W` closes it. This page lists the default keys. To change one, see
+[Change a shortcut](#change-a-shortcut).
 
-## See them on screen
+(Before 2.0 the shortcuts were fixed `Ctrl+Alt` combinations with different keys. They are written
+against the leader now, so changing the leader keeps every binding.)
 
-- Latch **Ctrl** and **Alt** on the built-in keyboard and every key with a shortcut lights up,
-  coloured by what it does, with a legend in the top-right corner. Press a lit key to run it.
-- **Settings → Terminal → Windows & panes → Shortcut hints** ("Show pane shortcuts while holding
-  Ctrl+Alt. Off lights the ? key instead.") turns that legend off.
-- The [command palette](Command_Palette_And_Actions.md) shows each action's shortcut beside it, and
-  you can search by shortcut: typing `ctrl+alt+w` finds what it runs.
+## The leader
 
-Shortcuts follow physical key positions, not the character your layout types. An upper-case
-letter in a shortcut means Shift, so `Ctrl+Alt+R` is `Ctrl+Alt+Shift+R`.
+**Settings → Keyboard & input → Leader** chooses what starts a shortcut:
 
-## Which column applies
+- **The Trmx key** (the default). On the launcher keyboard it is a swipe up-right on **Ctrl** (a
+  plain tap is still Ctrl): swipe and let go, then press the key. Swipe and hold instead to slide
+  out a card of your shortcuts, and tap one with another finger. A hardware keyboard has no Trmx
+  key; there **Ctrl+Alt** plays its part.
+- **Ctrl+Alt**, held while you press the key.
+- **Custom**: two or more keys of your choice. Modifiers alone are held while you press the key; a
+  combination that includes a normal key is pressed and let go before the key, as tmux's prefix
+  is.
 
-**Multiplexer** on the Terminal card is on by default. With it on,
-the terminal has windows and panes and the **Split panes on** column applies. Turning it off gives
-traditional single-pane Termux behaviour and the **Split panes off** column applies. "(to the shell)" means
-the keys go to the shell.
+The launcher takes a leader shortcut only when it is bound; anything else goes to whatever is in
+front.
 
-## Panes
+## Panes and windows
 
-| Shortcut | Split panes on | Split panes off |
-|---|---|---|
-| `Ctrl+Alt+Enter` | **Split pane** (along the focused pane's longer side) | (to the shell) |
-| `Ctrl+Alt+Shift+C` | **New pane** | **New pane** (a new shell) |
-| `Ctrl+Alt+W` | **Close pane** | (to the shell) |
-| `Alt+Arrow` | **Focus pane** left, right, up or down | (to the shell) |
-| `Ctrl+Alt+R` | **Rename pane…** | same |
-| `Ctrl+Alt+V` | (to the shell) | **Paste** |
-
-## Windows
-
-| Shortcut | Split panes on | Split panes off |
-|---|---|---|
-| `Ctrl+Alt+C` | **New window** | **New pane** (a new shell) |
-| `Ctrl+Alt+[` / `Ctrl+Alt+]` | **Previous window** / **Next window** | (to the shell) |
-| `Ctrl+Alt+Left` / `Ctrl+Alt+Right` | **Previous window** / **Next window** | (to the shell) |
-
-On the Display place, next and previous window step through the apps open on the display.
+| Leader + | Action |
+|---|---|
+| `Enter` | **New pane** where you are |
+| `Shift+Enter` | **New window** (a full-screen window to the right) |
+| `W` | **Close pane** |
+| `J` / `Shift+J` | **Split pane** / **Split pane the other way** |
+| arrow keys | **Focus pane** that way; up and down go on to the Workspace there |
+| `Home` / `End` | **First pane** / **Last pane** |
+| `[` / `]` | **Previous window** / **Next window** |
+| `Shift`+arrow keys | **Move pane** that way |
+| `R` / `Shift+R` | **Next pane size** / **Previous pane size** |
+| `-` / `=` | **Decrease pane width** / **Increase pane width** |
+| `Shift+-` / `Shift+=` | **Decrease pane height** / **Increase pane height** |
+| `V` | **Float pane** |
+| `O` | **Pop out pane** (float it and show it on every Workspace) |
+| `F` / `Shift+F` | **Full screen** / **Maximise pane** |
+| `G` | **Tab with neighbour** |
 
 ## Workspaces
 
-| Shortcut | Split panes on | Split panes off |
-|---|---|---|
-| `Ctrl+Alt+Up` / `Ctrl+Alt+Down` | **Previous Workspace** / **Next Workspace** | same |
-| `Ctrl+Alt+P` / `Ctrl+Alt+N` | **Previous Workspace** / **Next Workspace** | same |
-| `Ctrl+Alt+Shift+S` | **Overview** | same |
-
-The window, pane and Workspace actions have chords of their own on the
-leader key; the [command palette's list](Command_Palette_And_Actions.md) shows each one.
-
-## Terminal and app
-
-These work the same in both columns.
-
-| Shortcut | Action |
+| Leader + | Action |
 |---|---|
-| `Ctrl+Alt+Shift+P`, or `Ctrl+Alt+Space` then `P` | **Command palette** |
-| `Ctrl+Alt+M` | **Terminal actions** (the action sheet) |
-| `Ctrl+Alt+K` | **Toggle keyboard** |
-| `Ctrl+Alt++` or `Ctrl+Alt+Shift+=` | **Increase font size** of the focused pane |
-| `Ctrl+Alt+-` | **Decrease font size** of the focused pane |
-| `Ctrl+Alt+U` | **Quick select**: pick a URL, path or hash on screen by its label |
-| `Ctrl+Alt+S` | **Search scrollback** |
+| `1` … `9`, `0` | **Go to Workspace** 1 to 9, and 10 |
+| `Shift+1` … `Shift+0` | **Send pane to Workspace** 1 to 10 |
+| `Page Up` / `Page Down` | **Previous Workspace** / **Next Workspace** |
+| `T` | **Auto tile** on or off for the Workspace in front |
+| `Tab` | **Overview** |
 
-## On the built-in keyboard's space bar
+## Launcher
 
-The space bar has its own swipes, which are not shortcuts and are not changed by the bindings
-file: up opens the command palette, up-left and up-right go to the pane on the left and right,
-down-left and down-right to the pane above and below. See [Keyboard](Keyboard.md).
+| Leader + | Action |
+|---|---|
+| `Space` | **Search** (the command palette) |
+| `Shift+P` | **Command palette** |
+| `,` | **Edit mode** |
+
+Outside the leader, `Ctrl+Shift+V` pastes into a terminal from a hardware keyboard.
+
+## See them on screen
+
+- Swipe up-right on Ctrl and hold: a card lists what each key does under the leader.
+- The [command palette](Command_Palette_And_Actions.md) shows each action's shortcut beside it.
+
+Shortcuts follow physical key positions, not the character your layout types.
+
+## Change a shortcut
+
+**Settings → Keyboard & input → Shortcut keys** lists every action with its key after the leader.
+Tap an action and press the new key. A key another action holds is shown in place and waits for
+**Replace** or **Cancel**; nothing is saved until then.
+
+A default that Android itself takes on a hardware keyboard (some Ctrl+Alt combinations are system
+shortcuts on some phones) is left unbound, and its row says why.
+
+The bindings are kept in `~/.termux/termux-launcher-bindings.conf`, which you can also edit by
+hand; see [Custom keybindings](Custom_Keybindings.md).
+
+## On the launcher keyboard's space bar
+
+The space bar has its own swipes, which are not shortcuts: see [Keyboard](Keyboard.md).
 
 ## When a shortcut does nothing
 
-- Check whether **Multiplexer** changes its meaning (the two columns above).
+- Check **Settings → Keyboard & input → Shortcut keys**: the action may be unbound, or bound to
+  another key.
 - Open **Key inspector** from the command palette and press the shortcut. It shows the key event,
-  the binding that claimed it, and the bytes sent to the shell. It has no shortcut of its own, so
-  it can inspect any key.
+  the binding that claimed it, and the bytes sent to the shell.
 - Check `~/.termux/termux-launcher-bindings.conf` for a line that replaces or removes it, then run
   `termux-reload-settings`.
-- On the Display place every key goes to the Linux program, so launcher shortcuts do not apply.
-- With **Settings → Keyboard → Hardware keyboard → Android language shortcut** on, `Ctrl+Space`
-  goes to Android, not to the launcher.
+- With **Settings → Keyboard & input → Hardware keyboard → Android language shortcut** on,
+  `Ctrl+Space` goes to Android, not to the launcher.
