@@ -391,6 +391,8 @@ final class VideoChannel implements SceneChannel {
                 return false;
             }
             mLatchTries = 0;
+            // A frame shown: the decoder is keeping up, however empty its queue is behind it.
+            mEmptySinceNs = 0L;
             st.getTransformMatrix(mTransform);
         } catch (RuntimeException e) {
             Log.w(TAG, "could not take in a video frame", e);
@@ -484,6 +486,7 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void pause() {
         mWantPlay = false;
+        mEmptySinceNs = 0L;
         VideoDecoder d = mDecoder;
         if (d != null) d.pause();
         MediaPlayer p = mPlayer;
@@ -501,6 +504,7 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void resume() {
         mWantPlay = true;
+        mEmptySinceNs = 0L;
         VideoDecoder d = mDecoder;
         if (d != null) d.resume();
         MediaPlayer p = mPlayer;
