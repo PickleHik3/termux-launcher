@@ -25,6 +25,10 @@
     <!-- The Display place (ADR 0055): a place of its own for Linux apps' screen. -->
     <string name="display_place_name">Display</string>
     <string name="display_place_empty">Open a Linux app</string>
+    <!-- Overview's header glyphs for the places not placed yet, and the AI page's hold menu. -->
+    <string name="overview_place_ai_page">Add the AI page</string>
+    <string name="overview_place_display">Add the Display</string>
+    <string name="overview_ai_page_hide">Hide</string>
     <string name="pages_view_close_workspace">Close %1$s?</string>
     <string name="pages_view_close_workspace_message">Its windows close and what runs in them ends. Undo can\'t bring them back.</string>
     <string name="pages_view_remove_page_undoable">Its apps and folders go with it. Undo brings them back.</string>

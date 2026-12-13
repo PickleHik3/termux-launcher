@@ -683,7 +683,8 @@ _Settings holds behaviour only, grouped by place (Home, Gestures, Workspace, AI,
 
 **AI page**:
 The Assistant as a page to the left of Home 1, turned on by the Home setting "AI page"
-(`home.ai_page`, off by default). Every way into the Assistant goes there, offering to turn it on
+(`home.ai_page`, off by default), or from **Overview**: its **place glyph** places it, and Hide in its
+card's hold menu turns it off. Every way into the Assistant goes there, offering to turn it on
 first while it is off (ADR 0043). In code it is the Assistant page, laid out by `TrmxWall`.
 _Avoid_: Assistant window (retired), feed
 
@@ -789,7 +790,18 @@ _Avoid_: pan mode, map mode, overview
 **Overview**:
 The stack seen whole: one row each for Home and every **Workspace**, a small card per pane. A card
 dragged to another row moves the pane there; dropped onto another card, the two become tabs.
-Opened by holding the **control bar**.
+Opened by holding the **control bar**. Its header holds a **place glyph** for the **AI page** and the
+**Display place** while each is out of the layout. A hold opens the launcher's rounded menu card,
+the one an app's hold opens.
+
+**Place glyph** (decided 2026-12-13):
+The round sign of a place not placed yet, in **Overview**'s header beside Edit: the **AI page** while it
+is off and Home is shown, the **Display place** while there is none. Dragged onto the rows it places
+the place there (the AI page on Home's row only, where it stands left of Home 1; the Display place
+before or after the row under the finger); a tap places it where it goes by default (the Display
+place after the last Workspace). Hiding the AI page (its card's hold, Hide) or removing the Display
+place brings the glyph back. Code: `PlaceGlyphs`.
+_Avoid_: tray, chip, palette (the command palette)
 
 **Page transition**:
 There is no choice: the stack has one motion made for it, and Android's Remove animations turns it

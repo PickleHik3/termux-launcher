@@ -40495,6 +40495,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return mTilingDesktop != null ? mTilingDesktop.stackAxis() : com.termux.app.tiling.StackAxis.BELOW;
             }
             @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return aiPagePlace(); }
+            @Override public boolean aiPageOffered() {
+                return mTilingDesktop != null && mPaneWallController != null
+                    && mPaneWallController.aiPageCouldShow();
+            }
+            @Override public void setAiPage(boolean on) {
+                if (mPreferences == null) return;
+                mPreferences.setTrmxAiPageEnabled(on);
+                // Laid out (or taken away) now, so Overview reads the wall as it stands.
+                if (mPaneWallController != null) mPaneWallController.refreshPages();
+                if (mControlBar != null) mControlBar.onFrontChanged();
+            }
         });
         overview().setStack(stackOverview);
         // Overview's cards show the window pictures the desktop takes.

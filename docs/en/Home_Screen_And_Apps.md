@@ -115,6 +115,12 @@ The **+** adds a Home page, a Workspace or the Assistant. Removing a page that h
 be undone from the notice; its widgets, icons and folders go with it, and a floating terminal on it
 moves to another page with its shell still running. The last Home page cannot be removed.
 
+While the AI page or the Display is not in use, its sign stands at the top of Overview, beside
+**Edit**. Drag it onto the rows to place it: the AI page onto Home's row, where it stands left of
+your first page, and the Display between any two places. A tap puts it where it usually goes. Hold
+the AI page's card and choose **Hide**, or the Display's row and choose **Remove**, and its sign
+goes back to the top.
+
 ## The Terminal entry
 
 **Terminal** is the launcher's own entry in the app drawer, beside the Linux apps, and it is pinned
