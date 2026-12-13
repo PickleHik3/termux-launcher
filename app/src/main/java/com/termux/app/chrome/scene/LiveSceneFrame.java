@@ -115,15 +115,21 @@ public final class LiveSceneFrame {
     }
 
     /**
-     * Main thread, from the blur cache: a glass surface asked for a frame at {@code blurRadiusDp}.
-     * The live frame is blurred at one radius for every surface, the smallest one asked for in the
-     * last few seconds: a Live glass adds what its own radius still lacks ({@link Frame#sigmaPx}),
-     * and none takes off what a larger ask put in. A surface that draws the frame as it is gets at
-     * most its own blur. Touches no Android class, so the cache stays testable.
+     * Main thread: a glass surface asked for a frame at {@code blurRadiusDp}, from the blur cache
+     * or, each time it plans a frame over the scene, a Live glass. The live frame is blurred at
+     * one radius for every surface, the smallest one asked for in the last few seconds: a Live
+     * glass adds what its own radius still lacks ({@link Frame#sigmaPx}), and none takes off what
+     * a larger ask put in. A surface that draws the frame as it is gets at most its own blur.
+     * Because the glass on screen asks with every frame it draws, a one-off ask from a surface
+     * that is not drawn (the Terminal's own Blur on a return to Home) cannot hold the radius.
+     * Touches no Android class, so the cache stays testable.
      */
     public static void noteBlurRadius(int blurRadiusDp) {
+        noteBlurRadius(blurRadiusDp, System.nanoTime() / 1_000_000L);
+    }
+
+    static void noteBlurRadius(int blurRadiusDp, long now) {
         if (blurRadiusDp <= 0) return;
-        long now = System.nanoTime() / 1_000_000L;
         if (sRadiusDp == 0) sRadiusDp = blurRadiusDp;
         if (now - sWindowStartMs > RADIUS_WINDOW_MS) {
             if (sWindowMinDp > 0) sRadiusDp = sWindowMinDp;
@@ -131,6 +137,13 @@ public final class LiveSceneFrame {
             sWindowStartMs = now;
         }
         if (sWindowMinDp == 0 || blurRadiusDp < sWindowMinDp) sWindowMinDp = blurRadiusDp;
+    }
+
+    /** Forgets every ask, for tests. */
+    static void resetRadius() {
+        sRadiusDp = 0;
+        sWindowMinDp = 0;
+        sWindowStartMs = 0;
     }
 
     /** The radius, in dp, the live frame is blurred at; 0 until glass has asked for any. */
