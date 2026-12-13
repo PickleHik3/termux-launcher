@@ -36,11 +36,12 @@ public enum ControlBarForm {
     }
 
     /**
-     * Whether Home's A-Z item runs down a rail's column. Known from the orientation alone, so a
-     * rotation's first pass reads the answer for the screen it lands on, not the bar's last one.
+     * Whether the A-Z item runs down a rail's column: Home's in landscape; a Workspace's where its
+     * bar is a rail (landscape, not {@code wide}). Known from the screen alone, so a rotation's
+     * first pass reads the answer for the screen it lands on, not the bar's last one.
      */
-    public static boolean azItemRunsDownColumn(boolean landscape) {
-        return of(landscape, false, false).isRail();
+    public static boolean azItemRunsDownColumn(boolean landscape, boolean workspace, boolean wide) {
+        return of(landscape, false, false, workspace, wide).isRail();
     }
 
     /** Whether the bar stands down a side, not along the bottom. */

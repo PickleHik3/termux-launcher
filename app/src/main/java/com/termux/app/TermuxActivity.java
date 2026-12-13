@@ -14389,7 +14389,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean joined = trmxAzJoinsBar();
         // Beside a rail the item runs down its column: the bar is docked on the rail's side, and
         // the fan opens away from it.
-        if (joined && !wantHost && !tabShown && com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation())) {
+        boolean column = mControlBarLayout != null ? mControlBarLayout.azItemRunsDownColumn()
+            : com.termux.app.controlbar.ControlBarForm.azItemRunsDownColumn(isLandscapeOrientation(), false, false);
+        if (joined && !wantHost && !tabShown && column) {
             edge = com.termux.app.controlbar.ControlBarPlacement.RailSide.fromPreference(
                 mPreferences == null ? null : mPreferences.getTrmxBarRailSide())
                 == com.termux.app.controlbar.ControlBarPlacement.RailSide.LEFT
@@ -19768,7 +19770,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The letters' row Home's A–Z becomes when it joins the bar: over the bar's bottom band, inset
+     * The letters' row the A–Z of the layout in front becomes when it joins the bar: over the bar's bottom band, inset
      * as the bar's own rows, drawn over its glass (added after it) and scrubbed as the dock's row is.
      */
     private void installAzJoinedRow(@NonNull android.widget.RelativeLayout host, @NonNull View bottomStack) {
@@ -19787,7 +19789,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         host.addView(row, host.indexOfChild(bottomStack), params);
         mAzJoinedRowView = row;
         mControlBar.setAzRow(row);
-        // Home's letters move between the A–Z setting and the Dock layout's grid: the arrangement,
+        // The letters move between the A–Z setting and the grid of the Dock layout in front: the arrangement,
         // which reads trmxAzJoinsBar, is resolved again.
         mControlBar.setAzOwnerListener(() -> {
             mHomeArrangement = null;

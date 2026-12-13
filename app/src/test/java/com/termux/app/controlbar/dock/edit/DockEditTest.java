@@ -688,4 +688,18 @@ public class DockEditTest {
         assertFalse(DockEdit.hasAzStrip(off.of(home), 0));
         assertTrue(off.of(home).rows().get(0).holds(DockBlock.PINNED_APPS));
     }
+
+    /** The Pinned apps card's A-Z chip on a Workspace: the strip goes under its pinned apps (2026-12-13). */
+    @Test
+    public void theAzChipPutsTheStripUnderAWorkspacesPinnedApps() {
+        DockLayouts layouts = DockLayouts.linked(DockLayoutDefaults.home(false, false), DockLayoutDefaults.terminal());
+        DockLayoutKind terminal = DockLayoutKind.TERMINAL;
+        assertTrue(layouts.of(terminal).rows().get(0).holds(DockBlock.PINNED_APPS));
+        DockLayouts on = ok(DockEdit.setAzStrip(layouts, terminal, 0, true));
+        assertTrue(DockEdit.hasAzStrip(on.of(terminal), 0));
+        assertTrue(on.of(terminal).rows().get(1).holdsOnlyAz());
+        assertFalse(DockLimits.check(on).isProblem());
+        DockLayouts off = ok(DockEdit.setAzStrip(on, terminal, 0, false));
+        assertFalse(DockEdit.hasAzStrip(off.of(terminal), 0));
+    }
 }
