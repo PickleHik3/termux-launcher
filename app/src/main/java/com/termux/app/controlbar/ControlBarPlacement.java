@@ -267,6 +267,17 @@ public final class ControlBarPlacement {
      * shrinks to nothing. 0 off the bottom edge, and over the keyboard's peek card, which runs
      * under the navigation itself.
      */
+    /**
+     * What a stack laid out {@code drawnStackPx} tall shows, with the launcher keyboard its top:
+     * nothing while the keyboard's drawn bottom ({@code keyboardBottomPx}, its cut counted) is not
+     * below its drawn top ({@code keyboardTopPx}), both in the stack's coordinates; all of it
+     * otherwise, and when either is unknown (-1).
+     */
+    public static float stackShownPx(float drawnStackPx, int keyboardTopPx, int keyboardBottomPx) {
+        boolean cutWhole = keyboardTopPx >= 0 && keyboardBottomPx >= 0 && keyboardBottomPx <= keyboardTopPx;
+        return cutWhole ? 0f : drawnStackPx;
+    }
+
     public static int footPx(@NonNull FlushEdge edge, boolean peekUnder, float barBottomAbovePx,
                              float drawnStackPx) {
         if (edge != FlushEdge.BOTTOM || peekUnder) return 0;

@@ -1919,6 +1919,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mView.setFootPx(Math.min(footPx, reach));
         if (mFootReachPx == reach) return;
         mFootReachPx = reach;
+        mView.setFootReachPx(reach);
         restyle(false);
     }
 

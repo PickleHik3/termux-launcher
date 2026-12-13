@@ -287,4 +287,24 @@ public class ControlBarPlacementTest {
         assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.NONE, false, rest, 0f));
         assertEquals(0, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.LEFT, false, rest, 0f));
     }
+
+    /**
+     * A Docked keyboard laid out down wears the band under the pill and is cut with it: the stack
+     * counts that band though it draws nothing there (pong 2026-12-13: the Dock's card stopped at
+     * the navigation's top, wallpaper under the pill).
+     */
+    @Test
+    public void aKeyboardCutAwayWholeShowsNothingUnderTheBar() {
+        int nav = 63;
+        float laidOut = nav; // the keyboard's foot, its keys slid away
+        // Cut whole: its drawn bottom at its top.
+        float shown = ControlBarPlacement.stackShownPx(laidOut, 400, 400);
+        assertEquals(0f, shown, 0f);
+        float bar = ControlBarPlacement.bottomAbovePx(nav, laidOut, 0);
+        assertEquals(nav, ControlBarPlacement.footPx(ControlBarPlacement.FlushEdge.BOTTOM, false, bar, shown));
+        // Rising, partly cut: it shows, and the bar stands on it.
+        assertEquals(200f, ControlBarPlacement.stackShownPx(200f, 300, 420), 0f);
+        // Unknown: all of the stack counts.
+        assertEquals(200f, ControlBarPlacement.stackShownPx(200f, -1, -1), 0f);
+    }
 }

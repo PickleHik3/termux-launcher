@@ -66,7 +66,7 @@ import java.util.Set;
  * touch does; this view only draws and reports.
  */
 @SuppressLint("ViewConstructor")
-public final class ControlBarView extends View {
+public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
@@ -577,6 +577,7 @@ public final class ControlBarView extends View {
     @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
     /** How far the outline runs on below the bounds on the bottom edge ({@link #setFootPx}). */
     private int mFootPx;
+    private int mFootReachPx;
     /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
     @Nullable private Runnable mEditTap;
 
@@ -3271,6 +3272,16 @@ public final class ControlBarView extends View {
         if (mFootPx == foot) return;
         mFootPx = foot;
         invalidateOutline();
+    }
+
+    /** The most the card runs on below the bar ({@link #setFootPx}), set once per reach. */
+    public void setFootReachPx(int reachPx) {
+        mFootReachPx = Math.max(0, reachPx);
+    }
+
+    /** Live blur records what lies under the foot too: the card's glass is laid that far past. */
+    @Override public int liveReachPx() {
+        return mFootReachPx;
     }
 
     /** The screen edge the bar stands flush against (Docked): its corners there are square. */

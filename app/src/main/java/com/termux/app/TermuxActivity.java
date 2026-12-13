@@ -41499,6 +41499,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 findViewById(R.id.inapp_keyboard_view_host), mStack, mDressedKeyboardSidePx);
         }
 
+        @Override public boolean rowsDrawn() {
+            if (mStack == null) emptyTopPx(false, false);
+            return com.termux.app.controlbar.StackDrawnTop.rowsTopPx(mRows, false) >= 0;
+        }
+
         @Override public float heldTranslationPx(float restPx) {
             // The drawer slides the keyboard band itself while its scroll sends it away: the bar
             // rides on that keyboard, down to its keyboard-down rest, on the drawer's own curve.
